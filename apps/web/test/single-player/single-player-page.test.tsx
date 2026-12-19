@@ -59,7 +59,7 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   expect(location.hash).toBe('#single-player/simulation-one');
   const controls = screen.getByRole('complementary', { name: '说书助手控制' });
   fireEvent.click(within(controls).getByRole('button', { name: '返回大厅' }));
-  expect(await screen.findByRole('button', { name: /开始游戏/ })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: /联机对局/ })).toBeTruthy();
   expect(location.hash).toBe('#lobby');
 });
 

@@ -27,7 +27,7 @@ function openLobby(activeRoom: ReturnType<typeof networkSnapshot>['room'] | null
 
 it('opens create or join directly and returns to the lobby through the room entry screens', async () => {
   openLobby();
-  fireEvent.click(await screen.findByRole('button', { name: /开始游戏/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /联机对局/ }));
   expect(location.hash).toBe('#identity');
   fireEvent.click(screen.getByRole('button', { name: '创建房间' }));
   expect(location.hash).toBe('#create');
@@ -43,7 +43,7 @@ it('offers to resume an active room while keeping the independent simulator avai
   const activeRoom = networkSnapshot().room;
   const { enterRoom, enterSimulation } = openLobby(activeRoom);
   await screen.findByRole('button', { name: '返回房间' });
-  fireEvent.click(screen.getByRole('button', { name: /开始游戏/ }));
+  fireEvent.click(screen.getByRole('button', { name: /联机对局/ }));
   expect(await screen.findByRole('dialog', { name: '对局尚未结束' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '留在大厅' }));
   fireEvent.click(screen.getByRole('tab', { name: '说书助手' }));

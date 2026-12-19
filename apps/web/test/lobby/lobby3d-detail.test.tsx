@@ -21,7 +21,7 @@ async function openDetail() {
     onNavigate={navigate} onResume={vi.fn()} onLogout={vi.fn()} />);
   await vi.waitFor(() => expect(screen.queryByText('正在点亮星环…')).toBeNull());
   const menu = screen.getByRole('navigation', { name: '星空大厅入口' });
-  const trigger = within(menu).getByRole('button', { name: '开始游戏' });
+  const trigger = within(menu).getByRole('button', { name: '联机对局' });
   trigger.focus();
   fireEvent.click(trigger);
   return { navigate, trigger };

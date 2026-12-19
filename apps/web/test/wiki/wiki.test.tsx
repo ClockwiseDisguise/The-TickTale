@@ -240,7 +240,7 @@ it('restores the wiki route after validating the login session', async () => {
   render(<App />);
   await screen.findByRole('heading', { name: '钟楼百科' }, { timeout: 5000 });
   fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
-  await screen.findByRole('button', { name: /开始游戏，/ });
+  await screen.findByRole('button', { name: /联机对局，/ });
   expect(location.hash).toBe('#lobby');
 });
 

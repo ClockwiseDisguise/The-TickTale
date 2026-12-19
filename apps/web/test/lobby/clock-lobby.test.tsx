@@ -145,7 +145,7 @@ it('finishes the clock entrance when the carousel is used and preserves the dial
   expect(dial.dataset.entered).toBe('true');
   expect(screen.getByRole('main').dataset.contentEntered).toBe('true');
   expect(selected().textContent).toBe('说书助手');
-  fireEvent.click(screen.getByRole('tab', { name: '开始游戏' })); settle();
+  fireEvent.click(screen.getByRole('tab', { name: '联机对局' })); settle();
   expect(document.querySelector('.clock-dial')).toBe(dial);
   expect(dial.dataset.entered).toBe('true');
   expect(pointedNumber()).toBe('I');
@@ -171,7 +171,7 @@ it.each(['touchEnd', 'touchCancel'] as const)('preserves the entrance after nati
   fireEvent.touchStart(surface, { touches: [{ clientX: 250, clientY: 500, identifier: 1 }] });
   expect(fireEvent.touchMove(surface, { touches: [{ clientX: 250, clientY: 250, identifier: 1 }], cancelable: true })).toBe(true);
   fireEvent[ending](surface, { touches: [] }); settle();
-  expect(selected().textContent).toBe('开始游戏');
+  expect(selected().textContent).toBe('联机对局');
   expect(dial.dataset.entered).toBeUndefined();
   fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
   expect(dial.dataset.entered).toBe('true');
@@ -255,11 +255,11 @@ it('moves mounted cards continuously before snapping and keeps dial and active a
 it('continues through both ends instead of freezing on the last entry', () => {
   setup();
   const lobby = screen.getByRole('main');
-  for (const name of ['说书助手', '钟楼百科', '剧本工坊', '开始游戏', '说书助手']) {
+  for (const name of ['说书助手', '钟楼百科', '剧本工坊', '联机对局', '说书助手']) {
     fireEvent.wheel(lobby, { deltaY: 120 }); settle();
     expect(selected().textContent).toContain(name);
   }
-  for (const name of ['开始游戏', '剧本工坊', '钟楼百科', '说书助手']) {
+  for (const name of ['联机对局', '剧本工坊', '钟楼百科', '说书助手']) {
     fireEvent.wheel(lobby, { deltaY: -120 }); settle();
     expect(selected().textContent).toContain(name);
   }
@@ -285,7 +285,7 @@ it('supports keyboard navigation, immediate reduced-motion selection and explici
   const { navigate } = setup(false);
   expect(screen.getAllByRole('tab')).toHaveLength(3);
   fireEvent.keyDown(screen.getByRole('tablist'), { key: 'Home' });
-  expect(selected().textContent).toContain('开始游戏');
+  expect(selected().textContent).toContain('联机对局');
   expect(document.activeElement).toBe(selected());
   fireEvent.keyDown(selected(), { key: 'End' });
   expect(selected().textContent).toBe('剧本工坊');
@@ -314,8 +314,8 @@ it('moves keyboard focus in visible navigation order across both ends', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   setup();
   for (const [key, name] of [
-    ['ArrowRight', '说书助手'], ['ArrowRight', '钟楼百科'], ['ArrowRight', '剧本工坊'], ['ArrowRight', '开始游戏'],
-    ['ArrowLeft', '剧本工坊'], ['ArrowLeft', '钟楼百科'], ['Home', '开始游戏'], ['End', '剧本工坊'],
+    ['ArrowRight', '说书助手'], ['ArrowRight', '钟楼百科'], ['ArrowRight', '剧本工坊'], ['ArrowRight', '联机对局'],
+    ['ArrowLeft', '剧本工坊'], ['ArrowLeft', '钟楼百科'], ['Home', '联机对局'], ['End', '剧本工坊'],
   ]) {
     fireEvent.keyDown(selected(), { key });
     expect(selected().textContent).toBe(name);
@@ -351,7 +351,7 @@ it('reveals the next page from the dial when leaving the lobby', async () => {
     return { finished };
   } });
   const { navigate } = setup(false);
-  fireEvent.click(screen.getByRole('button', { name: '开始游戏，创建或加入房间' }));
+  fireEvent.click(screen.getByRole('button', { name: '联机对局，创建或加入房间' }));
   expect(navigate).not.toHaveBeenCalled();
   expect(document.documentElement.dataset.lobbyExit).toBe('');
   expect(document.documentElement.style.getPropertyValue('--lobby-exit-r')).toMatch(/px$/);
@@ -368,7 +368,7 @@ it('keeps the lobby in place when an active room intercepts play', () => {
   const navigate = vi.fn();
   const room: RoomEntry = { id: '123456', title: '测试房间', viewer: 'player', profile, mode: 'joined' };
   render(<LobbyHome profile={profile} activeRoom={room} onResume={() => {}} onNavigate={navigate} />);
-  fireEvent.click(screen.getByRole('button', { name: '开始游戏，创建或加入房间' }));
+  fireEvent.click(screen.getByRole('button', { name: '联机对局，创建或加入房间' }));
   expect(start).not.toHaveBeenCalled();
   expect(navigate).toHaveBeenCalledWith('identity');
   expect(document.documentElement.dataset.lobbyExit).toBeUndefined();
@@ -382,7 +382,7 @@ it('finishes the card and title entrance on play without consuming the separate 
   Object.defineProperty(finish, 'animationName', { value: 'clock-cards-arrive' });
   fireEvent(arrival!, finish);
   expect(screen.getByRole('main').dataset.contentEntered).toBe('true');
-  expect(selected().textContent).toBe('开始游戏');
+  expect(selected().textContent).toBe('联机对局');
   expect(pointedNumber()).toBe('I');
   expect(document.querySelector<HTMLElement>('.clock-dial')!.dataset.entered).toBeUndefined();
 });

@@ -27,7 +27,7 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
   const id = useId();
   const entries = [
     { id: 'custom', dialNumber: 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', shortDescription: '挑选角色，编排专属剧本。', detail: '剧本编辑器 / 角色组合', action: '进入工坊', label: '进入剧本工坊，编排与分享剧本', icon: ScrollText, open: () => onNavigate('scripts') },
-    { id: 'play', dialNumber: 1, name: '开始游戏', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '与真人或 AI 同桌。在对话与投票之间，寻找故事的真相。', shortDescription: '与真人或 AI 同桌，寻找真相。', detail: '创建房间 / 加入房间', action: '入席，开启故事', label: '开始游戏，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
+    { id: 'play', dialNumber: 1, name: '联机对局', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '与真人或 AI 同桌。在对话与投票之间，寻找故事的真相。', shortDescription: '与真人或 AI 同桌，寻找真相。', detail: '创建房间 / 加入房间', action: '入席，开启故事', label: '联机对局，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
     ...(onEnterSinglePlayer ? [{ id: 'simulation', dialNumber: 2, name: '说书助手', english: 'THE STORYTELLER', caption: '现场主持，独自演练', description: '为现场玩家主持一局，或独自切换视角，练习说书与裁决。', shortDescription: '主持线下对局，或独自模拟整场游戏。', detail: '说书辅助 / 模拟对局', action: '打开说书助手', label: '打开说书助手，主持线下对局或独自演练', icon: Feather, open: onEnterSinglePlayer }] : []),
     { id: 'wiki', dialNumber: 3, name: '钟楼百科', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，把每一条线索放回它应在的位置。', shortDescription: '查阅角色能力与游戏规则。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: Compass, open: () => onNavigate('wiki') },
   ];
