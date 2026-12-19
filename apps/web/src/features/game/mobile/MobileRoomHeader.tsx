@@ -7,8 +7,8 @@ import type { RoomSnapshot } from '../model';
 import { Clock } from '../panels/Clock';
 import { phaseDeadline, phaseLabel } from '../room/phaseLabel';
 
-export function MobileRoomHeader({ title, customTitle, afterTitle, snapshot, now, control, details, settings, account, onLeave, blocked, onOpenRoomSettings, roomSettingsActive, hideClock }: {
-  title: string; customTitle?: ReactNode; afterTitle?: ReactNode; snapshot: RoomSnapshot; now: RoomTime; control?: ReactNode; details: ReactNode; settings: ReactNode;
+export function MobileRoomHeader({ title, customTitle, snapshot, now, control, details, settings, account, onLeave, blocked, onOpenRoomSettings, roomSettingsActive, hideClock }: {
+  title: string; customTitle?: ReactNode; snapshot: RoomSnapshot; now: RoomTime; control?: ReactNode; details: ReactNode; settings: ReactNode;
   account?: AccountMenuProps; onLeave(): void; blocked: boolean;
   onOpenRoomSettings?(): void; roomSettingsActive?: boolean; hideClock?: boolean;
 }) {
@@ -41,7 +41,6 @@ export function MobileRoomHeader({ title, customTitle, afterTitle, snapshot, now
         <div className="mobile-room-header__popover">{details}</div>
       </details>}
     </div>
-    {afterTitle}
     <div className="mobile-room-header__phase"><span>{phaseLabel(snapshot)}</span>
       {!hideClock && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock compact deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={disconnected} />}
     </div>

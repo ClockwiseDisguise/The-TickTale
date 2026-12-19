@@ -3,7 +3,7 @@ import { compactViewportQuery, useViewportMatch } from '../../shared/useViewport
 import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_BASE_URL_LENGTH, MAX_AI_OUTPUT_TOKENS, MAX_AI_PRESET_NAME_LENGTH } from '@ticktale/protocol';
+import { DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_BASE_URL_LENGTH, MAX_AI_DOCS_URL_LENGTH, MAX_AI_OUTPUT_TOKENS, MAX_AI_PRESET_NAME_LENGTH } from '@ticktale/protocol';
 import type { AdminAiPresetDto, AiModelCapabilities } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
@@ -55,6 +55,21 @@ function validateBaseUrl(value: string) {
   return undefined;
 }
 
+function validateDocsUrl(value: string) {
+  const docsUrl = value.trim();
+  if (!docsUrl) return undefined;
+  if (docsUrl.length > MAX_AI_DOCS_URL_LENGTH) return `API 文档地址不能超过 ${MAX_AI_DOCS_URL_LENGTH} 个字符`;
+  let url: URL;
+  try {
+    url = new URL(docsUrl);
+  } catch {
+    return '请输入有效的 HTTP 或 HTTPS 地址';
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return '仅支持 HTTP 或 HTTPS 地址';
+  if (url.username || url.password) return '地址中不能包含账号密码';
+  return undefined;
+}
+
 function loadErrorMessage(error: unknown) {
   return error instanceof HttpFailure && error.status === 403
     ? '管理权限已失效，请重新登录管理员账号。'
@@ -87,11 +102,13 @@ export function AiPresets() {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [name, setName] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
+  const [docsUrl, setDocsUrl] = useState('');
   const [thinking, setThinking] = useState(false);
   const [reasoningEfforts, setReasoningEfforts] = useState<readonly ReasoningEffort[]>([]);
   const [maxOutputTokens, setMaxOutputTokens] = useState('');
   const [nameError, setNameError] = useState('');
   const [baseUrlError, setBaseUrlError] = useState('');
+  const [docsUrlError, setDocsUrlError] = useState('');
   const [maxOutputTokensError, setMaxOutputTokensError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -135,12 +152,14 @@ export function AiPresets() {
     setEditor(next);
     setName(next.kind === 'edit' ? next.preset.name : '');
     setBaseUrl(next.kind === 'edit' ? next.preset.baseUrl : '');
+    setDocsUrl(next.kind === 'edit' ? next.preset.docsUrl ?? '' : '');
     const capabilities = next.kind === 'edit' ? next.preset.capabilities ?? DEFAULT_AI_MODEL_CAPABILITIES : DEFAULT_AI_MODEL_CAPABILITIES;
     setThinking(capabilities.thinking);
     setReasoningEfforts(capabilities.reasoningEfforts);
     setMaxOutputTokens(capabilities.maxOutputTokens == null ? '' : String(capabilities.maxOutputTokens));
     setNameError('');
     setBaseUrlError('');
+    setDocsUrlError('');
     setMaxOutputTokensError('');
     setSaveError('');
   }
@@ -198,18 +217,20 @@ export function AiPresets() {
     if (!editor || writing.current) return;
     const nextNameError = validateName(name);
     const nextBaseUrlError = validateBaseUrl(baseUrl);
+    const nextDocsUrlError = validateDocsUrl(docsUrl);
     const rawMaxOutputTokens = maxOutputTokens.trim();
     const outputLimit = Number(rawMaxOutputTokens);
     const nextMaxOutputTokensError = rawMaxOutputTokens && (!/^\d+$/.test(rawMaxOutputTokens) || !Number.isInteger(outputLimit) || outputLimit < 1 || outputLimit > MAX_AI_OUTPUT_TOKENS)
       ? `模型最大输出上限须为 1–${MAX_AI_OUTPUT_TOKENS} 的整数，或留空不声明` : '';
     setNameError(nextNameError ?? '');
     setBaseUrlError(nextBaseUrlError ?? '');
+    setDocsUrlError(nextDocsUrlError ?? '');
     setMaxOutputTokensError(nextMaxOutputTokensError);
     setSaveError('');
-    if (nextNameError || nextBaseUrlError || nextMaxOutputTokensError) return;
+    if (nextNameError || nextBaseUrlError || nextDocsUrlError || nextMaxOutputTokensError) return;
 
     const input = {
-      name: name.trim(), baseUrl: baseUrl.trim(),
+      name: name.trim(), baseUrl: baseUrl.trim(), docsUrl: docsUrl.trim() || null,
       capabilities: {
         thinking, reasoningEfforts: EFFORT_OPTIONS.filter(option => reasoningEfforts.includes(option.value)).map(option => option.value),
         ...(rawMaxOutputTokens ? { maxOutputTokens: outputLimit } : {}),
@@ -283,6 +304,9 @@ export function AiPresets() {
         </Field>
         <Field label="接口地址" error={baseUrlError} hint="例如 https://api.example.com/v1/chat/completions；不要包含账号密码、查询参数或锚点。">
           <input type="url" autoComplete="off" spellCheck={false} maxLength={MAX_AI_BASE_URL_LENGTH} placeholder="https://api.example.com/v1/chat/completions" value={baseUrl} disabled={busy} onChange={event => { setBaseUrl(event.target.value); setBaseUrlError(''); setSaveError(''); }} />
+        </Field>
+        <Field label="API 文档地址" error={docsUrlError} hint="可选；账号配置 AI 模型时可在请求地址旁打开该文档，留空则提示文档尚未配置。">
+          <input type="url" autoComplete="off" spellCheck={false} maxLength={MAX_AI_DOCS_URL_LENGTH} placeholder="https://platform.example.com/docs" value={docsUrl} disabled={busy} onChange={event => { setDocsUrl(event.target.value); setDocsUrlError(''); setSaveError(''); }} />
         </Field>
         <p className="muted">能力声明适用于此预设下的所有模型；模型能力不同时，请拆分为多个预设。</p>
         <fieldset className="invitation-kinds" disabled={busy}>

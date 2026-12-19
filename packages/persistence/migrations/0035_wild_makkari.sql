@@ -1,0 +1,2 @@
+ALTER TABLE "ai_presets" ADD COLUMN "docs_url" text;--> statement-breakpoint
+ALTER TABLE "ai_presets" ADD CONSTRAINT "ai_presets_docs_url_length" CHECK ("ai_presets"."docs_url" is null or char_length("ai_presets"."docs_url") between 1 and 2048);

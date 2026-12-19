@@ -174,15 +174,17 @@
 .ai-guide__notes p { margin: 0; }
 .ai-settings__form { display: grid; gap: 16px; }
 .ai-model-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.ai-model-entry { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #11182755; }
+.ai-model-entry { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); }
 .ai-model-entry__heading { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .ai-model-entry__heading > strong { font-size: 0.875rem; font-weight: 500; }
 .ai-model-entry__actions { display: flex; gap: 2px; margin-left: auto; }
 .ai-key-status { padding: 2px 7px; border: 1px solid #52765e66; border-radius: 4px; color: #9bc3a5; background: #35533d26; font-size: 0.75rem; }
 .ai-key-status--missing { border-color: #8c795b66; color: var(--gold-bright); background: #c7a56a0d; }
-.ai-base-url { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); min-width: 0; }
-.ai-base-url > span { flex: none; color: var(--subtle); font-size: 0.75rem; line-height: 1.5; }
+.ai-base-url { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 12px; min-width: 0; }
+.ai-base-url__address { display: flex; flex: 1 1 220px; align-items: baseline; gap: 8px; min-width: 0; }
+.ai-base-url__address > span { flex: none; color: var(--subtle); font-size: 0.75rem; line-height: 1.5; }
 .ai-base-url code { min-width: 0; padding: 0; overflow-wrap: anywhere; border: 0; background: transparent; color: var(--gold-bright); font-size: 0.75rem; line-height: 1.5; }
+.ai-base-url__docs { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .ai-model-entry__fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
 .ai-model-entry__fields .field__label { font-size: 0.8125rem; }
 .ai-model-entry__fields .field__hint { line-height: 1.45; }
@@ -403,6 +405,7 @@ html[data-theme=light] .ai-model-entry__fields input::placeholder { font-weight:
   .ai-model-entry__actions { gap: 2px; }
   .ai-model-entry__actions .icon-button { min-width: 36px; min-height: 36px; }
   .ai-model-entry__fields { gap: 12px; }
+  .ai-base-url__address { flex-basis: 100%; }
   .ai-base-url code { min-height: 0; padding: 8px 10px; }
   .ai-model-entry__test { margin-top: 12px; gap: 8px; }
   .ai-settings__footer { gap: 12px; }

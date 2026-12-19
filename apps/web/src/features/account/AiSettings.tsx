@@ -2,7 +2,7 @@ import { compactViewportQuery, useViewportMatch } from '../../shared/useViewport
 import { CompactGroup, CompactMenu } from '../../shared/ui/CompactControls';
 import { useEffect, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { ArrowDown, ArrowUp, BookOpenText, ChevronDown, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2, Cog } from 'lucide-react';
 import {
   DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
   type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsTestFailure,
@@ -83,7 +83,7 @@ function entryErrors(entry: DraftEntry, presets: readonly AiPresetDto[], missing
   else if (trimmedModel.length > MAX_AI_MODEL_LENGTH) {
     errors.push({ field: 'model', message: `模型名不能超过 ${MAX_AI_MODEL_LENGTH} 个字符` });
   } else if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(trimmedModel) || /\s/.test(trimmedModel)) {
-    errors.push({ field: 'model', message: '请填写平台提供的英文模型 ID（如 deepseek-chat），不要填写中文名称或备注' });
+    errors.push({ field: 'model', message: '请填写平台提供的英文模型 ID（如 deepseek-flash），不要填写中文名称或备注' });
   }
   if (requiresKey(entry) && !entry.apiKey.trim()) errors.push({ field: 'apiKey', message: missingKeyMessage });
   else if (entry.apiKey.trim().length > MAX_AI_API_KEY_LENGTH) {
@@ -338,17 +338,17 @@ export function AiSettings() {
     <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 将加密保存，页面不展示明文。</p>
     <details className="ai-guide" open={guideOpen} onToggle={event => setGuideOpen(event.currentTarget.open)}>
       <summary className="ai-guide__summary">
-        <BookOpenText size={16} aria-hidden="true" />
+        <Cog size={16} aria-hidden="true" />
         <span>1 分钟配置指南与费用参考</span>
         <ChevronDown size={15} className="ai-guide__chevron" aria-hidden="true" />
       </summary>
       <div className="ai-guide__body">
         <p className="ai-guide__lead">
-          AI 说书人与 AI 玩家仅消耗<strong>房主账号</strong>的模型额度，同房好友无需重复配置。请求由游戏服务器转发，无需本地代理；建议优先选择国内可直连的服务预设（如 DeepSeek 或管理员配置的中转预设）。
+          AI 说书人与 AI 玩家仅消耗<strong>房主账号</strong>的模型额度，同房好友无需重复配置。请求由游戏服务器负责。
         </p>
         <ol className="ai-guide__steps">
           <li><strong>选择服务预设：</strong>点击右上角「添加模型」，从下拉框选择可用的服务预设（若列表为空，请联系管理员添加）。</li>
-          <li><strong>填写模型名与密钥：</strong>输入该服务支持的模型名（如 <code>deepseek-chat</code>、<code>gpt-4.1-mini</code>）并粘贴你的 API Key；思考模式与上限可保持默认。</li>
+          <li><strong>填写模型名与密钥：</strong>输入该服务支持的模型名（如 <code>deepseek-flash</code>、<code>gpt-4.1-mini</code>）并粘贴你的 API Key；具体可用的模型名，请点击「前往官网查看可用模型」，参见模型提供商的说明；思考模式与上限可保持默认。</li>
           <li><strong>测通后再保存：</strong>先点击「测试连接」确认返回绿色成功提示，再点击右下角「保存 AI 设置」，随后即可返回房间开局。</li>
         </ol>
         <div className="ai-guide__notes">
@@ -367,6 +367,7 @@ export function AiSettings() {
           const usingSavedPreset = entry.presetId === entry.savedPresetId;
           const unavailable = usingSavedPreset && !entry.available;
           const baseUrl = unavailable ? null : preset?.baseUrl ?? entry.baseUrl;
+          const docsUrl = unavailable ? undefined : preset?.docsUrl;
           const capabilities = entryCapabilities(entry, presets);
           const supportsReasoningEffort = capabilities.reasoningEfforts.length > 0;
           const outputLimit = Math.min(MAX_AI_OUTPUT_TOKENS, capabilities.maxOutputTokens ?? MAX_AI_OUTPUT_TOKENS);
@@ -384,7 +385,15 @@ export function AiSettings() {
                 <button type="button" className="icon-button" aria-label={`删除模型 ${index + 1}`} disabled={busy} onClick={() => removeEntry(entry.localKey)}><Trash2 size={16} /></button>
               </div>
             </div>
-            <div className="ai-base-url"><span>请求地址</span><code>{baseUrl ?? '预设已禁用或删除，请重新选择'}</code></div>
+            <div className="ai-base-url">
+              <div className="ai-base-url__address">
+                <span>请求地址</span>
+                <code>{baseUrl ?? '预设已禁用或删除，请重新选择'}</code>
+              </div>
+              {docsUrl
+                ? <a className="button button--secondary button--small ai-base-url__docs" href={docsUrl} target="_blank" rel="noopener noreferrer">前往官网查看可用模型<ExternalLink size={14} aria-hidden="true" /></a>
+                : <button type="button" className="button button--secondary button--small ai-base-url__docs" onClick={() => notify('当前服务预设尚未配置 API 文档地址，请联系管理员。', 'info')}>前往官网查看可用模型</button>}
+            </div>
             <div className="ai-model-entry__fields">
               <ModelChoice label="服务预设" error={errors[`${entry.localKey}.presetId`]}
                 value={entry.presetId} disabled={busy} change={presetId => changeEntry(entry.localKey, { presetId })}
@@ -392,8 +401,8 @@ export function AiSettings() {
                   ...(!preset ? [{ value: entry.presetId, label: `当前预设不可用（${entry.presetId}）`, disabled: true }] : []),
                   ...presets.map(option => ({ value: option.id, label: option.name })),
                 ]} />
-              <Field label="模型名（英文 ID）" error={errors[`${entry.localKey}.model`]} hint="须填平台提供的英文模型 ID（如 deepseek-chat、gpt-4.1-mini），不是自定义昵称。">
-                <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-chat" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
+              <Field label="模型名（英文 ID）" error={errors[`${entry.localKey}.model`]} hint="须填平台提供的英文模型 ID（如 deepseek-flash、gpt-4.1-mini），不是自定义昵称。">
+                <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-flash" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
               </Field>
               <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>
                 <PasswordInput value={entry.apiKey} disabled={busy} maxLength={MAX_AI_API_KEY_LENGTH} autoComplete="new-password" spellCheck={false} placeholder={requiresKey(entry) ? '输入 API Key' : '留空以沿用已保存的 Key'} onChange={event => changeEntry(entry.localKey, { apiKey: event.target.value })} />

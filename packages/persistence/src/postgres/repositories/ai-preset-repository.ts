@@ -3,8 +3,12 @@ import { asc, eq, isNull } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from '../schema/index.js';
 
-function toRecord({ capabilities, ...row }: typeof schema.aiPresets.$inferSelect): AiPresetRecord {
-  return capabilities === null ? row : { ...row, capabilities };
+function toRecord({ capabilities, docsUrl, ...row }: typeof schema.aiPresets.$inferSelect): AiPresetRecord {
+  return {
+    ...row,
+    ...(docsUrl === null ? {} : { docsUrl }),
+    ...(capabilities === null ? {} : { capabilities }),
+  };
 }
 
 /** 预设没有账号外键；禁用由 disabledAt 表达，删除为物理删除。 */
@@ -33,6 +37,7 @@ export function createPostgresAiPresetRepository<TResult extends PgQueryResultHK
         .set({
           name: record.name,
           baseUrl: record.baseUrl,
+          docsUrl: record.docsUrl ?? null,
           capabilities: record.capabilities ?? null,
           revision: record.revision,
           updatedAt: record.updatedAt,

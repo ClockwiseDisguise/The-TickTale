@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, BookOpenText, Check, Copy, DoorOpen, KeyRound, LoaderCircle, ShieldCheck, Users, VenetianMask } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, BookOpenText, Check, Copy, DoorOpen, KeyRound, LoaderCircle, ShieldCheck, VenetianMask } from 'lucide-react';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { EntryCard } from '../../shared/ui/EntryCard';
 import { Field } from '../../shared/ui/Field';
@@ -13,6 +13,7 @@ import type { Notify } from '../../shared/ui/useToast';
 import { useCountdown } from './useCountdown';
 import { joinFailureState, validateRoomCode, validateRoomKey, validateRoomTitle } from './validation';
 import { createRemoteRoom, joinRemoteRoom } from './roomsApi';
+import { DoorStairwell } from '../../shared/ui/icons';
 
 export { ClockLobby as LobbyHome } from './ClockLobby';
 export function IdentityPage({ onNavigate, onBack }: { onNavigate: (page: 'create' | 'join') => void; onBack(): void }) {
@@ -63,7 +64,7 @@ export function RoomForm({ creating, profile, onNavigate, onEnterRoom, onResume,
       if (failure.code === 'active-room') { setHasActive(true); await onRefreshActiveRoom?.(); }
     } finally { setBusy(false); }
   }
-  return <main className="account-main room-entry-page"><button type="button" className="back-link" onClick={() => { if (hasPreviousView()) history.back(); else onNavigate('identity'); }}><ArrowLeft size={16} />返回进入方式</button><div className="room-entry-layout"><div className="room-entry-copy"><span className="eyebrow">{creating ? 'SET THE SCENE' : 'YOUR SEAT AWAITS'}</span><h1>{creating ? '开设今夜的房间。' : '圆桌已有虚位。'}</h1><p>{creating ? '为房间命名并设定密钥，分享给同伴即可开局。' : '向同伴获取六位房间 ID 与密钥，验证后即可入座。'}</p><div className="room-entry-emblem">{creating ? <BookOpenText size={115} strokeWidth={.75} /> : <DoorOpen size={115} strokeWidth={.75} />}</div><RoomEntrySteps flow={creating ? 'create' : 'join'} current="room" /></div><section className="room-entry-form panel"><div className="room-entry-form__header">{creating ? <BookOpen size={25} /> : <Users size={25} />}<div><h2>{creating ? '创建房间' : '加入房间'}</h2><p>{creating ? '创建后你将作为说书人进入房间' : '加入后在房间中选择玩家座位'}</p></div></div><form className="form-grid" onSubmit={submit} noValidate>
+  return <main className="account-main room-entry-page"><button type="button" className="back-link" onClick={() => { if (hasPreviousView()) history.back(); else onNavigate('identity'); }}><ArrowLeft size={16} />返回进入方式</button><div className="room-entry-layout"><div className="room-entry-copy"><span className="eyebrow">{creating ? 'SET THE SCENE' : 'YOUR SEAT AWAITS'}</span><h1>{creating ? '开设今夜的房间。' : '圆桌虚位以待。'}</h1><p>{creating ? '为房间命名并设定密钥，分享给同伴即可开局。' : '向同伴获取六位房间 ID 与密钥，验证后即可入座。'}</p><div className="room-entry-emblem">{creating ? <BookOpenText size={115} strokeWidth={.75} /> : <DoorOpen size={115} strokeWidth={.75} />}</div><RoomEntrySteps flow={creating ? 'create' : 'join'} current="room" /></div><section className="room-entry-form panel"><div className="room-entry-form__header">{creating ? <BookOpen size={25} /> : <DoorStairwell size={25} />}<div><h2>{creating ? '创建房间' : '加入房间'}</h2><p>{creating ? '创建后你将作为说书人进入房间' : '加入后在房间中选择玩家座位'}</p></div></div><form className="form-grid" onSubmit={submit} noValidate>
     {creating ? <Field label="房间名称" error={errors.title} hint="1–20 个字符"><input name="title" value={values.title} maxLength={20} placeholder="例如：周五晚暗流局" onChange={event => change('title', event.target.value)} onBlur={() => setErrors(current => ({ ...current, title: getError('title', values.title) }))} autoFocus /></Field> : <Field label="房间 ID" error={errors.code} hint="同伴提供的 6 位数字"><input id="room-code" name="code" value={values.code} maxLength={6} inputMode="numeric" autoComplete="off" placeholder="输入 6 位房间 ID" onChange={event => change('code', event.target.value)} onBlur={() => setErrors(current => ({ ...current, code: getError('code', values.code) }))} autoFocus /></Field>}
     {<Field label="房间密钥" error={errors.key} hint={creating ? '4–16 位字母、数字或常用符号' : '请向说书人或本局同伴获取密钥'}><PasswordInput id="room-key" name="key" value={values.key} autoComplete="off" maxLength={creating ? 16 : undefined} placeholder={creating ? '设置房间密钥' : '输入房间密钥'} onChange={event => change('key', event.target.value)} onBlur={() => setErrors(current => ({ ...current, key: getError('key', values.key) }))} /></Field>}
     {globalError && <p className="inline-error" role="alert">{globalError}</p>}{hasActive && <p className="room-form-note">{activeRoom && <span>{activeRoom.title} · 房间 {activeRoom.id}</span>}<button type="button" className="text-button" onClick={onResume}>前往已有房间<ArrowRight size={15} /></button></p>}

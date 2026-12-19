@@ -216,6 +216,8 @@ export interface AiPresetRecord {
   readonly id: string;
   readonly name: string;
   readonly baseUrl: string;
+  /** 管理员填写的 API 文档链接；未填写时省略。 */
+  readonly docsUrl?: string;
   readonly capabilities?: AiModelCapabilities;
   /** 地址修订号：baseUrl 变更或管理员主动清理凭据时递增。 */
   readonly revision: number;

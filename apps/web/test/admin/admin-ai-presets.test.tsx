@@ -74,7 +74,7 @@ it('creates a preset with trimmed name and baseUrl then refreshes the list', asy
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
   await screen.findByText('https://api.example.com/v1');
   expect(request).toHaveBeenCalledWith('/api/admin/ai-presets', expect.objectContaining({
-    method: 'POST', body: JSON.stringify({ name: '新建服务', baseUrl: 'https://api.example.com/v1/', capabilities: { thinking: false, reasoningEfforts: [] } }),
+    method: 'POST', body: JSON.stringify({ name: '新建服务', baseUrl: 'https://api.example.com/v1/', docsUrl: null, capabilities: { thinking: false, reasoningEfforts: [] } }),
   }));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByText(/已创建/).closest('.toast--success')).not.toBeNull();
@@ -100,7 +100,7 @@ it('edits preset connection settings and warns about saved credential invalidati
   fireEvent.click(within(dialog).getByRole('button', { name: '保存预设' }));
   await screen.findByText('http://127.0.0.1:11434/v1');
   expect(request).toHaveBeenCalledWith('/api/admin/ai-presets/preset_one', expect.objectContaining({
-    method: 'PATCH', body: JSON.stringify({ name: '内网模型', baseUrl: 'http://127.0.0.1:11434/v1', capabilities: { thinking: false, reasoningEfforts: [] } }),
+    method: 'PATCH', body: JSON.stringify({ name: '内网模型', baseUrl: 'http://127.0.0.1:11434/v1', docsUrl: null, capabilities: { thinking: false, reasoningEfforts: [] } }),
   }));
   expect(screen.getByText('v2')).toBeTruthy();
 });
@@ -130,7 +130,7 @@ it('creates a preset with declared thinking, effort levels, and maximum output',
   await screen.findByText(/已创建/);
   const write = request.mock.calls.find(([, init]) => init?.method === 'POST');
   expect(JSON.parse(String(write?.[1]?.body))).toEqual({
-    name: '自定义服务', baseUrl: 'https://gateway.example.net/chat/completions',
+    name: '自定义服务', baseUrl: 'https://gateway.example.net/chat/completions', docsUrl: null,
     capabilities: { thinking: true, reasoningEfforts: ['low', 'max'], maxOutputTokens: 32768 },
   });
 });
@@ -176,8 +176,48 @@ it('restores declared capabilities and explicitly clears them without changing t
   await screen.findByText(/已更新/);
   const write = request.mock.calls.find(([, init]) => init?.method === 'PATCH');
   expect(JSON.parse(String(write?.[1]?.body))).toEqual({
-    name: '公共模型', baseUrl: 'https://api.example.com/v1', capabilities: { thinking: false, reasoningEfforts: [] },
+    name: '公共模型', baseUrl: 'https://api.example.com/v1', docsUrl: null, capabilities: { thinking: false, reasoningEfforts: [] },
   });
+});
+
+it('edits and clears the API docs URL without bumping the address revision on its own', async () => {
+  const declared = { ...preset, docsUrl: 'https://docs.example.com/models' };
+  const request = fetcher(async (_path, init) => init?.method === 'PATCH'
+    ? Response.json({ preset: declared })
+    : Response.json({ presets: [declared] }));
+  await open(request);
+  fireEvent.click(await screen.findByRole('button', { name: '编辑配置' }));
+  const input = screen.getByLabelText(/^API 文档地址/) as HTMLInputElement;
+  expect(input.value).toBe('https://docs.example.com/models');
+  fireEvent.change(input, { target: { value: '  https://docs.example.com/models?lang=zh#chat  ' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  await screen.findByText(/已更新/);
+  const saved = request.mock.calls.find(([, init]) => init?.method === 'PATCH');
+  expect(JSON.parse(String(saved?.[1]?.body))).toMatchObject({
+    docsUrl: 'https://docs.example.com/models?lang=zh#chat',
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: '编辑配置' }));
+  fireEvent.change(screen.getByLabelText(/^API 文档地址/), { target: { value: '  ' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  await waitFor(() => expect(request.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(2));
+  const cleared = request.mock.calls.filter(([, init]) => init?.method === 'PATCH')[1];
+  expect(JSON.parse(String(cleared?.[1]?.body))).toMatchObject({ docsUrl: null });
+});
+
+it.each([
+  ['not-a-url', '请输入有效的 HTTP 或 HTTPS 地址'],
+  ['ftp://example.com/docs', '仅支持 HTTP 或 HTTPS 地址'],
+  ['https://user:secret@example.com/docs', '地址中不能包含账号密码'],
+])('rejects malformed API docs URL %s before writing', async (value, message) => {
+  const request = fetcher(async () => Response.json({ presets: [] }));
+  await open(request);
+  fireEvent.click(screen.getByRole('button', { name: '新增预设' }));
+  fillForm('测试服务', 'https://api.example.com/v1');
+  fireEvent.change(screen.getByLabelText(/^API 文档地址/), { target: { value } });
+  fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(request.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
 });
 
 it.each(['0', '-1', '1.5', '393217', '1e3'])('rejects preset maximum output %s before writing', async value => {

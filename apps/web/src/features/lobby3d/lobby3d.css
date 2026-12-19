@@ -103,7 +103,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  color: var(--gold-bright);
+  color: #fff1bf;
   font-family: Dumbledor, var(--font-display);
   font-size: 1.0625rem;
   letter-spacing: 0.14em;

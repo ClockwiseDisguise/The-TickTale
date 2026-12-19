@@ -49,6 +49,43 @@ describe('AI preset service', () => {
     });
   });
 
+  it('stores, updates and clears the API docs URL without bumping the revision', async () => {
+    const { repository } = createRepository();
+    const { service, tick } = createService(repository);
+    const created = await service.create({
+      name: 'Docs', baseUrl: 'https://api.example.com/v1',
+      docsUrl: '  https://docs.example.com/models?lang=zh#chat  ',
+    });
+    expect(created.docsUrl).toBe('https://docs.example.com/models?lang=zh#chat');
+    expect(created.revision).toBe(1);
+
+    tick(2_000);
+    const updated = await service.update(created.id, { docsUrl: 'https://docs.example.com/v2' });
+    expect(updated.docsUrl).toBe('https://docs.example.com/v2');
+    expect(updated.revision).toBe(1);
+    expect(updated.updatedAt).toBe(2_000);
+
+    const cleared = await service.update(created.id, { docsUrl: null });
+    expect(cleared).not.toHaveProperty('docsUrl');
+    expect(cleared.revision).toBe(1);
+
+    const blank = await service.create({ name: 'Blank', baseUrl: 'http://127.0.0.1:11434/v1', docsUrl: '   ' });
+    expect(blank).not.toHaveProperty('docsUrl');
+  });
+
+  it('rejects unsafe API docs URLs', async () => {
+    const { repository, rows } = createRepository();
+    const { service } = createService(repository);
+    for (const docsUrl of [
+      'not a url', 'ftp://docs.example.com', 'javascript:alert(1)',
+      'https://user:pass@docs.example.com', `https://docs.example.com/${'a'.repeat(2048)}`, 'https://docs.example.com/\u0000',
+    ]) {
+      await expect(service.create({ name: 'Bad', baseUrl: 'https://api.example.com/v1', docsUrl }))
+        .rejects.toMatchObject({ code: 'invalid-ai-preset' });
+    }
+    expect(rows.size).toBe(0);
+  });
+
   it('accepts a local endpoint and rejects unsafe preset URLs', async () => {
     const { repository } = createRepository();
     const { service } = createService(repository);

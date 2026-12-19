@@ -40,11 +40,12 @@
 .settings-body .mascot-settings__controls { min-width: 0; }
 .settings-body .ai-model-entry { padding: 0; border: none; background: transparent; }
 .settings-body .ai-model-list { gap: 0; }
-.settings-body .ai-model-entry .game-disclosure__body { display: grid; gap: 12px; }
+.settings-body .ai-model-entry .game-disclosure__body { display: grid; }
+.settings-body .ai-model-entry .game-disclosure__body .form-error { margin-top: 12px; }
 .settings-body .ai-model-entry__fields { grid-template-columns: minmax(0, 1fr); }
 .account-main .ai-model-entry .icon-button, .account-main .compact-more { min-width: 44px; min-height: 44px; }
 .account-main .ai-model-entry__actions { gap: 0; }
-.model-choice .compact-link { width: 100%; border-bottom: 1px solid var(--compact-rule); }
+.model-choice .compact-link { width: 100%; }
 .model-choice .compact-link > span { flex: none; }
 .model-choice .compact-link > strong { margin-left: auto; font-weight: 400; color: var(--hot); overflow-wrap: anywhere; }
 

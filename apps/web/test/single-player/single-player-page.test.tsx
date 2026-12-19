@@ -195,8 +195,10 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   render(<StrictMode><GuestStorytellerPage /></StrictMode>);
   await act(async () => { await vi.dynamicImportSettled(); });
   const heading = await screen.findByRole('heading', { name: '说书辅助 · 游客' });
+  expect(heading).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
   const switcher = screen.getByRole('radiogroup', { name: '界面主题' });
-  expect(heading.closest('.room-heading__identity')?.nextElementSibling).toBe(switcher);
+  expect(switcher.closest('.table-config__popover')).toBeTruthy();
   const light = within(switcher).getByRole('radio', { name: '浅色', checked: true });
   const dark = within(switcher).getByRole('radio', { name: '深色' });
   fireEvent.click(dark);

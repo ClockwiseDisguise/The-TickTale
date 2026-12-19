@@ -108,6 +108,21 @@ describe('PostgreSQL AI preset repository', () => {
     expect((await repository.list(false))[0]).not.toHaveProperty('capabilities');
   });
 
+  it('preserves and clears the API docs URL and enforces its length', async () => {
+    const repository = createPostgresAiPresetRepository(database.db);
+    const withDocs = { ...primary, docsUrl: 'https://docs.example.com/models?lang=zh#chat' };
+    await repository.insert(withDocs);
+    expect(await repository.find(primary.id)).toEqual(withDocs);
+
+    await repository.update({ ...primary, updatedAt: 2000 });
+    expect(await repository.find(primary.id)).toEqual({ ...primary, updatedAt: 2000 });
+    expect(await repository.find(primary.id)).not.toHaveProperty('docsUrl');
+
+    await expect(repository.insert({ ...local, docsUrl: '' })).rejects.toThrow();
+    await expect(repository.insert({ ...local, id: 'long', docsUrl: 'https://example.com/' + 'a'.repeat(2048) }))
+      .rejects.toThrow();
+  });
+
   it('enforces id, name, url and timestamp constraints', async () => {
     const repository = createPostgresAiPresetRepository(database.db);
     await expect(repository.insert({ ...primary, id: 'bad id' })).rejects.toThrow();

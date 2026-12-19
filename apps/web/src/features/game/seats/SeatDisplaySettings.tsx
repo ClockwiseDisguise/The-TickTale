@@ -1,10 +1,10 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Settings2 } from 'lucide-react';
 import { seatListActive, type SeatView } from './seatView';
 
-export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey }: {
+export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, themeSwitch }: {
   avatars: boolean; onAvatarsChange(value: boolean): void; seatView: SeatView | null; seatCount: number; onSeatViewChange(value: SeatView): void;
-  canRename?: boolean; onRename?(): void; canSetRoomKey?: boolean; onSetRoomKey?(): void;
+  canRename?: boolean; onRename?(): void; canSetRoomKey?: boolean; onSetRoomKey?(): void; themeSwitch?: ReactNode;
 }) {
   const [settings, setSettings] = useState(false);
   const settingsId = useId();
@@ -21,6 +21,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
         <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>座位列表</button>
       </div></div>
       <div className="table-config__row"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>
+      {themeSwitch && <div className="table-config__row table-config__theme"><span>界面主题</span>{themeSwitch}</div>}
     </div>}
   </div>;
 }

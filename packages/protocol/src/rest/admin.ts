@@ -3,7 +3,7 @@ import { storytellerSchema } from '../dto/room.js';
 import {
   accountProfileSchema, accountStatusSchema, aiPresetSchema, aiModelCapabilitiesSchema, avatarDataUrlSchema, avatarFrameSchema,
   bubbleThemeDataUrlSchema, bubbleThemeSchema, bubbleThemeSliceSchema, cardBackDataUrlSchema, cardBackSchema,
-  BUBBLE_THEME_INT4_MAX, MAX_AI_BASE_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AVATAR_FRAME_NAME_LENGTH,
+  BUBBLE_THEME_INT4_MAX, MAX_AI_BASE_URL_LENGTH, MAX_AI_DOCS_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AVATAR_FRAME_NAME_LENGTH,
   MAX_BUBBLE_THEME_NAME_LENGTH, MAX_CARD_BACK_NAME_LENGTH,
   publicAccountProfileSchema,
 } from '../dto/account.js';
@@ -68,19 +68,33 @@ const aiPresetBaseUrlInput = z.string().min(1).max(MAX_AI_BASE_URL_LENGTH).refin
   return (url.protocol === 'http:' || url.protocol === 'https:')
     && !url.username && !url.password && !url.search && !url.hash;
 }, 'baseUrl must be an absolute http(s) URL without credentials, query or fragment');
+/** 文档链接只展示给用户点击，允许路径、查询与锚点；仍只接受不带凭据的 http(s) 绝对地址。 */
+const aiPresetDocsUrlInput = z.string().min(1).max(MAX_AI_DOCS_URL_LENGTH).refine((value) => {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return (url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password;
+}, 'docsUrl must be an absolute http(s) URL without credentials');
 const aiPresetNameInput = z.string().min(1).max(MAX_AI_PRESET_NAME_LENGTH * 2);
 
 export const createAiPresetRequestSchema = z.strictObject({
   name: aiPresetNameInput,
   baseUrl: aiPresetBaseUrlInput,
+  docsUrl: aiPresetDocsUrlInput.nullable().optional(),
   capabilities: aiModelCapabilitiesSchema.optional(),
 });
 
 export const updateAiPresetRequestSchema = z.strictObject({
   name: aiPresetNameInput.optional(),
   baseUrl: aiPresetBaseUrlInput.optional(),
+  /** 省略保持不变，null 表示清除文档链接。 */
+  docsUrl: aiPresetDocsUrlInput.nullable().optional(),
   capabilities: aiModelCapabilitiesSchema.optional(),
-}).refine((input) => input.name !== undefined || input.baseUrl !== undefined || input.capabilities !== undefined, 'at least one field is required');
+}).refine((input) => input.name !== undefined || input.baseUrl !== undefined
+  || input.docsUrl !== undefined || input.capabilities !== undefined, 'at least one field is required');
 
 export const adminAiPresetListResponseSchema = z.strictObject({
   presets: z.array(adminAiPresetSchema),

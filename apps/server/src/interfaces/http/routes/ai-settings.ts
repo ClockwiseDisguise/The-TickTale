@@ -21,7 +21,8 @@ export async function handleAiSettingsRoutes(
     guardRateLimitKey(limiter, `ai-settings:${profile.id}`);
     // 只暴露可选项；禁用或删除的预设不返回，引用它的账号条目由 accounts 标记为不可用。
     const presets = (await deps.aiPresets.listAvailable())
-      .map(({ id, name, baseUrl, capabilities }) => ({ id, name, baseUrl,
+      .map(({ id, name, baseUrl, docsUrl, capabilities }) => ({ id, name, baseUrl,
+        ...(docsUrl === undefined ? {} : { docsUrl }),
         ...(capabilities === undefined ? {} : { capabilities }) }));
     sendJson(res, 200, aiPresetListResponseSchema.parse({ presets }));
     return true;

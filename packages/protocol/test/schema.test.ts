@@ -344,6 +344,8 @@ describe('AI settings contracts', () => {
   it('normalizes visible preset names and rejects malformed or unsafe addresses', () => {
     const preset = { id: 'preset-1', name: 'Primary', baseUrl: 'https://api.example.com/v1' };
     expect(protocol.aiPresetSchema.parse(preset)).toEqual(preset);
+    expect(protocol.aiPresetSchema.parse({ ...preset, docsUrl: 'https://docs.example.com/chat?lang=zh#models' }))
+      .toMatchObject({ docsUrl: 'https://docs.example.com/chat?lang=zh#models' });
     expect(protocol.aiPresetListResponseSchema.parse({ presets: [preset] })).toEqual({ presets: [preset] });
     expect(protocol.aiPresetSchema.safeParse({ ...preset, name: '' }).success).toBe(false);
     expect(protocol.aiPresetSchema.safeParse({ ...preset, name: '名'.repeat(61) }).success).toBe(false);
@@ -361,6 +363,13 @@ describe('AI settings contracts', () => {
     }
     expect(protocol.updateAiPresetRequestSchema.safeParse({}).success).toBe(false);
     expect(protocol.updateAiPresetRequestSchema.parse({ name: 'Renamed' })).toEqual({ name: 'Renamed' });
+    expect(protocol.createAiPresetRequestSchema.parse({
+      name: 'Primary', baseUrl: 'https://api.example.com/v1', docsUrl: 'https://docs.example.com/models',
+    })).toEqual({ name: 'Primary', baseUrl: 'https://api.example.com/v1', docsUrl: 'https://docs.example.com/models' });
+    expect(protocol.updateAiPresetRequestSchema.parse({ docsUrl: null })).toEqual({ docsUrl: null });
+    for (const docsUrl of ['not a url', 'ftp://docs.example.com', 'https://user:pass@docs.example.com', `https://docs.example.com/${'a'.repeat(2048)}`]) {
+      expect(protocol.createAiPresetRequestSchema.safeParse({ name: 'Bad', baseUrl: 'https://api.example.com/v1', docsUrl }).success).toBe(false);
+    }
     const adminPreset = {
       ...preset, revision: 1, createdAt: 1000, updatedAt: 1000, disabledAt: null,
     };

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, BookOpenText, ShieldCheck, VenetianMask } from 'lucide-react';
+import { ArrowLeft, BookMarked, BookOpen, ShieldCheck } from 'lucide-react';
+import { PlayingCards } from '../../shared/ui/icons';
 import { EntryCard } from '../../shared/ui/EntryCard';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { simulationResponseSchema, type SimulationOperation, type SimulationState } from '@ticktale/protocol';
@@ -97,10 +98,10 @@ export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(
         <button type="button" className="back-link" onClick={onLeave}><ArrowLeft size={16} />返回大厅</button>
         <div className="center-heading"><h1>说书助手</h1><p>这次是为现场玩家主持，还是自己练习？</p></div>
         <div className="identity-cards">
-          <EntryCard variant="player" icon={BookOpenText} title="说书辅助" description="线下真人对局，只有说书人需要登录"
+          <EntryCard variant="player" icon={BookMarked} title="说书辅助" description="线下真人对局，只有说书人需要登录"
             details={['玩家无需加入房间', '按现场座次填写昵称、分配角色', '代录玩家选择，记录提名与投票']}
             action="主持线下对局" onClick={() => setMode('live-storytelling')} />
-          <EntryCard variant="storyteller" icon={VenetianMask} title="模拟对局" description="一个人扮演说书人和所有玩家"
+          <EntryCard variant="storyteller" icon={PlayingCards} title="模拟对局" description="一个人扮演说书人和所有玩家"
             details={['系统自动安排虚拟玩家入座', '点击待办，切换到对应的玩家视角', '为每名玩家做选择，练习说书与裁决']}
             action="独自模拟对局" onClick={() => setMode('manual')} />
         </div>

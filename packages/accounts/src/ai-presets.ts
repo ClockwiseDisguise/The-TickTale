@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  AI_PRESET_ID_PATTERN, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS, MAX_AI_OUTPUT_TOKENS, AI_REASONING_EFFORTS, type AiModelCapabilities,
+  AI_PRESET_ID_PATTERN, MAX_AI_DOCS_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS, MAX_AI_OUTPUT_TOKENS, AI_REASONING_EFFORTS, type AiModelCapabilities,
 } from '@ticktale/core';
 import { normalizeBaseUrl } from './ai/base-url.js';
 import { AccountError } from './errors.js';
@@ -18,12 +18,15 @@ export type AiPreset = AiPresetRecord;
 export interface AiPresetInput {
   readonly name: string;
   readonly baseUrl: string;
+  readonly docsUrl?: string | null;
   readonly capabilities?: AiModelCapabilities;
 }
 
 export interface AiPresetUpdateInput {
   readonly name?: string;
   readonly baseUrl?: string;
+  /** 省略保持不变，null 清除文档链接。 */
+  readonly docsUrl?: string | null;
   readonly capabilities?: AiModelCapabilities;
 }
 
@@ -85,10 +88,12 @@ export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetServic
       const id = presetId();
       if (!AI_PRESET_ID_PATTERN.test(id)) throw new Error('AI preset id generator returned an invalid id');
       const now = deps.now();
+      const docsUrl = normalizeDocsUrl(input.docsUrl);
       const record: AiPresetRecord = {
         id,
         name: normalizePresetName(input.name),
         baseUrl: normalizeBaseUrl(input.baseUrl),
+        ...(docsUrl === undefined ? {} : { docsUrl }),
         ...(input.capabilities === undefined ? {} : { capabilities: normalizeCapabilities(input.capabilities) }),
         revision: 1,
         createdAt: now,
@@ -100,15 +105,24 @@ export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetServic
     },
 
     async update(id, input) {
-      if (input.name === undefined && input.baseUrl === undefined && input.capabilities === undefined) throw invalidPreset();
+      if (input.name === undefined && input.baseUrl === undefined
+        && input.docsUrl === undefined && input.capabilities === undefined) throw invalidPreset();
       const current = await requirePreset(id);
       // 禁用后仍允许修正名称与地址，但禁用标记原样保留，避免条目借修改重新回到账号可选列表。
       const baseUrl = input.baseUrl === undefined ? current.baseUrl : normalizeBaseUrl(input.baseUrl);
+      const {
+        docsUrl: currentDocsUrl,
+        capabilities: currentCapabilities,
+        ...rest
+      } = current;
+      const docsUrl = input.docsUrl === undefined ? currentDocsUrl : normalizeDocsUrl(input.docsUrl);
+      const capabilities = input.capabilities === undefined ? currentCapabilities : normalizeCapabilities(input.capabilities);
       const record: AiPresetRecord = {
-        ...current,
+        ...rest,
         name: input.name === undefined ? current.name : normalizePresetName(input.name),
         baseUrl,
-        ...(input.capabilities === undefined ? {} : { capabilities: normalizeCapabilities(input.capabilities) }),
+        ...(docsUrl === undefined ? {} : { docsUrl }),
+        ...(capabilities === undefined ? {} : { capabilities }),
         // 地址变化代表旧的第三方凭据不再可信：递增修订号，账号侧读取时据此清理旧 key。
         revision: baseUrl === current.baseUrl ? current.revision : nextRevision(current.revision),
         updatedAt: deps.now(),
@@ -170,6 +184,22 @@ function normalizePresetName(value: string): string {
 
 function invalidPreset(): AccountError {
   return new AccountError('invalid-ai-preset', 'AI preset is invalid');
+}
+
+/** 空字符串与 null 都表示未配置；只接受不带凭据的 http(s) 绝对地址。 */
+function normalizeDocsUrl(value: string | null | undefined): string | undefined {
+  if (value === null || value === undefined) return undefined;
+  const docsUrl = value.trim();
+  if (docsUrl.length === 0) return undefined;
+  if (docsUrl.length > MAX_AI_DOCS_URL_LENGTH || /[\p{Cc}\p{Cf}]/u.test(docsUrl)) throw invalidPreset();
+  let url: URL;
+  try {
+    url = new URL(docsUrl);
+  } catch {
+    throw invalidPreset();
+  }
+  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) throw invalidPreset();
+  return docsUrl;
 }
 
 function normalizeCapabilities(value: AiModelCapabilities): AiModelCapabilities {

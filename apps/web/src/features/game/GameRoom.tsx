@@ -717,7 +717,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const settings = <SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={seatView}
     seatCount={snapshot.seats.length} onSeatViewChange={setSeatView}
     canRename={roomManagement && snapshot.isRoomHost === true} onRename={() => setRenameOpen(true)}
-    canSetRoomKey={roomManagement && snapshot.isRoomHost === true && preparing} onSetRoomKey={() => setSetKeyOpen(true)} />;
+    canSetRoomKey={roomManagement && snapshot.isRoomHost === true && preparing} onSetRoomKey={() => setSetKeyOpen(true)}
+    themeSwitch={exitGuest ? <GuestThemeSwitch /> : undefined} />;
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
     role="status" title="重连后将自动同步最新对局状态。"><i aria-hidden="true" />
     {snapshot.network.connection === 'connected' ? '已连接' : snapshot.network.connection === 'connecting' ? '正在连接' : '连接中断，正在重连'}
@@ -810,14 +811,13 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const displayedTab = tour?.tab ?? dynamicTab;
   const displayedTabs = tour ? liveRoomTabs(displayed).flatMap(id => availableTabs.filter(tab => tab.id === id)) : tabs;
   const guestGuide = exitGuest && snapshot.phase !== 'finished' && !selection && <GuestGuide start={startGuestTour} />;
-  const themeSwitch = exitGuest && <GuestThemeSwitch />;
   const customTitle = renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot),
     isCompactViewport ? mobileDetails : undefined);
 
   return <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={displayed.phase} data-sky={sky}><GameSky />
     {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '说书辅助' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
-      customTitle={customTitle} afterTitle={themeSwitch} details={mobileDetails} settings={<>{guestGuide}{settings}</>}
+      customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}{settings}</>}
       onOpenRoomSettings={canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
       roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? (!hideHeader ? localAccount : undefined)} onLeave={leave} blocked={publicDeclarationOpen} />
@@ -827,7 +827,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
           <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
-        {themeSwitch}
         <div className="room-heading__meta">{guestGuide}{roomMeta}</div>
       </div>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>

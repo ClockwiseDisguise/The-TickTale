@@ -7,6 +7,8 @@ export const aiPresets = pgTable('ai_presets', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   baseUrl: text('base_url').notNull(),
+  /** NULL 表示管理员未填写 API 文档链接。 */
+  docsUrl: text('docs_url'),
   /** NULL 表示管理员尚未声明能力；不按地址或模型推断默认配置。 */
   capabilities: jsonb('capabilities').$type<AiModelCapabilities>(),
   /** 地址修订号：baseUrl 变更或管理员主动清理凭据时递增。 */
@@ -19,6 +21,7 @@ export const aiPresets = pgTable('ai_presets', {
   check('ai_presets_id_format', sql`${table.id} ~ '^[A-Za-z0-9_-]{1,64}$'`),
   check('ai_presets_name_length', sql`char_length(${table.name}) between 1 and 60`),
   check('ai_presets_base_url_length', sql`char_length(${table.baseUrl}) between 1 and 2048`),
+  check('ai_presets_docs_url_length', sql`${table.docsUrl} is null or char_length(${table.docsUrl}) between 1 and 2048`),
   check('ai_presets_revision_safe', sql`${table.revision} between 1 and 9007199254740991`),
   check('ai_presets_created_at_safe', sql`${table.createdAt} between 0 and 9007199254740991`),
   check('ai_presets_updated_at_safe', sql`${table.updatedAt} between ${table.createdAt} and 9007199254740991`),

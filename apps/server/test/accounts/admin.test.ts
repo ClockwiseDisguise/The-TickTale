@@ -74,7 +74,7 @@ interface InvitationRow {
 }
 interface InvitationPage { invitations: InvitationRow[]; total: number }
 interface AiPresetRow {
-  id: string; name: string; baseUrl: string; revision: number; createdAt: number;
+  id: string; name: string; baseUrl: string; docsUrl?: string; revision: number; createdAt: number;
   updatedAt: number; disabledAt: number | null;
 }
 interface ErrorBody { error: { code: string } }
@@ -533,6 +533,42 @@ describe('admin HTTP API', () => {
       method: 'POST', cookie: admin, body: { name: 'Creds', baseUrl: 'https://user:pass@api.example.com/v1' },
     });
     expect(credentials.status).toBe(400);
+  });
+
+  it('publishes administrator API docs links to accounts and clears them on request', async () => {
+    const server = await startServer();
+    await promote(server, 'traveler');
+    const admin = await login(server, 'traveler');
+    const created = await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: admin,
+      body: { name: 'Docs', baseUrl: 'https://api.example.com/v1', docsUrl: '  https://docs.example.com/models?lang=zh#chat  ' },
+    });
+    expect(created.status).toBe(201);
+    const preset = (await created.json() as { preset: AiPresetRow }).preset;
+    expect(preset).toMatchObject({ docsUrl: 'https://docs.example.com/models?lang=zh#chat' });
+
+    const player = await login(server, 'player1');
+    const available = await request(server, '/api/ai-presets', { cookie: player });
+    expect((await available.json() as { presets: AiPresetRow[] }).presets).toEqual([{
+      id: preset.id, name: 'Docs', baseUrl: 'https://api.example.com/v1',
+      docsUrl: 'https://docs.example.com/models?lang=zh#chat',
+    }]);
+
+    const cleared = await request(server, `/api/admin/ai-presets/${preset.id}`, {
+      method: 'PATCH', cookie: admin, body: { docsUrl: null },
+    });
+    expect(cleared.status).toBe(200);
+    expect((await cleared.json() as { preset: AiPresetRow }).preset).not.toHaveProperty('docsUrl');
+    const withoutDocs = await request(server, '/api/ai-presets', { cookie: player });
+    expect((await withoutDocs.json() as { presets: AiPresetRow[] }).presets).toEqual([{
+      id: preset.id, name: 'Docs', baseUrl: 'https://api.example.com/v1',
+    }]);
+
+    const invalid = await request(server, '/api/admin/ai-presets', {
+      method: 'POST', cookie: admin,
+      body: { name: 'Bad docs', baseUrl: 'https://api.example.com/v1', docsUrl: 'javascript:alert(1)' },
+    });
+    expect(invalid.status).toBe(400);
   });
 
   it('cleans preset-bound credentials without changing the address', async () => {

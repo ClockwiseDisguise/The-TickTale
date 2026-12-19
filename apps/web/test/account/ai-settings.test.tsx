@@ -75,6 +75,22 @@ it('loads selectable baseUrl presets and saved settings without exposing the key
   expect(screen.getByText(/对局中的角色与行动信息会发送到所配置的第三方模型服务/)).toBeTruthy();
 });
 
+it('opens the preset API docs beside the request address and reports when none is configured', async () => {
+  await open(apiFetcher({ availablePresets: [
+    { ...presets[0]!, docsUrl: 'https://docs.example.com/chat' },
+    presets[1]!,
+  ] }));
+  const link = screen.getByRole('link', { name: '前往官网查看可用模型' });
+  expect(link.getAttribute('href')).toBe('https://docs.example.com/chat');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+
+  fireEvent.change(screen.getByLabelText(/^服务预设/), { target: { value: 'preset_two' } });
+  expect(screen.queryByRole('link', { name: '前往官网查看可用模型' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '前往官网查看可用模型' }));
+  expect(await screen.findByText('当前服务预设尚未配置 API 文档地址，请联系管理员。')).toBeTruthy();
+});
+
 it('adds and reorders models, submits only preset ids, and clears plaintext keys after saving', async () => {
   const request = apiFetcher();
   await open(request);
