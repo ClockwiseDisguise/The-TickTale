@@ -88,7 +88,7 @@ it('pages and filters own independent archives and renders the permitted event s
   fireEvent.click(await opened());
   await screen.findByText('公开聊天');
   expect(document.querySelector('.journal-summary')?.textContent).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /AI 调试/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /AI 日志/ })).toBeNull();
   expect(fetcher.mock.calls.some(([path]) => path.includes('/admin/'))).toBe(false);
 });
 it('replaces the visible stream after reveal, even when its page previously had no next cursor', async () => {
@@ -134,7 +134,7 @@ it('moves from a game to its attempts, reads only the selected body, refreshes l
   await screen.findByText('1,700');
   expect(screen.getByText('80%')).toBeTruthy();
   expect(screen.getByText(/2 \/ 4 次请求上报缓存/)).toBeTruthy();
-  fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 调试' }));
+  fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 日志' }));
   fireEvent.click(await screen.findByRole('button', { name: /查看请求 try1/ }));
   await screen.findByText(/私有提示/);
   await act(async () => { vi.advanceTimersByTime(3000); });
@@ -203,7 +203,7 @@ it('sends attempt filters and cursor, distinguishes unknown usage and execution 
   vi.stubGlobal('fetch', fetcher);
   try {
     render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'AI 日志' }));
     for (const [label, value] of [['模型', 'test-model'], ['任务', 'speak'], ['发起方 ID', 'actor1'], ['开始时间', '2026-11-10T11:00'], ['结束时间', '2026-11-12T11:00']] as const) {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     }
@@ -240,7 +240,7 @@ it('hides the displayed body immediately when list metadata expires before a pen
   });
   vi.stubGlobal('fetch', fetcher); vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
-  fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 日志' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
   await screen.findByText(/私有提示/);
   expect(screen.getByText('进程中断，解析结果未确认')).toBeTruthy();
@@ -278,7 +278,7 @@ it.each(['pending filter', 'full first page'])('keeps validating an open attempt
   });
   vi.stubGlobal('fetch', fetcher);
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
-  fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 日志' }));
   if (reason === 'pending filter') {
     fireEvent.change(screen.getByLabelText('传输状态'), { target: { value: 'pending' } });
     fireEvent.click(screen.getByRole('button', { name: '筛选请求' }));
@@ -342,7 +342,7 @@ it('receives a very late raw response for a selected cancelled attempt with unch
   });
   vi.stubGlobal('fetch', fetcher);
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
-  fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 日志' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
   await screen.findByText(/私有提示/);
   for (let i = 0; i < 12; i++) await pollArchive();
@@ -372,4 +372,25 @@ it('applies mobile filter choices together and keeps the favorites scope when cl
   fireEvent.click(screen.getByRole('button', { name: '清除' }));
   await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).not.toContain('roster='));
   expect(fetcher.mock.calls.at(-1)?.[0]).toContain('favorites=true');
+});
+
+it('groups multiple games into collapsible summary rows by default and expands on click', async () => {
+  const g1 = { ...trace, attemptId: 'try-g1', gameId: 'game-alpha', roomId: '1001', status: 'succeeded' as const };
+  const g2 = { ...trace, attemptId: 'try-g2', gameId: 'game-beta', roomId: '1002', status: 'failed' as const };
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    return Response.json(page([g1, g2]));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 日志' }));
+  const alphaToggle = await screen.findByRole('button', { name: /对局 game-alpha/ });
+  const betaToggle = screen.getByRole('button', { name: /对局 game-beta/ });
+  expect(alphaToggle.getAttribute('aria-expanded')).toBe('false');
+  expect(betaToggle.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('button', { name: '查看请求 try-g2' })).toBeNull();
+
+  fireEvent.click(betaToggle);
+  expect(betaToggle.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByRole('button', { name: '查看请求 try-g2' })).toBeTruthy();
 });

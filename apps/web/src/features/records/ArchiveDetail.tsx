@@ -24,7 +24,7 @@ export function ArchiveDetail({ gameId, onDebug, back, onDenied }: {
     <button className="back-link" type="button" autoFocus onClick={back}><ArrowLeft size={16} />返回对局列表</button>
     <ReadState loading={!game && detail.loading} error={detail.error} retry={detail.refresh} />
     {game && <>
-      <div className="records-toolbar"><h2>{game.title ?? '对局详情'}</h2>{onDebug && <button type="button" className="button button--secondary" onClick={() => onDebug(gameId)}>查看本局 AI 调试</button>}</div>
+      <div className="records-toolbar"><h2>{game.title ?? '对局详情'}</h2>{onDebug && <button type="button" className="button button--secondary" onClick={() => onDebug(gameId)}>查看本局 AI 日志</button>}</div>
       <p className="archive-summary"><strong>{status[game.status]}</strong> · {source[game.source]} · {roster[game.roster]}阵容 · {storyteller[game.storytellerType]}说书人</p>
       <CompactGroup title="对局信息" summary={game.winner ? winner + '获胜' : time(game.startedAt)}>
         <dl className="archive-facts"><div><dt>对局 ID</dt><dd>{gameId}</dd></div><div><dt>房间 ID</dt><dd>{game.roomId ?? '未知'}</dd></div>

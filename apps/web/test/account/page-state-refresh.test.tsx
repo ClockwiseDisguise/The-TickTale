@@ -68,10 +68,10 @@ it('restores game filters, cursor history and the selected detail using fresh se
   fireEvent.click(screen.getByRole('button', { name: '下一页' }));
   await screen.findByText('第 2 页');
   fireEvent.click(await screen.findByRole('button', { name: /查看对局.*详情/ }));
-  await screen.findByRole('button', { name: '查看本局 AI 调试' });
+  await screen.findByRole('button', { name: '查看本局 AI 日志' });
   view.unmount(); fetcher.mockClear();
   view = render(<AdminPage profile={admin} onHome={vi.fn()} />);
-  await screen.findByRole('button', { name: '查看本局 AI 调试' });
+  await screen.findByRole('button', { name: '查看本局 AI 日志' });
   expect(fetcher.mock.calls.some(([path]) => path === '/api/admin/games/g1')).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '返回对局列表' }));
   await screen.findByText('第 2 页');
@@ -86,7 +86,7 @@ it('restores AI request filters, cursor history and its selected detail', async 
   history.replaceState({}, '', '#admin/traces');
   const fetcher = stubFetch();
   let view = render(<AdminPage profile={admin} onHome={vi.fn()} />);
-  await screen.findByText('test-model');
+  await screen.findAllByText('test-model');
   fireEvent.change(screen.getByLabelText('模型'), { target: { value: 'test-model' } });
   fireEvent.click(screen.getByRole('button', { name: '筛选请求' }));
   await waitFor(() => expect((screen.getByRole('button', { name: '下一页' }) as HTMLButtonElement).disabled).toBe(false));
@@ -111,18 +111,18 @@ it('honors repeated explicit game and AI links over previously cached navigation
   render(<AdminPage profile={admin} onHome={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看对应对局' }));
-  await screen.findByRole('button', { name: '查看本局 AI 调试' });
+  await screen.findByRole('button', { name: '查看本局 AI 日志' });
   fireEvent.click(screen.getByRole('button', { name: '返回对局列表' }));
-  fireEvent.click(screen.getByRole('tab', { name: 'AI 调试' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 日志' }));
   const request = screen.queryByRole('button', { name: '查看请求 try1' });
   if (request) fireEvent.click(request);
   fireEvent.click(await screen.findByRole('button', { name: '查看对应对局' }));
-  fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 调试' }));
+  fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 日志' }));
   expect((screen.getByLabelText('对局 ID') as HTMLInputElement).value).toBe('g1');
   fireEvent.click(screen.getByRole('button', { name: '清空筛选' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看对应对局' }));
-  fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 调试' }));
+  fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 日志' }));
   expect((screen.getByLabelText('对局 ID') as HTMLInputElement).value).toBe('g1');
 });
 
