@@ -47,32 +47,35 @@ describe('player state', () => {
     expect(before.memory.notebook).toBe('[D1公聊] 4号认领厨师');
   });
 
-  it('merges memory.board incrementally per seat, deletes with null, and rejects invalid seats or votes', () => {
+  it('merges memory.board incrementally per seat, deletes with null, and rejects invalid seats, leans or votes', () => {
     const step1 = applyStatePatch(initial(), {
       memory: {
         board: {
-          '2': { claim: '占卜师', note: 'D1查1/4有恶魔', vote: 'hold' },
-          '4': { claim: '厨师', vote: 'push' },
+          '2': { claim: '占卜师', info: 'D1查1/4是', lean: 'good', vote: 'hold', note: '暂信' },
+          '4': { claim: '厨师', info: 'D1邻座邪恶0', lean: 'sus', vote: 'push' },
         },
       },
     }, scope);
     expect(step1.memory.board).toEqual({
-      '2': { claim: '占卜师', note: 'D1查1/4有恶魔', vote: 'hold' },
-      '4': { claim: '厨师', vote: 'push' },
+      '2': { claim: '占卜师', info: 'D1查1/4是', lean: 'good', vote: 'hold', note: '暂信' },
+      '4': { claim: '厨师', info: 'D1邻座邪恶0', lean: 'sus', vote: 'push' },
     });
     const step2 = applyStatePatch(step1, {
       memory: {
         board: {
-          '2': { vote: 'willing' },
+          '2': { vote: 'willing', note: 'D2与5号逻辑冲突' },
           '4': null,
         },
       },
     }, scope);
     expect(step2.memory.board).toEqual({
-      '2': { claim: '占卜师', note: 'D1查1/4有恶魔', vote: 'willing' },
+      '2': { claim: '占卜师', info: 'D1查1/4是', lean: 'good', vote: 'willing', note: 'D2与5号逻辑冲突' },
     });
     expect(() => applyStatePatch(step2, {
       memory: { board: { '99': { vote: 'push' } } },
+    }, scope)).toThrow();
+    expect(() => applyStatePatch(step2, {
+      memory: { board: { '2': { lean: 'demon' as unknown as 'evil' } } },
     }, scope)).toThrow();
     expect(() => applyStatePatch(step2, {
       memory: { board: { '2': { vote: 'kill' as unknown as 'push' } } },

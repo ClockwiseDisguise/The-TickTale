@@ -1,5 +1,5 @@
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, strategyStances, voteIntents,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, seatLeans, strategyStances, voteIntents,
   type PlayerActionRecord, type PlayerBluff, type PlayerChatSpeaker, type PlayerContext, type PlayerInformation, type PlayerLogEntry, type PlayerSelf, type PlayerState,
   type PlayerTask, type SeatBoardEntry,
 } from './types.js';
@@ -118,8 +118,10 @@ function snapshotBoard(board: Readonly<Record<string, SeatBoardEntry>> | undefin
   for (const [seatKey, entry] of Object.entries(board)) {
     copy[seatKey] = {
       ...(entry.claim === undefined ? {} : { claim: text(entry.claim) }),
-      ...(entry.note === undefined ? {} : { note: text(entry.note) }),
+      ...(entry.info === undefined ? {} : { info: text(entry.info) }),
+      ...(entry.lean === undefined ? {} : { lean: member(entry.lean, seatLeans) }),
       ...(entry.vote === undefined ? {} : { vote: member(entry.vote, voteIntents) }),
+      ...(entry.note === undefined ? {} : { note: text(entry.note) }),
     };
   }
   return copy;

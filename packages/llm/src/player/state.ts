@@ -1,5 +1,5 @@
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, voteIntents,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, seatLeans, voteIntents,
   type PersonaSelection, type PlayerBluff, type PlayerState, type PlayerStatePatch, type SeatBoardEntry,
   type StateScope, strategyStances,
 } from './types.js';
@@ -26,11 +26,13 @@ function parseBoard(value: unknown, scope: StateScope): Readonly<Record<string, 
       continue;
     }
     const item = object(entry);
-    keys(item, ['claim', 'note', 'vote'], `update.memory.board.${seatKey}`);
+    keys(item, ['claim', 'info', 'lean', 'vote', 'note'], `update.memory.board.${seatKey}`);
     result[seatKey] = {
       ...optional(item, 'claim', text),
-      ...optional(item, 'note', text),
+      ...optional(item, 'info', text),
+      ...optional(item, 'lean', lean => member(lean, seatLeans)),
       ...optional(item, 'vote', vote => member(vote, voteIntents)),
+      ...optional(item, 'note', text),
     };
   }
   return result;

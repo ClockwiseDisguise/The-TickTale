@@ -2,7 +2,7 @@ import { maxSpeechBubbles, maxSpeechCodePoints, parseSpeechAnswer, visibleSpeech
 import { allowsDecisionSkip, canRaiseVote, parseDecisionAnswer, roleChoices } from './decision.js';
 import { parseStatePatch } from './state.js';
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, voteIntents,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, seatLeans, voteIntents,
   type PlayerActionAnswer, type PlayerActionTask, type PlayerState, type PlayerTask, type SpeechAnswer,
   type StateScope, strategyStances, type TurnOutput,
 } from './types.js';
@@ -10,7 +10,7 @@ import { keys, object } from './validation.js';
 
 export const turnContractOutline = [
   '只输出 {"update":{…},"answer":{…}}，两键必填，所有对象禁止额外键。update 各项可省略，无变化用 {}。',
-  `座位号取自 self.table，角色 ID 取自 scriptRoleIds。contract.allowMemory 为 true 时才可写 memory:{notebook?:字符串,board?:{"座号":{claim?:字符串,note?:字符串,vote?:${voteIntents.join('|')}}|null}}（board 按座号增量合并，只写有变化的座位）。`,
+  `座位号取自 self.table，角色 ID 取自 scriptRoleIds。contract.allowMemory 为 true 时才可写 memory:{notebook?:字符串,board?:{"座号":{claim?:字符串,info?:字符串,lean?:${seatLeans.join('|')},vote?:${voteIntents.join('|')},note?:字符串}|null}}（board 按座号与字段增量合并，只写有变化的座位与字段）。`,
   `strategy 可含 stance（${strategyStances.join('|')}）、disclose（${disclosureModes.join('|')}）、push（null 或 {target:座位号}）、note（字符串）、bluff。`,
   `bluff 为 null 或对象。新建或更换伪装必填 roleId、why（${bluffReasons.join('|')}）、stage（${bluffStages.join('|')}）；延续 contract.priorBluffRole 可局部更新。`,
   `bluff 可选 reading（字符串或 null）、exit（null 或对象，可含 when、line 字符串及 how：${bluffExitMethods.join('|')}）。`,
@@ -80,7 +80,9 @@ function patchSchema(state: PlayerState, roleIds: readonly string[], { allowMemo
     disclose: choice(disclosureModes), push: alternatives(nullSchema, shape({ target: seatSchema }, ['target'])), note: stringSchema,
   });
   const persona = shape({ mood: shape({ kind: choice(moodKinds), intensity: choice(moodIntensities) }) });
-  const boardEntry = alternatives(nullSchema, shape({ claim: stringSchema, note: stringSchema, vote: choice(voteIntents) }));
+  const boardEntry = alternatives(nullSchema, shape({
+    claim: stringSchema, info: stringSchema, lean: choice(seatLeans), vote: choice(voteIntents), note: stringSchema,
+  }));
   const boardSchema = { type: 'object', additionalProperties: boardEntry } as const;
   return shape({ ...(allowMemory ? { memory: shape({ notebook: stringSchema, board: boardSchema }) } : {}), strategy, persona });
 }

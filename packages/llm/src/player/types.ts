@@ -92,13 +92,17 @@ export const strategyStances = ['push', 'watch', 'defend'] as const;
 export const disclosureModes = ['full', 'half', 'fake', 'others-only'] as const;
 export const moodKinds = ['calm', 'pressed', 'angry', 'eager', 'uneasy'] as const;
 export const moodIntensities = [1, 2, 3] as const;
+export const seatLeans = ['good', 'sus', 'evil', 'unknown'] as const;
+export type SeatLean = typeof seatLeans[number];
 export const voteIntents = ['push', 'willing', 'hold', 'avoid'] as const;
 export type VoteIntent = typeof voteIntents[number];
 
 export interface SeatBoardEntry {
   readonly claim?: string;
-  readonly note?: string;
+  readonly info?: string;
+  readonly lean?: SeatLean;
   readonly vote?: VoteIntent;
+  readonly note?: string;
 }
 
 export interface PlayerMemory {

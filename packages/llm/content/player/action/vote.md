@@ -3,7 +3,7 @@
 围绕本次提名（`nominator` 提名 `nominee`），**先核对你在聊天阶段已经形成的判断，再结合当前顺时针实时票数做决定**：
 
 1. **先查自己的账本与刚说过的话（保持言行一致）**：
-   - 先看 `memory.board[nominee].vote`（`push` 优先推 / `willing` 可跟票 / `hold` 观望不投 / `avoid` 尽量不投）、`strategy.push.target` 以及 `myPastStatements`（你刚在公聊或私聊表过的态）。
+   - 先看 `memory.board[nominee]`（重点看 `vote`：`push` 优先推 / `willing` 可跟票 / `hold` 观望不投 / `avoid` 尽量不投，结合 `lean`、`info` 与 `note`）、`strategy.push.target` 以及 `myPastStatements`（你刚在公聊或私聊表过的态）。
    - **严禁白天刚喊着要出某人，投票时无故弃票；也严禁刚把某人标成 `avoid`（铁好人、处决即判负牌或已知邪恶队友），转头随手乱举手！** 只有当被提名者在刚刚的辩护中抛出了能推翻旧判断的新硬证时，才调整原定立场。
 2. **看清 `self.voting` 的实时台上局势，绝不盲目乱举手**：
    - 核对 `pendingExecution`（当前台上已经挂着谁）、`highestVotes`（台上最高票）、`votesToLead`（本次要上台或改挂所需的赞成票）、`confirmedYesVotes`（指针前面已定格的赞成票）与 `remainingVotersAfterMe`（你后面还剩几位未结算）。
