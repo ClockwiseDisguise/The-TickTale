@@ -1,7 +1,7 @@
 /* Keep the entire form in document flow. Only the dial uses leftover space. */
 .clock-lobby.clock-lobby--auth {
   display: flex; flex-direction: column;
-  min-height: calc(100dvh - var(--mobile-header-height) - env(safe-area-inset-top));
+  min-height: calc(100dvh - var(--mobile-header-height));
 }
 .clock-lobby--auth .auth-scene { flex: none; margin-block: auto; }
 .clock-lobby--auth .clock-stage {

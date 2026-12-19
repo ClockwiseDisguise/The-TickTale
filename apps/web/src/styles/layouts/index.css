@@ -4,8 +4,8 @@
 @import './desktop/lobby.css' (width > 900px);
 @import './desktop/room.css' (width > 900px);
 @import './desktop/seats.css' (width > 900px);
-@import './mobile/auth.css' (width <= 900px);
-@import './mobile/lobby.css' (width <= 900px);
-@import './mobile/room.css' (width <= 900px);
-@import './mobile/seats.css' (width <= 900px);
-@import './mobile/chat.css' (width <= 900px);
+@import './mobile/auth.css' (max-width: 900px);
+@import './mobile/lobby.css' (max-width: 900px);
+@import './mobile/room.css' (max-width: 900px);
+@import './mobile/seats.css' (max-width: 900px);
+@import './mobile/chat.css' (max-width: 900px);

@@ -15,13 +15,18 @@
   .game-tabs.motion-tabs > button.is-active::after { content: none; }
   .motion-tabs > button[role="tab"]:focus-visible { outline-offset: -3px; }
   :root {
-    --mobile-header-height: 40px;
+    --mobile-header-inset: 0px;
+    --mobile-header-height: calc(40px + var(--mobile-header-inset));
     --mobile-button-height: 36px;
     --mobile-button-inset: 12px;
   }
+  /* Some mobile browsers report the status bar inset even below their address bar. */
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    :root { --mobile-header-inset: env(safe-area-inset-top, 0px); }
+  }
   .app-header {
-    flex: none; height: calc(var(--mobile-header-height) + env(safe-area-inset-top));
-    padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    flex: none; height: var(--mobile-header-height);
+    padding: var(--mobile-header-inset) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
     gap: 8px; line-height: 1.4;
   }
   .app-header .brand { gap: 6px; min-height: 36px; line-height: 1.25; }
@@ -33,7 +38,7 @@
   .account-menu__panel {
     top: calc(100% + 8px); z-index: 1;
     width: min(220px, 100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
-    max-height: calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 88px - var(--mobile-header-inset) - env(safe-area-inset-bottom, 0px));
     overflow-y: auto; overscroll-behavior: contain;
     border: 1px solid var(--line); animation: none;
   }
