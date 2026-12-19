@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { Check, ChevronRight, Users } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { canEditAiSpeech, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
-import { AiConfigAlert, ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type AiConfigIssue, type StorytellerSwitchProps } from './SetupControls';
+import { AiConfigAlert, AiPlayersLink, ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type AiConfigIssue, type StorytellerSwitchProps } from './SetupControls';
 
-export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, canTakeStoryteller, onTakeStoryteller, aiConfigIssue, aiTrialMaxSeats, aiSourceSummary, onConfigureAi, onStartGame }: StorytellerSwitchProps & {
+export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryteller, onTakeStoryteller, aiConfigIssue, aiTrialMaxSeats, aiSourceSummary, onConfigureAi, onStartGame }: StorytellerSwitchProps & {
   snapshot: RoomSnapshot;
   send: SendCommand;
   onOpenMembers?(): void;
-  onFillSeats?(): void;
   aiConfigIssue?: AiConfigIssue;
   aiTrialMaxSeats?: number;
   aiSourceSummary?: string;
@@ -28,10 +27,10 @@ export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, c
   const seatedCount = snapshot.seats.filter(seat => seat.playerId).length;
   const hasEmptySeats = seatedCount < snapshot.seats.length;
   const checklist = [
-    ...(aiConfigIssue ? [{ text: '房主已配置可用 AI 模型', done: false }] : []),
+    ...(aiConfigIssue ? [{ text: '请确认房主已配置可用 AI 模型', done: false }] : []),
     { text: '已选择剧本', done: !!snapshot.scriptId },
-    { text: `所有座位已入座（${seatedCount} / ${snapshot.seats.length}）`, done: !hasEmptySeats },
-    { text: '延迟与发言设置已保存', done: !delayDirty && !speechDirty },
+    { text: hasEmptySeats ? '请邀请玩家入座或添加 AI 玩家' : '所有座位已入座', done: !hasEmptySeats },
+    { text: delayDirty || speechDirty ? '请保存延迟与发言设置' : '延迟与发言设置已保存', done: !delayDirty && !speechDirty },
   ];
 
   return <div className="game-panel-body game-stack settings-panel" aria-label="AI 主持与公开设置">
@@ -50,15 +49,10 @@ export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, c
         <h3>座位与入座</h3>
         <span className="muted">已入座 {seatedCount} / {snapshot.seats.length}</span>
       </div>
-      {canConfigure && <div className="button-row">
+      {canConfigure && <>
         <SeatCountField onDirty={setSeatsDirty} count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked} send={send} />
-        {onFillSeats ? <button type="button" className="button button--secondary" disabled={writeBlocked || seatsDirty} onClick={onFillSeats}>用 AI 补齐空位</button> : onOpenMembers && hasEmptySeats && <button type="button" className="button button--secondary" onClick={onOpenMembers}>
-          <Users size={15} aria-hidden="true" />前往房间成员添加 AI
-        </button>}
-      </div>}
-      <div className="ai-setup-seats__summary">
-        <p className="muted">角色将在开局时由 AI 随机秘密分发，玩家无需提前分配角色。</p>
-      </div>
+        {onOpenMembers && <AiPlayersLink snapshot={snapshot} onOpen={onOpenMembers} disabled={seatsDirty} />}
+      </>}
     </section>
     <TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
       statusText={locked ? '本局已锁定' : canConfigure ? '开局时应用' : '仅房主可调整'}

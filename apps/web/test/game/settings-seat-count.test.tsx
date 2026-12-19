@@ -52,6 +52,20 @@ it('allows clipping virtual seats while preserving the highest occupied human se
   expect(commands).toEqual([{ type: 'setSeatCount', value: 6 }]);
 });
 
+it('steps one seat at a time and stops at occupied human seats and script limits', () => {
+  const commands: Command[] = [];
+  const state = hostSnapshot({ phase: 'setup' });
+  mount(state, commands);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '减少座位' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '增加座位' }));
+  cleanup();
+  mount({ ...state, script: { ...state.script!, maxPlayers: 8 },
+    seats: [...state.seats, { ...state.seats[6]!, id: 's8', number: 8, playerId: undefined }] }, commands);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '增加座位' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '减少座位' }));
+  expect(commands).toEqual([{ type: 'setSeatCount', value: 8 }, { type: 'setSeatCount', value: 7 }]);
+});
+
 it('refuses to shrink below an occupied seat and keeps out-of-range input local', () => {
   const commands: Command[] = [];
   mount(hostSnapshot({ phase: 'setup' }), commands);

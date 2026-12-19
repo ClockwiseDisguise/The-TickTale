@@ -233,7 +233,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const [setKeyOpen, setSetKeyOpen] = useState(false);
   const [distributionOpen, setDistributionOpen] = useState(false);
   const [publicClaimOpen, setPublicClaimOpen] = useState(false);
-  const [managedSeat, setManagedSeat] = useState<Seat | null>(null);
+  const [managedSeatId, setManagedSeatId] = useState<string | null>(null);
+  const managedSeat = managedSeatId ? snapshot.seats.find(seat => seat.id === managedSeatId) : undefined;
   const [viewedMember, setViewedMember] = useState<RoomMember | null>(null);
   const [reviewSeatId, setReviewSeatId] = useState<string>();
   // 只有真正经历过准备期（连接中看到过未发牌快照）的客户端才播发牌动画，刷新/重连进入进行中对局时不重播。
@@ -290,7 +291,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   useEffect(() => {
     if (!publicDeclarationOpen) return;
     setSelection(null); setClosingSelection(null); selectionOrigin.current = null;
-    setConfirmation(null); setAiConfigPrompt(null); setDistributionOpen(false); setPublicClaimOpen(false); setManagedSeat(null); setViewedMember(null); setRenameOpen(false); setSetKeyOpen(false);
+    setConfirmation(null); setAiConfigPrompt(null); setDistributionOpen(false); setPublicClaimOpen(false); setManagedSeatId(null); setViewedMember(null); setRenameOpen(false); setSetKeyOpen(false);
     cancelAnimationFrame(navigationFrame.current ?? 0);
   }, [publicDeclarationOpen]);
   const showPublicClaimEntry = canOpenPublicClaim(snapshot);
@@ -340,12 +341,13 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       if (trial.maxAiSeats > 0 && aiSeatCount > trial.maxAiSeats) {
         return { aiConfigIssue: 'trial-seat-limit' };
       }
-      return { aiSourceSummary: `当前 AI 来源：平台免费体验（剩余 ${trial.accountRemaining} / ${trial.accountQuota} 次）` };
+      const remaining = `剩余 ${trial.accountRemaining} / ${trial.accountQuota} 次`;
+      return { aiSourceSummary: isCompactViewport ? `平台免费体验\n${remaining}` : `当前 AI 来源：平台免费体验（${remaining}）` };
     }
     const ready = hostAiSettings.entries.some(entry => entry.available && entry.hasKey);
     if (!ready) return { aiConfigIssue: 'unconfigured' };
     return trial?.enabled ? { aiSourceSummary: '当前 AI 来源：我的模型配置' } : {};
-  }, [hostAiError, hostAiSettings, aiSeatCount]);
+  }, [hostAiError, hostAiSettings, aiSeatCount, isCompactViewport]);
   useEffect(() => {
     if (!aiConfigIssue) setAiConfigPrompt(null);
   }, [aiConfigIssue]);
@@ -366,9 +368,10 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   }
   const canManageAiSeats = canManageAiSeatsIn(snapshot);
   const emptyCount = snapshot.seats.filter(seat => !seat.playerId).length;
-  const fillEmptySeats = isCompactViewport && canManageAiSeats && emptyCount > 0 &&
-    (snapshot.memberLimit === undefined || snapshot.roomMembers.length + emptyCount <= snapshot.memberLimit)
-    ? () => requireHostAiConfig(() => send({ type: 'fillAiSeats' }), emptyCount) : undefined;
+  const openAiPlayers = canManageAiSeats ? () => {
+    showTable('members');
+    if (staticContent.current) staticContent.current.scrollTop = 0;
+  } : undefined;
   const managedMember = managedSeat?.playerId ? snapshot.roomMembers.find(member => member.id === managedSeat.playerId) : undefined;
   const canManageStoryteller = preparing && (roomHost || host);
   // 真人与 AI 主持都统一在成员面板的「说书人身份」中收回。
@@ -526,20 +529,21 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     const eligible = state.presetCandidates
       ? state.presetCandidates.find(item => item.seat === seat.number)?.roles ?? []
       : state.network.enabledRoleIds.filter(id => state.script?.roles.includes(id) && !state.secretSeats.some(other => other.id !== seat.id && other.presetRole === id));
-    setManagedSeat(null); setDynamicTab('settings');
+    setManagedSeatId(null); setDynamicTab('settings');
     const existing = state.secretSeats.find(item => item.id === seat.id)?.presetRole;
     begin({ kind: 'roles', presetSeat: seat.number, count: 1, eligible, initialSelected: existing ? [existing] : [],
       title: `为 ${playerName(seat.number, seat.name)}预设角色`,
       complete: ([role]) => { if (role) send({ type: 'preset', id: seat.id, text: role }); } },
     { panel: 'static', setupPermission: 'storyteller' });
   }
-  function chooseAiSeat() {
+  function chooseAiSeat(seatId?: string) {
     requireHostAiConfig(() => {
+      if (seatId) { send({ type: 'addAiAtSeat', id: seatId }); return; }
       const freeSeats = (state: RoomSnapshot) => state.seats.filter(seat => !seat.playerId).map(seat => seat.id);
       begin({ kind: 'players', count: 1, eligible: freeSeats(snapshot), title: '选择 AI 玩家的空座位',
         currentCandidates: freeSeats, finishOnPick: true, complete: ([id]) => { if (id) send({ type: 'addAiAtSeat', id }); },
       }, { panel: 'static', setupPermission: 'aiSeats' });
-    });
+    }, 1);
   }
   function arrangeMember(member: RoomMember) {
     const candidates = (state: RoomSnapshot) => state.seats.filter(seat => live ? seat.playerId !== member.id : !seat.playerId);
@@ -593,7 +597,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   }
   function choosePerceivedRole(seat: Seat) {
     if (!host || snapshot.phase !== 'setup' || snapshot.rolesDealt) return;
-    setManagedSeat(null);
+    setManagedSeatId(null);
     const choice = snapshot.setupChoices.find(item => item.seat === seat.number);
     if (choice) begin({ kind: 'roles', count: 1, eligible: choice.candidates, initialSelected: choice.value ? [choice.value] : [],
       currentCandidates: state => state.setupChoices.find(item => item.seat === seat.number && item.id === choice.id)?.candidates ?? [],
@@ -621,7 +625,15 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       cancel: () => { setNoteSeatId(seat.id); } },
     { panel: 'static' });
   }
-  function seatClick(seat: Seat) { if (editingGrimoire) return editingGrimoire.open(seat.number); if (snapshot.phase === 'setup' && !snapshot.rolesDealt) { if (host) preset(seat); else if (seat.id === snapshot.selfSeatId) setManagedSeat(seat); else if (!seat.playerId) send({ type: 'sit', id: seat.id }); } else if (snapshot.phase === 'finished') reviewSeat(seat); else if (seatNotesActive) setNoteSeatId(seat.id); }
+  function seatClick(seat: Seat) {
+    if (editingGrimoire) return editingGrimoire.open(seat.number);
+    if (preparing) {
+      if (host) preset(seat);
+      else if (seat.id === snapshot.selfSeatId || (canManageAiSeats && snapshot.roomMembers.some(member => member.id === seat.playerId && member.aiControlled))) setManagedSeatId(seat.id);
+      else if (!seat.playerId) send({ type: 'sit', id: seat.id });
+    } else if (snapshot.phase === 'finished') reviewSeat(seat);
+    else if (seatNotesActive) setNoteSeatId(seat.id);
+  }
   useEffect(() => () => cancelAnimationFrame(navigationFrame.current ?? 0), []);
   useLayoutEffect(() => {
     if (selection && !selectionSourceAvailable(snapshot)) finishSelection();
@@ -711,7 +723,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   }, [active, live?.focusRequest?.key, focusPanel?.key, snapshot.network.connection]);
   useEffect(() => {
     if (!snapshot.rolesDealt) return;
-    setManagedSeat(null); setDistributionOpen(false); setConfirmation(null); setAiConfigPrompt(null);
+    setManagedSeatId(null); setDistributionOpen(false); setConfirmation(null); setAiConfigPrompt(null);
     setSelection(null); setClosingSelection(null); selectionOrigin.current = null;
     cancelAnimationFrame(navigationFrame.current ?? 0);
   }, [snapshot.rolesDealt]);
@@ -791,12 +803,12 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
           onClearSeat={() => { setReviewSeatId(undefined); }} />;
       case 'settings':
         return snapshot.storytellerKind === 'ai'
-          ? <PublicSetupPanel snapshot={snapshot} send={send} onFillSeats={fillEmptySeats}
-            onOpenMembers={canManageAiSeats ? () => showTable('members') : undefined}
+          ? <PublicSetupPanel snapshot={snapshot} send={send} onOpenMembers={openAiPlayers}
             aiConfigIssue={aiConfigIssue} aiTrialMaxSeats={aiTrialMaxSeats} aiSourceSummary={aiSourceSummary} onConfigureAi={openAiSettings}
             onStartGame={() => requireHostAiConfig(() => send({ type: 'distribute' }))}
             canTakeStoryteller={roomManagement && canTakeStoryteller} onTakeStoryteller={takeStoryteller} />
           : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} onRestart={onRestart}
+            onOpenMembers={openAiPlayers}
             onGuestGuide={exitGuest && snapshot.phase !== 'finished' ? startGuestTour : undefined}
             onClose={liveSettingsOpen ? () => setLiveSettingsOpen(false) : undefined}
             canTakeStoryteller={roomManagement && canTakeStoryteller} canUseAiStoryteller={roomManagement && canUseAiStoryteller}
@@ -891,9 +903,13 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
               seatNotes={seatNotes.notes}
               onOpenPublicClaim={showPublicClaimEntry && !publicDeclarationOpen ? () => setPublicClaimOpen(true) : undefined}
               selection={selection} onChoose={choose} onSeat={seatClick} onPerceivedRole={choosePerceivedRole}
-              onManage={seat => editingGrimoire ? editingGrimoire.open(seat.number) : snapshot.phase === 'finished' ? reviewSeat(seat) : preparing ? setManagedSeat(seat) : seatNotesActive ? setNoteSeatId(seat.id) : undefined} now={now} />}
+              onManage={seat => editingGrimoire ? editingGrimoire.open(seat.number) : snapshot.phase === 'finished' ? reviewSeat(seat) : preparing ? setManagedSeatId(seat.id) : seatNotesActive ? setNoteSeatId(seat.id) : undefined} now={now} />}
             {staticTab === 'members' && <RoomMembersPanel
-              aiSeats={canManageAiSeats ? { pick: chooseAiSeat, fill: () => requireHostAiConfig(() => send({ type: 'fillAiSeats' }), emptyCount), clear: () => send({ type: 'clearAiSeats' }) } : undefined}
+              aiSeats={canManageAiSeats ? {
+                pick: () => chooseAiSeat(),
+                fill: () => requireHostAiConfig(() => send({ type: 'fillAiSeats' }), emptyCount),
+                clear: () => send({ type: 'clearAiSeats' }),
+              } : undefined}
               aiConfigIssue={aiConfigIssue} aiTrialMaxSeats={aiTrialMaxSeats} onConfigureAi={openAiSettings}
               onTransferHost={roomManagement && snapshot.isRoomHost
                 ? member => confirm('转让房主', '确认将房间管理权交给' + member.name + '？', () => send({ type: 'transferHost', id: member.id }))
@@ -991,7 +1007,37 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     })()}
     {active && !publicDeclarationOpen && distributionOpen && host && preparing && <Modal title="确认分发角色" onClose={() => setDistributionOpen(false)} footer={<><button className="button button--secondary" onClick={() => setDistributionOpen(false)}>返回修改</button><button className="button button--primary" disabled={remoteWriteBlocked(snapshot) || !readyToDistribute(snapshot)} onClick={() => { if (!readyToDistribute(snapshot)) return; if (snapshot.roomMembers.some(member => member.aiControlled) && aiConfigIssue) { setDistributionOpen(false); setAiConfigPrompt(aiConfigIssue); return; } send({ type: 'distribute' }); }}>确认分发</button></>}><p>{live ? '请核对座次和角色，确认后座次将锁定。可用「给玩家看」逐一展示身份。' : '请核对角色配置。分发后座位将锁定，玩家仅会收到各自视角下的身份。'}</p><AllocationCounts snapshot={snapshot} /><SetupIssues snapshot={snapshot} />{!readyToDistribute(snapshot) && <p className="form-error" role="status">房间准备状态已变化，请返回修改后重新核对。</p>}<div className="distribution-review">{snapshot.seats.map(seat => { const secret = snapshot.secretSeats.find(item => item.id === seat.id); const role = roleById(secret?.presetRole); return <div key={seat.id}><span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} /><span>{role ? <RoleName id={role.id} /> : '未分配'}{secret?.presetPerceivedRole && <small className="drunk-perception">{role?.id === 'Alchemist' ? '能力' : '认知'}：<RoleName id={secret.presetPerceivedRole} /></small>}</span></div>; })}</div></Modal>}
     {active && !publicDeclarationOpen && viewedMember && <PlayerProfileModal accountId={viewedMember.id} fallbackName={viewedMember.name} onClose={() => setViewedMember(null)} />}
-    {active && !publicDeclarationOpen && managedSeat && <Modal title={playerName(managedSeat.number, managedSeat.name ?? '空座位')} onClose={() => setManagedSeat(null)}><div className="game-stack">{snapshot.phase === 'setup' ? host ? <><button className="button button--secondary" onClick={() => preset(managedSeat)}>选择 / 更换预设角色</button><button className="button button--ghost" onClick={() => { send({ type: 'preset', id: managedSeat.id, text: '' }); setManagedSeat(null); }}>清除角色预设</button>{!managedSeat.playerId && !!snapshot.roomMembers.some(member => member.seat === null && !member.storyteller) && <div className="game-stack"><p className="muted">选择一名未落座成员坐到 {managedSeat.number} 号座位：</p>{snapshot.roomMembers.filter(member => member.seat === null && !member.storyteller).map(member => <button key={member.id} type="button" className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={remoteWriteBlocked(snapshot)} onClick={() => { send({ type: 'assignSeat', id: member.id, value: managedSeat.number }); setManagedSeat(null); }}>安排「{member.name}」入座</button>)}</div>}{managedMember?.aiControlled && canManageAiSeats && <button className="button button--secondary" onClick={() => { setManagedSeat(null); kickMember(managedMember); }}>移除 AI 玩家</button>}{!live && managedSeat.playerId && !managedMember?.aiControlled && <button className="button button--secondary" onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移出座位', `确认将 ${target.name} 移出座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: target.id })); }}>将玩家移出座位</button>}{!live && <button className="button button--danger" disabled={remoteWriteBlocked(snapshot) || snapshot.seats.length <= 5} onClick={() => { const target = managedSeat; setManagedSeat(null); confirm('移除座位', `确认${target.playerId ? '移出玩家并' : ''}移除 ${target.number} 号座位？该座位的角色预设将被清除，其余座位的配置会按新编号保留。`, () => send({ type: 'removeSeat', id: target.id })); }}>移除{managedSeat.playerId ? '玩家及' : ''}座位</button>}</> : managedSeat.id === snapshot.selfSeatId ? <button className="button button--secondary" onClick={() => { send({ type: 'stand' }); setManagedSeat(null); }}>离开座位</button> : <p className="muted">{managedSeat.playerId ? '这个座位已有玩家。' : '点击圆形座位即可落座。'}</p> : <><div className="revealed-role"><RoleIcon role={roleById(managedSeat.revealedRole)} size={90} /><h3>{roleById(managedSeat.revealedRole)?.name}</h3><p>{managedSeat.revealedFaction === 'good' ? '善良' : '邪恶'}阵营 · {managedSeat.alive ? '存活' : '死亡'}</p>{managedSeat.perceivedReveal && <p>自以为：{roleById(managedSeat.perceivedReveal)?.name}</p>}</div><p>{roleById(managedSeat.revealedRole)?.text}</p></>}</div></Modal>}
+    {active && !publicDeclarationOpen && managedSeat && <Modal title={playerName(managedSeat.number, managedSeat.name ?? '空座位')} onClose={() => setManagedSeatId(null)}>
+      <div className="game-stack">
+        {snapshot.phase === 'setup' ? <>
+          {canManageAiSeats && !managedSeat.playerId && <button className="button button--secondary"
+            disabled={remoteWriteBlocked(snapshot) || (snapshot.memberLimit !== undefined && snapshot.roomMembers.length >= snapshot.memberLimit)}
+            onClick={() => { setManagedSeatId(null); chooseAiSeat(managedSeat.id); }}>在此座位添加 AI 玩家</button>}
+          {canManageAiSeats && managedMember?.aiControlled && <button className="button button--secondary" disabled={remoteWriteBlocked(snapshot)}
+            onClick={() => { setManagedSeatId(null); kickMember(managedMember); }}>移除 AI 玩家</button>}
+          {host ? <>
+            <button className="button button--secondary" onClick={() => preset(managedSeat)}>选择 / 更换预设角色</button>
+            <button className="button button--ghost" onClick={() => { send({ type: 'preset', id: managedSeat.id, text: '' }); setManagedSeatId(null); }}>清除角色预设</button>
+            {!managedSeat.playerId && snapshot.roomMembers.some(member => member.seat === null && !member.storyteller) && <div className="game-stack">
+              <p className="muted">选择一名未落座成员坐到 {managedSeat.number} 号座位：</p>
+              {snapshot.roomMembers.filter(member => member.seat === null && !member.storyteller).map(member => <button key={member.id} type="button"
+                className="button button--secondary" aria-label={`安排${member.name}入座`} disabled={remoteWriteBlocked(snapshot)}
+                onClick={() => { send({ type: 'assignSeat', id: member.id, value: managedSeat.number }); setManagedSeatId(null); }}>安排「{member.name}」入座</button>)}
+            </div>}
+            {!live && managedSeat.playerId && !managedMember?.aiControlled && <button className="button button--secondary" onClick={() => {
+              setManagedSeatId(null);
+              confirm('移出座位', `确认将 ${managedSeat.name} 移出座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: managedSeat.id }));
+            }}>将玩家移出座位</button>}
+            {!live && <button className="button button--danger" disabled={remoteWriteBlocked(snapshot) || snapshot.seats.length <= 5} onClick={() => {
+              setManagedSeatId(null);
+              confirm('移除座位', `确认${managedSeat.playerId ? '移出玩家并' : ''}移除 ${managedSeat.number} 号座位？该座位的角色预设将被清除，其余座位的配置会按新编号保留。`, () => send({ type: 'removeSeat', id: managedSeat.id }));
+            }}>移除{managedSeat.playerId ? '玩家及' : ''}座位</button>}
+          </> : managedSeat.id === snapshot.selfSeatId
+            ? <button className="button button--secondary" onClick={() => { send({ type: 'stand' }); setManagedSeatId(null); }}>离开座位</button>
+            : !(canManageAiSeats && managedMember?.aiControlled) && <p className="muted">{managedSeat.playerId ? '这个座位已有玩家。' : '点击圆形座位即可落座。'}</p>}
+        </> : <><div className="revealed-role"><RoleIcon role={roleById(managedSeat.revealedRole)} size={90} /><h3>{roleById(managedSeat.revealedRole)?.name}</h3><p>{managedSeat.revealedFaction === 'good' ? '善良' : '邪恶'}阵营 · {managedSeat.alive ? '存活' : '死亡'}</p>{managedSeat.perceivedReveal && <p>自以为：{roleById(managedSeat.perceivedReveal)?.name}</p>}</div><p>{roleById(managedSeat.revealedRole)?.text}</p></>}
+      </div>
+    </Modal>}
     {!live && resultKey && <SettlementNotice key={resultKey} storageKey={resultKey} snapshot={snapshot}
       active={active && !publicDeclarationOpen} onViewSettlement={viewSettlement} />}
     {active && publicDeclarationOpen && !publicDeclaration && <DeclarationFlowDialog

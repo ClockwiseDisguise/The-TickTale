@@ -30,15 +30,28 @@
   background: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 
-.ai-setup-seats__summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  margin-top: 10px;
+.setup-seat-editor, .setup-seat-confirm {
+  display: flex; align-items: center; gap: 8px;
 }
-
-.ai-setup-seats__summary > p {
-  margin: 0;
+.setup-seat-editor { flex-wrap: wrap; gap: 6px 16px; font-size: .9375rem; }
+.setup-seat-editor .setup-seat-stepper { display: grid; grid-template-columns: 40px 52px 40px; gap: 8px; }
+.setup-seat-editor .setup-seat-stepper button {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 1px solid var(--line); border-radius: 7px; color: var(--hot); background: var(--surface-soft);
 }
+.setup-seat-editor button:disabled { opacity: .4; }
+.setup-seat-editor .setup-seat-stepper button:enabled:is(:hover,:active) { border-color: var(--metal); background: var(--alt); }
+.game-app .settings-panel .setup-seat-editor .setup-seat-stepper input[type=number] {
+  width: 100%; min-width: 0; min-height: 40px; height: 40px; padding: 0; border-radius: 7px;
+  text-align: center; font-size: 1rem; appearance: textfield;
+}
+.setup-seat-editor input::-webkit-inner-spin-button { appearance: none; }
+.setup-seat-confirm { flex-basis: 100%; justify-content: flex-end; flex-wrap: wrap; }
+.setup-seat-confirm .field__error { margin-right: auto; }
+.setup-seat-confirm .text-button { min-width: 40px; min-height: 36px; }
+.setup-ai-players {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; margin-top: 12px; padding: 6px 12px;
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 7px; color: var(--hot); font-size: .9375rem;
+}
+.setup-ai-players:enabled:is(:hover,:active) { border-color: var(--metal); }
+.setup-ai-players span { margin-left: auto; color: var(--muted); font-size: .8125rem; }

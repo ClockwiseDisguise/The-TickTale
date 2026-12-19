@@ -111,20 +111,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxS
     </li>;
   }
 
-  return <div className="game-panel-body room-members-panel">
-    <header className="member-overview">
-      <div>
-        <h3>房间成员 <span className="member-overview__count">{members.length}{!onRename && snapshot.memberLimit !== undefined && ` / ${snapshot.memberLimit}`}</span></h3>
-        <p>已落座 <strong>{seated.length} / {snapshot.seats.length}</strong>{!onRename && <span>真人 {members.length - aiCount} · AI {aiCount}</span>}</p>
-      </div>
-      {onInvite && <div className="member-overview__actions">
-        <button type="button" className="button button--secondary" onClick={onInvite}><UserPlus size={16} />邀请好友</button>
-      </div>}
-    </header>
-
-    {(showStorytellerBar || aiSeats) && <CompactGroup title={showStorytellerBar ? aiSeats ? '主持与 AI 玩家' : '主持方式' : 'AI 玩家'}
-      summary={snapshot.storytellerKind === 'ai' ? 'AI 主持' : currentStoryteller?.name}>
-    <section className="member-toolbar" aria-label="房间快捷管理">
+  const toolbar = <section className="member-toolbar" aria-label="房间快捷管理">
       {aiConfigIssue && (aiSeats || snapshot.storytellerKind === 'ai' || canUseAiStoryteller) && <AiConfigAlert issue={aiConfigIssue} maxAiSeats={aiTrialMaxSeats} onConfigure={onConfigureAi} />}
       {showStorytellerBar && <div className="member-toolbar__row">
         <div className="member-toolbar__info">
@@ -152,13 +139,29 @@ export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxS
               : '使用开局时房主的模型配置；含 AI 对局不计入胜率。'}</p>
           </div>
         </div>
-        <div className="member-toolbar__actions">
-          <button type="button" className="button button--secondary" aria-label="选择空座位添加 AI" disabled={busy || !emptySeats || !available} onClick={aiSeats.pick}>添加 AI</button>
-          <button type="button" className="button button--secondary" disabled={busy || !emptySeats || available < emptySeats} onClick={aiSeats.fill}>用 AI 填满空座位</button>
-          <button type="button" className="button button--ghost member-list__danger-action" disabled={busy || !aiCount} onClick={aiSeats.clear}>清除全部 AI</button>
+        <div className="member-toolbar__actions member-toolbar__actions--ai">
+          <button type="button" className="button button--secondary" aria-label="选择空座位添加 AI" disabled={busy || !emptySeats || !available} onClick={aiSeats.pick}>{compact ? '选座添加' : '添加 AI'}</button>
+          <button type="button" className="button button--secondary" aria-label="用 AI 填满空座位" disabled={busy || !emptySeats || available < emptySeats} onClick={aiSeats.fill}>{compact ? '补齐空位' : '用 AI 填满空座位'}</button>
+          <button type="button" className="button button--ghost member-list__danger-action" aria-label="清除全部 AI" disabled={busy || !aiCount} onClick={aiSeats.clear}>{compact ? '清除全部' : '清除全部 AI'}</button>
         </div>
       </div>}
-    </section></CompactGroup>}
+    </section>;
+
+  return <div className="game-panel-body room-members-panel">
+    <header className="member-overview">
+      <div>
+        <h3>房间成员 <span className="member-overview__count">{members.length}{!onRename && snapshot.memberLimit !== undefined && ` / ${snapshot.memberLimit}`}</span></h3>
+        <p>已落座 <strong>{seated.length} / {snapshot.seats.length}</strong>{!onRename && <span>真人 {members.length - aiCount} · AI {aiCount}</span>}</p>
+      </div>
+      {onInvite && <div className="member-overview__actions">
+        <button type="button" className="button button--secondary" onClick={onInvite}><UserPlus size={16} />邀请好友</button>
+      </div>}
+    </header>
+
+    {aiSeats ? toolbar : showStorytellerBar && <CompactGroup title="主持方式"
+      summary={snapshot.storytellerKind === 'ai' ? 'AI 主持' : currentStoryteller?.name}>
+      {toolbar}
+    </CompactGroup>}
 
     {members.length > 0 && <section className="member-group">
       <ul className="member-list" aria-label="房间成员列表">

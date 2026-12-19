@@ -15,7 +15,7 @@ import { FirstNightControl } from './FirstNightControl';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
 import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
-import { ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type StorytellerSwitchProps } from './SetupControls';
+import { AiPlayersLink, ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type StorytellerSwitchProps } from './SetupControls';
 import { playerName } from '../text/playerName';
 import { mergeOutsiderOptions, type MergedOutsiderOption } from './outsiderAdjustments';
 
@@ -70,7 +70,7 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
   </div>;
 }
 
-export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, onGuestGuide, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void; onGuestGuide?(): void }) {
+export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, onGuestGuide, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void; onGuestGuide?(): void; onOpenMembers?(): void }) {
   const live = useLive();
   const guest = !!useGuestExit();
   const compact = useViewportMatch(compactViewportQuery);
@@ -115,6 +115,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
         <SeatCountField onDirty={setSeatsDirty} count={snapshot.seats.length} min={live ? snapshot.script?.minPlayers ?? 5 : seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
         <button className={compact ? 'text-button setup-tool' : 'button button--secondary'} disabled={writeBlocked || seatsDirty || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={randomize}><Dices size={16} />随机预设角色</button>
       </div>}
+      {!locked && onOpenMembers && <AiPlayersLink snapshot={snapshot} onOpen={onOpenMembers} disabled={seatsDirty} />}
       {(!guest || snapshot.script) && <AllocationCounts snapshot={snapshot} />}
       {!locked && <OutsiderAdjustmentPills snapshot={snapshot} disabled={writeBlocked} send={send} />}
       {!locked && snapshot.setupChoices.filter(choice => !cornerChoiceSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}

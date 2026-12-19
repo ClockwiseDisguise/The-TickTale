@@ -263,55 +263,50 @@ function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS
   </Field>;
 }
 
-/** 人数编辑保留在本地，只有确认或回车才提交。 */
+export function AiPlayersLink({ snapshot, onOpen, disabled }: { snapshot: RoomSnapshot; onOpen(): void; disabled: boolean }) {
+  const count = snapshot.roomMembers.filter(member => member.aiControlled).length;
+  const vacant = snapshot.seats.filter(seat => !seat.playerId).length;
+  return <button type="button" className="setup-ai-players" aria-label="配置 AI 玩家" onClick={onOpen} disabled={disabled}>
+    <Bot size={17} aria-hidden="true" />配置 AI 玩家
+    <span>{count} 位 AI · {vacant} 个空位</span><ChevronRight size={16} aria-hidden="true" />
+  </button>;
+}
+
+/** 加减按钮直接调整一席，正式房间手输人数需确认。 */
 export function SeatCountField({ count, min, max, disabled, send, onDirty }: { onDirty(dirty: boolean): void; count: number; min: number; max: number; disabled: boolean; send: SendCommand }) {
-  const compact = useViewportMatch(compactViewportQuery);
+  const guest = !!useGuestExit();
   const [draft, setDraft] = useState(String(count));
   useEffect(() => setDraft(String(count)), [count]);
   const next = Number(draft);
-  const guest = !!useGuestExit();
-  const pending = (compact || guest) && next !== count;
+  const pending = next !== count;
   useEffect(() => {
     onDirty(pending);
     return () => onDirty(false);
   }, [pending, onDirty]);
-  const canCommit = !disabled && Number.isInteger(next) && next !== count && next >= min && next <= max;
+  const canCommit = !disabled && Number.isInteger(next) && pending && next >= min && next <= max;
   const commit = () => {
     if (canCommit) send({ type: 'setSeatCount', value: next });
   };
-  if (guest) {
-    return <div className="guest-seats">
-      <span>座位人数</span>
-      <div>
-        <button type="button" aria-label="减少座位" disabled={disabled || count <= min} onClick={() => send({ type: 'setSeatCount', value: count - 1 })}><Minus size={16} /></button>
-        <input type="number" aria-label="座位人数" inputMode="numeric" min={min} max={max} value={draft} disabled={disabled}
-          onChange={event => setDraft(event.target.value)} onBlur={() => { if (canCommit) commit(); else setDraft(String(count)); }}
-          onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
-        <button type="button" aria-label="增加座位" disabled={disabled || count >= max} onClick={() => send({ type: 'setSeatCount', value: count + 1 })}><Plus size={16} /></button>
-      </div>
-    </div>;
-  }
-  if (compact) {
-    return <div className="setup-seat-editor">
-      <label>座位人数
-        <input type="number" inputMode="numeric" min={min} max={max} value={draft} disabled={disabled}
-          onChange={event => setDraft(event.target.value)}
-          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
-      </label>
-      {pending && <>
-        <button type="button" className="text-button" onClick={() => setDraft(String(count))}>取消</button>
-        <button type="button" className="text-button" aria-label="确认座位人数" disabled={!canCommit} onClick={commit}>确认</button>
-        {!canCommit && !disabled && <span role="alert" className="field__error">可设 {min}–{max} 座</span>}
-      </>}
-    </div>;
-  }
-  return <div className="seat-count-control">
-    <label className="field seat-count-field">
-      <span>座位人数</span>
-      <input type="number" inputMode="numeric" min={min} max={max} step={1} value={draft} disabled={disabled}
+  return <div className={guest ? 'guest-seats' : 'setup-seat-editor'}>
+    <span>座位人数</span>
+    <div className="setup-seat-stepper">
+      <button type="button" aria-label="减少座位" disabled={disabled || pending || count <= min} onClick={() => send({ type: 'setSeatCount', value: count - 1 })}><Minus size={16} /></button>
+      <input type="number" aria-label="座位人数" inputMode="numeric" min={min} max={max} value={draft} disabled={disabled}
         onChange={event => setDraft(event.target.value)}
-        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
-    </label>
-    <button type="button" className="button button--secondary" aria-label="确认座位人数" disabled={!canCommit} onClick={commit}>确认</button>
+        onBlur={guest ? () => { if (canCommit) commit(); else setDraft(String(count)); } : undefined}
+        onKeyDown={event => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            if (guest) event.currentTarget.blur();
+            else commit();
+          }
+        }} />
+      <button type="button" aria-label="增加座位" disabled={disabled || pending || count >= max} onClick={() => send({ type: 'setSeatCount', value: count + 1 })}><Plus size={16} /></button>
+    </div>
+    {!guest && pending && <div className="setup-seat-confirm">
+      {!canCommit && !disabled && <span role="alert" className="field__error">可设 {min}–{max} 座</span>}
+      <button type="button" className="text-button" onClick={() => setDraft(String(count))}>取消</button>
+      <button type="button" className="text-button" aria-label="确认座位人数" disabled={!canCommit} onClick={commit}>确认</button>
+    </div>}
   </div>;
 }

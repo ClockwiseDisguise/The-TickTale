@@ -153,6 +153,42 @@ it('maps AI-host preparation to five fixed destinations without a More drawer', 
   expect(screen.getByRole('button', { name: 'AI 主持设置' })).toBeTruthy();
 });
 
+it('opens AI seat management without filling seats, including when all seats are occupied', () => {
+  const state = playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, rolesDealt: false });
+  state.roomMembers[0]!.host = true;
+  state.roomMembers[1]!.aiControlled = true;
+  const store = mount(state);
+  fireEvent.click(screen.getByRole('button', { name: '配置 AI 玩家' }));
+  expect(screen.getByRole('tab', { name: '成员' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '清除全部 AI' }).disabled).toBe(false);
+  expect(store.commands.some(command => command.type === 'fillAiSeats')).toBe(false);
+
+  act(() => store.replace({ ...state, seats: state.seats.map(seat => seat.number === 7 ? { ...seat, playerId: undefined, name: undefined } : seat),
+    roomMembers: state.roomMembers.filter(member => member.seat !== 7) }));
+  fireEvent.click(screen.getByRole('button', { name: '选择空座位添加 AI' }));
+  fireEvent.click(screen.getByRole('button', { name: '7号，空座位' }));
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'addAiAtSeat', id: 's7' }]);
+});
+
+it('lets the AI host manage a single AI from the table and preserves tap to sit', () => {
+  const state = playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, rolesDealt: false });
+  state.roomMembers[1]!.aiControlled = true;
+  state.roomMembers.pop();
+  state.seats[6] = { ...state.seats[6]!, playerId: undefined, name: undefined };
+  const store = mount(state);
+  navigate('圆桌');
+  fireEvent.click(screen.getByRole('button', { name: '7号 空座位' }));
+  fireEvent.click(screen.getByRole('button', { name: '在此座位添加 AI 玩家' }));
+  expect(store.commands).toContainEqual({ type: 'addAiAtSeat', id: 's7' });
+  fireEvent.click(screen.getByRole('button', { name: '7号，空座位' }));
+  expect(store.commands).toContainEqual({ type: 'sit', id: 's7' });
+  fireEvent.click(screen.getByRole('button', { name: '2号，玩家2' }));
+  fireEvent.click(screen.getByRole('button', { name: '移除 AI 玩家' }));
+  expect(store.commands.some(command => command.type === 'kick')).toBe(false);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认' }));
+  expect(store.commands).toContainEqual({ type: 'kick', id: 'p2' });
+});
+
 it('only finishes a mobile optional pair at an allowed count and respects refreshed bounds', () => {
   const action = targetAction('Seamstress');
   const decision = { ...action.decision!, min: 0, max: 2, allowedCounts: [0, 2] };

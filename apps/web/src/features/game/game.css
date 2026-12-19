@@ -733,17 +733,6 @@
   min-height:39px;
   width:100%
 }
-.seat-count-field{
-  width:6rem
-}
-.seat-count-control { display: flex; align-items: flex-end; gap: 8px; }
-.seat-count-field input{
-  min-height:39px
-}
-/* 字段带标签时整行比按钮高，按钮跟随输入框底边对齐。 */
-.seat-count-control + .button{
-  align-self:flex-end
-}
 .setup-readiness{
   border:1px solid #c7a56a30;
   background:#111b2b66;
