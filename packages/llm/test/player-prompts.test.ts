@@ -625,8 +625,8 @@ it('keeps an eight-seat public turn with an existing bluff below the previous pa
   const total = messages[0].content.length + messages[1].content.length;
   const length = JSON.stringify(JSON.parse(messages[1].content).contract).length;
   expect.soft(length).toBeLessThan(250);
-  // Baseline on 20c456f for this same eight-seat fixture: 11,204 UTF-16 code units.
-  expect(total).toBeLessThan(11_204);
+  // Guardrail against accidental prompt bloat while leaving room for explicit role-perception guidance.
+  expect(total).toBeLessThan(13_500);
 });
 
 it('shares the same system bytes across all seats, speech channels and action kinds', async () => {
