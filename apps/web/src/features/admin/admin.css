@@ -227,3 +227,28 @@
   .invitation-created-heading { gap: 8px; flex-wrap: wrap; }
   .invitation-list-heading { gap: 12px; margin-top: 20px; }
 }
+
+.admin-trial { display: grid; gap: 18px; }
+.admin-trial h2 { display: flex; align-items: center; gap: 8px; }
+.trial-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.trial-stat-card { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--surface) 80%, transparent); }
+.trial-stat-card > span { color: var(--subtle); font-size: 0.78rem; }
+.trial-stat-card > strong { color: var(--gold-bright); font-family: var(--font-display); font-size: 1.25rem; }
+.trial-stat-card > small { color: var(--muted); font-size: 0.75rem; line-height: 1.45; }
+.trial-config-card { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--surface) 65%, transparent); }
+.trial-config-card__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.trial-config-card__header h3 { margin: 0; font-size: 1rem; color: var(--gold-bright); }
+.trial-switch, .trial-checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.875rem; color: var(--text); }
+.trial-config-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+.trial-config-card__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.trial-test-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.trial-accounts-section { display: grid; gap: 12px; }
+.trial-accounts-section__header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.trial-accounts-section__header h3 { margin: 0; font-size: 1rem; color: var(--gold-bright); }
+.trial-accounts-section__header p { margin: 4px 0 0; font-size: 0.8125rem; }
+.trial-search-results { padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--surface) 75%, transparent); }
+.trial-search-results ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.trial-search-results li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+@media (max-width: 900px) {
+  .trial-stats-grid, .trial-config-grid { grid-template-columns: 1fr; }
+}

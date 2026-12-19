@@ -124,3 +124,42 @@ it('blocks AI handover and AI game start with a setup prompt when host has no us
   expect(screen.getByRole('dialog', { name: '需要先配置 AI 模型' })).toBeTruthy();
   expect(aiDispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'distribute' }));
 });
+
+it('allows AI handover and AI game start without personal models when platform trial is active and available', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/accounts/me/ai-settings') {
+      return Response.json({
+        entries: [],
+        updatedAt: null,
+        trial: {
+          enabled: true,
+          available: true,
+          mode: 'trial',
+          explicitMode: 'auto',
+          eligible: true,
+          accountQuota: 250,
+          accountUsed: 0,
+          accountRemaining: 250,
+          siteDailyLimit: 3000,
+          siteDailyUsed: 0,
+          siteDailyRemaining: 3000,
+          nextResetAt: Date.parse('2026-06-16T04:00:00+08:00'),
+          maxAiSeats: 0,
+          modelLabel: 'OpenAI · gpt-4.1-mini',
+          unavailableReason: null,
+        },
+      });
+    }
+    return Response.json({ items: [] });
+  }));
+  const aiStore = snapshotStore(playerSnapshot({
+    phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true, canStartGame: true,
+    roomMembers: [{ id: 'host', name: '房主', seat: 1, host: true, storyteller: false, self: true }],
+  }));
+  const aiDispatchSpy = vi.spyOn(aiStore.adapter, 'dispatch');
+  render(<GameRoom room={room} adapterFactory={() => aiStore.adapter} onLeave={() => {}} onProfile={() => {}} />);
+  await screen.findByText(/当前 AI 来源：平台免费体验（剩余 250 \/ 250 次）/);
+  fireEvent.click(screen.getByRole('button', { name: '开始对局' }));
+  expect(screen.queryByRole('dialog', { name: '需要先配置 AI 模型' })).toBeNull();
+  expect(aiDispatchSpy).toHaveBeenCalledWith({ type: 'distribute' });
+});

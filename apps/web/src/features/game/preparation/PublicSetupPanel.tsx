@@ -6,12 +6,14 @@ import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
 import { AiConfigAlert, ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type AiConfigIssue, type StorytellerSwitchProps } from './SetupControls';
 
-export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, canTakeStoryteller, onTakeStoryteller, aiConfigIssue, onConfigureAi, onStartGame }: StorytellerSwitchProps & {
+export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, canTakeStoryteller, onTakeStoryteller, aiConfigIssue, aiTrialMaxSeats, aiSourceSummary, onConfigureAi, onStartGame }: StorytellerSwitchProps & {
   snapshot: RoomSnapshot;
   send: SendCommand;
   onOpenMembers?(): void;
   onFillSeats?(): void;
   aiConfigIssue?: AiConfigIssue;
+  aiTrialMaxSeats?: number;
+  aiSourceSummary?: string;
   onConfigureAi?(): void;
   onStartGame?(): void;
 }) {
@@ -36,7 +38,11 @@ export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, c
     <h2 className="sr-only">AI 主持设置</h2>
     <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
       canTakeStoryteller={canTakeStoryteller} onTakeStoryteller={onTakeStoryteller} />
-    {canConfigure && aiConfigIssue && <AiConfigAlert issue={aiConfigIssue} onConfigure={onConfigureAi} />}
+    {canConfigure && aiConfigIssue && <AiConfigAlert issue={aiConfigIssue} maxAiSeats={aiTrialMaxSeats} onConfigure={onConfigureAi} />}
+    {canConfigure && !aiConfigIssue && aiSourceSummary && <div className="game-callout storyteller-mode__alert" role="status">
+      <p>{aiSourceSummary}</p>
+      {onConfigureAi && <button type="button" className="button button--ghost button--small" onClick={onConfigureAi}>切换来源</button>}
+    </div>}
     <ScriptSelectorSection snapshot={snapshot} mode="ai" locked={locked} disabled={writeBlocked || !canConfigure}
       onSelect={script => send({ type: 'script', script })} />
     <section className="game-section setup-seats">

@@ -253,6 +253,13 @@
       "when": 1797646376995,
       "tag": "0035_wild_makkari",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797648000000,
+      "tag": "0036_ai_trial",
+      "breakpoints": true
     }
   ]
 }

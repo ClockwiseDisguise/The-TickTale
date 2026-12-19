@@ -181,11 +181,48 @@ export const aiModelEntrySummarySchema = z.strictObject({
   reasoningEffort: z.enum(AI_REASONING_EFFORTS).exclude(['auto']).optional(),
   maxTokens: z.number().int().min(1).max(MAX_AI_OUTPUT_TOKENS).optional(),
 });
+export const aiTrialUnavailableReasonSchema = z.enum([
+  'disabled', 'unconfigured', 'account-disabled', 'account-exhausted', 'site-daily-exhausted', 'seat-limit',
+]);
+
+export const accountAiTrialViewSchema = z.strictObject({
+  enabled: z.boolean(),
+  available: z.boolean(),
+  mode: z.enum(['trial', 'personal']),
+  explicitMode: z.enum(['auto', 'trial', 'personal']),
+  eligible: z.boolean(),
+  accountQuota: z.number().int().nonnegative(),
+  accountUsed: z.number().int().nonnegative(),
+  accountRemaining: z.number().int().nonnegative(),
+  siteDailyLimit: z.number().int().nonnegative(),
+  siteDailyUsed: z.number().int().nonnegative(),
+  siteDailyRemaining: z.number().int().nonnegative(),
+  nextResetAt: timestampSchema,
+  maxAiSeats: z.number().int().nonnegative(),
+  modelLabel: z.string().min(1).max(MAX_AI_PRESET_NAME_LENGTH + MAX_AI_MODEL_LENGTH + 8).nullable(),
+  unavailableReason: aiTrialUnavailableReasonSchema.nullable(),
+});
+
+export const updateAiTrialModeRequestSchema = z.strictObject({
+  mode: z.enum(['trial', 'personal']),
+});
+
+export const updateAiTrialModeResponseSchema = z.strictObject({
+  trial: accountAiTrialViewSchema,
+});
+
 export const aiSettingsResponseSchema = z.strictObject({
   entries: z.array(aiModelEntrySummarySchema).max(MAX_AI_MODEL_ENTRIES),
   /** 从未保存过配置时为 null。 */
   updatedAt: timestampSchema.nullable(),
+  /** 平台免费体验额度与当前账号所选来源；未下发时前端按仅个人模式处理。 */
+  trial: accountAiTrialViewSchema.optional(),
 });
+
+export type AiTrialUnavailableReasonDto = z.infer<typeof aiTrialUnavailableReasonSchema>;
+export type AccountAiTrialViewDto = z.infer<typeof accountAiTrialViewSchema>;
+export type UpdateAiTrialModeRequest = z.infer<typeof updateAiTrialModeRequestSchema>;
+export type UpdateAiTrialModeResponse = z.infer<typeof updateAiTrialModeResponseSchema>;
 
 export type AiPresetDto = z.infer<typeof aiPresetSchema>;
 export type AiPresetListResponseDto = z.infer<typeof aiPresetListResponseSchema>;

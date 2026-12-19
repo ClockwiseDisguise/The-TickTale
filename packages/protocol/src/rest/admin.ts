@@ -3,7 +3,9 @@ import { storytellerSchema } from '../dto/room.js';
 import {
   accountProfileSchema, accountStatusSchema, aiPresetSchema, aiModelCapabilitiesSchema, avatarDataUrlSchema, avatarFrameSchema,
   bubbleThemeDataUrlSchema, bubbleThemeSchema, bubbleThemeSliceSchema, cardBackDataUrlSchema, cardBackSchema,
-  BUBBLE_THEME_INT4_MAX, MAX_AI_BASE_URL_LENGTH, MAX_AI_DOCS_URL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AVATAR_FRAME_NAME_LENGTH,
+  AI_PRESET_ID_PATTERN, AI_REASONING_EFFORTS, AI_THINKING_MODES,
+  BUBBLE_THEME_INT4_MAX, MAX_AI_API_KEY_LENGTH, MAX_AI_BASE_URL_LENGTH, MAX_AI_DOCS_URL_LENGTH, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
+  MAX_AI_PRESET_NAME_LENGTH, MAX_AVATAR_FRAME_NAME_LENGTH,
   MAX_BUBBLE_THEME_NAME_LENGTH, MAX_CARD_BACK_NAME_LENGTH,
   publicAccountProfileSchema,
 } from '../dto/account.js';
@@ -413,3 +415,96 @@ export type AdmissionPluginStatus = z.infer<typeof admissionPluginStatusSchema>;
 export type AdminAdmissionPluginListResponse = z.infer<typeof adminAdmissionPluginListResponseSchema>;
 export type UpdateAdmissionPluginRequest = z.infer<typeof updateAdmissionPluginRequestSchema>;
 export type AdminAdmissionPluginResponse = z.infer<typeof adminAdmissionPluginResponseSchema>;
+
+export const adminAiTrialConfigSchema = z.strictObject({
+  enabled: z.boolean(),
+  presetId: z.string().regex(AI_PRESET_ID_PATTERN).nullable(),
+  presetName: visibleTextSchema(MAX_AI_PRESET_NAME_LENGTH).nullable(),
+  baseUrl: z.string().min(1).max(MAX_AI_BASE_URL_LENGTH).nullable(),
+  presetAvailable: z.boolean(),
+  model: z.string().max(MAX_AI_MODEL_LENGTH),
+  hasKey: z.boolean(),
+  thinking: z.enum(AI_THINKING_MODES),
+  reasoningEffort: z.enum(AI_REASONING_EFFORTS),
+  maxTokens: z.number().int().min(1).max(MAX_AI_OUTPUT_TOKENS).nullable(),
+  defaultAccountQuota: z.number().int().min(0).max(10_000_000),
+  dailySiteLimit: z.number().int().min(0).max(10_000_000),
+  maxAiSeats: z.number().int().min(0).max(10_000_000),
+  updatedAt: timestampSchema.nullable(),
+});
+
+export const adminAiTrialAccountSchema = z.strictObject({
+  accountId: identifierSchema,
+  username: z.string().min(1).max(64),
+  displayName: z.string().min(1).max(64),
+  mode: z.enum(['auto', 'trial', 'personal']),
+  usedRequests: z.number().int().nonnegative(),
+  bonusRequests: z.number().int().min(-1_000_000).max(1_000_000),
+  effectiveQuota: z.number().int().nonnegative(),
+  remainingRequests: z.number().int().nonnegative(),
+  disabled: z.boolean(),
+  inputTokens: z.number().int().nonnegative(),
+  cachedTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  updatedAt: timestampSchema,
+});
+
+export const adminAiTrialOverviewSchema = z.strictObject({
+  config: adminAiTrialConfigSchema,
+  today: z.strictObject({
+    periodKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    nextResetAt: timestampSchema,
+    usedRequests: z.number().int().nonnegative(),
+    dailySiteLimit: z.number().int().nonnegative(),
+    inputTokens: z.number().int().nonnegative(),
+    cachedTokens: z.number().int().nonnegative(),
+    outputTokens: z.number().int().nonnegative(),
+  }),
+  totals: z.strictObject({
+    usedRequests: z.number().int().nonnegative(),
+    inputTokens: z.number().int().nonnegative(),
+    cachedTokens: z.number().int().nonnegative(),
+    outputTokens: z.number().int().nonnegative(),
+  }),
+  accounts: z.array(adminAiTrialAccountSchema),
+});
+
+export const updateAdminAiTrialConfigRequestSchema = z.strictObject({
+  enabled: z.boolean(),
+  presetId: z.string().regex(AI_PRESET_ID_PATTERN).nullable(),
+  model: z.string().max(MAX_AI_MODEL_LENGTH),
+  apiKey: z.string().max(MAX_AI_API_KEY_LENGTH).optional(),
+  thinking: z.enum(AI_THINKING_MODES).optional(),
+  reasoningEffort: z.enum(AI_REASONING_EFFORTS).optional(),
+  maxTokens: z.number().int().min(1).max(MAX_AI_OUTPUT_TOKENS).nullable().optional(),
+  defaultAccountQuota: z.number().int().min(0).max(10_000_000),
+  dailySiteLimit: z.number().int().min(0).max(10_000_000),
+  maxAiSeats: z.number().int().min(0).max(10_000_000),
+});
+
+export const testAdminAiTrialConfigRequestSchema = z.strictObject({
+  presetId: z.string().regex(AI_PRESET_ID_PATTERN),
+  model: z.string().min(1).max(MAX_AI_MODEL_LENGTH),
+  apiKey: z.string().max(MAX_AI_API_KEY_LENGTH).optional(),
+  thinking: z.enum(AI_THINKING_MODES).optional(),
+  reasoningEffort: z.enum(AI_REASONING_EFFORTS).optional(),
+  maxTokens: z.number().int().min(1).max(MAX_AI_OUTPUT_TOKENS).nullable().optional(),
+});
+
+export const adjustAccountAiTrialRequestSchema = z.strictObject({
+  bonusRequests: z.number().int().min(-1_000_000).max(1_000_000).optional(),
+  disabled: z.boolean().optional(),
+  resetUsed: z.boolean().optional(),
+});
+
+export const adjustAccountAiTrialResponseSchema = z.strictObject({
+  account: adminAiTrialAccountSchema,
+});
+
+export type AdminAiTrialConfigDto = z.infer<typeof adminAiTrialConfigSchema>;
+export type AdminAiTrialAccountDto = z.infer<typeof adminAiTrialAccountSchema>;
+export type AdminAiTrialOverviewDto = z.infer<typeof adminAiTrialOverviewSchema>;
+export type UpdateAdminAiTrialConfigRequest = z.infer<typeof updateAdminAiTrialConfigRequestSchema>;
+export type TestAdminAiTrialConfigRequest = z.infer<typeof testAdminAiTrialConfigRequestSchema>;
+export type AdjustAccountAiTrialRequest = z.infer<typeof adjustAccountAiTrialRequestSchema>;
+export type AdjustAccountAiTrialResponse = z.infer<typeof adjustAccountAiTrialResponseSchema>;

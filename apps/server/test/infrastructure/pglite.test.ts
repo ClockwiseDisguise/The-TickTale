@@ -148,6 +148,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       admissions: container.admissions,
       aiPresets: container.aiPresets,
       aiSettings: container.aiSettings,
+      aiTrial: container.aiTrial,
       avatarFrames: container.avatarFrames,
       bubbleThemes: container.bubbleThemes,
       cardBacks: container.cardBacks,

@@ -4,7 +4,8 @@ import { ChatCompletionError, testModelConnection } from '@ticktale/llm/client';
 import {
   aiPresetListResponseSchema, aiSettingsResponseSchema, aiSettingsTestResponseSchema,
   deleteAiSettingsResponseSchema, testAiSettingsRequestSchema, updateAiSettingsRequestSchema,
-  type AiSettingsTestResponse, type TestAiSettingsRequest, type UpdateAiSettingsRequest,
+  updateAiTrialModeRequestSchema, updateAiTrialModeResponseSchema,
+  type AiSettingsTestResponse, type TestAiSettingsRequest, type UpdateAiSettingsRequest, type UpdateAiTrialModeRequest,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
 import { authenticate, guardRateLimitKey, parseBody, sendJson, type RouteRequest } from '../context.js';
@@ -40,13 +41,34 @@ export async function handleAiSettingsRoutes(
     return true;
   }
 
+  if (path === '/api/accounts/me/ai-settings/mode' && method === 'PUT') {
+    const profile = await authenticate(req, deps);
+    guardRateLimitKey(limiter, `ai-settings:${profile.id}`);
+    const input = parseBody<UpdateAiTrialModeRequest>(
+      updateAiTrialModeRequestSchema,
+      await readJsonBody(req, deps.bodyLimitBytes),
+    );
+    await deps.aiTrial.setAccountMode(profile.id, input.mode);
+    let hasPersonal = false;
+    try {
+      const current = await deps.aiSettings.get(profile.id);
+      hasPersonal = current.entries.some(entry => entry.available && entry.hasKey);
+    } catch { hasPersonal = false; }
+    const trial = await deps.aiTrial.getAccountView(profile.id, hasPersonal);
+    sendJson(res, 200, updateAiTrialModeResponseSchema.parse({ trial }));
+    return true;
+  }
+
   if (path === '/api/accounts/me/ai-settings' && (method === 'GET' || method === 'PUT' || method === 'DELETE')) {
     const profile = await authenticate(req, deps);
     // 按账号计数：配置操作只影响本人，避免与登录/好友等按 IP 的桶混用。
     guardRateLimitKey(limiter, `ai-settings:${profile.id}`);
 
     if (method === 'GET') {
-      sendJson(res, 200, aiSettingsResponseSchema.parse(await deps.aiSettings.get(profile.id)));
+      const settings = await deps.aiSettings.get(profile.id);
+      const hasPersonal = settings.entries.some(entry => entry.available && entry.hasKey);
+      const trial = await deps.aiTrial.getAccountView(profile.id, hasPersonal);
+      sendJson(res, 200, aiSettingsResponseSchema.parse({ ...settings, trial }));
       return true;
     }
 
@@ -55,7 +77,13 @@ export async function handleAiSettingsRoutes(
         updateAiSettingsRequestSchema,
         await readJsonBody(req, deps.aiSettingsBodyLimitBytes),
       );
-      sendJson(res, 200, aiSettingsResponseSchema.parse(await deps.aiSettings.update(profile.id, input.entries)));
+      const settings = await deps.aiSettings.update(profile.id, input.entries);
+      const hasPersonal = settings.entries.some(entry => entry.available && entry.hasKey);
+      if (hasPersonal) {
+        await deps.aiTrial.setAccountMode(profile.id, 'personal');
+      }
+      const trial = await deps.aiTrial.getAccountView(profile.id, hasPersonal);
+      sendJson(res, 200, aiSettingsResponseSchema.parse({ ...settings, trial }));
       return true;
     }
 

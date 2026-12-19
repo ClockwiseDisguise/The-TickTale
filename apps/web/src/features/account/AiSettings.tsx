@@ -2,17 +2,17 @@ import { compactViewportQuery, useViewportMatch } from '../../shared/useViewport
 import { CompactGroup, CompactMenu } from '../../shared/ui/CompactControls';
 import { useEffect, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2, Cog } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Cog, ExternalLink, Gift, KeyRound, LoaderCircle, PlugZap, Plus, Trash2, WandSparkles } from 'lucide-react';
 import {
   DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
-  type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsTestFailure,
+  type AccountAiTrialViewDto, type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsTestFailure,
 } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
 import { notify } from '../../shared/ui/useToast';
-import { clearAiSettings, getAiSettings, listAvailableAiPresets, testAiSettings, updateAiSettings } from './remoteTransport';
+import { clearAiSettings, getAiSettings, listAvailableAiPresets, testAiSettings, updateAiSettings, updateAiTrialMode } from './remoteTransport';
 
 interface TestResult {
   readonly ok: boolean;
@@ -155,9 +155,31 @@ function ModelChoice<T extends string>({ label, value, options, disabled, change
   </div>;
 }
 
+function trialStatusHint(trial: AccountAiTrialViewDto): string {
+  if (trial.available) {
+    const seatsNote = trial.maxAiSeats > 0 ? `；单局最多 ${trial.maxAiSeats} 位 AI 玩家` : '';
+    return `剩余 ${trial.accountRemaining} / ${trial.accountQuota} 次请求${trial.modelLabel ? ` · 当前模型：${trial.modelLabel}` : ''}${seatsNote}。`;
+  }
+  switch (trial.unavailableReason) {
+    case 'account-exhausted':
+      return `你的免费体验额度已用完（已用 ${trial.accountUsed} / ${trial.accountQuota} 次）。`;
+    case 'site-daily-exhausted':
+      return '今日全站免费体验额度已用完，将于次日 04:00（北京时间）重置。';
+    case 'account-disabled':
+      return '当前账号暂不支持使用平台免费体验额度。';
+    case 'disabled':
+    case 'unconfigured':
+      return '平台免费体验通道当前未开启或未配置完成。';
+    default:
+      return '当前无法使用平台免费体验额度。';
+  }
+}
+
 export function AiSettings() {
   const [presets, setPresets] = useState<AiPresetDto[]>([]);
   const [entries, setEntries] = useState<DraftEntry[] | null>(null);
+  const [trial, setTrial] = useState<AccountAiTrialViewDto | null>(null);
+  const [switchingMode, setSwitchingMode] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [revision, setRevision] = useState(0);
   const [loadError, setLoadError] = useState('');
@@ -184,7 +206,9 @@ export function AiSettings() {
       setPresets(presetData.presets);
       const loaded = settings.entries.map(entry => fromSummary(entry, nextLocalKey()));
       setEntries(loaded);
-      setGuideOpen(!loaded.some(entry => entry.available && entry.hasKey));
+      setTrial(settings.trial ?? null);
+      const trialReady = settings.trial?.mode === 'trial' && settings.trial.available;
+      setGuideOpen(!trialReady && !loaded.some(entry => entry.available && entry.hasKey));
     }, error => {
       if (active) setLoadError(loadErrorMessage(error));
     });
@@ -304,6 +328,7 @@ export function AiSettings() {
       })) });
       const saved = settings.entries.map(entry => fromSummary(entry, nextLocalKey()));
       setEntries(saved);
+      if (settings.trial) setTrial(settings.trial);
       if (saved.some(entry => entry.available && entry.hasKey)) setGuideOpen(false);
       setTestResults({});
       testSequence.current += 1;
@@ -318,12 +343,64 @@ export function AiSettings() {
     }
   }
 
+  async function selectSource(mode: 'trial' | 'personal') {
+    if (!trial || switchingMode || busy || trial.mode === mode) return;
+    setSwitchingMode(true);
+    try {
+      const response = await updateAiTrialMode({ mode });
+      setTrial(response.trial);
+      if (mode === 'personal' && entries && !entries.some(entry => entry.available && entry.hasKey)) {
+        setGuideOpen(true);
+      }
+      notify(mode === 'trial' ? '已切换为「平台免费体验」。' : '已切换为「使用我的模型配置」。', 'success');
+    } catch (error) {
+      notify(saveErrorMessage(error), 'error');
+    } finally {
+      setSwitchingMode(false);
+    }
+  }
   return <section className="ai-settings" aria-labelledby="ai-settings-title">
     <div className="section-heading">
       <div><h2 id="ai-settings-title"><WandSparkles size={20} />AI 说书人</h2><p>配置供 AI 说书人与 AI 玩家使用的模型；按顺序调用，失败时尝试下一条。</p></div>
       <button type="button" className="button button--secondary button--small" disabled={busy || !entries || entries.length >= MAX_AI_MODEL_ENTRIES || presets.length === 0} onClick={addEntry}><Plus size={15} />添加模型</button>
     </div>
     <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 将加密保存，页面不展示明文。</p>
+    {trial && (trial.enabled || trial.explicitMode === 'trial') && <section className="ai-source-card" aria-label="AI 调用来源">
+      <div className="ai-source-card__header">
+        <strong>AI 调用来源</strong>
+        <span className="muted">两种来源互相独立，不会在额度不足时自动跨源扣费。</span>
+      </div>
+      <div className="ai-source-options" role="radiogroup" aria-label="选择 AI 调用来源">
+        <button type="button" role="radio" aria-checked={trial.mode === 'trial'}
+          className={`ai-source-option${trial.mode === 'trial' ? ' is-selected' : ''}`}
+          disabled={busy || switchingMode}
+          onClick={() => void selectSource('trial')}>
+          <div className="ai-source-option__title">
+            <Gift size={16} aria-hidden="true" />
+            <span>平台免费体验</span>
+            {trial.available
+              ? <em className="ai-source-badge ai-source-badge--ok">剩余 {trial.accountRemaining} 次</em>
+              : <em className="ai-source-badge ai-source-badge--warn">当前不可用</em>}
+          </div>
+          <p>{trialStatusHint(trial)}</p>
+          {trial.enabled && <small>全站今日剩余 {trial.siteDailyRemaining} / {trial.siteDailyLimit} 次 · 每日 04:00（北京时间）刷新全站池</small>}
+        </button>
+        <button type="button" role="radio" aria-checked={trial.mode === 'personal'}
+          className={`ai-source-option${trial.mode === 'personal' ? ' is-selected' : ''}`}
+          disabled={busy || switchingMode}
+          onClick={() => void selectSource('personal')}>
+          <div className="ai-source-option__title">
+            <KeyRound size={16} aria-hidden="true" />
+            <span>使用我的模型配置</span>
+            {entries?.some(entry => entry.available && entry.hasKey)
+              ? <em className="ai-source-badge ai-source-badge--ok">已配置</em>
+              : <em className="ai-source-badge">未配置</em>}
+          </div>
+          <p>使用下方你自行配置的模型与 API Key，不受平台体验次数与每日上限约束。</p>
+          <small>保存个人模型配置后会自动切换至此模式，也可随时切回免费体验。</small>
+        </button>
+      </div>
+    </section>}
     <details className="ai-guide" open={guideOpen} onToggle={event => setGuideOpen(event.currentTarget.open)}>
       <summary className="ai-guide__summary">
         <Cog size={16} aria-hidden="true" />

@@ -38,8 +38,9 @@ export type {
   AccountAdministrationDeps, AccountAdministrationService, AccountListInput, AdminAccountListPage,
 } from './administration.js';
 export type {
-  AccountEmailUpdateResult, AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository,
-  AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository, AvatarFrameRecord,
+  AccountAiTrialRecord, AccountEmailUpdateResult, AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository,
+  AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository, AiTrialConfigRecord,
+  AiTrialDailyUsageRecord, AiTrialPreferenceMode, AiTrialRepository, AiTrialTotalsRecord, AvatarFrameRecord,
   AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository, CardBackRecord, CardBackRepository,
   CreateCustomScriptResult, CredentialCipher, CustomScriptListOptions, CustomScriptRecord, CustomScriptRef,
   CustomScriptRepository, CustomScriptSummary, ImportCustomScriptResult, PasswordHasher,
@@ -71,6 +72,15 @@ export { createAiSettingsService, MAX_AI_MODEL_ENTRIES } from './ai-settings.js'
 export type {
   AiModelEntry, AiModelEntryInput, AiModelEntrySummary, AiSettingsService, AiSettingsServiceDeps, AiSettingsView,
 } from './ai-settings.js';
+export {
+  createAiTrialService, DEFAULT_TRIAL_ACCOUNT_QUOTA, DEFAULT_TRIAL_DAILY_SITE_LIMIT, DEFAULT_TRIAL_MAX_AI_SEATS,
+  nextTrialResetAt, trialPeriodKey,
+} from './ai-trial.js';
+export type {
+  AccountAiTrialView, AdjustAccountAiTrialInput, AdminAiTrialAccountEntry, AdminAiTrialConfigView,
+  AdminAiTrialOverview, AiTrialService, AiTrialServiceDeps, AiTrialUnavailableReason, ResolvedOwnerAiSelection,
+  TestAdminAiTrialConfigInput, UpdateAdminAiTrialConfigInput,
+} from './ai-trial.js';
 export { normalizeBaseUrl, resolveAllowedAddresses } from './ai/base-url.js';
 export { createCredentialCipher, CREDENTIAL_KEY_BYTES } from './ai/credential-cipher.js';
 export { createPasswordHasher } from './auth/password.js';

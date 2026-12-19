@@ -2,7 +2,9 @@ import {
   accountProfileSchema, aiPresetListResponseSchema, aiSettingsResponseSchema, aiSettingsTestResponseSchema,
   avatarFrameListResponseSchema, bubbleThemeListResponseSchema, cardBackListResponseSchema,
   deleteAiSettingsResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema, publicConfigSchema,
-  type AdmissionRequestDto, type PublicAccountProfileDto, type PublicConfigDto, type TestAiSettingsRequest, type UpdateAiSettingsRequest,
+  updateAiTrialModeResponseSchema,
+  type AdmissionRequestDto, type PublicAccountProfileDto, type PublicConfigDto, type TestAiSettingsRequest,
+  type UpdateAiSettingsRequest, type UpdateAiTrialModeRequest,
 } from '@ticktale/protocol';
 import type { ProfilePatch, PublicPlayerProfile, PublicUserProfile, UserProfile } from '../../shared/types';
 import { http, HttpFailure } from '../../shared/network';
@@ -64,6 +66,7 @@ export const listCardBacks = async () => cardBackListResponseSchema.parse(await 
 export const listAvailableAiPresets = async () => aiPresetListResponseSchema.parse(await http('/ai-presets'));
 export const getAiSettings = async () => aiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings'));
 export const updateAiSettings = async (input: UpdateAiSettingsRequest) => aiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings', input, 'PUT'));
+export const updateAiTrialMode = async (input: UpdateAiTrialModeRequest) => updateAiTrialModeResponseSchema.parse(await http('/accounts/me/ai-settings/mode', input, 'PUT'));
 export const testAiSettings = async (input: TestAiSettingsRequest) => aiSettingsTestResponseSchema.parse(await http('/accounts/me/ai-settings/test', input, 'POST'));
 export const clearAiSettings = async () => deleteAiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings', undefined, 'DELETE'));
 

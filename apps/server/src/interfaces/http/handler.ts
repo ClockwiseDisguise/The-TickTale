@@ -8,6 +8,7 @@ import { createRateLimiter } from './rate-limit.js';
 import { handleGameRecordsRoutes } from './routes/game-records.js';
 import { handleAdminLlmRequests } from './routes/admin-llm-requests.js';
 import { handleAdminGameRecordsRoutes } from './routes/admin-game-records.js';
+import { handleAdminAiTrialRoutes } from './routes/admin-ai-trial.js';
 import { handleAccountsRoutes } from './routes/accounts.js';
 import { handleAdminRoutes } from './routes/admin.js';
 import { handleAiSettingsRoutes } from './routes/ai-settings.js';
@@ -51,6 +52,7 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
     if (await handleGameRecordsRoutes(route, deps, recordsLimiter)) return;
     if (await handleAdminLlmRequests(route, deps, adminLimiter)) return;
     if (await handleAdminGameRecordsRoutes(route, deps, adminLimiter)) return;
+    if (await handleAdminAiTrialRoutes(route, deps, adminLimiter)) return;
     if (await handleAccountsRoutes(route, deps, authLimiter, recordsLimiter)) return;
     if (await handleAiSettingsRoutes(route, deps, aiSettingsLimiter)) return;
     if (await handleAdminRoutes(route, deps, adminLimiter)) return;

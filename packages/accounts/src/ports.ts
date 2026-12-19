@@ -362,3 +362,72 @@ export interface SessionTokens {
   /** 单向摘要；存储键只能用它，原文不能进入仓库。 */
   digest(token: string): string;
 }
+
+export type AiTrialPreferenceMode = 'auto' | 'trial' | 'personal';
+
+export interface AiTrialConfigRecord {
+  readonly enabled: boolean;
+  readonly presetId: string | null;
+  readonly presetRevision: number;
+  readonly model: string;
+  readonly encryptedKey: string | null;
+  readonly thinking: 'auto' | 'enabled' | 'disabled';
+  readonly reasoningEffort: 'auto' | 'low' | 'high' | 'max';
+  readonly maxTokens: number | null;
+  readonly defaultAccountQuota: number;
+  readonly dailySiteLimit: number;
+  readonly maxAiSeats: number;
+  readonly updatedAt: number;
+}
+
+export interface AccountAiTrialRecord {
+  readonly accountId: AccountId;
+  readonly mode: AiTrialPreferenceMode;
+  readonly usedRequests: number;
+  readonly bonusRequests: number;
+  readonly disabled: boolean;
+  readonly inputTokens: number;
+  readonly cachedTokens: number;
+  readonly outputTokens: number;
+  readonly updatedAt: number;
+}
+
+export interface AiTrialDailyUsageRecord {
+  readonly periodKey: string;
+  readonly usedRequests: number;
+  readonly inputTokens: number;
+  readonly cachedTokens: number;
+  readonly outputTokens: number;
+  readonly updatedAt: number;
+}
+
+export interface AiTrialTotalsRecord {
+  readonly usedRequests: number;
+  readonly inputTokens: number;
+  readonly cachedTokens: number;
+  readonly outputTokens: number;
+}
+
+export interface AiTrialRepository {
+  getConfig(): Promise<AiTrialConfigRecord | undefined>;
+  saveConfig(record: AiTrialConfigRecord): Promise<AiTrialConfigRecord>;
+  getAccountUsage(accountId: AccountId): Promise<AccountAiTrialRecord | undefined>;
+  listAccountUsages(limit?: number): Promise<readonly AccountAiTrialRecord[]>;
+  setAccountMode(accountId: AccountId, mode: AiTrialPreferenceMode, at: number): Promise<AccountAiTrialRecord>;
+  adjustAccount(
+    accountId: AccountId,
+    patch: { readonly bonusRequests?: number; readonly disabled?: boolean; readonly resetUsed?: boolean },
+    at: number,
+  ): Promise<AccountAiTrialRecord>;
+  getDailyUsage(periodKey: string): Promise<AiTrialDailyUsageRecord | undefined>;
+  getTotals(): Promise<AiTrialTotalsRecord>;
+  /** 原子扣减 1 次调用次数（同步计入账号与今日全站）。 */
+  recordRequest(accountId: AccountId, periodKey: string, at: number): Promise<void>;
+  /** 累加单次请求的实际 Token 消耗。 */
+  recordTokens(
+    accountId: AccountId,
+    periodKey: string,
+    tokens: { readonly inputTokens: number; readonly cachedTokens: number; readonly outputTokens: number },
+    at: number,
+  ): Promise<void>;
+}

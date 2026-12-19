@@ -13,17 +13,76 @@ import type { RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import './setup-controls.css';
 
-export type AiConfigIssue = 'unconfigured' | 'unavailable';
+export type AiConfigIssue =
+  | 'unconfigured'
+  | 'unavailable'
+  | 'trial-exhausted'
+  | 'trial-daily-limit'
+  | 'trial-disabled'
+  | 'trial-seat-limit';
 
-export function AiConfigAlert({ issue, onConfigure }: {
+export function aiConfigIssueCopy(issue: AiConfigIssue, maxAiSeats?: number): {
+  title: string;
+  alert: string;
+  modal: string;
+  actionLabel?: string;
+} {
+  switch (issue) {
+    case 'unavailable':
+      return {
+        title: '暂未启用 AI 配置',
+        alert: '当前服务器尚未启用 AI 配置，暂时无法使用 AI 说书人或 AI 玩家，请联系管理员。',
+        modal: '当前服务器尚未启用 AI 模型配置，暂时无法使用 AI 说书人或 AI 玩家，请联系管理员处理。',
+      };
+    case 'trial-exhausted':
+      return {
+        title: '免费体验额度已用完',
+        alert: '当前账号的平台免费体验额度已用完，请前往 AI 设置页配置个人模型后再开局。',
+        modal: '你的平台免费体验额度已用完。前往 AI 设置页配置自己的模型后即可继续开局，不会退出当前房间。',
+        actionLabel: '去配置个人模型',
+      };
+    case 'trial-daily-limit':
+      return {
+        title: '今日全站体验额度已用完',
+        alert: '今日全站免费体验额度已达上限（次日 04:00 刷新），可先配置个人模型继续游戏。',
+        modal: '今日全站免费体验额度已达上限，将于次日 04:00（北京时间）刷新。你也可以前往 AI 设置页配置个人模型继续开局。',
+        actionLabel: '去配置个人模型',
+      };
+    case 'trial-disabled':
+      return {
+        title: '免费体验当前不可用',
+        alert: '平台免费体验通道当前不可用，请前往 AI 设置页切换为个人模型配置。',
+        modal: '平台免费体验通道当前未开启或暂不支持此账号，请前往 AI 设置页配置或切换为个人模型后再开局。',
+        actionLabel: '前往 AI 设置',
+      };
+    case 'trial-seat-limit': {
+      const limitText = maxAiSeats ? `免费体验模式单局最多支持 ${maxAiSeats} 位 AI 玩家` : '当前 AI 玩家数量超出体验模式限制';
+      return {
+        title: '超出体验模式 AI 席位上限',
+        alert: `${limitText}，请减少 AI 席位或前往 AI 设置页切换为个人模型。`,
+        modal: `${limitText}。你可以减少房间内的 AI 席位，或前往 AI 设置页切换为个人模型配置。`,
+        actionLabel: '前往 AI 设置',
+      };
+    }
+    default:
+      return {
+        title: '需要先配置 AI 模型',
+        alert: '当前房主账号尚未配置可用 AI 模型，开局后 AI 将无法发言或行动。',
+        modal: 'AI 说书人与 AI 玩家会使用房主账号的 AI 模型配置。你当前尚未配置可用模型（或已有预设已失效），直接开局会导致 AI 无法发言或行动。',
+        actionLabel: '去配置 AI 模型',
+      };
+  }
+}
+
+export function AiConfigAlert({ issue, maxAiSeats, onConfigure }: {
   issue: AiConfigIssue;
+  maxAiSeats?: number;
   onConfigure?(): void;
 }) {
+  const copy = aiConfigIssueCopy(issue, maxAiSeats);
   return <div className="game-callout game-callout--warning storyteller-mode__alert" role="status">
-    <p>{issue === 'unavailable'
-      ? '当前服务器尚未启用 AI 配置，暂时无法使用 AI 说书人或 AI 玩家，请联系管理员。'
-      : '当前房主账号尚未配置可用 AI 模型，开局后 AI 将无法发言或行动。'}</p>
-    {issue === 'unconfigured' && onConfigure && <button type="button" className="button button--secondary" onClick={onConfigure}>去配置 AI 模型</button>}
+    <p>{copy.alert}</p>
+    {copy.actionLabel && onConfigure && <button type="button" className="button button--secondary" onClick={onConfigure}>{copy.actionLabel}</button>}
   </div>;
 }
 

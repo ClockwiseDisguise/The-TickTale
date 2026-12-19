@@ -19,16 +19,26 @@ export interface RoomPlayerBinding extends Pick<LlmPlayerOptions, 'scriptRoleIds
   readonly gameId: string;
   readonly memberId: string;
   readonly ownerId: string;
+  readonly aiSeatCount?: number;
   readonly onRequest: ModelRequestObserver;
   readonly signal: AbortSignal;
   readonly reserveAttempt: NonNullable<LlmPlayerOptions['reserveAttempt']>;
   readonly wrapCredentials?: (load: () => Promise<readonly LlmModelCredential[]>) => () => Promise<readonly LlmModelCredential[]>;
+  readonly onTrialBlocked?: (reason: string, message: string) => void;
 }
 
 export interface RoomAiAuthFailureEvent extends AiAuthTripEvent {
   readonly roomId: string;
   readonly gameId: string;
   readonly ownerId: string;
+}
+
+export interface RoomAiTrialBlockedEvent {
+  readonly roomId: string;
+  readonly gameId: string;
+  readonly ownerId: string;
+  readonly reason: string;
+  readonly message: string;
 }
 
 interface ActiveRoom {
@@ -46,6 +56,7 @@ export interface RoomAiRuntimeOptions {
   now: () => number;
   onFailure: (message: string) => void;
   onAuthFailure?: (event: RoomAiAuthFailureEvent) => void;
+  onTrialBlocked?: (event: RoomAiTrialBlockedEvent) => void;
   random?: () => number;
   timing?: PlayerTimingOverrides;
 }
@@ -108,6 +119,12 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
       const cards = Object.freeze(playerPublicRoleCards(scriptRoleIds).map(card => Object.freeze(card)));
       const table = view.members.flatMap(member => member.seat === null ? [] : [member.seat]);
       const seats = new Map<string, RoomActionSeat>();
+      const notifiedTrialBlocks = new Set<string>();
+      const notifyTrialBlocked = (reason: string, message: string) => {
+        if (notifiedTrialBlocks.has(reason)) return;
+        notifiedTrialBlocks.add(reason);
+        options.onTrialBlocked?.({ roomId: view.id, gameId, ownerId: view.hostId, reason, message });
+      };
       const authBreaker = createRoomAiAuthBreaker({
         now: options.now,
         onTrip: event => {
@@ -140,8 +157,10 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         }
         const day = () => snapshot?.game?.dayNumber ?? 0;
         const provider = authBreaker.wrapPlayer(options.createPlayer({ roomId: view.id, gameId, memberId: actor.id, ownerId: view.hostId,
+          aiSeatCount: bots.length,
           onTrace: trace?.observe, signal: usage.signal, scriptRoleIds, scriptRoles: cards,
           wrapCredentials: authBreaker.wrapLoadCredentials,
+          onTrialBlocked: notifyTrialBlocked,
           reserveAttempt: (task, id, weight, signal) => budget.admit(actor.id, day(), task, id, weight, signal),
           onRequest: (info, origin) => usage.observe(actor.id, origin?.day ?? day())(info, origin),
         }));

@@ -7,6 +7,7 @@ export { createPostgresAccountRepository } from './postgres/repositories/account
 export { createPostgresAdmissionPluginStateRepository } from './postgres/repositories/admission-plugin-state-repository.js';
 export { createPostgresAiPresetRepository } from './postgres/repositories/ai-preset-repository.js';
 export { createPostgresAiSettingsRepository } from './postgres/repositories/ai-settings-repository.js';
+export { createPostgresAiTrialRepository } from './postgres/repositories/ai-trial-repository.js';
 export { createPostgresAvatarFrameRepository } from './postgres/repositories/avatar-frame-repository.js';
 export { createPostgresBubbleThemeRepository } from './postgres/repositories/bubble-theme-repository.js';
 export { createPostgresCardBackRepository } from './postgres/repositories/card-back-repository.js';
@@ -23,6 +24,7 @@ export { createCachedAdmissionPluginStateRepository } from './memory/admission-p
 export { createInMemoryAdmissionPluginStateRepository } from './memory/admission-plugin-state-repository.js';
 export { createInMemoryAiPresetRepository } from './memory/ai-preset-repository.js';
 export { createInMemoryAiSettingsRepository } from './memory/ai-settings-repository.js';
+export { createInMemoryAiTrialRepository } from './memory/ai-trial-repository.js';
 export { createInMemoryAvatarFrameRepository } from './memory/avatar-frame-repository.js';
 export { createInMemoryBubbleThemeRepository } from './memory/bubble-theme-repository.js';
 export { createInMemoryCardBackRepository } from './memory/card-back-repository.js';

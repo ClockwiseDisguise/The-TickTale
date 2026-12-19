@@ -448,3 +448,50 @@ it('rejects Chinese or whitespace model names and explains HTTP 402 billing fail
   fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
   expect(await screen.findByText(/模型账户余额不足或额度已用完（HTTP 402）/)).toBeTruthy();
 });
+
+it('shows the platform trial source switcher and updates mode when toggled', async () => {
+  let trialState = {
+    enabled: true,
+    available: true,
+    mode: 'trial' as 'trial' | 'personal',
+    explicitMode: 'auto' as 'auto' | 'trial' | 'personal',
+    eligible: true,
+    accountQuota: 250,
+    accountUsed: 12,
+    accountRemaining: 238,
+    siteDailyLimit: 3000,
+    siteDailyUsed: 100,
+    siteDailyRemaining: 2900,
+    nextResetAt: Date.parse('2026-06-16T04:00:00+08:00'),
+    maxAiSeats: 0,
+    modelLabel: 'OpenAI · gpt-4.1-mini',
+    unavailableReason: null,
+  };
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/ai-presets') return Response.json({ presets });
+    if (path === '/api/accounts/me/ai-settings/mode' && init?.method === 'PUT') {
+      const body = JSON.parse(String(init.body)) as { mode: 'trial' | 'personal' };
+      trialState = { ...trialState, mode: body.mode, explicitMode: body.mode };
+      return Response.json({ trial: trialState });
+    }
+    if (path === '/api/accounts/me/ai-settings') {
+      return Response.json({ entries: [], updatedAt: null, trial: trialState });
+    }
+    throw new Error(`Unexpected endpoint ${path}`);
+  });
+  await open(fetcher, true);
+  // Guide stays collapsed while trial is ready and selected
+  expect(document.querySelector<HTMLDetailsElement>('.ai-guide')?.open).toBe(false);
+  const trialRadio = screen.getByRole('radio', { name: /平台免费体验/ });
+  const personalRadio = screen.getByRole('radio', { name: /使用我的模型配置/ });
+  expect(trialRadio.getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByText(/剩余 238 \/ 250 次请求/)).toBeTruthy();
+
+  fireEvent.click(personalRadio);
+  await screen.findByText('已切换为「使用我的模型配置」。');
+  expect(personalRadio.getAttribute('aria-checked')).toBe('true');
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/accounts/me/ai-settings/mode',
+    expect.objectContaining({ method: 'PUT', body: JSON.stringify({ mode: 'personal' }) }),
+  );
+});

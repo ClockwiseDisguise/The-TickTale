@@ -400,6 +400,17 @@ export function createApplication(services: AccountServices, cookieName: string,
         error: { code: 'ai-model-unavailable', message: event.message },
       };
       for (const listener of failures) { try { listener(failure); } catch {} }
+    },
+    onTrialBlocked: event => {
+      logger.warn(`AI 平台免费体验受限 room=${event.roomId} game=${event.gameId} reason=${event.reason}`);
+      if (disposed) return;
+      const failure: OperationFailure = {
+        actorId: event.ownerId as AccountId,
+        roomId: event.roomId as RoomId,
+        requestId: `ai-trial:${event.gameId}:${event.reason}`,
+        error: { code: 'ai-model-unavailable', message: event.message },
+      };
+      for (const listener of failures) { try { listener(failure); } catch {} }
     } });
   function tick() { manager.tick(); return roomAi.tick(); }
   const timer = options.manualClock ? undefined : setInterval(() => { void tick(); }, 250);

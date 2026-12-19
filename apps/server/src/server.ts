@@ -12,6 +12,7 @@ import { createInMemoryGameArchiveRepository, createInMemoryLlmRequestRepository
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
 import { createRoomPlayerModel } from './application/ai-player/runtime/room-player-model.js';
+import { createOwnerAiCredentials } from './application/ai-player/runtime/owner-ai-credentials.js';
 import type { AccountId } from '@ticktale/core';
 import { createReleaseGate } from './infrastructure/release-gate.js';
 import { createOfficialRegistry } from '@ticktale/characters';
@@ -74,16 +75,23 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         ...build, protocolVersion: PROTOCOL_VERSION,
       } }) };
     const createRoomPlayer: NonNullable<ApplicationOptions['createRoomPlayer']> = options.createRoomPlayer ?? (binding => {
-      const loadOwnerCredentials = () => container.aiSettings.credentials(binding.ownerId as AccountId);
+      const ownerCreds = createOwnerAiCredentials({
+        services: container,
+        ownerId: binding.ownerId as AccountId,
+        aiSeatCount: binding.aiSeatCount,
+        onTrialBlocked: binding.onTrialBlocked,
+      });
       return createRoomPlayerModel({
-        loadCredentials: binding.wrapCredentials ? binding.wrapCredentials(loadOwnerCredentials) : loadOwnerCredentials,
+        loadCredentials: binding.wrapCredentials ? binding.wrapCredentials(ownerCreds.loadCredentials) : ownerCreds.loadCredentials,
         scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
         timeoutMs: config.llmTimeouts?.playerTimeoutMs,
         thinkingTimeoutMs: config.llmTimeouts?.playerThinkingTimeoutMs,
         speechMinRemainingMs: config.llmTimeouts?.playerSpeechMinRemainingMs,
         thinkingSpeechMinRemainingMs: config.llmTimeouts?.playerThinkingSpeechMinRemainingMs,
         totalBudgetMs: config.llmTimeouts?.playerTotalBudgetMs,
-        fetch: options.playerFetch, now, onTrace: binding.onTrace, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
+        fetch: options.playerFetch, now, onTrace: binding.onTrace,
+        onRequest: ownerCreds.wrapOnRequest(binding.onRequest),
+        reserveAttempt: binding.reserveAttempt,
       }, playerContent);
     });
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.

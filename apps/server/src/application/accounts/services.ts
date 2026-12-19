@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   createAccountAdministrationService, createAccountService, createAiPresetService, createAiSettingsService,
-  createAvatarFrameService, createBubbleThemeService, createCardBackService, createCustomScriptService,
+  createAiTrialService, createAvatarFrameService, createBubbleThemeService, createCardBackService, createCustomScriptService,
   createFriendsService, createGameStatsService,
   createAdmissionRegistry, createAdmissionSettings,
   createInvitationCodeService, createPasswordHasher, createSessionService, createSessionTokens,
@@ -10,12 +10,13 @@ import type {
   AccountAdministrationService, AccountRepository, AccountService, AccountServiceLogger, AdmissionPlugin,
   AdmissionPluginStateRepository, AdmissionSettings,
   AiPresetRepository, AiPresetService,
-  AiSettingsRepository, AiSettingsService, AvatarFrameRepository, AvatarFrameService, BubbleThemeRepository,
+  AiSettingsRepository, AiSettingsService, AiTrialRepository, AiTrialService, AvatarFrameRepository, AvatarFrameService, BubbleThemeRepository,
   BubbleThemeService, CardBackRepository, CardBackService, CredentialCipher, CustomScriptRepository,
   CustomScriptService, FriendRepository, FriendsService,
   GameStatsRepository, GameStatsService, GameArchiveRepository, LlmRequestRepository,
   InvitationCodeRepository, InvitationCodeService, SessionService, SessionStore,
 } from '@ticktale/accounts';
+import { createInMemoryAiTrialRepository } from '@ticktale/persistence';
 import type { AccountId } from '@ticktale/core';
 
 export interface AccountServices {
@@ -31,6 +32,7 @@ export interface AccountServices {
   readonly admissions: AdmissionSettings;
   readonly aiPresets: AiPresetService;
   readonly aiSettings: AiSettingsService;
+  readonly aiTrial: AiTrialService;
   readonly avatarFrames: AvatarFrameService;
   readonly bubbleThemes: BubbleThemeService;
   readonly cardBacks: CardBackService;
@@ -49,6 +51,7 @@ export interface AccountServiceOptions {
   readonly logger?: AccountServiceLogger;
   readonly aiSettingsRepository: AiSettingsRepository;
   readonly aiPresetRepository: AiPresetRepository;
+  readonly aiTrialRepository?: AiTrialRepository;
   readonly avatarFrameRepository: AvatarFrameRepository;
   readonly bubbleThemeRepository: BubbleThemeRepository;
   readonly cardBackRepository: CardBackRepository;
@@ -153,6 +156,13 @@ export function createAccountServices(
     ...(options.aiSettingsCipher ? { cipher: options.aiSettingsCipher } : {}),
     now,
   });
+  const aiTrial = createAiTrialService({
+    repository: options.aiTrialRepository ?? createInMemoryAiTrialRepository(),
+    presets: options.aiPresetRepository,
+    accounts: repository,
+    ...(options.aiSettingsCipher ? { cipher: options.aiSettingsCipher } : {}),
+    now,
+  });
   return {
     gameArchive: records.gameArchive, llmRequests: records.llmRequests,
     async verifyAccountPassword(id, password) {
@@ -160,6 +170,6 @@ export function createAccountServices(
       const valid = await passwords.verify(password, account?.passwordHash);
       return valid && account?.status === 'active';
     },
-    accounts, sessions, friends, gameStats, administration, invitationCodes, admissions, aiPresets, aiSettings, avatarFrames, bubbleThemes, cardBacks, customScripts,
+    accounts, sessions, friends, gameStats, administration, invitationCodes, admissions, aiPresets, aiSettings, aiTrial, avatarFrames, bubbleThemes, cardBacks, customScripts,
   };
 }

@@ -7,6 +7,7 @@ import { buildStorytellerContext, createLlmStoryteller,
   type FullRuleKnowledge, type LlmStorytellerOptions, type StorytellerPromptContext } from '@ticktale/llm';
 import type { StorytellerContextSnapshot } from '@ticktale/room';
 import type { AccountServices } from '../accounts/services.js';
+import { createOwnerAiCredentials } from '../ai-player/runtime/owner-ai-credentials.js';
 
 export interface RoomLlmStorytellerOptions extends Pick<LlmStorytellerOptions,
   'fetch' | 'onCall' | 'onRequest' | 'signal' | 'now' | 'onTrace' | 'traceRequestId' | 'timeoutMs' | 'thinkingTimeoutMs' | 'totalBudgetMs'> {
@@ -30,16 +31,20 @@ export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): St
     });
     return directors;
   }
+  const ownerCreds = createOwnerAiCredentials({
+    services: options.services,
+    ownerId: options.ownerId,
+  });
   return createLlmStoryteller({
     fetch: options.fetch,
     onCall: options.onCall, onTrace: options.onTrace, traceRequestId: options.traceRequestId,
-    onRequest: options.onRequest,
+    onRequest: ownerCreds.wrapOnRequest(options.onRequest),
     signal: options.signal,
     now: options.now,
     timeoutMs: options.timeoutMs,
     thinkingTimeoutMs: options.thinkingTimeoutMs,
     totalBudgetMs: options.totalBudgetMs,
-    loadCredentials: () => options.services.aiSettings.credentials(options.ownerId),
+    loadCredentials: ownerCreds.loadCredentials,
     context: (question, decisionId) => {
       const existing = contexts.get(question);
       if (existing) return existing;

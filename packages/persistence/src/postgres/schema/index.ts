@@ -6,6 +6,7 @@ export { bubbleThemes } from './bubble-themes.js';
 export { cardBacks } from './card-backs.js';
 export { accountScriptPreferences, customScriptRefs, customScripts } from './custom-scripts.js';
 export { accountAiSettings } from './ai-settings.js';
+export { accountAiTrialUsage, aiTrialConfig, aiTrialDailyUsage } from './ai-trial.js';
 export { invitationCodes } from './invitation-codes.js';
 export { friendRequests, friendships } from './friends.js';
 export {
