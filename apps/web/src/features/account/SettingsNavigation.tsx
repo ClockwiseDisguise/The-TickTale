@@ -7,7 +7,7 @@ export const SETTINGS_TABS = [
   { id: 'dressup', label: '装扮', Icon: Shirt },
   { id: 'display', label: '显示', Icon: Monitor },
   { id: 'privacy', label: '隐私', Icon: ShieldCheck },
-  { id: 'ai', label: 'AI 说书人', Icon: WandSparkles },
+  { id: 'ai', label: 'AI 配置', Icon: WandSparkles },
   { id: 'account', label: '账号', Icon: KeyRound },
 ] as const;
 

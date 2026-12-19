@@ -222,8 +222,9 @@ export function AiTrial() {
     bonusRequests: number;
     disabled: boolean;
   }) {
+    const baseQuota = overview?.config.defaultAccountQuota ?? 0;
     setEditingAccount(row);
-    setBonusInput(String(row.bonusRequests));
+    setBonusInput(String(Math.max(0, baseQuota + row.bonusRequests)));
     setDisabledInput(row.disabled);
     setResetUsedInput(false);
   }
@@ -241,10 +242,15 @@ export function AiTrial() {
   }
 
   async function saveAccountAdjustment() {
-    if (!editingAccount || adjustBusy) return;
-    const bonus = Number(bonusInput.trim());
-    if (!Number.isInteger(bonus) || bonus < -1_000_000 || bonus > 1_000_000) {
-      notify('额外赠送次数必须为整数。', 'error');
+    if (!editingAccount || !overview || adjustBusy) return;
+    const totalQuota = Number(bonusInput.trim());
+    if (!Number.isInteger(totalQuota) || totalQuota < 0 || totalQuota > 1_000_000) {
+      notify('账号总额度必须为 0–1000000 之间的整数。', 'error');
+      return;
+    }
+    const bonus = totalQuota - overview.config.defaultAccountQuota;
+    if (bonus < -1_000_000 || bonus > 1_000_000) {
+      notify('调整幅度超出允许范围。', 'error');
       return;
     }
     setAdjustBusy(true);
@@ -255,7 +261,7 @@ export function AiTrial() {
         ...(resetUsedInput ? { resetUsed: true } : {}),
       });
       setEditingAccount(null);
-      notify(`已更新「${editingAccount.displayName}」的体验额度。`, 'success');
+      notify(`已将「${editingAccount.displayName}」的体验总额度设为 ${totalQuota} 次。`, 'success');
       setRevision(v => v + 1);
     } catch (error) {
       notify(error instanceof HttpFailure ? error.message : '更新账号额度失败，请重试。', 'error');
@@ -428,28 +434,37 @@ export function AiTrial() {
         </div>}
     </section>
 
-    {editingAccount && <Modal
-      title={`调整「${editingAccount.displayName}」的体验额度`}
-      dismissible={!adjustBusy}
-      onClose={() => setEditingAccount(null)}
-      footer={<>
-        <button type="button" className="button button--ghost" disabled={adjustBusy} onClick={() => setEditingAccount(null)}>取消</button>
-        <button type="button" className="button button--primary" disabled={adjustBusy} onClick={() => void saveAccountAdjustment()}>{adjustBusy ? '正在保存…' : '保存调整'}</button>
-      </>}>
-      <div className="form-grid">
-        <p className="muted">@{editingAccount.username} · 当前已用 {editingAccount.usedRequests} 次 · 基础默认额度 {overview.config.defaultAccountQuota} 次。</p>
-        <Field label="额外赠送次数" hint="填正数追加额度（例如 500），填负数扣减，最终总额度不低于 0。">
-          <input inputMode="numeric" value={bonusInput} disabled={adjustBusy} onChange={event => setBonusInput(event.target.value)} />
-        </Field>
-        <label className="trial-checkbox">
-          <input type="checkbox" checked={resetUsedInput} disabled={adjustBusy} onChange={event => setResetUsedInput(event.target.checked)} />
-          <span>将已用次数清零（当前已用 {editingAccount.usedRequests} 次）</span>
-        </label>
-        <label className="trial-checkbox">
-          <input type="checkbox" checked={disabledInput} disabled={adjustBusy} onChange={event => setDisabledInput(event.target.checked)} />
-          <span>禁用该账号的平台免费体验资格</span>
-        </label>
-      </div>
-    </Modal>}
+    {editingAccount && (() => {
+      const parsedTotal = Number(bonusInput.trim());
+      const validTotal = bonusInput.trim() !== '' && Number.isInteger(parsedTotal) && parsedTotal >= 0;
+      const previewDelta = validTotal ? parsedTotal - overview.config.defaultAccountQuota : null;
+      const previewUsed = resetUsedInput ? 0 : editingAccount.usedRequests;
+      const previewRemaining = validTotal ? Math.max(0, parsedTotal - previewUsed) : null;
+      return <Modal
+        title={`调整「${editingAccount.displayName}」的体验额度`}
+        dismissible={!adjustBusy}
+        onClose={() => setEditingAccount(null)}
+        footer={<>
+          <button type="button" className="button button--ghost" disabled={adjustBusy} onClick={() => setEditingAccount(null)}>取消</button>
+          <button type="button" className="button button--primary" disabled={adjustBusy} onClick={() => void saveAccountAdjustment()}>{adjustBusy ? '正在保存…' : '保存调整'}</button>
+        </>}>
+        <div className="form-grid">
+          <p className="muted">@{editingAccount.username} · 当前已用 {editingAccount.usedRequests} 次 · 全站默认额度 {overview.config.defaultAccountQuota} 次。</p>
+          <Field label="该账号总额度（次）" hint={validTotal && previewDelta !== null && previewRemaining !== null
+            ? `相对默认额度 ${previewDelta >= 0 ? `+${previewDelta}` : previewDelta} 次；保存后剩余 ${previewRemaining} 次。`
+            : '直接填写该账号可使用的体验总次数（≥ 0 的整数）。'}>
+            <input inputMode="numeric" value={bonusInput} disabled={adjustBusy} onChange={event => setBonusInput(event.target.value)} />
+          </Field>
+          <label className="trial-checkbox">
+            <input type="checkbox" checked={resetUsedInput} disabled={adjustBusy} onChange={event => setResetUsedInput(event.target.checked)} />
+            <span>将已用次数清零（当前已用 {editingAccount.usedRequests} 次）</span>
+          </label>
+          <label className="trial-checkbox">
+            <input type="checkbox" checked={disabledInput} disabled={adjustBusy} onChange={event => setDisabledInput(event.target.checked)} />
+            <span>禁用该账号的平台免费体验资格</span>
+          </label>
+        </div>
+      </Modal>;
+    })()}
   </div>;
 }

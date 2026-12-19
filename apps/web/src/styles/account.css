@@ -194,7 +194,9 @@ html[data-theme=light] .ai-source-badge--ok { color: var(--success); border-colo
 .ai-model-entry { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); }
 .ai-model-entry__heading { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .ai-model-entry__heading > strong { font-size: 1rem; font-weight: 500; }
-.ai-model-entry__actions { display: flex; gap: 2px; margin-left: auto; }
+.ai-model-entry__actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.ai-model-role-tag { padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 4px; color: var(--gold-bright); background: color-mix(in srgb, var(--gold) 12%, transparent); font-size: 0.72rem; }
+.ai-model-role-tag--backup { border-color: var(--line); color: var(--subtle); background: transparent; }
 .ai-model-entry__actions .icon-button:disabled { opacity: .35; }
 .ai-key-status {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; line-height: 1.4;

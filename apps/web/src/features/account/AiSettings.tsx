@@ -2,7 +2,7 @@ import { compactViewportQuery, useViewportMatch } from '../../shared/useViewport
 import { CompactGroup, CompactMenu } from '../../shared/ui/CompactControls';
 import { useEffect, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { ArrowDown, ArrowUp, ChevronDown, Cog, ExternalLink, Gift, KeyRound, LoaderCircle, PlugZap, Plus, Trash2, WandSparkles } from 'lucide-react';
+import { ChevronDown, Cog, ExternalLink, Gift, KeyRound, LoaderCircle, PlugZap, Plus, Trash2, WandSparkles } from 'lucide-react';
 import {
   DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
   type AccountAiTrialViewDto, type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsTestFailure,
@@ -249,13 +249,10 @@ export function AiSettings() {
     clearTestResult(localKey);
   }
 
-  function moveEntry(index: number, offset: number) {
-    if (!entries) return;
-    const target = index + offset;
-    if (target < 0 || target >= entries.length) return;
-    const next = [...entries];
-    [next[index], next[target]] = [next[target]!, next[index]!];
-    setEntries(next);
+  function promoteEntry(index: number) {
+    if (!entries || index <= 0 || index >= entries.length) return;
+    const chosen = entries[index]!;
+    setEntries([chosen, ...entries.slice(0, index), ...entries.slice(index + 1)]);
   }
 
   async function testEntry(entry: DraftEntry) {
@@ -361,7 +358,7 @@ export function AiSettings() {
   }
   return <section className="ai-settings" aria-labelledby="ai-settings-title">
     <div className="section-heading">
-      <div><h2 id="ai-settings-title"><WandSparkles size={20} />AI 说书人</h2><p>配置供 AI 说书人与 AI 玩家使用的模型；按顺序调用，失败时尝试下一条。</p></div>
+      <div><h2 id="ai-settings-title"><WandSparkles size={20} />AI 配置</h2><p>配置供 AI 说书人与 AI 玩家使用的模型；优先使用默认主模型，失败时按顺序切换备用模型。</p></div>
       <button type="button" className="button button--secondary button--small" disabled={busy || !entries || entries.length >= MAX_AI_MODEL_ENTRIES || presets.length === 0} onClick={addEntry}><Plus size={15} />添加模型</button>
     </div>
     <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 将加密保存，页面不展示明文。</p>
@@ -426,7 +423,7 @@ export function AiSettings() {
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {entries && <form className="ai-settings__form" noValidate onSubmit={event => { event.preventDefault(); void save(); }}>
       {entries.length === 0
-        ? <EmptyState title="尚未配置 AI 模型" description={presets.length === 0 ? '管理员尚未提供可用的服务预设，请联系管理员。' : '添加模型并选择服务地址，即可启用 AI 说书人。'} />
+        ? <EmptyState title="尚未配置 AI 模型" description={presets.length === 0 ? '管理员尚未提供可用的服务预设，请联系管理员。' : '添加模型并选择服务地址，即可启用 AI 说书人与 AI 玩家。'} />
         : <ol className="ai-model-list">{entries.map((entry, index) => {
           const preset = presets.find(candidate => candidate.id === entry.presetId);
           const usingSavedPreset = entry.presetId === entry.savedPresetId;
@@ -438,15 +435,18 @@ export function AiSettings() {
           const outputLimit = Math.min(MAX_AI_OUTPUT_TOKENS, capabilities.maxOutputTokens ?? MAX_AI_OUTPUT_TOKENS);
           const testResult = testResults[entry.localKey];
           const invalid = Object.keys(errors).some(key => key.startsWith(entry.localKey + '.'));
-          return <li key={entry.localKey} className="ai-model-entry" aria-label={`模型 ${index + 1}`}>
+          const roleLabel = index === 0 ? '默认主模型' : `备用模型 ${index}`;
+          return <li key={entry.localKey} className="ai-model-entry" aria-label={roleLabel}>
             <CompactGroup title={entry.model || '新模型'} defaultOpen={!entry.id} revealKey={invalid ? 'invalid' : undefined}
               summary={invalid ? '请检查' : unavailable ? '预设不可用' : requiresKey(entry) ? '需密钥' : preset?.name}>
             <div className="ai-model-entry__heading">
-              <strong>模型 {index + 1}</strong>
+              <strong>{roleLabel}</strong>
+              {entries.length > 1 && (index === 0
+                ? <span className="ai-model-role-tag">优先使用</span>
+                : <span className="ai-model-role-tag ai-model-role-tag--backup">主模型失败时切换</span>)}
               <span className={requiresKey(entry) ? 'ai-key-status ai-key-status--missing' : 'ai-key-status'}>{requiresKey(entry) ? '需要 API Key' : '已保存'}</span>
               <div className="ai-model-entry__actions">
-                <button type="button" className="icon-button" aria-label={`上移模型 ${index + 1}`} disabled={busy || index === 0} onClick={() => moveEntry(index, -1)}><ArrowUp size={16} /></button>
-                <button type="button" className="icon-button" aria-label={`下移模型 ${index + 1}`} disabled={busy || index === entries.length - 1} onClick={() => moveEntry(index, 1)}><ArrowDown size={16} /></button>
+                {index > 0 && <button type="button" className="button button--ghost button--small" disabled={busy} onClick={() => promoteEntry(index)}>设为默认</button>}
                 <button type="button" className="icon-button" aria-label={`删除模型 ${index + 1}`} disabled={busy} onClick={() => removeEntry(entry.localKey)}><Trash2 size={16} /></button>
               </div>
             </div>
@@ -498,7 +498,7 @@ export function AiSettings() {
         })}</ol>}
       {saveError && <p className="form-error" role="alert">{saveError}</p>}
       <div className="ai-settings__footer">
-        <span>最多配置 {MAX_AI_MODEL_ENTRIES} 条，调用失败时将按顺序切换下一条。</span>
+        <span>最多配置 {MAX_AI_MODEL_ENTRIES} 条，默认主模型调用失败时自动切换备用模型。</span>
         <div className="button-row">
           <button type="submit" className="button button--primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : null}{busy ? '正在保存…' : '保存 AI 设置'}</button>
         </div>

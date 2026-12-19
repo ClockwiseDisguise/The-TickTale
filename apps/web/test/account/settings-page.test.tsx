@@ -98,7 +98,7 @@ it('loads AI settings only after the AI tab is opened and keeps the password act
   render(<SettingsPage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} notify={() => {}} />);
   expect(fetcher.mock.calls.some(([path]) => path === '/api/ai-presets')).toBe(false);
 
-  fireEvent.click(screen.getByRole('tab', { name: 'AI 说书人' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'AI 配置' }));
   await waitFor(() => expect(fetcher.mock.calls.some(([path]) => path === '/api/ai-presets')).toBe(true));
 
   fireEvent.click(screen.getByRole('tab', { name: '账号' }));

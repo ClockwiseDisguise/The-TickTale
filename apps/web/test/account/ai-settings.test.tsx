@@ -98,7 +98,7 @@ it('adds and reorders models, submits only preset ids, and clears plaintext keys
   fireEvent.change(screen.getAllByLabelText(/^服务预设/)[1]!, { target: { value: 'preset_two' } });
   fireEvent.change(screen.getAllByLabelText(/^模型名/)[1]!, { target: { value: ' qwen-local ' } });
   fireEvent.change(screen.getAllByLabelText(/^API Key/)[1]!, { target: { value: ' new-secret ' } });
-  fireEvent.click(screen.getByRole('button', { name: '上移模型 2' }));
+  fireEvent.click(screen.getByRole('button', { name: '设为默认' }));
   fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
   await screen.findByText('AI 设置已保存。');
   expect(within(document.querySelector('.ai-settings') as HTMLElement).queryByText('AI 设置已保存。')).toBeNull();
