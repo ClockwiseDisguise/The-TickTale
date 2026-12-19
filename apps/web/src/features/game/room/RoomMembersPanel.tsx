@@ -3,6 +3,7 @@ import { CompactGroup, CompactMenu } from '../../../shared/ui/CompactControls';
 import { Fragment, useState } from 'react';
 import { BookOpen, Bot, Check, Pencil, UserPlus, UserRound, X } from 'lucide-react';
 import { FramedAvatar } from '../../account/FramedAvatar';
+import { AiConfigAlert, type AiConfigIssue } from '../preparation/SetupControls';
 import type { RoomMember, RoomSnapshot } from '../model';
 import './room-members.css';
 
@@ -41,9 +42,11 @@ function MemberNickname({ member, busy, onRename }: { member: RoomMember; busy: 
   </form>;
 }
 
-export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller, onRename }: {
+export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, onConfigureAi, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller, onRename }: {
   onRename?: Rename;
   aiSeats?: { pick(): void; fill(): void; clear(): void };
+  aiConfigIssue?: AiConfigIssue;
+  onConfigureAi?(): void;
   snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
   onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
   onViewProfile?(member: RoomMember): void; onInvite?(): void; onTransferHost?(member: RoomMember): void;
@@ -121,6 +124,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, canArrange, canKick, canDi
     {(showStorytellerBar || aiSeats) && <CompactGroup title={showStorytellerBar ? aiSeats ? '主持与 AI 玩家' : '主持方式' : 'AI 玩家'}
       summary={snapshot.storytellerKind === 'ai' ? 'AI 主持' : currentStoryteller?.name}>
     <section className="member-toolbar" aria-label="房间快捷管理">
+      {aiConfigIssue && (aiSeats || snapshot.storytellerKind === 'ai' || canUseAiStoryteller) && <AiConfigAlert issue={aiConfigIssue} onConfigure={onConfigureAi} />}
       {showStorytellerBar && <div className="member-toolbar__row">
         <div className="member-toolbar__info">
           <BookOpen size={16} aria-hidden="true" />

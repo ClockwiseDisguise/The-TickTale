@@ -2,7 +2,7 @@ import { compactViewportQuery, useViewportMatch } from '../../shared/useViewport
 import { CompactGroup, CompactMenu } from '../../shared/ui/CompactControls';
 import { useEffect, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { ArrowDown, ArrowUp, ChevronDown, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpenText, ChevronDown, WandSparkles, LoaderCircle, PlugZap, Plus, Trash2 } from 'lucide-react';
 import {
   DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
   type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsTestFailure,
@@ -78,9 +78,12 @@ function entryErrors(entry: DraftEntry, presets: readonly AiPresetDto[], missing
   if (!presets.some(preset => preset.id === entry.presetId)) {
     errors.push({ field: 'presetId', message: '请选择可用的服务预设' });
   }
-  if (!entry.model.trim()) errors.push({ field: 'model', message: '请输入模型名' });
-  else if (entry.model.trim().length > MAX_AI_MODEL_LENGTH) {
+  const trimmedModel = entry.model.trim();
+  if (!trimmedModel) errors.push({ field: 'model', message: '请输入模型名' });
+  else if (trimmedModel.length > MAX_AI_MODEL_LENGTH) {
     errors.push({ field: 'model', message: `模型名不能超过 ${MAX_AI_MODEL_LENGTH} 个字符` });
+  } else if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(trimmedModel) || /\s/.test(trimmedModel)) {
+    errors.push({ field: 'model', message: '请填写平台提供的英文模型 ID（如 deepseek-chat），不要填写中文名称或备注' });
   }
   if (requiresKey(entry) && !entry.apiKey.trim()) errors.push({ field: 'apiKey', message: missingKeyMessage });
   else if (entry.apiKey.trim().length > MAX_AI_API_KEY_LENGTH) {
@@ -116,7 +119,8 @@ function testFailureMessage(reason: AiSettingsTestFailure, status?: number) {
   if (reason === 'invalid-response') return '模型服务已响应，但返回内容不符合预期。';
   if (reason === 'http') {
     if (status === 401 || status === 403) return 'API Key 无效或无权访问该模型。';
-    if (status === 404) return '请求地址不存在，请检查服务预设。';
+    if (status === 402) return '模型账户余额不足或额度已用完（HTTP 402），请先充值或更换 API Key。';
+    if (status === 404) return '请求地址或模型不存在（HTTP 404），请检查服务预设与模型 ID。';
     if (status === 429) return '模型服务限流，请稍后重试。';
     return `模型服务返回 HTTP ${status ?? '错误'}。`;
   }
@@ -155,6 +159,7 @@ function ModelChoice<T extends string>({ label, value, options, disabled, change
 export function AiSettings() {
   const [presets, setPresets] = useState<AiPresetDto[]>([]);
   const [entries, setEntries] = useState<DraftEntry[] | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [revision, setRevision] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -179,7 +184,9 @@ export function AiSettings() {
     void Promise.all([listAvailableAiPresets(), getAiSettings()]).then(([presetData, settings]) => {
       if (!active) return;
       setPresets(presetData.presets);
-      setEntries(settings.entries.map(entry => fromSummary(entry, nextLocalKey())));
+      const loaded = settings.entries.map(entry => fromSummary(entry, nextLocalKey()));
+      setEntries(loaded);
+      setGuideOpen(!loaded.some(entry => entry.available && entry.hasKey));
     }, error => {
       if (active) setLoadError(loadErrorMessage(error));
     });
@@ -288,7 +295,9 @@ export function AiSettings() {
         reasoningEffort: entry.reasoningEffort,
         maxTokens: entry.maxTokens.trim() ? Number(entry.maxTokens.trim()) : null,
       })) });
-      setEntries(settings.entries.map(entry => fromSummary(entry, nextLocalKey())));
+      const saved = settings.entries.map(entry => fromSummary(entry, nextLocalKey()));
+      setEntries(saved);
+      if (saved.some(entry => entry.available && entry.hasKey)) setGuideOpen(false);
       setTestResults({});
       testSequence.current += 1;
       notify('AI 设置已保存。', 'success');
@@ -327,6 +336,27 @@ export function AiSettings() {
       <button type="button" className="button button--secondary button--small" disabled={busy || !entries || entries.length >= MAX_AI_MODEL_ENTRIES || presets.length === 0} onClick={addEntry}><Plus size={15} />添加模型</button>
     </div>
     <p className="ai-settings__privacy">对局中的角色与行动信息会发送到所配置的第三方模型服务。API Key 将加密保存，页面不展示明文。</p>
+    <details className="ai-guide" open={guideOpen} onToggle={event => setGuideOpen(event.currentTarget.open)}>
+      <summary className="ai-guide__summary">
+        <BookOpenText size={16} aria-hidden="true" />
+        <span>1 分钟配置指南与费用参考</span>
+        <ChevronDown size={15} className="ai-guide__chevron" aria-hidden="true" />
+      </summary>
+      <div className="ai-guide__body">
+        <p className="ai-guide__lead">
+          AI 说书人与 AI 玩家仅消耗<strong>房主账号</strong>的模型额度，同房好友无需重复配置。请求由游戏服务器转发，无需本地代理；建议优先选择国内可直连的服务预设（如 DeepSeek 或管理员配置的中转预设）。
+        </p>
+        <ol className="ai-guide__steps">
+          <li><strong>选择服务预设：</strong>点击右上角「添加模型」，从下拉框选择可用的服务预设（若列表为空，请联系管理员添加）。</li>
+          <li><strong>填写模型名与密钥：</strong>输入该服务支持的模型名（如 <code>deepseek-chat</code>、<code>gpt-4.1-mini</code>）并粘贴你的 API Key；思考模式与上限可保持默认。</li>
+          <li><strong>测通后再保存：</strong>先点击「测试连接」确认返回绿色成功提示，再点击右下角「保存 AI 设置」，随后即可返回房间开局。</li>
+        </ol>
+        <div className="ai-guide__notes">
+          <p><strong>费用参考：</strong>第三方模型 API 均为按量计费、无需包月；选用轻量对话模型时，一局 5–7 人体验通常只需几毛到一两元。</p>
+          <p><strong>常见排查：</strong><code>401 / 403</code> 通常是密钥填错、已失效或余额不足；<code>404</code> 通常是模型名拼写有误或该预设下无此模型；<code>超时 / 无法连接</code> 说明服务器暂无法直连该接口，请换用其他预设或联系管理员。</p>
+        </div>
+      </div>
+    </details>
     {!entries && !loadError && <LoadingDots label="正在读取 AI 设置…" />}
     {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
     {entries && <form className="ai-settings__form" noValidate onSubmit={event => { event.preventDefault(); void save(); }}>
@@ -362,8 +392,8 @@ export function AiSettings() {
                   ...(!preset ? [{ value: entry.presetId, label: `当前预设不可用（${entry.presetId}）`, disabled: true }] : []),
                   ...presets.map(option => ({ value: option.id, label: option.name })),
                 ]} />
-              <Field label="模型名" error={errors[`${entry.localKey}.model`]}>
-                <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-flash" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
+              <Field label="模型名（英文 ID）" error={errors[`${entry.localKey}.model`]} hint="须填平台提供的英文模型 ID（如 deepseek-chat、gpt-4.1-mini），不是自定义昵称。">
+                <input value={entry.model} disabled={busy} maxLength={MAX_AI_MODEL_LENGTH} autoComplete="off" spellCheck={false} placeholder="deepseek-chat" onChange={event => changeEntry(entry.localKey, { model: event.target.value })} />
               </Field>
               <Field label="API Key" error={errors[`${entry.localKey}.apiKey`]} hint={requiresKey(entry) ? '新增条目、更换预设或密钥失效后必须重新填写。' : '已保存，留空不修改；填写新值则替换。'}>
                 <PasswordInput value={entry.apiKey} disabled={busy} maxLength={MAX_AI_API_KEY_LENGTH} autoComplete="new-password" spellCheck={false} placeholder={requiresKey(entry) ? '输入 API Key' : '留空以沿用已保存的 Key'} onChange={event => changeEntry(entry.localKey, { apiKey: event.target.value })} />

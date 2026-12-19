@@ -209,6 +209,9 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     }} onSettings={() => {
       pushView({ accountPage: 'settings' }, '#settings');
       setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
+    }} onAiSettings={() => {
+      pushView({ accountPage: 'settings' }, '#settings/ai');
+      setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
     }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={() => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer('choose'); pushView({ surface: 'single-player' }, '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
   </Suspense>{entering && <LoadingDots className="room-entry-progress loading-state--inline" label="正在进入房间…" />}<ToastViewport />
     <MascotLayer inGame={Boolean(room || singlePlayer)} />

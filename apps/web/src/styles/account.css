@@ -159,6 +159,19 @@
 .ai-settings .section-heading h2 svg { color: var(--gold); }
 .ai-settings .section-heading > .button { flex-shrink: 0; }
 .ai-settings__privacy { margin: 16px 0; padding: 11px 13px; border: 1px solid #6d624e66; border-radius: 6px; background: #c7a56a08; color: var(--muted); font-size: 0.8125rem; line-height: 1.7; }
+.ai-guide { margin: 0 0 16px; border: 1px solid color-mix(in srgb, var(--gold) 32%, var(--line)); border-radius: 8px; background: color-mix(in srgb, var(--surface) 82%, transparent); }
+.ai-guide__summary { display: flex; align-items: center; gap: 8px; padding: 11px 14px; cursor: pointer; list-style: none; color: var(--gold-bright); font-size: 0.875rem; font-weight: 500; }
+.ai-guide__summary::-webkit-details-marker { display: none; }
+.ai-guide__summary > svg:first-child { flex: none; color: var(--gold); }
+.ai-guide__chevron { margin-left: auto; flex: none; color: var(--subtle); transition: transform var(--duration-fast); }
+.ai-guide[open] .ai-guide__chevron { transform: rotate(180deg); }
+.ai-guide__body { display: grid; gap: 10px; padding: 0 14px 14px; border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent); color: var(--muted); font-size: 0.8125rem; line-height: 1.68; }
+.ai-guide__lead { margin: 11px 0 0; }
+.ai-guide__body strong { color: var(--text); font-weight: 600; }
+.ai-guide__body code { padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--line) 42%, transparent); color: var(--gold-bright); font-size: 0.75rem; }
+.ai-guide__steps { display: grid; gap: 6px; margin: 0; padding-left: 18px; }
+.ai-guide__notes { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--line) 65%, transparent); color: var(--subtle); }
+.ai-guide__notes p { margin: 0; }
 .ai-settings__form { display: grid; gap: 16px; }
 .ai-model-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .ai-model-entry { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #11182755; }
@@ -350,6 +363,9 @@
   .profile-visibility-options button { flex: 1; min-height: 36px; padding: 6px 8px; font-size: .75rem; line-height: 1.4; }
   .settings-body .ai-settings .section-heading { margin-bottom: 12px; gap: 8px 12px; }
   .ai-settings__privacy { margin-block: 12px; padding: 10px 12px; }
+  .ai-guide { margin-bottom: 12px; }
+  .ai-guide__summary { padding: 10px 12px; font-size: 0.8125rem; }
+  .ai-guide__body { padding: 0 12px 12px; font-size: 0.78rem; }
   .ai-settings__form, .ai-model-list { gap: 12px; }
   .ai-model-entry { padding: 12px; }
   .ai-model-entry__heading { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }

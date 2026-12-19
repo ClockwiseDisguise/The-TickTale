@@ -4,13 +4,16 @@ import { canEditAiSpeech, remoteWriteBlocked, type RoomSnapshot } from '../model
 import type { SendCommand } from '../panels/types';
 import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
-import { ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type StorytellerSwitchProps } from './SetupControls';
+import { AiConfigAlert, ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type AiConfigIssue, type StorytellerSwitchProps } from './SetupControls';
 
-export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, canTakeStoryteller, onTakeStoryteller }: StorytellerSwitchProps & {
+export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, canTakeStoryteller, onTakeStoryteller, aiConfigIssue, onConfigureAi, onStartGame }: StorytellerSwitchProps & {
   snapshot: RoomSnapshot;
   send: SendCommand;
   onOpenMembers?(): void;
   onFillSeats?(): void;
+  aiConfigIssue?: AiConfigIssue;
+  onConfigureAi?(): void;
+  onStartGame?(): void;
 }) {
   const [seatsDirty, setSeatsDirty] = useState(false);
   const [delayDirty, setDelayDirty] = useState(false);
@@ -23,6 +26,7 @@ export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, c
   const seatedCount = snapshot.seats.filter(seat => seat.playerId).length;
   const hasEmptySeats = seatedCount < snapshot.seats.length;
   const checklist = [
+    ...(aiConfigIssue ? [{ text: '房主已配置可用 AI 模型', done: false }] : []),
     { text: '已选择剧本', done: !!snapshot.scriptId },
     { text: `所有座位已入座（${seatedCount} / ${snapshot.seats.length}）`, done: !hasEmptySeats },
     { text: '延迟与发言设置已保存', done: !delayDirty && !speechDirty },
@@ -32,6 +36,7 @@ export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, c
     <h2 className="sr-only">AI 主持设置</h2>
     <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
       canTakeStoryteller={canTakeStoryteller} onTakeStoryteller={onTakeStoryteller} />
+    {canConfigure && aiConfigIssue && <AiConfigAlert issue={aiConfigIssue} onConfigure={onConfigureAi} />}
     <ScriptSelectorSection snapshot={snapshot} mode="ai" locked={locked} disabled={writeBlocked || !canConfigure}
       onSelect={script => send({ type: 'script', script })} />
     <section className="game-section setup-seats">
@@ -69,7 +74,7 @@ export function PublicSetupPanel({ snapshot, send, onFillSeats, onOpenMembers, c
       <ul>{checklist.map(item => <li key={item.text} className={item.done ? 'complete' : ''}><span>{item.done ? <Check size={13} /> : <span />}</span>{item.text}</li>)}</ul>
       <button type="button" className="button button--primary button--wide"
         disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !snapshot.canStartGame}
-        onClick={() => send({ type: 'distribute' })}>
+        onClick={() => (onStartGame ? onStartGame() : send({ type: 'distribute' }))}>
         开始对局<ChevronRight size={17} />
       </button>
       <p className="muted">确认后将由 AI 私密分发角色并自动开启首夜。</p>

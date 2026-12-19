@@ -1022,3 +1022,30 @@ it('dispatches fallback and releases reservations while a diagnostic HTTP error 
   } finally { body.resolve('late diagnostic'); await pending; }
   expect(await errorBody).toBe('late diagnostic');
 });
+
+it('stops immediately on HTTP 401/402 when no backup credential exists, while still trying backup credentials', async () => {
+  const singleCalls: string[] = [];
+  await expect(player({
+    fetch: async (_url, init) => {
+      singleCalls.push(JSON.parse(init.body).model);
+      return { ok: false, status: 401, json: async () => ({}) };
+    },
+  }).speak(context(), speech, speechCall)).rejects.toMatchObject({ reason: 'failed', requests: 1, httpStatus: 401 });
+  expect(singleCalls).toEqual(['test-model']);
+
+  const backupCalls: string[] = [];
+  const withBackup = async () => {
+    const [primary] = await credentials();
+    return [primary!, { ...primary!, model: 'backup-model', apiKey: 'backup-key' }];
+  };
+  await expect(player({
+    loadCredentials: withBackup,
+    fetch: async (_url, init) => {
+      backupCalls.push(JSON.parse(init.body).model);
+      return backupCalls.length === 1
+        ? { ok: false, status: 402, json: async () => ({}) }
+        : completion(silent);
+    },
+  }).speak(context(), speech, speechCall)).resolves.toMatchObject(silent);
+  expect(backupCalls).toEqual(['test-model', 'backup-model']);
+});

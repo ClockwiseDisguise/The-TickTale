@@ -397,3 +397,30 @@ it('shows a transient save failure in a toast while retaining the draft', async 
   expect(within(document.querySelector('.ai-settings') as HTMLElement).queryByText(message)).toBeNull();
   expect((screen.getByLabelText(/^API Key/) as HTMLInputElement).value).toBe('retry-secret');
 });
+
+it('expands the setup guide when no usable model is configured and collapses it once configured', async () => {
+  await open(apiFetcher({ initial: [] }), true);
+  const emptyGuide = document.querySelector<HTMLDetailsElement>('.ai-guide');
+  expect(emptyGuide?.open).toBe(true);
+  expect(screen.getByText(/1 分钟配置指南与费用参考/)).toBeTruthy();
+  cleanup();
+
+  await open(apiFetcher({ initial: [savedEntry] }));
+  const configuredGuide = document.querySelector<HTMLDetailsElement>('.ai-guide');
+  expect(configuredGuide?.open).toBe(false);
+});
+
+it('rejects Chinese or whitespace model names and explains HTTP 402 billing failures', async () => {
+  const request = apiFetcher({
+    test: () => Response.json({ ok: false, reason: 'http', status: 402 }),
+  });
+  await open(request);
+  fireEvent.change(screen.getByLabelText(/^模型名/), { target: { value: '薯片' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存 AI 设置' }));
+  expect(await screen.findByText(/不要填写中文名称或备注/)).toBeTruthy();
+  expect(request.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(0);
+
+  fireEvent.change(screen.getByLabelText(/^模型名/), { target: { value: 'deepseek-chat' } });
+  fireEvent.click(screen.getByRole('button', { name: '测试连接' }));
+  expect(await screen.findByText(/模型账户余额不足或额度已用完（HTTP 402）/)).toBeTruthy();
+});

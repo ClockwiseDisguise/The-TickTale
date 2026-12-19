@@ -73,16 +73,19 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       ...(build && { releaseBuild: {
         ...build, protocolVersion: PROTOCOL_VERSION,
       } }) };
-    const createRoomPlayer: NonNullable<ApplicationOptions['createRoomPlayer']> = options.createRoomPlayer ?? (binding => createRoomPlayerModel({
-      loadCredentials: () => container.aiSettings.credentials(binding.ownerId as AccountId),
-      scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
-      timeoutMs: config.llmTimeouts?.playerTimeoutMs,
-      thinkingTimeoutMs: config.llmTimeouts?.playerThinkingTimeoutMs,
-      speechMinRemainingMs: config.llmTimeouts?.playerSpeechMinRemainingMs,
-      thinkingSpeechMinRemainingMs: config.llmTimeouts?.playerThinkingSpeechMinRemainingMs,
-      totalBudgetMs: config.llmTimeouts?.playerTotalBudgetMs,
-      fetch: options.playerFetch, now, onTrace: binding.onTrace, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
-    }, playerContent));
+    const createRoomPlayer: NonNullable<ApplicationOptions['createRoomPlayer']> = options.createRoomPlayer ?? (binding => {
+      const loadOwnerCredentials = () => container.aiSettings.credentials(binding.ownerId as AccountId);
+      return createRoomPlayerModel({
+        loadCredentials: binding.wrapCredentials ? binding.wrapCredentials(loadOwnerCredentials) : loadOwnerCredentials,
+        scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
+        timeoutMs: config.llmTimeouts?.playerTimeoutMs,
+        thinkingTimeoutMs: config.llmTimeouts?.playerThinkingTimeoutMs,
+        speechMinRemainingMs: config.llmTimeouts?.playerSpeechMinRemainingMs,
+        thinkingSpeechMinRemainingMs: config.llmTimeouts?.playerThinkingSpeechMinRemainingMs,
+        totalBudgetMs: config.llmTimeouts?.playerTotalBudgetMs,
+        fetch: options.playerFetch, now, onTrace: binding.onTrace, onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt,
+      }, playerContent);
+    });
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
     const retentionMs = (config.llmTraceRetentionDays ?? 7) * 86_400_000;
     await container.gameArchive.interruptRunning(now());

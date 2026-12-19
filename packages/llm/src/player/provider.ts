@@ -21,6 +21,7 @@ const DEFAULT_PLAYER_DECISION_MAX_TOKENS = 512;
 const DEFAULT_PLAYER_TURN_BUDGET_MS = 30_000;
 const DEFAULT_PLAYER_THINKING_TIMEOUT_MS = 60_000;
 const THINKING_WINDOW_MARGIN_MS = 5_000;
+const NON_RETRYABLE_AUTH_STATUSES = new Set([401, 402, 403]);
 
 export type LlmPlayerFailure = 'invalid-request' | 'cancelled' | 'timeout' | 'capacity'
   | 'no-credentials' | 'unavailable' | 'budget' | 'failed';
@@ -62,10 +63,12 @@ export interface LlmPlayerOptions {
 }
 
 export class LlmPlayerError extends Error {
+  readonly httpStatus?: number;
   constructor(readonly reason: LlmPlayerFailure, readonly attempts: number, readonly requests: number,
-    message = `AI 玩家调用失败 (${reason})`) {
+    message = `AI 玩家调用失败 (${reason})`, httpStatus?: number) {
     super(message);
     this.name = 'LlmPlayerError';
+    if (httpStatus !== undefined) this.httpStatus = httpStatus;
   }
 }
 
@@ -343,6 +346,14 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           if (failure.reason === 'invalid-response' && task.kind !== 'speech') {
             attempt = 'repair';
           } else if (failure.reason === 'network' || failure.reason === 'http') {
+            if (failure.reason === 'http' && failure.status !== undefined && NON_RETRYABLE_AUTH_STATUSES.has(failure.status)) {
+              if (turn === 0 && credentials[1]) {
+                attempt = 'fallback';
+                credential = credentials[1];
+                continue;
+              }
+              throw new LlmPlayerError('failed', attempts, requests, `AI 玩家调用失败 (HTTP ${failure.status})`, failure.status);
+            }
             attempt = 'fallback';
             credential = credentials[1] ?? credential;
           } else {

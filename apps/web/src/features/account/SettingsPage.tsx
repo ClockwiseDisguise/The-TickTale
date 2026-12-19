@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { Award } from 'lucide-react';
+import { ArrowRight, Award } from 'lucide-react';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { preservePanelViewport, usePanelMotion } from '../../shared/motion';
 import { useHashTab } from '../../shared/pageState';
-import type { RecordsVisibility, UserProfile } from '../../shared/types';
+import type { RecordsVisibility, RoomEntry, UserProfile } from '../../shared/types';
 import type { Notify } from '../../shared/ui/useToast';
 import { AccountSettings } from './AccountSettings';
 import { AiSettings } from './AiSettings';
@@ -23,9 +23,9 @@ const VISIBILITY_DESCRIPTION: Record<RecordsVisibility, string> = {
   private: '胜率统计只有你自己能看到。',
 };
 
-export function SettingsPage({ profile, transport, onUpdate, onHome, notify, initialTab }: {
+export function SettingsPage({ profile, transport, onUpdate, onHome, notify, initialTab, activeRoom, onResume }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate: (profile: UserProfile) => void;
-  onHome: () => void; notify: Notify; initialTab?: SettingsTab;
+  onHome: () => void; notify: Notify; initialTab?: SettingsTab; activeRoom?: RoomEntry | null; onResume?: () => void;
 }) {
   const [tab, setTab] = useHashTab('settings', settingsTabFromHash, 'dressup', initialTab);
   const panel = useRef<HTMLElement>(null);
@@ -36,7 +36,8 @@ export function SettingsPage({ profile, transport, onUpdate, onHome, notify, ini
     setTab(next);
   }
   return <main className="account-main profile-page settings-page account-section-page">
-    <AccountPageHeader title="设置" description={<>调整你的装扮、显示偏好、战绩可见性、<em>AI 说书人</em>与账号信息。</>} onHome={onHome} />
+    <AccountPageHeader title="设置" description={<>调整你的装扮、显示偏好、战绩可见性、<em>AI 说书人</em>与账号信息。</>} onHome={onHome}
+      actions={activeRoom && onResume && <button className="button button--secondary" type="button" onClick={onResume}>返回未结束的房间<ArrowRight size={16} /></button>} />
     <div className="settings-layout">
       <SettingsNavigation tab={tab} onChange={changeTab} />
       <section ref={panel} className="settings-body panel" role="tabpanel" tabIndex={0} id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`}>

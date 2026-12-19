@@ -93,3 +93,34 @@ it('offers the reclaim entry in both AI setup and members panels after handing h
   fireEvent.click(within(panel).getByRole('button', { name: '由我主持' }));
   expect(screen.getByRole('dialog', { name: '收回说书人' })).toBeTruthy();
 });
+
+it('blocks AI handover and AI game start with a setup prompt when host has no usable AI model', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/accounts/me/ai-settings') return Response.json({ entries: [], updatedAt: null });
+    return Response.json({ items: [] });
+  }));
+  const onAiSettings = vi.fn();
+  const humanStore = snapshotStore(hostSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'human', isRoomHost: true, roomMembers: members }));
+  const dispatchSpy = vi.spyOn(humanStore.adapter, 'dispatch');
+  render(<GameRoom room={room} adapterFactory={() => humanStore.adapter} onLeave={() => {}} onProfile={() => {}} onAiSettings={onAiSettings} />);
+  await screen.findByRole('button', { name: '交给 AI 说书人' });
+  // Wait for the AI settings check to resolve
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  await screen.findByText(/尚未配置可用 AI 模型/);
+  fireEvent.click(within(screen.getByRole('tabpanel', { name: '房间成员' })).getByRole('button', { name: '交给 AI 说书人' }));
+  const dialog = screen.getByRole('dialog', { name: '需要先配置 AI 模型' });
+  expect(dialog).toBeTruthy();
+  expect(dispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'chooseStoryteller' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: '去配置 AI 模型' }));
+  expect(onAiSettings).toHaveBeenCalledOnce();
+  cleanup();
+
+  const aiStore = snapshotStore(playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true, canStartGame: true,
+    roomMembers: [{ id: 'host', name: '房主', seat: 1, host: true, storyteller: false, self: true }] }));
+  const aiDispatchSpy = vi.spyOn(aiStore.adapter, 'dispatch');
+  render(<GameRoom room={room} adapterFactory={() => aiStore.adapter} onLeave={() => {}} onProfile={() => {}} onAiSettings={onAiSettings} />);
+  await screen.findByText(/房主已配置可用 AI 模型/);
+  fireEvent.click(screen.getByRole('button', { name: '开始对局' }));
+  expect(screen.getByRole('dialog', { name: '需要先配置 AI 模型' })).toBeTruthy();
+  expect(aiDispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'distribute' }));
+});

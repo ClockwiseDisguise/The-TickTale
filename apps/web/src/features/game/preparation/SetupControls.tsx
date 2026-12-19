@@ -13,6 +13,20 @@ import type { RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import './setup-controls.css';
 
+export type AiConfigIssue = 'unconfigured' | 'unavailable';
+
+export function AiConfigAlert({ issue, onConfigure }: {
+  issue: AiConfigIssue;
+  onConfigure?(): void;
+}) {
+  return <div className="game-callout game-callout--warning storyteller-mode__alert" role="status">
+    <p>{issue === 'unavailable'
+      ? '当前服务器尚未启用 AI 配置，暂时无法使用 AI 说书人或 AI 玩家，请联系管理员。'
+      : '当前房主账号尚未配置可用 AI 模型，开局后 AI 将无法发言或行动。'}</p>
+    {issue === 'unconfigured' && onConfigure && <button type="button" className="button button--secondary" onClick={onConfigure}>去配置 AI 模型</button>}
+  </div>;
+}
+
 export type StorytellerSwitchProps = {
   canTakeStoryteller?: boolean;
   canUseAiStoryteller?: boolean;

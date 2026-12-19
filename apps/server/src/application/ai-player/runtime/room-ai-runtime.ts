@@ -1,12 +1,13 @@
 import type { LlmRequestRecorder } from '../../records/llm-request-recorder.js';
 import type { Application } from '@ticktale/communication';
-import type { LlmPlayerOptions, ModelRequestObserver } from '@ticktale/llm';
+import type { LlmModelCredential, LlmPlayerOptions, ModelRequestObserver } from '@ticktale/llm';
 import { createInitialPlayerState, type LlmPlayer, type PlayerContent } from '@ticktale/llm/player';
 import type { SnapshotDto } from '@ticktale/protocol';
 import type { AiSpeechConfig, RoomView } from '@ticktale/room';
 import { createRoomGameUsage, type RoomGameUsage, type RoomGameUsageSummary } from '../../rooms/room-game-usage.js';
 import { playerPublicRoleCards, roomPlayerBundle } from './player-content.js';
 import { resolveRoomPlayerTiming, startupPlayerTiming, type PlayerTimingOverrides } from './player-timing.js';
+import { createRoomAiAuthBreaker, type AiAuthTripEvent } from './room-ai-auth-breaker.js';
 import { createRoomAiBudget } from './room-ai-budget.js';
 import { createSeatFactsStore } from './room-ai-context.js';
 import { createRoomAiPlayers, type RoomActionSeat } from './room-ai-players.js';
@@ -21,6 +22,13 @@ export interface RoomPlayerBinding extends Pick<LlmPlayerOptions, 'scriptRoleIds
   readonly onRequest: ModelRequestObserver;
   readonly signal: AbortSignal;
   readonly reserveAttempt: NonNullable<LlmPlayerOptions['reserveAttempt']>;
+  readonly wrapCredentials?: (load: () => Promise<readonly LlmModelCredential[]>) => () => Promise<readonly LlmModelCredential[]>;
+}
+
+export interface RoomAiAuthFailureEvent extends AiAuthTripEvent {
+  readonly roomId: string;
+  readonly gameId: string;
+  readonly ownerId: string;
 }
 
 interface ActiveRoom {
@@ -37,6 +45,7 @@ export interface RoomAiRuntimeOptions {
   onUsage?: (summary: RoomGameUsageSummary) => void;
   now: () => number;
   onFailure: (message: string) => void;
+  onAuthFailure?: (event: RoomAiAuthFailureEvent) => void;
   random?: () => number;
   timing?: PlayerTimingOverrides;
 }
@@ -99,6 +108,12 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
       const cards = Object.freeze(playerPublicRoleCards(scriptRoleIds).map(card => Object.freeze(card)));
       const table = view.members.flatMap(member => member.seat === null ? [] : [member.seat]);
       const seats = new Map<string, RoomActionSeat>();
+      const authBreaker = createRoomAiAuthBreaker({
+        now: options.now,
+        onTrip: event => {
+          options.onAuthFailure?.({ roomId: view.id, gameId, ownerId: view.hostId, ...event });
+        },
+      });
       for (const member of bots) {
         const seat = member.seat!;
         const actor = { id: member.accountId, displayName: member.displayName };
@@ -124,11 +139,12 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
           return done;
         }
         const day = () => snapshot?.game?.dayNumber ?? 0;
-        const provider = options.createPlayer({ roomId: view.id, gameId, memberId: actor.id, ownerId: view.hostId,
+        const provider = authBreaker.wrapPlayer(options.createPlayer({ roomId: view.id, gameId, memberId: actor.id, ownerId: view.hostId,
           onTrace: trace?.observe, signal: usage.signal, scriptRoleIds, scriptRoles: cards,
+          wrapCredentials: authBreaker.wrapLoadCredentials,
           reserveAttempt: (task, id, weight, signal) => budget.admit(actor.id, day(), task, id, weight, signal),
           onRequest: (info, origin) => usage.observe(actor.id, origin?.day ?? day())(info, origin),
-        });
+        }));
         seats.set(actor.id, { actor, seat, turns, snapshot: () => snapshot, facts: facts.read,
           refresh: () => refresh(true), poll: () => refresh(false),
           revision: facts.revision, publicCursor: facts.publicCursor,

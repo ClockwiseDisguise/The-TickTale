@@ -389,7 +389,18 @@ export function createApplication(services: AccountServices, cookieName: string,
   const roomAi = createRoomAiRuntime({ application, now, traces, content: options.playerContent, createPlayer: options.createRoomPlayer,
     random: options.playerRandom, timing: options.playerTiming,
     onUsage: summary => publishUsage(options.releaseBuild ? { ...summary, build: options.releaseBuild } : summary),
-    onFailure: message => logger.warn(message) });
+    onFailure: message => logger.warn(message),
+    onAuthFailure: event => {
+      logger.warn(`AI 玩家鉴权或余额失败 room=${event.roomId} game=${event.gameId} status=${event.status}`);
+      if (disposed) return;
+      const failure: OperationFailure = {
+        actorId: event.ownerId as AccountId,
+        roomId: event.roomId as RoomId,
+        requestId: `ai-auth:${event.gameId}:${event.fingerprint}`,
+        error: { code: 'ai-model-unavailable', message: event.message },
+      };
+      for (const listener of failures) { try { listener(failure); } catch {} }
+    } });
   function tick() { manager.tick(); return roomAi.tick(); }
   const timer = options.manualClock ? undefined : setInterval(() => { void tick(); }, 250);
   // 终局回收按分钟级 TTL 设计，不跟随 250ms 的对局 tick。
