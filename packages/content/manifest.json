@@ -265,13 +265,22 @@
     "zombuul"
   ],
   "personas": [
+    "blunt-pusher",
+    "calm-skeptic",
+    "cheeky-teaser",
     "cold-recorder",
+    "detail-owl",
+    "dry-wit",
+    "gut-gambler",
     "haughty-miss",
     "lazy-slacker",
     "old-letter",
     "pink-elf",
+    "quiet-anchor",
     "smiling-fox",
-    "timid-canary"
+    "story-weaver",
+    "timid-canary",
+    "warm-mediator"
   ],
   "interactionRules": {
     "version": "jinx-2026-12-18.4",
