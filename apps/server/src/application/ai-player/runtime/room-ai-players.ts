@@ -62,6 +62,17 @@ interface NominationFlight {
   beginAsk(): void;
   providerDone?: Promise<void>;
 }
+function shouldOfferOptionalPlan(host: Host, game: GameDto, plan: ActionPlan): boolean {
+  if (plan.ability === 'damsel') {
+    return game.self?.alignment === 'evil';
+  }
+  if (plan.ability === 'alsaahir') {
+    if (game.self?.role === 'alsaahir') return true;
+    return host.seat.turns.read().state.strategy.bluff?.roleId === 'alsaahir';
+  }
+  return true;
+}
+
 const forced = (task: PlayerActionTask) => task.kind === 'ability' ? task.allowSkip === false : task.kind !== 'nominate' && task.kind !== 'teamGuess';
 const paused = (game: GameDto | null | undefined) => !!(game?.voting?.writePaused || game?.pendingDeclaration || game?.pendingDeclarationReview);
 const voteQualification = (task: PlayerActionTask) => task.kind === 'vote'
@@ -428,7 +439,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
         grimoire(host, game);
         for (const plan of planPlayerActions(snapshot, host.seat.diedToday(), now())) {
           if (plan.task.kind === 'nominate') nominations.push({ host, game, plan: { ...plan, task: plan.task } });
-          else offer(host, plan);
+          else if (shouldOfferOptionalPlan(host, game, plan)) offer(host, plan);
         }
       } catch { if (!disposed) report('AI 玩家座位等待下次刷新'); }
     }));

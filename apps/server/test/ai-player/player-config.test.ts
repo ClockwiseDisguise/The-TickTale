@@ -124,13 +124,13 @@ it.each([
 });
 
 it.each([
-  [1, { ambientTurnsPerDay: 24, optionalRequestsPerDay: 120, optionalTokensPerDay: 3000000,
+  [1, { ambientTurnsPerDay: 24, laterDayOpeningSeats: 3, optionalRequestsPerDay: 120, optionalTokensPerDay: 3000000,
     optionalConcurrentRequests: 2, maxConcurrentRequests: 6 }],
-  [6, { ambientTurnsPerDay: 30, optionalRequestsPerDay: 150, optionalTokensPerDay: 3000000,
+  [6, { ambientTurnsPerDay: 30, laterDayOpeningSeats: 5, optionalRequestsPerDay: 150, optionalTokensPerDay: 3000000,
     optionalConcurrentRequests: 2, maxConcurrentRequests: 6 }],
-  [10, { ambientTurnsPerDay: 50, optionalRequestsPerDay: 250, optionalTokensPerDay: 5000000,
+  [10, { ambientTurnsPerDay: 50, laterDayOpeningSeats: 7, optionalRequestsPerDay: 250, optionalTokensPerDay: 5000000,
     optionalConcurrentRequests: 4, maxConcurrentRequests: 10 }],
-  [20, { ambientTurnsPerDay: 100, optionalRequestsPerDay: 500, optionalTokensPerDay: 10000000,
+  [20, { ambientTurnsPerDay: 100, laterDayOpeningSeats: 14, optionalRequestsPerDay: 500, optionalTokensPerDay: 10000000,
     optionalConcurrentRequests: 4, maxConcurrentRequests: 12 }],
 ])('scales balanced public quotas for %i seated AI players while keeping the whisper limits', (aiCount, expected) => {
   expect(resolveRoomPlayerTiming(playerTiming, undefined, aiCount)).toMatchObject({

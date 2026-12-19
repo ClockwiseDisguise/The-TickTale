@@ -439,9 +439,17 @@ export function createRoomAiDelivery(options: {
   function chooseSpeaker(candidates: readonly ActiveSeat[]) {
     if (candidates.length === 1) return candidates[0];
     if (!candidates.length) return undefined;
+    const isAlive = (entry: ActiveSeat) =>
+      entry.snapshot.game.players.find(player => player.seat === entry.snapshot.game.self.seat)?.alive !== false;
     const unattempted = candidates.filter(entry => !attemptedToday.has(entry.seat.actor.id));
     const newlyDead = unattempted.filter(entry => entry.snapshot.game.dayNumber >= 2 && entry.seat.diedToday?.(entry.snapshot.game.dayNumber));
-    const basePool = newlyDead.length ? newlyDead : unattempted.length ? unattempted : candidates;
+    const unattemptedAlive = unattempted.filter(isAlive);
+    const alivePool = candidates.filter(isAlive);
+    const basePool = newlyDead.length ? newlyDead
+      : unattemptedAlive.length ? unattemptedAlive
+      : unattempted.length ? unattempted
+      : alivePool.length ? alivePool
+      : candidates;
     // Balance total attempts today (including anchored wakes) without letting
     // persistently silent or failing seats starve healthy ones.
     const attemptsOf = (entry: ActiveSeat) => attemptCountToday.get(entry.seat.actor.id) ?? 0;

@@ -174,6 +174,9 @@ export function resolveRoomPlayerTiming(
     ...baseTiming,
     ...preset,
     ambientTurnsPerDay: Math.max(20, Math.floor(Math.max(24, aiCount * 5) * discussionMultiplier[aiSpeech.preset])),
+    laterDayOpeningSeats: baseTiming.laterDayOpeningSeats > 0
+      ? Math.max(baseTiming.laterDayOpeningSeats, Math.min(aiCount, Math.ceil(aiCount * 0.7)))
+      : 0,
     optionalRequestsPerDay: Math.max(120, aiCount * 25),
     optionalTokensPerDay: Math.max(3000000, aiCount * 500000),
     optionalConcurrentRequests: defaultOptionalConcurrency(Math.min(4, Math.max(2, Math.ceil(aiCount / 3))), explicitOverrides),

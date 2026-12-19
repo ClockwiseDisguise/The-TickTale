@@ -190,6 +190,7 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
   }
   const nomination = game.pendingNomination;
   if (game.phase === 'day' && game.dayStage === 'debate' && nomination?.nominee === self.seat
+    && snapshot.setup.script?.roles.includes('goblin')
     && !game.busy && !game.voting && !game.pendingDeclaration && !game.pendingDeclarationReview) {
     plans.push({ key: JSON.stringify(['goblin', game.dayNumber, nomination.nominator, nomination.nominee]),
       ability: 'goblin', deadlineAt: game.phaseDeadline,

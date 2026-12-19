@@ -111,14 +111,14 @@ it('必选目标同样约束 AI 的选择和失败恢复，保留合法的选择
 });
 
 it('类型猜测是可被辩护发言打断的可选动作', async () => {
-  const current = snapshot();
+  const current = snapshot('alsaahir');
   const turns = createSeatTurns({ gameId: 'aph-ai', playerId: 'p1', scope: { seats: [1, 2, 3], roleIds: ['empath', 'alsaahir', 'imp'] },
     initialState: createInitialPlayerState([2, 3], { cardId: 'pink-elf' }), now: () => 1000 });
   let modelSignal: { readonly aborted: boolean } | undefined;
   let asked = false;
   const seat: RoomActionSeat = { seat: 1, actor: { id: 'p1', displayName: 'P1' }, turns,
     snapshot: () => current, poll: async () => {}, refresh: async () => {}, revision: () => '0', publicCursor: () => undefined, diedToday: () => false,
-    facts: () => ({ revision: '0', self: { seat: 1, name: 'P1', role: 'empath', alignment: 'good', alive: true, day: 3, phase: 'day',
+    facts: () => ({ revision: '0', self: { seat: 1, name: 'P1', role: 'alsaahir', alignment: 'good', alive: true, day: 3, phase: 'day',
       table: current.game!.players.map(player => ({ seat: player.seat, name: String(player.seat), alive: player.alive })) }, information: [], actions: [], log: [] }),
     decide: async (_context, task, call) => { expect(task.kind).toBe('teamGuess'); asked = true; modelSignal = call.signal; return new Promise(() => {}); },
     speak: async (_context, _task, call) => ({ ...call, update: {}, answer: { silent: true } }),
