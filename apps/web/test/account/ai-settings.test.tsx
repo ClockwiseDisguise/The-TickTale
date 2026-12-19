@@ -80,14 +80,14 @@ it('opens the preset API docs beside the request address and reports when none i
     { ...presets[0]!, docsUrl: 'https://docs.example.com/chat' },
     presets[1]!,
   ] }));
-  const link = screen.getByRole('link', { name: '前往官网查看可用模型' });
+  const link = screen.getByRole('link', { name: '查看可用模型' });
   expect(link.getAttribute('href')).toBe('https://docs.example.com/chat');
   expect(link.getAttribute('target')).toBe('_blank');
   expect(link.getAttribute('rel')).toBe('noopener noreferrer');
 
   fireEvent.change(screen.getByLabelText(/^服务预设/), { target: { value: 'preset_two' } });
-  expect(screen.queryByRole('link', { name: '前往官网查看可用模型' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '前往官网查看可用模型' }));
+  expect(screen.queryByRole('link', { name: '查看可用模型' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '查看可用模型' }));
   expect(await screen.findByText('当前服务预设尚未配置 API 文档地址，请联系管理员。')).toBeTruthy();
 });
 

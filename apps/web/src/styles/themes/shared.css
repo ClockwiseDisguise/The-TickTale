@@ -9,7 +9,7 @@ html body dialog.modal[data-period=day]{
  --shadow:#59401b1f;--desk:#f5efdf;--sky:linear-gradient(153deg,#abcdde 1%,#e3e4d9 44%,#f8ecd1 70%,#e7c596);
  --light:#efe0b2;--arch:linear-gradient(160deg,#c4dae2 0%,#e1e6de 24%,#f3eddb 54%,#eedfc0 100%);
  --dawn:linear-gradient(148deg,#bbbccc,#c5d2dc 49%,#d8ccb8);--sun-a:#eaa061;--sun-b:#f2ca77;--sun-c:#fff0b0;
- --shade:#f6f1df;--picture:#594326;--surface-tint:#f6f1e2;--active:#e4d9b9;--tone-scheme:light;
+ --shade:#f6f1df;--picture:#594326;--surface-tint:#f6f1e2;--active:#e4d9b9;--tone-scheme:light;--well:#fffdf5;
 }
 
 html body .game-app[data-phase=day] dialog.modal:not([data-period=night]),

@@ -348,7 +348,7 @@ export function AiSettings() {
         </p>
         <ol className="ai-guide__steps">
           <li><strong>选择服务预设：</strong>点击右上角「添加模型」，从下拉框选择可用的服务预设（若列表为空，请联系管理员添加）。</li>
-          <li><strong>填写模型名与密钥：</strong>输入该服务支持的模型名（如 <code>deepseek-flash</code>、<code>gpt-4.1-mini</code>）并粘贴你的 API Key；具体可用的模型名，请点击「前往官网查看可用模型」，参见模型提供商的说明；思考模式与上限可保持默认。</li>
+          <li><strong>填写模型名与密钥：</strong>输入该服务支持的模型名（如 <code>deepseek-flash</code>、<code>gpt-4.1-mini</code>）并粘贴你的 API Key；具体可用的模型名，请点击「查看可用模型」，参见模型提供商的说明；思考模式与上限可保持默认。</li>
           <li><strong>测通后再保存：</strong>先点击「测试连接」确认返回绿色成功提示，再点击右下角「保存 AI 设置」，随后即可返回房间开局。</li>
         </ol>
         <div className="ai-guide__notes">
@@ -391,8 +391,8 @@ export function AiSettings() {
                 <code>{baseUrl ?? '预设已禁用或删除，请重新选择'}</code>
               </div>
               {docsUrl
-                ? <a className="button button--secondary button--small ai-base-url__docs" href={docsUrl} target="_blank" rel="noopener noreferrer">前往官网查看可用模型<ExternalLink size={14} aria-hidden="true" /></a>
-                : <button type="button" className="button button--secondary button--small ai-base-url__docs" onClick={() => notify('当前服务预设尚未配置 API 文档地址，请联系管理员。', 'info')}>前往官网查看可用模型</button>}
+                ? <a className="button button--secondary button--small ai-base-url__docs" href={docsUrl} target="_blank" rel="noopener noreferrer">查看可用模型<ExternalLink size={14} aria-hidden="true" /></a>
+                : <button type="button" className="button button--secondary button--small ai-base-url__docs" onClick={() => notify('当前服务预设尚未配置 API 文档地址，请联系管理员。', 'info')}>查看可用模型</button>}
             </div>
             <div className="ai-model-entry__fields">
               <ModelChoice label="服务预设" error={errors[`${entry.localKey}.presetId`]}
