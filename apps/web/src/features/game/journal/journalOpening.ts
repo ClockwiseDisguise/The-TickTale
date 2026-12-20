@@ -28,7 +28,7 @@ export function rolesAt(history: readonly JournalEntry[], reader: JournalReader,
 
 /** Build once per history. Only authorized views can label seats with real roles. */
 export function journalReaders(history: readonly JournalEntry[], reader: JournalReader) {
-  if (!reader.storyteller || !reader.seatNames?.size) return () => reader;
+  if (!reader.storyteller || (!reader.seatNames?.size && !reader.seatRoles?.size)) return () => reader;
   const initial = rolesAt(history, reader, 0);
   const snapshots = [{ seq: 0, roles: initial }];
   for (const { seq, event } of history) {

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
+import * as journalImage from '../../src/features/game/journal/journalImage';
+import { layoutJournal } from '../../src/features/game/journal/journalImageLayout';
 import { journalSeats } from '../../src/features/game/journal/journalSeats';
 import { journalEntry, journalSummaryTexts } from '../fixtures/journal';
 import { playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
@@ -13,7 +15,7 @@ beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function finished() {
   const snapshot = playerSnapshot({ phase: 'finished', gameId: 'review-game', winner: 'good', winnerReason: '所有恶魔均已死亡', round: 2 });
@@ -37,6 +39,56 @@ function openRoom() {
   fireEvent.click(screen.getByRole('button', { name: /查看结算|揭晓圆桌/ }));
   return store;
 }
+
+it('exports the whole game from a seat review only after all earlier pages arrive', async () => {
+  const generate = vi.spyOn(journalImage, 'createJournalImages').mockResolvedValue([new Blob()]);
+  const revokeObjectURL = vi.fn();
+  vi.stubGlobal('URL', { createObjectURL: () => 'blob:review', revokeObjectURL });
+  const store = openRoom();
+  const full = finished();
+  const partial = { ...full, journal: full.journal.slice(-2), journalStatus: { loading: false, hasEarlier: true } };
+  act(() => store.replace(partial));
+  fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
+  fireEvent.click(screen.getByRole('button', { name: '导出日志长图' }));
+  expect(store.commands.at(-1)).toMatchObject({ type: 'loadHistory', key: 'all' });
+  expect(screen.getByText('正在同步全部昼夜的日志…')).toBeTruthy();
+  act(() => store.replace({ ...partial, journalStatus: { loading: true, error: '网络异常' } }));
+  expect(screen.queryByRole('link', { name: /下载/ })).toBeNull();
+  expect(generate).not.toHaveBeenCalled();
+  act(() => store.replace(full));
+  const link = await screen.findByRole('link', { name: '下载 PNG' });
+  expect(link.getAttribute('href')).toBe('blob:review');
+  expect(generate.mock.calls[0]?.[0].journal).toEqual(full.journal);
+  fireEvent.click(screen.getByRole('button', { name: '关闭弹窗' }));
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:review');
+});
+
+it('uses the role at each event without printing private seat labels on a shared image', () => {
+  const snapshot = finished();
+  snapshot.seats[0]!.name = '私人备注';
+  snapshot.seats[0]!.revealedRole = 'Monk';
+  snapshot.journal.push(journalEntry(8, { type: 'identity.changed', seat: 1, before: 'drunk', after: 'monk' }, { day: 2, phase: 'day' }));
+  const groups = journalImage.exportGroups(snapshot);
+  expect(groups.map(group => group.title)).toEqual(['第 1 夜', '第 2 天']);
+  const text = groups.flatMap(group => group.rows.map(row => row.text)).join('');
+  expect(text).toContain('1号（酒鬼）以共情者身份得知');
+  expect(text).toContain('得4票');
+  expect(text).not.toMatch(/私人备注|玩家\d/);
+});
+
+it('keeps every line of an unusually long phase in order across bounded PNG pages', () => {
+  const groups = journalImage.exportGroups(finished());
+  const group = groups[0]!;
+  const row = group.rows[0]!;
+  const text = '1号（酒鬼）选择了2号（共情者）。'.repeat(500);
+  const pages = layoutJournal([{ ...group, rows: [{ ...row, text }] }], value => value.length * 34);
+  expect(pages.length).toBeGreaterThan(1);
+  expect(pages.every(page => page.height < 14000)).toBe(true);
+  const lines = pages.flatMap(page => page.sections.flatMap(section => section.lines));
+  expect(lines.flatMap(line => line.parts.map(part => part.text)).join('')).toBe(text);
+  expect(lines.some(line => line.parts.at(-1)?.text.endsWith('号'))).toBe(false);
+  expect(lines.filter(line => line.first)).toHaveLength(1);
+});
 
 it('relates structured receipts, choices, effects and ballots to their actual participants', () => {
   const entries = [

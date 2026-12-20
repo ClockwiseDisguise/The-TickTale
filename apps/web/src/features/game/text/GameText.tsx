@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { ROLES, roleById, type Category } from '../../../shared/roles/catalog';
 import { playerName } from './playerName';
 
@@ -51,25 +50,35 @@ const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const tokens = new RegExp([...words.keys()].sort((a, b) => b.length - a.length).map(escape).join('|')
   + '|(?<!\\d)(?:20|1\\d|[1-9])号|(?<!\\d)\\d+\\s*票', 'gu');
 
-/** Colors already-visible text; React keeps statements and HTML-like input as plain text. */
-export function GameText({ text, seats }: { text: string; seats?: readonly { number: number; name?: string }[] }) {
+export interface GameTextPart { text: string; tone?: Tone }
+type SeatLabels = readonly { number: number; name?: string }[];
+
+/** Only tokenize already-visible text. Both the room and exported journal use these tones. */
+export function gameTextParts(text: string, seats?: SeatLabels): GameTextPart[] {
   const seatLabels = seats?.map(seat => playerName(seat.number, seat.name)).filter(Boolean) ?? [];
   const matcher = seatLabels.length
     ? new RegExp([...seatLabels, ...words.keys()].sort((a, b) => b.length - a.length).map(escape).join('|')
       + '|(?<!\\d)(?:20|1\\d|[1-9])号|(?<!\\d)\\d+\\s*票', 'gu')
     : tokens;
   const seatSet = seatLabels.length ? new Set(seatLabels) : undefined;
-  const parts: ReactNode[] = [];
+  const parts: GameTextPart[] = [];
   let end = 0;
   for (const match of text.matchAll(matcher)) {
     const start = match.index;
-    parts.push(text.slice(end, start));
+    if (start > end) parts.push({ text: text.slice(end, start) });
     const value = match[0];
     const tone: Tone = seatSet?.has(value) ? 'seat' : words.get(value) ?? (value.endsWith('号') ? 'seat' : 'quantity');
-    const category = tone === 'good' || tone === 'evil' ? roleKinds.get(value.replace(/^（|）$/g, '')) : undefined;
-    parts.push(<span key={start} data-role-kind={category} className={`game-text game-text--${tone}`}>{value}</span>);
+    parts.push({ text: value, tone });
     end = start + value.length;
   }
-  parts.push(text.slice(end));
-  return <>{parts}</>;
+  if (end < text.length) parts.push({ text: text.slice(end) });
+  return parts;
+}
+
+export function GameText({ text, seats }: { text: string; seats?: SeatLabels }) {
+  return <>{gameTextParts(text, seats).map(({ text: value, tone }, index) => {
+    if (!tone) return value;
+    const category = tone === 'good' || tone === 'evil' ? roleKinds.get(value.replace(/^（|）$/g, '')) : undefined;
+    return <span key={index} data-role-kind={category} className={`game-text game-text--${tone}`}>{value}</span>;
+  })}</>;
 }

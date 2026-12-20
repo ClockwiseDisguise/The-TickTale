@@ -1,8 +1,7 @@
 import type { JournalCategory, JournalEntry } from '@ticktale/core';
 import { Disclosure } from '../../../shared/ui/Disclosure';
 import type { Seat } from '../model';
-import { journalPhase } from './journalRendering';
-import { summarizeJournal, type JournalSummary } from './journalSummary';
+import { journalGroups } from './journalGroups';
 import type { JournalReader } from './summaryText';
 import { journalSeats } from './journalSeats';
 import { GameText } from '../text/GameText';
@@ -19,23 +18,7 @@ export function JournalList({ entries, seats, reader = {}, history = entries, fi
   onSelectEntries?: (entries: readonly JournalEntry[]) => void;
 }) {
   if (!entries.length) return <p className="empty-log">暂无记录</p>;
-  const summaries = summarizeJournal(entries, {
-    ...reader,
-    seatCount: seats.length,
-    seatNames: new Map(seats.filter(seat => seat.name).map(seat => [seat.number, seat.name!])),
-    seatRoles: reader.seatRoles ?? (reader.storyteller
-      ? new Map(seats.filter(seat => seat.revealedRole).map(seat => [seat.number, seat.revealedRole!])) : undefined),
-  }, history);
-  const groups: { id: string; day: number; phase: JournalEntry['phase']; title: string; rows: JournalSummary[] }[] = [];
-  for (const row of summaries) {
-    const entry = row.entries[0]!;
-    let group = groups.at(-1);
-    if (!group || group.day !== entry.day || group.phase !== entry.phase) {
-      group = { id: row.id, day: entry.day, phase: entry.phase, title: journalPhase(entry), rows: [] };
-      groups.push(group);
-    }
-    group.rows.push(row);
-  }
+  const groups = journalGroups(entries, seats, reader, history);
   const visible = groups.map(group => ({ ...group, rows: group.rows.filter(row =>
     (filter === 'all' || row.categories.includes(filter)) && (!includeEntry || row.entries.some(includeEntry))) })).filter(group => group.rows.length > 0);
   return <div className="journal-view">

@@ -12,6 +12,7 @@ import { journalPhase } from '../journal/journalRendering';
 import { journalSeats } from '../journal/journalSeats';
 import type { RoomSnapshot, Seat } from '../model';
 import type { AskConfirm, SendCommand } from './types';
+import { SettlementExport } from './SettlementExport';
 
 function playerOutcome(snapshot: RoomSnapshot, seat?: Seat): { won: boolean; individual: boolean } | undefined {
   if (!seat || !snapshot.winner) return undefined;
@@ -98,9 +99,12 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
     <div className="settlement-context"><span>{snapshot.script?.name} · 共 {snapshot.round} 夜</span>
       {selfOutcome && <span>你{selfOutcome.won ? '获胜了' : '落败了'}{selfOutcome.individual ? '（个人裁定）' : ''}</span>}
     </div>
-    {live && <button className="button button--primary" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>
-      {reviewOpen ? '收起完整复盘' : '查看完整复盘'}
-    </button>}
+    <div className="button-row">
+      {live && <button className="button button--primary" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>
+        {reviewOpen ? '收起完整复盘' : '查看完整复盘'}
+      </button>}
+      {snapshot.phase === 'finished' && snapshot.winner && <SettlementExport snapshot={snapshot} send={send} />}
+    </div>
     {reviewOpen && individualVerdicts.length > 0 && <section className="settlement-verdicts" aria-label="个人胜负裁定">
       {individualVerdicts.map(item => (
         <div key={item.seatNumber} className={`settlement-verdict-row settlement-verdict-row--${item.result}`}>
