@@ -179,6 +179,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'setRoomKey': {
         if (!roomHost()) throw new Error('仅房主可以修改房间密钥');
         if (latest?.room.status !== 'lobby' || latest.game) throw new Error('仅可在准备阶段修改房间密钥');
+        if (command.removeKey) return send({ type: 'room.setKey', payload: { roomId: room.id, roomKey: null } });
         const roomKey = command.text ?? '';
         const invalid = validateRoomKey(roomKey);
         if (invalid) throw new Error(invalid);

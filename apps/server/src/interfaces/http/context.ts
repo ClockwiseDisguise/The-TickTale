@@ -5,6 +5,7 @@ import type { ApiErrorCode } from '@ticktale/protocol';
 import { readCookie } from './cookies.js';
 import { HttpError } from './errors.js';
 import type { RateLimiter } from './rate-limit.js';
+import type { RoomGuests } from '../../application/rooms/guest-sessions.js';
 
 export interface RouteRequest {
   readonly req: IncomingMessage;
@@ -25,6 +26,15 @@ export async function authenticate(req: IncomingMessage, deps: SessionAuthDeps):
   const profile = await deps.sessions.resolve(token);
   if (!profile) throw new HttpError(401, deps.sessions.wasReplaced(token) ? 'session-replaced' : 'unauthenticated', 'authentication required');
   return profile;
+}
+
+/** 只有联机和本人会话接口识别游客。过期的账号会话不能静默降级。 */
+export async function authenticateRoom(req: IncomingMessage, deps: SessionAuthDeps & { roomGuests?: RoomGuests }) {
+  if (!readCookie(req.headers.cookie, deps.cookieName)) {
+    const guest = deps.roomGuests?.resolve(req.headers.cookie);
+    if (guest) return guest;
+  }
+  return authenticate(req, deps);
 }
 
 export async function requireAdmin(req: IncomingMessage, deps: SessionAuthDeps): Promise<AccountProfile> {

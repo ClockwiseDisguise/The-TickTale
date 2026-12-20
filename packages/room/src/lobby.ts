@@ -1,5 +1,6 @@
 import type { AccountId, GameId } from '@ticktale/core';
 import { RoomError } from './errors.js';
+import { transitionRoom } from './room-state.js';
 import type { Room, RoomActor, RoomMember } from './room.js';
 
 export function requireMember(room: Room, id: AccountId): RoomMember {
@@ -38,6 +39,39 @@ export function requireStoryteller(room: Room, actorId: AccountId): void {
 export function requirePreparationController(room: Room, actorId: AccountId): void {
   if (room.storyteller.kind === 'ai') requireHost(room, actorId);
   else requireStoryteller(room, actorId);
+}
+
+export function requireAiAccess(room: Room, actorId: AccountId): void {
+  if (requireMember(room, actorId).guest || requireMember(room, room.hostId).guest) {
+    throw new RoomError('forbidden', 'AI requires a registered host and operator');
+  }
+}
+
+/** 已开局的座位和说书人不可改动。准备期交接说书人时优先选未入座的真人。 */
+export function expireGuests(room: Room, expired: ReadonlySet<AccountId>): boolean | 'discard' {
+  if (room.status !== 'lobby' && room.status !== 'playing') return false;
+  const remaining = room.members.filter(member => !expired.has(member.accountId));
+  if (remaining.length === room.members.length) return false;
+  const humans = remaining.filter(member => !member.ai);
+  const host = humans.find(member => member.accountId === room.hostId) ?? humans[0];
+  if (room.status === 'playing') {
+    if (!host || host.accountId === room.hostId) return false;
+    room.hostId = host.accountId;
+    return true;
+  }
+  if (!host) {
+    room.members = [];
+    transitionRoom(room, 'close');
+    return 'discard';
+  }
+  room.members = remaining;
+  room.hostId = host.accountId;
+  if (room.storyteller.kind === 'human' && expired.has(room.storyteller.accountId)) {
+    const storyteller = humans.find(member => member.seat === null) ?? host;
+    storyteller.seat = null;
+    room.storyteller = { kind: 'human', accountId: storyteller.accountId };
+  }
+  return true;
 }
 
 /** 入座/移动共用规则：空座位才能去，说书人永远不占玩家位。 */
@@ -181,6 +215,7 @@ export function actorSnapshot(actor: RoomActor): RoomActor {
   return {
     accountId: actor.accountId,
     displayName: name,
+    ...(actor.guest === true ? { guest: true } : {}),
     ...(actor.avatar ? { avatar: actor.avatar } : {}),
     ...(actor.avatarFrameId ? { avatarFrameId: actor.avatarFrameId } : {}),
     ...(actor.bubbleThemeId ? { bubbleThemeId: actor.bubbleThemeId } : {}),

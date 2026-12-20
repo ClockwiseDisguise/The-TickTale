@@ -7,7 +7,7 @@ import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/Gr
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserPlus, UserRound, Users } from 'lucide-react';
 import { theme } from '../../shared/theme';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
@@ -30,7 +30,7 @@ import { createRemoteAdapter } from './adapter/createRemoteAdapter';
 import { CATEGORY_NAMES, roleById } from '../../shared/roles/catalog';
 import type { Category } from './model';
 import type { Command, GameAdapter, RoomMember, RoomSnapshot, Seat } from './model';
-import { canEditAiSpeech, isStoryteller, remoteWriteBlocked } from './model';
+import { canEditAiSpeech, guestAiRestricted, isStoryteller, remoteWriteBlocked } from './model';
 import { DawnDialog, useDawnNotice } from './room/DawnNotice';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { RoomMembersPanel } from './room/RoomMembersPanel';
@@ -38,6 +38,7 @@ import { ScriptInfo } from './room/ScriptInfo';
 import { SeatDisplaySettings } from './seats/SeatDisplaySettings';
 import { RenameRoomDialog } from './room/RenameRoomDialog';
 import { SetRoomKeyDialog } from './room/SetRoomKeyDialog';
+import { RoomInviteDialog } from './room/RoomInviteDialog';
 import { SeatRing } from './seats/SeatRing';
 import { SeatNoteDialog } from './seats/SeatNoteDialog';
 import { useSeatNotes } from './seats/useSeatNotes';
@@ -121,6 +122,7 @@ export function GameRoom(props: Props) {
 function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSettings, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, simulation = false, roomHeadingControl, renderRoomTitle, mobileAccount }: Props) {
   const live = useLive();
   const exitGuest = useGuestExit();
+  const onlineGuest = room.profile.guest === true;
   const [tourIndex, setTourIndex] = useState<number>();
   const backLabel = exitGuest ? '结束游客体验' : live ? '返回说书助手' : '返回大厅';
   const [settingsOpen, setLiveSettingsOpen] = useState(false);
@@ -168,9 +170,9 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   useEffect(() => { adapter.refresh?.(); }, [adapter, remarkVersion]);
   // 进房即预取聊天气泡/牌背素材目录，聊天首开不跳动，发牌首帧也不会先回落内置卡背。
   useEffect(() => {
-    if (exitGuest) return;
+    if (exitGuest || onlineGuest) return;
     prefetchBubbleThemes(); prefetchCardBacks();
-  }, [exitGuest]);
+  }, [exitGuest, onlineGuest]);
   const host = isStoryteller(snapshot);
   const declarationScope = `${room.id}:${room.profile.id}:D${snapshot.round}:${snapshot.dayStage}`;
   const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, declarationScope);
@@ -232,6 +234,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const [confirmation, setConfirmation] = useState<{ title: string; body: string; action(): void } | null>(null);
   const [renameOpen, setRenameOpen] = useState(false);
   const [setKeyOpen, setSetKeyOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [distributionOpen, setDistributionOpen] = useState(false);
   const [publicClaimOpen, setPublicClaimOpen] = useState(false);
   const [managedSeatId, setManagedSeatId] = useState<string | null>(null);
@@ -303,7 +306,12 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const preparing = isPreparing(snapshot);
   const roomHost = snapshot.roomMembers.some(member => member.self && member.host);
   const isHostAccount = snapshot.isRoomHost ?? roomHost;
-  const shouldCheckHostAi = active && roomManagement && isHostAccount && preparing && !live && !simulation;
+  const canManageAccess = active && roomManagement && isHostAccount && preparing && !live && !simulation;
+  const trialGame = preparing && snapshot.roomMembers.some(member => member.guest);
+  useEffect(() => {
+    if (!canManageAccess) { setInviteOpen(false); setSetKeyOpen(false); }
+  }, [canManageAccess]);
+  const shouldCheckHostAi = canManageAccess && !onlineGuest;
   useEffect(() => {
     if (!shouldCheckHostAi) { setHostAiSettings(null); setHostAiError(null); setAiConfigPrompt(null); return; }
     let mounted = true;
@@ -352,7 +360,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   useEffect(() => {
     if (!aiConfigIssue) setAiConfigPrompt(null);
   }, [aiConfigIssue]);
-  const openAiSettings = onAiSettings ?? onSettings;
+  const openAiSettings = onlineGuest ? undefined : onAiSettings ?? onSettings;
   function requireHostAiConfig(action: () => void, additionalAiSeats = 0) {
     if (aiConfigIssue) { setAiConfigPrompt(aiConfigIssue); return; }
     const trial = hostAiSettings?.trial;
@@ -362,12 +370,16 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     }
     action();
   }
-  function canManageAiSeatsIn(state: RoomSnapshot) {
+  function canRemoveAiSeatsIn(state: RoomSnapshot) {
     return roomManagement && isPreparing(state) && (state.storytellerKind === 'ai'
       ? state.isRoomHost ?? state.roomMembers.some(member => member.self && member.host)
       : isStoryteller(state));
   }
+  function canManageAiSeatsIn(state: RoomSnapshot) {
+    return canRemoveAiSeatsIn(state) && !onlineGuest && !guestAiRestricted(state);
+  }
   const canManageAiSeats = canManageAiSeatsIn(snapshot);
+  const canRemoveAiSeats = canRemoveAiSeatsIn(snapshot);
   const emptyCount = snapshot.seats.filter(seat => !seat.playerId).length;
   const openAiPlayers = canManageAiSeats ? () => {
     showTable('members');
@@ -378,7 +390,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   // 真人与 AI 主持都统一在成员面板的「说书人身份」中收回。
   const canTakeStoryteller = preparing && roomHost && !host;
   // 房主兼任说书人时也要保留成员面板入口。
-  const canUseAiStoryteller = preparing && roomHost && snapshot.storytellerKind !== 'ai';
+  const canUseAiStoryteller = !onlineGuest && preparing && roomHost && snapshot.storytellerKind !== 'ai';
   const pendingWrite = useRef(false);
   const localCommands = new Set(['selectInformation', 'tick', 'loadHistory']);
   function send(command: Command, onSuccess?: () => void) { try {
@@ -407,7 +419,12 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       else confirm('返回说书助手', '本局会继续保留，未提交的内容需重新录入。', onLeave);
     } else confirm('返回大厅', '返回大厅不会退出房间，随时可重返本局。', onLeave);
   }
-  function logout() { confirm('登出账号', '当前对局仍会保留，使用同一账号登录即可重返。', () => { (onLogout ?? onLeave)(); }); }
+  function logout() {
+    if (onlineGuest) confirm('退出游客体验', host && !preparing && snapshot.phase !== 'finished'
+      ? '你是本局说书人。退出游客后，房间将解散，所有人都无法继续本局。暂时离开请返回大厅。'
+      : '退出后无法凭昵称找回当前身份和座位。', onLogout ?? onLeave);
+    else confirm('登出账号', '当前对局仍会保留，使用同一账号登录即可重返。', onLogout ?? onLeave);
+  }
   function showDynamic(tab: RoomTab) {
     setLiveSettingsOpen(false);
     setDynamicTab(tab);
@@ -630,7 +647,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     if (editingGrimoire) return editingGrimoire.open(seat.number);
     if (preparing) {
       if (host) preset(seat);
-      else if (seat.id === snapshot.selfSeatId || (canManageAiSeats && snapshot.roomMembers.some(member => member.id === seat.playerId && member.aiControlled))) setManagedSeatId(seat.id);
+      else if (seat.id === snapshot.selfSeatId || (canRemoveAiSeats && snapshot.roomMembers.some(member => member.id === seat.playerId && member.aiControlled))) setManagedSeatId(seat.id);
       else if (!seat.playerId) send({ type: 'sit', id: seat.id });
     } else if (snapshot.phase === 'finished') reviewSeat(seat);
     else if (seatNotesActive) setNoteSeatId(seat.id);
@@ -739,11 +756,11 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   }, [snapshot.network.connection, snapshot.storytellerKind, snapshot.rolesDealt]);
 
   const bannerSelection = selection ?? (!isCompactViewport ? closingSelection : null);
-  const goToFriends = onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '当前对局仍会保留，可随时从好友页返回房间。', onFriends); } : undefined;
-  const goToSettings = onSettings ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onSettings(); else confirm('前往设置', '当前对局仍会保留，可随时从大厅返回房间。', onSettings); } : undefined;
+  const goToFriends = !onlineGuest && onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '当前对局仍会保留，可随时从好友页返回房间。', onFriends); } : undefined;
+  const goToSettings = !onlineGuest && onSettings ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onSettings(); else confirm('前往设置', '当前对局仍会保留，可随时从大厅返回房间。', onSettings); } : undefined;
   const common = { room: viewRoom, snapshot, send, begin, now };
   if (snapshot.storytellerKind === undefined) return <div className="account-shell">
-    {!hideHeader && <AppHeader profile={room.profile} onHome={onLeave} onProfile={onProfile} onSettings={goToSettings} onLogout={onLogout ?? onLeave} />}
+    {!hideHeader && <AppHeader profile={room.profile} onHome={onLeave} onProfile={onProfile} onSettings={goToSettings} onLogout={logout} />}
     <main className="account-main loading-page"><div className="room-connection">
       <LoadingDots label={snapshot.network.connection === 'disconnected' ? '正在重新连接' : '正在加载房间'} />
       {snapshot.network.connection === 'disconnected' && <p>连接暂时中断，恢复后将自动继续。</p>}
@@ -764,8 +781,14 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const settings = <SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={seatView}
     seatCount={snapshot.seats.length} onSeatViewChange={setSeatView}
     canRename={roomManagement && snapshot.isRoomHost === true} onRename={() => setRenameOpen(true)}
-    canSetRoomKey={roomManagement && snapshot.isRoomHost === true && preparing} onSetRoomKey={() => setSetKeyOpen(true)}
-    themeSwitch={exitGuest ? <GuestThemeSwitch /> : undefined} />;
+    canSetRoomKey={canManageAccess} onSetRoomKey={() => setSetKeyOpen(true)}
+    onAccessSettings={canManageAccess ? () => setInviteOpen(true) : undefined}
+    themeSwitch={exitGuest || onlineGuest ? <GuestThemeSwitch /> : undefined} />;
+  const inviteButton = canManageAccess && <button type="button" aria-label="邀请" title="邀请"
+    className={isCompactViewport ? 'icon-button' : 'button button--secondary button--small'}
+    disabled={remoteWriteBlocked(snapshot)} onClick={() => setInviteOpen(true)}>
+    <UserPlus size={17} aria-hidden="true" />{!isCompactViewport && '邀请'}
+  </button>;
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
     role="status" title="重连后将自动同步最新对局状态。"><i aria-hidden="true" />
     {snapshot.network.connection === 'connected' ? '已连接' : snapshot.network.connection === 'connecting' ? '正在连接' : '连接中断，正在重连'}
@@ -866,7 +889,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={displayed.phase} data-sky={sky}><GameSky />
     {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '说书辅助' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
-      customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}{settings}</>}
+      customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}{inviteButton}{settings}</>}
       onOpenRoomSettings={canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
       roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? (!hideHeader ? localAccount : undefined)} onLeave={leave} blocked={publicDeclarationOpen} />
@@ -878,8 +901,9 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
           <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
         <VoiceBar />
-        <div className="room-heading__meta">{guestGuide}{roomMeta}</div>
+        <div className="room-heading__meta">{guestGuide}{inviteButton}{roomMeta}</div>
       </div>}
+      {trialGame && <p className="room-trial-notice" role="status">有游客参与，本局不计正式战绩，仅临时保存。</p>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">
           <div className="game-box__heading">
@@ -914,17 +938,17 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
                 pick: () => chooseAiSeat(),
                 fill: () => requireHostAiConfig(() => send({ type: 'fillAiSeats' }), emptyCount),
                 clear: () => send({ type: 'clearAiSeats' }),
-              } : undefined}
+              } : canRemoveAiSeats && aiSeatCount ? { clear: () => send({ type: 'clearAiSeats' }) } : undefined}
               aiConfigIssue={aiConfigIssue} aiTrialMaxSeats={aiTrialMaxSeats} onConfigureAi={openAiSettings}
               onTransferHost={roomManagement && snapshot.isRoomHost
-                ? member => confirm('转让房主', '确认将房间管理权交给' + member.name + '？', () => send({ type: 'transferHost', id: member.id }))
+                ? member => confirm('转让房主', '确认将房间管理权交给' + member.name + '？' + (preparing && snapshot.hasKey ? '已发的免密邀请链接将立即失效。' : ''), () => send({ type: 'transferHost', id: member.id }))
                 : undefined}
               snapshot={snapshot} canArrange={host && preparing} canKick={roomManagement && roomHost && preparing}
               canDisband={roomManagement && roomHost && (preparing || snapshot.phase === 'finished')}
               canLeave={roomManagement && preparing && !roomHost && !host} busy={remoteWriteBlocked(snapshot) || !!live?.busy}
               onRename={live?.rename}
               onArrange={arrangeMember} onUnseat={unseatMember} onKick={kickMember} onDisband={disbandRoom} onLeaveRoom={leaveMembership}
-              onViewProfile={roomManagement ? member => setViewedMember(member) : undefined} onInvite={roomManagement && preparing ? goToFriends : undefined}
+              onViewProfile={roomManagement && !onlineGuest ? member => setViewedMember(member) : undefined} onInvite={roomManagement && preparing ? goToFriends : undefined}
               canTransferStoryteller={roomManagement && canManageStoryteller} canTakeStoryteller={roomManagement && canTakeStoryteller}
               canUseAiStoryteller={roomManagement && canUseAiStoryteller}
               onTransferStoryteller={transferStoryteller} onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller} />}
@@ -978,7 +1002,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       });
     }} />}
     {dawnNotice.visible && <DawnDialog snapshot={snapshot} onClose={dawnNotice.acknowledge} />}
-    {dealing && dealtRole && <DealCards key={snapshot.gameId} role={dealtRole} faction={snapshot.myRole?.faction}
+    {dealing && dealtRole && <DealCards key={snapshot.gameId} role={dealtRole} faction={snapshot.myRole?.faction} guest={onlineGuest}
       selfSeatId={snapshot.selfSeatId} seats={snapshot.seats}
       onDone={() => setRevealedGameId(snapshot.gameId)} />}
     {active && !publicDeclarationOpen && publicClaimOpen && showPublicClaimEntry && <PublicClaimModal snapshot={snapshot} send={send} onClose={() => setPublicClaimOpen(false)} />}
@@ -995,8 +1019,10 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
         onClear={() => seatNotes.clearSeat(target.id)}
         onClose={() => setNoteSeatId(null)} /> : null;
     })()}
-    {active && !publicDeclarationOpen && setKeyOpen && <SetRoomKeyDialog busy={remoteWriteBlocked(snapshot)}
-      onClose={() => setSetKeyOpen(false)} onSubmit={roomKey => send({ type: 'setRoomKey', text: roomKey }, () => setSetKeyOpen(false))} />}
+    {canManageAccess && !publicDeclarationOpen && inviteOpen && <RoomInviteDialog roomId={room.id} onClose={() => setInviteOpen(false)} />}
+    {canManageAccess && !publicDeclarationOpen && setKeyOpen && <SetRoomKeyDialog busy={remoteWriteBlocked(snapshot)} hasKey={snapshot.hasKey}
+      onClose={() => setSetKeyOpen(false)} onSubmit={roomKey => send(roomKey === null
+        ? { type: 'setRoomKey', removeKey: true } : { type: 'setRoomKey', text: roomKey }, () => setSetKeyOpen(false))} />}
     {active && !publicDeclarationOpen && confirmation && <Modal title={confirmation.title} onClose={() => setConfirmation(null)} footer={<><button className="button button--secondary" onClick={() => setConfirmation(null)}>取消</button><button className="button button--primary" onClick={() => { const action = confirmation.action; setConfirmation(null); action(); }}>确认</button></>}><p>{confirmation.body}</p></Modal>}
     {active && !publicDeclarationOpen && aiConfigPrompt && (() => {
       const copy = aiConfigIssueCopy(aiConfigPrompt, aiTrialMaxSeats);
@@ -1018,7 +1044,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
           {canManageAiSeats && !managedSeat.playerId && <button className="button button--secondary"
             disabled={remoteWriteBlocked(snapshot) || (snapshot.memberLimit !== undefined && snapshot.roomMembers.length >= snapshot.memberLimit)}
             onClick={() => { setManagedSeatId(null); chooseAiSeat(managedSeat.id); }}>在此座位添加 AI 玩家</button>}
-          {canManageAiSeats && managedMember?.aiControlled && <button className="button button--secondary" disabled={remoteWriteBlocked(snapshot)}
+          {canRemoveAiSeats && managedMember?.aiControlled && <button className="button button--secondary" disabled={remoteWriteBlocked(snapshot)}
             onClick={() => { setManagedSeatId(null); kickMember(managedMember); }}>移除 AI 玩家</button>}
           {host ? <>
             <button className="button button--secondary" onClick={() => preset(managedSeat)}>选择 / 更换预设角色</button>
@@ -1039,7 +1065,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
             }}>移除{managedSeat.playerId ? '玩家及' : ''}座位</button>}
           </> : managedSeat.id === snapshot.selfSeatId
             ? <button className="button button--secondary" onClick={() => { send({ type: 'stand' }); setManagedSeatId(null); }}>离开座位</button>
-            : !(canManageAiSeats && managedMember?.aiControlled) && <p className="muted">{managedSeat.playerId ? '这个座位已有玩家。' : '点击圆形座位即可落座。'}</p>}
+            : !(canRemoveAiSeats && managedMember?.aiControlled) && <p className="muted">{managedSeat.playerId ? '这个座位已有玩家。' : '点击圆形座位即可落座。'}</p>}
         </> : <><div className="revealed-role"><RoleIcon role={roleById(managedSeat.revealedRole)} size={90} /><h3>{roleById(managedSeat.revealedRole)?.name}</h3><p>{managedSeat.revealedFaction === 'good' ? '善良' : '邪恶'}阵营 · {managedSeat.alive ? '存活' : '死亡'}</p>{managedSeat.perceivedReveal && <p>自以为：{roleById(managedSeat.perceivedReveal)?.name}</p>}</div><p>{roleById(managedSeat.revealedRole)?.text}</p></>}
       </div>
     </Modal>}

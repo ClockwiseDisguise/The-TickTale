@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, LogOut, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
 import { FriendEntry } from '../../features/friends/FriendEntry';
-import { useRemarkSync } from '../../features/friends/remarkStore';
+import { clearRemarks, useRemarkSync } from '../../features/friends/remarkStore';
 import { pendingSummary, useFriendNotifications } from '../../features/friends/useFriendNotifications';
 import type { UserProfile } from '../../shared/types';
 import { Avatar } from '../../shared/ui/Avatar';
@@ -31,8 +31,10 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriend
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const counts = useFriendNotifications(!!onFriends);
-  useRemarkSync(profile.id);
+  const counts = useFriendNotifications(!profile.guest && !!onFriends);
+  useRemarkSync(profile.guest ? null : profile.id);
+  useEffect(() => { if (profile.guest) clearRemarks(); }, [profile.guest]);
+  const name = profile.guest ? `${profile.displayName} · 游客` : profile.displayName;
   const pendingCount = counts.requests + counts.invitations;
   const pendingLabel = pendingSummary(counts);
   useEffect(() => {
@@ -49,22 +51,24 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriend
   }, [menuOpen]);
   return <div className={`account-menu${compact ? ' account-menu--compact' : ''}`} ref={menuRef}>
         <button ref={triggerRef} type="button" className="account-menu__trigger" onClick={() => setMenuOpen(!menuOpen)}
-          aria-expanded={menuOpen} aria-controls={menuId} aria-label={`${profile.displayName}，个人菜单${pendingLabel ? `，${pendingLabel}` : ''}`}>
+          aria-expanded={menuOpen} aria-controls={menuId} aria-label={`${name}，个人菜单${pendingLabel ? `，${pendingLabel}` : ''}`}>
           <span className="account-menu__avatar">
             <Avatar profile={profile} />
             {pendingCount > 0 && <span className="account-menu__dot" aria-hidden="true" />}
           </span>
-          {!compact && <><span className="account-menu__name" title={profile.displayName}>{profile.displayName}</span>
+          {!compact && <><span className="account-menu__name" title={name}>{name}</span>
             <ChevronDown size={15} aria-hidden="true" /></>}
         </button>
         {menuOpen && <div id={menuId} className="account-menu__panel">
-          <p className="account-menu__label" title={profile.displayName}>{profile.displayName}</p>
+          <p className="account-menu__label" title={name}>{name}</p>
+          {!profile.guest && <>
           {onFriends && <FriendEntry key={profile.id} counts={counts} onOpen={() => { setMenuOpen(false); onFriends(); }} />}
           <button type="button" onClick={() => { setMenuOpen(false); onProfile(); }}><UserRound size={17} />个人主页</button>
           {onWelcome && <button type="button" onClick={() => { setMenuOpen(false); onWelcome(); }}><BookOpen size={17} />新手向导</button>}
           {onSettings && <button type="button" onClick={() => { setMenuOpen(false); onSettings(); }}><Settings size={17} />设置</button>}
           {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else location.hash = 'admin'; }}><ShieldEllipsis size={17} />后台管理</button>}
-          <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />登出</button>
+          </>}
+          <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />{profile.guest ? '退出游客' : '登出'}</button>
         </div>}
   </div>;
 }

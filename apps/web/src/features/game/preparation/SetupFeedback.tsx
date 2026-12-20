@@ -1,9 +1,10 @@
 import { Check } from 'lucide-react';
 import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
-import { isStoryteller, type Category, type RoomSnapshot } from '../model';
+import { guestAiRestricted, isStoryteller, type Category, type RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
 
-export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt
+const mustClearAi = (snapshot: RoomSnapshot) => guestAiRestricted(snapshot) && snapshot.roomMembers.some(member => member.aiControlled);
+export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt && !mustClearAi(snapshot)
   && !!snapshot.script && !!snapshot.scriptId
   && snapshot.checklist.length > 0 && snapshot.checklist.every(item => item.done);
 
@@ -57,6 +58,7 @@ export function SetupIssues({ snapshot }: { snapshot: RoomSnapshot }) {
   const issues = [...new Set(snapshot.setupIssues?.map(issue => describeIssue(issue, snapshot)) ?? [])];
   const pending = snapshot.setupChoices.filter(choice => !choice.value);
   const missing: string[] = [];
+  if (mustClearAi(snapshot)) missing.push('游客主持真人局，请先在房间成员中清除 AI 玩家。');
   if (!snapshot.scriptId) {
     missing.push('尚未选择剧本');
   } else {

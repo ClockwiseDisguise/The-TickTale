@@ -58,8 +58,8 @@ function RoomConversations(props: LiveProps) {
   const [unread, setUnread] = useState(new Set<string | null>());
   useRemarkVersion();
   const members = snapshot.roomMembers.filter(member => member.id !== room.profile.id);
-  const frames = useAvatarFrames();
-  const themes = useBubbleThemes();
+  const frames = useAvatarFrames(!room.profile.guest);
+  const themes = useBubbleThemes(!room.profile.guest);
   const member = members.find(candidate => candidate.id === peer);
   const title = peer === null ? '大群聊' : peer === EVIL_CHAT_PEER ? '邪恶方群组'
     : member?.name ?? (peer ? remarkName(peer, known.get(peer) ?? '已离开的成员') : '已离开的成员');
@@ -126,7 +126,7 @@ function RoomConversations(props: LiveProps) {
       {members.map(person => <button key={person.id} ref={channelRef(person.id)} type="button" title={person.name}
         className={!compact && peer === person.id ? 'is-active' : ''} aria-label={compact ? '进入对话：' + person.name : undefined} aria-pressed={compact ? undefined : peer === person.id} onClick={() => open(person.id, person.name)}>
         <ChatAvatar size={compact ? 32 : 26} {...person} frame={person.avatarFrameId ? frames?.get(person.avatarFrameId) : undefined} />
-        <span className="chat-contact"><span>{person.name}</span><small>{person.storyteller ? '说书人' : person.seat === null ? '观众' : person.seat + '号座'}</small></span>
+        <span className="chat-contact"><span>{person.name}</span><small>{person.guest && '游客 · '}{person.storyteller ? '说书人' : person.seat === null ? '观众' : person.seat + '号座'}</small></span>
         {marker(person.id)}{compact && <ChevronRight size={16} className="mobile-chat-enter" aria-hidden="true" />}
       </button>)}
       {[...known].filter(([id]) => !members.some(person => person.id === id)).map(([id, name]) => {
@@ -158,9 +158,9 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
   const evil = peer === EVIL_CHAT_PEER;
   const members = snapshot.roomMembers;
   const history = useChatHistory(chat, room.profile.id, peer, connected && active);
-  const archived = useChatProfiles([...new Set(history.entries
+  const archived = useChatProfiles(room.profile.guest ? [] : [...new Set(history.entries
     .map(entry => entry.sender.accountId)
-    .filter(id => id !== room.profile.id && !members.some(person => person.id === id)))]);
+    .filter(id => id !== room.profile.id && !id.startsWith('guest-') && !members.some(person => person.id === id)))]);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
   const list = useRef<HTMLDivElement>(null);
@@ -246,7 +246,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
             frame={frameId ? frames?.get(frameId) : undefined}
             avatar={member?.avatar ?? (mine ? room.profile.avatar : undefined) ?? sender?.avatar} />
           <div className="chat-message__body">
-            <small><PlayerLabel name={senderName} seat={peer === null && !member?.storyteller ? member?.seat : undefined} />{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
+            <small><PlayerLabel name={senderName} seat={peer === null && !member?.storyteller ? member?.seat : undefined} />{member?.guest && '（游客）'}{mine && '（我）'} <time dateTime={date.toISOString()} title={date.toLocaleString('zh-CN')}>{timeFormat.format(date)}</time></small>
             <p className={theme ? 'chat-bubble bubble-art' : undefined} style={theme ? bubbleThemeChatStyle(theme) : undefined}>
               {theme ? <span className="bubble-art__text">{entry.body}</span> : entry.body}
             </p>

@@ -1,6 +1,6 @@
 # 通信与说书人接入开发指南
 
-当前运行方式以 [Runtime.md](../../guides/operations/Runtime.md) 为准。本指南对应统一运行时与协议 v8；旧双宿主接线方案已被取代，历史记录保留在 `docs/records/development/`。
+当前运行方式以 [Runtime.md](../../guides/operations/Runtime.md) 为准。联机协议版本以 [PROTOCOL_VERSION](../../../packages/protocol/src/version.ts) 为准。旧双宿主接线方案的历史记录保留在 `docs/records/development/`。
 
 ## 唯一权威链路
 
@@ -35,7 +35,16 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 
 ## 通道与完成语义
 
-账号使用 `/api/auth/*`、`/api/accounts/me` 与 `GET /api/accounts/:accountId/stats`；`GET /api/config` 提供生效准入插件的 `admissionPlugins` 描述。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码，创建/首次加入需房间密钥；具体运行限制见 Runtime。
+账号使用 `/api/auth/*`、`/api/accounts/me` 与 `GET /api/accounts/:accountId/stats`；`GET /api/config` 提供生效准入插件的 `admissionPlugins` 描述。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码。
+
+`POST /api/auth/guest { displayName }` 签发临时联机身份。本人资料及房间成员用 `guest: true` 标识。游戏与语音使用联机会话，账号专属接口仍需正式账号。创建房间可省略 `roomKey`，准备期房主通过 `room.setKey` 提交新密钥或用 `null` 明确移除。
+
+| 请求 | 用途 |
+| --- | --- |
+| `POST /api/rooms/:id/share` | 房主提交 `{ kind: 'normal' }` 或 `{ kind: 'bypass' }` 取得 `{ token }`。同类型复用有效凭证，浏览器构造 `#invite/<token>` |
+| `POST /api/room-invites/preview` | 仅提交 `{ token }`，无需登录。返回房名、房号、容量、人数和准入状态，不加入房间 |
+| `POST /api/rooms/:id/join` | 传 `{ roomKey?, inviteToken? }`。服务端决定是否免密，失效凭证拒绝加入。WS 的 `room.join` 另带 `roomId` |
+| `POST /api/rooms/:id/access` | 房主提交 `allowGuests`、`linksEnabled` 或 `resetBypass: true`，返回更新后的房间视图 |
 
 WS `/ws` 请求形状：
 

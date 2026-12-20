@@ -9,7 +9,7 @@ import { Modal } from '../../../shared/ui/Modal';
 import { Field } from '../../../shared/ui/Field';
 import { scriptsApi } from '../../scripts/transport';
 import { useGuestExit } from '../../single-player/guest';
-import type { RoomSnapshot } from '../model';
+import { guestAiRestricted, guestViewer, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import './setup-controls.css';
 
@@ -123,13 +123,13 @@ export function StorytellerModeSection({ snapshot, disabled, send, canTakeStoryt
     </div>
     {failed && <div className="game-callout game-callout--warning storyteller-mode__alert" role="status">
       <p>模型处理失败，原行动仍保留。</p>
-      {snapshot.isRoomHost && <button type="button" className="button button--secondary" disabled={disabled} onClick={() => send({ type: 'retryStoryteller' })}>
+      {snapshot.isRoomHost && !guestAiRestricted(snapshot) && <button type="button" className="button button--secondary" disabled={disabled} onClick={() => send({ type: 'retryStoryteller' })}>
         <RefreshCw size={14} aria-hidden="true" />重试 AI 主持
       </button>}
     </div>}
     <div className="storyteller-mode__bar">
       <p className="muted">
-        {isAi
+        {guestAiRestricted(snapshot) && canTakeStoryteller ? '游客可以主持真人局，请选择「由我主持」。' : isAi
           ? 'AI 将主持本局并在开局时随机分发角色，不占玩家座位。'
           : '准备阶段可由真人主持并手动预设角色，或一键交由 AI 说书人主持。'}
       </p>
@@ -165,8 +165,8 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
   onSelect(script: ScriptDto): void;
 }) {
   const compact = useViewportMatch(compactViewportQuery);
-  const canChoose = !locked && (mode !== 'ai' || snapshot.isRoomHost === true);
-  const guest = !!useGuestExit();
+  const canChoose = !locked && (mode !== 'ai' || (snapshot.isRoomHost === true && !guestAiRestricted(snapshot)));
+  const guest = !!useGuestExit() || guestViewer(snapshot);
   const { scripts: library, error } = useLibraryScripts(canChoose && !guest);
   if (canChoose) return <ScriptPicker snapshot={snapshot} mode={mode} compact={compact} disabled={disabled}
     guest={guest} library={library} libraryError={error} onSelect={onSelect} />;
@@ -184,7 +184,7 @@ export function ExtraSettings({ snapshot, dirty, children }: { snapshot: RoomSna
   const { minSeconds, maxSeconds } = snapshot.deliveryDelay;
   const delay = maxSeconds ? `延迟 ${minSeconds}–${maxSeconds} 秒` : '无延迟';
   return <CompactGroup title="更多设置" summary={dirty ? <span className="settings-dirty-tag">未保存</span>
-    : `${delay} · ${speechPresets[snapshot.aiSpeech.preset]}节奏`}>{children}</CompactGroup>;
+    : guestAiRestricted(snapshot) ? delay : `${delay} · ${speechPresets[snapshot.aiSpeech.preset]}节奏`}>{children}</CompactGroup>;
 }
 
 export function TimeConfigSection({ snapshot, disabled, send, statusText, isFieldDisabled }: {

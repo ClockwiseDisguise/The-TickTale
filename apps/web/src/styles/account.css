@@ -69,6 +69,9 @@
 .room-entry-form__header > svg { color: var(--gold); }
 .room-entry-form__header h2 { font-family: var(--font-display); font-weight: 500; }
 .room-entry-form__header p { color: var(--muted); }
+.room-key-option { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.room-key-option label { flex: 1; padding-block: .65rem; cursor: pointer; }
+.room-key-option + .muted { margin-top: -.75rem; font-size: .875rem; line-height: 1.7; }
 .room-form-note { display: flex; align-items: center; gap: .45rem; color: var(--subtle); font-size: 0.8125rem; margin-top: 22px; }
 .created-room-code { display: flex; flex-direction: column; align-items: center; gap: 15px; padding: 30px 0; }
 .created-room-code > span { color: var(--muted); font-size: 0.875rem; }

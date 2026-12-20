@@ -1,11 +1,11 @@
 import {
-  captchaChallengeSchema, currentAccountResponseSchema, loginRequestSchema, loginResponseSchema,
+  captchaChallengeSchema, currentAccountResponseSchema, guestSessionRequestSchema, loginRequestSchema, loginResponseSchema,
   logoutResponseSchema, registerRequestSchema, registerResponseSchema, type LoginRequest, type RegisterRequest,
 } from '@ticktale/protocol';
 import { renderCaptchaImage } from '../../../application/accounts/captcha/captcha-image.js';
 import { readJsonBody } from '../body.js';
 import { clearedSessionCookie, readCookie, sessionCookie } from '../cookies.js';
-import { authenticate, guardRateLimit, guardRateLimitKey, parseBody, sendJson, type RouteRequest } from '../context.js';
+import { authenticateRoom, guardRateLimit, guardRateLimitKey, parseBody, sendJson, type RouteRequest } from '../context.js';
 import { HttpError } from '../errors.js';
 import type { HttpDependencies } from '../dependencies.js';
 import type { RateLimiter } from '../rate-limit.js';
@@ -16,6 +16,22 @@ export async function handleAuthRoutes(
   limiter: RateLimiter,
   admissionLimiter: RateLimiter,
 ): Promise<boolean> {
+  function setAccountCookie(cookie: string) {
+    const guests = deps.roomGuests;
+    res.setHeader('Set-Cookie', guests?.revoke(req.headers.cookie)
+      ? [cookie, clearedSessionCookie(guests.name, deps.secureCookies)] : cookie);
+  }
+  if (method === 'POST' && path === '/api/auth/guest' && deps.roomGuests) {
+    const input = parseBody(guestSessionRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
+    const account = readCookie(req.headers.cookie, deps.cookieName);
+    if (account && await deps.sessions.resolve(account)) throw new HttpError(403, 'forbidden', 'already signed in');
+    const { token, profile } = deps.roomGuests.open(req.headers.cookie, input.displayName, req.socket.remoteAddress ?? 'unknown');
+    // 使用浏览器会话 Cookie，服务端按最后一次 HTTP/WS 活动计算 24 小时。
+    const cookie = deps.roomGuests.name + '=' + token + '; Path=/; HttpOnly; SameSite=Strict' + (deps.secureCookies ? '; Secure' : '');
+    res.setHeader('Set-Cookie', account ? [cookie, clearedSessionCookie(deps.cookieName, deps.secureCookies)] : cookie);
+    sendJson(res, 201, currentAccountResponseSchema.parse(profile));
+    return true;
+  }
   if (method === 'GET' && path === '/api/auth/captcha') {
     guardRateLimit(limiter, req, path);
     const challenge = deps.captcha.issue();
@@ -55,7 +71,7 @@ export async function handleAuthRoutes(
     const input = parseBody<LoginRequest>(loginRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
     deps.captcha.consume(input.captchaId, input.captcha);
     const grant = await deps.accounts.login(input);
-    res.setHeader('Set-Cookie', sessionCookie(deps.cookieName, grant.token, grant.expiresAt, deps.secureCookies));
+    setAccountCookie(sessionCookie(deps.cookieName, grant.token, grant.expiresAt, deps.secureCookies));
     sendJson(res, 200, loginResponseSchema.parse({ profile: grant.profile, expiresAt: grant.expiresAt }));
     return true;
   }
@@ -63,13 +79,13 @@ export async function handleAuthRoutes(
   if (method === 'POST' && path === '/api/auth/logout') {
     const token = readCookie(req.headers.cookie, deps.cookieName);
     if (token) await deps.sessions.revoke(token);
-    res.setHeader('Set-Cookie', clearedSessionCookie(deps.cookieName, deps.secureCookies));
+    setAccountCookie(clearedSessionCookie(deps.cookieName, deps.secureCookies));
     sendJson(res, 200, logoutResponseSchema.parse({ ok: true }));
     return true;
   }
 
   if (method === 'GET' && path === '/api/auth/me') {
-    const profile = await authenticate(req, deps);
+    const profile = await authenticateRoom(req, deps);
     sendJson(res, 200, currentAccountResponseSchema.parse(profile));
     return true;
   }

@@ -23,6 +23,7 @@ import { handleVoiceRoutes } from './routes/voice.js';
 
 export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage, res: ServerResponse) => void {
   const authLimiter = createRateLimiter(deps.authRateLimit);
+  const roomLimiter = createRateLimiter({ max: 180, windowMs: 60_000 });
   const handleGuest = createGuestRoutes(deps);
   const admissionLimiter = createRateLimiter(deps.admissionRateLimit);
   const friendsLimiter = createRateLimiter(deps.friendsRateLimit);
@@ -60,7 +61,7 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
     if (await handleAdminRoutes(route, deps, adminLimiter)) return;
     if (await handleFriendsRoutes(route, deps, friendsLimiter)) return;
     if (await handleScriptsRoutes(route, deps, scriptsLimiter)) return;
-    if (await handleRoomsRoutes(route, deps)) return;
+    if (await handleRoomsRoutes(route, deps, roomLimiter)) return;
     sendError(res, 404, 'invalid-request', 'not found');
   }
 
@@ -85,7 +86,7 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
     : safe.code === 'ai-settings-unavailable' || safe.code === 'admission-unavailable' ? 503
     : safe.code === 'ai-settings-unreadable' ? 409
     : ['unauthenticated', 'invalid-credentials', 'account-unavailable', 'session-replaced'].includes(safe.code) ? 401
-    : ['forbidden', 'game-record-forbidden', 'not-member', 'banned', 'registration-disabled', 'script-forbidden'].includes(safe.code) ? 403
+    : ['forbidden', 'game-record-forbidden', 'not-member', 'banned', 'registration-disabled', 'script-forbidden', 'guest-not-allowed'].includes(safe.code) ? 403
     : ['room-not-found', 'account-not-found', 'friend-request-not-found', 'invitation-not-found', 'game-record-not-found', 'ai-preset-not-found', 'avatar-frame-not-found', 'bubble-theme-not-found', 'card-back-not-found', 'script-not-found'].includes(safe.code) ? 404
     : ['rate-limited', 'join-cooldown', 'admission-rate-limited'].includes(safe.code) ? 429
     : ['username-taken', 'email-taken', 'version-conflict', 'game-busy', 'active-room',

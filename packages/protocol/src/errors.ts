@@ -11,7 +11,7 @@ export const apiErrorCodeSchema = z.enum([
   'admission-already-used', 'admission-rate-limited', 'admission-unavailable',
   'invalid-credentials', 'account-unavailable', 'session-replaced', 'captcha-invalid', 'captcha-expired',
   'invalid-room', 'room-not-found', 'room-closed', 'room-started', 'wrong-room-key', 'join-cooldown',
-  'not-member', 'room-full', 'banned', 'active-room',
+  'not-member', 'room-full', 'banned', 'active-room', 'guest-not-allowed', 'room-key-required',
   'invalid-seat', 'seat-occupied', 'role-conflict', 'must-transfer-host',
   'must-transfer-storyteller', 'version-conflict',
   'game-already-started', 'game-not-started', 'invalid-game-setup', 'invalid-script',

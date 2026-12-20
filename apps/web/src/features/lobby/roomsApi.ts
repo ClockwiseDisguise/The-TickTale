@@ -1,5 +1,5 @@
 import { isHumanStoryteller } from '../../shared/roomIdentity';
-import { activeRoomResponseSchema, roomViewSchema, type RoomViewDto } from '@ticktale/protocol';
+import { activeRoomResponseSchema, roomInvitePreviewSchema, roomViewSchema, type RoomInvitePreviewDto, type RoomViewDto } from '@ticktale/protocol';
 import { http, HttpFailure } from '../../shared/network';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
 import type { RoomEntry, UserProfile } from '../../shared/types';
@@ -17,14 +17,19 @@ async function authenticatedProfile(profile: UserProfile): Promise<UserProfile> 
   return current;
 }
 
-export async function createRemoteRoom(profile: UserProfile, title: string, roomKey: string): Promise<RoomEntry> {
+export async function createRemoteRoom(profile: UserProfile, title: string, roomKey?: string): Promise<RoomEntry> {
   const current = await authenticatedProfile(profile);
-  return roomEntry(roomViewSchema.parse(await http('/rooms', { title, roomKey })), current, 'created');
+  return roomEntry(roomViewSchema.parse(await http('/rooms', { title, roomKey: roomKey || undefined })), current, 'created');
 }
 
-export async function joinRemoteRoom(profile: UserProfile, code: string, roomKey: string): Promise<RoomEntry> {
+export async function previewRoomInvite(token: string): Promise<RoomInvitePreviewDto> {
+  return roomInvitePreviewSchema.parse(await http('/room-invites/preview', { token }));
+}
+
+export async function joinRemoteRoom(profile: UserProfile, code: string, roomKey?: string, inviteToken?: string): Promise<RoomEntry> {
   const current = await authenticatedProfile(profile);
-  return roomEntry(roomViewSchema.parse(await http(`/rooms/${encodeURIComponent(code.trim())}/join`, { roomKey })), current, 'joined');
+  const body = { roomKey: roomKey || undefined, inviteToken };
+  return roomEntry(roomViewSchema.parse(await http(`/rooms/${encodeURIComponent(code.trim())}/join`, body)), current, 'joined');
 }
 
 /** 服务端当前账号所在的未结束房间；跨设备时无需本地缓存也能恢复入口。 */

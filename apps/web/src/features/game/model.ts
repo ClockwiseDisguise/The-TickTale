@@ -8,7 +8,7 @@ type Mode = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6' | 'M7';
 export type Phase = 'setup' | 'night' | 'day' | 'finished';
 export type DayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type Faction = 'good' | 'evil';
-export interface Seat { id: string; number: number; playerId?: string; cardBackId?: string; name?: string; avatar?: string; online: boolean; alive: boolean; deadVoteUsed: boolean; publicRole?: string; revealedRole?: string; revealedFaction?: Faction; perceivedReveal?: string }
+export interface Seat { id: string; number: number; playerId?: string; guest?: true; cardBackId?: string; name?: string; avatar?: string; online: boolean; alive: boolean; deadVoteUsed: boolean; publicRole?: string; revealedRole?: string; revealedFaction?: Faction; perceivedReveal?: string }
 export interface SecretSeat { id: string; trueRole?: string; perceivedRole?: string; trueFaction: Faction; drunk: boolean; poisoned: boolean; madness?: string; presetRole?: string; presetPerceivedRole?: string }
 export interface NightAction { recipientIds?: string[]; draftNotice?: string; round?: number; decision?: DecisionDto; canAnswer?: boolean; recognition?: { recipientIds: string[]; playerIds: string[]; text: string }; setup?: 'redHerring'; informationNone?: boolean; informationChoice?: InformationChoice; id: string; actorId: string; roleId: string; mode: Mode; stage: 'choose' | 'decision' | 'complete'; status: 'waiting' | 'active' | 'done' | 'skipped' | 'delegated'; targets: string[]; roleTargets: string[]; targetCount: number; roleCount: number; eligiblePlayers: string[]; eligibleRoles: string[]; remainingUses?: number; deadline?: number; result?: string; canAdjust?: boolean; trigger?: string }
 export interface Nomination { actorId: string; targetId: string; order: string[]; cursor: number; visibility?: 'public' | 'blind'; votes: Record<string, boolean>; voteCounts?: Record<string, number>; hands?: Record<string, { raised: boolean; votes?: number; useDeadVote: boolean }> }
@@ -37,7 +37,7 @@ export interface NightAction {
 }
 export interface VoteResult { actorId?: string; targetId: string; votes?: number; result?: 'passed' | 'rejected'; tallyConcealed?: true; ballots?: Record<string, boolean> }
 export interface SelfRole { roleId: string; abilityRoleId?: string; abilityRoleIds?: string[]; faction: Faction; remaining?: number; evilInfo?: string[] }
-export interface RoomMember { id: string; name: string; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; aiControlled?: boolean; personaId?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
+export interface RoomMember { id: string; name: string; guest?: true; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; aiControlled?: boolean; personaId?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
   confirmRoutineActions?: boolean;
   phaseCompletions?: PhaseCompletionDto[];
@@ -82,6 +82,7 @@ export interface GameSnapshot {
   actionHistory?: NightAction[];
   viewer: RoomEntry['viewer']; phase: Phase; dayStage: DayStage; round: number; scriptId: string; seats: Seat[]; selfSeatId?: string;
   roomMembers: RoomMember[];
+  hasKey?: boolean;
   personas: { id: string; nickname: string }[];
   memberLimit?: number;
   times: Record<'night' | 'chat' | 'nomination' | 'debate' | 'vote', number>; deadline?: number; paused: boolean; startedAt: number;
@@ -105,8 +106,10 @@ export interface StorytellerPhraseTool {
 export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; storytellerPhraseTools?: StorytellerPhraseTool[]; }
 export type RoomSnapshot = GameSnapshot | StorytellerSnapshot;
 export const isStoryteller = (snapshot: RoomSnapshot): snapshot is StorytellerSnapshot => snapshot.viewer === 'storyteller' && 'secretSeats' in snapshot;
-export const canEditAiSpeech = (snapshot: RoomSnapshot) => snapshot.isRoomHost === true && snapshot.phase === 'setup' && !snapshot.rolesDealt;
+export const guestViewer = (snapshot: RoomSnapshot) => snapshot.roomMembers.some(member => member.self && member.guest);
+export const guestAiRestricted = (snapshot: RoomSnapshot) => snapshot.roomMembers.some(member => member.guest && (member.self || member.host));
+export const canEditAiSpeech = (snapshot: RoomSnapshot) => snapshot.isRoomHost === true && snapshot.phase === 'setup' && !snapshot.rolesDealt && !guestAiRestricted(snapshot);
 export interface Command { aiSpeech?: AiSpeechConfigDto; minSeconds?: number; maxSeconds?: number; intentId?: string; type: 'loadHistory' | 'setRoutineConfirmation' | 'privateVisit' | 'judgeMadness' | 'recordPhraseTrigger' | 'useStorytellerAbility' | 'groupChoiceClock' | 'customClaim' | 'alsaahirClaim' | 'damselGuess' | 'jugglerClaim' | 'klutzClaim' | 'transferHost' | 'renameRoom' | 'setRoomKey' | 'chooseStoryteller' | 'transferStoryteller' | 'retryStoryteller' | 'reviewDeclaration' | 'slayerClaim' | 'moonchildClaim' | 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait' | 'time' | 'deliveryDelay' | 'aiSpeech' | 'script' | 'preset' | 'roleChoice' | 'outsiderAdjustment' | 'randomize' | 'addSeat' | 'fillAiSeats' | 'addAiAtSeat' | 'setAiPersona' | 'clearAiSeats' | 'setSeatCount' | 'removeSeat' | 'distribute' | 'sit' | 'stand' | 'assignSeat' | 'removePlayer' | 'kick' | 'leave' | 'close' | 'selectInformation' | 'submitAction' | 'resolve' | 'tick' | 'nominate' | 'vote' | 'advanceVote' | 'dawn' | 'night' | 'execute' | 'nominations' | 'startVote' | 'endNominations' | 'lastCall' | 'extend' | 'forceFinish' | 'refresh' | 'answer' | 'abandon' | 'control' | 'publicClaim' | 'storytellerKill'; answer?: Extract<import('../../shared/network').Request, { type: 'decision.answer' }>['payload']['answer']; id?: string; actorId?: string; actionId?: string; voterId?: string; voteTargetId?: string; ids?: string[]; roleIds?: string[]; text?: string; text2?: string; yes?: boolean; useDeadVote?: boolean; value?: number; key?: string; now?: number; faction?: Faction; script?: ScriptDto; phraseKey?: string; channel?: 'public' | 'private'; abilityId?: string; instanceId?: string; teamGuesses?: { id: string; team: 'minion' | 'demon' }[] }
 export interface GameAdapter { chat?: RoomChat; getSnapshot(): RoomSnapshot; dispatch(command: Command): void | Promise<void>; subscribe(listener: () => void): () => void; clear(): void; dispose?(): void; /** 本地派生数据（如好友备注）变化后重投影。 */ refresh?(): void }
-export interface Command { statementTruth?: boolean; registration?: Extract<import('@ticktale/protocol').GameActionDto, {type:'reviewDeclaration'}>['registration'] }
+export interface Command { removeKey?: true; statementTruth?: boolean; registration?: Extract<import('@ticktale/protocol').GameActionDto, {type:'reviewDeclaration'}>['registration'] }
 export const remoteWriteBlocked = (snapshot: RoomSnapshot) => (snapshot.network.connection !== 'connected' || snapshot.network.busy);

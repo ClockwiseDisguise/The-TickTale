@@ -9,6 +9,6 @@ export function prefetchCardBacks(): void {
   cardBackCatalog.prefetch();
 }
 
-export function useCardBacks(): Map<string, CardBackDto> | undefined {
-  return useCatalog(cardBackCatalog);
+export function useCardBacks(enabled = true): Map<string, CardBackDto> | undefined {
+  return useCatalog(cardBackCatalog, enabled);
 }

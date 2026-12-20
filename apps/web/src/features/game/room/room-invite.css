@@ -1,0 +1,43 @@
+.room-invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 12px;
+  font-size: .9rem;
+}
+.room-invite p { margin: 0; line-height: 1.55; }
+.room-invite > svg { border-radius: var(--radius-sm); }
+.room-invite__warning { color: var(--warning); }
+.room-invite__kinds, .room-invite__link {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px;
+}
+.room-invite__link { grid-template-columns: minmax(0, 1fr) auto; }
+.room-invite__link .field { min-width: 0; margin: 0; }
+.room-invite__link input { min-width: 0; width: 100%; text-overflow: ellipsis; }
+.room-invite__access {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding-top: 16px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.room-invite__access .muted { font-size: .8rem; }
+.room-invite__access .text-button { display: inline-flex; gap: 6px; align-items: center; }
+.room-trial-notice {
+  margin: 0;
+  padding: 5px 10px;
+  font-size: .8125rem;
+  text-align: center;
+  color: var(--gold-bright);
+  background: var(--surface-soft);
+}
+@media (max-width: 440px) {
+  .room-invite .button { padding-inline: 8px; font-size: .8125rem; }
+  .room-trial-notice { font-size: .75rem; }
+}

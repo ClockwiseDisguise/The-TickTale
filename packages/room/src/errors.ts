@@ -4,6 +4,7 @@ export type RoomErrorCode =
   | 'not-member' | 'room-full' | 'forbidden' | 'banned' | 'active-room' | 'invalid-seat' | 'seat-occupied'
   | 'role-conflict' | 'must-transfer-host' | 'must-transfer-storyteller' | 'version-conflict'
   | 'room-id-conflict' | 'wrong-room-key' | 'join-cooldown' | 'invalid-configuration'
+  | 'invitation-not-available' | 'guest-not-allowed' | 'room-key-required'
   | 'invalid-script' | 'invalid-player-count' | 'invalid-role-assignment' | 'unfilled-seats'
   | 'invalid-game-setup' | 'invalid-game-command' | 'game-already-started' | 'game-not-started'
   | 'command-not-allowed' | 'wrong-phase' | 'day-ended'

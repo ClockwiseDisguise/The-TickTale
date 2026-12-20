@@ -1,6 +1,6 @@
 import { voiceDashboard, voiceRoomAction, voiceUpdate } from '@ticktale/protocol/voice';
 import { readJsonBody } from '../body.js';
-import { authenticate, guardRateLimitKey, parseBody, requireAdmin, sendJson, type RouteRequest } from '../context.js';
+import { authenticateRoom, guardRateLimitKey, parseBody, requireAdmin, sendJson, type RouteRequest } from '../context.js';
 import type { HttpDependencies } from '../dependencies.js';
 import { HttpError } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
@@ -9,14 +9,14 @@ export async function handleVoiceRoutes({ req, res, method, path, url }: RouteRe
   const voice = deps.voiceService;
   if (method === 'GET' && path === '/api/voice') {
     const id = url.searchParams.get('roomId') ?? '';
-    const access = voice && /^\d{6}$/.test(id) ? await voice.access(id, (await authenticate(req, deps)).id) : { enabled: false };
+    const access = voice && /^\d{6}$/.test(id) ? await voice.access(id, (await authenticateRoom(req, deps)).id) : { enabled: false };
     sendJson(res, 200, access);
     return true;
   }
   const host = method === 'PUT' && path === '/api/voice/room';
   const admin = '/api/admin/voice';
   if (!host && path !== admin && path !== admin + '/room' && path !== admin + '/stop') return false;
-  const actor = host ? await authenticate(req, deps) : await requireAdmin(req, deps);
+  const actor = host ? await authenticateRoom(req, deps) : await requireAdmin(req, deps);
   guardRateLimitKey(limiter, (host ? 'voice-host:' : 'admin:') + actor.id);
   if (!voice) throw new HttpError(503, 'invalid-configuration', 'voice not configured');
   const body = () => readJsonBody(req, Math.min(16384, deps.bodyLimitBytes));

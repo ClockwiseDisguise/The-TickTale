@@ -10,6 +10,7 @@ export const seatIdsSchema = z.array(identifierSchema).min(1).max(20)
 export const memberLimitSchema = z.number().int().min(2).max(64);
 export const roomMemberSchema = z.strictObject({
   accountId: identifierSchema,
+  guest: z.literal(true).optional(),
   displayName: visibleTextSchema(24),
   seat: seatSchema.nullable(),
   joinedAt: timestampSchema,
@@ -37,6 +38,9 @@ export const storytellerSchema = z.discriminatedUnion('kind', [
 /** 大厅与对局状态的公开投影；真实角色、游戏真相和房间黑名单均不在网络投影内。 */
 export const roomViewSchema = z.strictObject({
   id: roomCodeSchema,
+  hasKey: z.boolean().optional(),
+  allowGuests: z.boolean().optional(),
+  linksEnabled: z.boolean().optional(),
   title: visibleTextSchema(64),
   status: roomStateSchema,
   hostId: identifierSchema,

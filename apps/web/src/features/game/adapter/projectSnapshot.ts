@@ -3,7 +3,7 @@ import { verdictReasonText } from '@ticktale/characters/journal-text';
 import { playerName } from '../text/playerName';
 import { isHumanStoryteller } from '../../../shared/roomIdentity';
 import { aiAvatarUrl } from '@ticktale/content/ai-avatars';
-import type { ConfigurationDto, DecisionDto, GameDto, SnapshotDto } from '@ticktale/protocol';
+import type { ConfigurationDto, DecisionDto, GameDto, RoomMemberDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../../shared/types';
 import { informationReceipt, ownInformationEntries, renderJournalEntry } from '../journal/journalRendering';
 import type { GameSnapshot, NightAction, RoomMember, RoomSnapshot, SecretSeat, StorytellerPhraseTool, VoteResult } from '../model';
@@ -103,8 +103,12 @@ interface ProjectionInput {
 export function projectSnapshot({
   latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, accepted, journal, connectionState, busy, error, commandFailure, now, liveStorytelling = false,
 }: ProjectionInput): RoomSnapshot {
+  const avatar = (member: RoomMemberDto) => (room.profile.guest ? undefined : member.avatar)
+    ?? (member.ai ? aiAvatarUrl(member.aiAvatarId) : undefined);
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
-    id: member.accountId, name: remarkName(member.accountId, member.displayName), avatar: member.avatar ?? (member.ai ? aiAvatarUrl(member.aiAvatarId) : undefined), avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId, seat: member.seat,
+    id: member.accountId, name: remarkName(member.accountId, member.displayName), seat: member.seat,
+    avatar: avatar(member), avatarFrameId: member.avatarFrameId, bubbleThemeId: member.bubbleThemeId,
+    ...(member.guest ? { guest: true } : {}),
     ...(member.personaId ? { personaId: member.personaId } : {}),
     ...(member.ai ? { aiControlled: true } : {}),
     host: member.accountId === latest!.room.hostId,
@@ -182,7 +186,8 @@ export function projectSnapshot({
     const member = latest?.room.members.find(candidate => candidate.seat === number);
     const player = gamePlayers.find(candidate => candidate.seat === number);
     const publicRole = publicRoles.get(number);
-    return { id: String(number), number, playerId: member?.accountId, cardBackId: member?.cardBackId, name: member ? remarkName(member.accountId, member.displayName) : undefined, avatar: member?.avatar ?? (member?.ai ? aiAvatarUrl(member.aiAvatarId) : undefined), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
+    return { id: String(number), number, playerId: member?.accountId, guest: member?.guest, cardBackId: member?.cardBackId,
+      name: member ? remarkName(member.accountId, member.displayName) : undefined, avatar: member && avatar(member), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
       deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
       ...(publicRole ? { publicRole } : {}),
       ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
@@ -312,7 +317,7 @@ export function projectSnapshot({
     winnerReasonKey: game?.verdict?.reason,
     playerVerdicts: game?.verdict?.playerVerdicts,
     winnerReason: game?.verdict ? verdictReasonText(game.verdict.reason, game.verdict.winner) : undefined,
-    roomMembers, memberLimit: latest?.room.memberLimit,
+    roomMembers, memberLimit: latest?.room.memberLimit, hasKey: latest?.room.hasKey,
     personas: latest?.personas ?? [],
     storytellerKind: latest?.room.storyteller.kind,
     roomTitle: latest?.room.title ?? room.title,

@@ -61,3 +61,6 @@
 @media (prefers-reduced-motion:no-preference) {
   .script-order:has(.is-dragging) .script-order__row:not(.is-dragging) { transition:transform 150ms ease-out; }
 }
+html[data-theme] .game-app[data-sky] .guest-table .guest-editor__fields input {
+  width: 100%; min-width: 0; padding-inline: 32px 6px; height: 40px; font-size: 1rem;
+}

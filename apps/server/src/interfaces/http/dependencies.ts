@@ -1,6 +1,7 @@
 import type { AccountEvent, Application } from '@ticktale/communication';
 import type { RoomAdministration } from '@ticktale/room';
 import type { FriendInvitationService } from '../../application/friends/friend-invitations.js';
+import type { RoomGuests } from '../../application/rooms/guest-sessions.js';
 import type { createSinglePlayerService } from '../../application/simulator/single-player.js';
 import type { createGuestStorytellers } from '../../application/simulator/guest-storyteller.js';
 import type { CaptchaService } from '../../application/accounts/captcha/captcha-service.js';
@@ -21,6 +22,8 @@ export interface HttpDependencies extends HttpConfig, Omit<AccountServices, 'ver
   readonly llmTraceRetentionDays?: number;
   readonly now?: () => number;
   readonly application?: Application;
+  readonly roomGuests?: RoomGuests;
+  readonly roomInvites?: Pick<import('@ticktale/room').RoomManager, 'access' | 'share' | 'preview'>;
   readonly release?: ReleaseGate;
   readonly singlePlayer?: ReturnType<typeof createSinglePlayerService>;
   readonly guestStorytellers?: ReturnType<typeof createGuestStorytellers>;

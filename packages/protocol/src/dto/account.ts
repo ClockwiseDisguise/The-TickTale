@@ -98,6 +98,8 @@ export const accountStatusSchema = z.enum(['active', 'disabled']);
 export const recordsVisibilitySchema = z.enum(['public', 'friends', 'private']);
 export const accountProfileSchema = z.strictObject({
   id: identifierSchema,
+  /** 只由联机会话签发，不能据此访问账号接口。 */
+  guest: z.literal(true).optional(),
   username: z.string().regex(/^[a-z][a-z0-9_]{2,31}$/),
   email: z.string().min(3).max(254),
   displayName: visibleTextSchema(24),

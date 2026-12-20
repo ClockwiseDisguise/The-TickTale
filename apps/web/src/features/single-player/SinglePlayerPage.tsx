@@ -62,6 +62,7 @@ export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(
     document.title = '说书助手 · The TickTale';
     if (loaded) return;
     if (mode === 'choose') {
+      if (profile?.guest) { onLeave(); return; }
       void loadSimulationWorkspace().catch(() => { /* 进入对局时重试。 */ });
       return;
     }
@@ -71,14 +72,17 @@ export function SinglePlayerPage({ onLeave, initialMode = 'manual' }: { onLeave(
       // 跳过已在本轮卸载的入口，避免 StrictMode 重复请求开局。
       await Promise.resolve();
       if (!active) return;
+      // 先核实联机身份，避免游客从旧书签触发账号存档请求。
+      const owner = await remoteCurrentProfile();
+      if (!active) return;
+      saveSession(owner);
+      if (owner.guest) { onLeave(); return; }
       // POST 会优先恢复账号的当前存档，仅在没有存档时新建。
-      const [owner, response, { default: Workspace }] = await Promise.all([
-        remoteCurrentProfile(),
+      const [response, { default: Workspace }] = await Promise.all([
         live ? http('/single-player', { mode }) : http('/single-player'),
         loadSimulationWorkspace(),
       ]);
       if (!active) return;
-      saveSession(owner);
       let { state } = simulationResponseSchema.parse(response);
       if (!state && !live) state = simulationResponseSchema.parse(await http('/single-player', { mode })).state;
       if (!active) return;

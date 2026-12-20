@@ -114,7 +114,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       channel.postMessage('session-replaced'); channel.close();
     }
     setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby'); setSessionEpoch(value => value + 1);
-    replaceView({ accountPage: 'login' }, '#login');
+    if (!location.hash.startsWith('#invite/')) replaceView({ accountPage: 'login' }, '#login');
     document.title = 'The TickTale · 血染钟楼';
   }, []);
   useEffect(() => {
@@ -167,7 +167,9 @@ export function App({ roomHeadingControl }: AppProps = {}) {
         try { sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(authorized)); } catch { /* Current view still works without persistence. */ }
         setPreparedRoom({ key: roomKey(authorized), status: checked.status, View: module.GameRoom });
         setRoom(authorized); setSinglePlayer(null); setEntering(false);
-        pushView({ surface: 'game' }, `#room/${encodeURIComponent(authorized.id)}`);
+        // 入房后不再留下可通过后退恢复的邀请凭证。
+        const writeRoomView = origin.startsWith('#invite/') ? replaceView : pushView;
+        writeRoomView({ surface: 'game' }, `#room/${encodeURIComponent(authorized.id)}`);
         document.title = `${authorized.title} · The TickTale`;
         window.scrollTo(0, 0);
       });

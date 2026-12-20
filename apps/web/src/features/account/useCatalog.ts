@@ -26,13 +26,13 @@ export function createCatalog<T extends { id: string }>(fetchItems: () => Promis
   };
 }
 
-export function useCatalog<T extends { id: string }>(catalog: Catalog<T>): Map<string, T> | undefined {
+export function useCatalog<T extends { id: string }>(catalog: Catalog<T>, enabled = true): Map<string, T> | undefined {
   const [items, setItems] = useState<readonly T[] | null>(catalog.peek());
   useEffect(() => {
-    if (items) return;
+    if (!enabled || items) return;
     let active = true;
     void catalog.load().then(next => { if (active) setItems(next); }, () => {});
     return () => { active = false; };
-  }, [catalog, items]);
-  return useMemo(() => items ? new Map(items.map(item => [item.id, item])) : undefined, [items]);
+  }, [catalog, enabled, items]);
+  return useMemo(() => enabled && items ? new Map(items.map(item => [item.id, item])) : undefined, [enabled, items]);
 }

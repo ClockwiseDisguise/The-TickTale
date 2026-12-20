@@ -91,8 +91,19 @@ it('binds public voice to membership, blocks audience publishing and revokes on 
     const last = seen.filter(row => row.action === 'join').at(-1)!;
     expect(seen).toContainEqual({ action: 'leave', peer: last.peer });
     expect(narrator.readyState).toBe(WebSocket.OPEN);
+    // 临时身份通过与正式成员相同的入房、语音鉴权和观众权限检查。
+    const visitor = await post('auth/guest', { displayName: '听众' });
+    const cookie = visitor.headers.get('set-cookie')!.split(';')[0]!;
+    expect(await available(cookie)).toEqual({ enabled: false });
+    await post('rooms/' + roomId + '/join', { roomKey: ROOM_KEY }, cookie);
+    expect(await available(cookie)).toMatchObject({ enabled: true });
+    const listener = await connect(cookie);
+    listener.send(join);
+    await vi.waitFor(() => expect(seen.filter(row => row.action === 'join')).toHaveLength(4));
+    expect(seen.filter(row => row.action === 'join').at(-1)).toMatchObject({ canSpeak: false });
     await writeFile(file, '');
     await vi.waitFor(() => expect(narrator.readyState).toBe(WebSocket.CLOSED), { timeout: 3500 });
+    await vi.waitFor(() => expect(listener.readyState).toBe(WebSocket.CLOSED));
     await vi.waitFor(() => expect(sfu.clients.size).toBe(0));
     expect(game.readyState).toBe(WebSocket.OPEN);
   } finally {

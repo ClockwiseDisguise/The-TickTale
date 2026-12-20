@@ -37,6 +37,17 @@ it('closes the key dialog without sending when cancelled', () => {
   expect(store.commands).not.toContainEqual(expect.objectContaining({ type: 'setRoomKey' }));
 });
 
+it('makes removal explicit and warns that the old bypass invitation will expire', () => {
+  const store = setup({ phase: 'setup', isRoomHost: true, hasKey: true });
+  openKeyDialog();
+  fireEvent.click(keyDialog().getByRole('checkbox', { name: '移除房间密钥' }));
+  expect(keyDialog().getByText(/知道房号的人都可以加入/)).toBeTruthy();
+  expect(keyDialog().getByText(/免密.*失效/)).toBeTruthy();
+  expect(store.commands).toEqual([]);
+  fireEvent.click(keySave());
+  expect(store.commands).toEqual([{ type: 'setRoomKey', removeKey: true }]);
+});
+
 it('blocks invalid keys and keeps the dialog open', () => {
   const store = setup({ isRoomHost: true, phase: 'setup' });
   openKeyDialog();

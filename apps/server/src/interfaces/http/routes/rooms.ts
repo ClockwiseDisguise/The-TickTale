@@ -1,19 +1,48 @@
 import { randomUUID } from 'node:crypto';
+import type { AccountId, RoomId } from '@ticktale/core';
 import {
   PROTOCOL_VERSION, accountProfileSchema, activeRoomResponseSchema, createRoomRequestSchema,
   joinRoomRequestSchema, listRoomsRequestSchema, listRoomsResponseSchema, roomRequestSchema, roomViewSchema,
+  roomInvitePreviewSchema, roomInviteResponseSchema, roomShareRequestSchema, roomAccessRequestSchema,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
-import { authenticate, parseBody, sendJson, type RouteRequest } from '../context.js';
+import { authenticateRoom, guardRateLimit, guardRateLimitKey, parseBody, sendJson, type RouteRequest } from '../context.js';
 import { HttpError } from '../errors.js';
 import type { HttpDependencies } from '../dependencies.js';
+import type { RateLimiter } from '../rate-limit.js';
 
 export async function handleRoomsRoutes(
   { req, res, method, path, url }: RouteRequest,
   deps: HttpDependencies,
+  limiter: RateLimiter,
 ): Promise<boolean> {
+  if (path === '/api/room-invites/preview' && method === 'POST' && deps.roomInvites) {
+    guardRateLimit(limiter, req, path);
+    const { token } = parseBody(roomInviteResponseSchema, await readJsonBody(req, 1024));
+    const { room, bypass } = await deps.roomInvites.preview(token);
+    sendJson(res, 200, roomInvitePreviewSchema.parse({
+      id: room.id, title: room.title, status: room.status, memberCount: room.members.length,
+      memberLimit: room.memberLimit, hasKey: room.hasKey, allowGuests: room.allowGuests, bypass,
+    }));
+    return true;
+  }
   if (!deps.application || !path.startsWith('/api/rooms')) return false;
-  const profile = accountProfileSchema.parse(await authenticate(req, deps));
+  const profile = accountProfileSchema.parse(await authenticateRoom(req, deps));
+  const action = /^\/api\/rooms\/(\d{6})\/(share|access)$/.exec(path);
+  if (method === 'POST' && action && deps.roomInvites) {
+    guardRateLimitKey(limiter, 'invite:' + profile.id);
+    const id = action[1] as RoomId, actor = profile.id as AccountId;
+    const body = await readJsonBody(req, 1024);
+    if (action[2] === 'share') {
+      const { kind } = parseBody(roomShareRequestSchema, body);
+      const token = await deps.roomInvites.share(id, actor, kind);
+      sendJson(res, 200, roomInviteResponseSchema.parse({ token }));
+    } else {
+      const patch = parseBody(roomAccessRequestSchema, body);
+      sendJson(res, 200, roomViewSchema.parse(await deps.roomInvites.access(id, actor, patch)));
+    }
+    return true;
+  }
   const envelope = { version: PROTOCOL_VERSION, kind: 'request' as const, requestId: randomUUID() };
   if (path === '/api/rooms/mine' && method === 'GET') {
     const result = await deps.application.request(profile, { ...envelope, type: 'room.mine', payload: {} });

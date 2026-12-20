@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { aiSpeechConfigSchema, deliveryDelaySchema, scriptSchema, TIME_FIELDS, timeKeySchema } from '../dto/preparation.js';
-import { memberLimitSchema, roomSummarySchema, roomViewSchema, seatSchema, spectatorVisibilitySchema } from '../dto/room.js';
+import { memberLimitSchema, roomStateSchema, roomSummarySchema, roomViewSchema, seatSchema, spectatorVisibilitySchema } from '../dto/room.js';
 import { identifierSchema, roomCodeSchema, roomKeySchema } from '../schemas/common.js';
 
 /** 标题规范化与空白校验由房间域负责；网络层只按 64 码点限长，与公开快照一致。 */
@@ -10,19 +10,33 @@ const roomTitleInput = z.string().min(1).max(256)
 /** actor 始终来自已认证会话；targetId 是操作目标，不能替代操作者身份。 */
 export const createRoomRequestSchema = z.strictObject({
   title: roomTitleInput,
-  roomKey: roomKeySchema,
+  roomKey: roomKeySchema.optional(),
   seatCount: seatSchema.optional(),
   memberLimit: memberLimitSchema.optional(),
 });
-/** 已是成员的重连只带房号；非成员缺密钥由房间域按成员身份拒绝。 */
+const inviteToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const roomInviteResponseSchema = z.strictObject({ token: inviteToken });
+export const roomShareRequestSchema = z.strictObject({ kind: z.enum(['normal', 'bypass']) });
+export const roomAccessRequestSchema = z.strictObject({
+  allowGuests: z.boolean().optional(), linksEnabled: z.boolean().optional(), resetBypass: z.literal(true).optional(),
+}).refine(input => Object.keys(input).length > 0);
+export const roomInvitePreviewSchema = z.strictObject({
+  id: roomCodeSchema, title: roomSummarySchema.shape.title,
+  memberCount: roomSummarySchema.shape.memberCount, memberLimit: memberLimitSchema,
+  hasKey: z.boolean(), allowGuests: z.boolean(), bypass: z.boolean(), status: roomStateSchema,
+});
+export type RoomInvitePreviewDto = z.infer<typeof roomInvitePreviewSchema>;
+
+/** 免密权限由服务端按凭证确定。 */
 export const joinRoomRequestSchema = z.strictObject({
   roomId: roomCodeSchema,
   roomKey: roomKeySchema.optional(),
+  inviteToken: inviteToken.optional(),
 });
 export const roomRequestSchema = z.strictObject({ roomId: roomCodeSchema });
 export const renameRoomRequestSchema = z.strictObject({ roomId: roomCodeSchema, title: roomTitleInput });
 /** 房主轮换房间密钥；仅准备期由房间域校验。 */
-export const setRoomKeyRequestSchema = z.strictObject({ roomId: roomCodeSchema, roomKey: roomKeySchema });
+export const setRoomKeyRequestSchema = z.strictObject({ roomId: roomCodeSchema, roomKey: roomKeySchema.nullable() });
 export const chooseStorytellerRequestSchema = z.strictObject({ roomId: roomCodeSchema, kind: z.enum(['human', 'ai']) });
 /** 查询当前账号所在的未结束房间；没有房间时返回 null。 */
 export const mineRoomRequestSchema = z.strictObject({});

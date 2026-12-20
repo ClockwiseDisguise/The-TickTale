@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, BookOpenText, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpenText, LoaderCircle, RefreshCw, VenetianMask } from 'lucide-react';
 import type { PublicConfigDto } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
@@ -9,17 +9,20 @@ import { takeAuthNotice } from '../../shared/authNotice';
 import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { ClockHeading } from '../lobby/ClockHeading';
+import { GuestEntry } from './GuestEntry';
 import { getCapabilities, getCaptcha, remoteLogin, remoteRegister, type Captcha } from './remoteTransport';
 
-export function AuthForm({ registration, invitationParams = null, onLogin, onNavigate, notify }: {
+export function AuthForm({ registration, invitationParams = null, onLogin, onNavigate, onBackToInvite, notify }: {
   registration: boolean; onLogin: (profile: UserProfile) => void;
   /** 邀请链接的参数名由邀请码插件声明。 */
   invitationParams?: Record<string, string> | null;
+  onBackToInvite?(): void;
   onNavigate: (page: 'login' | 'register') => void; notify: Notify;
 }) {
   const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', captcha: '' });
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [created, setCreated] = useState(false);
+  const [guest, setGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [challenge, setChallenge] = useState<Captcha | null>(null);
@@ -85,19 +88,24 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
     } finally { setBusy(false); }
   }
   function submit(event: FormEvent) { event.preventDefault(); if (valid) void authenticate(values.username, values.password, registration); }
+  if (guest && !registration) return <GuestEntry onBack={() => setGuest(false)} onLogin={onLogin} />;
   return <section className={'auth-scene' + (registration ? ' auth-scene--register' : '')} data-failed={!!error} data-created={created}>
     <div className="auth-form-wrap">
       <div className="auth-form-body" key={registration ? 'register' : 'login'}>
         {registration && <button className="back-link" type="button" disabled={busy} onClick={() => onNavigate('login')}><ArrowLeft size={16} />返回登录</button>}
+        {!registration && onBackToInvite && <button className="back-link" type="button" disabled={busy} onClick={onBackToInvite}><ArrowLeft size={16} />返回房间邀请</button>}
         {registration
           ? <h1 className="auth-title">写下你的名字，<br /><span>今夜，为你留座。</span></h1>
           : <ClockHeading className="auth-title" />}
         <h2 className="sr-only" id="auth-form-title">{registration ? '注册账号' : '欢迎回到钟楼'}</h2>
-        <a className="auth-guest" href="/storyteller/">
+        {!onBackToInvite && !registration && <button type="button" className="auth-guest" disabled={busy} onClick={() => setGuest(true)}>
+          <VenetianMask size={21} aria-hidden="true" /><strong>游客联机</strong><ArrowRight size={17} aria-hidden="true" />
+        </button>}
+        {!onBackToInvite && <a className="auth-guest" href="/storyteller/">
           <BookOpenText size={21} aria-hidden="true" />
           <strong>免注册体验说书辅助</strong>
           <ArrowRight size={17} aria-hidden="true" />
-        </a>
+        </a>}
         {configError
           ? <p className="inline-error" role="alert">{configError} <button type="button" className="text-button" onClick={() => void loadConfig()}>重试</button></p>
           : config === null

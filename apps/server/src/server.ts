@@ -9,6 +9,7 @@ import { createHttpHandler } from './interfaces/http/handler.js';
 import { consoleLogger, type Logger } from './infrastructure/logger.js';
 import { createSinglePlayerService } from './application/simulator/single-player.js';
 import { createGuestStorytellers } from './application/simulator/guest-storyteller.js';
+import { createRoomGuests } from './application/rooms/guest-sessions.js';
 import { createInMemoryGameArchiveRepository, createInMemoryLlmRequestRepository } from '@ticktale/persistence';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
@@ -20,7 +21,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { startupPlayerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'liveStorytelling'> {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'liveStorytelling' | 'roomGuests'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;
@@ -97,16 +98,19 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     });
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
     const retentionMs = (config.llmTraceRetentionDays ?? 7) * 86_400_000;
+    const roomGuests = createRoomGuests(config.cookieName, now);
     await container.gameArchive.interruptRunning(now());
     await container.llmRequests.interruptPending(now());
     await container.llmRequests.expireBodies(now(), retentionMs);
     retentionTimer = setInterval(() => {
       void guestStorytellers?.expire().catch(error => logger.error('guest cleanup failed', error));
-      expiring ??= container.llmRequests.expireBodies(now(), retentionMs).then(() => {},
-        () => logger.error('model request retention cleanup failed')).finally(() => { expiring = undefined; });
+      expiring ??= Promise.all([
+        runtime?.expireRoomGuests()?.catch(error => logger.error('room guest cleanup failed', error)),
+        container.llmRequests.expireBodies(now(), retentionMs).catch(() => logger.error('model request retention cleanup failed')),
+      ]).then(() => {}).finally(() => { expiring = undefined; });
     }, 60_000);
     retentionTimer.unref();
-    runtime = createApplication(container, config.cookieName, { ...appOptions, createRoomPlayer, releaseGames: release.games('ordinary') });
+    runtime = createApplication(container, config.cookieName, { ...appOptions, roomGuests, createRoomPlayer, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
       storySaves: container.storySaves,
@@ -135,7 +139,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     }
     unmount = () => voice?.dispose();
     const handler = createHttpHandler({ ...config, ...container, now, release, application: runtime.application, guestStorytellers,
-      voiceService: voice,
+      voiceService: voice, roomGuests, roomInvites: runtime.roomInvites,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
       captcha: options.captcha ?? createCaptchaService({ now }), logger, singlePlayer });

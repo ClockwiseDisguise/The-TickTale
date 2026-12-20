@@ -5,7 +5,7 @@ import { GameText } from '../text/GameText';
 import { playerName } from '../text/playerName';
 
 export function SeatLabels({ seat, role, roleLabel, alignment, me = false, disabled = false, onClick, style }: {
-  seat: Pick<Seat, 'number' | 'name'>;
+  seat: Pick<Seat, 'number' | 'name' | 'guest'>;
   role?: Role;
   roleLabel?: string;
   alignment?: Faction;
@@ -14,9 +14,10 @@ export function SeatLabels({ seat, role, roleLabel, alignment, me = false, disab
   onClick?(): void;
   style?: CSSProperties;
 }) {
-  const title = `${playerName(seat.number, seat.name ?? '空座位')}${me ? '（我）' : ''}`;
+  const title = `${playerName(seat.number, seat.name ?? '空座位')}${seat.guest ? '（游客）' : ''}${me ? '（我）' : ''}`;
   const name = <>
     <span className="seat-name__text">{seat.name ?? '空座位'}</span>
+    {seat.guest && <em>游客</em>}
     {me && <em>(我)</em>}
   </>;
   const displayedRole = role?.name ?? roleLabel;

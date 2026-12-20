@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { accountProfileSchema, AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, avatarDataUrlSchema, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, recordsVisibilitySchema } from '../dto/account.js';
-import { identifierSchema, timestampSchema } from '../schemas/common.js';
+import { identifierSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 import { AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS } from '@ticktale/core';
 
 // 网络层负责类型、体积和字段白名单；用户名/昵称规范化与密码强度由 accounts 裁定。
@@ -8,6 +8,7 @@ const usernameInput = z.string().min(1).max(128);
 const emailInput = z.string().min(1).max(254);
 const passwordInput = z.string().min(1).max(256);
 const displayNameInput = z.string().min(1).max(256);
+export const guestSessionRequestSchema = z.strictObject({ displayName: visibleTextSchema(24) });
 // 图形验证码答案只做网络层限长；4–6 位字母数字与大小写规则由签发端裁定。
 const captchaIdInput = z.string().min(1).max(64);
 const captchaAnswerInput = z.string().min(1).max(16);

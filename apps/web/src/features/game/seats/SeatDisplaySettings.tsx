@@ -2,9 +2,9 @@ import { useId, useState, type ReactNode } from 'react';
 import { Settings2 } from 'lucide-react';
 import { seatListActive, type SeatView } from './seatView';
 
-export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, themeSwitch }: {
+export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch }: {
   avatars: boolean; onAvatarsChange(value: boolean): void; seatView: SeatView | null; seatCount: number; onSeatViewChange(value: SeatView): void;
-  canRename?: boolean; onRename?(): void; canSetRoomKey?: boolean; onSetRoomKey?(): void; themeSwitch?: ReactNode;
+  canRename?: boolean; onRename?(): void; canSetRoomKey?: boolean; onSetRoomKey?(): void; onAccessSettings?(): void; themeSwitch?: ReactNode;
 }) {
   const [settings, setSettings] = useState(false);
   const settingsId = useId();
@@ -16,6 +16,9 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
         {canRename && <button type="button" className="button button--secondary" onClick={() => { setSettings(false); onRename?.(); }}>名称</button>}
         {canSetRoomKey && <button type="button" className="button button--secondary" onClick={() => { setSettings(false); onSetRoomKey?.(); }}>密钥</button>}
       </div></div>}
+      {onAccessSettings && <div className="table-config__row"><span>准入设置</span>
+        <button type="button" className="button button--secondary" onClick={() => { setSettings(false); onAccessSettings(); }}>游客与邀请</button>
+      </div>}
       <div className="table-config__row table-config__layout"><span id={`${settingsId}-layout`}>座位布局</span><div className="seat-view-switch" role="group" aria-labelledby={`${settingsId}-layout`}>
         <button type="button" aria-pressed={!listView} onClick={() => onSeatViewChange('circle')}>圆桌</button>
         <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>座位列表</button>

@@ -45,7 +45,7 @@ function MemberNickname({ member, busy, onRename }: { member: RoomMember; busy: 
 
 export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxSeats, onConfigureAi, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller, onRename }: {
   onRename?: Rename;
-  aiSeats?: { pick(): void; fill(): void; clear(): void };
+  aiSeats?: { pick?(): void; fill?(): void; clear(): void };
   aiConfigIssue?: AiConfigIssue;
   aiTrialMaxSeats?: number;
   onConfigureAi?(): void;
@@ -88,9 +88,10 @@ export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxS
             <div className="member-list__name-line">
               {onRename && !member.storyteller && !member.self
                 ? <MemberNickname member={member} busy={busy} onRename={onRename} />
-                : !member.self && !member.aiControlled && onViewProfile
+                : !member.self && !member.aiControlled && !member.guest && onViewProfile
                 ? <button type="button" className="member-list__name member-list__profile" aria-label={`查看${member.name}的个人主页`} title="查看个人主页" onClick={() => onViewProfile(member)}>{name}</button>
                 : <span className="member-list__name">{name}</span>}
+              {member.guest && <span className="member-list__badge">游客</span>}
               {member.host && <span className="member-list__badge">房主</span>}
               {member.storyteller && <span className="member-list__badge">说书人</span>}
               {member.aiControlled && <span className="member-list__badge member-list__badge--ai">AI</span>}
@@ -122,7 +123,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxS
             <strong>{snapshot.storytellerKind === 'ai' ? 'AI 说书人主持' : currentStoryteller ? `说书人：${currentStoryteller.name}` : '成员主持'}</strong>
             <p>{snapshot.storytellerKind === 'ai'
               ? '不占玩家座位，使用选择 AI 时的账号模型配置。'
-              : '准备阶段可切换为 AI 主持，或在成员列表中转让说书人。'}</p>
+              : canUseAiStoryteller ? '准备阶段可切换为 AI 主持，或在成员列表中转让说书人。' : '准备阶段可在成员列表中转让说书人。'}</p>
           </div>
         </div>
         {storytellerHostControls && <div className="member-toolbar__actions">
@@ -136,14 +137,14 @@ export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxS
           <Bot size={16} aria-hidden="true" />
           <div>
             <strong>AI 玩家 <span className="member-toolbar__count">{aiCount} 位</span></strong>
-            <p>{available < emptySeats
+            <p>{!aiSeats.pick ? '游客主持真人局，请在开始前清除 AI 玩家。' : available < emptySeats
               ? <span role="status">还有 {emptySeats} 个空座位，成员名额剩余 {available} 个。</span>
               : '使用开局时房主的模型配置；含 AI 对局不计入胜率。'}</p>
           </div>
         </div>
         <div className="member-toolbar__actions member-toolbar__actions--ai">
-          <button type="button" className="button button--secondary" aria-label="选择空座位添加 AI" disabled={busy || !emptySeats || !available} onClick={aiSeats.pick}>{compact ? '选座添加' : '添加 AI'}</button>
-          <button type="button" className="button button--secondary" aria-label="用 AI 填满空座位" disabled={busy || !emptySeats || available < emptySeats} onClick={aiSeats.fill}>{compact ? '补齐空位' : '用 AI 填满空座位'}</button>
+          {aiSeats.pick && <button type="button" className="button button--secondary" aria-label="选择空座位添加 AI" disabled={busy || !emptySeats || !available} onClick={aiSeats.pick}>{compact ? '选座添加' : '添加 AI'}</button>}
+          {aiSeats.fill && <button type="button" className="button button--secondary" aria-label="用 AI 填满空座位" disabled={busy || !emptySeats || available < emptySeats} onClick={aiSeats.fill}>{compact ? '补齐空位' : '用 AI 填满空座位'}</button>}
           <button type="button" className="button button--ghost member-list__danger-action" aria-label="清除全部 AI" disabled={busy || !aiCount} onClick={aiSeats.clear}>{compact ? '清除全部' : '清除全部 AI'}</button>
         </div>
       </div>}

@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { AI_AVATAR_IDS } from '@ticktale/content/ai-avatars';
 import { AI_PLAYER_NICKNAMES } from '@ticktale/content/ai-nicknames';
-import { createLlmRequestRecorder } from './records/llm-request-recorder.js';
+import { createRoomRecorders } from './records/room-recorders.js';
 import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
@@ -9,7 +9,6 @@ import { publicError, type AccountEvent, type Application, type AuthorizedSeatEv
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
 import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
 import { RoomError, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type PublishedChat, type RoomChatEvent, type RoomGameCommand, type RoomView } from '@ticktale/room';
-import { createGameArchiveRecorder } from './records/game-archive-recorder.js';
 import { createOwnerAiCredentials } from './ai-player/runtime/owner-ai-credentials.js';
 import { createSeatActionBindings } from './ai-player/runtime/room-ai-actions.js';
 import { createRoomAiRuntime, type RoomAiRuntimeOptions } from './ai-player/runtime/room-ai-runtime.js';
@@ -21,9 +20,11 @@ import { createStorytellerBridge } from './storyteller/storyteller-bridge.js';
 import { createRoomLlmStoryteller } from './storyteller/room-llm-storyteller.js';
 import { createFriendInvitationService } from './friends/friend-invitations.js';
 import type { AccountServices } from './accounts/services.js';
+import type { RoomGuests } from './rooms/guest-sessions.js';
 import { consoleLogger, type Logger } from '../infrastructure/logger.js';
 
 export interface ApplicationOptions {
+  readonly roomGuests?: RoomGuests;
   readonly now?: () => number;
   /** Host time for archive lifecycle and model receipts when gameplay uses a simulated clock. */
   readonly recordingNow?: () => number;
@@ -86,11 +87,8 @@ export function createApplication(services: AccountServices, cookieName: string,
   const registry = options.registry ?? createOfficialRegistry();
   const logger = options.logger ?? consoleLogger;
   const recordingNow = options.recordingNow ?? now;
-  const archive = createGameArchiveRecorder(services.gameArchive, recordingNow, logger, options.simulationOwner);
-  const traces = createLlmRequestRecorder(services.llmRequests, recordingNow, async gameId => {
-    logger.error('model request write failed (game ' + gameId + ')');
-    await archive.markIncomplete(gameId);
-  });
+  const records = createRoomRecorders(services, recordingNow, logger, options.simulationOwner);
+  const { archive, traces } = records;
   const storytellerOrigin = new AsyncLocalStorage<{ requestId: string; trace: ReturnType<typeof traces.bind> }>();
   const listeners = new Set<(roomId: string) => void>();
   const failures = new Set<(failure: OperationFailure) => void>();
@@ -100,10 +98,14 @@ export function createApplication(services: AccountServices, cookieName: string,
   let disposed = false;
   let closing: Promise<void> | undefined;
   const retirements = new Map<string, Promise<void>>();
-  function retire(roomId: string, gameId: string, reason: 'finished' | 'shutdown') {
+  function retire(roomId: string, gameId: GameId, reason: 'finished' | 'shutdown') {
     if (retirements.has(gameId)) return;
     const done = roomAi.stop(roomId, gameId, reason).then(async () => {
       await traces.flush(gameId);
+      if (records.isTemporary(gameId) && reason === 'shutdown') {
+        await archive.flush(gameId);
+        records.release(gameId);
+      }
       seatActions.retire(gameId);
       options.releaseGames?.stop(gameId);
       retirements.delete(gameId);
@@ -124,6 +126,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   const personas = Object.values(options.playerContent?.personas.cards ?? {}).map(({ id, nickname }) => ({ id, nickname }));
   const saved = options.manualProgression && options.simulationOwner ? options.liveStorytelling?.saved : undefined;
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
+    inviteToken: () => randomBytes(32).toString('base64url'),
     manualProgression: options.manualProgression,
     liveStorytelling: options.manualProgression && options.simulationOwner ? options.liveStorytelling : undefined,
     roomId: () => (saved?.roomId ?? String(randomInt(100000, 1_000_000))) as RoomId, now,
@@ -149,7 +152,11 @@ export function createApplication(services: AccountServices, cookieName: string,
     },
     onRoomDisposed: (id, gameId) => {
       archive.interrupt(gameId);
-      retire(id, gameId, 'shutdown');
+      const retiring = retirements.get(gameId);
+      if (retiring) {
+        // 终局回收可能紧跟最后一笔模型请求。
+        void retiring.then(() => records.release(gameId), () => {});
+      } else retire(id, gameId, 'shutdown');
     },
     deliveryRandom: () => randomInt(0x100000000) / 0x100000000,
     onChat: event => {
@@ -193,7 +200,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
     onGameFinished: async result => {
       await archive.finish(result);
-      if (options.recordGame === false || options.simulationOwner || result.players.some(member => member.ai)) return;
+      if (records.isTemporary(result.gameId) || options.recordGame === false || options.simulationOwner || result.players.some(member => member.ai)) return;
       try {
         await services.gameStats.recordGame({
           gameId: result.gameId,
@@ -220,7 +227,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   const application: Application = {
     async resolveSession(cookieHeader) {
       const token = readCookie(cookieHeader, cookieName);
-      if (!token) return undefined;
+      if (!token) return options.roomGuests?.resolve(cookieHeader);
       const profile = await services.sessions.resolve(token);
       if (!profile && services.sessions.wasReplaced(token)) throw { code: 'session-replaced' };
       return profile ? accountProfileSchema.parse(profile) : undefined;
@@ -286,8 +293,12 @@ export function createApplication(services: AccountServices, cookieName: string,
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       const id = ('roomId' in request.payload ? request.payload.roomId : undefined) as RoomId;
       const aid = actor.id as AccountId;
+      if (actor.guest && (request.type === 'room.create' || request.type === 'room.join')) {
+        options.roomGuests?.guard(aid, request.type);
+      }
       const roomActor = {
         accountId: aid,
+        ...(actor.guest && { guest: true as const }),
         displayName: actor.displayName,
         ...(actor.avatar ? { avatar: actor.avatar } : {}),
         ...(actor.avatarFrameId ? { avatarFrameId: actor.avatarFrameId } : {}),
@@ -306,7 +317,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.getSetup': return setupSchema.parse(await manager.getSetup(id, aid));
         case 'room.getConfiguration': return configurationSchema.parse(await manager.getConfiguration(id, aid));
         case 'room.create': result = await manager.create(roomActor, request.payload); break;
-        case 'room.join': result = await manager.join(id, roomActor, request.payload.roomKey); break;
+        case 'room.join': result = await manager.join(id, roomActor, request.payload.roomKey, request.payload.inviteToken); break;
         case 'room.leave': result = await manager.leave(id!, aid); break;
         case 'room.sit': result = await manager.sit(id!, aid, request.payload.seat); break;
         case 'room.stand': result = await manager.stand(id!, aid); break;
@@ -421,6 +432,8 @@ export function createApplication(services: AccountServices, cookieName: string,
   timer?.unref();
   reclaimTimer?.unref();
   return { application, invitations, publishAccountEvent, archive, roomAdministration: manager.administration,
+    roomInvites: { access: manager.access, share: manager.share, preview: manager.preview },
+    expireRoomGuests: () => options.roomGuests?.expire(isLive => manager.reclaimExpiredGuests(isLive)),
     publicVoiceRoom: (roomId: string) => manager.publicVoiceRoom(roomId as RoomId),
     voiceRoomInfo: (roomId: string) => manager.peek(roomId as RoomId),
     tick, dispose() {

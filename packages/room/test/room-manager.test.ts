@@ -1,4 +1,4 @@
-import { createHumanRoom } from './test-kit.js';
+import { createHumanRoom, setTestPreset, startTestGame, TEST_SCRIPT } from './test-kit.js';
 import type { AccountId, RoomId } from '@ticktale/core';
 import { listRoomsResponseSchema, roomViewSchema } from '@ticktale/protocol';
 import { describe, expect, it } from 'vitest';
@@ -18,8 +18,10 @@ function kit() {
   const repository = createInMemoryRoomRepository();
   const clock = { time: 1000 };
   let nextId = 100000;
+  let nextToken = 0;
   const deps = {
     repository, now: () => clock.time, roomId: () => String(++nextId) as RoomId,
+    inviteToken: () => `invite-${++nextToken}`,
     keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
     registry: createTestRegistry(), random: createTestRandom(), gameId: createTestGameIds(),
     aiAvailable: async () => true,
@@ -67,6 +69,7 @@ describe('room lobby', () => {
     const room = await manager.create(host, { title: ' 今晚的钟楼 ', roomKey: KEY });
     expect(room).toEqual({
       id: '100001', title: '今晚的钟楼', status: 'lobby', hostId: 'host',
+      hasKey: true, allowGuests: true, linksEnabled: true,
       storyteller: { kind: 'human', accountId: 'host' },
       seatCount: 5, memberLimit: 32, spectatorVisibility: 'public', createdAt: 1000, updatedAt: 1000, version: 0,
       seatIds: ['seat-1', 'seat-2', 'seat-3', 'seat-4', 'seat-5'],
@@ -243,6 +246,204 @@ describe('room lobby', () => {
     const playing = (await repository.find(room.id))!;
     await repository.save({ ...playing, status: 'playing', version: playing.version + 1 }, playing.version);
     await expect(manager.setKey(room.id, host.accountId, 'Later-28')).rejects.toMatchObject({ code: 'room-started' });
+  });
+});
+
+describe('guest access and room invitations', () => {
+  const guest = { ...bob, guest: true as const };
+  const unavailable = { code: 'invitation-not-available' };
+
+  it('hides keyless rooms, omits the digest and follows key changes on the same normal link', async () => {
+    const { manager, deps, repository } = kit();
+    const hash = deps.keys.hash;
+    deps.keys.hash = async () => { throw new Error('unexpected hash'); };
+    const room = await manager.create(guest, { title: '周五' });
+    expect(room).toMatchObject({ hasKey: false, allowGuests: true, linksEnabled: true, members: [guest] });
+    expect(await repository.find(room.id)).not.toHaveProperty('keyHash');
+    expect(await manager.list(host.accountId)).toEqual([]);
+    await expect(manager.share(room.id, guest.accountId, 'bypass')).rejects.toMatchObject(unavailable);
+    const normal = await manager.share(room.id, guest.accountId, 'normal');
+    expect(await manager.preview(normal)).toEqual({ room, bypass: false });
+    expect((await manager.join(room.id, host)).members).toHaveLength(2);
+    deps.keys.hash = hash;
+    await manager.setKey(room.id, guest.accountId, KEY);
+    expect(await manager.list(host.accountId)).toMatchObject([{ id: room.id }]);
+    const bypass = await manager.share(room.id, guest.accountId, 'bypass');
+    await manager.setKey(room.id, guest.accountId, 'Next-Key');
+    await expect(manager.preview(bypass)).rejects.toMatchObject(unavailable);
+    await expect(manager.join(room.id, charlie, KEY, normal)).rejects.toMatchObject({ code: 'wrong-room-key' });
+    await manager.join(room.id, charlie, 'Next-Key', normal);
+    const nextBypass = await manager.share(room.id, guest.accountId, 'bypass');
+    await manager.setKey(room.id, guest.accountId, null);
+    expect(await repository.find(room.id)).not.toHaveProperty('keyHash');
+    await expect(manager.join(room.id, dave, undefined, nextBypass)).rejects.toMatchObject(unavailable);
+    expect((await manager.join(room.id, dave, undefined, normal)).members).toHaveLength(4);
+  });
+
+  it('issues independent reusable links without publishing credentials or charging missing keys', async () => {
+    const { manager, repository } = kit();
+    const room = await manager.create(host, { title: '邀请', roomKey: KEY });
+    const normal = await manager.share(room.id, host.accountId, 'normal');
+    const bypass = await manager.share(room.id, host.accountId, 'bypass');
+    expect(normal).not.toBe(bypass);
+    expect(await manager.share(room.id, host.accountId, 'normal')).toBe(normal);
+    expect(await manager.share(room.id, host.accountId, 'bypass')).toBe(bypass);
+    expect(await manager.preview(bypass)).toEqual({ room, bypass: true });
+    expect(JSON.stringify(await repository.find(room.id))).not.toContain(bypass);
+    for (let attempt = 0; attempt <= JOIN_FAILURE_LIMIT; attempt++) {
+      await expect(manager.join(room.id, bob, undefined, normal)).rejects.toMatchObject({ code: 'room-key-required' });
+    }
+    await manager.join(room.id, bob, KEY, normal);
+    await manager.join(room.id, charlie, undefined, bypass);
+    expect((await manager.join(room.id, dave, undefined, bypass)).members).toHaveLength(4);
+  });
+
+  it('reserves link controls to the host and permanently revokes selected credentials', async () => {
+    const { manager } = kit();
+    const room = await manager.create(host, { title: '邀请', roomKey: KEY });
+    await manager.join(room.id, bob, KEY);
+    await expect(manager.share(room.id, bob.accountId, 'bypass')).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(manager.access(room.id, bob.accountId, { resetBypass: true })).rejects.toMatchObject({ code: 'forbidden' });
+    const normal = await manager.share(room.id, host.accountId, 'normal');
+    const original = await manager.share(room.id, host.accountId, 'bypass');
+    await manager.access(room.id, host.accountId, { resetBypass: true });
+    await expect(manager.join(room.id, charlie, KEY, original)).rejects.toMatchObject(unavailable);
+    const reset = await manager.share(room.id, host.accountId, 'bypass');
+    expect(reset).not.toBe(original);
+    await manager.transferHost(room.id, host.accountId, bob.accountId);
+    await expect(manager.preview(reset)).rejects.toMatchObject(unavailable);
+    expect(await manager.preview(normal)).toMatchObject({ room: { hostId: bob.accountId } });
+    const fresh = await manager.share(room.id, bob.accountId, 'bypass');
+    await manager.access(room.id, bob.accountId, { linksEnabled: false });
+    await expect(manager.share(room.id, bob.accountId, 'normal')).rejects.toMatchObject(unavailable);
+    await manager.joinByInvitation(room.id, charlie);
+    await manager.access(room.id, bob.accountId, { linksEnabled: true });
+    for (const token of [normal, fresh]) await expect(manager.preview(token)).rejects.toMatchObject(unavailable);
+    await manager.join(room.id, dave, KEY);
+  });
+
+  it('checks guest access, bans, capacity, membership and game state even with a bypass link', async () => {
+    const { manager, repository } = kit();
+    const room = await manager.create(host, { title: '限制', roomKey: KEY, memberLimit: 2 });
+    const token = await manager.share(room.id, host.accountId, 'bypass');
+    await manager.access(room.id, host.accountId, { allowGuests: false });
+    await expect(manager.join(room.id, guest, undefined, token)).rejects.toMatchObject({ code: 'guest-not-allowed' });
+    await expect(manager.join(room.id, guest, KEY)).rejects.toMatchObject({ code: 'guest-not-allowed' });
+    await manager.access(room.id, host.accountId, { allowGuests: true });
+    await manager.join(room.id, guest, undefined, token);
+    await manager.sit(room.id, guest.accountId, 2);
+    await manager.access(room.id, host.accountId, { allowGuests: false });
+    expect((await manager.join(room.id, guest)).members[1]).toMatchObject({ ...guest, seat: 2 });
+    await expect(manager.join(room.id, charlie, undefined, token)).rejects.toMatchObject({ code: 'room-full' });
+    const other = await manager.create(dave, { title: '别处' });
+    await expect(manager.join(room.id, dave, undefined, token)).rejects.toMatchObject({ code: 'active-room' });
+    await expect(manager.join(other.id, charlie, undefined, token)).rejects.toMatchObject(unavailable);
+    await manager.ban(room.id, host.accountId, guest.accountId);
+    await manager.access(room.id, host.accountId, { allowGuests: true });
+    await expect(manager.join(room.id, guest, undefined, token)).rejects.toMatchObject({ code: 'banned' });
+    const stored = (await repository.find(room.id))!;
+    await repository.save({ ...stored, status: 'playing', version: stored.version + 1 }, stored.version);
+    await expect(manager.join(room.id, charlie, undefined, token)).rejects.toMatchObject({ code: 'room-started' });
+    await expect(manager.access(room.id, host.accountId, { linksEnabled: false })).rejects.toMatchObject({ code: 'room-started' });
+  });
+
+  it('refuses expired links when the same room code is immediately reused', async () => {
+    const { deps } = kit();
+    const manager = createRoomManager({ ...deps, roomId: () => '123456' as RoomId });
+    const room = await manager.create(host, { title: '邀请', roomKey: KEY });
+    const normal = await manager.share(room.id, host.accountId, 'normal');
+    const bypass = await manager.share(room.id, host.accountId, 'bypass');
+    await manager.close(room.id, host.accountId);
+    await expect(manager.preview(normal)).rejects.toMatchObject(unavailable);
+    await manager.create(host, { title: '邀请', roomKey: KEY });
+    for (const token of [normal, bypass]) await expect(manager.join(room.id, bob, KEY, token)).rejects.toMatchObject(unavailable);
+  });
+
+  it('hands expired lobby duties to a remaining human and reclaims empty guest rooms', async () => {
+    const { manager } = kit();
+    const room = await manager.create(guest, { title: '移交', roomKey: KEY });
+    const normal = await manager.share(room.id, guest.accountId, 'normal');
+    const bypass = await manager.share(room.id, guest.accountId, 'bypass');
+    await manager.join(room.id, host, KEY);
+    await manager.sit(room.id, host.accountId, 1);
+    await manager.join(room.id, { ...charlie, guest: true }, KEY);
+    const empty = await manager.create({ ...dave, guest: true }, { title: '无人' });
+    const expired = await manager.share(empty.id, dave.accountId, 'normal');
+    await manager.reclaimExpiredGuests(id => id === charlie.accountId);
+    expect((await manager.preview(normal)).room).toMatchObject({
+      hostId: host.accountId, storyteller: { kind: 'human', accountId: charlie.accountId },
+      members: [{ ...host, seat: 1 }, { ...charlie, guest: true, seat: null }],
+    });
+    await expect(manager.preview(bypass)).rejects.toMatchObject(unavailable);
+    await expect(manager.preview(expired)).rejects.toMatchObject(unavailable);
+    expect(await manager.active(dave.accountId)).toBeNull();
+    await manager.reclaimExpiredGuests(() => false);
+    expect(await manager.get(room.id, host.accountId)).toMatchObject({
+      storyteller: { kind: 'human', accountId: host.accountId }, members: [{ ...host, seat: null }],
+    });
+  });
+
+  it('allows a new guest host to remove inherited AI but not to start using it', async () => {
+    const { deps } = kit();
+    const manager = createRoomManager({ ...deps, aiMemberId: () => 'bot' as AccountId });
+    const room = await manager.create(host, { title: '移交' });
+    await manager.join(room.id, guest);
+    await manager.chooseStoryteller(room.id, host.accountId, 'ai');
+    await manager.addAiAtSeat(room.id, host.accountId, 1);
+    await manager.transferHost(room.id, host.accountId, guest.accountId);
+    await expect(manager.startGame(room.id, guest.accountId).completed).rejects.toMatchObject({ code: 'forbidden' });
+    await manager.chooseStoryteller(room.id, guest.accountId, 'human');
+    await expect(manager.chooseStoryteller(room.id, guest.accountId, 'ai')).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(manager.fillAiSeats(room.id, guest.accountId)).rejects.toMatchObject({ code: 'forbidden' });
+    expect((await manager.clearAiSeats(room.id, guest.accountId)).members).toHaveLength(2);
+  });
+
+  it('preserves live games with expired players but releases a game that lost its storyteller', async () => {
+    const { manager } = kit();
+    const room = await manager.create(guest, { title: '体验局' });
+    const token = await manager.share(room.id, guest.accountId, 'normal');
+    await manager.setScript(room.id, guest.accountId, TEST_SCRIPT);
+    const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'] as const;
+    for (const [i, role] of roles.entries()) {
+      const player = { accountId: `p${i}` as AccountId, displayName: `玩家${i}` };
+      await manager.join(room.id, i === 0 ? { ...player, guest: true } : player);
+      await manager.sit(room.id, player.accountId, i + 1);
+      setTestPreset(manager, room.id, i + 1, role);
+    }
+    await startTestGame(manager, room.id, guest.accountId).completed;
+    await manager.reclaimExpiredGuests(id => id === guest.accountId);
+    expect((await manager.get(room.id, guest.accountId)).members).toHaveLength(6);
+    await manager.reclaimExpiredGuests(() => false);
+    await expect(manager.preview(token)).rejects.toMatchObject(unavailable);
+    expect(await manager.active('p1' as AccountId)).toBeNull();
+  });
+
+  it.each(['rotate', 'disable', 'reuse'] as const)('rechecks the current room, key and link after slow verification during %s', async action => {
+    const { deps } = kit();
+    const manager = createRoomManager({ ...deps, roomId: () => '123456' as RoomId });
+    const room = await manager.create(host, { title: '并发', roomKey: KEY });
+    const normal = await manager.share(room.id, host.accountId, 'normal');
+    const verify = deps.keys.verify;
+    let release!: () => void;
+    let entered!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    deps.keys.verify = async (key, hash) => {
+      if (key === KEY) { entered(); await pending; }
+      return verify(key, hash);
+    };
+    const join = manager.join(room.id, bob, KEY, action === 'reuse' ? undefined : normal);
+    await started;
+    if (action === 'rotate') await manager.setKey(room.id, host.accountId, 'Next-Key');
+    if (action === 'disable') await manager.access(room.id, host.accountId, { linksEnabled: false });
+    if (action === 'reuse') {
+      await manager.close(room.id, host.accountId);
+      await manager.create(host, { title: '并发', roomKey: KEY });
+    }
+    release();
+    const errors = { rotate: 'wrong-room-key', disable: unavailable.code, reuse: 'room-not-found' };
+    await expect(join).rejects.toMatchObject({ code: errors[action] });
+    expect((await manager.get(room.id, host.accountId)).members).toHaveLength(1);
   });
 });
 

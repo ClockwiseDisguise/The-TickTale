@@ -10,6 +10,7 @@ import { useScriptPreferences } from '../../scripts/useScriptPreferences';
 import type { RoomSnapshot } from '../model';
 import { ScriptOrder } from './ScriptOrder';
 import { GuestScriptButton } from '../../single-player/GuestScriptEditor';
+import '../../single-player/guest.css';
 import './script-picker.css';
 
 type Option = ScriptDto & { icon: string; unavailable: string };
@@ -101,7 +102,7 @@ export function ScriptPicker(props: PickerProps) {
           <img src={option.icon} alt="" /><strong>{option.name}</strong>
         </button>)}
       </div>}
-      {guest && <GuestScriptButton snapshot={snapshot} disabled={disabled} onSelect={onSelect} />}
+      {guest && <div className="guest-table"><GuestScriptButton snapshot={snapshot} disabled={disabled} onSelect={onSelect} /></div>}
       {!quick.length && <button type="button" className="text-button" onClick={() => setPage('manage')}>设置常用</button>}
       {snapshot.script && !(guest && snapshot.script.id.startsWith('guest-')) && !quick.some(option => option.id === selectedId) && <p className="muted">当前剧本 · {snapshot.script.name}</p>}
       {snapshot.script && (snapshot.seats.length < snapshot.script.minPlayers || snapshot.seats.length > snapshot.script.maxPlayers) &&

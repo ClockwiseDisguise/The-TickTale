@@ -1,0 +1,161 @@
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { afterEach, expect, it, vi } from 'vitest';
+import WebSocket, { type RawData } from 'ws';
+import { PROTOCOL_VERSION, serverMessageSchema, type ServerResponse } from '@ticktale/protocol';
+import { troubleBrewingCatalogue } from '@ticktale/characters';
+import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
+
+const close: Array<() => Promise<void>> = [];
+afterEach(async () => { for (const fn of close.splice(0)) await fn(); });
+
+async function setup() {
+  let time = Date.now();
+  const server = await createTestServer({ now: () => time });
+  const sockets: WebSocket[] = [];
+  close.push(async () => { sockets.forEach(socket => socket.terminate()); await server.shutdown(); });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
+  const send = (path: string, cookie = '', body?: unknown) => fetch(origin + '/api/' + path, {
+    headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' },
+    method: body === undefined ? 'GET' : 'POST', body: JSON.stringify(body),
+  });
+  async function guest(displayName: string) {
+    const result = await send('auth/guest', '', { displayName });
+    expect(result.status).toBe(201);
+    expect(await result.json()).toMatchObject({ guest: true, displayName });
+    expect(result.headers.get('set-cookie')).toContain('HttpOnly');
+    return result.headers.get('set-cookie')!.split(';')[0]!;
+  }
+  async function login() {
+    const account = await send('auth/login', '', { username: 'traveler', password: PASSWORD, ...captchaInput(server) });
+    return account.headers.get('set-cookie')!.split(';')[0]!;
+  }
+  async function connect(cookie: string) {
+    const socket = new WebSocket(origin.replace('http:', 'ws:') + '/ws', { headers: { Cookie: cookie, Origin: origin } });
+    sockets.push(socket);
+    await once(socket, 'open');
+    return (type: string, payload: unknown) => new Promise<ServerResponse>((resolve, reject) => {
+      const requestId = randomUUID();
+      const timer = setTimeout(() => { socket.off('message', receive); reject(new Error('No response to ' + type)); }, 4000);
+      function receive(data: RawData) {
+        const response = serverMessageSchema.parse(JSON.parse(data.toString()));
+        if (response.kind !== 'response' || response.requestId !== requestId) return;
+        clearTimeout(timer);
+        socket.off('message', receive);
+        resolve(response);
+      }
+      socket.on('message', receive);
+      socket.send(JSON.stringify({ version: PROTOCOL_VERSION, kind: 'request', type, payload, requestId }));
+    });
+  }
+  return { guest, login, send, connect, services: server.services, advance: (ms: number) => { time += ms; } };
+}
+
+it('keeps multiplayer guests out of accounts, supports mixed keyless rooms and restores the same seat over WebSocket', async () => {
+  const { guest, send, login, connect } = await setup();
+  const owner = await guest('小钟');
+  const player = await guest('阿月');
+  const account = await login();
+  expect((await send('auth/guest', account, { displayName: '游客' })).status).toBe(403);
+  expect((await send('auth/guest', '', { displayName: '滥用', role: 'admin' })).status).toBe(400);
+  for (const path of ['friends', 'scripts', 'admin/rooms']) expect((await send(path, owner)).status).toBe(401);
+  const created = await send('rooms', owner, { title: '空白密钥' });
+  expect(created.status).toBe(201);
+  const { id: roomId } = await created.json() as { id: string };
+  expect(await (await send('rooms', account)).json()).toEqual([]);
+  const join = 'rooms/' + roomId + '/join';
+  expect((await send(join, account, {})).status).toBe(200);
+  expect((await send(join, player, {})).status).toBe(200);
+  const host = await connect(owner);
+  expect(await host('room.chooseStoryteller', { roomId, kind: 'ai' })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+  expect(await host('room.fillAiSeats', { roomId })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+  expect(await (await connect(player))('room.sit', { roomId, seat: 1 })).toMatchObject({ ok: true });
+  expect(await (await connect(player))('session.get', { roomId })).toMatchObject({
+    ok: true, result: { room: { members: expect.arrayContaining([
+      expect.objectContaining({ guest: true, displayName: '阿月', seat: 1 }), expect.objectContaining({ displayName: 'traveler' }),
+    ]) } },
+  });
+  expect(await host('room.setKey', { roomId, roomKey: ROOM_KEY })).toMatchObject({ ok: true, result: { hasKey: true } });
+  expect(await host('room.setKey', { roomId, roomKey: null })).toMatchObject({ ok: true, result: { hasKey: false } });
+});
+
+it('binds invitations to the current room and permissions without revealing a password or admitting a preview', async () => {
+  const { guest, send, login } = await setup();
+  const owner = await login();
+  const player = await guest('玩家');
+  const { id } = await (await send('rooms', owner, { title: '晚场', roomKey: ROOM_KEY })).json() as { id: string };
+  const path = 'rooms/' + id;
+  const share = async (kind: string) => {
+    const response = await send(path + '/share', owner, { kind });
+    expect(response.status).toBe(200);
+    return (await response.json() as { token: string }).token;
+  };
+  const normal = await share('normal'), bypass = await share('bypass');
+  expect(normal).not.toBe(bypass);
+  const preview = (token: string) => send('room-invites/preview', '', { token });
+  expect(await (await preview(bypass)).json()).toEqual({
+    id, title: '晚场', hasKey: true, allowGuests: true, bypass: true, memberCount: 1, memberLimit: 32, status: 'lobby',
+  });
+  expect(await (await send(path + '/join', player, { inviteToken: normal })).json()).toMatchObject({ error: { code: 'room-key-required' } });
+  expect((await send(path + '/access', owner, { resetBypass: true })).status).toBe(200);
+  expect((await preview(bypass)).status).toBe(409);
+  expect((await send(path + '/join', player, { inviteToken: bypass })).status).toBe(409);
+  const fresh = await share('bypass');
+  await send(path + '/access', owner, { allowGuests: false });
+  expect((await send(path + '/join', player, { inviteToken: fresh })).status).toBe(403);
+  await send(path + '/access', owner, { allowGuests: true });
+  const joined = await send(path + '/join', player, { inviteToken: fresh });
+  expect(joined.status).toBe(200);
+  const body = await joined.text();
+  for (const value of [normal, fresh, ROOM_KEY, 'keyHash']) expect(body).not.toContain(value);
+  expect((await send(path + '/share', player, { kind: 'bypass' })).status).toBe(403);
+  expect((await send(path + '/access', player, { allowGuests: false })).status).toBe(403);
+  await send(path + '/access', owner, { linksEnabled: false, allowGuests: false });
+  expect((await preview(normal)).status).toBe(409);
+  expect((await send(path + '/join', player, {})).status).toBe(200);
+});
+
+it('renews the 24-hour idle window and revokes the temporary identity on logout', async () => {
+  const { guest, send, advance } = await setup();
+  const cookie = await guest('甲');
+  const day = 86_400_000;
+  advance(day - 1000);
+  expect((await send('auth/me', cookie)).status).toBe(200);
+  advance(day - 1000);
+  expect((await send('auth/me', cookie)).status).toBe(200);
+  advance(day);
+  expect((await send('auth/me', cookie)).status).toBe(401);
+  const other = await guest('乙');
+  expect((await send('auth/logout', other, {})).status).toBe(200);
+  expect((await send('auth/me', other)).status).toBe(401);
+});
+
+it('keeps a mixed table playable through settlement without writing the formal game archive or stats', async () => {
+  const { guest, login, send, connect, services } = await setup();
+  const start = vi.spyOn(services.gameArchive, 'start');
+  const record = vi.spyOn(services.gameStats, 'recordGame');
+  const owner = await guest('说书人');
+  const { id: roomId } = await (await send('rooms', owner, { title: '游客局' })).json() as { id: string };
+  const host = await connect(owner);
+  for (let seat = 1; seat <= 5; seat++) {
+    const player = seat === 1 ? await login() : await guest('玩家' + seat);
+    expect((await send('rooms/' + roomId + '/join', player, {})).status).toBe(200);
+    expect(await (await connect(player))('room.sit', { roomId, seat })).toMatchObject({ ok: true });
+  }
+  const configuration = {
+    seatCount: 5, script: { id: 'trouble-brewing', name: '暗流涌动', roles: troubleBrewingCatalogue.map(role => role.id), minPlayers: 5, maxPlayers: 15 },
+    times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+    rolePresets: ['mayor', 'soldier', 'virgin', 'poisoner', 'imp'].map((role, index) => ({ role, seat: index + 1 })),
+  };
+  const started = await host('game.start', { roomId, configuration });
+  expect(started, JSON.stringify(started)).toMatchObject({ ok: true });
+  await expect.poll(() => host('session.get', { roomId })).toMatchObject({ ok: true, result: { game: { lifecycle: 'ready', busy: false } } });
+  expect(await host('game.command', { roomId, command: { type: 'forceEnd', winner: 'good', reason: '游客体验结束' } })).toMatchObject({ ok: true });
+  await expect.poll(() => host('session.get', { roomId })).toMatchObject({ ok: true, result: { room: { status: 'finished' } } });
+  expect(await host('room.close', { roomId })).toMatchObject({ ok: true });
+  expect(start).not.toHaveBeenCalled();
+  expect(record).not.toHaveBeenCalled();
+}, 15_000);

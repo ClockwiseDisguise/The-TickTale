@@ -151,11 +151,13 @@ describe('lobby contracts', () => {
 
   it('accepts each bounded room request and disallows a client-supplied actor', () => {
     const requests = [
+      ['room.create', { title: '房间' }],
       ['room.create', { title: '今晚的钟楼', roomKey: 'Night-26' }],
       ['room.create', { title: '铃'.repeat(64), roomKey: 'Night-26' }],
       ['room.list', { offset: 0, limit: 20 }],
       ['room.mine', {}],
       ['room.join', { roomId: '123456', roomKey: 'Night-26' }],
+      ['room.join', { roomId: '123456', inviteToken: 'a'.repeat(43) }],
       ['room.join', { roomId: '123456' }],
       ...['get', 'leave', 'stand', 'close'].map((action) => [`room.${action}`, { roomId: '123456' }]),
       ['room.sit', { roomId: '123456', seat: 1 }],
@@ -167,6 +169,7 @@ describe('lobby contracts', () => {
       ['room.rename', { roomId: '123456', title: '新的钟楼' }],
       ['room.rename', { roomId: '123456', title: '铃'.repeat(64) }],
       ['room.setKey', { roomId: '123456', roomKey: 'Next-27' }],
+      ['room.setKey', { roomId: '123456', roomKey: null }],
       ['room.setKey', { roomId: '123456', roomKey: 'K'.repeat(16) }],
     ];
     for (const [type, payload] of requests) {
@@ -180,7 +183,9 @@ describe('lobby contracts', () => {
     ['room.sit', { roomId: '123456', seat: 0 }],
     ['room.sit', { roomId: '123456', seat: 1.5 }],
     ['room.create', { title: '', seatCount: 21, roomKey: 'Night-26' }],
-    ['room.create', { title: '房间' }],
+    ['room.create', { title: '房间', roomKey: '' }],
+    ['room.join', { roomId: '123456', bypass: true }],
+    ['room.join', { roomId: '123456', inviteToken: 'short' }],
     ['room.create', { title: '房间', roomKey: 'abc' }],
     ['room.create', { title: '房间', roomKey: '密码1234' }],
     ['room.create', { title: '房间', roomKey: 'key with space' }],

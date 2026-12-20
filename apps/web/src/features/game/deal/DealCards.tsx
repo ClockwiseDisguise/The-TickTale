@@ -23,10 +23,10 @@ function orderAroundSelf(seats: readonly Seat[], selfSeatId?: string) {
   return [...dealt.filter(seat => seat.number > self.number), ...dealt.filter(seat => seat.number < self.number), self];
 }
 
-export function DealCards({ role, faction, selfSeatId, seats, onDone }: {
-  role: Role; faction?: Faction; selfSeatId?: string; seats: readonly Seat[]; onDone(): void;
+export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
+  role: Role; faction?: Faction; selfSeatId?: string; seats: readonly Seat[]; guest?: boolean; onDone(): void;
 }) {
-  const cardBacks = useCardBacks();
+  const cardBacks = useCardBacks(!guest);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const selfRef = useRef<HTMLButtonElement>(null);

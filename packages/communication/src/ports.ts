@@ -2,7 +2,7 @@ import type { AccountEventDto, AccountProfileDto, ApiError, ChatEntryDto, Client
 
 /** Authentication and projection belong to the application, never to the socket. */
 export type ApplicationActor = Pick<AccountProfileDto, 'id' | 'displayName'>
-  & Partial<Pick<AccountProfileDto, 'avatar' | 'avatarFrameId' | 'bubbleThemeId' | 'cardBackId'>>;
+  & Partial<Pick<AccountProfileDto, 'guest' | 'avatar' | 'avatarFrameId' | 'bubbleThemeId' | 'cardBackId'>>;
 
 export interface Application {
   resolveSession(cookieHeader: string | undefined): Promise<AccountProfileDto | undefined>;

@@ -16,9 +16,13 @@ import { personalJournalEntries, renderJournalEntry } from '../../src/features/g
 import { isStoryteller } from '../../src/features/game/model';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 import { clearToasts } from '../../src/shared/ui/useToast';
+import { http } from '../../src/shared/network';
 
 const transport = vi.hoisted(() => ({ request: vi.fn(), dispose: vi.fn(), receive: (_: SnapshotDto) => {}, status: (_: 'connecting'|'connected'|'disconnected') => {}, error: (_message: string, _kind?: 'operation') => {}, removed:(_reason: 'kicked'|'closed')=>{} }));
-vi.mock('../../src/shared/network', () => ({ Connection: class {
+vi.mock('../../src/shared/network', async importOriginal => ({
+  ...await importOriginal<typeof import('../../src/shared/network')>(),
+  http: vi.fn(),
+  Connection: class {
   constructor(_room: string, receive: typeof transport.receive, status: typeof transport.status, error: typeof transport.error, removed:(reason:'kicked'|'closed')=>void) { transport.receive = receive; transport.status = status; transport.error = error; transport.removed=removed; }
   request = transport.request;
   dispose = transport.dispose;
@@ -1096,6 +1100,42 @@ it('projects all room members to every viewer and lets the storyteller seat one 
   expect(player.getSnapshot().roomMembers?.find(member=>member.self)).toMatchObject({id:'p1',seat:1});
 });
 
+it('keeps voice available when a guest takes over a room with AI seats, allowing only removal', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const guestRoom = { ...room, profile: { ...room.profile, guest: true as const } };
+  const snapshot = networkSnapshot();
+  snapshot.room.id = room.id;
+  snapshot.room.members[0]!.guest = true;
+  snapshot.room.members[1]!.ai = true;
+  const api = vi.mocked(http).mockClear().mockResolvedValueOnce({ enabled: true, hostControl: { createdAt: 1, paused: false } });
+  render(createElement(GameRoom, { room: guestRoom, onLeave() {}, onProfile() {} }));
+  act(() => { transport.status('connected'); transport.receive(snapshot); });
+  expect(await screen.findByRole('button', { name: '加入语音' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '核对并分发角色' })).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  expect(screen.getByRole('button', { name: '暂停语音' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /添加 AI|用 AI 填满空座位/ })).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '清除全部 AI' })); });
+  expect(transport.request).toHaveBeenCalledWith({ type: 'room.clearAiSeats', payload: { roomId: room.id } });
+  expect(api.mock.calls.map(([path]) => path)).toEqual(['/voice?roomId=' + room.id]);
+});
+
+it('marks guest participants on the table and omits protected avatars for a guest viewer', () => {
+  const adapter = createRemoteAdapter({ ...room, profile: { ...room.profile, guest: true } });
+  adapter.subscribe(() => {});
+  transport.status('connected');
+  const snapshot = live();
+  snapshot.room.members[0]!.guest = true;
+  snapshot.room.members[1]!.guest = true;
+  snapshot.room.members[2]!.avatar = '/api/avatars/p2/0123456789abcdef.png';
+  transport.receive(snapshot);
+  expect(adapter.getSnapshot().seats[0]?.guest).toBe(true);
+  expect(adapter.getSnapshot().roomMembers[1]?.guest).toBe(true);
+  expect(adapter.getSnapshot().seats[1]?.avatar).toBeUndefined();
+  expect(adapter.getSnapshot().roomMembers[2]?.avatar).toBeUndefined();
+  adapter.dispose?.();
+});
+
 it('lets only the room host kick a member while the room is in the lobby', async()=>{
   const adapter=start();const snapshot=live();snapshot.game=null;snapshot.room.status='lobby';transport.receive(snapshot);
   await adapter.dispatch({type:'kick',id:'p3'});
@@ -1692,6 +1732,9 @@ it('rotates the room key for the host in the lobby without trimming it', async (
   const lobby = live(); lobby.room.status = 'lobby'; lobby.game = null; transport.receive(lobby);
   await adapter.dispatch({ type: 'setRoomKey', text: 'Next-27' });
   expect(transport.request).toHaveBeenCalledWith({ type: 'room.setKey', payload: { roomId: room.id, roomKey: 'Next-27' } });
+  expect(() => adapter.dispatch({ type: 'setRoomKey' })).toThrow('房间密钥');
+  await adapter.dispatch({ type: 'setRoomKey', removeKey: true });
+  expect(transport.request).toHaveBeenCalledWith({ type: 'room.setKey', payload: { roomId: room.id, roomKey: null } });
   adapter.dispose?.();
 });
 

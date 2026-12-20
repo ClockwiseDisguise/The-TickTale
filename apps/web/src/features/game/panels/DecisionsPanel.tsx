@@ -5,7 +5,7 @@ import { LiveInitiative } from '../day/LiveInitiative';
 import { Moon, Sun } from 'lucide-react';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { JournalList } from '../journal/JournalList';
-import { isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot, type Seat, type StorytellerPhraseTool } from '../model';
+import { guestAiRestricted, isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot, type Seat, type StorytellerPhraseTool } from '../model';
 import { ActionCard } from '../night/ActionCard';
 import { FirstNightControl } from '../preparation/FirstNightControl';
 import type { AskConfirm, PanelProps } from './types';
@@ -300,7 +300,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
       {dayDeck}
       {!!snapshot.dayPreview?.length && <section className="game-section" aria-label="相关技能影响"><h3>相关技能影响</h3>{snapshot.dayPreview.map(text => <p key={text} className="game-callout">{text}</p>)}</section>}
     </>}
-    {!live && snapshot.storytellerControl && <section className="decisions-panel__section storyteller-control-row" aria-label="说书人控制">
+    {!live && snapshot.storytellerControl && (!guestAiRestricted(snapshot) || snapshot.storytellerControl.mode === 'automated') && <section className="decisions-panel__section storyteller-control-row" aria-label="说书人控制">
       <div className="storyteller-control-row__info">
         <h3 className="panel-subheading">说书人控制</h3>
         <span className="storyteller-control-row__status">{snapshot.storytellerControl.mode === 'automated' ? '自动处理' : '人工处理'} · {STORYTELLER_STATUS_LABELS[snapshot.storytellerControl.status] ?? snapshot.storytellerControl.status}</span>

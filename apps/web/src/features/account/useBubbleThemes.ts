@@ -9,6 +9,6 @@ export function prefetchBubbleThemes(): void {
   themeCatalog.prefetch();
 }
 
-export function useBubbleThemes(): Map<string, BubbleThemeDto> | undefined {
-  return useCatalog(themeCatalog);
+export function useBubbleThemes(enabled = true): Map<string, BubbleThemeDto> | undefined {
+  return useCatalog(themeCatalog, enabled);
 }

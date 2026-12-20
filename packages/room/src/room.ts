@@ -97,6 +97,7 @@ export interface RoomConfigurationView extends RoomSetupView {
 export interface RoomActor {
   readonly accountId: AccountId;
   readonly displayName: string;
+  readonly guest?: true;
   /** 账号头像的独立资源 URL；缺席表示使用占位头像。 */
   readonly avatar?: string;
   /** 入房时冻结的头像框素材 id；素材本身由账号侧目录换算，未设置时不出现。 */
@@ -131,6 +132,8 @@ export interface Room {
   aiSpeech?: AiSpeechConfig;
   times?: GameTimes;
   readonly id: RoomId;
+  /** 仅供进程内区别同一毫秒复用房号的两次建房，不进入公开投影。 */
+  readonly instanceId?: number;
   title: string;
   status: RoomState;
   hostId: AccountId;
@@ -143,7 +146,10 @@ export interface Room {
   readonly memberLimit: number;
   spectatorVisibility: SpectatorVisibility;
   /** 加入密钥的不可逆摘要；明文不落库，也绝不出现在 RoomView。仅准备期可轮换。 */
-  keyHash: string;
+  keyHash?: string;
+  keyVersion?: number;
+  allowGuests?: boolean;
+  linksEnabled?: boolean;
   script: RoomScript | null;
   rolePresets: RoomRolePreset[];
   members: RoomMember[];
@@ -156,6 +162,9 @@ export interface Room {
 export interface RoomView {
   readonly id: RoomId;
   readonly title: string;
+  readonly hasKey?: boolean;
+  readonly allowGuests?: boolean;
+  readonly linksEnabled?: boolean;
   readonly status: RoomState;
   readonly hostId: AccountId;
   readonly storyteller: RoomStoryteller;
@@ -207,10 +216,12 @@ export function cloneRoom(room: Room): Room {
 export function roomView(room: Room): RoomView {
   return {
     id: room.id, title: room.title, status: room.status, hostId: room.hostId,
+    hasKey: room.keyHash !== undefined, allowGuests: room.allowGuests ?? true, linksEnabled: room.linksEnabled ?? true,
     storyteller: { ...room.storyteller },
     seatCount: room.seatCount, seatIds: roomSeatIds(room), memberLimit: room.memberLimit, spectatorVisibility: room.spectatorVisibility,
     members: room.members.map((member) => ({
       accountId: member.accountId, displayName: member.displayName, seat: member.seat, joinedAt: member.joinedAt,
+      ...(member.guest === true ? { guest: true as const } : {}),
       ...(member.avatar ? { avatar: member.avatar } : {}),
       ...(member.avatarFrameId ? { avatarFrameId: member.avatarFrameId } : {}),
       ...(member.bubbleThemeId ? { bubbleThemeId: member.bubbleThemeId } : {}),

@@ -4,5 +4,5 @@ export const validateRoomCode = (value: string): string | undefined => /^\d{6}$/
 export const joinFailureState = (error: string, value: {code: string; key: string}) => ({
   ...value,
   key: error === 'wrong-room-key' ? '' : value.key,
-  focus: error === 'wrong-room-key' ? 'key' : error === 'room-not-found' ? 'code' : undefined,
+  focus: error === 'wrong-room-key' || error === 'room-key-required' ? 'key' : error === 'room-not-found' ? 'code' : undefined,
 });

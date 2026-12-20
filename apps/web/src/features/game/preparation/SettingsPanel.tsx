@@ -7,7 +7,7 @@ import { useGuestExit } from '../../single-player/guest';
 import { GuestHelp } from '../../single-player/GuestGuide';
 import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
 import type { ScriptDto } from '@ticktale/protocol';
-import { canEditAiSpeech, isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
+import { canEditAiSpeech, guestAiRestricted, isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { hasSeatRoleChoice } from '../seats/perceivedRole';
@@ -128,7 +128,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
       )))} />
     <ExtraSettings snapshot={snapshot} dirty={delayDirty || speechDirty}>
       <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked || locked} send={send} onDirty={setDelayDirty} />
-      <AiSpeechField value={snapshot.aiSpeech} editable={canEditAiSpeech(snapshot)} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />
+      {!guestAiRestricted(snapshot) && <AiSpeechField value={snapshot.aiSpeech} editable={canEditAiSpeech(snapshot)} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />}
     </ExtraSettings></>}
     {!locked && (!guest || snapshot.script) && <section className="setup-readiness">
       {(!guest || hasPresets || snapshot.canRandomize === false) && <SetupIssues snapshot={snapshot} />}

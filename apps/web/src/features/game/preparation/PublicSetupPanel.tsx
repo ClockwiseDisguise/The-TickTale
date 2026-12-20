@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
-import { canEditAiSpeech, remoteWriteBlocked, type RoomSnapshot } from '../model';
+import { canEditAiSpeech, guestAiRestricted, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
@@ -21,7 +21,7 @@ export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryte
   const [speechDirty, setSpeechDirty] = useState(false);
   const writeBlocked = remoteWriteBlocked(snapshot);
   const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt;
-  const canConfigure = snapshot.isRoomHost === true && !locked;
+  const canConfigure = snapshot.isRoomHost === true && !locked && !guestAiRestricted(snapshot);
   const editableSpeech = canEditAiSpeech(snapshot);
   const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot);
   const seatedCount = snapshot.seats.filter(seat => seat.playerId).length;
@@ -67,7 +67,7 @@ export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryte
           </div>
           <p className="muted">裁定完成后将在该秒数范围内随机等待再发送。</p>
         </section>}
-      <AiSpeechField value={snapshot.aiSpeech} editable={editableSpeech} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />
+      {!guestAiRestricted(snapshot) && <AiSpeechField value={snapshot.aiSpeech} editable={editableSpeech} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />}
     </ExtraSettings>
     {canConfigure && <section className="setup-readiness">
       <h3>开场检查</h3>

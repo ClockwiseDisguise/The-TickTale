@@ -4,6 +4,8 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'ai-model-unavailable': '请先在账号设置中配置可用的 AI 模型',
   'registration-disabled': '注册暂未开放，请联系管理员',
   'wrong-room-key': '房间密钥不正确', 'join-cooldown': '尝试过于频繁，请稍后重试',
+  'room-key-required': '这个房间需要密钥，请向房主获取',
+  'guest-not-allowed': '房主已暂停接收新游客，请登录账号后加入',
   'captcha-invalid': '验证码错误', 'captcha-expired': '验证码已过期',
   'invalid-request': '请求格式无效', 'invalid-configuration': '服务器配置错误',
   unauthenticated: '请重新登录', 'session-replaced': '账号已在其他地方登录，请重新登录',
