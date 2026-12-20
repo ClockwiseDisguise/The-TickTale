@@ -195,6 +195,7 @@ export interface GameSession {
   readonly gameId: GameId;
   readonly initialized: boolean;
   readonly state: GameState;
+  readonly publicVoiceDay: number | undefined;
   readonly pending: readonly PendingDecision[];
   readonly closed: boolean;
   readonly busy: boolean;
@@ -1210,6 +1211,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     get initialized() { return engine.initialized; },
     get state() { return engine.state; },
+    get publicVoiceDay() {
+      return lifecycle === 'running' && operation !== 'enterNight' && engine.state.phase === 'day'
+        ? engine.state.dayNumber : undefined;
+    },
     get pending() { return gateway.pending(); },
     get closed() {
       const publishing = (busy || declarationInProgress) && lifecycle !== 'ended' && lifecycle !== 'failed';

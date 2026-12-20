@@ -6,6 +6,7 @@ import type { Application } from './ports.js';
 
 export interface WebSocketOptions {
   readonly path?: string;
+  readonly voiceUpgrade?: (request: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) => void;
   readonly allowedOrigins?: readonly string[];
   readonly requestTtlMs?: number;
   readonly now?: () => number;
@@ -185,6 +186,10 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   });
   const upgrade = (request: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void => {
     if (disposed) { socket.destroy(); return; }
+    if (request.url === '/ws/voice' && options.voiceUpgrade && request.headers.origin && sameOrigin(request, options.allowedOrigins)) {
+      options.voiceUpgrade(request, socket, head);
+      return;
+    }
     if (request.url?.split('?')[0] !== (options.path ?? '/ws') || !sameOrigin(request, options.allowedOrigins)) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
     }

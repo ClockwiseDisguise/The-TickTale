@@ -22,6 +22,7 @@ let restarting = false;
 let timer;
 let backend;
 let web;
+let relay;
 const watchers = [];
 
 function stop(code = 0) {
@@ -31,6 +32,7 @@ function stop(code = 0) {
   clearTimeout(timer);
   for (const watcher of watchers) watcher.close();
   if (backend?.connected) backend.disconnect();
+  if (relay?.exitCode === null && !relay.signalCode) relay.kill();
   if (web?.exitCode === null && !web.signalCode) web.kill();
   if (process.connected) process.disconnect();
 }
@@ -75,6 +77,22 @@ process.on('disconnect', () => stop());
 
 for (const source of sources) {
   watchers.push(watch(source, { recursive: true }, scheduleRestart).on('error', fail));
+}
+if (process.argv.includes('--voice')) {
+  // Local demo only. Never bind the relay to the public network or dial a production relay.
+  process.env.TICKTALE_VOICE_URL = 'ws://127.0.0.1:42380';
+  delete process.env.TICKTALE_VOICE_ROOMS_FILE;
+  relay = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+    cwd: path.join(root, 'apps/voice-sfu'), stdio: 'inherit', windowsHide: true,
+    env: { ...process.env, VOICE_PUBLIC_IP: '127.0.0.1', VOICE_CONTROL_PORT: '42380', VOICE_UDP_PORT: '42378', VOICE_TCP_PORT: '42379' },
+  });
+  relay.once('error', fail);
+  relay.once('exit', code => {
+    if (!stopping) {
+      console.error('本地语音已停止。请检查端口，并确认已运行 pnpm --filter @ticktale/voice-sfu worker:install');
+      stop(code || 1);
+    }
+  });
 }
 if (!process.argv.includes('--server-only')) {
   const webRequire = createRequire(path.join(webDir, 'package.json'));

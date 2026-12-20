@@ -420,7 +420,11 @@ export function createApplication(services: AccountServices, cookieName: string,
   const reclaimTimer = options.manualClock ? undefined : setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
   timer?.unref();
   reclaimTimer?.unref();
-  return { application, invitations, publishAccountEvent, archive, roomAdministration: manager.administration, tick, dispose() {
+  return { application, invitations, publishAccountEvent, archive, roomAdministration: manager.administration,
+    publicVoiceRoom: (roomId: string) => manager.publicVoiceRoom(roomId as RoomId),
+    isRoomMember: (roomId: string, actorId: string) =>
+      manager.get(roomId as RoomId, actorId as AccountId).then(() => true, () => false),
+    tick, dispose() {
     return closing ??= (async () => {
       clearInterval(timer);
       clearInterval(reclaimTimer);

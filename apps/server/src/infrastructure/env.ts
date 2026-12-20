@@ -24,6 +24,7 @@ interface BaseServerConfig {
   readonly sessionKeyPrefix: string;
   readonly cookieName: string;
   readonly secureCookies: boolean;
+  readonly voice?: { url: string; roomsFile?: string; tls?: { ca: string; cert: string; key: string } };
   readonly corsOrigins: readonly string[];
   readonly authRateLimit: { readonly max: number; readonly windowMs: number };
   /** 按 ${ip}:${pluginId} 计数的准入限流，专门压制失败尝试与枚举。 */
@@ -99,6 +100,7 @@ export function readServerConfig(env: Env = process.env): ServerConfig {
     sessionKeyPrefix: readText(env, 'TICKTALE_SESSION_KEY_PREFIX') ?? 'ticktale:session:',
     cookieName: readCookieName(env),
     secureCookies: readBoolean(env, 'TICKTALE_SECURE_COOKIES', false),
+    voice: readVoice(env),
     corsOrigins: readOrigins(env),
     authRateLimit: {
       max: readInteger(env, 'TICKTALE_AUTH_RATE_LIMIT', 20, 1, 10_000),
@@ -176,6 +178,21 @@ function readPluginIds(env: Env, name: string): readonly string[] {
     }
   }
   return [...new Set(ids)];
+}
+
+function readVoice(env: Env): BaseServerConfig['voice'] {
+  const url = readText(env, 'TICKTALE_VOICE_URL');
+  if (!url) return;
+  const target = new URL(url);
+  if (target.username || target.password || target.search || target.hash || target.pathname !== '/') throw new Error('Invalid voice endpoint');
+  const roomsFile = readText(env, 'TICKTALE_VOICE_ROOMS_FILE');
+  if (target.protocol === 'ws:' && target.hostname === '127.0.0.1') return { url, roomsFile };
+  const ca = readText(env, 'TICKTALE_VOICE_CA');
+  const cert = readText(env, 'TICKTALE_VOICE_CERT');
+  const key = readText(env, 'TICKTALE_VOICE_KEY');
+  if (target.protocol !== 'wss:' || !ca || !cert || !key) throw new Error('Remote voice requires WSS and client certificates');
+  if (!roomsFile) throw new Error('Remote voice requires TICKTALE_VOICE_ROOMS_FILE');
+  return { url, roomsFile, tls: { ca, cert, key } };
 }
 
 function readText(env: Env, name: string): string | undefined {

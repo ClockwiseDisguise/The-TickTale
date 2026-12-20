@@ -66,6 +66,29 @@ async function start(fixture: Awaited<ReturnType<typeof setup>>) {
 }
 
 describe('room manager chat', () => {
+  it('ends public voice on dealing and night, and never reuses the previous daytime grant', async () => {
+    const f = await setup();
+    const { manager, roomId } = f;
+    const window = async () => (await manager.publicVoiceRoom(roomId))?.window;
+    try {
+      const lobby = await window();
+      expect(lobby).toBeTruthy();
+      await start(f);
+      expect(await window()).toBeUndefined();
+      await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
+      expect(await window()).toBeUndefined();
+      await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
+      const day = await window();
+      expect(day).toBeTruthy();
+      expect(day).not.toBe(lobby);
+      await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
+      expect(await window()).toBeUndefined();
+      await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
+      expect(await window()).toBeTruthy();
+      expect(await window()).not.toBe(day);
+    } finally { manager.dispose(); }
+  });
+
   it('stores authoritative game days in live delivery and paged history across day transitions', async () => {
     const f = await setup();
     const { manager, roomId } = f;

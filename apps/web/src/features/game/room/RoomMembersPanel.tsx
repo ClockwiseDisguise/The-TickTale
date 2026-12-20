@@ -6,6 +6,7 @@ import { FramedAvatar } from '../../account/FramedAvatar';
 import { AiConfigAlert, type AiConfigIssue } from '../preparation/SetupControls';
 import type { RoomMember, RoomSnapshot } from '../model';
 import './room-members.css';
+import { VoiceIndicator } from '../voice/VoiceRoom';
 
 type Rename = (memberId: string, name: string) => Promise<void>;
 
@@ -95,6 +96,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxS
               {member.aiControlled && <span className="member-list__badge member-list__badge--ai">AI</span>}
             </div>
             <div className="member-list__meta">
+              <VoiceIndicator account={member.id} memberList />
               <span className={member.seat !== null ? 'member-list__seat' : undefined}>{member.storyteller ? '主持本局' : member.seat === null ? '未落座' : `${member.seat} 号座位`}</span>
             </div>
           </div>

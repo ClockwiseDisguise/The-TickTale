@@ -1,0 +1,54 @@
+.voice-strip {
+  display:flex; align-items:center; justify-content:center; flex:0 1 auto; flex-wrap:wrap;
+  gap:3px; padding:4px; min-width:0; background:var(--frame); color:var(--frame-ink);
+  border-radius:8px; font-size:.875rem; font-weight:600;
+}
+.voice-strip button, .voice-strip > span, .voice-settings button, .voice-listener,
+.chat-heading .chat-voice, .member-list__meta .voice-member {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  border:none; background:transparent; color:inherit; font:inherit; cursor:pointer;
+  white-space:nowrap; padding:0 10px; min-height:38px; border-radius:5px;
+}
+.voice-strip > span, .voice-listener {cursor:default}
+.voice-strip button:hover, .voice-settings button:hover, .chat-heading .chat-voice:hover {background:color-mix(in srgb,currentColor 12%,transparent)}
+.voice-strip button:focus-visible, .voice-settings :focus-visible {outline:2px solid currentColor;outline-offset:-2px}
+.voice-strip .voice-channel span {opacity:.82;font-weight:400;font-variant-numeric:tabular-nums}
+.voice-strip .voice-mic, .voice-settings .voice-mic {background:color-mix(in srgb,currentColor 10%, transparent)}
+.voice-strip .voice-mic[aria-pressed=true], .voice-settings .voice-mic[aria-pressed=true] {background:#196654;color:#fff}
+.voice-strip .voice-leave:hover {color:white;background:#963b36}
+.voice-strip small {max-width:220px;padding:0 6px;line-height:1.45;font-size:.8125rem}
+.game-app > .voice-strip {flex:none;position:relative;z-index:2;border-radius:0;padding:2px 6px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.game-app > .voice-strip button {min-height:40px;min-width:40px;padding-inline:8px}
+.game-app > .voice-strip .voice-join {width:100%}
+.game-app > .voice-strip small {flex-basis:100%;max-width:none;text-align:center}
+.chat-heading .chat-voice {min-height:30px;gap:4px;padding:0 5px;color:var(--gold)}
+.member-list__meta .voice-member {padding:0 6px 0 0;min-height:24px;gap:3px;color:var(--success)}
+.game-seat .voice-seat {
+  display:grid; place-items:center; position:absolute; right:0; bottom:0; width:21px;height:21px;
+  border-radius:50%;background:var(--frame);color:var(--frame-ink);pointer-events:none;
+  box-shadow:0 0 0 1px var(--sheet);
+}
+.game-seat .voice-seat.is-speaking {background:#196654;color:white}
+.game-seat:has(.voice-seat.is-speaking)::before {
+  content:'';position:absolute;inset:-4px;border:2px solid #48b693;border-radius:50%;
+  pointer-events:none;box-shadow:0 0 8px #48b69380;
+}
+.voice-settings {display:grid;gap:8px;color:var(--text);font-size:.9375rem}
+.voice-settings h3,.voice-settings p {margin:.5rem 0 0}
+.voice-settings p {font-size:.8125rem;line-height:1.6;color:var(--muted)}
+.voice-device,.voice-person {display:flex;align-items:center;gap:8px;min-width:0}
+.voice-device select {flex:1;min-width:0;max-width:100%;padding:8px;border:1px solid var(--line);background:var(--sheet);color:var(--text)}
+.voice-person {min-height:42px;border-bottom:1px solid var(--line)}
+.voice-person input {width:clamp(60px,22vw,150px);min-height:36px;accent-color:var(--gold)}
+.voice-name {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.voice-name svg {vertical-align:middle;margin-right:4px;color:var(--success)}
+.voice-person small {color:var(--muted)}
+@media (max-width:900px) {
+  .modal:has(.voice-settings) {
+    margin:auto auto 0; width:100%; max-width:100%; border-radius:16px 16px 0 0;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .voice-device {position:sticky;top:0;z-index:1;background:var(--surface);padding-block:4px}
+  .voice-settings button, .voice-device select {min-height:44px}
+  .voice-person input {min-height:44px}
+}

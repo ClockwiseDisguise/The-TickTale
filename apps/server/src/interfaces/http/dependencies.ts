@@ -17,6 +17,7 @@ export type HttpConfig = Pick<ServerConfig,
 >;
 
 export interface HttpDependencies extends HttpConfig, Omit<AccountServices, 'verifyAccountPassword'> {
+  readonly voiceEnabled?: (roomId: string, actorId: string) => Promise<boolean>;
   readonly llmTraceRetentionDays?: number;
   readonly now?: () => number;
   readonly application?: Application;

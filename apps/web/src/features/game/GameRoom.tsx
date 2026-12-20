@@ -46,6 +46,7 @@ import { StaticSummary } from './room/StaticSummary';
 import type { SeatView } from './seats/seatView';
 import type { Selection } from './selection/types';
 import { ChatPanel } from './panels/ChatPanel';
+import { VoiceBar, VoiceRoom } from './voice/VoiceRoom';
 import { PublicClaimModal, canOpenPublicClaim } from './day/PublicClaimModal';
 import { PublicDeclarationDialog } from './day/PublicDeclarationDialog';
 import { usePublicDeclaration } from './day/usePublicDeclaration';
@@ -860,7 +861,9 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const customTitle = renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot),
     isCompactViewport ? mobileDetails : undefined);
 
-  return <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={displayed.phase} data-sky={sky}><GameSky />
+  return <VoiceRoom key={room.id + '/' + room.profile.id} roomId={room.id} snapshot={snapshot} blocked={publicDeclarationOpen}
+    enabled={active && !simulation && !live && !exitGuest && adapterFactory === createRemoteAdapter}>
+    <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={displayed.phase} data-sky={sky}><GameSky />
     {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '说书辅助' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
       customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}{settings}</>}
@@ -868,11 +871,13 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? (!hideHeader ? localAccount : undefined)} onLeave={leave} blocked={publicDeclarationOpen} />
       : !hideHeader && <div inert={publicDeclarationOpen}><AppHeader {...localAccount} onHome={leave} /></div>)}
+    {isCompactViewport && <VoiceBar />}
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
           <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
+        <VoiceBar />
         <div className="room-heading__meta">{guestGuide}{roomMeta}</div>
       </div>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
@@ -1052,5 +1057,5 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       onContinue={() => { cancelSelection(); continueDeclaration(); }}
       picker={!publicDeclaration.result && !publicDeclaration.interrupted ? declarationPicker : undefined} />}
     {!publicDeclarationOpen && snapshot.network.error && <div className="remote-game-notice" role="alert">{snapshot.network.error}</div>}
-  </div></GrimoireEditor.Provider>;
+  </div></GrimoireEditor.Provider></VoiceRoom>;
 }

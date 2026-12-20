@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=apps/server/.env scripts/dev.mjs",
+    "dev:voice": "node --env-file-if-exists=apps/server/.env scripts/dev.mjs --voice",
     "dev:server": "pnpm --filter @ticktale/server dev",
     "content:check": "pnpm --filter @ticktale/content wiki:verify && pnpm --filter @ticktale/server content:check",
     "check:live2d": "node scripts/live2d/validate-models.mjs",
@@ -27,6 +28,7 @@
     "test:scripts": "node --test scripts/ai-release.test.mjs scripts/validate-five-seat.test.mjs scripts/summarize-full-game.test.mjs scripts/live2d/validate-models.test.mjs",
     "test:lab": "node room-lab/run.mjs test",
     "test:browser": "node room-lab/run.mjs browser-test",
+    "test:voice": "node room-lab/run.mjs voice-test",
     "test:deploy": "bash scripts/ai-release-remote.test.sh"
   }
 }

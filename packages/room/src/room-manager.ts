@@ -201,6 +201,7 @@ export interface RoomManager {
   joinByInvitation(roomId: RoomId, actor: RoomActor): Promise<RoomView>;
   /** 无成员校验的投影，仅供宿主做邀请摘要等跨账号场景；不直接暴露给客户端。 */
   peek(roomId: RoomId): Promise<RoomView>;
+  publicVoiceRoom(roomId: RoomId): Promise<{ room: RoomView; window: string } | undefined>;
   leave(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
   sit(roomId: RoomId, actorId: AccountId, seat: number): Promise<RoomView>;
   stand(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
@@ -794,6 +795,16 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       assertRoomAction(room, 'read');
       requireMember(room, actorId);
       return roomView(room);
+    },
+    async publicVoiceRoom(id) {
+      const room = await find(id);
+      const session = sessions.get(id);
+      const day = session?.publicVoiceDay;
+      const window = room.status === 'playing'
+        ? day === undefined ? undefined : session!.gameId + '/' + day
+        : room.status === 'closed' ? undefined : room.status;
+      if (window === undefined) return undefined;
+      return { room: roomView(room), window: room.createdAt + '/' + window };
     },
     async peek(id) {
       return roomView(await find(id));

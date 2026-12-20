@@ -1,5 +1,6 @@
 import { createServer as createNodeServer, type Server } from 'node:http';
 import { mountWebSocket } from '@ticktale/communication';
+import { createPublicVoice } from './application/voice/public-voice.js';
 import { createApplication, type ApplicationOptions } from './application/create-application.js';
 import { createCaptchaService, type CaptchaService } from './application/accounts/captcha/captcha-service.js';
 import { createAccountContainer, type AccountContainer } from './infrastructure/account-container.js';
@@ -121,19 +122,28 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         registry, logger, ...progression, now: clock, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
       });
     });
+    const app = runtime.application;
+    const socketApp = release.verifying() ? { ...app, resolveSession(cookie: string | undefined) {
+      if (release.verifying()) return Promise.reject(new Error('版本验收中'));
+      return app.resolveSession(cookie);
+    } } : app;
+    const { isRoomMember } = runtime;
+    let voice: ReturnType<typeof createPublicVoice> | undefined;
+    if (config.voice) {
+      try { voice = createPublicVoice(socketApp, runtime.publicVoiceRoom, config.voice); }
+      catch { logger.warn('公共语音初始化失败，已停用语音，请检查证书配置'); }
+    }
+    unmount = () => voice?.dispose();
     const handler = createHttpHandler({ ...config, ...container, now, release, application: runtime.application, guestStorytellers,
+      voiceEnabled: voice && (async (id, actor) => await isRoomMember(id, actor) && voice!.allowed(id)),
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
       captcha: options.captcha ?? createCaptchaService({ now }), logger, singlePlayer });
     server = createNodeServer(handler) as ApplicationServer;
     server.requestTimeout = 15_000;
     server.headersTimeout = 10_000;
-    const app = runtime.application;
-    const socketApp = release.verifying() ? { ...app, resolveSession(cookie: string | undefined) {
-      if (release.verifying()) return Promise.reject(new Error('版本验收中'));
-      return app.resolveSession(cookie);
-    } } : app;
-    unmount = mountWebSocket(server, socketApp, { allowedOrigins: config.corsOrigins, now });
+    const unmountGame = mountWebSocket(server, socketApp, { allowedOrigins: config.corsOrigins, now, voiceUpgrade: voice?.upgrade });
+    unmount = () => { voice?.dispose(); unmountGame(); };
   } catch (error) {
     clearInterval(retentionTimer);
     await expiring;
