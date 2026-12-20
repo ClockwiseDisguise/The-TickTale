@@ -1,0 +1,157 @@
+.mobile-room-header__orb { display: none; }
+@media (max-width: 600px) {
+  .mobile-room-header__phase > span { display: inline-flex; align-items: center; gap: 3px; }
+  .mobile-room-header__orb { display: block; flex: none; }
+  html[data-theme] body .game-app[data-sky] .mobile-room-header .mobile-room-header__phase[data-period="night"] {
+    background: #19375f; border-color: #8db8e6; color: #e2f3ff;
+    --phase-light: #e2f3ff; --danger: #ffaca2;
+  }
+  html[data-theme] body .game-app[data-sky] .mobile-room-header .mobile-room-header__phase[data-period="day"] {
+    background: #ffe4a2; border-color: #cb8f32; color: #543012;
+    --phase-light: #543012; --danger: #982c1e;
+  }
+  .mobile-room-header__phase[data-period="day"] .mobile-room-header__orb { color: #a65309; }
+  .mobile-room-header:has(.voice-strip) .mobile-room-header__orb { width: 12px; height: 12px; }
+}
+/* In a private call the phase shares the title column with the room name. */
+@media (max-width: 420px) {
+  .game-app .mobile-room-header:has(.voice-private) .mobile-room-header__phase:is([data-period="day"], [data-period="night"]) {
+    justify-self: start; padding-inline: 4px; opacity: 1; word-spacing: -.18em;
+  }
+}
+@media (max-width: 349px) {
+  .mobile-room-header:has(.voice-private) .mobile-room-header__phase:has(.game-clock) .mobile-room-header__orb { display: none; }
+}
+
+/* The room follows the visual viewport while a chat keyboard is open. */
+.mobile-phase {
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+  user-select: none;
+  --roof: #142442;
+  --windows: #ffd993;
+  --metal: #efcf91;
+  --clouds: #b7d7f616;
+  --travel: -16%;
+  --turn: 30deg;
+  --eclipse: normal;
+  background: linear-gradient(#172d506b, transparent 26% 75%, #172d506b);
+  box-shadow: inset 0 0 15vw #1b497554;
+  color: #fff0ce;
+  animation: mobile-phase-fade var(--sky-duration) ease-in-out both;
+}
+.game-app[data-phase="day"] .mobile-phase {
+  --roof: #95513a;
+  --windows: #ffec9b;
+  --metal: #9a5b1f;
+  --clouds: #fff9d79e;
+  --travel: 16%;
+  --turn: -30deg;
+  --eclipse: reverse;
+  background: linear-gradient(#ffce836b, transparent 26% 75%, #ffce836b);
+  box-shadow: inset 0 0 15vw #ffb23950;
+  color: #63331d;
+}
+.mobile-phase__sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle min(45cqw, 24cqh) at 50% 39%, #80c9ff94, #5899de2b 60%, transparent),
+    linear-gradient(#0b1b35, #102443 38%, #223e64 73%, #716482 94%, #c18a84);
+  mask-image: linear-gradient(transparent 1%, #000 21% 79%, transparent 98%);
+  animation: mobile-phase-arrive var(--sky-duration) ease-in-out both;
+}
+.game-app[data-phase="day"] .mobile-phase__sky {
+  background:
+    repeating-conic-gradient(from -4deg at 50% 39%, #fffce246 0deg 7deg, transparent 7deg 18deg),
+    radial-gradient(circle min(64cqw, 34cqh) at 50% 39%, #ffffde, #fff8c6f5 36%, #fff0bd7a 75%, transparent),
+    linear-gradient(#688fae, #c2d6df 25%, #ffe6b4 46%, #ffcf80 73%, #ed8858 96%);
+}
+.mobile-phase__village {
+  position: absolute;
+  width: max(100%, 52.64cqh);
+  height: auto;
+  left: 50%;
+  top: 66%;
+  translate: -50% -66%;
+}
+.mobile-phase__clouds { color: var(--clouds); animation: mobile-phase-drift var(--sky-duration) linear both; }
+.mobile-phase__birds { animation: mobile-phase-drift var(--sky-duration) linear reverse both; }
+.mobile-phase__dial {
+  position: absolute;
+  top: 39%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(67cqw, 35cqh);
+  color: var(--metal);
+  animation: mobile-phase-reveal var(--sky-duration) ease-in-out both;
+}
+.mobile-phase__rim, .mobile-phase__orb { transform-origin: center; }
+.mobile-phase__rim { animation: mobile-phase-turn var(--sky-duration) ease-out both; }
+.mobile-phase__orb { animation: mobile-phase-arrive var(--sky-duration) ease-out both; }
+.mobile-phase__cutout, .mobile-phase__moon {
+  animation: mobile-phase-moon calc(var(--sky-duration) * .33) ease-in-out calc(var(--sky-duration) * .13) var(--eclipse) both;
+}
+.mobile-phase__cutout {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: mobile-phase-cutout;
+}
+.mobile-phase__detail, .mobile-phase__title { animation: mobile-phase-title var(--sky-duration) ease-in-out both; }
+.mobile-phase__title {
+  position: absolute;
+  inset: 60% 0 auto;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  font: 900 min(10.3cqw, 5.4cqh)/1.4 var(--font-display);
+  text-indent: .22em;
+  letter-spacing: .22em;
+}
+.mobile-phase__title::before, .mobile-phase__title::after {
+  content: '';
+  width: 1.5em;
+  height: .2em;
+  background: var(--metal);
+  clip-path: polygon(0 50%, 78% 35%, 82% 50%, 78% 65%, 0 50%, 85% 50%, 92% 0, 100% 50%, 92% 100%, 85% 50%);
+}
+.mobile-phase__title::after { transform: scaleX(-1); }
+@keyframes mobile-phase-fade {
+  0%, 100% { opacity: 0; }
+  23%, 69% { opacity: 1; }
+}
+@keyframes mobile-phase-arrive {
+  from { transform: translateY(var(--travel)); }
+  31%, to { transform: none; }
+}
+@keyframes mobile-phase-turn {
+  from { transform: rotate(var(--turn)); }
+  43%, to { transform: none; }
+}
+@keyframes mobile-phase-reveal {
+  0%, 9%, 91%, 100% { opacity: 0; }
+  34%, 69% { opacity: 1; }
+}
+@keyframes mobile-phase-cutout {
+  from { transform: translateX(37px) scale(0); }
+  to { transform: none; }
+}
+@keyframes mobile-phase-moon {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mobile-phase-title {
+  0%, 17% { opacity: 0; transform: translateY(var(--travel)); }
+  37%, 69% { opacity: 1; transform: none; }
+  91%, 100% { opacity: 0; }
+}
+@keyframes mobile-phase-drift {
+  from { transform: translateX(-5%); }
+  to { transform: translateX(5%); }
+}

@@ -25,7 +25,7 @@ import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
 import { MotionTabs, usePanelMotion } from '../../shared/motion';
-import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
+import { compactViewportQuery, phoneViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { createRemoteAdapter } from './adapter/createRemoteAdapter';
 import { CATEGORY_NAMES, roleById } from '../../shared/roles/catalog';
 import type { Category } from './model';
@@ -73,6 +73,7 @@ import { AllocationCounts, SetupIssues, readyToDistribute } from './preparation/
 import { MobileRoomHeader } from './mobile/MobileRoomHeader';
 import { liveRoomTabs, MobileRoomNav, type RoomTab } from './mobile/MobileRoomNav';
 import { MobileSelectionDock } from './mobile/MobileSelectionDock';
+import { MobilePhaseTransition } from './mobile/MobilePhaseTransition';
 
 type StaticTab = 'status' | 'script' | 'members';
 type SelectionOrigin = {
@@ -129,7 +130,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const liveSettingsOpen = !!live && settingsOpen;
   const panelId = useId();
   const isCompactViewport = useViewportMatch(compactViewportQuery);
-  const showQuickSeatView = useViewportMatch('(max-width: 600px)');
+  const isPhone = useViewportMatch(phoneViewportQuery);
   const departure = useRef<'idle' | 'pending' | 'done'>('idle');
   function finishDeparture() {
     if (departure.current === 'done') return;
@@ -930,7 +931,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
           </div>}
           <div ref={staticContent} hidden={!!tour} id={`${panelId}-static`} role="tabpanel" aria-labelledby={`${panelId}-tab-${staticTab}`} className="game-box__content">
             {staticTab === 'status' && <SeatRing snapshot={tableSnapshot} avatars={avatars} seatView={seatView}
-              compact={isCompactViewport} onSeatViewChange={isCompactViewport && showQuickSeatView ? setSeatView : undefined}
+              compact={isCompactViewport} onSeatViewChange={isCompactViewport && isPhone ? setSeatView : undefined}
               review={snapshot.phase === 'finished' ? { selectedSeatId: reviewSeatId, relatedSeats: [] } : undefined}
               seatNotes={seatNotes.notes}
               onOpenPublicClaim={showPublicClaimEntry && !publicDeclarationOpen ? () => setPublicClaimOpen(true) : undefined}
@@ -988,6 +989,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
         current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
+    {active && isPhone && !tour && snapshot.network.connection === 'connected' &&
+      <MobilePhaseTransition phase={snapshot.phase} />}
     {tour && <GuestTour step={tour} navigate={setTourIndex} />}
     {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={simulation
       ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen', 'permanentCaretaker'].includes(info.messageType))
