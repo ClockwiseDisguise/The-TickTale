@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenText, LoaderCircle, LogIn, RefreshCw, VenetianMask } from 'lucide-react';
 import type { PublicConfigDto } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
+import { allowPageAutoFocus } from '../../shared/mobileInput';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
 import type { Notify } from '../../shared/ui/useToast';
 import { takeAuthNotice } from '../../shared/authNotice';
@@ -138,7 +139,7 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
             : !invitation && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>)}
         <form onSubmit={submit} className="form-grid auth-form" aria-labelledby="auth-form-title" noValidate>
           <div className="auth-form-pair">
-            <Field label="用户名" hint={registration ? '注册后不可修改' : undefined}><input name="username" autoFocus={!!onBackToMenu && !registration && !created} autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
+            <Field label="用户名" hint={registration ? '注册后不可修改' : undefined}><input name="username" autoFocus={!!onBackToMenu && !registration && !created && allowPageAutoFocus()} autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
             {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" value={values.displayName} placeholder="希望大家如何称呼你" maxLength={24} onChange={event => change('displayName', event.target.value)} /></Field>}
           </div>
           {registration && <Field label="邮箱" hint="支持 QQ、163、Outlook 等常见邮箱"><input name="email" type="email" autoComplete="email" value={values.email} placeholder="输入常用邮箱" maxLength={254} onChange={event => change('email', event.target.value)} /></Field>}

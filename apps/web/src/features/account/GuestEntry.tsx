@@ -3,12 +3,13 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { remoteGuestProfile } from '../../shared/sessionApi';
 import type { UserProfile } from '../../shared/types';
 import { Field } from '../../shared/ui/Field';
+import { allowPageAutoFocus } from '../../shared/mobileInput';
 import { validateDisplayName } from './validation';
 
 export function GuestNameField({ value, onChange }: { value: string; onChange(value: string): void }) {
   return <Field label="昵称" error={value ? validateDisplayName(value) : undefined}>
     <input name="displayName" autoComplete="nickname" placeholder="希望大家如何称呼你" maxLength={24}
-      autoFocus value={value} onChange={event => onChange(event.target.value)} />
+      autoFocus={allowPageAutoFocus()} value={value} onChange={event => onChange(event.target.value)} />
   </Field>;
 }
 

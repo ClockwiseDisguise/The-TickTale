@@ -183,6 +183,15 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
   }, [visible, compact]);
   useLayoutEffect(() => {
     const element = list.current;
+    if (!element || !visible || !compact || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (follow.current && !anchor.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [visible, compact]);
+  useLayoutEffect(() => {
+    const element = list.current;
     if (!element || !visible) return;
     const field = editor.current;
     if (field && !globalThis.CSS?.supports?.('field-sizing', 'content')) {
@@ -283,6 +292,9 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
             }} />
         </label>
         <button type="submit" className="chat-compose__send" disabled={blocked}
+          onPointerDown={event => {
+            if (event.pointerType === 'touch' && document.activeElement === editor.current) event.preventDefault();
+          }}
           aria-label={sending ? '发送中' : '发送'} title="发送">
           {sending ? <LoaderCircle className="spin" size={17} /> : <SendHorizontal size={17} />}
         </button>

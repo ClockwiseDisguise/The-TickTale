@@ -6,6 +6,7 @@ import { ACTIVE_ROOM_KEY } from '../shared/types';
 import { readAuthorizedRoom, readSessionProfile, SESSION_KEY } from '../shared/session';
 import type { RoomEntry } from '../shared/types';
 import { installInteractionFeedback } from '../shared/feedback';
+import { installMobileInput } from '../shared/mobileInput';
 import { pushView, replaceView } from '../shared/viewHistory';
 import { readRoomInvite } from '../shared/roomInviteLink';
 import { setAuthNotice } from '../shared/authNotice';
@@ -99,6 +100,7 @@ export type AppProps = { roomHeadingControl?: ReactNode };
 
 export function App({ roomHeadingControl }: AppProps = {}) {
   useEffect(installInteractionFeedback, []);
+  useEffect(installMobileInput, []);
   const [room, setRoom] = useState<RoomEntry | null>(routedRoom);
   const [singlePlayer, setSinglePlayer] = useState(routedSinglePlayer);
   const [preparedRoom, setPreparedRoom] = useState<PreparedRoom | null>(null);

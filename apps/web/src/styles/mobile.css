@@ -1,3 +1,23 @@
+/* Keep the active editor and its actions above an on-screen keyboard.
+   Page forms scroll normally. Full-height rooms and top-layer dialogs must fit the visible viewport. */
+html[data-keyboard="page"] body { padding-bottom: max(16px, calc(100dvh - var(--keyboard-view-height) + 16px)); }
+html[data-keyboard="page"] .account-shell > .app-header { position: relative; }
+html[data-keyboard] :is(input, textarea) { scroll-margin-block: 24px; }
+html[data-keyboard="dialog"] dialog.modal[open] {
+  inset-block: var(--keyboard-view-top) calc(100% - var(--keyboard-view-top) - var(--keyboard-view-height));
+  max-height: calc(var(--keyboard-view-height) - 16px);
+  margin-block: auto;
+}
+html:is([data-keyboard="room"], [data-keyboard="chat"]) :is(.game-app, .single-player-app) {
+  height: var(--keyboard-view-height);
+  max-height: var(--keyboard-view-height);
+  top: var(--keyboard-view-top);
+}
+html[data-keyboard="chat"] .game-app .mobile-room-nav { display: none; }
+html[data-keyboard="chat"] .room-chat--compact .chat-heading:not(.chat-heading--group) .mobile-chat-heading-copy {
+  display: flex; align-items: center; gap: 8px;
+}
+
 /* Shared compact controls. Page geometry belongs to layouts/mobile/*.css. */
 @media (max-width: 900px) {
   /* Equal tracks keep badges and changing text widths from moving the hit targets. */

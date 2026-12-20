@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, BookOpen, BookOpenText, Check, Copy, DoorOpen, K
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { EntryCard } from '../../shared/ui/EntryCard';
 import { Field } from '../../shared/ui/Field';
+import { allowPageAutoFocus } from '../../shared/mobileInput';
 import { Modal } from '../../shared/ui/Modal';
 import { RoomEntrySteps } from '../../shared/ui/RoomEntrySteps';
 import { HttpFailure } from '../../shared/network';
@@ -108,7 +109,7 @@ export function RoomForm({ creating, profile, onProfile, onLogin, onNavigate, on
           {!profile && <GuestNameField value={name} onChange={setName} />}
           {creating ? <>
             <Field label="房间名称" error={errors.title} hint="1–20 个字符">
-              <input name="title" value={values.title} maxLength={20} placeholder="例如：周五晚暗流局" onChange={event => change('title', event.target.value)} onBlur={() => setErrors(current => ({ ...current, title: getError('title', values.title) }))} autoFocus />
+              <input name="title" value={values.title} maxLength={20} placeholder="例如：周五晚暗流局" onChange={event => change('title', event.target.value)} onBlur={() => setErrors(current => ({ ...current, title: getError('title', values.title) }))} autoFocus={allowPageAutoFocus()} />
             </Field>
             <div className="room-key-option">
               <label htmlFor="room-key-toggle">设置房间密钥</label>
@@ -119,7 +120,7 @@ export function RoomForm({ creating, profile, onProfile, onLogin, onNavigate, on
             </div>
             {!keyEnabled && <p className="muted">知道房号的人都可以加入。房间不会出现在公开列表中。</p>}
           </> : <Field label="房间 ID" error={errors.code} hint="同伴提供的 6 位数字">
-            <input id="room-code" name="code" value={values.code} maxLength={6} inputMode="numeric" autoComplete="off" placeholder="输入 6 位房间 ID" onChange={event => change('code', event.target.value)} onBlur={() => setErrors(current => ({ ...current, code: getError('code', values.code) }))} autoFocus={!!profile} />
+            <input id="room-code" name="code" value={values.code} maxLength={6} inputMode="numeric" autoComplete="off" placeholder="输入 6 位房间 ID" onChange={event => change('code', event.target.value)} onBlur={() => setErrors(current => ({ ...current, code: getError('code', values.code) }))} autoFocus={!!profile && allowPageAutoFocus()} />
           </Field>}
           {(!creating || keyEnabled) && <Field label="房间密钥" error={errors.key} hint={creating ? '4–16 位字母、数字或常用符号' : '房主未设置密钥时可留空'}>
             <PasswordInput id="room-key" name="key" value={values.key} autoComplete="off" maxLength={16}
