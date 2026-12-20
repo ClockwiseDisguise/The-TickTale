@@ -94,7 +94,10 @@ it.each([
   snapshot.nomination = { actorId: 's2', targetId: 's1', order: [], cursor: 0, votes: {} };
   const layout = {
     width: 300, height: 300, seatSize, labelWidth: 60, labelHeight: 28, nameFont: 12, roleFont: 12, dense: false,
-    positions: [{ x: 150, y: 150 - radius }, { x: 150 + radius, y: 150 }, { x: 150, y: 150 + radius }, { x: 150 - radius, y: 150 }].map(point => ({ ...point, labelX: 0, labelY: 0 })),
+    center: { x: 150, y: 150 }, numberRadius: radius / 2, numberFont: 15,
+    positions: [{ x: 150, y: 150 - radius }, { x: 150 + radius, y: 150 }, { x: 150, y: 150 + radius }, { x: 150 - radius, y: 150 }].map(point => ({
+      ...point, labelX: 0, labelY: 0, numberX: (150 + point.x) / 2, numberY: (150 + point.y) / 2,
+    })),
   };
   const { container } = render(<NominationDisplay snapshot={snapshot} layout={layout} />);
   const hand = container.querySelector('.nomination-hand--target image')!;
