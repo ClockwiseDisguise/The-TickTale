@@ -17,7 +17,7 @@ function showInvite(hasKey = true, linksEnabled = true) {
   const request = vi.fn(async (path: string, options: RequestInit) => {
     const body = options.body && JSON.parse(String(options.body));
     if (path.endsWith('/share')) {
-      const token = body.kind === 'normal' ? 'n'.repeat(12) : 'b'.repeat(22) + version;
+      const token = body.kind === 'normal' ? 'n'.repeat(8) : 'b'.repeat(7) + version;
       return Response.json({ token });
     }
     if (path.endsWith('/access')) {
@@ -33,8 +33,8 @@ function showInvite(hasKey = true, linksEnabled = true) {
 }
 
 const link = (token: string) => location.origin + location.pathname + '#i/' + token;
-const normal = link('n'.repeat(12));
-const bypass = (version: number) => link('b'.repeat(22) + version);
+const normal = link('n'.repeat(8));
+const bypass = (version: number) => link('b'.repeat(7) + version);
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 async function checkCode(url: string) {

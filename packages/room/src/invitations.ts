@@ -9,7 +9,7 @@ export function unavailableInvitation(): RoomError {
 }
 
 /** 每间房最多保留两条链接。凭证仅在当前进程内查询，不随房间快照存储或广播。 */
-export function createRoomInvitations(generate?: (kind: InvitationKind) => string) {
+export function createRoomInvitations(generate?: () => string) {
   const byRoom = new Map<RoomId, Partial<Record<InvitationKind, string>>>();
   const byToken = new Map<string, { readonly id: RoomId; readonly instanceId?: number; readonly bypass: boolean }>();
 
@@ -35,12 +35,16 @@ export function createRoomInvitations(generate?: (kind: InvitationKind) => strin
       const links = byRoom.get(room.id) ?? {};
       const current = links[kind];
       if (current) return current;
-      const token = generate?.(kind);
-      if (!token || byToken.has(token)) throw new RoomError('invalid-configuration', 'invalid invitation token generator');
-      links[kind] = token;
-      byRoom.set(room.id, links);
-      byToken.set(token, { id: room.id, instanceId: room.instanceId, bypass: kind === 'bypass' });
-      return token;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const token = generate?.();
+        if (!token) break;
+        if (byToken.has(token)) continue;
+        links[kind] = token;
+        byRoom.set(room.id, links);
+        byToken.set(token, { id: room.id, instanceId: room.instanceId, bypass: kind === 'bypass' });
+        return token;
+      }
+      throw new RoomError('invalid-configuration', 'invalid invitation token generator');
     },
     resolve(token: string, room?: Room) {
       const invitation = byToken.get(token);

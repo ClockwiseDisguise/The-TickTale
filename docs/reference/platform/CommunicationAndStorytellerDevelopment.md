@@ -41,10 +41,12 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 
 | 请求 | 用途 |
 | --- | --- |
-| `POST /api/rooms/:id/share` | 房主提交 `{ kind: 'normal' }` 或 `{ kind: 'bypass' }` 取得 `{ token }`，普通邀请为 12 位，免密邀请为 23 位。同类型复用有效凭证。浏览器生成 `#i/<token>`，仍识别旧版 `#invite/<token>` |
+| `POST /api/rooms/:id/share` | 房主提交 `{ kind: 'normal' }` 或 `{ kind: 'bypass' }` 取得 `{ token }`。两种邀请各自复用独立的 8 位随机码。浏览器生成 `#i/<token>`，仍识别旧版 `#invite/<token>` |
 | `POST /api/room-invites/preview` | 仅提交 `{ token }`，无需登录。返回房名、房号、容量、人数和准入状态，不加入房间 |
 | `POST /api/rooms/:id/join` | 传 `{ roomKey?, inviteToken? }`。服务端决定是否免密，失效凭证拒绝加入。WS 的 `room.join` 另带 `roomId` |
 | `POST /api/rooms/:id/access` | 房主提交 `allowGuests`、`linksEnabled` 或 `resetBypass: true`，返回更新后的房间视图 |
+
+同一身份凭邀请链接入房时，HTTP 与 WebSocket 合计每分钟最多尝试 20 次。超限返回 `join-cooldown` 和 `retryAfterMs`。手动输入房号不占用这项额度。
 
 WS `/ws` 请求形状：
 

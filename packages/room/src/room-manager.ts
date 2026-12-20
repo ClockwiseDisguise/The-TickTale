@@ -149,7 +149,7 @@ export interface RoomManagerDeps {
   readonly repository: RoomRepository;
   readonly roomId: () => RoomId;
   /** 宿主提供不可预测、独立于房号的随机凭证。 */
-  readonly inviteToken?: (kind: InvitationKind) => string;
+  readonly inviteToken?: () => string;
   readonly now: () => number;
   /** 密钥摘要由宿主注入 Argon2id，房间域不自己决定散列参数。 */
   readonly keys: RoomKeyHasher;

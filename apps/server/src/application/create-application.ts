@@ -13,6 +13,7 @@ import { createOwnerAiCredentials } from './ai-player/runtime/owner-ai-credentia
 import { createSeatActionBindings } from './ai-player/runtime/room-ai-actions.js';
 import { createRoomAiRuntime, type RoomAiRuntimeOptions } from './ai-player/runtime/room-ai-runtime.js';
 import { readCookie } from '../interfaces/http/cookies.js';
+import { createRateLimiter } from '../interfaces/http/rate-limit.js';
 import { mapChatEntry, mapChatPage, mapGameSnapshot, mapJournalPage } from './rooms/view-mapper.js';
 import { roleCatalogue } from './rooms/roles.js';
 import { createRandomSource } from '../infrastructure/random.js';
@@ -68,11 +69,10 @@ function mapSeatSnapshot(game: GameDto | null): AuthorizedSeatHistory['game'] {
       ballots: voting.ballots.map(({ seat, raised, counted, votes }) => ({ seat, raised, counted, votes })) } : null };
 }
 
-// 避开易混淆的字符与聊天软件可能截断的标点。免密链接可代替房间密钥，保留至少 128 位随机性。
+// 两种邀请使用相同格式，避开易混淆的字符与聊天软件可能截断的标点。
 const inviteAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
-function createInviteToken(kind: 'normal' | 'bypass') {
-  const length = kind === 'bypass' ? 23 : 12;
-  return Array.from({ length }, () => inviteAlphabet[randomInt(inviteAlphabet.length)]).join('');
+function createInviteToken() {
+  return Array.from({ length: 8 }, () => inviteAlphabet[randomInt(inviteAlphabet.length)]).join('');
 }
 
 // 说书辅助的房间由服务器私有实例创建，随机入座令牌只在实例内使用。
@@ -91,6 +91,7 @@ function createSimulationRoomKeys() {
 
 export function createApplication(services: AccountServices, cookieName: string, options: ApplicationOptions = {}) {
   const now = options.now ?? Date.now;
+  const inviteJoins = createRateLimiter({ max: 20, windowMs: 60_000 });
   const registry = options.registry ?? createOfficialRegistry();
   const logger = options.logger ?? consoleLogger;
   const recordingNow = options.recordingNow ?? now;
@@ -324,7 +325,15 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.getSetup': return setupSchema.parse(await manager.getSetup(id, aid));
         case 'room.getConfiguration': return configurationSchema.parse(await manager.getConfiguration(id, aid));
         case 'room.create': result = await manager.create(roomActor, request.payload); break;
-        case 'room.join': result = await manager.join(id, roomActor, request.payload.roomKey, request.payload.inviteToken); break;
+        case 'room.join': {
+          // HTTP 和 WebSocket 共用同一身份的短码尝试次数，手动输入房号不占用额度。
+          if (request.payload.inviteToken) {
+            const limit = inviteJoins.consume(aid, now());
+            if (!limit.allowed) throw new RoomError('join-cooldown', 'too many invitation attempts', limit.retryAfterMs);
+          }
+          result = await manager.join(id, roomActor, request.payload.roomKey, request.payload.inviteToken);
+          break;
+        }
         case 'room.leave': result = await manager.leave(id!, aid); break;
         case 'room.sit': result = await manager.sit(id!, aid, request.payload.seat); break;
         case 'room.stand': result = await manager.stand(id!, aid); break;

@@ -94,8 +94,9 @@ it('binds invitations to the current room and permissions without revealing a pa
     return (await response.json() as { token: string }).token;
   };
   const normal = await share('normal'), bypass = await share('bypass');
-  expect(normal).toMatch(/^[A-Za-z0-9]{12}$/);
-  expect(bypass).toMatch(/^[A-Za-z0-9]{23}$/);
+  expect(normal).toMatch(/^[A-Za-z0-9]{8}$/);
+  expect(bypass).toMatch(/^[A-Za-z0-9]{8}$/);
+  expect(normal).not.toBe(bypass);
   expect(await share('normal')).toBe(normal);
   const preview = (token: string) => send('room-invites/preview', '', { token });
   expect(await (await preview(bypass)).json()).toEqual({
@@ -118,6 +119,25 @@ it('binds invitations to the current room and permissions without revealing a pa
   await send(path + '/access', owner, { linksEnabled: false, allowGuests: false });
   expect((await preview(normal)).status).toBe(409);
   expect((await send(path + '/join', player, {})).status).toBe(200);
+});
+
+it('shares the invitation join limit across HTTP and WebSocket without blocking manual entry', async () => {
+  const { guest, login, send, connect, advance } = await setup();
+  const owner = await guest('房主');
+  const player = await login();
+  const { id } = await (await send('rooms', owner, { title: '晚场', roomKey: ROOM_KEY })).json() as { id: string };
+  const path = 'rooms/' + id;
+  const { token } = await (await send(path + '/share', owner, { kind: 'normal' })).json() as { token: string };
+  const join = () => send(path + '/join', player, { inviteToken: token });
+  const ws = await connect(player);
+  for (let i = 0; i < 20; i++) {
+    expect(await (await join()).json()).toMatchObject({ error: { code: 'room-key-required' } });
+  }
+  expect(await ws('room.join', { roomId: id, inviteToken: token })).toMatchObject({ error: { code: 'join-cooldown' } });
+  expect((await join()).status).toBe(429);
+  expect((await send(path + '/join', player, { roomKey: ROOM_KEY })).status).toBe(200);
+  advance(60_000);
+  expect((await join()).status).toBe(200);
 });
 
 it('renews the 24-hour idle window and revokes the temporary identity on logout', async () => {

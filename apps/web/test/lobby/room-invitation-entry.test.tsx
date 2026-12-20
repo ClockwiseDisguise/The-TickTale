@@ -13,7 +13,7 @@ vi.mock('../../src/features/game/GameRoom', () => ({
   GameRoom: ({ room }: { room: RoomEntry }) => <h1>已入房 · {room.profile.displayName} · {room.viewer}</h1>,
 }));
 
-const token = 'A'.repeat(23);
+const token = 'R3swQY7d';
 const guest = { ...profile, id: 'p1', displayName: '小青', avatar: null, guest: true as const };
 const account = { ...profile, avatar: null, tutorialSeen: false };
 const room = networkSnapshot().room;
@@ -96,7 +96,7 @@ it('previews without joining, explicitly signs in a guest, replaces the invite U
 });
 
 it('allows account login and retry on the original invitation when new guests are blocked, skipping the welcome page', async () => {
-  const token = '7mK9dYp4wX3q';
+  const token = '7mK9dYp4';
   history.replaceState({}, '', '#i/' + token);
   const { bodies } = serve({ signedIn: guest, invitation: { allowGuests: false, bypass: false } });
   render(<App />);
@@ -163,9 +163,12 @@ it('returns to an existing room instead of joining a second room or replacing a 
   expect(bodies('/logout')).toHaveLength(0);
 });
 
-it('still opens a previous invitation and replaces its URL on entry', async () => {
-  const oldToken = 'a-_'.repeat(14) + 'b';
-  history.replaceState({}, '', '#invite/' + oldToken);
+it.each([
+  ['#i/', '7mK9dYp4wX3q'],
+  ['#i/', 'A'.repeat(23)],
+  ['#invite/', 'a-_'.repeat(14) + 'b'],
+])('still opens a previous invitation %s%s and replaces its URL on entry', async (prefix, oldToken) => {
+  history.replaceState({}, '', prefix + oldToken);
   const { bodies } = serve({ signedIn: guest });
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: '加入房间' }));

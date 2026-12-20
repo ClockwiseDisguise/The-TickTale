@@ -280,6 +280,17 @@ describe('guest access and room invitations', () => {
     expect((await manager.join(room.id, dave, undefined, normal)).members).toHaveLength(4);
   });
 
+  it('retries a duplicate short code without changing the original invitation permissions', async () => {
+    const { deps } = kit();
+    const codes = ['Rn3Zqm4s', 'Rn3Zqm4s', 'K2P8Qx6a'];
+    const manager = createRoomManager({ ...deps, inviteToken: () => codes.shift()! });
+    const room = await manager.create(host, { title: '邀请', roomKey: KEY });
+    const normal = await manager.share(room.id, host.accountId, 'normal');
+    const bypass = await manager.share(room.id, host.accountId, 'bypass');
+    expect(await manager.preview(normal)).toMatchObject({ bypass: false });
+    expect(await manager.preview(bypass)).toMatchObject({ bypass: true });
+  });
+
   it('issues independent reusable links without publishing credentials or charging missing keys', async () => {
     const { manager, repository } = kit();
     const room = await manager.create(host, { title: '邀请', roomKey: KEY });

@@ -14,8 +14,8 @@ export const createRoomRequestSchema = z.strictObject({
   seatCount: seatSchema.optional(),
   memberLimit: memberLimitSchema.optional(),
 });
-// 兼容旧版 43 位链接。是否免密只取决于服务端保存的邀请记录。
-const inviteToken = z.string().regex(/^(?:[A-Za-z0-9]{12}|[A-Za-z0-9]{23}|[A-Za-z0-9_-]{43})$/);
+// 新邀请统一为 8 位，兼容旧版 12、23、43 位链接。是否免密由服务端记录决定。
+const inviteToken = z.string().regex(/^(?:[A-Za-z0-9]{8}|[A-Za-z0-9]{12}|[A-Za-z0-9]{23}|[A-Za-z0-9_-]{43})$/);
 export const roomInviteResponseSchema = z.strictObject({ token: inviteToken });
 export const roomShareRequestSchema = z.strictObject({ kind: z.enum(['normal', 'bypass']) });
 export const roomAccessRequestSchema = z.strictObject({
