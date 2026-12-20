@@ -9,7 +9,7 @@ import { AlignmentIcon } from './ActionIcon';
 import type { Seat } from '../model';
 import type { NightInformation } from './types';
 import { AlignmentToken, CharacterToken, PlayerToken } from '../selection/SelectionTokens';
-import { SeatLabels, SeatNumber } from '../seats/SeatLabels';
+import { SeatLabels } from '../seats/SeatLabels';
 import { RoleName } from '../text/GameText';
 
 function ValueToken({ value, messageType }: { value?: NightInformation['value']; messageType?: NightInformation['messageType'] }) {
@@ -67,7 +67,7 @@ function InformationPlayer({ id, seats, roleLabel }: { id: string; seats: Seat[]
   return <div className="information-card__item" role="listitem">
     <PlayerToken seat={seat} showRevealedRole={false} />
     {seat ? <SeatLabels seat={seat} roleLabel={roleLabel} /> : <div className="seat-labels">
-      <span className="seat-name"><SeatNumber number={id} /></span>{roleLabel && <span className="seat-role">{roleLabel}</span>}
+      <span className="seat-name">{id}号</span>{roleLabel && <span className="seat-role">{roleLabel}</span>}
     </div>}
   </div>;
 }

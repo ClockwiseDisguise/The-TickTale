@@ -149,8 +149,15 @@ describe('seat ring', () => {
       expect(layout.height).toBeLessThanOrEqual(height);
       expect(layout.seatSize).toBeGreaterThan(0);
       expect(layout.nameFont).toBeGreaterThanOrEqual(12);
+      const cx = layout.positions.reduce((sum, p) => sum + p.x, 0) / count;
+      const cy = layout.positions.reduce((sum, p) => sum + p.y, 0) / count;
+      expect(layout.numberRadius).toBeGreaterThan(0);
       for (let index = 0; index < count; index++) {
         const point = layout.positions[index]!;
+        const seatRadius = Math.hypot(point.x - cx, point.y - cy);
+        expect(layout.numberRadius).toBeLessThan(seatRadius - layout.seatSize / 2);
+        expect(Math.hypot(point.numberX - cx, point.numberY - cy)).toBeCloseTo(layout.numberRadius);
+        expect(Math.hypot(point.x - point.numberX, point.y - point.numberY)).toBeCloseTo(seatRadius - layout.numberRadius);
         expect(point.x - layout.seatSize / 2).toBeGreaterThanOrEqual(0);
         expect(point.x + layout.seatSize / 2).toBeLessThanOrEqual(layout.width);
         expect(point.y - layout.seatSize / 2).toBeGreaterThanOrEqual(0);

@@ -54,7 +54,6 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
   const ballots = nomination?.votes ?? (snapshot.phase === 'day' && snapshot.dayStage !== 'chat' ? snapshot.voteResults.at(-1)?.ballots : undefined);
   const votingId = snapshot.dayStage === 'vote' ? nomination?.order[nomination.cursor] : undefined;
   const name = (id: string) => { const seat = snapshot.seats.find(seat => seat.id === id); return seat ? playerName(seat.number, seat.name) : '玩家'; };
-  const center = layout.positions.reduce((point, seat) => ({ x: point.x + seat.x / layout.positions.length, y: point.y + seat.y / layout.positions.length }), { x: 0, y: 0 });
   return <div className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}`}>
     <div className="table-status">
       {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">{host ? '点击座位编辑本次展示的魔典' : '魔典查看中 · 只读'}</p>}
@@ -71,7 +70,12 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
     <div className="seat-ring" style={ringStyle}>
       <NominationDisplay snapshot={snapshot} layout={layout} />
-      {snapshot.phase === 'finished' && snapshot.seats.length > 0 && <div className={`settlement-table-result settlement-table-result--${snapshot.winner}`} style={{ left: center.x, top: center.y }}>
+      {snapshot.seats.map((seat, index) => {
+        const { numberX, numberY } = layout.positions[index]!;
+        return <span key={seat.id} className="seat-ring__number" aria-hidden="true"
+          style={{ left: numberX, top: numberY, fontSize: layout.numberFont }}>{seat.number}</span>;
+      })}
+      {snapshot.phase === 'finished' && snapshot.seats.length > 0 && <div className={`settlement-table-result settlement-table-result--${snapshot.winner}${layout.numberRadius < 90 ? ' settlement-table-result--compact' : ''}`} style={{ left: layout.center.x, top: layout.center.y }}>
         <Trophy size={28} strokeWidth={1.25} aria-hidden="true" /><strong>{snapshot.winner === 'good' ? '善良' : '邪恶'}获胜</strong><span>点击座位回顾经历</span>
       </div>}
       {snapshot.seats.map((seat, index) => {
@@ -105,7 +109,9 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         return <div key={seat.id} className="seat-position" data-seat-id={seat.id} style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
           <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected || review?.selectedSeatId === seat.id ? 'game-seat--selected' : ''} ${review?.relatedSeats.includes(seat.number) ? 'game-seat--review-related' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={choosing ? selected : review ? review.selectedSeatId === seat.id : undefined} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${displayRole ? `，${notedRoleLabel ?? displayRole.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}
             aria-description={truthful ? '真实结果' : undefined}>
-            <SeatPortrait seat={seat} role={displayRole} avatars={selection?.showAvatars ?? avatars} />
+            {!seat.playerId && !displayRole
+              ? <Armchair className="seat-avatar-default seat-empty-number" aria-hidden="true" />
+              : <SeatPortrait seat={seat} role={displayRole} avatars={selection?.showAvatars ?? avatars} />}
             <VoiceIndicator account={seat.playerId} />
             {truthful && <TruthBadge />}
             {!seat.online && <WifiOff className="seat-disconnected" size={15} />}

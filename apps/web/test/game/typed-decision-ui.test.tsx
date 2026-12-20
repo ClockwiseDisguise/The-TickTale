@@ -392,8 +392,7 @@ it('previews confirmation targets with shared player tokens and keeps revealed r
 it('preserves a confirmation target whose seat profile is unavailable', () => {
   open({ type: 'confirmation', reference: { action: 'kill', targets: [19], impaired: true, protected: false } });
   const targets = screen.getByRole('region', { name: '行动目标' });
-  expect(within(targets).getByText('19')).toBeTruthy();
-  expect(targets.textContent).toContain('19号');
+  expect(within(targets).getByText('19号')).toBeTruthy();
   expect(screen.getByText('该玩家受醉酒、中毒或伪装影响，本次行动无效。')).toBeTruthy();
 });
 
