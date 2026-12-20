@@ -9,6 +9,8 @@
 .chat-unread { width: 7px; height: 7px; flex: none; margin-left: auto; border-radius: 50%; background: var(--gold-bright); }
 .room-chat .chat-heading h3 { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .room-chat .chat-heading h3 svg { flex: none; color: var(--gold-bright); }
+.chat-heading-peer { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chat-heading-peer h3 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room-chat .chat-heading-meta { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: auto; }
 .room-chat .chat-heading-meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room-chat .chat-heading .game-clock { flex: none; }

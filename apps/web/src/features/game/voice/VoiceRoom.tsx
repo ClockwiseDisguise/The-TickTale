@@ -287,15 +287,16 @@ export function InviteVoice({ targetId }: { targetId: string }) {
   if (!me?.seat || me.storyteller || !other?.seat || other.storyteller || other.self || other.aiControlled) return null;
   const busy = privateVoice.pairs?.some(p => p.includes(targetId));
   const stage = privateVoice.call?.otherId === targetId ? privateVoice.call.stage : undefined;
-  const label = stage === 'active' ? '私聊中' : stage === 'connecting' ? '连接中' :
+  if (stage === 'active') return <span className="chat-voice-active" role="status"><AudioLines size={14} />私聊中</span>;
+  const label = stage === 'connecting' ? '连接中' :
     stage === 'outgoing' ? '等待接听' : stage === 'incoming' ? '来电' : busy ? '对方忙' : '语音私聊';
-  return <button type="button" className="chat-voice chat-voice--invite" aria-label="发起语音私聊"
+  return <button type="button" className="chat-voice chat-voice--invite" aria-label={stage || busy ? label : '发起语音私聊'}
     title="接通后双方离开公聊，其他人可看到私聊座号"
     disabled={ui.blocked || !privateVoice.ready || !!privateVoice.call || busy}
     onClick={() => {
       ui.mute();
       void privateVoice.send({ action: 'invite', targetId });
-    }}><Phone size={15} />{label}</button>;
+    }}><Phone size={13} />{label}</button>;
 }
 
 export function PrivateVoicePanel({ invitationsOnly = false, mobile = false }: { invitationsOnly?: boolean; mobile?: boolean }) {

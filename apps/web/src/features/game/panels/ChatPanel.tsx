@@ -202,14 +202,19 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
       notify(cause instanceof Error ? cause.message : '发送失败，请重试', 'error');
     } finally { sendingRef.current = false; setSending(false); }
   }
+  const direct = peer !== null && !evil;
+  const showClock = snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression;
   const heading = <>
-      <h3>{peer === null ? <MessagesSquare size={17} /> : evil ? <UsersRound size={17} /> : <LockKeyhole size={16} />}{title}</h3>
-      <div className="chat-heading-meta">
-        {peer === null && <ChatVoice />}
-        {peer !== null && !evil && !departed && <InviteVoice targetId={peer} />}
-        {peer !== null && <small>{evil ? '仅首日群成员与说书人可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>}
-        {snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression && <Clock compact={!!onBack} label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}
-      </div>
+    {direct ? <div className="chat-heading-peer">
+      <h3><LockKeyhole size={16} /><span title={title}>{title}</span></h3>
+      {!departed && <InviteVoice targetId={peer} />}
+    </div> : <h3>{evil ? <UsersRound size={17} /> : <MessagesSquare size={17} />}{title}</h3>}
+    {(!direct || departed || showClock) && <div className="chat-heading-meta">
+      {peer === null && <ChatVoice />}
+      {evil && <small>仅首日群成员与说书人可见</small>}
+      {departed && <small>对方已离开房间，可回看记录</small>}
+      {showClock && <Clock compact={!!onBack} label="公聊剩余" deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}
+    </div>}
   </>;
   return <section className="chat-content" aria-label={destination + '聊天记录'} hidden={hidden} style={hidden ? { display: 'none' } : undefined}>
     <header className={'chat-heading' + (evil ? ' chat-heading--group' : '')}>

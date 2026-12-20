@@ -80,8 +80,18 @@
 .voice-strip .voice-partner { min-width:0; text-align:left; justify-content:flex-start }
 .voice-strip .voice-partner span { min-width:0; max-width:170px }
 .voice-strip .voice-partner small { display:block; padding:0 }
-.chat-heading .chat-voice--invite { flex:none; font-size:.8125rem; font-weight:600; color:var(--gold); background:color-mix(in srgb,currentColor 9%,transparent); padding:0 9px }
+.chat-heading .chat-voice--invite, .chat-voice-active {
+  display:inline-flex; align-items:center; flex:none; gap:4px; white-space:nowrap;
+  min-height:24px; font-size:.75rem; line-height:1.3; font-weight:600;
+}
+.chat-heading .chat-voice--invite {
+  position:relative; padding:0 7px; border-radius:12px; background:color-mix(in srgb,currentColor 9%,transparent);
+}
+.chat-voice-active { color:var(--success) }
 .chat-heading .chat-voice--invite:disabled { opacity:.65; cursor:default }
+@media (pointer:coarse) {
+  .chat-heading .chat-voice--invite::after { content:""; position:absolute; inset:-8px 0 }
+}
 .game-seat .voice-seat.is-private {
   display:flex; justify-content:center; gap:3px; background:#653e70; color:white;
   border-radius:12px; width:auto; padding:0 6px; font-size:.75rem; font-weight:700;
@@ -94,7 +104,6 @@
   .game-workspace > .voice-invitation { gap:6px }
   .game-workspace > .voice-invitation button { min-height:44px }
   .voice-invite-actions button { padding-inline:9px }
-  .chat-heading .chat-voice--invite { min-height:36px }
 }
 
 /* Keep a single row even when a transport drops or a call changes channel. */
