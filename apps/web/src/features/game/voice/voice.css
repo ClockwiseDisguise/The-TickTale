@@ -55,3 +55,53 @@
   .voice-settings button, .voice-device select {min-height:44px}
   .voice-person input {min-height:44px}
 }
+.voice-desktop:empty { display:none }
+.voice-desktop { position:relative; min-width:0 }
+.voice-invitation, .voice-strip.voice-private {
+  display:flex; align-items:center; gap:10px; color:var(--frame-ink); background:var(--frame);
+  box-shadow:0 8px 22px #06172238; border:1px solid #bd995d; border-radius:10px;
+  padding:7px 10px; font-size:.875rem; line-height:1.4;
+}
+.voice-desktop .voice-invitation {
+  position:relative; margin-top:5px; z-index:3;
+}
+.voice-desktop:has(.voice-invitation) { display:grid; justify-items:center }
+.game-app:has(.app-header) .voice-desktop .voice-invitation {
+  position:fixed; top:2px; left:50%; transform:translateX(-50%);
+  z-index:41; width:max-content; max-width:min(450px,80vw); margin:0; padding-block:5px;
+}
+.voice-invite-copy { min-width:0; flex:1 }
+.voice-invite-copy strong, .voice-invite-actions, .voice-invite-actions button,
+.voice-pair { display:flex; align-items:center; gap:6px }
+.voice-invite-copy strong span, .voice-partner strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.voice-invite-copy small, .voice-partner small { font-size:.75rem; opacity:.88; font-weight:400 }
+.voice-invite-actions button {
+  font:inherit; font-weight:600; border:none; border-radius:6px; cursor:pointer; color:inherit;
+  padding:0 12px; min-height:40px; background:color-mix(in srgb,currentColor 10%,transparent);
+}
+.voice-invite-actions .voice-answer { color:#fff; background:#196654 }
+.voice-invite-actions button:hover, .voice-strip .voice-hangup:hover { filter:brightness(1.16) }
+.voice-strip.voice-private { gap:5px; padding:4px; }
+.voice-strip .voice-hangup, .voice-strip .voice-hangup:hover { background:#9b3937; color:white }
+.voice-strip .voice-partner { min-width:0; text-align:left; justify-content:flex-start }
+.voice-strip .voice-partner span { min-width:0; max-width:170px }
+.voice-strip .voice-partner small { display:block; padding:0 }
+.chat-heading .chat-voice--invite { flex:none; font-size:.8125rem; font-weight:600; color:var(--gold); background:color-mix(in srgb,currentColor 9%,transparent); padding:0 9px }
+.chat-heading .chat-voice--invite:disabled { opacity:.65; cursor:default }
+.game-seat .voice-seat.is-private {
+  display:flex; justify-content:center; gap:3px; background:#653e70; color:white;
+  border-radius:12px; width:auto; padding:0 6px; font-size:.75rem; font-weight:700;
+}
+.voice-pair { color:var(--gold); font-size:.8125rem; white-space:nowrap }
+.game-workspace > .voice-invitation, .game-workspace > .voice-private {
+  flex:none; width:100%; border-radius:0; border-width:1px 0 0; padding:6px 10px; z-index:3;
+}
+.game-workspace > .voice-private .voice-partner { flex:1; padding:0 2px; min-width:112px }
+.game-workspace > .voice-private button, .game-workspace > .voice-invitation button { min-height:44px }
+@media (max-width:450px) {
+  .game-workspace > .voice-invitation { gap:6px }
+  .voice-invite-actions button { padding-inline:9px }
+  .voice-strip.voice-private > button { padding-inline:8px }
+  .game-workspace > .voice-private > small { flex-basis:100%; max-width:none; text-align:center }
+  .chat-heading .chat-voice--invite { min-height:36px }
+}

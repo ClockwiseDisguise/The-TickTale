@@ -40,7 +40,7 @@ function observePlayback(entry) {
   };
 }
 
-test('public voice on desktop and mobile, isolated rooms and independent game connection', { timeout: 120_000 }, async t => {
+test('public and private voice on desktop and mobile, isolated audio and independent game connection', { timeout: 120_000 }, async t => {
   const executablePath = process.env.LAB_BROWSER_EXECUTABLE ?? [
     'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -90,7 +90,7 @@ test('public voice on desktop and mobile, isolated rooms and independent game co
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
   ] });
 
-  async function participant(username, width, viewer, roomId) {
+  async function participant(username, width, viewer, roomId, seat = 1) {
     const mobile = width < 900;
     const ctx = await browser.newContext({ viewport: { width, height: 844 }, isMobile: mobile, hasTouch: mobile });
     const login = await ctx.request.post(base + '/api/auth/login', { data: { username, password: PASSWORD, ...captchaInput(app) } });
@@ -107,7 +107,7 @@ test('public voice on desktop and mobile, isolated rooms and independent game co
       try {
         await once(socket, 'open');
         socket.send(JSON.stringify({ type: 'room.sit', kind: 'request', requestId: crypto.randomUUID(),
-          version: PROTOCOL_VERSION, payload: { roomId, seat: 1 } }));
+          version: PROTOCOL_VERSION, payload: { roomId, seat } }));
         assert.equal(JSON.parse((await once(socket, 'message'))[0].toString()).ok, true);
       } finally { socket.terminate(); }
     }
@@ -157,6 +157,63 @@ test('public voice on desktop and mobile, isolated rooms and independent game co
   await player.page.locator('.voice-leave').click();
   await stopped();
   await narrator.page.locator('.voice-channel', { hasText: '2 人' }).waitFor();
+
+  const friend = await participant('player3', 1366, 'player', narrator.roomId, 2);
+  await player.page.locator('.voice-join').click();
+  await player.page.locator('.voice-channel').waitFor();
+  await player.page.getByRole('button', { name: '进入对话：player3' }).click();
+  const invite = player.page.getByRole('button', { name: '发起语音私聊' });
+  await invite.waitFor({ timeout: 5000 });
+  await invite.click();
+  await friend.page.getByRole('button', { name: '拒绝', exact: true }).click();
+  await player.page.locator('.voice-invitation').waitFor({ state: 'hidden' });
+  assert.match(await player.page.locator('.voice-channel').innerText(), /4 人/);
+  await player.page.waitForTimeout(3100);
+  await player.mic.click();
+  await player.page.locator('.voice-strip .voice-mic[aria-pressed=true]').waitFor();
+  await invite.click();
+  await friend.page.getByRole('button', { name: '接听', exact: true }).click();
+  await Promise.all([player, friend].map(actor => actor.page.locator('.voice-private .voice-mic').waitFor()));
+  await stopped();
+  await narrator.page.locator('.voice-channel', { hasText: '2 人' }).waitFor();
+  await narrator.page.locator('.voice-seat.is-private').first().waitFor();
+  assert.equal(await narrator.page.locator('.voice-seat.is-private').count(), 2);
+  const reset = async actors => {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await Promise.all(actors.map(actor => actor.page.evaluate(() => { window.peak = 0; })));
+  };
+  const silent = async actor => assert.ok(await actor.page.evaluate(() => window.peak < 0.001));
+  await reset([player, friend]);
+  await player.page.waitForTimeout(600);
+  await silent(player);
+  await silent(friend);
+  await narrator.mic.click();
+  await reset([listener, narrator]);
+  await player.mic.click();
+  await audible(friend);
+  await friend.mic.click();
+  await audible(player);
+  await player.page.waitForTimeout(650);
+  await silent(listener);
+  await silent(narrator);
+  await player.page.getByRole('button', { name: '挂断私聊', exact: true }).click();
+  for (const actor of [player, friend]) await actor.page.getByRole('button', { name: '回到公聊', exact: true }).waitFor();
+  await stopped();
+  await narrator.page.locator('.voice-seat.is-private').first().waitFor({ state: 'hidden' });
+  await player.page.locator('.voice-join').click();
+  await player.mic.waitFor();
+  assert.equal(await player.mic.getAttribute('aria-pressed'), 'false');
+  await player.page.locator('.voice-leave').click();
+  await narrator.page.locator('.voice-channel', { hasText: '2 人' }).waitFor();
+
+  // Neither player has to join the public channel first. Closing one page releases both grants.
+  await friend.page.getByRole('tab', { name: '聊天室' }).click();
+  await friend.page.locator('.chat-channels button[title="player1"]').click();
+  await friend.page.getByRole('button', { name: '发起语音私聊' }).click();
+  await player.page.getByRole('button', { name: '接听', exact: true }).click();
+  await player.page.locator('.voice-private .voice-mic').waitFor();
+  await friend.page.close();
+  await player.page.getByRole('button', { name: '回到公聊', exact: true }).waitFor();
 
   const other = await participant('player2', 1280, 'storyteller');
   await other.page.waitForTimeout(1200);

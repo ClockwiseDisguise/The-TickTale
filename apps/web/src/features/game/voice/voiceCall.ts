@@ -17,7 +17,7 @@ export interface CallState {
 }
 export const idle: CallState = { status: 'idle', mic: 'off', self: '', canSpeak: false, members: [], speaking: [], volumes: {}, blocked: false };
 
-export class PublicCall {
+export class VoiceCall {
   private state = idle;
   private signal?: VoiceSignal;
   private audio?: VoiceAudio;
@@ -30,7 +30,7 @@ export class PublicCall {
   private capture = 0;
   private lastVolumes = new Map<string, number>();
 
-  constructor(private publish: (state: CallState) => void) {}
+  constructor(private publish: (state: CallState) => void, readonly callId?: string) {}
   private patch(change: Partial<CallState>) {
     if (!this.closed) this.publish(this.state = { ...this.state, ...change });
   }
@@ -40,7 +40,7 @@ export class PublicCall {
     try {
       this.audio = new VoiceAudio(speaking => this.patch({ speaking }), blocked => this.patch({ blocked }));
       const signal = this.signal = new VoiceSignal(e => this.event(e), reason => this.close(reason));
-      const [media, data] = await Promise.all([import('mediasoup-client'), signal.request({ action: 'join', roomId })]);
+      const [media, data] = await Promise.all([import('mediasoup-client'), signal.request({ action: 'join', roomId, callId: this.callId })]);
       if (this.closed) return;
       const device = new media.Device();
       await device.load({ routerRtpCapabilities: data.capabilities as types.RtpCapabilities });

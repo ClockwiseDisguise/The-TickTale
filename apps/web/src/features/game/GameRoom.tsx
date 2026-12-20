@@ -47,7 +47,7 @@ import { StaticSummary } from './room/StaticSummary';
 import type { SeatView } from './seats/seatView';
 import type { Selection } from './selection/types';
 import { ChatPanel } from './panels/ChatPanel';
-import { VoiceBar, VoiceRoom } from './voice/VoiceRoom';
+import { PrivateVoicePanel, VoiceBar, VoiceRoom } from './voice/VoiceRoom';
 import { PublicClaimModal, canOpenPublicClaim } from './day/PublicClaimModal';
 import { PublicDeclarationDialog } from './day/PublicDeclarationDialog';
 import { usePublicDeclaration } from './day/usePublicDeclaration';
@@ -894,13 +894,13 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? (!hideHeader ? localAccount : undefined)} onLeave={leave} blocked={publicDeclarationOpen} />
       : !hideHeader && <div inert={publicDeclarationOpen}><AppHeader {...localAccount} onHome={leave} /></div>)}
-    {isCompactViewport && <VoiceBar />}
+    {isCompactViewport && <VoiceBar mobile />}
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
           <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
-        <VoiceBar />
+        <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
         <div className="room-heading__meta">{guestGuide}{inviteButton}{roomMeta}</div>
       </div>}
       {trialGame && <p className="room-trial-notice" role="status">有游客参与，本局不计正式战绩。</p>}
@@ -980,6 +980,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       </div>
       {showSelectionDock && selection && <MobileSelectionDock selection={selection} names={selectionNames} onCancel={cancelSelection}
         onReturn={() => { if (selectionReady(selection)) finishSelection(true); }} />}
+      {active && isCompactViewport && <PrivateVoicePanel />}
       {active && isCompactViewport && <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}
         current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}

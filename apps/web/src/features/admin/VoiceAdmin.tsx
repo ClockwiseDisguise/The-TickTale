@@ -70,7 +70,7 @@ function Editor({ data, draft, edit, save, busy }: {
     <fieldset disabled={busy} className="va-columns">
       <section>
         <h3><SlidersHorizontal size={17} />开放与权限</h3>
-        <Switch title="全站公共语音" value={fields.enabled} set={enabled => update({ enabled })} />
+        <Switch title="全站语音（公聊与私聊）" value={fields.enabled} set={enabled => update({ enabled })} />
         <div className="va-scope" role="radiogroup" aria-label="开放范围">
           {(['all', 'selected'] as const).map(scope => <label key={scope}>
             <input type="radio" name="voiceScope" checked={scope === fields.scope} onChange={() => {
@@ -89,7 +89,7 @@ function Editor({ data, draft, edit, save, busy }: {
             }} />
           <small className={badIds ? 'va-invalid' : ''}>{badIds ? '请输入有效的六位房号，最多 500 个。' : '已指定 ' + codes.length + ' 个房号，房号可能重复使用。'}</small>
         </label>}
-        <Switch title="允许观众收听" value={fields.allowSpectators} set={allowSpectators => update({ allowSpectators })} />
+        <Switch title="允许观众收听公聊" value={fields.allowSpectators} set={allowSpectators => update({ allowSpectators })} />
         <Switch title="允许房主暂停本房语音" value={fields.allowHostControl} set={allowHostControl => update({ allowHostControl })} />
       </section>
       <section>
@@ -182,7 +182,7 @@ export function VoiceAdmin() {
       if (request !== seq.current) return;
       accept(result);
       if (action.kind !== 'room') setDraft(undefined);
-      notify(action.kind === 'stop' ? '全站公共语音已停用。' : '语音设置已更新。', 'success');
+      notify(action.kind === 'stop' ? '全站语音已停用。' : '语音设置已更新。', 'success');
     } catch (e) {
       if (request !== seq.current) return;
       if (e instanceof HttpFailure && [401, 403].includes(e.status)) failure(e);
@@ -230,7 +230,7 @@ export function VoiceAdmin() {
       <p>{room ? (room.adminPaused ? '「' + room.title + '」将重新遵循全站设置和房主的开关，成员需自行加入。'
         : '「' + room.title + '」将立即断开语音，直到管理员解除停用或房间解散。')
         : dialog.kind === 'stop' ? '所有房间将立即断开语音，未保存的修改将丢弃。已保存的范围和容量设置会保留。'
-        : '失去收听权限的成员将立即退出公共语音。'}文字聊天与游戏不受影响。</p>
+        : '失去语音权限的成员将立即断开相应通话。'}文字聊天与游戏不受影响。</p>
     </Modal>}
   </div>;
 }

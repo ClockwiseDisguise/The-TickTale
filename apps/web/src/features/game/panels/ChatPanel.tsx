@@ -19,7 +19,7 @@ import { useConversationSwipe } from '../chat/useConversationSwipe';
 import type { PanelProps } from './types';
 import { Clock } from './Clock';
 import '../chat/chat.css';
-import { ChatVoice } from '../voice/VoiceRoom';
+import { ChatVoice, InviteVoice } from '../voice/VoiceRoom';
 
 type ChatProps = Pick<PanelProps, 'room' | 'snapshot' | 'now'> & {
   chat?: RoomChat; visible?: boolean; active?: boolean; onUnreadChange?(unread: boolean): void;
@@ -206,6 +206,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
       <h3>{peer === null ? <MessagesSquare size={17} /> : evil ? <UsersRound size={17} /> : <LockKeyhole size={16} />}{title}</h3>
       <div className="chat-heading-meta">
         {peer === null && <ChatVoice />}
+        {peer !== null && !evil && !departed && <InviteVoice targetId={peer} />}
         {peer !== null && <small>{evil ? '仅首日群成员与说书人可见' : departed ? '对方已离开房间，可回看记录' : '仅你与对方可见'}</small>}
         {snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression && <Clock compact={!!onBack} label={'公聊剩余'} deadline={snapshot.deadline} now={now} paused={snapshot.paused} disconnected={!connected} />}
       </div>

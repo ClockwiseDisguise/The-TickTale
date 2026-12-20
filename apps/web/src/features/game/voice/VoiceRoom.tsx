@@ -1,15 +1,20 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AudioLines, Headphones, LoaderCircle, Mic, MicOff, Moon, PhoneOff, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { AudioLines, Headphones, LoaderCircle, Mic, MicOff, Moon, Phone, PhoneIncoming, PhoneOff, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { Modal } from '../../../shared/ui/Modal';
 import { voiceRoomAccess, type VoiceRoomAccess } from '@ticktale/protocol/voice';
 import { http } from '../../../shared/network';
 import { notify } from '../../../shared/ui/useToast';
 import type { RoomMember, RoomSnapshot } from '../model';
-import { PublicCall, idle, type CallState } from './publicCall';
+import { VoiceCall, idle, type CallState } from './voiceCall';
+import { useConversations } from './useConversations';
 import './voice.css';
 
 interface VoiceUI {
   state: CallState;
+  privateVoice: ReturnType<typeof useConversations>;
+  roomMembers: RoomMember[];
+  blocked: boolean;
+  mute(): void;
   action: () => void;
   exit: () => void;
   toggleMic: () => void;
@@ -20,6 +25,7 @@ interface VoiceUI {
   settings: () => void;
 }
 const Context = createContext<VoiceUI | null>(null);
+const PairContext = createContext<{ pairs: [string,string][]; members: RoomMember[] }>({ pairs: [], members: [] });
 const HostContext = createContext<{ paused: boolean; toggle(): Promise<void> } | null>(null);
 
 export function HostVoiceControl() {
@@ -35,13 +41,13 @@ export function HostVoiceControl() {
     finally { setBusy(false); setConfirm(false); }
   }
   return <div className="voice-owner">
-    <span><Headphones size={16} />本房公共语音</span>
+    <span><Headphones size={16} />本房语音</span>
     <button className="button button--secondary" type="button" disabled={busy}
       onClick={() => host.paused ? void change() : setConfirm(true)}>{host.paused ? '恢复语音' : '暂停语音'}</button>
     {confirm && !host.paused && <Modal title="暂停本房语音？" onClose={() => setConfirm(false)} dismissible={!busy}
       footer={<><button className="button button--ghost" disabled={busy} onClick={() => setConfirm(false)}>取消</button>
         <button className="button button--danger" disabled={busy} onClick={change}>确认暂停</button></>}>
-      <p>本桌成员将退出语音，文字聊天和对局继续。恢复后需要各自重新加入。</p>
+      <p>本桌公聊和语音私聊将断开，文字聊天和对局继续。恢复后需要各自重新加入。</p>
     </Modal>}
   </div>;
 }
@@ -57,9 +63,11 @@ export function VoiceRoom({ enabled, roomId, snapshot, blocked, children }: {
   const [open, setOpen] = useState(false);
   const [wasJoined, setWasJoined] = useState(false);
   const [device, setDevice] = useState('');
-  const call = useRef<PublicCall | null>(null);
+  const call = useRef<VoiceCall | null>(null);
   const waiting = snapshot.phase === 'night' || (snapshot.phase === 'setup' && !!snapshot.rolesDealt);
   const connected = snapshot.network.connection === 'connected';
+  const privateVoice = useConversations(roomId, enabled && connected && available && !waiting);
+  const { privateId, send } = privateVoice;
 
   useEffect(() => {
     if (!enabled || !connected) return;
@@ -109,24 +117,52 @@ export function VoiceRoom({ enabled, roomId, snapshot, blocked, children }: {
 
   const settings = () => setOpen(true);
   function action() {
-    if (!enabled || !available || !connected || waiting || blocked) return;
+    if (!enabled || !available || !connected || waiting || blocked || privateId) return;
     if (state.status === 'joined') return settings();
     if (state.status === 'joining' || call.current) return;
-    const instance = new PublicCall(next => {
+    start();
+  }
+  function start(callId?: string) {
+    const instance = new VoiceCall(next => {
       if (call.current !== instance) return;
-      if (next.status === 'idle') { call.current = null; setOpen(false); }
+      if (next.status === 'idle') {
+        call.current = null;
+        setOpen(false);
+        if (callId && next.error) {
+          notify(next.error, 'error');
+          void send({ action: 'end', callId }, true);
+        }
+      }
       if (next.status === 'joined') setWasJoined(true);
       setState(next);
-    });
+    }, callId);
     call.current = instance;
     void instance.join(roomId);
   }
+  // Start a fresh muted transport for each private call. Never reuse the public microphone.
+  useEffect(() => {
+    if (!privateId) {
+      if (call.current?.callId) call.current.close();
+      return;
+    }
+    call.current?.close();
+    setOpen(false);
+    setWasJoined(true);
+    start(privateId);
+    return () => { if (call.current?.callId === privateId) call.current.close(); };
+  }, [privateId, roomId]);
   function toggleMic() {
+    if (blocked || privateId !== call.current?.callId) return;
     if (state.mic === 'off') void call.current?.unmute(device);
     else call.current?.mute();
   }
   const value = enabled && available ? { state, action, toggleMic, settings, connected, waiting, wasJoined,
-    exit() { call.current?.close(); setWasJoined(false); }, resume() { call.current?.resumeAudio(); },
+    privateVoice, blocked, roomMembers: snapshot.roomMembers, mute() { call.current?.mute(); },
+    exit() {
+      call.current?.close();
+      if (privateId) void send({ action: 'end', callId: privateId }, true);
+      else setWasJoined(false);
+    }, resume() { call.current?.resumeAudio(); },
   } : null;
 
   const control = access.hostControl;
@@ -142,7 +178,10 @@ export function VoiceRoom({ enabled, roomId, snapshot, blocked, children }: {
     },
   } : null;
   return <Context.Provider value={value}>
-    <HostContext.Provider value={owner}>{children}</HostContext.Provider>
+    <PairContext.Provider value={{ members: snapshot.roomMembers,
+      pairs: enabled && connected && !waiting ? privateVoice.pairs ?? access.pairs ?? [] : [] }}>
+      <HostContext.Provider value={owner}>{children}</HostContext.Provider>
+    </PairContext.Provider>
     {value && open && call.current && state.status === 'joined' &&
       <VoiceSettings ui={value} call={call.current} members={snapshot.roomMembers} device={device}
         selectDevice={id => { call.current?.mute(); setDevice(id); }} close={() => setOpen(false)} />}
@@ -159,10 +198,11 @@ function MicButton({ ui }: { ui: VoiceUI }) {
   </button>;
 }
 
-export function VoiceBar() {
+export function VoiceBar({ mobile = false }: { mobile?: boolean }) {
   const ui = useContext(Context);
   if (!ui) return null;
   const { state, waiting, connected, wasJoined } = ui;
+  if (ui.privateVoice.privateId) return mobile ? null : <PrivateVoicePanel />;
   const joining = state.status === 'joining';
   const joined = state.status === 'joined';
   const error = connected && !waiting && state.error;
@@ -182,9 +222,66 @@ export function VoiceBar() {
   </div>;
 }
 
-export function ChatVoice() {
+export function InviteVoice({ targetId }: { targetId: string }) {
   const ui = useContext(Context);
   if (!ui || ui.waiting || !ui.connected) return null;
+  const { privateVoice, roomMembers } = ui;
+  const me = roomMembers.find(m => m.self);
+  const other = roomMembers.find(m => m.id === targetId);
+  if (!me?.seat || me.storyteller || !other?.seat || other.storyteller || other.self || other.aiControlled) return null;
+  const busy = privateVoice.pairs?.some(p => p.includes(targetId));
+  const stage = privateVoice.call?.otherId === targetId ? privateVoice.call.stage : undefined;
+  const label = stage === 'active' ? '私聊中' : stage === 'connecting' ? '连接中' :
+    stage === 'outgoing' ? '等待接听' : stage === 'incoming' ? '来电' : busy ? '对方忙' : '语音私聊';
+  return <button type="button" className="chat-voice chat-voice--invite" aria-label="发起语音私聊"
+    title="接通后双方离开公聊，其他人可看到私聊座号"
+    disabled={ui.blocked || !privateVoice.ready || !!privateVoice.call || busy}
+    onClick={() => {
+      ui.mute();
+      void privateVoice.send({ action: 'invite', targetId });
+    }}><Phone size={15} />{label}</button>;
+}
+
+export function PrivateVoicePanel({ invitationsOnly = false }: { invitationsOnly?: boolean }) {
+  const ui = useContext(Context);
+  const call = ui?.privateVoice.call;
+  if (!ui || !call) return null;
+  const { send, privateId } = ui.privateVoice;
+  const other = ui.roomMembers.find(m => m.id === call.otherId);
+  const name = (other?.seat ? other.seat + ' 号 · ' : '') + (other?.name ?? '玩家');
+  if (!privateId) {
+    const incoming = call.stage === 'incoming';
+    return <section className="voice-invitation" aria-label="语音私聊邀请" aria-live="polite">
+      <div className="voice-invite-copy">
+        <strong><PhoneIncoming size={16} /><span>{incoming ? name + ' 邀你私聊' : '等待 ' + name + ' 接听'}</span></strong>
+        <small>接通后退出公聊并闭麦，全桌可见双方座号</small>
+      </div>
+      <div className="voice-invite-actions">
+        <button type="button" onClick={() => void send({ action: 'end', callId: call.id })}>{incoming ? '拒绝' : '取消邀请'}</button>
+        {incoming && <button type="button" className="voice-answer" disabled={ui.blocked} onClick={() => {
+          ui.mute();
+          void send({ action: 'accept', callId: call.id });
+        }}><Phone size={15} />接听</button>}
+      </div>
+    </section>;
+  }
+  if (invitationsOnly) return null;
+  const ready = call.stage === 'active' && ui.state.status === 'joined';
+  return <div className="voice-strip voice-private" role="group" aria-label="语音私聊">
+    <button className="voice-partner" type="button" disabled={!ready} onClick={ui.settings}
+      title={name + ' · 私聊声音设置'} aria-label={name + ' · 私聊声音设置'}>
+      <Phone size={15} /><span><strong>{name}</strong><small>{ready ? '私聊中 · 仅两人可听' : '正在连接私聊…'}</small></span>
+    </button>
+    {ready && <MicButton ui={ui} />}
+    {ui.state.blocked && <button type="button" onClick={ui.resume}>恢复声音</button>}
+    <button type="button" className="voice-hangup" onClick={ui.exit} aria-label="挂断私聊"><PhoneOff size={16} />挂断</button>
+    {ui.state.error && <small role="status">{ui.state.error}</small>}
+  </div>;
+}
+
+export function ChatVoice() {
+  const ui = useContext(Context);
+  if (!ui || ui.waiting || !ui.connected || ui.privateVoice.privateId) return null;
   const joined = ui.state.status === 'joined';
   return <button className="chat-voice" type="button" onClick={ui.action} disabled={ui.state.status === 'joining'}
     title={joined ? '声音设置' : '加入公共语音'} aria-label={joined ? '管理公共语音' : '从大群聊加入语音'}>
@@ -194,6 +291,14 @@ export function ChatVoice() {
 
 export function VoiceIndicator({ account, memberList = false }: { account?: string; memberList?: boolean }) {
   const ui = useContext(Context);
+  const { pairs, members } = useContext(PairContext);
+  const pair = pairs.find(p => account && p.includes(account));
+  if (pair) {
+    const other = members.find(m => m.id === (pair[0] === account ? pair[1] : pair[0]));
+    const label = '与' + (other?.seat ? other.seat + ' 号' : other?.name ?? '玩家') + '私聊中';
+    return memberList ? <span className="voice-pair"><Phone size={13} />{label}</span> :
+      <span className="voice-seat is-private" role="img" aria-label={label} title={label}><Phone size={11} />{other?.seat}</span>;
+  }
   if (!account || !ui || ui.state.status !== 'joined') return null;
   const entry = ui.state.members.find(m => m.accountId === account);
   if (!entry) return null;
@@ -206,7 +311,7 @@ export function VoiceIndicator({ account, memberList = false }: { account?: stri
 }
 
 function VoiceSettings({ ui, call, members, device, selectDevice, close }: {
-  ui: VoiceUI; call: PublicCall; members: RoomMember[]; device: string; selectDevice(id: string): void; close(): void;
+  ui: VoiceUI; call: VoiceCall; members: RoomMember[]; device: string; selectDevice(id: string): void; close(): void;
 }) {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const { state } = ui;
@@ -218,8 +323,9 @@ function VoiceSettings({ ui, call, members, device, selectDevice, close }: {
     media.addEventListener?.('devicechange', refresh);
     return () => media.removeEventListener?.('devicechange', refresh);
   }, [state.mic]);
-  return <Modal title="公共语音" onClose={close} footer={<>
-    <button className="button button--danger" type="button" onClick={ui.exit}>退出语音</button>
+  const privateCall = !!ui.privateVoice.privateId;
+  return <Modal title={privateCall ? '语音私聊' : '公共语音'} onClose={close} footer={<>
+    <button className="button button--danger" type="button" onClick={ui.exit}>{privateCall ? '挂断私聊' : '退出语音'}</button>
     <button className="button button--primary" type="button" onClick={close}>完成</button></>}>
     <div className="voice-settings">
       <div className="voice-device"><MicButton ui={ui} />
@@ -230,7 +336,7 @@ function VoiceSettings({ ui, call, members, device, selectDevice, close }: {
       </div>
       {state.error && <p role="status">{state.error}</p>}
       {state.blocked && <button className="button button--secondary" type="button" onClick={ui.resume}>点击恢复声音</button>}
-      <h3>正在公聊 · {state.members.length} 人</h3>
+      <h3>{privateCall ? '仅你和对方能听见' : '正在公聊 · ' + state.members.length + ' 人'}</h3>
       {state.members.map(({ peer, accountId }) => {
         const member = members.find(m => m.id === accountId);
         const listener = member && !member.storyteller && !member.seat;

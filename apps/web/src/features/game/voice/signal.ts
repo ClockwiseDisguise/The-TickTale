@@ -11,7 +11,7 @@ export class VoiceSignal {
 
   constructor(event: (message: VoiceEvent) => void, lost: (reason: string) => void) {
     this.socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/voice');
-    this.socket.onclose = e => lost(e.code === 4004 ? '同时使用语音的房间已满，请稍后重试'
+    this.socket.onclose = e => lost(e.code === 4006 ? '' : e.code === 4004 ? '同时使用语音的房间已满，请稍后重试'
       : e.code === 4005 ? '本桌语音人数已满，请稍后重试'
       : e.code === 4003 ? '目前无法加入语音，仍可使用文字聊天'
       : e.code === 4002 ? '此账号已在另一页面加入语音，请先在那里退出'

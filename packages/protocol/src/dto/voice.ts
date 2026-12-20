@@ -5,7 +5,13 @@ import { identifierSchema, roomCodeSchema } from '../schemas/common.js';
 const id = z.number().int().positive().safe();
 const peer = z.uuid();
 const parameters = z.record(z.string(), z.unknown());
-const join = z.strictObject({ id, action: z.literal('join'), roomId: roomCodeSchema });
+const join = z.strictObject({ id, action: z.literal('join'), roomId: roomCodeSchema, callId: z.uuid().optional() });
+const conversationCommands = [
+  z.strictObject({ id, action: z.literal('watch'), roomId: roomCodeSchema }),
+  z.strictObject({ id, action: z.literal('invite'), targetId: identifierSchema }),
+  z.strictObject({ id, action: z.literal('accept'), callId: z.uuid() }),
+  z.strictObject({ id, action: z.literal('end'), callId: z.uuid() }),
+] as const;
 const operations = [
   z.strictObject({ id, action: z.literal('listen'), rtpCapabilities: parameters }),
   z.strictObject({ id, action: z.literal('connect'), direction: z.enum(['send', 'recv']), dtlsParameters: parameters }),
@@ -13,7 +19,7 @@ const operations = [
   z.strictObject({ id, action: z.literal('mute') }),
   z.strictObject({ id, action: z.literal('resume'), consumerId: identifierSchema }),
 ] as const;
-export const voiceRequest = z.discriminatedUnion('action', [join, ...operations]);
+export const voiceRequest = z.discriminatedUnion('action', [join, ...conversationCommands, ...operations]);
 export type VoiceRequest = z.infer<typeof voiceRequest>;
 export type VoiceOperation = WithoutId<VoiceRequest>;
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
@@ -34,7 +40,16 @@ const media = z.discriminatedUnion('type', [
 ]);
 export type VoiceMedia = z.infer<typeof media>;
 export const voiceDelivery = z.strictObject({ peer, message: media });
-export const voiceEvent = z.union([media, z.strictObject({
+const pairs = z.array(z.tuple([identifierSchema, identifierSchema])).max(32);
+const conversations = z.strictObject({
+  type: z.literal('conversations'), pairs,
+  call: z.strictObject({
+    id: z.uuid(), otherId: identifierSchema, stage: z.enum(['outgoing', 'incoming', 'connecting', 'active']),
+  }).optional(),
+  notice: z.string().optional(),
+});
+export type Conversations = z.infer<typeof conversations>;
+export const voiceEvent = z.union([media, conversations, z.strictObject({
   type: z.literal('roster'), self: peer, canSpeak: z.boolean(),
   members: z.array(z.strictObject({ peer, accountId: identifierSchema })).max(64),
 })]);
@@ -57,7 +72,7 @@ export type VoiceUpdate = z.infer<typeof voiceUpdate>;
 export const voiceRoomAction = z.strictObject({ roomId: roomCodeSchema, createdAt: z.int().nonnegative(), paused: z.boolean() });
 export type VoiceRoomAction = z.infer<typeof voiceRoomAction>;
 export const voiceRoomAccess = z.strictObject({
-  enabled: z.boolean(), hostControl: z.strictObject({ createdAt: z.int(), paused: z.boolean() }).optional(),
+  enabled: z.boolean(), pairs: pairs.optional(), hostControl: z.strictObject({ createdAt: z.int(), paused: z.boolean() }).optional(),
 });
 export type VoiceRoomAccess = z.infer<typeof voiceRoomAccess>;
 export const relayMetrics = z.strictObject({
