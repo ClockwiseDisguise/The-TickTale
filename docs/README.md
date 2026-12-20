@@ -17,6 +17,7 @@
 
 | 主题 | 操作或设计 | 实现或记录 |
 | --- | --- | --- |
+| 新增角色 | [后端、前端与 AI 开发规范](guides/development/character-development.md) | [华灯初上与山雨欲来 47 人分批计划](huadeng-roles-20261220/README.md) · [相克索引](huadeng-roles-20261220/interactions.md) |
 | 实验性角色阶段 1–2 | [21 角色推进指引](experimental-roles-phase1-2-20261208/README.md) | [后端实施与验收报告（2026-12-08）](experimental-roles-phase1-2-20261208/04-implementation-report.md) |
 | 房间与说书人 | [开房与转交主持](guides/gameplay/room-entry.md) · [准备阶段交互需求](design/ui/requirements/03-房间准备阶段.md) | [服务端通信与主持接入](reference/platform/CommunicationAndStorytellerDevelopment.md) |
 | AI 玩家 | [在普通房间添加 AI](guides/gameplay/ai-seats.md) · [玩家运行架构](design/ai/player-refactor-architecture.md) · [历史提示词设计](design/ai/old/AICognitionArchitecture.md) | [何时请求模型、如何投递](reference/ai/README.md) · [提示词文本出处](reference/ai/AIPromptTextSources.md) · [请求字段的生成](reference/ai/AIPromptKeyGeneration.md) · [历史五人局实测](records/validation/ai-players/ai-five-seat-deepseek-20261121.md) |

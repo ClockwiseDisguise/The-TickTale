@@ -8,3 +8,4 @@
 | 一个人游玩，由 AI 操控其他玩家席 | [普通房间的 AI 席位](gameplay/ai-seats.md) |
 | 在一台设备上切换身份、手动演练 | [拟想对决](gameplay/simulator.md) |
 | 修改页面上的固定文案 | [前端文案修改步骤](development/frontend-copy.md) |
+| 新增、改版或复查角色，贯通后端、前端与 AI | [角色开发规范与流程](development/character-development.md) |
