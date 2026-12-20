@@ -307,7 +307,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const roomHost = snapshot.roomMembers.some(member => member.self && member.host);
   const isHostAccount = snapshot.isRoomHost ?? roomHost;
   const canManageAccess = active && roomManagement && isHostAccount && preparing && !live && !simulation;
-  const trialGame = preparing && snapshot.roomMembers.some(member => member.guest);
   useEffect(() => {
     if (!canManageAccess) { setInvitePanel(undefined); setSetKeyOpen(false); }
   }, [canManageAccess]);
@@ -908,7 +907,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
         <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
         <div className="room-heading__meta">{guestGuide}{inviteButton}{roomMeta}</div>
       </div>}
-      {trialGame && <p className="room-trial-notice" role="status">有游客参与，本局不计正式战绩。</p>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">
           <div className="game-box__heading">

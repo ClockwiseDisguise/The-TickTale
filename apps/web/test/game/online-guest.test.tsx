@@ -30,7 +30,7 @@ it('lets an online guest host use temporary scripts, room controls and chat with
   };
   render(<GameRoom room={{ ...room, profile }} adapterFactory={() => store.adapter}
     onLeave={() => {}} onProfile={() => {}} onFriends={() => {}} onSettings={() => {}} />);
-  expect(screen.getByText(/本局不计正式战绩/)).toBeTruthy();
+  expect(screen.queryByText(/本局不计正式战绩/)).toBeNull();
   expect(screen.getByRole('button', { name: '邀请' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '暗流涌动' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /管理常用|配置 AI 玩家|交给 AI/ })).toBeNull();

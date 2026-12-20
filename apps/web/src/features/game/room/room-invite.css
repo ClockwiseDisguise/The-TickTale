@@ -48,15 +48,6 @@
   gap: 10px;
 }
 .room-invite__access .text-button { display: inline-flex; gap: 6px; align-items: center; }
-.room-trial-notice {
-  margin: 0;
-  padding: 5px 10px;
-  font-size: .8125rem;
-  text-align: center;
-  color: var(--gold-bright);
-  background: var(--surface-soft);
-}
 @media (max-width: 440px) {
   .room-invite .button { min-height: 44px; padding-inline: 8px; font-size: .875rem; }
-  .room-trial-notice { font-size: .75rem; }
 }
