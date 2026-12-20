@@ -292,7 +292,7 @@ export function createSinglePlayerService(options: {
       const host = { ...owner, displayName: mode === 'ai-storyteller' ? '房主管理' : '说书人' };
       sim.profiles.set(host.id, host);
       sim.hostId = host.id;
-      const room = await send(sim, host, 'room.create', { title: mode === 'live-storytelling' ? '说书辅助' : mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
+      const room = await send(sim, host, 'room.create', { title: mode === 'live-storytelling' ? '电子魔典' : mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
       sim.roomId = room.id;
       await send(sim, host, 'room.chooseStoryteller', { roomId: room.id, kind: mode === 'ai-storyteller' ? 'ai' : 'human' });
       if (mode === 'live-storytelling') await send(sim, host, 'room.setRoutineConfirmation', { roomId: room.id, confirmRoutineActions: false });

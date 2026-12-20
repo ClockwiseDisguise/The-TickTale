@@ -15,7 +15,7 @@ const MASCOT_OPTIONS: ReadonlyArray<{ value: Live2DMode; label: string }> = [
 ];
 const MASCOT_DESCRIPTION: Record<Live2DMode, string> = {
   off: '不显示 Live2D 看板娘。',
-  game: '只在房间、说书辅助和单人模拟中显示。',
+  game: '只在房间、电子魔典和单人模拟中显示。',
   global: '在大厅、个人页和登录页也显示。',
 };
 

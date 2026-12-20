@@ -24,7 +24,7 @@ export function createGuestRoutes(deps: HttpDependencies) {
     try {
       if (path === base) {
         const { mode } = parseBody(simulationCreateSchema, body);
-        if (mode !== 'live-storytelling') throw new HttpError(403, 'forbidden', '游客仅可使用说书辅助');
+        if (mode !== 'live-storytelling') throw new HttpError(403, 'forbidden', '游客仅可使用电子魔典');
         if (cookie) guardRateLimitKey(operations, cookie);
         const { token, response } = await guests.open(cookie, () => guardRateLimit(creation, req, base));
         if (cookie !== token) res.setHeader('Set-Cookie', `${name}=${token}; ${flags}`);

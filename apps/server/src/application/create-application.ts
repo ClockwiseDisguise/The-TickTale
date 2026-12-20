@@ -75,7 +75,7 @@ function createInviteToken() {
   return Array.from({ length: 8 }, () => inviteAlphabet[randomInt(inviteAlphabet.length)]).join('');
 }
 
-// 说书辅助的房间由服务器私有实例创建，随机入座令牌只在实例内使用。
+// 电子魔典的房间由服务器私有实例创建，随机入座令牌只在实例内使用。
 // 用实例独有的密钥校验同一批虚拟玩家，不对每个座位重复计算用户口令哈希。
 function createSimulationRoomKeys() {
   const secret = randomBytes(32);

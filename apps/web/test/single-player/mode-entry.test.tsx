@@ -16,8 +16,8 @@ it('opens the storyteller assistant directly without an AI mode selection', asyn
   });
   const enter = vi.fn();
   render(<AccountLobby onEnterRoom={() => {}} onEnterSinglePlayer={enter} />);
-  fireEvent.click(await screen.findByRole('tab', { name: '说书辅助' }));
-  fireEvent.click(await screen.findByRole('button', { name: /打开说书辅助/ }));
+  fireEvent.click(await screen.findByRole('tab', { name: '电子魔典' }));
+  fireEvent.click(await screen.findByRole('button', { name: /打开电子魔典/ }));
   expect(enter).toHaveBeenCalledOnce();
   expect(enter).toHaveBeenCalledWith('live-storytelling');
   expect(screen.queryByRole('heading', { name: '选择模拟方式' })).toBeNull();

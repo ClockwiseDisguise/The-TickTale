@@ -193,7 +193,7 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   render(<StrictMode><GuestStorytellerPage /></StrictMode>);
   await act(async () => { await vi.dynamicImportSettled(); });
-  const heading = await screen.findByRole('heading', { name: '说书辅助 · 游客' });
+  const heading = await screen.findByRole('heading', { name: '电子魔典 · 游客' });
   expect(heading).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
   const switcher = screen.getByRole('radiogroup', { name: '界面主题' });
@@ -227,8 +227,8 @@ it('opens the current live save directly without loading the simulation or switc
   render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
   expect(reads.some(path => path.startsWith('/api/single-player'))).toBe(false);
-  fireEvent.click(await screen.findByRole('tab', { name: '说书辅助' }));
-  fireEvent.click(await screen.findByRole('button', { name: /打开说书辅助/ }));
+  fireEvent.click(await screen.findByRole('tab', { name: '电子魔典' }));
+  fireEvent.click(await screen.findByRole('button', { name: /打开电子魔典/ }));
   await screen.findByRole('tab', { name: '对局设置' });
   expect(requests.mock.calls.filter(([path]) => String(path).startsWith('/api/single-player')))
     .toEqual([['/api/single-player', expect.objectContaining({ method: 'POST', body: JSON.stringify({ mode: 'live-storytelling' }) })]]);
@@ -429,7 +429,7 @@ it('returns a removed nested AI bookmark to the lobby without opening an AI game
   history.replaceState({}, '', '#single-player/ai-storyteller/old-game');
   render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
-  await screen.findByRole('tab', { name: '说书辅助' });
+  await screen.findByRole('tab', { name: '电子魔典' });
   expect(reads.some(read => read.includes('/single-player'))).toBe(false);
 });
 

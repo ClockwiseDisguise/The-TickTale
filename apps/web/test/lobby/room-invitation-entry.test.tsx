@@ -210,7 +210,7 @@ it('keeps guest play separate from the offline assistant and account-only routes
   history.replaceState({}, '', '#login');
   const { fetcher } = serve();
   render(<App />);
-  expect((await screen.findByRole('link', { name: '说书辅助' })).getAttribute('href')).toBe('/storyteller/');
+  expect((await screen.findByRole('link', { name: '电子魔典' })).getAttribute('href')).toBe('/storyteller/');
   const clock = document.querySelector('.clock-dial');
   click('游客联机');
   expect(screen.getByLabelText(/^昵称/)).toBe(document.activeElement);

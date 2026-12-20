@@ -79,12 +79,12 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
     if (!owner) return;
     if (!live) try { sessionStorage.setItem(actorStorageKey(owner.id, state.id), selectedActorId); } catch { /* Selection still works without browser storage. */ }
     replaceView({ surface: 'single-player' }, `#single-player/${live ? 'live-storytelling/' : ''}${encodeURIComponent(state.id)}`);
-    document.title = live ? '说书辅助 · The TickTale' : '单人模拟 · The TickTale';
+    document.title = live ? '电子魔典 · The TickTale' : '单人模拟 · The TickTale';
   }, [state.id, selectedActorId, owner?.id]);
   useEffect(() => {
     if (restarting) return;
     const refresh = () => { if (document.visibilityState !== 'hidden') void session.refresh().catch(() => {}); };
-    // 说书辅助进入时已有主持人的最新快照；模拟对局可能需要另一个玩家的视角。
+    // 电子魔典进入时已有主持人的最新快照；模拟对局可能需要另一个玩家的视角。
     if (!live) refresh();
     const timer = setInterval(refresh, 1_500);
     document.addEventListener('visibilitychange', refresh);
@@ -162,7 +162,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
 
 type Actor = SimulationState['actors'][number];
 function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, onRestart, onSwitch, roomHeadingControl, mobileAccount }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; onRestart?(): void; onSwitch?(state: SimulationState): void; roomHeadingControl?: ReactNode; mobileAccount?: AccountMenuProps }) {
-  const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: state.mode === 'live-storytelling' ? '说书辅助' : '单人模拟', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
+  const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: state.mode === 'live-storytelling' ? '电子魔典' : '单人模拟', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
   const live = state.mode === 'live-storytelling';
   const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, {
     connectionFactory: session.connectionFactory(actor.id), now: session.now, liveStorytelling: live,

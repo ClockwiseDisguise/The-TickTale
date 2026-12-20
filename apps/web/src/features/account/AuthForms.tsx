@@ -41,7 +41,7 @@ export function AuthMenu({ onNavigate, notify }: {
         <VenetianMask size={21} aria-hidden="true" /><strong>游客联机</strong><ArrowRight size={17} aria-hidden="true" />
       </button>
       <a href="/storyteller/">
-        <BookOpenText size={21} aria-hidden="true" /><strong>说书辅助</strong><ArrowRight size={17} aria-hidden="true" />
+        <BookOpenText size={21} aria-hidden="true" /><strong>电子魔典</strong><ArrowRight size={17} aria-hidden="true" />
       </a>
     </nav>
     <div className="auth-switch">

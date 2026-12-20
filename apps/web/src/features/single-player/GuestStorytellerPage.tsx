@@ -47,7 +47,7 @@ export function GuestStorytellerPage() {
       setLoaded({ session, Workspace });
     })().catch(failure => {
       if (active) setError(failure instanceof HttpFailure && failure.status === 429
-        ? '当前体验人数较多，请稍后再试。' : '暂时无法打开说书辅助，请检查网络后重试。');
+        ? '当前体验人数较多，请稍后再试。' : '暂时无法打开电子魔典，请检查网络后重试。');
     });
     return () => { active = false; session?.dispose(); };
   }, [attempt]);
@@ -68,11 +68,11 @@ export function GuestStorytellerPage() {
     window.location.replace('/');
   }
   if (!loaded) return error ? <main className="single-player-loading panel">
-    <h1>说书辅助</h1><p role="alert">{error}</p><div className="button-row">
+    <h1>电子魔典</h1><p role="alert">{error}</p><div className="button-row">
       <a className="button button--secondary" href="/">返回首页</a>
       <button type="button" className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新进入</button>
     </div>
-  </main> : <main className="loading-screen"><LoadingDots label="正在准备说书辅助…" /></main>;
+  </main> : <main className="loading-screen"><LoadingDots label="正在准备电子魔典…" /></main>;
   return <GuestExit.Provider value={leave}>
     <loaded.Workspace session={loaded.session} onLeave={leave} onReconnect={() => setAttempt(value => value + 1)} />
     {leaving && <Modal title="结束游客体验？" dismissible={!ending} onClose={() => setLeaving(false)}
