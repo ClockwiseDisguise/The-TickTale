@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, LogIn, UsersRound } from 'lucide-react';
 import { roomInviteResponseSchema, type RoomInvitePreviewDto } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
+import { readRoomInvite } from '../../shared/roomInviteLink';
 import { remoteGuestProfile } from '../../shared/sessionApi';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { Field } from '../../shared/ui/Field';
@@ -55,7 +56,7 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
     event.preventDefault();
     if (!preview || unavailable || activeRoom || loginRequired || !valid || busy || remaining) return;
     setBusy(true); setError('');
-    const current = () => location.hash === `#invite/${token}`;
+    const current = () => readRoomInvite(location.hash) === token;
     try {
       const identity = profile ?? await remoteGuestProfile(name);
       if (!current()) return;
@@ -90,7 +91,7 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
     <p className="eyebrow">房间邀请</p>
     <h1 className="auth-title">{preview?.title ?? '加入同伴的圆桌'}</h1>
     {preview && <p className="room-invitation__summary"><UsersRound size={18} />{preview.memberCount} / {preview.memberLimit} 人
-      <span>{needsKey ? '需要房间密钥' : preview.bypass ? '免密邀请' : '无需密钥'}</span></p>}
+      {preview.bypass && <span>免密邀请</span>}</p>}
     <form className="form-grid auth-form" onSubmit={submit} noValidate>
       {!preview && !error && <p role="status">正在读取邀请…</p>}
       {activeRoom ? <>
@@ -99,9 +100,9 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
       </> : unavailable ? <p role="alert" className="inline-error">{unavailable}</p> : preview && <>
         {loginRequired ? <p className="inline-error" role="alert">房主已暂停接收新游客，请登录账号后加入。</p> : <>
           {!profile && <GuestNameField value={name} onChange={value => { setName(value); setError(''); }} />}
-          {needsKey && <Field label="房间密钥" hint="请向房主获取密钥" error={roomKey ? validateRoomKey(roomKey) : undefined}>
+          {needsKey && <Field label="房间密钥" error={roomKey ? validateRoomKey(roomKey) : undefined}>
             <PasswordInput id="invite-room-key" name="roomKey" autoComplete="off" value={roomKey} maxLength={16}
-              placeholder="输入房间密钥" onChange={event => { setRoomKey(event.target.value); setError(''); }} />
+              placeholder="填写房主提供的密钥" onChange={event => { setRoomKey(event.target.value); setError(''); }} />
           </Field>}
           {!profile && <p className="auth-privacy">游客对局不计入正式战绩。</p>}
           <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy || remaining > 0}>

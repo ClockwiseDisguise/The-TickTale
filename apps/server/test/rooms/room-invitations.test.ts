@@ -94,7 +94,9 @@ it('binds invitations to the current room and permissions without revealing a pa
     return (await response.json() as { token: string }).token;
   };
   const normal = await share('normal'), bypass = await share('bypass');
-  expect(normal).not.toBe(bypass);
+  expect(normal).toMatch(/^[A-Za-z0-9]{12}$/);
+  expect(bypass).toMatch(/^[A-Za-z0-9]{23}$/);
+  expect(await share('normal')).toBe(normal);
   const preview = (token: string) => send('room-invites/preview', '', { token });
   expect(await (await preview(bypass)).json()).toEqual({
     id, title: '晚场', hasKey: true, allowGuests: true, bypass: true, memberCount: 1, memberLimit: 32, status: 'lobby',

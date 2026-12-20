@@ -9,7 +9,7 @@ export function unavailableInvitation(): RoomError {
 }
 
 /** 每间房最多保留两条链接。凭证仅在当前进程内查询，不随房间快照存储或广播。 */
-export function createRoomInvitations(generate?: () => string) {
+export function createRoomInvitations(generate?: (kind: InvitationKind) => string) {
   const byRoom = new Map<RoomId, Partial<Record<InvitationKind, string>>>();
   const byToken = new Map<string, { readonly id: RoomId; readonly instanceId?: number; readonly bypass: boolean }>();
 
@@ -35,7 +35,7 @@ export function createRoomInvitations(generate?: () => string) {
       const links = byRoom.get(room.id) ?? {};
       const current = links[kind];
       if (current) return current;
-      const token = generate?.();
+      const token = generate?.(kind);
       if (!token || byToken.has(token)) throw new RoomError('invalid-configuration', 'invalid invitation token generator');
       links[kind] = token;
       byRoom.set(room.id, links);

@@ -13,7 +13,7 @@ vi.mock('../../src/features/game/GameRoom', () => ({
   GameRoom: ({ room }: { room: RoomEntry }) => <h1>已入房 · {room.profile.displayName} · {room.viewer}</h1>,
 }));
 
-const token = 'A'.repeat(43);
+const token = 'A'.repeat(23);
 const guest = { ...profile, id: 'p1', displayName: '小青', avatar: null, guest: true as const };
 const account = { ...profile, avatar: null, tutorialSeen: false };
 const room = networkSnapshot().room;
@@ -26,7 +26,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const fill = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 beforeEach(() => {
-  history.replaceState({}, '', '#invite/' + token);
+  history.replaceState({}, '', '#i/' + token);
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('BroadcastChannel', undefined);
   mockDialogMethods();
@@ -96,6 +96,8 @@ it('previews without joining, explicitly signs in a guest, replaces the invite U
 });
 
 it('allows account login and retry on the original invitation when new guests are blocked, skipping the welcome page', async () => {
+  const token = '7mK9dYp4wX3q';
+  history.replaceState({}, '', '#i/' + token);
   const { bodies } = serve({ signedIn: guest, invitation: { allowGuests: false, bypass: false } });
   render(<App />);
   await screen.findByText(/暂停接收新游客/);
@@ -104,7 +106,7 @@ it('allows account login and retry on the original invitation when new guests ar
   await screen.findByAltText('登录验证码');
   fill('用户名', 'traveler'); fill('密码', 'secret-password'); fill('验证码', 'FAIL'); click('登录钟楼');
   await screen.findByText('验证码错误');
-  expect(location.hash).toBe('#invite/' + token);
+  expect(location.hash).toBe('#i/' + token);
   await waitFor(() => expect(screen.getByLabelText('验证码')).toHaveProperty('value', ''));
   fill('验证码', 'ABCD'); click('登录钟楼');
   await screen.findByRole('heading', { name: room.title });
@@ -161,8 +163,19 @@ it('returns to an existing room instead of joining a second room or replacing a 
   expect(bodies('/logout')).toHaveLength(0);
 });
 
+it('still opens a previous invitation and replaces its URL on entry', async () => {
+  const oldToken = 'a-_'.repeat(14) + 'b';
+  history.replaceState({}, '', '#invite/' + oldToken);
+  const { bodies } = serve({ signedIn: guest });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '加入房间' }));
+  await screen.findByText('已入房 · 小青 · player');
+  expect(bodies('/join')).toEqual([{ inviteToken: oldToken }]);
+  expect(location.hash).toBe('#room/' + room.id);
+});
+
 it('offers manual entry on a malformed link and asks for a missing key without losing the room number', async () => {
-  history.replaceState({}, '', '#invite/incomplete');
+  history.replaceState({}, '', '#i/incomplete');
   let first = true;
   const { bodies } = serve({ rejectJoin: () => {
     if (first) { first = false; return failure('wrong-room-key', '房间密钥不正确'); }

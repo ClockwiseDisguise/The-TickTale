@@ -21,6 +21,7 @@ import { remoteActiveRoom } from '../../features/lobby/roomsApi';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { HttpFailure } from '../../shared/network';
 import { hasPreviousView, pushView, replaceView } from '../../shared/viewHistory';
+import { readRoomInvite } from '../../shared/roomInviteLink';
 
 const ProfilePage = lazy(() => import('../../features/account/ProfilePage').then(module => ({ default: module.ProfilePage })));
 const SettingsPage = lazy(() => import('../../features/account/SettingsPage').then(module => ({ default: module.SettingsPage })));
@@ -37,13 +38,18 @@ export type AccountPage = AuthPage | 'invite' | 'lobby' | 'lobby-2d' | 'lobby-3d
 const pages: AccountPage[] = [...authPages, 'invite', 'lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'scripts', 'admin', 'wiki', 'about', 'welcome'];
 function isAuthPage(page?: AccountPage): page is AuthPage { return authPages.some(entry => entry === page); }
 const protectedPages: AccountPage[] = ['lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'profile', 'settings', 'friends', 'scripts', 'admin', 'wiki', 'welcome'];
-function hashPage(): AccountPage | undefined { const candidate = location.hash.slice(1).split('?')[0]?.split('/')[0] as AccountPage; return pages.includes(candidate) ? candidate : undefined; }
-function roomInviteToken() { return location.hash.startsWith('#invite/') ? location.hash.slice('#invite/'.length) : ''; }
+function hashPage(): AccountPage | undefined {
+  if (readRoomInvite(location.hash) !== undefined) return 'invite';
+  const candidate = location.hash.slice(1).split('?')[0]?.split('/')[0] as AccountPage;
+  return pages.includes(candidate) ? candidate : undefined;
+}
+function roomInviteToken() { return readRoomInvite(location.hash) ?? ''; }
 function guestTarget(target: AccountPage): AccountPage { return ['invite', 'join', 'create'].includes(target) ? target : 'lobby'; }
 function pageHash(target: AccountPage, requestedHash?: string | null): string {
   const raw = location.hash.slice(1);
   const base = raw.split('?')[0] ?? '';
-  if (target === 'invite' || target === 'wiki' || target === 'settings' || target === 'admin') {
+  if (target === 'invite' && readRoomInvite(location.hash) !== undefined) return location.hash;
+  if (target === 'wiki' || target === 'settings' || target === 'admin') {
     if (base === target || base.startsWith(`${target}/`)) return `#${raw}`;
     if (requestedHash?.slice(1).split(/[/?]/)[0] === target) return requestedHash;
   }

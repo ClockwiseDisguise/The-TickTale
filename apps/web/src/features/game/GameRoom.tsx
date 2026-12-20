@@ -234,7 +234,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const [confirmation, setConfirmation] = useState<{ title: string; body: string; action(): void } | null>(null);
   const [renameOpen, setRenameOpen] = useState(false);
   const [setKeyOpen, setSetKeyOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [invitePanel, setInvitePanel] = useState<'share' | 'settings'>();
   const [distributionOpen, setDistributionOpen] = useState(false);
   const [publicClaimOpen, setPublicClaimOpen] = useState(false);
   const [managedSeatId, setManagedSeatId] = useState<string | null>(null);
@@ -309,7 +309,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const canManageAccess = active && roomManagement && isHostAccount && preparing && !live && !simulation;
   const trialGame = preparing && snapshot.roomMembers.some(member => member.guest);
   useEffect(() => {
-    if (!canManageAccess) { setInviteOpen(false); setSetKeyOpen(false); }
+    if (!canManageAccess) { setInvitePanel(undefined); setSetKeyOpen(false); }
   }, [canManageAccess]);
   const shouldCheckHostAi = canManageAccess && !onlineGuest;
   useEffect(() => {
@@ -791,11 +791,11 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     seatCount={snapshot.seats.length} onSeatViewChange={setSeatView}
     canRename={roomManagement && snapshot.isRoomHost === true} onRename={() => setRenameOpen(true)}
     canSetRoomKey={canManageAccess} onSetRoomKey={() => setSetKeyOpen(true)}
-    onAccessSettings={canManageAccess ? () => setInviteOpen(true) : undefined}
+    onAccessSettings={canManageAccess ? () => setInvitePanel('settings') : undefined}
     themeSwitch={exitGuest || onlineGuest ? <GuestThemeSwitch /> : undefined} />;
   const inviteButton = canManageAccess && <button type="button" aria-label="邀请" title="邀请"
     className="button button--secondary button--small"
-    disabled={remoteWriteBlocked(snapshot)} onClick={() => setInviteOpen(true)}>
+    disabled={remoteWriteBlocked(snapshot)} onClick={() => setInvitePanel('share')}>
     <UserPlus size={17} aria-hidden="true" />邀请
   </button>;
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
@@ -1025,7 +1025,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
         onClear={() => seatNotes.clearSeat(target.id)}
         onClose={() => setNoteSeatId(null)} /> : null;
     })()}
-    {canManageAccess && !publicDeclarationOpen && inviteOpen && <RoomInviteDialog roomId={room.id} onClose={() => setInviteOpen(false)} />}
+    {canManageAccess && !publicDeclarationOpen && invitePanel && <RoomInviteDialog roomId={room.id}
+      showSettings={invitePanel === 'settings'} onClose={() => setInvitePanel(undefined)} />}
     {canManageAccess && !publicDeclarationOpen && setKeyOpen && <SetRoomKeyDialog busy={remoteWriteBlocked(snapshot)} hasKey={snapshot.hasKey}
       onClose={() => setSetKeyOpen(false)} onSubmit={roomKey => send(roomKey === null
         ? { type: 'setRoomKey', removeKey: true } : { type: 'setRoomKey', text: roomKey }, () => setSetKeyOpen(false))} />}

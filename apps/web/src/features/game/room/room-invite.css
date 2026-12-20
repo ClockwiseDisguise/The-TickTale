@@ -1,33 +1,52 @@
+.modal:has(.room-invite) { max-width: 376px; }
 .room-invite {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  gap: 12px;
+  gap: 14px;
   font-size: .9rem;
 }
 .room-invite p { margin: 0; line-height: 1.55; }
-.room-invite > svg { border-radius: var(--radius-sm); }
-.room-invite__warning { color: var(--warning); }
-.room-invite__kinds, .room-invite__link {
+.room-invite > svg { max-width: 100%; height: auto; border-radius: var(--radius-sm, 8px); }
+.room-invite__warning { color: var(--gold-bright); font-size: .8125rem; }
+.room-invite__kinds {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+  background: var(--surface-soft);
+  border-radius: 8px;
+}
+.room-invite__kinds button, .room-invite__settings {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  min-height: 40px;
+}
+.room-invite__kinds button { border-radius: 6px; }
+.room-invite__kinds button[aria-pressed="true"] {
+  color: var(--gold-bright);
+  background: var(--surface-raised);
+  font-weight: 600;
+}
+.room-invite__link { width: 100%; min-width: 0; margin: 0; }
+.room-invite__settings {
+  display: flex;
+  width: 100%;
   align-items: center;
   gap: 8px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
 }
-.room-invite__link { grid-template-columns: minmax(0, 1fr) auto; }
-.room-invite__link .field { min-width: 0; margin: 0; }
-.room-invite__link input { min-width: 0; width: 100%; text-overflow: ellipsis; }
+.room-invite__settings span { margin-left: auto; font-size: .8125rem; }
+.room-invite__settings[aria-expanded="true"] svg { transform: rotate(180deg); }
+.room-invite__kinds button:hover, .room-invite__settings:hover { color: var(--gold-bright); }
 .room-invite__access {
   width: 100%;
   display: grid;
   justify-items: start;
   gap: 10px;
-  padding-top: 16px;
-  margin-top: 4px;
-  border-top: 1px solid var(--line);
 }
-.room-invite__access .muted { font-size: .8rem; }
 .room-invite__access .text-button { display: inline-flex; gap: 6px; align-items: center; }
 .room-trial-notice {
   margin: 0;
@@ -38,6 +57,6 @@
   background: var(--surface-soft);
 }
 @media (max-width: 440px) {
-  .room-invite .button { padding-inline: 8px; font-size: .8125rem; }
+  .room-invite .button { min-height: 44px; padding-inline: 8px; font-size: .875rem; }
   .room-trial-notice { font-size: .75rem; }
 }

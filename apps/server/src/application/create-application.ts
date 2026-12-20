@@ -68,6 +68,13 @@ function mapSeatSnapshot(game: GameDto | null): AuthorizedSeatHistory['game'] {
       ballots: voting.ballots.map(({ seat, raised, counted, votes }) => ({ seat, raised, counted, votes })) } : null };
 }
 
+// 避开易混淆的字符与聊天软件可能截断的标点。免密链接可代替房间密钥，保留至少 128 位随机性。
+const inviteAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz';
+function createInviteToken(kind: 'normal' | 'bypass') {
+  const length = kind === 'bypass' ? 23 : 12;
+  return Array.from({ length }, () => inviteAlphabet[randomInt(inviteAlphabet.length)]).join('');
+}
+
 // 说书辅助的房间由服务器私有实例创建，随机入座令牌只在实例内使用。
 // 用实例独有的密钥校验同一批虚拟玩家，不对每个座位重复计算用户口令哈希。
 function createSimulationRoomKeys() {
@@ -126,7 +133,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   const personas = Object.values(options.playerContent?.personas.cards ?? {}).map(({ id, nickname }) => ({ id, nickname }));
   const saved = options.manualProgression && options.simulationOwner ? options.liveStorytelling?.saved : undefined;
   const manager = createRoomManager({ repository: createInMemoryRoomRepository(),
-    inviteToken: () => randomBytes(32).toString('base64url'),
+    inviteToken: createInviteToken,
     manualProgression: options.manualProgression,
     liveStorytelling: options.manualProgression && options.simulationOwner ? options.liveStorytelling : undefined,
     roomId: () => (saved?.roomId ?? String(randomInt(100000, 1_000_000))) as RoomId, now,
