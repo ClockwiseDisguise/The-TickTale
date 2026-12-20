@@ -35,18 +35,19 @@
 .auth-submit:hover:enabled > svg { transform: translateX(4px); }
 .auth-switch { text-align: center; color: var(--muted); font-size: .875rem; }
 .auth-switch .text-button { font-size: inherit; margin-left: 4px; }
-.auth-menu { display: grid; gap: 12px; }
-.auth-menu > :is(button, a) {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 48px; padding: 8px 16px; text-align: left;
+.auth-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.auth-tabs > * {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 8px 12px;
   color: var(--clock-accent); text-decoration: none; font-size: .9375rem;
   border: 1px solid color-mix(in srgb, currentColor 48%, transparent); border-radius: 6px;
   background: color-mix(in srgb, currentColor 6%, transparent);
 }
-.auth-menu > :is(button, a):is(:hover, :focus-visible) {
+.auth-tabs > :is(button, a):is(:hover, :focus-visible) {
   background: color-mix(in srgb, currentColor 13%, transparent); border-color: currentColor;
 }
-.auth-menu strong { flex: 1; letter-spacing: .045em; }
+.auth-tabs strong { letter-spacing: .045em; }
+.guest-form__submit { justify-self: end; }
 .room-invitation .auth-title { overflow-wrap: anywhere; }
 .room-invitation__summary { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--muted); margin-bottom: 24px; }
 .room-invitation__summary span { margin-left: auto; color: var(--clock-accent); }

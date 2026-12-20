@@ -38,12 +38,12 @@ it('uses captcha login, closed registration and room keys in the original accoun
   if(path==='/api/rooms/123456/join'){expect(JSON.parse(String(init?.body))).toEqual({roomKey:'secret42'});return new Response(JSON.stringify(room));}
   if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);
  });vi.stubGlobal('fetch',fetcher);render(<App/>);
- const signIn = await screen.findByRole('button', { name: '账号登录' }, { timeout: 5000 });
+ await screen.findByRole('heading',{name:'欢迎回到钟楼'}, { timeout: 5000 });
  expect(document.querySelector('.auth-illustration')).toBeTruthy();
  const clock = document.querySelector('.clock-dial');
  expect(clock).toBeTruthy();
- expect(screen.queryByLabelText('用户名')).toBeNull();
- fireEvent.click(signIn);
+ expect(screen.getByRole('link', { name: '电子魔典' }).getAttribute('href')).toBe('/storyteller/');
+ // Loading the challenge clears its input; fill only after the challenge is ready.
  await screen.findByRole('img', { name: '登录验证码' });
  expect(document.querySelector('.clock-dial')).toBe(clock);
  expect(screen.queryByText(/注册暂未开放/)).toBeNull();

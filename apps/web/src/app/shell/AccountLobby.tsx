@@ -8,9 +8,8 @@ import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import { setAuthNotice, takeAuthNotice } from '../../shared/authNotice';
 import { readAuthorizedRoom, readSessionProfile, browserStorage, saveSession, SESSION_KEY } from '../../shared/session';
 import type { RoomEntry, UserProfile } from '../../shared/types';
-import { AuthForm, AuthMenu } from '../../features/account/AuthForms';
+import { AuthForm } from '../../features/account/AuthForms';
 import type { SinglePlayerMode } from '../../features/single-player/SinglePlayerPage';
-import { GuestEntry } from '../../features/account/GuestEntry';
 import { transitionAuth } from '../../features/account/authTransition';
 import { IdentityPage, LobbyHome, RoomForm } from '../../features/lobby/LobbyPages';
 import { RoomInvitation } from '../../features/lobby/RoomInvitation';
@@ -32,7 +31,7 @@ const WikiPage = lazy(() => loadWikiPage().then(module => ({ default: module.Wik
 const AdminPage = lazy(() => import('../../features/admin/AdminPage').then(module => ({ default: module.AdminPage })));
 const ScriptWorkshopPage = lazy(() => import('../../features/scripts/ScriptWorkshopPage').then(module => ({ default: module.ScriptWorkshopPage })));
 const LobbyPage3D = lazy(() => import('../../features/lobby3d/LobbyPage3D').then(module => ({ default: module.LobbyPage3D })));
-const authPages = ['login', 'signin', 'guest', 'register'] as const;
+const authPages = ['login', 'register'] as const;
 type AuthPage = typeof authPages[number];
 export type AccountPage = AuthPage | 'invite' | 'lobby' | 'lobby-2d' | 'lobby-3d' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'scripts' | 'admin' | 'wiki' | 'about' | 'welcome';
 const pages: AccountPage[] = [...authPages, 'invite', 'lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'scripts', 'admin', 'wiki', 'about', 'welcome'];
@@ -100,27 +99,12 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     setInvitationParams(null);
     setInviteToken('');
     setPage(target);
-    const state = isAuthPage(target) && isAuthPage(page)
-      ? { accountPage: target, authFrom: replace ? history.state?.authFrom : page }
-      : { accountPage: target };
-    (replace || page === 'invite' ? replaceView : pushView)(state, `#${target}`);
+    (replace || page === 'invite' ? replaceView : pushView)({ accountPage: target }, `#${target}`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
-  function backToMenu() {
-    if (history.state?.authFrom === 'login') history.back();
-    else navigate('login', true);
-  }
-  function switchAuthForm(next: 'login' | 'register') {
-    // 从账号登录打开注册时，复用已有的登录记录，避免后退时重复显示登录页。
-    if (next === 'login' && history.state?.authFrom === 'signin') history.back();
-    else transitionAuth(next, () => next === 'login' ? navigate('signin', true) : navigate('register'));
-  }
   function authContent(entry: AuthPage) {
-    if (entry === 'login') return <AuthMenu onNavigate={navigate} notify={notify} />;
-    if (entry === 'guest') return <GuestEntry onBack={backToMenu} onLogin={login} />;
     return <AuthForm registration={entry === 'register'} invitationParams={invitationParams} onLogin={login} notify={notify}
-      onBackToMenu={entry === 'signin' || history.state?.authFrom === 'login' ? backToMenu : undefined}
-      onNavigate={switchAuthForm} />;
+      onNavigate={next => transitionAuth(next, () => navigate(next))} onAbout={() => navigate('about')} />;
   }
   // 子页面左上角“返回上一页”；直接打开或刷新进来的页没有应用内上一页，退回大厅。
   function goBack() {
@@ -277,7 +261,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
           onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} onManual={() => navigate('join', true)} notify={notify} />
           : authPage && authContent(page)}
       /> : page === 'create' || page === 'join' ? <RoomForm key={page} creating={page === 'create'} profile={profile}
-        onNavigate={navigate} onProfile={acceptIdentity} onLogin={() => { intendedPage.current = 'join'; navigate('signin'); }}
+        onNavigate={navigate} onProfile={acceptIdentity} onLogin={() => { intendedPage.current = 'join'; navigate('login'); }}
         onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />
         : page === 'about' ? <AboutPage onBack={goBack} onWelcome={profile ? () => navigate('welcome') : undefined} /> : profile ? <>
         {lobby3D && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在前往大厅…" /></main>}><LobbyPage3D profile={profile} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
