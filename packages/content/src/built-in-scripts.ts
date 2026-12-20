@@ -37,7 +37,7 @@ export const builtInScripts: readonly BuiltInScript[] = [
     ],
   },
   {
-    id: 'hide-and-seek', name: 'Hide & Seek', kind: 'featured', ...standard,
+    id: 'hide-and-seek', name: '捉迷藏', kind: 'featured', ...standard,
     roles: [
       'Noble', 'Librarian', 'Pixie', 'Preacher', 'Towncrier', 'Oracle', 'Undertaker', 'Dreamer',
       'Seamstress', 'Artist', 'Huntsman', 'Ravenkeeper', 'Virgin',
@@ -50,6 +50,66 @@ export const builtInScripts: readonly BuiltInScript[] = [
     roles: [
       'Grandmother', 'Clockmaker', 'Innkeeper', 'SnakeCharmer', 'Professor', 'Slayer',
       'Lunatic', 'Recluse', 'Godfather', 'Spy', 'Imp',
+    ],
+  },
+  {
+    id: 'trust', name: '信任', kind: 'featured', ...standard,
+    roles: [
+      'Noble', 'Librarian', 'Pixie', 'General', 'Fortuneteller', 'Oracle', 'Monk', 'Seamstress',
+      'Philosopher', 'Magician', 'Ravenkeeper', 'Mayor', 'Cannibal',
+      'Recluse', 'Drunk', 'Politician', 'Lunatic',
+      'Cerenovus', 'Baron', 'Mezepheles', 'Marionette',
+      'Imp', 'Vigormortis',
+    ],
+  },
+  {
+    id: 'everyone-can-play', name: '人人皆可玩', kind: 'featured', ...standard,
+    roles: [
+      'Librarian', 'Clockmaker', 'Grandmother', 'Fortuneteller', 'Empath', 'Monk', 'Undertaker',
+      'Gambler', 'Artist', 'Slayer', 'Fool', 'Ravenkeeper', 'Mayor',
+      'Drunk', 'Recluse', 'Saint', 'Moonchild',
+      'Baron', 'Poisoner', 'Assassin', 'Devilsadvocate', 'Spy', 'Scarletwoman',
+      'Imp',
+    ],
+  },
+  {
+    id: 'boozling', name: '酩酊', kind: 'featured', ...standard,
+    roles: [
+      'Noble', 'Pixie', 'Highpriestess', 'Balloonist', 'Fortuneteller', 'Oracle', 'Savant',
+      'Philosopher', 'Huntsman', 'Fisherman', 'Slayer', 'Sage', 'Cannibal',
+      'Drunk', 'Mutant', 'Damsel', 'Klutz', 'Golem',
+      'Baron', 'Cerenovus', 'Scarletwoman', 'Marionette',
+      'Nodashii', 'Fanggu', 'Imp',
+    ],
+  },
+  {
+    id: 'uncertain-death', name: '死因未卜', kind: 'featured', ...standard,
+    roles: [
+      'Clockmaker', 'Grandmother', 'Librarian', 'Empath', 'Fortuneteller', 'Exorcist', 'Flowergirl',
+      'Oracle', 'Undertaker', 'Artist', 'Slayer', 'Seamstress', 'Monk',
+      'Lunatic', 'Mutant', 'Sweetheart', 'Recluse',
+      'Godfather', 'Assassin', 'Scarletwoman', 'Marionette',
+      'Nodashii', 'Pukka',
+    ],
+  },
+  {
+    id: 'old-friends', name: '旧日熟识', kind: 'featured', ...standard,
+    roles: [
+      'Chef', 'Librarian', 'Investigator', 'Grandmother', 'Empath', 'Oracle', 'Flowergirl', 'Monk',
+      'Gambler', 'Slayer', 'Seamstress', 'Soldier', 'Ravenkeeper',
+      'Drunk', 'Barber', 'Klutz', 'Recluse',
+      'Poisoner', 'Godfather', 'Scarletwoman', 'Assassin',
+      'Imp', 'Vortox', 'Fanggu',
+    ],
+  },
+  {
+    id: 'catfishing', name: '瓦釜雷鸣', kind: 'featured', ...standard,
+    roles: [
+      'Chef', 'Investigator', 'Grandmother', 'Balloonist', 'SnakeCharmer', 'Dreamer', 'Fortuneteller',
+      'Gambler', 'Savant', 'Philosopher', 'Cannibal', 'Ravenkeeper',
+      'Lunatic', 'Drunk', 'Recluse', 'Sweetheart', 'Mutant',
+      'Godfather', 'Cerenovus', 'Pithag', 'Widow',
+      'Imp', 'Vigormortis', 'Fanggu',
     ],
   },
 ];

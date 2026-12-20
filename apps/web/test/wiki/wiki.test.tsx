@@ -183,8 +183,11 @@ it('keeps incomplete previews read-only and returns a deep link to the script in
   fireEvent.click(screen.getByRole('button', { name: '查看游园惊梦的剧本详情' }));
   await screen.findByRole('heading', { name: '游园惊梦', level: 1 });
   expect(screen.getByText(/7–15 人/)).toBeTruthy();
-  expect(screen.getByText('当前版本暂不支持失忆者、无神论者、暴乱，仅供预览。')).toBeTruthy();
-  for (const name of ['失忆者', '无神论者', '暴乱']) {
+  expect(screen.getByText('当前版本暂不支持失忆者、无神论者，仅供预览。')).toBeTruthy();
+  const riot = screen.getByRole('button', { name: /^暴乱：/ });
+  expect(riot.hasAttribute('disabled')).toBe(false);
+  expect(riot.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Riot.webp');
+  for (const name of ['失忆者', '无神论者']) {
     const missing = await screen.findByRole('button', { name: `${name}：当前版本未收录此角色。` }, { timeout: 5000 });
     expect(missing.hasAttribute('disabled')).toBe(true);
   }
@@ -205,14 +208,14 @@ it('reads Tomb and Haunted House role lists from BWiki', async () => {
     {
       id: 'tomb', title: '无名之墓',
       source: 'https://wiki.biligame.com/bloodontheclocktower/%E6%97%A0%E5%90%8D%E4%B9%8B%E5%A2%93',
-      note: '当前版本暂不支持失眠者、参议员、狂热者，仅供预览。',
-      missing: ['失眠者', '参议员', '狂热者'], present: /^食人族：/,
+      note: '当前版本暂不支持失眠者、参议员，仅供预览。',
+      missing: ['失眠者', '参议员'], present: [/^食人族：/, /^狂热者：/],
     },
     {
       id: 'haunted-house', title: '凶宅魅影',
       source: 'https://wiki.biligame.com/bloodontheclocktower/%E5%87%B6%E5%AE%85%E9%AD%85%E5%BD%B1',
       note: '当前版本暂不支持内奸、养蜂人、学者、低语者，仅供预览。',
-      missing: ['内奸', '养蜂人', '学者', '低语者'], present: /^半兽人：/,
+      missing: ['内奸', '养蜂人', '学者', '低语者'], present: [/^半兽人：/],
     },
   ];
   for (const entry of cases) {
@@ -225,7 +228,9 @@ it('reads Tomb and Haunted House role lists from BWiki', async () => {
       const missing = await screen.findByRole('button', { name: `${name}：当前版本未收录此角色。` }, { timeout: 5000 });
       expect(missing.hasAttribute('disabled')).toBe(true);
     }
-    expect(screen.getByRole('button', { name: entry.present })).toBeTruthy();
+    for (const name of entry.present) {
+      expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(false);
+    }
     view.unmount();
   }
 });

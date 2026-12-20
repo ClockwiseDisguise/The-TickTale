@@ -95,10 +95,15 @@ export function ScriptInfo<T extends ScriptInfoSnapshot>({ snapshot, selection, 
       </ol>
     </div>
   );
-  const artwork = scriptById(script.id)?.icon ?? CUSTOM_SCRIPT_ICON;
+  const preset = scriptById(script.id);
   const jinxContentId = `${groupId}-jinxes`;
   const orderContentId = `${groupId}-night-order`;
-  return <div className="script-info">{!onOpenRole && <div className="script-info__heading"><img src={artwork} alt="" /><div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div></div>}
+  return <div className="script-info">
+    {!onOpenRole && <div className="script-info__heading">
+      <img src={preset?.icon ?? CUSTOM_SCRIPT_ICON} alt="" />
+      <div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div>
+    </div>}
+    {preset?.editionNote && <p className="muted">{preset.editionNote}</p>}
     {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
       const closed = collapsed.includes(category);
       const contentId = `${groupId}-${category}`;

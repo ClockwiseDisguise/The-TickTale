@@ -41,7 +41,7 @@ export function ScriptWikiIndex({ favorites, onOpenScript }: {
                 </span>
               </span>
             </span>
-            <span className="wiki-role__text">{script.subtitle}</span>
+            <span className="wiki-role__text">{script.subtitle}{script.editionNote}</span>
           </button>
           <ScriptStar script={script} favorites={favorites} />
         </article>)}

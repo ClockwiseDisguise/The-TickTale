@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
 import { publicRoleAssetId } from '@ticktale/content/roles';
 import type { CustomScriptDto, ScriptDto } from '@ticktale/protocol';
-import { BASE_SCRIPTS, CUSTOM_SCRIPT_ICON, SCRIPTS, scriptById } from '../../../shared/roles/catalog';
+import { BASE_SCRIPTS, CUSTOM_SCRIPT_ICON, SCRIPTS, scriptById, type ScriptPreset } from '../../../shared/roles/catalog';
 import { Modal } from '../../../shared/ui/Modal';
 import { notify } from '../../../shared/ui/useToast';
 import { ScriptFavoriteButton } from '../../scripts/ScriptFavoriteButton';
@@ -13,7 +13,7 @@ import { GuestScriptButton } from '../../single-player/GuestScriptEditor';
 import '../../single-player/guest.css';
 import './script-picker.css';
 
-type Option = ScriptDto & { icon: string; unavailable: string };
+type Option = ScriptDto & { icon: string; unavailable: string; preset?: ScriptPreset };
 type PickerProps = {
   guest?: boolean;
   snapshot: RoomSnapshot;
@@ -27,13 +27,14 @@ type PickerProps = {
 
 function scriptOptions({ snapshot, mode, library }: PickerProps): Option[] {
   const enabled = snapshot.roles.filter(role => role.enabled);
-  const presets = SCRIPTS.map(({ id, name, icon, minPlayers, maxPlayers, roles: roster, kind }) => {
+  const presets = SCRIPTS.map(preset => {
+    const { id, name, icon, minPlayers, maxPlayers, roles: roster, kind } = preset;
     const roles = enabled.filter(role => roster.includes(role.icon)).map(role => role.id);
     const available = mode === 'ai' ? roster.every(role => snapshot.network.enabledRoleIds.includes(role))
       : kind === 'base' ? roles.length > 0 : roles.length === roster.length;
     const unavailable = available ? '' : !roles.length ? `《${name}》的角色全部被禁用，无法选择。`
       : `《${name}》包含已禁用的角色，无法选择。`;
-    return { id, name, icon, roles, minPlayers, maxPlayers, unavailable };
+    return { id, name, icon, roles, minPlayers, maxPlayers, unavailable, preset };
   });
   const custom = library?.map(({ id, name, roles, minPlayers, maxPlayers }) => ({
     id, name, roles, minPlayers, maxPlayers, icon: CUSTOM_SCRIPT_ICON,
@@ -48,9 +49,10 @@ function currentOption(script: RoomSnapshot['script'], byId: Map<string, Option>
   if (!script) return;
   const id = scriptById(script.id)?.id ?? script.id;
   const option = byId.get(id);
-  if (!option || option.name !== script.name || option.minPlayers !== script.minPlayers || option.maxPlayers !== script.maxPlayers) return;
+  if (!option || option.minPlayers !== script.minPlayers || option.maxPlayers !== script.maxPlayers) return;
+  if (option.name !== script.name && option.preset?.originalName !== script.name) return;
   const roles = new Set(script.roles.map(publicRoleAssetId));
-  if (roles.size === option.roles.length && option.roles.every(role => roles.has(role))) return id;
+  if (roles.size === option.roles.length && option.roles.every(role => roles.has(role))) return option;
 }
 
 export function ScriptPicker(props: PickerProps) {
@@ -61,13 +63,15 @@ export function ScriptPicker(props: PickerProps) {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const options = scriptOptions(props);
   const byId = new Map(options.map(option => [option.id, option]));
-  const selectedId = currentOption(snapshot.script, byId);
+  const selected = currentOption(snapshot.script, byId);
+  const selectedId = selected?.id;
   const pinned = preferences?.pinned ?? BASE_SCRIPTS.map(script => script.id);
   const quick = pinned.flatMap(id => byId.get(id) ?? []);
   const favorites = preferences?.favorites ?? [];
   const otherFavorites = favorites.filter(id => !pinned.includes(id)).flatMap(id => byId.get(id) ?? []);
+  const needle = query.trim().toLowerCase();
   const matches = options.filter(option => (!favoritesOnly || favorites.includes(option.id))
-    && option.name.toLowerCase().includes(query.trim().toLowerCase()));
+    && (option.name.toLowerCase().includes(needle) || option.preset?.originalName?.toLowerCase().includes(needle)));
   const complete = quick.length === pinned.length;
   function updatePins(ids: string[]) {
     if (preferences && complete) save({ ...preferences, pinned: ids });
@@ -77,7 +81,7 @@ export function ScriptPicker(props: PickerProps) {
     setFavoritesOnly(false);
     setPage('all');
   }
-  function choose({ icon, unavailable, ...script }: Option) {
+  function choose({ icon, unavailable, preset, ...script }: Option) {
     if (unavailable) return notify(unavailable, 'info');
     setPage(undefined);
     if (script.id !== selectedId) onSelect(script);
@@ -95,7 +99,7 @@ export function ScriptPicker(props: PickerProps) {
         <div className="button-row">{manageButton}{allButton}</div>
       </div>
       {!!quick.length && <div className="script-choices" role="group" aria-label="常用剧本">
-        {quick.map(option => <button key={option.id} type="button" title={option.name}
+        {quick.map(option => <button key={option.id} type="button" title={option.preset?.editionNote ? `${option.name} · ${option.preset.editionNote}` : option.name}
           className={option.id === selectedId ? 'script-choice is-selected' : 'script-choice'}
           aria-pressed={option.id === selectedId} aria-disabled={option.unavailable ? true : undefined}
           disabled={disabled} onClick={() => choose(option)}>
@@ -105,6 +109,7 @@ export function ScriptPicker(props: PickerProps) {
       {guest && <div className="guest-table"><GuestScriptButton snapshot={snapshot} disabled={disabled} onSelect={onSelect} /></div>}
       {!quick.length && <button type="button" className="text-button" onClick={() => setPage('manage')}>设置常用</button>}
       {snapshot.script && !(guest && snapshot.script.id.startsWith('guest-')) && !quick.some(option => option.id === selectedId) && <p className="muted">当前剧本 · {snapshot.script.name}</p>}
+      {selected?.preset?.editionNote && <p className="muted">{selected.preset.editionNote}</p>}
       {snapshot.script && (snapshot.seats.length < snapshot.script.minPlayers || snapshot.seats.length > snapshot.script.maxPlayers) &&
         <p className="muted" role="status">本剧本适合 {snapshot.script.minPlayers}–{snapshot.script.maxPlayers} 人，请调整座位人数。</p>}
       {!page && failure}
@@ -141,7 +146,9 @@ export function ScriptPicker(props: PickerProps) {
           {matches.length === 0 && <p className="muted">暂无匹配的剧本</p>}
           {matches.map(option => <div className="pick-line" key={option.id}>
             <img src={option.icon} alt="" />
-            <span>{option.name}<small className="muted">{option.minPlayers}–{option.maxPlayers} 人{option.unavailable && ' · 含不可用角色'}</small></span>
+            <span>{option.name}<small className="muted">{option.minPlayers}–{option.maxPlayers} 人{option.unavailable && ' · 含不可用角色'}</small>
+              {option.preset?.editionNote && <small className="muted">{option.preset.editionNote}</small>}
+            </span>
             {!guest && <ScriptFavoriteButton script={option} preferences={preferences} saving={saving} save={save} />}
             <button className="button button--small button--secondary" type="button"
               aria-label={(option.id === selectedId ? '当前剧本' : '选用') + option.name}

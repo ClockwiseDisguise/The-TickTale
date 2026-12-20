@@ -142,6 +142,21 @@ it('selects the entire official script from search without changing quick picks'
   expect(saved().pinned).toEqual(['tb', 'bmr', 'snv']);
 });
 
+it('shows the Catfishing adaptation before selection and sends only its 24 playable roles', async () => {
+  library([]);
+  const all = ROLES.map(role => ({ id: publicRoleAssetId(role.id), icon: role.id, team: role.category, name: role.name, enabled: true }));
+  const send = hostPanel(hostSnapshot({ phase: 'setup', roles: all }));
+  fireEvent.click(screen.getByRole('button', { name: '全部剧本' }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'catfishing' } });
+  expect(await screen.findByText('24 角色版，不含失忆者和可选旅行者。')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '选用瓦釜雷鸣' }));
+  expect(send).toHaveBeenCalledWith({ type: 'script', script: {
+    id: 'catfishing', name: '瓦釜雷鸣', minPlayers: 7, maxPlayers: 15,
+    roles: expect.arrayContaining(['balloonist', 'cannibal', 'widow', 'pithag', 'fanggu']),
+  } });
+  expect(send.mock.calls[0]).toMatchObject([{ script: { roles: expect.objectContaining({ length: 24 }) } }]);
+});
+
 it('refreshes on conflict instead of overwriting favorites saved from another page', async () => {
   const saved = library([script()]);
   hostPanel();

@@ -12,11 +12,9 @@ const uncataloguedRoles: Record<string, Pick<Role, 'name' | 'category'>> = {
   Atheist: { name: '无神论者', category: 'townsfolk' },
   Insomniac: { name: '失眠者', category: 'townsfolk' },
   Senator: { name: '参议员', category: 'minion' },
-  Zealot: { name: '狂热者', category: 'outsider' },
   Mole: { name: '内奸', category: 'townsfolk' },
   Beekeeper: { name: '养蜂人', category: 'townsfolk' },
   Scholar: { name: '学者', category: 'townsfolk' },
-  Riot: { name: '暴乱', category: 'demon' },
   Hwisp: { name: '低语者', category: 'demon' },
 };
 
@@ -31,6 +29,7 @@ export function ScriptWikiPage({ script, favorites, onOpenRole, onBack, onHome }
   script: ScriptPreset; favorites: WikiFavorites; onOpenRole(id: string): void; onBack(): void; onHome?(): void;
 }) {
   const roles = useMemo(() => script.roles.map(previewRole).filter(role => role !== undefined), [script]);
+  const missing = script.previewOnly ? roles.filter(role => !roleById(role.id)).map(role => role.name) : [];
   function goBack() {
     if (hasPreviousView()) history.back();
     else onBack();
@@ -45,6 +44,7 @@ export function ScriptWikiPage({ script, favorites, onOpenRole, onBack, onHome }
       <div className="wiki-role-hero__body">
         <p className="wiki-role-meta">
           {scriptKinds[script.kind]}
+          {script.originalName && ` · ${script.originalName}`}
           {roles.length > 0 && ` · ${script.minPlayers}–${script.maxPlayers} 人`}
           {script.previewOnly && ' · 仅供预览'}
         </p>
@@ -53,7 +53,7 @@ export function ScriptWikiPage({ script, favorites, onOpenRole, onBack, onHome }
           <ScriptStar script={script} favorites={favorites} />
         </div>
         <p className="wiki-role-ability">{script.subtitle}</p>
-        {script.previewNote && <p className="wiki-article__note">{script.previewNote}</p>}
+        {missing.length > 0 && <p className="wiki-article__note">当前版本暂不支持{missing.join('、')}，仅供预览。</p>}
         {script.source && <a className="wiki-section-source" href={script.source} target="_blank" rel="noopener noreferrer">查看剧本来源<ExternalLink size={13} aria-hidden="true" /></a>}
       </div>
     </header>
