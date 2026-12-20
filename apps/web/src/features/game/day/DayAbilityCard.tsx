@@ -56,6 +56,9 @@ export function ownDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
   if (ownRole.category === 'minion' && snapshot.script?.roles.includes('Damsel') && !usedToday(snapshot, 'Damsel')) {
     kinds.push('DamselGuess');
   }
+  if (me?.alive && snapshot.dayAbilities?.some(item => item.role === 'shusheng' && item.guessRole === 'shusheng' && item.remaining > 0)) {
+    kinds.push('Shusheng');
+  }
   return kinds;
 }
 

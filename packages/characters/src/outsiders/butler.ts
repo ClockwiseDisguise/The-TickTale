@@ -1,4 +1,4 @@
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, originalChoice, impaired, playerRef } from '../ability/ability.js';
 import type { NightContext, PlayerRef, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { knowledgeWindow } from '../ability/day-knowledge.js';
@@ -37,7 +37,7 @@ async function chooseMaster(ctx: NightContext): Promise<void> {
     }
     await ctx.update(draft => {
       draft.state.butler = {
-        master
+        master: originalChoice(ctx, master)
       } satisfies ButlerRecord;
     });
     ctx.action.state({

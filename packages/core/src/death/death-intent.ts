@@ -11,6 +11,10 @@ export type DeathTag = // 这个人是怎么死的
   // | 'ability'       // 以后加别的角色技能时再用
 
 export interface DeathIntent {
+  /** Only used when testing protection. Does not declare or credit a Demon attack. */
+  readonly demonEffect?: boolean;
+  /** A property of this target, separate from tags propagated by redirections. */
+  readonly secret?: boolean;
   /** Internal causal snapshot, delivered at committed death before reactions. */
   readonly onDeathCommitted?: (identity: Readonly<{
     role: import('../domain/role.js').RoleId;

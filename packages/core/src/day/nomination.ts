@@ -250,5 +250,5 @@ function nominationUsage(state: GameState, seat: number) {
 }
 
 function playerRef(player: Player): PlayerRef {
-  return { seat: player.seat, alive: player.alive };
+  return { seat: player.seat, alive: isAliveForRules(player) };
 }

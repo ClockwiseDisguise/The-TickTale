@@ -60,6 +60,23 @@ it('filters by name and folds punctuation in search', () => {
   expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(ROLES.length);
 });
 
+it('finds both Huadeng seasons and opens the pinned summary by its English name', async () => {
+  openWiki();
+  const search = screen.getByLabelText(/搜索角色/);
+  fireEvent.change(search, { target: { value: '华灯初上' } });
+  expect(screen.getByRole('button', { name: '查看店小二的百科详情' }).textContent).toContain('华灯初上');
+  expect(screen.queryByText('知府')).toBeNull();
+  fireEvent.change(search, { target: { value: 'prefect' } });
+  const prefect = screen.getByRole('button', { name: '查看知府的百科详情' });
+  expect(prefect.textContent).toContain('山雨欲来');
+  expect(prefect.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Zhifu.webp');
+  fireEvent.click(prefect);
+  expect(location.hash).toBe('#wiki/Zhifu');
+  expect(screen.getByText('镇民 · 山雨欲来')).toBeTruthy();
+  expect(screen.getByRole('link', { name: /查看中文官网原文/ }).getAttribute('href')).toContain('&oldid=6449');
+  expect(await screen.findByText('本节暂未收录正文。')).toBeTruthy();
+});
+
 it('filters by category, combines with search and clears an empty result', () => {
   openWiki();
   fireEvent.click(screen.getByRole('button', { name: /^恶魔/ }));

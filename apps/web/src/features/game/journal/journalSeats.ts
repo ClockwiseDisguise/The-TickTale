@@ -8,8 +8,8 @@ function informationSeats(message: GameInformation): number[] {
     case 'abilityState': return [];
     case 'alignment': return [];
     case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return [message.player.seat];
-    case 'noblePlayers': case 'knightPlayers': case 'twoPlayersOneRole': case 'demonAmongTwo': case 'sameAlignment': case 'demonKillerAmongTwo': return message.players.map(player => player.seat);
-    case 'madnessAlignment': case 'stewardPlayer': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'kingKnown': case 'choirboyDemon': case 'playerRole': case 'executedRole': case 'dreamerRoles': case 'balloonistPlayer': return [message.player.seat];
+    case 'noblePlayers': case 'dianxiaoerGuests': case 'knightPlayers': case 'twoPlayersOneRole': case 'demonAmongTwo': case 'sameAlignment': case 'demonKillerAmongTwo': return message.players.map(player => player.seat);
+    case 'madnessAlignment': case 'bingbiPlayer': case 'stewardPlayer': case 'highPriestessPlayer': case 'nightwatchmanKnown': case 'kingKnown': case 'choirboyDemon': case 'playerRole': case 'executedRole': case 'dreamerRoles': case 'balloonistPlayer': return [message.player.seat];
     case 'lunaticChoice': return [message.player.seat, ...message.targets.map(player => player.seat)];
     case 'teamRecognition': return [...message.demons.map(player => player.seat), ...message.minions.map(player => player.seat)];
     case 'evilRecognition': return [message.demon.seat, ...message.minions.map(player => player.seat)];
@@ -59,7 +59,10 @@ function eventSeats(event: JournalEvent): number[] {
         : answer && typeof answer === 'object' && 'type' in answer ? informationSeats(answer) : [];
       return [...(event.targetSeat === undefined ? [] : [event.targetSeat]), ...targets];
     }
-    case 'setup.applied': case 'rule.applied': return event.targetSeat === undefined ? [] : [event.targetSeat];
+    case 'rule.applied':
+      if (event.redirect && event.targetSeat !== undefined) return [event.redirect.chooserSeat, event.targetSeat, event.redirect.seat, event.redirect.sourceSeat];
+      return event.targetSeat === undefined ? [] : [event.targetSeat];
+    case 'setup.applied': return event.targetSeat === undefined ? [] : [event.targetSeat];
     case 'game.started': case 'game.ended': case 'phase.changed': case 'action.started': return [];
   }
 }

@@ -37,6 +37,13 @@ export function createInteractionContext(
       }
       return undefined;
     },
+    preventsChoiceRedirect(purpose, sourceRole) {
+      for (const rule of registry.all()) if (rule.hooks.preventsChoiceRedirect?.(ctx, purpose, sourceRole)) {
+        applied(rule, 'preventsChoiceRedirect');
+        return true;
+      }
+      return false;
+    },
     allowsAnnouncement: kind => registry.all().every(rule => rule.hooks.allowsAnnouncement?.(ctx, kind) !== false),
     persistentProtection: () => registry.all().some(rule => rule.hooks.persistentProtection?.(ctx) === true),
     allowsImmediateExecution: event => registry.all().every(rule => rule.hooks.allowsImmediateExecution?.(ctx, event) !== false),

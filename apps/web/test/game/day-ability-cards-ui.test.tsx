@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ownDayAbilityKinds } from '../../src/features/game/day/DayAbilityCard';
+import { dayCommand } from '../../src/features/game/day/dayCommand';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import { playerSnapshot, room as fixtureRoom } from '../fixtures/snapshots';
@@ -47,6 +48,25 @@ it('uses private receipts when the journal has not loaded and honors renewed cha
     nightInformation: [{ ...snapshot.nightInformation![0]!, messageType: 'savantStatements', sourceRoleId: 'Savant' }] });
   expect(ownDayAbilityKinds(savant)).toEqual(['Savant']);
   expect(ownDayAbilityKinds({ ...savant, round: 1 })).toEqual([]);
+});
+
+it('书生猜测只展示给收到通知且未提交的座位，也可选择死者', () => {
+  const send = vi.fn(() => true);
+  const base = playerSnapshot({ phase: 'day', dayStage: 'complete', round: 2, myRole: { roleId: 'Imp', faction: 'evil' } });
+  const ability = { role: 'shusheng', guessRole: 'shusheng', epoch: 'invited', remaining: 1 };
+  const targetId = base.seats[1]!.id;
+  const snapshot = { ...base, dayAbilities: [ability], seats: base.seats.map(s => s.id === targetId ? { ...s, alive: false } : s) };
+  expect(ownDayAbilityKinds(base)).toEqual([]);
+  expect(ownDayAbilityKinds({ ...base, myRole: { roleId: 'Shusheng', faction: 'good' } })).toEqual([]);
+  expect(ownDayAbilityKinds({ ...snapshot, dayAbilities: [{ ...ability, remaining: 0 }] })).toEqual([]);
+  expect(ownDayAbilityKinds(snapshot)).toEqual(['Shusheng']);
+  const begin: BeginSelection = request => request.complete([targetId]);
+  render(<MyRolePanel room={playerRoom} snapshot={snapshot} send={send} begin={begin} now={0} />);
+  fireEvent.click(screen.getByRole('button', { name: '选择猜测的书生' }));
+  fireEvent.click(screen.getByRole('button', { name: '提交书生猜测' }));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'privateVisit', key: 'shusheng', id: targetId }));
+  expect(dayCommand({ type: 'privateVisit', key: 'shusheng', id: '2', intentId: 'guess' }, id => id))
+    .toEqual({ type: 'privateVisit', request: { type: 'shusheng', question: '2' }, intentId: 'guess' });
 });
 
 it('renders Puzzlemaster private visit as a daytime ActionCard in MyRolePanel', () => {

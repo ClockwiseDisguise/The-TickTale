@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-18.4",
+  "version": "jinx-2026-12-21.1",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -1707,6 +1707,174 @@
         "checkedAt": "2026-12-09"
       },
       "publicText": "狂热者可能向军团登记为邪恶。",
+      "support": "automatic"
+    },
+    {
+      "id": "yinluren-chambermaid",
+      "participants": [
+        "yinluren",
+        "chambermaid"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "侍女会把引路人当夜稍后是否会醒来计入答案。",
+      "support": "automatic"
+    },
+    {
+      "id": "yinluren-mathematician",
+      "participants": [
+        "yinluren",
+        "mathematician"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "引路人查验数学家时，可计入其稍后获取信息时受到的影响。",
+      "support": "automatic"
+    },
+    {
+      "id": "zhen-poppygrower",
+      "participants": [
+        "zhen",
+        "poppygrower"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "鸩点到罂粟种植者时，照常处理死亡，但这次不施加中毒。",
+      "support": "automatic"
+    },
+    {
+      "id": "zhen-banxian",
+      "participants": [
+        "zhen",
+        "banxian"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "鸩按角色选中半仙时，直接对半仙施毒并结算死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "rulianshi-scarlet-woman",
+      "participants": [
+        "rulianshi",
+        "scarlet-woman"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "入殓师接替恶魔时，红唇女郎不会同时接替而造成两名恶魔存活。",
+      "support": "automatic"
+    },
+    {
+      "id": "rulianshi-alhadikhia",
+      "participants": [
+        "rulianshi",
+        "alhadikhia"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "两名哈迪寂亚一同存活时，原入殓师变回入殓师，仍属邪恶。",
+      "support": "automatic"
+    },
+    {
+      "id": "rulianshi-lil-monsta",
+      "participants": [
+        "rulianshi",
+        "lil-monsta"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "存活至少五人时，入殓师提名并处决小怪宝照看者后，变成邪恶的该角色并持续照看小怪宝。",
+      "support": "automatic"
+    },
+    {
+      "id": "rulianshi-lleech",
+      "participants": [
+        "rulianshi",
+        "lleech"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "存活至少五人时，若宿主死于入殓师提名引发的处决，原痢蛭当晚死亡，入殓师成为邪恶痢蛭且当晚不能攻击。",
+      "support": "automatic"
+    },
+    {
+      "id": "dianyuzhang-summoner",
+      "participants": [
+        "dianyuzhang",
+        "summoner"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "召唤师可以在第二夜提前召唤典狱长，成功后第三夜不再召唤。",
+      "support": "automatic"
+    },
+    {
+      "id": "lleech-banxian",
+      "participants": [
+        "lleech",
+        "banxian"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "痢蛭选定宿主时，宿主及相应的中毒效果都不能转移。",
+      "support": "automatic"
+    },
+    {
+      "id": "lleech-shijie",
+      "participants": [
+        "lleech",
+        "shijie"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "痢蛭选定宿主时，宿主及相应的中毒效果都不能转移。",
+      "support": "automatic"
+    },
+    {
+      "id": "lleech-qianke",
+      "participants": [
+        "lleech",
+        "qianke"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "痢蛭选定宿主时，宿主及相应的中毒效果都不能转移。",
       "support": "automatic"
     }
   ]

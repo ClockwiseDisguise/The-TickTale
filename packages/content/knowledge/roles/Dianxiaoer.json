@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BA%97%E5%B0%8F%E4%BA%8C&oldid=5628",
+    "revisionId": 5628,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“两位老客照旧坐窗边。哪壶是酒，哪壶是茶，我倒记岔了。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "说书人为店小二选出两名熟客，让其中一人醉酒。店小二只知道这两个人是谁，分不清哪一位喝了酒。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "说书人选了侍女和厨师，让厨师醉酒。厨师先醒，首夜就可能得到错误数字。店小二稍后才得知这两名熟客。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "在准备时就要确定醉酒对象。店小二死亡不会解除这份醉酒，换成其他角色时才移除这份效果，其他来源的醉酒另算。"
+      }
+    ],
+    "play": [],
+    "bluff": []
+  }
+}

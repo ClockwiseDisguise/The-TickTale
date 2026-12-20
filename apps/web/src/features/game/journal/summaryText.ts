@@ -84,6 +84,7 @@ export function informationText(message: GameInformation, recipient?: number, re
   const isSelf = recipient === undefined || recipient === reader.selfSeat;
   switch (message.type) {
     case 'secretWord': return `秘密词是「${message.word}」`;
+    case 'langzhongWord': return `能力提示词为「${message.word}」`;
     case 'secretPhrase': return `秘密短语是「${message.phrase}」`;
     case 'permanentCaretaker': return '已接手小怪宝，将一直照看到游戏结束';
     case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return renderInformation(message, name).replace(/[。]+$/u, '');
@@ -91,7 +92,7 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'highPriestessPlayer': return `说书人建议${isSelf ? '你' : ''}与${name(message.player.seat)}交谈`;
     case 'shugenjaDirection': return `距离${isSelf ? '你' : '自己'}最近的邪恶玩家在${message.direction === 'clockwise' ? '顺时针' : '逆时针'}方向`;
     case 'kingRole': return `${journalRoleName(message.role)}仍然存活`;
-    case 'noblePlayers': case 'stewardPlayer': case 'knightPlayers': case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'yinlurenHit': case 'fangshiRoles': case 'zhifuDeath': case 'noblePlayers': case 'bingbiPlayer': case 'stewardPlayer': case 'dianxiaoerGuests': case 'knightPlayers': case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
     case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而产生异常` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票`;
@@ -528,6 +529,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       if (event.countDelta !== undefined) return `因${who}在场，本局外来者数量${event.countDelta >= 0 ? '增加' : '减少'}${Math.abs(event.countDelta)}名。`;
       return `${who}完成了开局设置${target ? `，目标是${target}` : ''}。`;
     case 'rule.applied':
+      if (event.redirect) return `${name(event.redirect.chooserSeat)}原选${target}，因${name(event.redirect.sourceSeat)}的${journalRoleName(event.redirect.sourceRole)}改为${name(event.redirect.seat)}。`;
       if (event.rule === 'system-information-requested') return '';
       if (event.rule === 'appearedDead') return `${who}触发假死，在场面上表现为死亡。`;
       if (event.rule === 'ballotAdjusted' && event.role === 'butler' && event.targetSeat === entry.actorSeat

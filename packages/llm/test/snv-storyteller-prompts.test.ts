@@ -6,6 +6,18 @@ import { projectInformationMessage } from '../src/storyteller/prompts/informatio
 const question = (form: QuestionForm): FreeformQuestion<unknown> => ({ type: 'freeform', prompt: '私密说书裁定', actorSeat: 1, roleId: 'artist', form, schema: { parse: value => value } });
 const answer = (form: QuestionForm) => JSON.parse(renderAnswerContract(question(form)).example).answer;
 
+it('方士和郎中使用实际题型，提示中不混入额外私密字段', () => {
+  const roles = { type: 'fangshiRoles', roles: ['monk','imp'] } as const;
+  const form: QuestionForm = {type:'roleListInformation',allowedRoleIds:['monk','imp','slayer'],minCount:2,maxCount:2,
+    value:{type:'fangshiRoles',roles:[...roles.roles]}};
+  expect(answer(form)).toEqual(roles);
+  expect(projectInformationMessage({...roles,roles:[...roles.roles],secretSeats:[2,4]})).toEqual(roles);
+  const contract = renderAnswerContract({type:'freeform',roleId:'langzhong',prompt:'给出一个词',schema:{parse:v=>v},
+    textInput:{label:'词语',maxLength:64,multiline:false,submitLabel:'发送'}});
+  expect(JSON.parse(contract.example).answer).toBe('夜晚');
+  expect(contract.instructions).toContain('一个有意义的词语');
+});
+
 it('preserves explicit count alternatives when a player choice is rendered for the storyteller', () => {
   const choice = { type: 'choosePlayer', prompt: '选择', candidates: [1, 2].map(seat => ({ seat, alive: true })),
     count: { min: 0, max: 2, allowedCounts: [0, 2] } } as const;

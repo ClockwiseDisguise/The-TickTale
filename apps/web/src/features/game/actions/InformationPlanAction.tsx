@@ -20,10 +20,10 @@ import { informationPlanEffects, teamName, truthfulPlanOption } from './informat
 /** Ask what to send, without requiring the storyteller to select a true statement. */
 function constrainedPrompt(message: GameInformation, role: string, name: (seat: number) => string): string {
   switch (message.type) {
-    case 'stewardPlayer': case 'bountyHunterPlayer': case 'balloonistPlayer':
+    case 'bingbiPlayer': case 'stewardPlayer': case 'bountyHunterPlayer': case 'balloonistPlayer':
     case 'choirboyDemon': case 'puzzlemasterDemon': return `请选择一名要告诉${role}的玩家。`;
     case 'noblePlayers': return `请选择要告诉${role}的三名玩家。`;
-    case 'knightPlayers': case 'demonKillerAmongTwo': return `请选择要告诉${role}的两名玩家。`;
+    case 'dianxiaoerGuests': case 'knightPlayers': case 'demonKillerAmongTwo': return `请选择要告诉${role}的两名玩家。`;
     case 'twoPlayersOneRole': return `要告诉${role}哪两名玩家和哪个角色？`;
     case 'noTownsfolk': case 'noMinions': case 'noOutsiders': return `这次要告诉${role}什么？`;
     case 'kingRole': case 'roleInPlay': return `请选择要告诉${role}的角色。`;
@@ -39,6 +39,8 @@ function constrainedPrompt(message: GameInformation, role: string, name: (seat: 
     case 'shugenjaDirection': return `要告诉${role}哪个方向？`;
     case 'demonVoted': return `关于今天有无恶魔投票，要怎样回答${role}？`;
     case 'minionNominated': return `关于今天有无爪牙提名，要怎样回答${role}？`;
+    case 'zhifuDeath': return `今天白天及今晚有无外来者、爪牙或恶魔死亡，要怎样回答${role}？`;
+    case 'yinlurenHit': return '今晚有邪恶玩家的能力选择或影响了其中一人吗？';
     case 'evilNeighborPairs': return `要告诉${role}有几对相邻的邪恶玩家？`;
     case 'evilNeighborCount': return `要告诉${role}存活邻座中有几名邪恶玩家？`;
     case 'demonMinionDistance': return `要告诉${role}恶魔与最近爪牙的距离是多少？`;

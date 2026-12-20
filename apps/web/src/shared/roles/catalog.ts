@@ -1,4 +1,4 @@
-import { allRoleDescriptions, builtInScripts, type BuiltInScript, publicRoleDescription, type Category } from '@ticktale/content/roles';
+import { allRoleDescriptions, allRoleIndexEntries, builtInScripts, type BuiltInScript, publicRoleDescription, type Category } from '@ticktale/content/roles';
 import { WIKI_ORIGIN } from '@ticktale/content/wiki-reference';
 
 export type { Category };
@@ -71,6 +71,25 @@ export const SCRIPTS: readonly ScriptPreset[] = builtInScripts.map(script => ({
   ...script, source: wikiSource(script.name), ...artwork[script.id]!,
 }));
 export const BASE_SCRIPTS = SCRIPTS.filter(script => script.kind === 'base');
+
+const editionNames = { experimental: '实验性角色', 'huadeng-1': '华灯初上', 'huadeng-2': '山雨欲来' };
+const roleSources = new Map(allRoleIndexEntries.map(({ id, edition, englishName }) => {
+  const label = edition === 'base'
+    ? BASE_SCRIPTS.filter(script => script.roles.includes(id)).map(script => script.name).join(' / ')
+    : editionNames[edition];
+  return [id, { label, englishName }];
+}));
+export const roleSourceLabel = (id: string) => roleSources.get(id)?.label;
+
+const normalizeSearch = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s·・-]/g, '');
+/** 剧本编辑器按名称、来源和 ID 查询，百科还可以按能力查找。 */
+export function matchesRoleSearch(role: Pick<Role, 'id' | 'name'>, query: string, ability = '') {
+  const needle = normalizeSearch(query);
+  if (!needle) return true;
+  const source = roleSources.get(publicRoleDescription(role.id)?.id ?? role.id);
+  return [role.name, role.id, source?.englishName, source?.label, ability]
+    .some(field => field && normalizeSearch(field).includes(needle));
+}
 
 /** 剧本库里的自定义剧本没有专属图标，统一使用这一张。 */
 export const CUSTOM_SCRIPT_ICON = '/compact/script-icon/custom-script.webp';

@@ -10,6 +10,7 @@ async function calculate(ctx: NightContext): Promise<void> {
     const resolutions = ctx.history.resolutions.filter(event => event.day === ctx.clock.dayNumber && others.has(event.actor));
     const records = (await ctx.interactions.malfunctions()).filter(event => others.has(event.seat));
     const candidates = [...new Set([
+      ...ctx.history.redirectedActors.filter(seat => others.has(seat)),
       ...resolutions.filter(event => event.referenceMessage && event.actualMessage
         && !informationEqual(event.referenceMessage, event.actualMessage)).map(event => event.actor),
       ...records.filter(event => event.certainty === 'automatic').map(event => event.seat),

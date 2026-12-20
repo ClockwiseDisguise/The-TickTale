@@ -1,16 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { KNOWLEDGE_VERSION as WIKI_VERSION, readFull, readRoleDocument } from '../src/knowledge/full.js';
-import { allRoleDescriptions } from '../src/role-catalogue.js';
+import { allRoleDescriptions, allRoleIndexEntries, experimentalRoleDescriptions, publicRoleAssetId, publicRoleDescriptions } from '../src/role-catalogue.js';
 import { verifyKnowledge } from '../scripts/wiki-verify.js';
 
 describe('unified versioned role knowledge', () => {
-  it('ships flavor text, overview, examples and rules for all 135 roles', async () => {
+  it('ships flavor text, overview, examples and rules for every role', async () => {
     for (const role of allRoleDescriptions) {
       const doc = await readRoleDocument(WIKI_VERSION, role.id);
       expect(doc?.flavor?.trim().length, role.id).toBeGreaterThan(0);
       expect(doc?.sections.overview?.length, `${role.id}/overview`).toBeGreaterThan(0);
       expect(doc?.sections.examples?.length, `${role.id}/examples`).toBeGreaterThan(0);
       expect(doc?.sections.rules?.length, `${role.id}/rules`).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps the two Huadeng seasons distinct and credits their summaries as references', async () => {
+    expect(publicRoleDescriptions).toHaveLength(72);
+    expect(experimentalRoleDescriptions).toHaveLength(63);
+    for (const [edition, count] of [['huadeng-1', 7], ['huadeng-2', 12]] as const) {
+      const entries = allRoleIndexEntries.filter(role => role.edition === edition);
+      expect(entries).toHaveLength(count);
+      for (const { id, englishName, source } of entries) {
+        expect(publicRoleAssetId(englishName!), id).toBe(id.toLowerCase());
+        const rules = await readFull(WIKI_VERSION, id.toLowerCase(), 'rules');
+        expect(rules?.source, id).toEqual({ origin: 'wiki-reference', revisionId: source.revisionId, url: source.url });
+        expect(source.url, id).toContain('&oldid=' + source.revisionId);
+      }
     }
   });
 
@@ -41,6 +56,6 @@ describe('unified versioned role knowledge', () => {
 
   it('rebuilds the same content hashes and coverage using only local inputs', async () => {
     const published = await verifyKnowledge();
-    expect(published.coverage).toMatchObject({ roles: 135, articles: 2, flavors: 135, examples: 135 });
+    expect(published.coverage).toMatchObject({ roles: 154, articles: 2, flavors: 154, examples: 154 });
   });
 });

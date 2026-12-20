@@ -23,6 +23,8 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
       case 'abilityMalfunctionCount': return '因其他角色而能力异常的人数';
       case 'shugenjaDirection': return '最近的邪恶玩家所在方向';
       case 'minionNominated': return '今天是否有爪牙发起提名？';
+      case 'zhifuDeath': return '今天白天及今晚是否有外来者、爪牙或恶魔死亡？';
+      case 'yinlurenHit': return '今晚是否有人被邪恶玩家的能力选择或影响？';
       case 'demonVoted': return '今天是否有恶魔投票？';
     }
   }
@@ -51,6 +53,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
   const told = (statement: string) => viewer === 'storyteller' ? `${prefix}告知${actor}：${statement}。` : `你得知${statement}：`;
   switch (info.messageType) {
     case 'secretWord': return viewer === 'storyteller' ? (live ? `${prefix}告知${actor}秘密词：` : `已向${actor}发送秘密词：`) : '你的秘密词是：';
+    case 'langzhongWord': return viewer === 'storyteller' ? `${prefix}告知${actor}的词语` : '你得知的词语';
     case 'secretPhrase': return viewer === 'storyteller' ? (live ? `${prefix}告知${actor}秘密短语：` : `已向${actor}发送秘密短语：`) : '你的秘密短语是：';
     case 'bountyHunterPlayer': return viewer === 'storyteller' ? `${prefix}告知${actor}以下玩家是邪恶的：` : '你得知以下玩家是邪恶的：';
     case 'villageIdiotAlignment': return viewer === 'storyteller' ? `${prefix}告知${actor}以下玩家的阵营：` : '你得知该玩家的阵营：';
@@ -75,6 +78,9 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     }
     case 'demonVoted': return yes === undefined ? undefined : viewer === 'storyteller' ? `${prefix}告知${actor}：今天${yes ? '有' : '没有'}恶魔投票。` : `你得知今天${yes ? '有' : '没有'}恶魔投票：`;
     case 'minionNominated': return yes === undefined ? undefined : viewer === 'storyteller' ? `${prefix}告知${actor}：今天${yes ? '有' : '没有'}爪牙发起提名。` : `你得知今天${yes ? '有' : '没有'}爪牙发起提名：`;
+    case 'zhifuDeath': return yes === undefined ? undefined : `${viewer === 'storyteller' ? prefix + '告知' + actor : '你得知'}今天白天及今晚${yes ? '有' : '没有'}外来者、爪牙或恶魔死亡。`;
+    case 'yinlurenHit': return yes === undefined ? undefined : `${viewer === 'storyteller' ? prefix + '告知' + actor : '你得知'}今晚${yes ? '有' : '没有'}邪恶玩家的能力选择或影响所查玩家。`;
+    case 'fangshiRoles': return viewer === 'storyteller' ? `${prefix}告知${actor}在场的角色为${roles.join('、')}。` : '你获知的在场角色为';
     case 'deadEvilCount': return viewer === 'storyteller' ? `${prefix}告知${actor}：已死亡玩家中有 ${count} 名邪恶玩家。` : `你得知已死亡玩家中的邪恶数量为 ${count}：`;
     case 'savantStatements': return viewer === 'storyteller' ? `${prefix}告知${actor}以下两条信息：` : '你得知了以下两条信息：';
     case 'sameAlignment': return yes === undefined ? undefined : told(`${targets}的阵营${yes ? '相同' : '不同'}`);
@@ -97,6 +103,8 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'wokeCount': return viewer === 'storyteller' ? `${prefix}告知${actor}：所选两人中有 ${count} 人因自身能力醒来。` : `你得知${targets || '所选两名玩家'}中因自身能力醒来的人数为 ${count}：`;
     case 'noblePlayers': return told('以下三名玩家中恰有一名邪恶玩家');
     case 'stewardPlayer': return told('以下玩家是善良玩家');
+    case 'bingbiPlayer': return told('本次得知的玩家');
+    case 'dianxiaoerGuests': return told('以下两名熟客中有一人醉酒');
     case 'knightPlayers': return told('以下两名玩家都不是恶魔');
     case 'shugenjaDirection': return told(`最近的邪恶玩家在${info.value === 'clockwise' ? '顺时针' : info.value === 'counterclockwise' ? '逆时针' : '该'}方向`);
     case 'generalAdvantage': return info.value === 'good' || info.value === 'evil' || info.value === 'neither' ? told(info.value === 'good' ? '善良方占优' : info.value === 'evil' ? '邪恶方占优' : '双方均不占优') : undefined;

@@ -102,7 +102,7 @@ export function createDeathResolver(
     try {
       let preventedBy: readonly PreventedDeath[] = [];
       let bypassedPreventions: readonly PreventedDeath[] = [];
-      if (target.alive) {
+      if (target.alive || target.registeredAlive) {
         // Restrictions stop the lethal effect before ordinary protection.
         // Without a restriction, piercing still consults ordinary immunities;
         // stage 2 voids those verdicts without exposing a different question.
@@ -130,7 +130,11 @@ export function createDeathResolver(
             preventedBy = [{ player: {seat, alive: findPlayer(state, seat)?.alive ?? false}, plugin: policy?.role ?? 'arbitrary-deaths' }];
           } else if (intent.replaceLethal) {
             await intent.replaceLethal();
-          } else if (applyDeath(target)) {
+          } else if (target.registeredAlive) {
+            // A lethal hit that got through reveals the earlier death. Do not fire it twice.
+            delete target.registeredAlive;
+            target.votes = 1;
+          } else if (applyDeath(target, intent.secret)) {
             const team = deps.registry.get(target.role)?.team;
             if (team) intent.onDeathCommitted?.(Object.freeze({ role: target.role, team, alignment: target.alignment }));
             // Stage 3. The snapshot reads alive: false — hooks observe the
@@ -176,7 +180,7 @@ export function createDeathResolver(
             ? 'killed'
             : preventedBy.length ? 'prevented' : 'noChange',
           sourceSeat: intent.sourceSeat,
-          tags: [...intent.tags],
+          tags: intent.secret ? [...intent.tags, 'secret'] : [...intent.tags],
           ...(intent.originActionId ? { originActionId: intent.originActionId } : {}),
         },
       });

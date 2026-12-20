@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%9F%A5%E5%BA%9C&oldid=6449",
+    "revisionId": 6449,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“卷宗不必送来。只告诉我，今天可有镇民之外的人遇害？”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "知府从当天到当夜的死亡中查找三类角色。即使无人死亡，知府也会醒来，只得到一个“是”或“否”。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "白天秉笔死于处决，夜里道士也死了。他们都是镇民，知府得到“否”。若白天死于处决的是刺客，答案就变成“是”。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "按每名玩家死亡当时的角色类型判断，之后换角不影响这条记录。处决后仍活着的人不算。只统计本日及当夜收信前发生的死亡。"
+      }
+    ],
+    "play": [],
+    "bluff": []
+  }
+}

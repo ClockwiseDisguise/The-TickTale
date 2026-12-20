@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A7%89%E7%AC%94&oldid=5990",
+    "revisionId": 5990,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“朱笔记昼，墨笔记夜。我若停笔，就看砚边留下的是哪一管。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "秉笔死后会收到一条只指向一人的线索。那个人属于哪个阵营，取决于秉笔死在白天还是夜里。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "秉笔在白天死于处决，入夜后得知厨师所在的座位。另一局中，秉笔被小恶魔夜里杀死，这次得知的是投毒者所在的座位。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "只有实际死亡才触发能力。发消息时再判断醉酒和中毒的影响。若秉笔白天中毒时死亡，到夜里毒性已消，仍能得到正确信息。"
+      }
+    ],
+    "play": [],
+    "bluff": []
+  }
+}

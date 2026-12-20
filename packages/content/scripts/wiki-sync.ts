@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import type { RoleSectionKey, RoleWikiBlock, RoleWikiDocument, RoleWikiListItem } from '../src/knowledge/types.js';
+import type { RoleIndexEntry } from '../src/role-catalogue.js';
 import { WIKI_ORIGIN, WIKI_TITLE_ALIASES } from '../src/wiki-reference.js';
 
 type HtmlNode = DefaultTreeAdapterTypes.Node;
@@ -173,15 +174,6 @@ async function fetchRolePage(title: string): Promise<{ title: string; revid: num
   return data.parse;
 }
 
-interface RoleIndexEntry {
-  id: string;
-  name: string;
-  category: 'townsfolk' | 'outsider' | 'minion' | 'demon';
-  text: string;
-  edition: 'base' | 'experimental';
-  source: RoleWikiDocument['source'];
-}
-
 const root = fileURLToPath(new URL('../', import.meta.url));
 const indexPath = resolve(root, 'knowledge/roles-index.json');
 const rolesDir = resolve(root, 'knowledge/roles');
@@ -194,7 +186,9 @@ const today = new Date().toISOString().slice(0, 10);
 let updated = 0;
 const missingPages: string[] = [];
 
-for (const entry of rolesIndex) {
+for (const [index, entry] of rolesIndex.entries()) {
+  // 华灯只随仓库发布原创摘要与固定修订链接，不从官网同步原文。
+  if (entry.edition === 'huadeng-1' || entry.edition === 'huadeng-2') continue;
   if (onlyExperimental && entry.edition !== 'experimental') continue;
   if (filterIds.size && !filterIds.has(entry.id.toLowerCase())) continue;
 
@@ -230,7 +224,7 @@ for (const entry of rolesIndex) {
       ...(isEvil ? { counter: parsed.sections.counter ?? [] } : {}),
     },
   };
-  entry.source = nextSource;
+  rolesIndex[index] = { ...entry, source: nextSource };
   await writeFile(resolve(rolesDir, `${entry.id}.json`), JSON.stringify(doc, null, 2) + '\n', 'utf8');
   updated++;
   process.stdout.write(`Synced ${entry.id} (${page.title}, rev ${page.revid}): flavor=${Boolean(doc.flavor)}, examples=${doc.sections.examples?.length ?? 0}, rules=${doc.sections.rules?.length ?? 0}, play=${doc.sections.play?.length ?? 0}\n`);

@@ -1,5 +1,5 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, originalChoice, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 
 interface ExorcistRecord {
@@ -19,7 +19,7 @@ async function exorcise(ctx: NightContext): Promise<void> {
     });
     await confirmAction(ctx, { action: 'exorcise', targets: [target.seat], impaired: impaired(ctx) });
     // 即使醉毒也移动“被选择”标记，限制下一夜的目标。
-    await ctx.update(draft => { draft.state.exorcist = { lastTarget: target.seat } satisfies ExorcistRecord; });
+    await ctx.update(draft => { draft.state.exorcist = { lastTarget: originalChoice(ctx, target).seat } satisfies ExorcistRecord; });
     if (impaired(ctx) || !ctx.self.alive || !Boolean(ctx.ability.active ?? true)) {
       ctx.action.resolve({ outcome: 'ineffective', reason: 'impaired', targetSeat: target.seat });
       return;

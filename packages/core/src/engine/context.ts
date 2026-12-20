@@ -1,3 +1,4 @@
+import { redirectChoice } from './choice-redirect.js';
 import { createSetupWaitGraph } from './setup-waits.js';
 import { collectGroupChoices } from '../action/group-choice.js';
 import { demonPlayers, setDemonHolder } from '../rules/demon-presence.js';
@@ -101,6 +102,8 @@ export class EngineContextError extends Error {
 }
 
 export interface ContextOptions {
+  /** A publicly living actor still receives their own daytime questions. */
+  readonly simulateSecret?: boolean;
   /** Trusted host capability, attached only to the originating public-claim callback. */
   readonly declarationRegistration?: DeclarationRegistration;
   readonly groupId?: string;
@@ -644,7 +647,11 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       role: granted.role,
     }) : abilityIdentityFor(current!, role);
     const rootInstance = binding?.rootInstance ?? binding?.parent.instanceId ?? identity.instanceId;
-    const mode = binding ? binding.mode ?? 'simulated' : granted ? granted.mode : 'actual' as const;
+    // Use the same private memory so a simulated wake still honours expended uses.
+    // Passive listeners keep the actual (inactive) ability.
+    const secretWake = (night !== NO_NIGHT || options.simulateSecret) && !granted
+      && current?.registeredAlive && !abilityPresent(state, registry, current);
+    const mode = secretWake ? 'simulated' : binding ? binding.mode ?? 'simulated' : granted ? granted.mode : 'actual' as const;
     const lineageForGrant = (target: GrantedAbility): readonly import('../interactions/types.js').AbilityLineageEntry[] => {
       const chain: import('../interactions/types.js').AbilityLineageEntry[] = [];
       const seen = new Set<string>();
@@ -684,7 +691,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           return !!state.grantedAbilities?.some(item => item.id === granted.id)
             && grantedAbilityPresent(state, registry, granted);
         }
-        return !!current && abilityIdentityFor(current).instanceId === rootInstance && abilityPresent(state, registry, current);
+        return !!current && abilityIdentityFor(current).instanceId === rootInstance
+          && (secretWake ? !isAbilitySilenced(state, registry, seat, role) : abilityPresent(state, registry, current));
       },
       get impaired() {
         if (mode === 'simulated') return true;
@@ -698,7 +706,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       const actual = registry.get(present.role);
       if (!actual) throw new EngineContextError(`role ${present.role} of seat ${present.seat} is not registered`);
       return Object.freeze({
-        seat: present.seat, alive: present.alive, role: present.role,
+        seat: present.seat, alive: present.alive || !!(secretWake && present === current), role: present.role,
+        ...(secretWake && present === current ? { actualAlive: present.alive } : {}),
         team: actual.team, alignment: present.alignment, status: Object.freeze(statusOf(present)),
       });
     }
@@ -981,6 +990,19 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         }
       }
     };
+    const resolveChoice = async (targets: readonly PlayerRef[], choice: ChoosePlayerOptions,
+      chooser: PlayerRef = {seat: self.seat, alive: current?.alive ?? true}) => {
+      let effective = targets;
+      if (state.phase === 'night' && !choice.bypassRedirect && ability.mode === 'actual') {
+        const sources = activeAbilityBindings(state, registry, reactionContexts).flatMap(entry => {
+          const propose = entry.plugin.hooks.onRedirectChoice;
+          return propose ? [{ source: entry.buildContext(), propose }] : [];
+        });
+        if (sources.length) effective = await redirectChoice(context, targets, sources, state.journal.entries.at(-1)!.seq, choice.choicePurpose, chooser);
+      }
+      await notifyChosen(effective, chooser);
+      return effective;
+    };
     const choose: ChooseContext = isStoryteller
       ? {
           player: (async (chooseOptions: ChoosePlayerOptions & { readonly optional?: true }) => {
@@ -999,7 +1021,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
               type: 'choosePlayer',
               prompt: chooseOptions.prompt,
               candidates: chooseOptions.candidates,
-              count: chooseOptions.optional
+              count: chooseOptions.minCount !== undefined ? {min: chooseOptions.minCount, max: chooseOptions.count} : chooseOptions.optional
                 ? { min: 0, max: chooseOptions.count, allowedCounts: [0, chooseOptions.count] }
                 : { min: chooseOptions.count, max: chooseOptions.count },
             });
@@ -1030,7 +1052,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
                 : {type: 'choice.passed', ...choice},
             });
           },
-          targets => notifyChosen(targets),
+          resolveChoice,
           granted?.allowStorytellerOverrideChoice ? { playerOnly: true } : {}, nextPresentation,
           granted?.allowStorytellerOverrideChoice ? async (question, selected) => {
             if (!ability.active) throw new EngineContextError('choice ability is no longer active');
@@ -1165,7 +1187,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
             ? {type:'choice.made',chooserSeat:player.seat,displayRole,choiceKind,selection,...choicePresentation, ...(player.seat !== self.seat ? {grantedByOther:true} : {})}
             : {type:'choice.passed',chooserSeat:player.seat,displayRole,choiceKind,...choicePresentation, ...(player.seat !== self.seat ? {grantedByOther:true} : {})} });
         }, async (targets, options) => {
-          if (options.onChosenWhen) await notifyChosen(targets, {seat: player.seat, alive: player.alive});
+          if (options.onChosenWhen) return resolveChoice(targets, options, {seat: player.seat, alive: player.alive});
+          return targets;
         }, player.seat !== self.seat ? { grantedByOther: true } : {}, nextPresentation, undefined,
           () => context.interactions, granted?.hiddenFromOwner === true);
       },
@@ -1310,7 +1333,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       )]); },
       get inPreSetup() { return deps.inPreSetup?.() === true; },
       get self() { return current ? snapshot(current) : storytellerSelf(); },
-      get players() { return Object.freeze(state.players.map(player => Object.freeze({ ...snapshot(player), actualAlive: player.alive, alive: player.alive && !player.registeredDead }))); },
+      get players() { return Object.freeze(state.players.map(player => Object.freeze({ ...snapshot(player), actualAlive: player.alive, alive: isAliveForRules(player) }))); },
       get publiclyAlive() {
         const life = new Set(state.players.map(player => player.seat));
         for (const entry of state.journal.entries) if (entry.audience.kind === 'public' && entry.event.type === 'life.announced') {
@@ -1379,6 +1402,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         }) }),
         death: async (target: PlayerRef, killOptions?: KillOptions) => {
           const intent = { target: currentTarget(target), source, sourceSeat: killOptions?.sourceSeat ?? (isStoryteller ? null : self.seat),
+            ...(killOptions?.demonEffect ? { demonEffect: true } : {}),
             tags: [...new Set<DeathTag>([...hostTags, ...(killOptions?.tags ?? [])])] };
           return previewDeath(state, { registry, ...reactionContexts }, intent);
         },
@@ -1429,7 +1453,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       get state() { return readonlySnapshot(nestedState(pluginState, statePath)); },
       get setup() { return { choices: state.setup.setupChoices?.get(self.seat) ?? {}, initialOutsiderCount: state.setup.initialOutsiderCount ?? initialOutsiderCount }; },
       choose,
-      night,
+      // Death reactions use an ordinary context but may enqueue a newly gained wake.
+      night: night === NO_NIGHT ? deps.activeNightControl?.(seat, role, granted) ?? night : night,
       action,
       inform: async (info: GameInformation) => deliver(self.seat, info, 'ability'),
       informAbilityPlayer: async (target: PlayerRef, info: GameInformation, options?: {readonly revealSource?:boolean}) => deliver(target.seat, info, 'ability', options?.revealSource),
@@ -1458,6 +1483,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         return submitDeath({
           presentation,
           ...(killOptions?.replaceLethal ? { replaceLethal: killOptions.replaceLethal } : {}),
+          ...(killOptions?.secret ? { secret: true } : {}),
+          ...(killOptions?.demonEffect ? { demonEffect: true } : {}),
           target,
           actionId: presentation.actionId,
           ...(killOptions?.originActionId ? {originActionId:killOptions.originActionId}:{}),
@@ -1527,13 +1554,13 @@ async function findCandidates(
 
   const result: PlayerRef[] = [];
   for (const player of state.players) {
-    if (!filter.includeDead && !player.alive) {
+    if (!filter.includeDead && !isAliveForRules(player)) {
       continue;
     }
     if (filter.exclude?.includes(player.seat)) {
       continue;
     }
-    const ref = { seat: player.seat, alive: player.alive };
+    const ref = { seat: player.seat, alive: isAliveForRules(player) };
     // 没有任何维度要过滤时，不必触发登记裁定（例如"只要座位列表"）。
     if (!needsRole && !needsAlignment) {
       result.push(ref);
@@ -1562,10 +1589,10 @@ async function findCandidates(
 async function observePlayerChoice(
   options: ChoosePlayerOptions,
   targets: readonly PlayerRef[],
-  notify: (targets: readonly PlayerRef[], options: ChoosePlayerOptions) => Promise<void>,
-): Promise<void> {
-  if (!targets.length || options.onChosenWhen && !await options.onChosenWhen(targets)) return;
-  await notify(targets, options);
+  notify: (targets: readonly PlayerRef[], options: ChoosePlayerOptions) => Promise<readonly PlayerRef[] | void>,
+): Promise<readonly PlayerRef[]> {
+  if (!targets.length || options.onChosenWhen && !await options.onChosenWhen(targets)) return targets;
+  return (await notify(targets, options)) ?? targets;
 }
 
 function createChooseContext(
@@ -1573,13 +1600,14 @@ function createChooseContext(
   gateway: DecisionGateway,
   nextDecisionId: () => DecisionId,
   record: (kind:'player'|'role',selection:{seats:number[]}|{role:string;additionalRoles?:string[]}|undefined,presentation?:ActionPresentationRef,choicePresentation?:ChoicePresentation)=>void,
-  selected: (targets: readonly PlayerRef[], options: ChoosePlayerOptions) => Promise<void>,
+  selected: (targets: readonly PlayerRef[], options: ChoosePlayerOptions) => Promise<readonly PlayerRef[] | void>,
   origin: PlayerChoiceOrigin = {},
   nextPresentation?: () => ActionPresentationRef,
   review?: (question: ChoosePlayerQuestion | ChooseRoleQuestion, selected: unknown) => Promise<boolean>,
   interactions?: () => PluginContext['interactions'],
   concealSource = false,
 ): ChooseContext {
+  const originals = new WeakMap<PlayerRef, PlayerRef>();
   async function openPlayerChoice(
     options: ChoosePlayerOptions,
     requested: PlayerCountRange,
@@ -1649,14 +1677,15 @@ function createChooseContext(
       if (review && !await review(question, picked)) { reselect = true; continue; }
       if (!valid(picked)) throw new EngineContextError('reviewed choice violates an active constraint');
       record('player',picked.length ? {seats:picked.map(p=>p.seat)}:undefined,question.presentation,choicePresentationFor(question));
-      await observePlayerChoice(options, picked, selected);
-      if (!('targets' in answer)) return { targets: picked };
+      const effective = await observePlayerChoice(options, picked, selected);
+      effective.forEach((target, i) => { if (target !== picked[i]) originals.set(target, picked[i]!); });
+      if (!('targets' in answer)) return { targets: effective };
       if (answer.role) {
         record('role', { role: answer.role.id }, nextPresentation?.(), choicePresentationFor(paired!, concealSource));
       }
       answer.roles?.forEach((role, index) => record('role', { role: role.id }, nextPresentation?.(),
         { choiceOperation: 'assign', choiceIndex: index + 1, choiceTotal: picked.length }));
-      return answer;
+      return { ...answer, targets: effective };
     }
   }
 
@@ -1681,7 +1710,7 @@ function createChooseContext(
   async function choosePlayers(
     options: ChoosePlayersOptions & { readonly optional?: boolean },
   ): Promise<readonly PlayerRef[] | undefined> {
-    const count: PlayerCountRange = {
+    const count: PlayerCountRange = options.minCount !== undefined ? { min: options.minCount, max: options.count } : {
       min: options.optional ? 0 : options.count,
       max: options.count,
       ...(options.optional && options.count > 1 ? { allowedCounts: [0, options.count] } : {}),
@@ -1746,6 +1775,7 @@ function createChooseContext(
   }
 
   return { player: choosePlayer, players: choosePlayers, role: chooseRole,
+    original: target => originals.get(target) ?? target,
     roleSet(options, sets) { return selectRoles({ ...options, optional: true }, sets); },
     assignRoles(options, rolesFor) {
       return openPlayerChoice({ ...options, choiceOperation: 'assign' }, { min: options.count, max: options.count }, undefined, rolesFor);

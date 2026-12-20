@@ -22,6 +22,10 @@ const visits = {
     key: 'puzzlemaster', receipt: 'puzzlemasterDemon', submit: '提交醉酒猜测',
     prompt: '你猜谁因你而醉酒？', summary: '你猜测的玩家',
   },
+  Shusheng: {
+    key: 'shusheng', receipt: null, submit: '提交书生猜测',
+    prompt: '你猜谁是书生？可以猜已死亡的玩家。所有恶魔共用一次机会，猜对后当晚可额外选择一名玩家使其死亡。', summary: '你猜测的书生',
+  },
   Savant: {
     key: 'savant', receipt: 'savantStatements', submit: '私访说书人',
     prompt: '今天想听说书人的两条消息吗？', summary: '今天的两条消息',
@@ -34,6 +38,7 @@ const visits = {
 
 const recordingPrompt = {
   Artist: '记录玩家提出的是非问题。', Puzzlemaster: '选择玩家猜测的醉酒对象。',
+  Shusheng: '选择恶魔猜测的书生，可以选择已死亡的玩家。',
   Savant: '记录博学者今天的私访。', Fisherman: '记录渔夫请求建议。',
 };
 
@@ -53,7 +58,7 @@ function readVisit(value: unknown, key: Visit['key']): Visit | undefined {
     if (!('text' in value) || typeof value.text !== 'string' || !value.text.trim()) return;
     visit.text = value.text;
   }
-  if (key === 'puzzlemaster') {
+  if (key === 'puzzlemaster' || key === 'shusheng') {
     if (!('id' in value) || typeof value.id !== 'string' || !value.id) return;
     visit.id = value.id;
   }
@@ -67,6 +72,7 @@ export function visitCompleted(snapshot: Props['snapshot'], role: PrivateVisitKi
   // A renewed ability overrides receipts from earlier lifetimes. Older snapshots can
   // contain the authorized card before (or without) its journal page.
   if (meta) return meta.remaining <= 0;
+  if (role === 'Shusheng') return true;
   const delivered = (info?: NightInformation) =>
     info?.messageType === copy.receipt && (role !== 'Savant' || info.round === snapshot.round);
   return delivered(snapshot.myAction?.information)
@@ -83,10 +89,11 @@ export function PrivateVisit({ snapshot, send, begin, kind }: Props) {
   if (snapshot.viewer !== 'player' || snapshot.phase !== 'day' || !seat?.alive || !isPrivateVisit(role)) return null;
   const copy = visits[role];
   const meta = snapshot.dayAbilities?.find(item => item.role === copy.key);
+  if (role === 'Shusheng' && meta?.guessRole !== 'shusheng') return null;
   const used = visitCompleted(snapshot, role);
   const storageKey = `private-visit:${snapshot.gameId ?? snapshot.startedAt}:${seat.id}:${snapshot.round}:${meta?.epoch ?? 'initial'}`;
   // Preserve each entry point's existing visit window.
-  const available = kind ? snapshot.dayStage === 'chat' || snapshot.dayStage === 'nominations'
+  const available = kind && kind !== 'Shusheng' ? snapshot.dayStage === 'chat' || snapshot.dayStage === 'nominations'
     : !['accepting', 'debate', 'vote'].includes(snapshot.dayStage);
   return <VisitForm key={`${storageKey}:${copy.key}`} storageKey={storageKey} snapshot={snapshot} send={send} begin={begin}
     kind={role} used={used} available={available} />;
@@ -115,13 +122,15 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
   const header = roleById(recording ? kind : snapshot.myRole?.roleId) ?? roleById(kind);
   const blocked = !!used || !available || snapshot.paused || remoteWriteBlocked(snapshot);
   const seated = snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id);
-  const ready = kind === 'Artist' ? !!question.trim() : kind !== 'Puzzlemaster' || seated.includes(target);
+  const choosingPlayer = kind === 'Puzzlemaster' || kind === 'Shusheng';
+  const targetLabel = kind === 'Shusheng' ? '猜测的书生' : '猜测的醉酒玩家';
+  const ready = kind === 'Artist' ? !!question.trim() : !choosingPlayer || seated.includes(target);
 
   function submit() {
     if (blocked || (visit ? !failed : !ready)) return;
     const request: Visit = visit ?? {
       type: 'privateVisit', key: copy.key, intentId: crypto.randomUUID(),
-      ...(kind === 'Artist' ? { text: question.trim() } : kind === 'Puzzlemaster' ? { id: target } : {}),
+      ...(kind === 'Artist' ? { text: question.trim() } : choosingPlayer ? { id: target } : {}),
     };
     submitVisit(request);
   }
@@ -131,16 +140,16 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
       : <label className="game-field"><span>提问内容</span>
           <textarea rows={3} maxLength={4096} value={question} disabled={blocked} onChange={event => setQuestion(event.target.value)} />
         </label>
-    : kind === 'Puzzlemaster' && recording
-      ? <div className="live-seats" role="radiogroup" aria-label="选择猜测的醉酒玩家">
+    : choosingPlayer && recording
+      ? <div className="live-seats" role="radiogroup" aria-label={`选择${targetLabel}`}>
           {snapshot.seats.filter(seat => seat.playerId).map(seat =>
             <LiveSeatButton key={seat.id} seat={seat} role="radio" aria-checked={target === seat.id} disabled={blocked}
               onClick={() => setTarget(seat.id)} />)}
         </div>
-    : kind === 'Puzzlemaster' && begin
-      ? visit?.id ? <ChoiceResultCard seats={snapshot.seats} playerIds={[visit.id]} roleIds={[]} label="猜测的醉酒玩家" />
+    : choosingPlayer && begin
+      ? visit?.id ? <ChoiceResultCard seats={snapshot.seats} playerIds={[visit.id]} roleIds={[]} label={targetLabel} />
         : <PlayerSelection snapshot={snapshot} begin={begin} eligible={seated} selected={target ? [target] : []}
-            label="选择猜测的醉酒玩家" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
+            label={`选择${targetLabel}`} disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
       : null;
 
   if (recording) return <section className="public-claim-card" aria-label={`${header?.name}私访`}>
@@ -160,8 +169,8 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
     </footer>
   </section>;
 
-  const status = used ? kind === 'Savant' ? '今天已收到两条消息' : '本局已使用这项能力'
-    : visit && !failed ? '等说书人回复'
+  const status = used ? kind === 'Savant' ? '今天已收到两条消息' : kind === 'Shusheng' ? '你已提交猜测' : '本局已使用这项能力'
+    : visit && !failed ? kind === 'Shusheng' ? '正在记录猜测' : '等说书人回复'
     : !available ? '请在公聊或等待提名时私访' : undefined;
   return <div data-selection-form><ActionCardShell viewer="player" abilityRoleId={kind}
     header={<div className="action-shell__role">
@@ -169,7 +178,7 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
       <div className="action-shell__identity"><h3><RoleName id={header?.id ?? kind} /></h3></div>
     </div>}
     prompt={<>
-      {header?.id !== kind && <span className="action-shell__ability-lead">{visit || used
+      {header?.id !== kind && kind !== 'Shusheng' && <span className="action-shell__ability-lead">{visit || used
         ? <><RoleName id={kind} />私访{!used && ' · '}</> : <>你正在使用<RoleName id={kind} />的能力，</>}</span>}
       {!used && (visit ? copy.summary : copy.prompt)}
     </>}

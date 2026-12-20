@@ -6,6 +6,12 @@ import type { DeathIntent } from '../death-intent.js';
 import type { PreventedDeath } from '../death-outcome.js';
 import type { DeathResolverDeps } from '../death-resolver.js';
 
+/** Some non-Demon kills are still harmful Demon effects for shields such as the Monk's. */
+export function protectionIntent(intent: DeathIntent): DeathIntent {
+  return intent.demonEffect && !intent.tags.includes('demon-ability')
+    ? { ...intent, tags: [...intent.tags, 'demon-ability'] } : intent;
+}
+
 /**
  * Stage 1: every alive player whose plugin declares `passive.deathImmunity` is
  * asked whether this intent fails to kill its target (Architecture.md §6). The
@@ -37,6 +43,7 @@ export async function collectPreventions(
   deps: DeathResolverDeps,
   intent: DeathIntent,
 ): Promise<readonly PreventedDeath[]> {
+  intent = protectionIntent(intent);
   const preventions: PreventedDeath[] = [];
   const audience = state.players.filter(player => abilityPresent(state, deps.registry, player)
     || player.alive && deps.registry.get(player.role)?.hooks.passive?.persistentDeathImmunity);

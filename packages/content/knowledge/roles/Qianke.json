@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8E%AE%E5%AE%A2&oldid=6000",
+    "revisionId": 6000,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“东家的货，西家的账。只要两位还搭伙，找谁都是一样。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "掮客搭起一条只维持一夜的联系。两人必须同属一个阵营，掮客不会得知是否配对成功。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "掮客选择厨师和侍女，两人都是善良玩家。投毒者选择厨师，实际中毒的却是侍女。投毒者只知道自己选了厨师。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "一旦两人分属不同阵营，联系随即失效。不能把一次选择转回原处，多人选择也不能出现重复目标。刺客的攻击和痢蛭选宿主不受影响。"
+      }
+    ],
+    "play": [],
+    "bluff": []
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-18.3",
+  "version": "wiki-2026-12-20.1",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -1531,13 +1531,127 @@
       "revisionId": 3505,
       "checkedAt": "2026-12-18",
       "sections": {}
+    },
+    "Banxian": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%8A%E4%BB%99&oldid=6217",
+      "revisionId": 6217,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Bianlianshi": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8F%98%E8%84%B8%E5%B8%88&oldid=6463",
+      "revisionId": 6463,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Dianxiaoer": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BA%97%E5%B0%8F%E4%BA%8C&oldid=5628",
+      "revisionId": 5628,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Langzhong": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%83%8E%E4%B8%AD&oldid=4853",
+      "revisionId": 4853,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Shijie": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BD%BF%E8%8A%82&oldid=5656",
+      "revisionId": 5656,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Shusheng": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%B9%A6%E7%94%9F&oldid=5585",
+      "revisionId": 5585,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Taotie": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A5%95%E9%A4%AE&oldid=5861",
+      "revisionId": 5861,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Bingbi": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A7%89%E7%AC%94&oldid=5990",
+      "revisionId": 5990,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Daoshi": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%81%93%E5%A3%AB&oldid=6324",
+      "revisionId": 6324,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Fangshi": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%96%B9%E5%A3%AB&oldid=6325",
+      "revisionId": 6325,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Qianke": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8E%AE%E5%AE%A2&oldid=6000",
+      "revisionId": 6000,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Yinluren": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%95%E8%B7%AF%E4%BA%BA&oldid=6339",
+      "revisionId": 6339,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Zhen": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%B8%A9&oldid=6540",
+      "revisionId": 6540,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Zhifu": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%9F%A5%E5%BA%9C&oldid=6449",
+      "revisionId": 6449,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Jiubao": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E4%BF%9D&oldid=6327",
+      "revisionId": 6327,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Rulianshi": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%A5%E6%AE%93%E5%B8%88&oldid=6271",
+      "revisionId": 6271,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Huapi": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%BB%E7%9A%AE&oldid=6406",
+      "revisionId": 6406,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Baojun": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%B4%E5%90%9B&oldid=6395",
+      "revisionId": 6395,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    },
+    "Dianyuzhang": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B8%E7%8B%B1%E9%95%BF&oldid=6330",
+      "revisionId": 6330,
+      "checkedAt": "2026-12-20",
+      "sections": {}
     }
   },
   "coverage": {
-    "roles": 135,
+    "roles": 154,
     "articles": 2,
-    "flavors": 135,
-    "examples": 135,
+    "flavors": 154,
+    "examples": 154,
     "plays": 132,
     "bluffs": 89,
     "counters": 43
@@ -1678,11 +1792,30 @@
     "roles/Zealot.json": "c183fc52f261a69219ef60d28685851d15dc86e8ee6d82a29a3216f93c7f1e56",
     "roles/Wraith.json": "03f27b53ec942e70cc1efce4d228846ee3645a9d3b2932e59983aee7acd544c9",
     "roles/Riot.json": "4d4ff38eb041513534d6550db46691a62429b26acf839271f107eacf0d286dba",
+    "roles/Banxian.json": "9d3ad2744703904411e0d350c006b6c916e263918389d2968ce7713b545c11a6",
+    "roles/Bianlianshi.json": "1f21ba019faa75a2b04125793128a39b2d90a41d021f2d73910b4452990a19f5",
+    "roles/Dianxiaoer.json": "951caa8cf57307fc4356dd9bc6886df42da089c4cdc98e1fc6b37bc1b5d9ea8f",
+    "roles/Langzhong.json": "a2306a3b96fb33900629e8a3174433f559b7aeddcd9cddbcb69541a845e530eb",
+    "roles/Shijie.json": "b0ba854729a25d4778259d81d0aa4d1d82803c9127a2c95fc8c2948057428ae2",
+    "roles/Shusheng.json": "2f03287113342d6890dd5a4e6a1de821d7c2845d39c8ee4851388bee8131caff",
+    "roles/Taotie.json": "4c4d4fa2f04a0c3488da6fcf719ae38bfc8d50fb3093300d971a06d8a80acb5b",
+    "roles/Bingbi.json": "707e1ae8bb34e8f515c5541c1fd82e66f1eefd05a1ea4426813a47e0737ef9b7",
+    "roles/Daoshi.json": "9245ca614905dea065cf9e10cbcf870e27bc08026c5ba791c627fca8a92d47f9",
+    "roles/Fangshi.json": "8d06897f374360bac3c842329688d5ea829ca1a6c0517d4df5319165cbb4d034",
+    "roles/Qianke.json": "5e3c864ba9f6bd328cb075355eb8193737f3f4a4f38985e6c3b428ad7cbaab9a",
+    "roles/Yinluren.json": "0d533122187bd904d3dc1c8b23e5d4bfeb72465214846ad495b921c8c14ed394",
+    "roles/Zhen.json": "b99f2ff5de1ef789b59d2ca447dda38ccf7530cf41821ee327fcda9e241410b0",
+    "roles/Zhifu.json": "3bdfd355a6caede19a8223cc2786cc8255a625f88c130b620354a51334133abb",
+    "roles/Jiubao.json": "c5e939c83579daee1496a3f3dbe309b491bfc3bdea37473ff0d09b6ff3798ae3",
+    "roles/Rulianshi.json": "83f5d722a20a72a66e1b9e0b586b9fcb09260b00994fd218b5e8d01649800cf4",
+    "roles/Huapi.json": "6865ed7f46cf644c2895c3858f992ff52337d64b8134d766f5a6ab59bf454170",
+    "roles/Baojun.json": "dcec2466a6141ba3a5ee3418942cf134990fcf95bdb317bd7ced6db2346abb99",
+    "roles/Dianyuzhang.json": "a82aad9c9f418362187ded0f52b739d40397b5240801e159345ad3f705644822",
     "articles/rules.json": "46888f65ab2008df9cacb6decbdd4408b5f56c1f63add80322f6b3395b343f19",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
-    "roles-index.json": "df6208c90f685a32f1becab4df7ecb30f6a70b438168143a3cb860b99cac5d0e",
-    "role-catalogue": "805471f7f0cf763441f69fd6aa3f03db49c0244d30baacdb55ae9eb225e4ac0d",
+    "roles-index.json": "819b0406cd4735585e455861ad1417ffac50a5a1d46af544b3b61f95634589c5",
+    "role-catalogue": "5a4e0ee74739947aaeb5867c8e7a380ab84ab46118b2576ecd09fa42280e6334",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "7b625692f3e4779540d41059aefb3c387877dba807ed923ce93bd6edad2a278f"
+  "sha256": "184132c4046621c26ee47ba1b252675b38e0556fb0d7745d4644b948fa4af79d"
 }

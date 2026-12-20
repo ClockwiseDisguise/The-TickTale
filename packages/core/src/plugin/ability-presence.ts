@@ -37,6 +37,12 @@ export function abilityPresent(state: GameState, registry: CharacterRegistry, pl
     && (player.alive || registry.get(player.role)?.actsWhileDead === true || hasRetainedAbility(state, registry, player));
 }
 
+/** A secret death preserves the normal wake, but never grants a real ability. */
+export function canWakeAtNight(state: GameState, registry: CharacterRegistry, player: Player): boolean {
+  return player.registeredAlive ? !isAbilitySilenced(state, registry, player.seat, player.role)
+    : abilityPresent(state, registry, player);
+}
+
 /** Silence is separate from drunkenness and poisoning and creates no malady status. */
 export function isAbilitySilenced(state: GameState, registry: CharacterRegistry, seat: number, role: string, trail: ReadonlySet<string> = new Set()): boolean {
   const key = `silence:${seat}:${role}`;

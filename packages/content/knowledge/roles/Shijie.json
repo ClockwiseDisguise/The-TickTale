@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BD%BF%E8%8A%82&oldid=5656",
+    "revisionId": 5656,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“给北营的密信？交我吧。北营如今只剩一面旗了。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "说书人可以让使节替一名邪恶玩家承受一次选择。使节不用醒来，选择者也不会收到改选提示。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "投毒者选择了一名爪牙，说书人放弃转移。稍后，僧侣选择了恶魔，说书人让保护落在已经死亡的使节身上。当夜不能再转移。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "每夜可以等待后一次机会，也可以始终不转移。多人选择中只替换一项，不能重复目标，也不能再次改动已经转移的那一项。痢蛭选宿主时不适用。"
+      }
+    ],
+    "play": [],
+    "bluff": []
+  }
+}

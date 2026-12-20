@@ -18,7 +18,9 @@ async function summon(ctx: NightContext): Promise<void> {
   if (ctx.ability.mode !== 'actual' || !ctx.ability.active || !ctx.self.alive || ctx.clock.phase !== 'night'
     || ctx.state.summonerCreated === true || ctx.state.summonerAttempted === true || summonSpent(ctx)) return;
   if (ctx.nightNumber !== ctx.clock.nightNumber) return;
-  const early = ctx.nightNumber === 2 && ctx.interactions.informationPrerequisite('summoner.pukka') === true;
+  const earlyRoles = ctx.scriptRoles.filter(role => role.team === 'demon'
+    && ctx.interactions.informationPrerequisite('summoner.' + role.id) === true);
+  const early = ctx.nightNumber === 2 && earlyRoles.length > 0;
   if (!early && ctx.nightNumber !== 3) return;
   const owner = summonOwner(ctx);
   if (ctx.self.seat === 0 && owner !== ctx.ability.instanceId
@@ -28,7 +30,7 @@ async function summon(ctx: NightContext): Promise<void> {
     await releaseSummoner(ctx);
   }
   if (early && ctx.gameFlags.get(`summoner.offered.${owner}`) === true) return;
-  const choices = ctx.scriptRoles.filter(role => role.team === 'demon' && (!early || role.id === 'pukka'))
+  const choices = ctx.scriptRoles.filter(role => role.team === 'demon' && (!early || earlyRoles.includes(role)))
     .map(role => ({...role, name: characterName(role.id) ?? role.id}));
   const candidates = ctx.interactions.playerChoiceCandidates({candidates: ctx.players.map(playerRef), count: 1});
   const pairs = candidates.map(target => ({target, roles: choices.filter(role => ctx.interactions.allowsRoleChange(target, role.id))}))
@@ -46,9 +48,10 @@ async function summon(ctx: NightContext): Promise<void> {
     const storytellerTarget = host || ctx.interactions.informationPrerequisite('summoner.playerChoice') === false;
     let selected: Role | undefined;
     if (early) {
-      selected = host
-        ? await ctx.storyteller.decide(booleanRuling('今晚就召唤普卡吗？', '提前召唤', '等到第三夜')) ? choices[0] : undefined
-        : await ctx.choose.role({prompt: '今晚就召唤普卡吗？', candidates: choices, optional: true});
+      const prompt = `今晚就召唤${choices.map(r => r.name).join('或')}吗？`;
+      selected = host && choices.length === 1
+        ? await ctx.storyteller.decide(booleanRuling(prompt, '提前召唤', '等到第三夜')) ? choices[0] : undefined
+        : await ctx.choose.role({prompt, candidates: choices, optional: true});
       await ctx.gameFlags.set(`summoner.offered.${owner}`, true);
       if (!selected) {ctx.action.resolve({outcome: 'passed'}); return;}
     } else if (storytellerTarget && !host && choices.length > 1) {
@@ -66,7 +69,7 @@ async function summon(ctx: NightContext): Promise<void> {
     const target = pair?.target ?? (storytellerTarget
       ? (await ctx.storyteller.decide({type: 'choosePlayer', choiceContext: '说书人指定的召唤对象', prompt: `请选择一名玩家成为${selected?.name ?? '恶魔'}。`,
         candidates: seats, count: {min: 1, max: 1}}))[0]!
-      : await ctx.choose.player({prompt: early ? '请选择一名玩家成为普卡。' : '请选择一名玩家成为恶魔。', candidates: seats}));
+      : await ctx.choose.player({prompt: early ? `请选择一名玩家成为${selected!.name}。` : '请选择一名玩家成为恶魔。', candidates: seats}));
     const roles = pairs.find(pair => pair.target.seat === target.seat)!.roles;
     selected ??= host
       ? await ctx.storyteller.decide({type: 'chooseRole', prompt: `请为${target.seat}号选择恶魔角色。`, candidates: roles})

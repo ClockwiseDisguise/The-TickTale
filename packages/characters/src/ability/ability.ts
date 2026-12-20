@@ -29,6 +29,10 @@ export function playerRef(player: PlayerRef): PlayerRef {
     seat: player.seat, alive: player.alive
   };
 }
+/** A seat shown back to the chooser always refers to their accepted input. */
+export function originalChoice(ctx: Pick<PluginContext, 'choose'>, target: PlayerRef): PlayerRef {
+  return ctx.choose.original?.(target) ?? target;
+}
 /** Information references expose only the announced seat. */
 export function informationRef(player: Pick<PlayerRef, 'seat'>): {
   seat: number;

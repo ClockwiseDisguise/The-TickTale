@@ -1,5 +1,5 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, originalChoice, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 
 interface ShabalothRecord {
@@ -52,14 +52,16 @@ async function attack(ctx: NightContext): Promise<void> {
   if (!currentSource(ctx)) return;
   return ctx.action.run('kill', async () => {
     const chosen: number[] = [];
+    const originals = new Set<number>();
     let deaths = 0;
     // 每次选择后立即结算，前一刀及莽夫等选择反应会影响后一刀。
     for (let index = 0; index < 2 && currentSource(ctx); index++) {
       const target = await ctx.choose.player({
         choiceOperation: 'kill', choiceIndex: index + 1, choiceTotal: 2,
         prompt: `沙巴洛斯：选择第 ${index + 1} 名玩家，他死亡`,
-        candidates: ctx.players.filter(player => !chosen.includes(player.seat)).map(playerRef),
+        candidates: ctx.players.filter(player => !originals.has(player.seat)).map(playerRef),
       });
+      originals.add(originalChoice(ctx, target).seat);
       chosen.push(target.seat);
       ctx.attack.record({ kind: 'attack', targets: [target.seat] });
       if (currentSource(ctx)) await ctx.update(draft => {

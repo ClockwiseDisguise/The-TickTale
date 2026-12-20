@@ -1,4 +1,4 @@
-import { playerRef, informationRef } from '../ability/ability.js';
+import { playerRef, informationRef, originalChoice } from '../ability/ability.js';
 import { deliverInformationPlan, registrationOutcomes } from '../ability/information-plan.js';
 import type { GameInformation, NightContext, PlayerRef, PluginContext, } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
@@ -74,7 +74,7 @@ async function divine(ctx: NightContext): Promise<void> {
     const redHerringSeat = fortuneTellerRecord(ctx)?.redHerringSeat;
     const registration = await ctx.registration.prepare([first, second].filter(player => player.seat !== redHerringSeat)
       .map(player => ({ player, reading: 'role', purpose: 'demonAmongTwo' })));
-    const message = (yes: boolean): GameInformation => ({ type: 'demonAmongTwo', players: [informationRef(first), informationRef(second)], yes });
+    const message = (yes: boolean): GameInformation => ({ type: 'demonAmongTwo', players: [informationRef(originalChoice(ctx, first)), informationRef(originalChoice(ctx, second))], yes });
     const evaluate = (identities: ReadonlyMap<number, { team: string }>): GameInformation => message([first, second]
       .some(player => player.seat === redHerringSeat || identities.get(player.seat)?.team === 'demon'));
     // The marked seat may itself have become a Demon since setup. Keep it out

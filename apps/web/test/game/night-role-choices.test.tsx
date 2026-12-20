@@ -9,6 +9,21 @@ import type { BeginSelection } from '../../src/features/game/selection/types';
 import { hostSnapshot, playerSnapshot, room, targetAction } from '../fixtures/snapshots';
 
 afterEach(cleanup);
+it('典狱长可从一到三人按序选择，召唤师按剧本显示提前召唤的角色', () => {
+  const action = targetAction('Dianyuzhang');
+  action.eligiblePlayers = ['s2','s3','s4'];
+  action.decision = { ...action.decision!, roleId: 'dianyuzhang', candidates: [2,3,4], min: 1, max: 3 };
+  const send = vi.fn(() => true);
+  const begin: BeginSelection = request => request.complete(['s4','s2','s3']);
+  render(<ActionCard action={action} snapshot={playerSnapshot()} begin={begin} send={send} host={false} now={0} />);
+  const submit = screen.getByRole<HTMLButtonElement>('button', { name: '确认选择' });
+  expect(submit.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', {name:/可选 1–3 名玩家/}));
+  fireEvent.click(submit);
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'submitAction', actionId: action.id, ids: ['s4','s2','s3'] });
+  expect(roleActionPrompt(roleQuestion('Summoner', 'Dianyuzhang', true))).toContain('典狱长');
+});
+
 
 it('edits separate seat and role pairs in place with one submission, respecting the seat-specific pool', () => {
   const action = targetAction('Kazali');
@@ -228,6 +243,7 @@ it.each([
   ['Lleech', 3, '选择一名玩家，他死亡', '杀害', '宿主'],
   ['Kazali', 2, '选择一名玩家，他死亡', '杀害', '爪牙'],
   ['Summoner', 2, '选择将成为邪恶恶魔的玩家', '普卡', '第 3 夜'],
+  ['Summoner', 2, '请选择一名玩家成为典狱长。', '典狱长', '普卡'],
   ['Summoner', 3, '选择将成为邪恶恶魔的玩家', '恶魔', '普卡'],
 ] as const)('uses the current %s step on night %i for both the player and the waiting storyteller', (role, round, prompt, expected, wrong) => {
   const base = targetAction(role, false);

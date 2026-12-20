@@ -90,6 +90,7 @@ export interface PlayerChoiceQuery {
 export interface InteractionHooks {
   onEvent?(ctx: PluginContext, event: InteractionEvent): void | Promise<void>;
   informationPrerequisite?(ctx: PluginContext, kind: string): boolean | undefined;
+  preventsChoiceRedirect?(ctx: PluginContext, purpose: string, sourceRole: RoleId): boolean;
   allowsAnnouncement?(ctx: PluginContext, kind: string): boolean | undefined;
   persistentProtection?(ctx: PluginContext): boolean | undefined;
   allowsImmediateExecution?(ctx: PluginContext, event: import('../plugin/hooks.js').PostVoteEvent): boolean | undefined;
@@ -113,7 +114,7 @@ export interface InteractionHooks {
   forecastWakes?(ctx: PluginContext): readonly number[];
   informationCandidates?(ctx: PluginContext, query: {kind:'demon-killer';killer:PlayerRef}): Promise<readonly number[]>;
   retention?(ctx: PluginContext, target: PlayerRef): {persistAfterSourceDeath:boolean} | undefined;
-  allowsSuccession?(ctx: PluginContext, query: {dying:PlayerRef;successor:PlayerRef}): boolean | undefined;
+  allowsSuccession?(ctx: PluginContext, query: {dying:PlayerRef;successor:PlayerRef;event?:DeathEvent}): boolean | undefined;
   allowsAlignmentChange?(ctx: RoleChangePolicyContext, target: PlayerRef, next: Alignment): boolean | undefined;
   /** Return true only when this policy updates a persistent constraint. */
   onRoleChanged?(ctx: PluginContext, event: InteractionRoleChange): Promise<boolean | void>;
@@ -129,6 +130,7 @@ export interface InteractionRegistry {
 export interface InteractionContext {
   emit(event: InteractionEvent): Promise<void>;
   informationPrerequisite(kind: string): boolean | undefined;
+  preventsChoiceRedirect(purpose: string, sourceRole: RoleId): boolean;
   allowsAnnouncement(kind: string): boolean;
   persistentProtection(): boolean;
   allowsImmediateExecution(event: import('../plugin/hooks.js').PostVoteEvent): boolean;
@@ -151,7 +153,7 @@ export interface InteractionContext {
   forecastWakes(): readonly number[];
   informationCandidates(query: {kind:'demon-killer';killer:PlayerRef}): Promise<readonly number[]>;
   retention(target: PlayerRef): {persistAfterSourceDeath:boolean};
-  allowsSuccession(query: {dying:PlayerRef;successor:PlayerRef}): boolean;
+  allowsSuccession(query: {dying:PlayerRef;successor:PlayerRef;event?:DeathEvent}): boolean;
   allowsAlignmentChange(target: PlayerRef, next: Alignment): boolean;
   afterRoleChange(event: InteractionRoleChange): Promise<void>;
   malfunctions(): Promise<readonly MalfunctionEvidence[]>;

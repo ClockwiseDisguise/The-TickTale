@@ -67,6 +67,10 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
     passLabel: '不交换角色', emptyChoiceText: live ? '该玩家选择了不交换角色。' : '你选择了不交换角色。',
   };
   if (action.grantedByOther) {
+    if (context === '书生') return {
+      prompt: '书生：请选择一名玩家，使其死亡。', waitingPrompt: '等待{actor}使用书生能力选择玩家…',
+      submittedPrompt: '你使用书生能力选择了：',
+    };
     // A granted choice uses the chooser's visible identity, never its usual action or the hidden source.
     if (roleChoice && optional) return {
       prompt: '请选择一个同类型的新角色，或保留原角色。', waitingPrompt: '等待{actor}决定是否更换角色…',
@@ -123,14 +127,21 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
         submittedPrompt: '你选择成为爪牙的玩家是：' };
     }
   }
+  if (id === 'baojun' && optional) return { ...copy, prompt: '请按攻击顺序选择零至两名玩家。' };
   if (id === 'summoner') {
-    if (roleChoice && optional && action.eligibleRoles.length === 1 && normalize(action.eligibleRoles[0]!) === 'pukka') {
-      return { ...copy, prompt: '今晚就召唤普卡吗？', waitingPrompt: '等待{actor}决定是否提前召唤普卡…',
+    if (roleChoice && optional && action.eligibleRoles.length === 1 && ['pukka', 'dianyuzhang'].includes(normalize(action.eligibleRoles[0]!))) {
+      const demon = normalize(action.eligibleRoles[0]!) === 'pukka' ? '普卡' : '典狱长';
+      return { ...copy, prompt: `今晚就召唤${demon}吗？`, waitingPrompt: `等待{actor}决定是否提前召唤${demon}…`,
         toggle: { on: '提前召唤', off: '等到明晚' }, submittedPrompt: '你今晚的选择是：' };
     }
-    if (!roleChoice) return night === 2
-      ? { prompt: '请选择一名将成为普卡的玩家。', waitingPrompt: '等待{actor}选择将成为普卡的玩家…', submittedPrompt: '你选择让这名玩家成为普卡：' }
-      : { ...copy, submittedPrompt: '你选择成为恶魔的玩家是：' };
+    if (roleChoice && optional) return { ...copy, prompt: '请选择提前召唤的恶魔，或等到明晚。', passLabel: '等到明晚' };
+    if (!roleChoice && night === 2) {
+      // Older second-night questions had no role name and only Pukka was eligible.
+      const demon = question.includes('典狱长') ? '典狱长' : '普卡';
+      return { prompt: `请选择一名将成为${demon}的玩家。`, waitingPrompt: `等待{actor}选择将成为${demon}的玩家…`,
+        submittedPrompt: `你选择让这名玩家成为${demon}` };
+    }
+    if (!roleChoice) return { ...copy, submittedPrompt: '你选择成为恶魔的玩家是：' };
     copy.waitingPrompt = '等待{actor}选择要召唤的恶魔角色…';
   }
   if (id === 'alhadikhia' && optional) copy.prompt = '请依次选择三名玩家，让他们各自决定生死，或今晚不行动。';
@@ -164,6 +175,7 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
     return playerSelectionCopy(action, snapshot, live).prompt;
   }
   if (viewer === 'player' && (decision?.kind === 'storyteller' || decision?.type === 'bluffs')) return '当前无需操作';
+  if (action.grantedByOther && (action.choiceContext ?? decision?.choiceContext) === '书生') return '书生：请选择一名玩家，使其死亡。';
   if (action.grantedByOther) return viewer === 'player' ? '请完成本次选择。' : stripRolePrefix(decision?.prompt ?? action.trigger ?? '');
   if (viewer === 'storyteller') {
     const options = decision?.informationPlan?.plan.options;

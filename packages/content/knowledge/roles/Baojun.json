@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%B4%E5%90%9B&oldid=6395",
+    "revisionId": 6395,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“坐在近臣身旁的人，最好在朕开口之前就挪个位置。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "暴君亲手杀死爪牙旁边的人后，下一夜可以停手、杀一人或按顺序杀两人。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "第二夜，暴君杀死坐在投毒者旁边的侍女。第三夜他一个人也没选。到了第四夜，他又必须选择一人。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "只选中邻座却没能杀死他，下一夜就没有额外选择。若一夜攻击两人，只要其中一次满足条件，下一夜仍可选择零至两人。第一人死亡后游戏若已结束，第二次攻击就不再发生。"
+      }
+    ],
+    "play": [],
+    "counter": []
+  }
+}

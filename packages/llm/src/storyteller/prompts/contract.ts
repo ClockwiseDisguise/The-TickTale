@@ -201,6 +201,10 @@ function grimoireContract(form: GrimoireForm): AnswerContract {
 }
 
 function genericFreeformContract(question: FreeformQuestion<unknown>): AnswerContract {
+  if (question.textInput && question.roleId === 'langzhong') {
+    return { instructions: 'answer 只填一个有意义的词语字符串。遵守题目中的真假要求，不加标点、空格、角色名或解释。',
+      example: envelope('夜晚') };
+  }
   return {
     instructions: question.reference === undefined
       ? '本题没有 form。严格按 prompt 的要求返回一个 JSON 值；若返回对象，必须保持字段完整。'
@@ -260,8 +264,8 @@ function formContract(form: QuestionForm): AnswerContract {
       return { instructions: `answer 必须是 {"type":"fishermanAdvice","advice":"非空行动建议","helpsTeamWin":true或false}。advice 不超过 ${form.maxLength} 字；helpsTeamWin 为说书人的私密判断，helpful 时必须 true，unhelpful 时必须 false，unrestricted 时均可。建议必须面向当前 ${form.alignment} 阵营，不把私密规则依据写入建议。`,
         example: envelope({ type: 'fishermanAdvice', advice: '先听取各方发言，再决定如何支持你的阵营。', helpsTeamWin: form.truthPolicy !== 'unhelpful' }) };
     case 'roleListInformation':
-      return { instructions: `answer 必须是 {"type":"outsiderRoles","roles":["角色id"]}。角色只能来自 allowedRoleIds，不能重复；数量须在 ${form.minCount} 到 ${form.maxCount} 之间，0 表示允许空列表。只返回本次实际告知的角色列表。`,
-        example: envelope({ type: 'outsiderRoles', roles: form.value.roles.slice(0, form.maxCount) }) };
+      return { instructions: `answer 必须是 {"type":"${form.value.type}","roles":["角色id"]}。角色只能来自 allowedRoleIds，不能重复；数量须在 ${form.minCount} 到 ${form.maxCount} 之间，0 表示允许空列表。只返回本次实际告知的角色列表。`,
+        example: envelope({ type: form.value.type, roles: form.value.roles.slice(0, form.maxCount) }) };
     case 'informationPlan': {
       const option = form.plan.options.find(option => option.id === form.plan.defaultOptionId) ?? form.plan.options[0];
       if (!option) throw new Error('information plan has no legal option');

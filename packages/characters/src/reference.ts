@@ -31,6 +31,7 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'permanentCaretaker': return '你已接手小怪宝，将一直照看到游戏结束。';
     case 'preacherChosen': return '你被传教士选中，失去了能力。';
     case 'secretWord': return `你的秘密词是「${message.word}」。`;
+    case 'langzhongWord': return `你得知的词语是「${message.word}」。`;
     case 'secretPhrase': return `你的秘密短语是「${message.phrase}」。`;
     case 'puzzlemasterDemon': return `${name(message.player.seat)}是恶魔。`;
     case 'bountyHunterPlayer': return `${name(message.player.seat)}是邪恶玩家。`;
@@ -52,6 +53,11 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'abilityMalfunctionCount': return `自上个黎明到现在，有 ${message.count} 名玩家的能力因其他角色而未正常生效。`;
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票。`;
     case 'minionNominated': return `今天白天${message.yes ? '有' : '没有'}爪牙发起过提名。`;
+    case 'yinlurenHit': return `今晚${message.yes ? '有' : '没有'}邪恶玩家的能力选择或影响你查验的人。`;
+    case 'fangshiRoles': return `方士获知的在场角色为${message.roles.map(roleName).join('、')}。`;
+    case 'zhifuDeath': return `今天白天及今晚${message.yes ? '有' : '没有'}外来者、爪牙或恶魔死亡。`;
+    case 'bingbiPlayer': return `秉笔得知的玩家是${name(message.player.seat)}。`;
+    case 'dianxiaoerGuests': return `两位熟客是${message.players.map(p => name(p.seat)).join('、')}，其中一人醉酒。`;
     case 'sameAlignment': return `${message.players.map(player => name(player.seat)).join('与')}${message.yes ? '属于同一阵营' : '属于不同阵营'}。`;
     case 'artistAnswer': return `问题「${message.question}」的答案：${{ yes: '是', no: '否', unknown: '我不知道' }[message.answer]}。`;
     case 'savantStatements': return `第一条：${message.statements[0]}；第二条：${message.statements[1]}。`;

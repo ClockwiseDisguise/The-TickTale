@@ -13,7 +13,7 @@ import type {
 import { prepareVoteVisibility, acceptNomination as acceptDay, voteAcceptedNomination } from '../day/nomination.js';
 import type { PublicClaimRequest } from '../day/public-claim.js';
 import { submitPublicClaim, validatePublicClaim } from '../day/public-claim.js';
-import { declarationCanInterrupt, getActualDayAbility, isPubliclyAlive, resolveDayDeclaration, resolveDayPrivateVisit } from '../day/abilities.js';
+import { declarationCanInterrupt, getActualDayAbility, invitedGuess, isGuestGuess, isPubliclyAlive, resolveDayDeclaration, resolveDayPrivateVisit } from '../day/abilities.js';
 import { findPlayer } from '../domain/game-state.js';
 import { isAliveForRules } from '../domain/player.js';
 import type { GameState } from '../domain/game-state.js';
@@ -530,7 +530,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     if (key && completedIntent(key, signature)) return result();
     validatePublicClaim(state, request, registry);
     if (presentation && (!findPlayer(state, presentation.target) || !/^[A-Za-z0-9_-]{1,100}$/.test(presentation.intentId) || !presentation.ability.trim())) throw new GameLoopError('invalid declaration presentation');
-    const ctx = contexts.buildContext(findPlayer(state, request.player)!);
+    const actor = findPlayer(state, request.player)!;
+    const ctx = contexts.buildContext(actor);
     const approval = declarationApprovals.get(approvalKey(request));
     if (approval !== undefined) {
       declarationApprovals.delete(approvalKey(request));
@@ -538,8 +539,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     } else await definition.confirm?.(ctx, claim, getActualDayAbility(ctx, registry, definition.id));
     const target = presentation ? findPlayer(state, presentation.target) : undefined;
     const wasAlive = target ? isAliveForRules(target) : false;
-    if (approval?.registration) declarationContext = {seat: request.player,
-      context: contexts.buildContext(findPlayer(state, request.player)!, {declarationRegistration:approval.registration})};
+    if (approval?.registration || actor.registeredAlive) declarationContext = {seat: request.player,
+      context: contexts.buildContext(actor, { declarationRegistration: approval?.registration, simulateSecret: true })};
     try { await submitPublicClaim(state, request, { bus, registry, statementTruth: approval?.statementTruth }); }
     finally { declarationContext = undefined; }
     await definition.perform?.(ctx, claim);
@@ -573,8 +574,29 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     const key = `privateVisit:${seat}:${intentId}`;
     const signature = JSON.stringify({ day: state.dayNumber, request });
     if (completedIntent(key, signature)) return result();
-    for (const entry of activeAbilityBindings(state, registry, contexts, { seat, includePlayer: () => true })) {
-      await entry.plugin.hooks.onPrivateVisit?.(entry.buildContext(), { player: { seat, alive: actor.alive }, request });
+    let bindings;
+    if (definition.invitedBy) {
+      const target = findPlayer(state, Number(request.question));
+      const { team, role } = definition.invitedBy;
+      const eligible = registry.get(actor.role)?.team === team || (team === 'demon' && state.demonHolderSeat === seat);
+      if (!target || !eligible || !invitedGuess(registry, definition, { seat, entries: state.journal.entries })?.remaining) {
+        throw new GameLoopError('private visit is unavailable');
+      }
+      const spent = state.journal.entries.some(entry => isGuestGuess(entry, definition.id));
+      // Both the successful and ignored guesses give only the same private receipt.
+      recordGameEvent(state, { audience: { kind: 'seat', seat }, actorSeat: seat, event: {
+        type: 'choice.made', chooserSeat: seat, displayRole: definition.id, choiceKind: 'player',
+        grantedByOther: true, selection: { seats: [target.seat] },
+      } });
+      bindings = spent ? [] : activeAbilityBindings(state, registry, contexts, { seat: target.seat })
+        .filter(binding => binding.role === role);
+    } else {
+      bindings = activeAbilityBindings(state, registry, contexts, { seat, includePlayer: () => true });
+    }
+    for (const entry of bindings) {
+      const ctx = !definition.invitedBy && entry.player?.registeredAlive
+        ? contexts.buildContext(actor, { simulateSecret: true }) : entry.buildContext();
+      await entry.plugin.hooks.onPrivateVisit?.(ctx, { player: { seat, alive: isAliveForRules(actor) }, request });
     }
     completeIntent(key, signature);
     return result([await checkpoint('ability')]);

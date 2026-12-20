@@ -1,6 +1,6 @@
 import type { GameState } from '../domain/game-state.js';
 import {
-  abilityPresent,
+  canWakeAtNight,
   activeGrantedAbilities,
   grantedAbilityPresent,
   hasRetainedAbilityLink,
@@ -187,7 +187,7 @@ export function createNightScheduler(
 
   /** 玩家此刻该不该在夜晚管线里：活着，或者角色声明了"即使已死亡"仍行动。 */
   const mayAct = (player: Player, _plugin: CharacterPlugin | undefined): boolean =>
-    abilityPresent(state, registry, player);
+    canWakeAtNight(state, registry, player);
 
   const enqueueGrantedEntry = (grant: GrantedAbility, allowImmediateFirstNight = false): void => {
     if (closed) return;
@@ -273,7 +273,7 @@ export function createNightScheduler(
   const awaken: NightControl['awaken'] = (target, options) => {
     if (closed) return;
     const player = findPlayer(state, target.seat);
-    if (!player || (!abilityPresent(state, registry, player) && !hasRetainedAbilityLink(state, registry, player))) return;
+    if (!player || (!canWakeAtNight(state, registry, player) && !hasRetainedAbilityLink(state, registry, player))) return;
     // 一个座位今晚最多只该有一条待跑的角色条目；已经排着就别再补。
     const pending = queue.some(
       (entry) => entry.action.kind === 'role' && entry.action.owner.seat === player.seat,

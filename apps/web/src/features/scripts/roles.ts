@@ -1,7 +1,7 @@
 import { characterName, createCharacterRegistry, officialCharacters } from '@ticktale/characters';
 import type { CharacterRegistry } from '@ticktale/core';
 import { publicRoleDescription, roleCategoryNames, type Category } from '@ticktale/content/roles';
-import type { Role } from '../../shared/roles/catalog';
+import { matchesRoleSearch, type Role } from '../../shared/roles/catalog';
 
 export const SCRIPT_CATEGORIES: readonly Category[] = ['townsfolk', 'outsider', 'minion', 'demon'];
 export { roleCategoryNames as CATEGORY_NAMES };
@@ -48,10 +48,7 @@ export const WORKSHOP_ROLES: readonly WorkshopRole[] = officialCharacters
 export const unavailableRoles = (roleIds: Iterable<string>): WorkshopRole[] =>
   [...new Set(roleIds)].filter(id => !workshopRegistry.has(id)).map(workshopRole);
 
-export const matchesQuery = (role: WorkshopRole, query: string): boolean => {
-  const needle = query.trim().toLocaleLowerCase();
-  return !needle || role.name.toLocaleLowerCase().includes(needle) || role.id.toLocaleLowerCase().includes(needle);
-};
+export const matchesQuery = matchesRoleSearch;
 
 /** RoleIcon 需要完整的目录条目；未知角色退回问号图标。 */
 export const iconRole = (role: WorkshopRole): Role | undefined =>

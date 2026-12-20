@@ -1,6 +1,6 @@
 import { defineCharacter } from '../define-character.js';
 import type { EffectId, NightContext, PluginContext } from '@ticktale/core';
-import { informationRef, playerRef } from '../ability/ability.js';
+import { informationRef, originalChoice, playerRef } from '../ability/ability.js';
 import { planInformation } from '../ability/information-plan.js';
 const tokens = 3;
 export function hasSpareVillageIdiotToken(ctx: Pick<PluginContext, 'abilityProviders'>) {
@@ -27,7 +27,7 @@ async function learn(ctx: NightContext): Promise<void> {
   if (!ctx.ability.active || !ctx.self.alive) return;
   await ctx.action.run('information', async () => {
     const target = await ctx.choose.player({ prompt: '村夫：选择一名玩家，得知其阵营', candidates: ctx.players.map(playerRef) });
-    const messages = (['good', 'evil'] as const).map(alignment => ({ type: 'villageIdiotAlignment' as const, player: informationRef(target), alignment }));
+    const messages = (['good', 'evil'] as const).map(alignment => ({ type: 'villageIdiotAlignment' as const, player: informationRef(originalChoice(ctx, target)), alignment }));
     await planInformation(ctx, { prompt: '村夫：告知所选玩家的阵营', messages,
       reads: [{ player: target, reading: 'alignment', purpose: 'selectedRole' }], registrationEquivalence: identity => identity.alignment,
       evaluate: identities => messages.filter(m => m.alignment === identities.get(target.seat)!.alignment) });

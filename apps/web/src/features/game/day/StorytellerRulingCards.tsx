@@ -8,7 +8,7 @@ import type { AskConfirm, PanelProps } from '../panels/types';
 import { playerName } from '../text/playerName';
 import { useDaySubmission } from './useDaySubmission';
 
-export type MadnessEnforcerRoleId = 'Cerenovus' | 'Harpy' | 'Mutant' | 'Pixie';
+export type MadnessEnforcerRoleId = 'Cerenovus' | 'Harpy' | 'Mutant' | 'Pixie' | 'Bianlianshi';
 
 export interface StorytellerMadnessCardSpec {
   id: string;
@@ -149,6 +149,16 @@ export function deriveStorytellerMadnessCards(snapshot: StorytellerSnapshot): St
     });
   }
 
+  const face = findSecretSeat('Bianlianshi');
+  if (face?.alive && snapshot.phase === 'day' && snapshot.dayStage !== 'complete') {
+    cards.push({
+      id: `__madness:bianlianshi:${face.id}`,
+      enforcerRoleId: 'Bianlianshi', enforcerSeat: face, targetSeat: face, executionLimited: false,
+      label: '变脸师', title: `变脸师 · ${playerName(face.number, face.name)}`,
+      prompt: '只考虑今天的发言。可以授予尚未获得过的善良角色能力，也可以放弃。',
+      submitLabel: '判定变脸师的表现',
+    });
+  }
   return cards;
 }
 
@@ -200,7 +210,7 @@ function MadnessRuling({ spec, snapshot, send, storageKey }: MadnessProps & { st
 
   const source = snapshot.secretSeats.find(seat => seat.id === spec.enforcerSeat?.id);
   const state = source?.poisoned ? '中毒' : source?.drunk ? '醉酒' : undefined;
-  const effect = state && !dayExecutionClosed && spec.enforcerRoleId !== 'Pixie'
+  const effect = state && !dayExecutionClosed && spec.enforcerRoleId !== 'Pixie' && spec.enforcerRoleId !== 'Bianlianshi'
     ? spec.executionLimited ? `${spec.label}${state}，${spec.targetSeat.number} 号不会因此被处决。`
       : `鹰身女妖${state}，这次指认不会导致玩家死亡。`
     : undefined;

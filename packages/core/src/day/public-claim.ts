@@ -1,4 +1,5 @@
 import { findPlayer } from '../domain/game-state.js';
+import { isAliveForRules } from '../domain/player.js';
 import type { GameState } from '../domain/game-state.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { DayBus } from './day-bus.js';
@@ -48,7 +49,7 @@ export async function submitPublicClaim(
   const player = findPlayer(state, request.player)!;
   await deps.bus.emit({
     type: 'publicClaim',
-    player: { seat: player.seat, alive: player.alive },
+    player: { seat: player.seat, alive: isAliveForRules(player) },
     claim: request.claim,
     ...(deps.statementTruth !== undefined ? { statementTruth: deps.statementTruth } : {}),
   });

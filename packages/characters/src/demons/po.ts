@@ -1,5 +1,5 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, originalChoice, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 
 interface PoRecord { readonly charged: boolean }
@@ -34,7 +34,7 @@ async function attack(ctx: NightContext): Promise<void> {
         ctx.action.resolve({ outcome: currentSource(ctx) ? 'scheduled' : 'ineffective' });
         return;
       }
-      chosen.push(target.seat);
+      chosen.push(originalChoice(ctx, target).seat);
       ctx.attack.record({ kind: 'attack', targets: [target.seat] });
       await confirmAction(ctx, { action: 'kill', attackNumber: index + 1, attacks, targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
       if (currentSource(ctx) && index === 0) await ctx.update(draft => { draft.state.po = { charged: false } satisfies PoRecord; });

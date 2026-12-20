@@ -6,7 +6,7 @@ const NON_ABILITY_NOTICES = new Set([
   'identity', 'alignment', 'evilRecognition', 'teamRecognition', 'demonBluffs',
   'madness', 'kingKnown', 'nightwatchmanKnown', 'lunaticChoice', 'abilityState', 'preacherChosen', 'permanentCaretaker', 'abilityGrant',
 ]);
-const ABILITY_GAINING_ROLES = new Set(['philosopher', 'alchemist', 'hermit', 'pixie', 'cannibal']);
+const ABILITY_GAINING_ROLES = new Set(['philosopher', 'alchemist', 'hermit', 'pixie', 'cannibal', 'bianlianshi']);
 
 export interface AbilityOwnership {
   /** Role displayed on card header and queue tab (always the original role when using a gained ability). */

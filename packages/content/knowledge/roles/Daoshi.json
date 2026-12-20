@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%81%93%E5%A3%AB&oldid=6324",
+    "revisionId": 6324,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“符纸燃尽之前，贫道还能替诸位守一道门。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "道士在恶魔常规攻击之前行动。若找到恶魔，道士可以用自己的性命阻止恶魔当夜的攻击。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "道士选中小恶魔，自己死亡。小恶魔随后选择厨师，却因醉酒没能杀死他。到了黎明，小恶魔恢复清醒。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "若道士的死亡被阻止，恶魔照常行动。道士只知道自己选了谁，不会得知是否命中。小怪宝的照看者醉酒不会使小怪宝失效。"
+      }
+    ],
+    "play": [],
+    "bluff": []
+  }
+}

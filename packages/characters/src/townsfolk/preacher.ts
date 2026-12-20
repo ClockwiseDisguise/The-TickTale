@@ -1,6 +1,6 @@
 import { defineCharacter } from '../define-character.js';
 import type { NightContext, PluginContext } from '@ticktale/core';
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, originalChoice, impaired, playerRef } from '../ability/ability.js';
 import { booleanRuling } from '../ability/storyteller-questions.js';
 
 interface Target { seat: number; role: string }
@@ -15,7 +15,7 @@ async function act(ctx: NightContext): Promise<void> {
     if (identity.role === 'legion' && ctx.interactions.informationPrerequisite('preacher.legion') === true) {
       const reveal = await ctx.storyteller.decide(booleanRuling(
         `要告诉${ctx.self.seat}号传教士，所选的${target.seat}号是军团吗？`, '告知', '不告知'));
-      if (reveal) await ctx.inform({ type: 'playerRole', player: { seat: target.seat }, role: 'legion' });
+      if (reveal) await ctx.inform({ type: 'playerRole', player: { seat: originalChoice(ctx, target).seat }, role: 'legion' });
       return;
     }
     if (identity.team !== 'minion') return;

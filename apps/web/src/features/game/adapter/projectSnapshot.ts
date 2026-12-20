@@ -288,7 +288,7 @@ export function projectSnapshot({
           .map(uiRole)
         : [];
       const extraRoles = [...new Set([
-        ...(game.self.dayAbilities ?? []).map(item => uiRole(item.role)),
+        ...(game.self.dayAbilities ?? []).filter(item => item.role !== item.guessRole).map(item => uiRole(item.role)),
         ...knownExtraAbilities(journal.entries, selfSeat, ownRoleId).map(uiRole),
         ...hermitRoles,
       ].filter(id => id && id !== ownRole))];

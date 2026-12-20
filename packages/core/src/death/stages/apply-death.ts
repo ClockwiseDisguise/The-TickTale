@@ -1,4 +1,4 @@
-import type { Player } from '../../domain/player.js';
+import { UNLIMITED_VOTES, type Player } from '../../domain/player.js';
 
 /**
  * Stage 3: applies the death to the authoritative record. `Player.alive` is
@@ -10,11 +10,16 @@ import type { Player } from '../../domain/player.js';
  * mid-resolution through a chain submitted between the arbitration and this
  * call.
  */
-export function applyDeath(target: Player): boolean {
+export function applyDeath(target: Player, secret = false): boolean {
   if (!target.alive) {
     return false;
   }
   target.alive = false;
+  if (secret) {
+    target.registeredAlive = true;
+    target.votes = UNLIMITED_VOTES;
+    return true;
+  }
   // One death grants one one-shot dead-man vote (Architecture.md §5). The
   // already-dead guard above keeps a second death from re-granting it.
   target.votes = 1;

@@ -19,7 +19,7 @@ export function truthfulPlanOption(options: readonly InformationOption[], raw: u
       // Older plans also stored the first of several possible answers as "truth".
       if (reference.truthCount !== 1) return;
       break;
-    case 'demonAmongTwo': case 'sameAlignment': case 'demonVoted': case 'minionNominated':
+    case 'demonAmongTwo': case 'sameAlignment': case 'demonVoted': case 'yinlurenHit': case 'zhifuDeath': case 'minionNominated':
     case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount':
     case 'wokeCount': case 'jugglerCount': case 'villageIdiotAlignment':
     case 'playerRole': case 'executedRole': case 'noExecutionToday':

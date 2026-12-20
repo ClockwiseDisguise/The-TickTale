@@ -7,6 +7,10 @@ import { readonlySnapshot } from '../plugin/plugin-state.js';
 /** Derive historical roles backwards from canonical changes; never duplicate facts in plugin memory. */
 export function pluginHistory(state: GameState, registry: CharacterRegistry): PluginContext['history'] {
   const roles = new Map(state.players.map(player => [player.seat, player.role]));
+  const alignments = new Map(state.players.map(player => [player.seat, player.alignment]));
+  const redirectedActors = new Set<number>();
+  const redirects = new Map<number, Map<number, number>>();
+  const nightInteractions: Array<PluginContext['history']['nightInteractions'][number]> = [];
   const deaths: Array<PluginContext['history']['deaths'][number]> = [];
   const claims: Array<PluginContext['history']['claims'][number]> = [];
   const nominations: Array<PluginContext['history']['nominations'][number]> = [];
@@ -34,8 +38,29 @@ export function pluginHistory(state: GameState, registry: CharacterRegistry): Pl
   for (let index = state.journal.entries.length - 1; index >= 0; index--) {
     const entry = state.journal.entries[index]!;
     const event = entry.event;
+    if (event.type === 'alignment.changed') alignments.set(event.seat, event.before);
+    if (entry.phase === 'night' && entry.day === state.dayNumber) {
+      const track = (actor: number | undefined | null, target: number, kind: 'choice' | 'effect') => {
+        if (actor && alignments.has(actor)) nightInteractions.push({ actor, target, alignment: alignments.get(actor)!, kind });
+      };
+      if (event.type === 'rule.applied' && event.redirect && event.targetSeat !== undefined) {
+        const { choiceSeq, seat } = event.redirect;
+        const changes = redirects.get(choiceSeq) ?? new Map<number, number>();
+        changes.set(event.targetSeat, seat);
+        redirects.set(choiceSeq, changes);
+        redirectedActors.add(event.redirect.chooserSeat);
+      } else if (event.type === 'choice.made' && 'seats' in event.selection) {
+        for (const target of [...event.selection.seats].reverse()) track(event.chooserSeat, redirects.get(entry.seq)?.get(target) ?? target, 'choice');
+      } else if (event.type === 'effect.changed' && event.state === 'active' && !event.prevented) {
+        track(event.sourceSeat, event.targetSeat, 'effect');
+      } else if (event.type === 'death.resolved' && event.outcome === 'killed') {
+        track(event.sourceSeat, event.seat, 'effect');
+      } else if (event.type === 'identity.changed' || event.type === 'alignment.changed') {
+        track((entry.actionId && actions.get(entry.actionId)?.actor) || entry.actorSeat, event.seat, 'effect');
+      }
+    }
     if (event.type === 'identity.changed') roles.set(event.seat, event.before);
-    else if (event.type === 'death.resolved' && event.outcome === 'killed') {
+    else if (event.type === 'death.resolved' && event.outcome === 'killed' && !event.tags.includes('secret')) {
       const role = roles.get(event.seat)!;
       const team = registry.get(role)?.team;
       const tags = event.tags.filter((tag): tag is DeathTag => tag === 'execution' || tag === 'demon-ability' || tag === 'pierce');
@@ -63,5 +88,5 @@ export function pluginHistory(state: GameState, registry: CharacterRegistry): Pl
         ...(entry.actionId && messages.has(entry.actionId) ? {actualMessage:messages.get(entry.actionId)!}: {})});
     }
   }
-  return readonlySnapshot({ attacks, deaths: deaths.reverse(), claims: claims.reverse(), nominations:nominations.reverse(),votes:votes.reverse(),executions:executions.reverse(),resolutions:resolutions.reverse() });
+  return readonlySnapshot({ redirectedActors: [...redirectedActors], nightInteractions: nightInteractions.reverse(), attacks, deaths: deaths.reverse(), claims: claims.reverse(), nominations:nominations.reverse(),votes:votes.reverse(),executions:executions.reverse(),resolutions:resolutions.reverse() });
 }

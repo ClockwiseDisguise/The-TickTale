@@ -37,6 +37,7 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('preacherChosen') }),
     z.strictObject({ type: z.literal('permanentCaretaker') }),
     z.strictObject({ type: z.literal('secretWord'), word: z.string().min(1).max(200) }),
+    z.strictObject({ type: z.literal('langzhongWord'), word: z.string().min(1).max(64) }),
     z.strictObject({ type: z.literal('secretPhrase'), phrase: z.string().min(1).max(2000) }),
     z.strictObject({ type: z.literal('puzzlemasterDemon'), player: ref }),
     z.strictObject({ type: z.literal('bountyHunterPlayer'), player: ref }),
@@ -58,6 +59,11 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('abilityMalfunctionCount'), count: z.number().int().nonnegative() }),
     z.strictObject({ type: z.literal('demonVoted'), yes: z.boolean() }),
     z.strictObject({ type: z.literal('minionNominated'), yes: z.boolean() }),
+    z.strictObject({ type: z.literal('zhifuDeath'), yes: z.boolean() }),
+    z.strictObject({ type: z.literal('yinlurenHit'), yes: z.boolean() }),
+    z.strictObject({ type: z.literal('fangshiRoles'), roles: boundedArray(role) }),
+    z.strictObject({ type: z.literal('bingbiPlayer'), player: ref }),
+    z.strictObject({ type: z.literal('dianxiaoerGuests'), players: z.tuple([ref, ref]) }),
     z.strictObject({ type: z.literal('sameAlignment'), players: z.tuple([ref, ref]), yes: z.boolean() }),
     z.strictObject({ type: z.literal('artistAnswer'), question: z.string().min(1).max(4096), answer: z.enum(['yes', 'no', 'unknown']) }),
     z.strictObject({ type: z.literal('savantStatements'), statements: z.tuple([z.string().min(1).max(4096), z.string().min(1).max(4096)]) }),
@@ -309,7 +315,8 @@ export const journalEventSchema = z.discriminatedUnion('type', [
         type: z.literal('setup.applied'), ...ability, countDelta: z.number().int().optional(), rule: z.string().max(4096), targetSeat: seat.optional(), selectedRole: role.optional()
     }),
     z.strictObject({
-        type: z.literal('rule.applied'), ...ability, rule: z.string().max(4096), targetSeat: seat.optional(), votesBefore: z.number().int().optional(), votesAfter: z.number().int().optional(), winner: alignment.optional()
+        type: z.literal('rule.applied'), ...ability, rule: z.string().max(4096), targetSeat: seat.optional(),
+        redirect: z.strictObject({ choiceSeq: z.number().int(), chooserSeat: seat, seat, sourceSeat: seat, sourceRole: role }).optional(), votesBefore: z.number().int().optional(), votesAfter: z.number().int().optional(), winner: alignment.optional()
     }),
 ]).superRefine((event, ctx) => {
     if ((event.type === 'choice.made' || event.type === 'choice.passed')

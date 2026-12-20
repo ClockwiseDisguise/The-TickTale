@@ -176,10 +176,10 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
             </Field>
           </div>
           <div className="script-editor__field script-editor__field--search">
-            <Field label="搜索角色" hint="按名称或 id 过滤">
+            <Field label="搜索角色" hint="按名称、来源或 id 过滤">
               <div className="script-editor__search">
                 <Search size={15} className="script-editor__search-icon" aria-hidden="true" />
-                <input type="search" value={query} placeholder="搜索角色名称或 id" onChange={event => setQuery(event.target.value)} />
+                <input type="search" value={query} placeholder="搜索角色名称、来源或 id" onChange={event => setQuery(event.target.value)} />
                 {query && <button type="button" className="script-editor__search-clear" aria-label="清除搜索" onClick={() => setQuery('')}><X size={14} /></button>}
               </div>
             </Field>

@@ -16,7 +16,7 @@ async function act(ctx: NightContext): Promise<void> {
   await setup(ctx);
   if (!ctx.self.alive || !ctx.ability.active) return;
   await ctx.action.run('kill', async () => {
-    const target = await ctx.choose.player({ prompt: '半兽人：选择一名存活玩家，若为善良则死亡并阻止恶魔当夜击杀', candidates: ctx.players.filter(p => p.actualAlive ?? p.alive).map(playerRef) });
+    const target = await ctx.choose.player({ prompt: '半兽人：选择一名存活玩家，若为善良则死亡并阻止恶魔当夜击杀', candidates: ctx.players.filter(p => p.alive || p.actualAlive).map(playerRef) });
     // Registration happens after confirmation. There is no death attempt to preview yet.
     await confirmAction(ctx, { action: 'kill', targets: [target.seat], requiresGoodRegistration: true, impaired: impaired(ctx) });
     if (impaired(ctx) || !ctx.ability.active || !ctx.self.alive) return;

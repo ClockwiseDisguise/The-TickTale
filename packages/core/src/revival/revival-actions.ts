@@ -52,12 +52,15 @@ export function createRevivalActions(
       if (!player) {
         throw new RevivalError(`no player occupies seat ${target.seat}`);
       }
+      const wasSecret = player.registeredAlive;
       if (!applyRevival(player)) {
         return;
       }
       const actionId = options.getActionId?.();
       recordGameEvent(state, { ...(actionId ? {actionId} : {}), audience: {kind:'truth'}, event: {type:'life.changed',seat:player.seat,alive:true} });
-      await options.onRevived?.(player.seat);
+      // Secretly dead players kept their wake slots and per-game expenditure.
+      // Do not initialize the ability again, including role-specific counters.
+      if (!wasSecret) await options.onRevived?.(player.seat);
     },
   };
 }

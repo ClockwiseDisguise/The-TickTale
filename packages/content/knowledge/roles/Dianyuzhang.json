@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B8%E7%8B%B1%E9%95%BF&oldid=6330",
+    "revisionId": 6330,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“今夜送来的名册先搁着。把昨日那卷取来，我要看谁的名字画了勾。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "典狱长先交出今晚的名单，再结算上一晚的名单。首夜没有旧名单，因此只选人。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "首夜典狱长选了厨师、侍女和道士。白天侍女死于处决。第二夜典狱长另选了两人，随后厨师和道士依次死亡。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "被处决却没死不会触发整组死亡，这时由说书人从旧名单中选一人死亡。新旧两组分开处理。即使典狱长今夜醉酒，今晚选出的名单仍留到下一夜再结算。"
+      }
+    ],
+    "play": [],
+    "counter": []
+  }
+}

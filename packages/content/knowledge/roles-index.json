@@ -2473,5 +2473,271 @@
       "checkedAt": "2026-12-18",
       "sections": {}
     }
+  },
+  {
+    "id": "Banxian",
+    "name": "半仙",
+    "englishName": "Banxian",
+    "category": "townsfolk",
+    "text": "每夜，其他玩家选中你时，改为选中一名邪恶玩家。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%8A%E4%BB%99&oldid=6217",
+      "revisionId": 6217,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Bianlianshi",
+    "name": "变脸师",
+    "englishName": "Face Changer",
+    "category": "townsfolk",
+    "text": "白天，若你疯狂地证明自己是某个善良角色，你可能获得该角色的能力，持续到下次黄昏。每种能力限获一次。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8F%98%E8%84%B8%E5%B8%88&oldid=6463",
+      "revisionId": 6463,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Dianxiaoer",
+    "name": "店小二",
+    "englishName": "Waiter",
+    "category": "townsfolk",
+    "text": "在你的首个夜晚，你会得知两名善良玩家。其中一人醉酒，即使你死去仍然如此。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BA%97%E5%B0%8F%E4%BA%8C&oldid=5628",
+      "revisionId": 5628,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Langzhong",
+    "name": "郎中",
+    "englishName": "Herb Doctor",
+    "category": "townsfolk",
+    "text": "每夜，选择一名其他玩家。说书人会用一个词描述他的能力。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%83%8E%E4%B8%AD&oldid=4853",
+      "revisionId": 4853,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Shijie",
+    "name": "使节",
+    "englishName": "Ambassador",
+    "category": "outsider",
+    "text": "每夜至多一次，其他玩家选中邪恶玩家时，可能改为选中你。你死后仍有此能力。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%BD%BF%E8%8A%82&oldid=5656",
+      "revisionId": 5656,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Shusheng",
+    "name": "书生",
+    "englishName": "Pedant",
+    "category": "outsider",
+    "text": "恶魔知道你在场。恶魔有一次机会在白天私下猜测谁是书生。猜中者当夜可额外选择一名玩家，使其死亡。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E4%B9%A6%E7%94%9F&oldid=5585",
+      "revisionId": 5585,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Taotie",
+    "name": "饕餮",
+    "englishName": "Tao Tie",
+    "category": "demon",
+    "text": "除首夜外，每夜按顺序选择任意数量的玩家。若所选玩家的角色类型各不相同，他们依次死亡。[+1 外来者]",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%A5%95%E9%A4%AE&oldid=5861",
+      "revisionId": 5861,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Bingbi",
+    "name": "秉笔",
+    "englishName": "Brush Holder",
+    "category": "townsfolk",
+    "text": "若你白天死亡，当夜会得知一名善良玩家。若你夜里死亡，当夜会得知一名邪恶玩家。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A7%89%E7%AC%94&oldid=5990",
+      "revisionId": 5990,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Daoshi",
+    "name": "道士",
+    "englishName": "Dawnseal",
+    "category": "townsfolk",
+    "text": "除首夜外，每夜选择一名玩家。若他是恶魔，你会死亡。若你因此死去，他醉酒到黎明。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%81%93%E5%A3%AB&oldid=6324",
+      "revisionId": 6324,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Fangshi",
+    "name": "方士",
+    "englishName": "Arythmomancer",
+    "category": "townsfolk",
+    "text": "在你的首个夜晚，选定一个夜号。到那一夜，你会得知与夜号数量相同的在场角色。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%96%B9%E5%A3%AB&oldid=6325",
+      "revisionId": 6325,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Qianke",
+    "name": "掮客",
+    "englishName": "Broker",
+    "category": "townsfolk",
+    "text": "每夜，选择两名存活玩家。若他们同阵营，当夜对其中一人的选择会改到另一人身上。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%8E%AE%E5%AE%A2&oldid=6000",
+      "revisionId": 6000,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Yinluren",
+    "name": "引路人",
+    "englishName": "Guide",
+    "category": "townsfolk",
+    "text": "每夜，选择一至三名其他玩家。你会得知其中是否有人当夜被邪恶玩家选中过，或受到过邪恶玩家的能力影响。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%BC%95%E8%B7%AF%E4%BA%BA&oldid=6339",
+      "revisionId": 6339,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Zhen",
+    "name": "鸩",
+    "englishName": "Zhen",
+    "category": "townsfolk",
+    "text": "每局一次，除首夜外，你可以在夜里指定一个镇民角色。该角色的一名玩家先中毒，随后死亡。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%B8%A9&oldid=6540",
+      "revisionId": 6540,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Zhifu",
+    "name": "知府",
+    "englishName": "Prefect",
+    "category": "townsfolk",
+    "text": "除首夜外，每夜你会得知当天白天和当夜是否有外来者、爪牙或恶魔死亡。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%9F%A5%E5%BA%9C&oldid=6449",
+      "revisionId": 6449,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Jiubao",
+    "name": "酒保",
+    "englishName": "Bartender",
+    "category": "outsider",
+    "text": "从你左右两侧各找出最近的善良玩家，其中一人醉酒。你若死于处决，这份醉酒仍会持续。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%92%E4%BF%9D&oldid=6327",
+      "revisionId": 6327,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Rulianshi",
+    "name": "入殓师",
+    "englishName": "Mortician",
+    "category": "outsider",
+    "text": "若你提名的恶魔因此死于处决，且他死前至少有五名存活玩家，你会变成与他同角色的邪恶恶魔。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%A5%E6%AE%93%E5%B8%88&oldid=6271",
+      "revisionId": 6271,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Huapi",
+    "name": "画皮",
+    "englishName": "Veilhuska",
+    "category": "minion",
+    "text": "在你的首个夜晚，选择一名存活玩家。他死亡但看起来仍活着。下次他将要死亡时，阻止这次死亡，令他复活，你重新获得此能力。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%94%BB%E7%9A%AE&oldid=6406",
+      "revisionId": 6406,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Baojun",
+    "name": "暴君",
+    "englishName": "Pok-kkun",
+    "category": "demon",
+    "text": "除首夜外，每夜选择一名玩家使其死亡。若你杀死了爪牙的邻座，下一夜你可以改为选择零至两人。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%B4%E5%90%9B&oldid=6395",
+      "revisionId": 6395,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Dianyuzhang",
+    "name": "典狱长",
+    "englishName": "Warden",
+    "category": "demon",
+    "text": "每夜，选择一至三名玩家。上一夜所选的人中，若有人在白天死于处决，其余人都死亡。否则其中一人死亡。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B8%E7%8B%B1%E9%95%BF&oldid=6330",
+      "revisionId": 6330,
+      "checkedAt": "2026-12-20",
+      "sections": {}
+    }
   }
 ]

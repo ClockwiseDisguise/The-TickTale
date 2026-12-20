@@ -1,4 +1,5 @@
 import type { GameState } from '../domain/game-state.js';
+import type { JournalEntry } from '../journal/index.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
@@ -16,6 +17,30 @@ export function resolveDayPrivateVisit(registry: CharacterRegistry, request: Day
   const matches = registry.all().flatMap(plugin => plugin.dayAbilities?.visits ?? []).filter(def => def.matches(request));
   if (matches.length > 1) throw new Error('Ambiguous private visit policy');
   return matches[0];
+}
+
+/** A shared guess only consumes the invitee's visible prompt when that seat submits. */
+export function invitedGuess(registry: CharacterRegistry, definition: DayPrivateVisitDefinition,
+  { seat, entries, role: knownRole, identityOrigin }: Pick<DayAbilityKnowledgeInput, 'seat' | 'entries' | 'role' | 'identityOrigin'>) {
+  if (!definition.invitedBy) return;
+  const { role, team } = definition.invitedBy;
+  const invitation = entries.find(({ event, audience }) => audience.kind === 'seat' && audience.seat === seat
+    && event.type === 'information.received' && event.recipientSeat === seat && event.channel === 'setup'
+    && event.actualMessage.type === 'roleInPlay' && event.actualMessage.role === role);
+  if (!invitation) return;
+  // A later delivered identity can end eligibility. Never inspect hidden role changes here.
+  if (knownRole && identityOrigin && identityOrigin.seq > invitation.seq && registry.get(knownRole)?.team !== team) return;
+  const latest = entries.findLast(({ seq, event, audience }) => seq > invitation.seq && audience.kind === 'seat' && audience.seat === seat
+    && event.type === 'information.received' && event.recipientSeat === seat && event.actualMessage.type === 'identity')?.event;
+  if (latest?.type === 'information.received' && latest.actualMessage.type === 'identity'
+    && registry.get(latest.actualMessage.role)?.team !== team) return;
+  const used = entries.some(entry => isGuestGuess(entry, definition.id)
+    && entry.audience.kind === 'seat' && entry.audience.seat === seat);
+  return { role: definition.id, guessRole: role, epoch: invitation.id, remaining: used ? 0 : 1 };
+}
+
+export function isGuestGuess({ phase, event }: JournalEntry, role: string): boolean {
+  return phase === 'day' && event.type === 'choice.made' && event.displayRole === role && event.grantedByOther === true;
 }
 
 export function declarationStages(def: Pick<DayDeclarationDefinition, 'stages'>): readonly DayAbilityStage[] {
@@ -49,7 +74,10 @@ export function projectKnownDayAbilities(registry: CharacterRegistry, input: Day
     return implementation({ ...request, entries, origin, role: request.role,
       project: delegated => project({ ...request, ...delegated, seat: input.seat, day: input.day }, chain) });
   };
-  return project(input, new Set());
+  const own = project(input, new Set());
+  const invitations = registry.all().flatMap(plugin => plugin.dayAbilities?.visits ?? []).flatMap(visit =>
+    invitedGuess(registry, visit, input) ?? []);
+  return invitations.length ? { ...own, abilities: [...own.abilities, ...invitations] } : own;
 }
 
 export function getActualDayAbility(ctx: PluginContext, registry: CharacterRegistry, actionId: string) {

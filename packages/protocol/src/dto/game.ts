@@ -42,7 +42,7 @@ export const fishermanFormSchema = z.strictObject({ type: z.literal('fishermanAd
 export const roleListInformationFormSchema = z.strictObject({
   type: z.literal('roleListInformation'), allowedRoleIds: z.array(identifierSchema).max(200),
   minCount: z.number().int().min(0).max(100), maxCount: z.number().int().min(0).max(100),
-  value: z.strictObject({ type: z.literal('outsiderRoles'), roles: z.array(identifierSchema).max(200) }),
+  value: z.strictObject({ type: z.enum(['outsiderRoles', 'fangshiRoles']), roles: z.array(identifierSchema).max(200) }),
 }).refine(form => form.minCount <= form.maxCount && form.maxCount <= form.allowedRoleIds.length
   && new Set(form.allowedRoleIds).size === form.allowedRoleIds.length
   && new Set(form.value.roles).size === form.value.roles.length

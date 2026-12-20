@@ -4,7 +4,7 @@ import type { GameState } from '../domain/game-state.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { DayPrivateVisitRequest } from '../day/ability-types.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
-import { isPubliclyAlive, resolveDayPrivateVisit } from '../day/abilities.js';
+import { invitedGuess, isPubliclyAlive, resolveDayPrivateVisit } from '../day/abilities.js';
 
 /**
  * 命令面（Architecture.md §9「引擎命令面与阶段推进」）。
@@ -243,6 +243,10 @@ export function assertCommand(state: GameState, command: Command, registry?: Cha
         if (registry && !definition) throw new CommandError('unknown private visit request');
         if (!isPubliclyAlive(state, command.actor.seat) && !definition?.allowDead) throw new CommandError('only living players can visit privately');
         definition?.validate?.(command.request);
+        if (registry && definition?.invitedBy) {
+          assertSeat(state, Number(command.request.question), 'guess');
+          if (!invitedGuess(registry, definition, { seat: command.actor.seat, entries: state.journal.entries })) throw new CommandError('private visit is unavailable');
+        }
       }
       if (typeof command.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('a stable intentId is required');
       return;

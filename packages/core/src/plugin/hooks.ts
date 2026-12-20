@@ -473,6 +473,12 @@ export interface PassiveModifier {
 }
 
 export interface CharacterHooks {
+  /** Offered by a source ability at night, after the actor has committed a legal choice. */
+  readonly onRedirectChoice?: (ctx: PluginContext, event: { target: PlayerRef; chooser: PlayerRef }) => {
+    readonly candidates: readonly PlayerRef[];
+    readonly optional?: boolean;
+    readonly accept?: () => Promise<void>;
+  } | undefined;
   /** Only virtual declarations may plan; planning must not mutate game state. */
   readonly planRoleMutation?:(source:PluginContext,mutation:RoleMutation,targetBefore:PluginPlayer)=>VirtualRoleMutationPlan|Promise<VirtualRoleMutationPlan>;
   /** Execution is committed; the response only prevents its death, not the execution. */

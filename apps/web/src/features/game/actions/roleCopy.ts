@@ -63,6 +63,34 @@ export const organGrinderChoice = { off: '保持清醒', on: '醉至黄昏' };
 
 /** Display copy only: this table never creates actions, candidates, defaults or results. */
 export const rolePresentation: Record<string, RolePresentation> = {
+  zhifu: informed('知府', '白天及今晚是否有非镇民死亡', '你得知今天白天及今晚的死亡情况'),
+  bingbi: informed('秉笔', '一名符合死亡时段要求的玩家', '你得知以下玩家'),
+  dianxiaoer: informed('店小二', '两名熟客', '以下两名熟客中有一人醉酒'),
+  daoshi: active('道士', '驱邪', '请选择一名玩家。若他是恶魔且你因此死亡，他会醉酒至黎明。'),
+  yinluren: active('引路人', '查验', '请选择一至三名其他玩家。', {
+    information: information('引路人', '是否有邪恶玩家选择或影响了目标', '你得知今晚是否有邪恶玩家选择或影响了目标'),
+  }),
+  fangshi: active('方士', '夜晚', undefined, {
+    playerPrompt: '请选择一个夜晚。届时你会得知对应数量的在场角色。',
+    waitingPrompt: '等待{actor}选择夜晚…', information: information('方士', '在场角色', '你得知以下角色在场'),
+  }),
+  zhen: active('鸩', '用毒', undefined, { ...preserve, rolePrompt: '请选择一个镇民角色使其中毒并死亡，或保留能力。' }),
+  baojun: kill('暴君', { passLabel: '今晚不攻击', emptyChoiceText: '你今晚没有攻击。' }),
+  bianlianshi: passive('变脸师', '裁定今天的疯狂表现。'),
+  shusheng: passive('书生', '恶魔可以私下猜测书生。'),
+  rulianshi: passive('入殓师', '处决后接任。'),
+  huapi: active('画皮', '袭击', '请选择一名存活玩家。他会死亡，但仍被当作存活。'),
+  langzhong: active('郎中', '问诊', '请选择另一名玩家，可以选择死者或上次的目标。', {
+    information: information('郎中', '一个与目标能力有关的词语', '你得知的词语'),
+  }),
+  jiubao: setup('酒保', '请指定一名邻近的善良玩家醉酒。', '酒保使一名邻近的善良玩家醉酒。'),
+  taotie: active('饕餮', '攻击', '请按攻击顺序选择任意数量的非旅行者或一名旅行者。也可以不选。', {
+    passLabel: '今晚不攻击', emptyChoiceText: '你今晚没有攻击。',
+  }),
+  dianyuzhang: active('典狱长', '判罚', '请选择一至三名玩家，明晚对这组玩家判罚。'),
+  banxian: passive('半仙', '夜间选择目标更换。'),
+  qianke: active('掮客', '配对', '请选择两名存活玩家。若阵营相同，今晚指向一人的选择会转给另一人。'),
+  shijie: passive('使节', '每夜可承接一次指向邪恶玩家的选择。'),
   washerwoman: informed('洗衣妇', '两名玩家与其中一人的镇民角色', '你得知以下两名玩家中有一人是该镇民角色：', { informationDefault: 'unique' }),
   librarian: informed('图书管理员', '两名玩家与其中一人的外来者角色（或没有外来者）', '你得知以下两名玩家中有一人是该外来者角色：', { informationDefault: 'unique' }),
   investigator: informed('调查员', '两名玩家与其中一人的爪牙角色', '你得知以下两名玩家中有一人是该爪牙角色：', { informationDefault: 'unique' }),

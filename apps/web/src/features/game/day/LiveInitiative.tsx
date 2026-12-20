@@ -23,7 +23,7 @@ function options(snapshot: RoomSnapshot, self: NonNullable<GameDto['self']>) {
   };
   // The script determines possible bluffs. Only private visits require the seat's actual available abilities.
   const claims = scriptPublicClaimRoles(actor).some(role => !unavailableReason(actor, role));
-  // All four private visits use privateVisitStages, including the window before entering night.
+  // Private visits use privateVisitStages, including the window before entering night.
   const visits = seat.alive && ['chat', 'nominations', 'execution', 'complete'].includes(snapshot.dayStage)
     ? (self.dayAbilities ?? []).filter(ability => ability.remaining > 0 && !ability.usedToday)
       .map(ability => publicRoleDescription(ability.role)?.id).filter(isPrivateVisit) : [];

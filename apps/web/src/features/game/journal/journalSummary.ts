@@ -829,10 +829,10 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
     const early = entries[0]?.phase === 'night' && entries[0].day === 1;
     const role = choiceEvents.flatMap(item => item.type === 'choice.made' && 'role' in item.selection ? [item.selection.role] : [])[0];
     if (early && choiceEvents.some(item => item.type === 'choice.passed'))
-      return `${actorWho}本夜不提前召唤普卡，保留第三夜的召唤机会。`;
+      return `${actorWho}本夜不提前召唤恶魔，保留第三夜的召唤机会。`;
     if (reader.storyteller && actorSeat === undefined && Array.isArray(summonTarget) && typeof summonTarget[0] === 'number') {
       const selected = eventsOf(entries, 'ruling.made').find(ruling => ruling.rule === 'chooseRole')?.answer;
-      const demon = typeof selected === 'string' ? journalRoleName(selected) : early ? '普卡' : '恶魔';
+      const demon = typeof selected === 'string' ? journalRoleName(selected) : '恶魔';
       choice = `说书人代行召唤师能力，选择让${seatName(summonTarget[0], reader)}成为${demon}`;
     } else if (role && chosenSeats.length === 1) {
       choice = `${actorWho}选择让${seatName(chosenSeats[0]!, reader)}${early ? '提前' : ''}成为${journalRoleName(role)}`;

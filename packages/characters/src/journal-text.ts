@@ -249,7 +249,9 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
       return `${name(event.seat)}的${{ role: '角色', team: '队伍', alignment: '阵营', status: '状态' }[event.reading]}判定（询问者：${event.askerSeat === null ? '无' : name(event.askerSeat)}）：${identity(event.before)} → ${identity(event.after)}。`;
     }
     case 'setup.applied': return `${ability(event)}；设置依据：${rule(event.rule)}${event.countDelta === undefined ? '' : `；数量调整：${event.countDelta >= 0 ? '+' : ''}${event.countDelta}`}${target(event)}${event.selectedRole ? `；认知角色：${journalRoleName(event.selectedRole)}` : ''}。`;
-    case 'rule.applied': return `${ability(event)}；规则：${rule(event.rule)}${target(event)}${event.votesBefore === undefined ? '' : `；票重 ${event.votesBefore} → ${event.votesAfter ?? '未指定'}`}${event.winner ? `；${faction(event.winner)}阵营获胜` : ''}。`;
+    case 'rule.applied':
+      if (event.redirect) return `因${event.redirect.sourceSeat}号的能力，原选${event.targetSeat}号改为${event.redirect.seat}号。`;
+      return `${ability(event)}；规则：${rule(event.rule)}${target(event)}${event.votesBefore === undefined ? '' : `；票重 ${event.votesBefore} → ${event.votesAfter ?? '未指定'}`}${event.winner ? `；${faction(event.winner)}阵营获胜` : ''}。`;
     default: return unreachable(event);
   }
 }

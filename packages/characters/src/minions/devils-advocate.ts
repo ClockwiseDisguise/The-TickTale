@@ -1,5 +1,5 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, originalChoice, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 
 interface AdvocateRecord {
@@ -33,7 +33,7 @@ async function protect(ctx: NightContext): Promise<void> {
     // 醉毒下仍记住所选玩家，但不建立恢复后才突然出现的真实保护。
     await ctx.update(draft => {
       draft.state.devilsAdvocate = {
-        lastTarget: target.seat, ...(effective ? { protectedTarget: target.seat } : {}),
+        lastTarget: originalChoice(ctx, target).seat, ...(effective ? { protectedTarget: target.seat } : {}),
       } satisfies AdvocateRecord;
     });
     if (effective) ctx.action.state({ key: 'protection', targetSeat: target.seat, state: 'active' });

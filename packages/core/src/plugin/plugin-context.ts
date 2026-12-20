@@ -38,6 +38,8 @@ export interface PluginAbility {
     readonly impaired?: boolean;
 }
 export interface ChoosePlayerOptions extends ChoicePresentation {
+    readonly choicePurpose?: string;
+    readonly bypassRedirect?: boolean;
     /** Server-only observer gate after the accepted receipt. Returning false keeps the chosen targets. */
     readonly onChosenWhen?: (targets: readonly PlayerRef[]) => boolean | Promise<boolean>;
     readonly prompt: string;
@@ -45,6 +47,8 @@ export interface ChoosePlayerOptions extends ChoicePresentation {
 }
 export interface ChoosePlayersOptions extends ChoosePlayerOptions {
     readonly count: number;
+    /** Inclusive lower bound for an up-to-N selection. Omit for exact counts. */
+    readonly minCount?: number;
 }
 export interface ChooseRoleOptions extends ChoicePresentation {
     readonly prompt: string;
@@ -57,6 +61,8 @@ export interface ChooseRoleOptions extends ChoicePresentation {
  * 醉酒、中毒或模拟能力的后续效果。
  */
 export interface ChooseContext {
+    /** Recover the accepted seat from a resolved target for receipts and repeat limits. */
+    original?(target: PlayerRef): PlayerRef;
     /** Choose one complete set of distinct roles, or pass. */
     roleSet?(options: ChooseRoleOptions, sets: NonNullable<import('../storyteller/decision-point.js').ChooseRoleQuestion['roleSets']>): Promise<readonly Role[]>;
     /** Ordered, distinct player/role pairs. Older providers may return just the seats. */
@@ -78,6 +84,10 @@ export interface ChooseContext {
     role(options: ChooseRoleOptions): Promise<Role>;
 }
 export interface KillOptions {
+    /** Apply protection against Demon effects without attributing the kill to a Demon. */
+    readonly demonEffect?: boolean;
+    /** Keep only this target's death secret. Redirected kills do not inherit this. */
+    readonly secret?: boolean;
     readonly replaceLethal?: () => Promise<void>;
     /**
      * 额外的死亡标签。是谁动的手，宿主默认标成提交者自己。
@@ -140,6 +150,8 @@ export interface PluginContext<S extends PluginState = PluginState> {
     changeAlignment(target: PlayerRef, alignment: Alignment): Promise<void>;
     appearDead(): Promise<void>;
     readonly history: {
+      readonly redirectedActors: readonly number[];
+      readonly nightInteractions: readonly { readonly actor: number; readonly target: number; readonly alignment: Alignment; readonly kind: 'choice' | 'effect' }[];
       readonly attacks: readonly import('../interactions/types.js').AttackRecord[];
       readonly nominations: readonly { readonly day: number; readonly phase: Phase; readonly seat: number; readonly role: RoleId; readonly team: Team }[];
       readonly votes: readonly { readonly day: number; readonly phase: Phase; readonly seats: readonly number[]; readonly roles: readonly RoleId[]; readonly teams: readonly Team[] }[];

@@ -2,6 +2,8 @@
 
 [分批计划](README.md) · [第一季](season-1.md) · [第二季](season-2.md) · [官网相克规则 6584](https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584)
 
+**已接入 12 对。** B02 的 J23–25、B03 的 J29–32、B04 的 J53、B05 的 J26 和 J64–66 均已登记到[公开台账](../../packages/content/interaction-rules/official.json)，对应[实现](../../packages/characters/src/interactions/huadeng.ts)和[验证记录](implementation-b01-b05.md)。余下 63 对沿用下方计划。
+
 本页按官网“与华灯初上系列角色相关的相克规则”一节的顺序给角色对编号，按实施批次归组。J01–J75 仅用于文档定位。72 对连接现有角色，J26、J44 两对发生在本次名单内，J17 依赖未接入角色。**每对只在两端具备条件的批次处理一次**。这 75 对不含角色页另列的普通互动，也不表示已有自动实现。官网[亡魂](https://clocktower-wiki.gstonegames.com/index.php?title=亡魂&oldid=6346)对应仓库幽魂（`wraith`），引用现有 ID。
 
 **怎样省掉重复工作**　每组共用一条执行策略或同一组场景。登记时每对保留独立的公开条款、角色 ID 和支持状态。房间内按剧本展示相克，触发时再查条款要求的实际在场、能力与历史。不能从提示是否出现泄露发牌结果。AI 玩家只读公开条款和本人获准任务，主持看到触发依据。

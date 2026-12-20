@@ -16,8 +16,8 @@ function picks(message: GameInformation): Picks | undefined {
     case 'playerRole': case 'executedRole': return { players: [message.player.seat], role: message.role, secondRole: '' };
     case 'dreamerRoles': return { players: [message.player.seat], role: message.goodRole, secondRole: message.evilRole };
     case 'kingRole': case 'roleInPlay': return { players: [], role: message.role, secondRole: '' };
-    case 'noblePlayers': case 'knightPlayers': case 'demonKillerAmongTwo': return { players: message.players.map(player => player.seat), role: '', secondRole: '' };
-    case 'balloonistPlayer': case 'stewardPlayer': case 'bountyHunterPlayer': case 'puzzlemasterDemon': case 'kingKnown': case 'choirboyDemon': return { players: [message.player.seat], role: '', secondRole: '' };
+    case 'noblePlayers': case 'dianxiaoerGuests': case 'knightPlayers': case 'demonKillerAmongTwo': return { players: message.players.map(player => player.seat), role: '', secondRole: '' };
+    case 'balloonistPlayer': case 'bingbiPlayer': case 'stewardPlayer': case 'bountyHunterPlayer': case 'puzzlemasterDemon': case 'kingKnown': case 'choirboyDemon': return { players: [message.player.seat], role: '', secondRole: '' };
     default: return;
   }
 }

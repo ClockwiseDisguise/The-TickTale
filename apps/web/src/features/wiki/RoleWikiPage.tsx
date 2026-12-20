@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { OfficialWikiAdvice, RoleFlavor } from './OfficialWikiAdvice';
 import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
-import { BASE_SCRIPTS, CATEGORY_NAMES } from '../../shared/roles/catalog';
+import { CATEGORY_NAMES, roleSourceLabel } from '../../shared/roles/catalog';
 import type { Role } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { roleSourceUrl, sourceMetadata as ROLE_WIKI_SOURCES, wikiAbilityText, wikiRoleTitle } from '@ticktale/content/knowledge/full';
@@ -23,7 +23,6 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
   const role = { ...gameRole, name: wikiRoleTitle(gameRole.id), text: wikiAbilityText(gameRole.id) };
   const source = ROLE_WIKI_SOURCES[role.id];
   const sourceUrl = roleSourceUrl(role.id);
-  const scripts = BASE_SCRIPTS.filter(script => script.roles.includes(role.id)).map(script => script.name).join(' / ');
   const sections: { id: WikiRoleSection; label: string; title: string; description: string; anchor?: string }[] = [
     { id: 'overview', label: '角色简介', title: '角色简介', description: '定位与能力概述', anchor: source?.sections.overview },
     { id: 'examples', label: '范例', title: '范例', description: '典型对局结算举例', anchor: source?.sections.examples },
@@ -53,7 +52,7 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
     <header className="wiki-role-hero">
       <RoleIcon role={role} size={76} />
       <div className="wiki-role-hero__body">
-        <p className="wiki-role-meta">{CATEGORY_NAMES[role.category]} · {scripts || '实验性角色'}</p>
+        <p className="wiki-role-meta">{CATEGORY_NAMES[role.category]} · {roleSourceLabel(role.id)}</p>
         <h1>{role.name}</h1>
         <p className="wiki-role-ability"><WikiText text={role.text} currentRoleId={role.id} onOpenRole={onOpenRole} /></p>
         <RoleFlavor key={role.id} role={role} />
@@ -81,7 +80,9 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
       </div>
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>本页内容整理自中文钟楼百科原文，未收录正文保留空白。</p>
+      <p>{source && !Object.keys(source.sections).length
+        ? '本站根据官网固定版本整理规则摘要，未收录的建议章节保留空白。'
+        : '本页内容整理自中文钟楼百科原文，未收录正文保留空白。'}</p>
       <a className="button button--secondary" href={sourceUrl ?? wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
         查看中文官网原文<ExternalLink size={16} aria-hidden="true" />
       </a>

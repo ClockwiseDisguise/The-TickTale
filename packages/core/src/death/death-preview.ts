@@ -5,6 +5,7 @@ import type { DeathIntent } from './death-intent.js';
 import type { DeathResolverDeps } from './death-resolver.js';
 import { isPiercing } from './stages/arbitrate.js';
 import { collectDeathRestrictions } from './stages/collect-restriction.js';
+import { protectionIntent } from './stages/collect-prevention.js';
 
 export interface DeathPreview {
   readonly state: 'knownProtected' | 'knownUnprotected' | 'needsRuling';
@@ -16,13 +17,14 @@ export interface DeathPreview {
 /** Reads dedicated pure predicates only; never runs a real immunity or ruling hook. */
 export async function previewDeath(state: GameState, deps: DeathResolverDeps, intent: DeathIntent): Promise<DeathPreview> {
   const target = findPlayer(state, intent.target.seat);
-  if (!target?.alive) return { state: 'knownUnprotected', reasons: [], protected: false };
+  if (!target?.alive && !target?.registeredAlive) return { state: 'knownUnprotected', reasons: [], protected: false };
   const restrictions = await collectDeathRestrictions(state, deps, intent);
   if (restrictions.length) return {
     state: 'knownProtected', protected: true,
     reasons: restrictions.map(restriction => ({ sourceSeat: restriction.player.seat, roleId: restriction.plugin })),
   };
   if (isPiercing(intent)) return { state: 'knownUnprotected', reasons: [], protected: false };
+  intent = protectionIntent(intent);
   const reasons: { sourceSeat: number; roleId: string }[] = [];
   let needsRuling = false;
   for (const player of state.players) {

@@ -22,6 +22,7 @@ const FUNCTION_HOOKS: readonly string[] = ['planRoleMutation', 'onAbilityTrigger
   'onNightResolve',
   'onStatusChanged',
   'onPreventDeath',
+  'onRedirectChoice',
   'onChosen',
   'onDeath',
   'onAbilityLost',
@@ -362,11 +363,15 @@ function validateDayAbilities(value: unknown, path: string, issues: CharacterCon
       if (!isRecord(definition)) { invalid(at, 'must be an object'); return; }
       const allowed = kind === 'declarations'
         ? ['id', 'matches', 'allowDead', 'stages', 'interrupts', 'quota', 'validate', 'confirm', 'perform', 'statementRuling', 'reviewEffect', 'registrationReview', 'presentation', 'resultText', 'logResolution', 'nomination']
-        : ['id', 'matches', 'allowDead', 'stages', 'validate'];
+        : ['id', 'matches', 'allowDead', 'stages', 'validate', 'invitedBy'];
       for (const field of Object.keys(definition)) if (!allowed.includes(field)) invalid(`${at}.${field}`, 'unknown day action field');
       if (!isValidIdentifier(definition.id) || ids.has(definition.id)) invalid(`${at}.id`, 'must be a unique non-empty action id');
       else ids.add(definition.id);
       if (typeof definition.matches !== 'function') invalid(`${at}.matches`, 'must be a function');
+      if (definition.invitedBy !== undefined && (!isRecord(definition.invitedBy)
+        || !isValidIdentifier(definition.invitedBy.role) || !TEAMS.includes(definition.invitedBy.team as Team))) {
+        invalid(`${at}.invitedBy`, 'must specify the role and invited team');
+      }
       if (definition.nomination !== undefined && definition.nomination !== 'nominee') invalid(`${at}.nomination`, 'must target the current nominee');
       for (const field of ['validate', 'confirm', 'perform', 'reviewEffect', 'registrationReview', 'presentation', 'resultText']) if (definition[field] !== undefined && typeof definition[field] !== 'function') invalid(`${at}.${field}`, 'must be a function');
       for (const field of ['allowDead', 'statementRuling', 'logResolution']) if (definition[field] !== undefined && typeof definition[field] !== 'boolean') invalid(`${at}.${field}`, 'must be a boolean');

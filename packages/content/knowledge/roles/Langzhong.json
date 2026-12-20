@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%83%8E%E4%B8%AD&oldid=4853",
+    "revisionId": 4853,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“脉有浮沉，药有君臣。你这症候，一个字就够了。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "郎中为一名玩家诊脉，得到的线索与这名玩家的能力有关。说书人只告诉郎中一个词。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "郎中选择了一名僧侣，得到“庇护”。翌日僧侣被处决。夜里郎中又选了他，这次得到“夜晚”。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "可以选择死者，也可以连续几夜选择同一个人。清醒健康且没有其他干扰时，给出的词要能体现目标能力的某个特点。"
+      }
+    ],
+    "play": [],
+    "bluff": []
+  }
+}

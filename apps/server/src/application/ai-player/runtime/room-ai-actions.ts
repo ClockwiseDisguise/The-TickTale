@@ -106,6 +106,14 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
         options.push({ id, description: question, targetSeats: [player.seat] });
         commands[id] = { type: 'privateVisit', request: { type: 'artist', question } };
       }
+    } else if (ability.role === 'shusheng' && ability.guessRole === 'shusheng' && alive
+      && ['chat', 'nominations', 'execution', 'complete'].includes(game.dayStage ?? '')) {
+      prompt = '你得知书生在场。所有恶魔共用一次私下猜测机会，可猜已死亡玩家，也可以保留。猜对后当晚可额外选择一名玩家使其死亡。';
+      for (const player of game.players) {
+        const id = String(player.seat);
+        options.push({ id, description: `私下猜测${id}号是书生`, targetSeats: [player.seat] });
+        commands[id] = { type: 'privateVisit', request: { type: 'shusheng', question: id } };
+      }
     } else if (ability.role === 'puzzlemaster' && alive && ordinaryStage) {
       prompt = '解谜大师：每局一次私下猜测被你醉酒的玩家，得知一名恶魔；猜错则得知一名非恶魔。可以猜已死亡玩家，也可以保留机会。';
       for (const player of game.players) {
@@ -296,9 +304,9 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
   }
 }
 
-const hostileFallbackRoles = new Set(['imp', 'poisoner', 'pukka', 'fanggu', 'no-dashii', 'vortox', 'vigormortis',
+const hostileFallbackRoles = new Set(['baojun', 'dianyuzhang', 'taotie', 'huapi', 'imp', 'poisoner', 'pukka', 'fanggu', 'no-dashii', 'vortox', 'vigormortis',
   'zombuul', 'shabaloth', 'po', 'assassin', 'godfather', 'witch', 'cerenovus', 'harpy']);
-const carefulFallbackRoles = new Set(['fortuneteller', 'dreamer', 'chambermaid', 'seamstress', 'ravenkeeper', 'sage', 'snakecharmer', 'gambler',
+const carefulFallbackRoles = new Set(['langzhong', 'yinluren', 'qianke', 'daoshi', 'fortuneteller', 'dreamer', 'chambermaid', 'seamstress', 'ravenkeeper', 'sage', 'snakecharmer', 'gambler',
   'monk', 'innkeeper', 'exorcist', 'butler', 'sailor', 'devilsadvocate', 'philosopher']);
 
 /** Failure recovery only: rank authorized candidates without restricting a valid model decision. */

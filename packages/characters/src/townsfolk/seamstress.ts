@@ -1,6 +1,6 @@
 import type { GameInformation, NightContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { confirmAction, informationRef, playerRef } from '../ability/ability.js';
+import { confirmAction, informationRef, originalChoice, playerRef } from '../ability/ability.js';
 import { planInformation } from '../ability/information-plan.js';
 
 async function compare(ctx: NightContext): Promise<void> {
@@ -14,11 +14,11 @@ async function compare(ctx: NightContext): Promise<void> {
       ctx.action.resolve({ outcome: 'passed' }); return;
     }
     const [first, second] = players;
-    if (players.length !== 2 || !first || !second || first.seat === second.seat || players.some(player => !candidates.some(candidate => candidate.seat === player.seat))) throw new Error('女裁缝：必须选择两名不同的其他玩家');
+    if (players.length !== 2 || !first || !second || first.seat === second.seat || players.some(player => !candidates.some(candidate => candidate.seat === originalChoice(ctx, player).seat))) throw new Error('女裁缝：必须选择两名不同的其他玩家');
     await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, seamstress: 0 }; });
     ctx.action.rule({ type: 'rule.applied', rule: 'abilityConsumed' });
     if (ctx.ability.active === false || !ctx.self.alive) return;
-    const message = (yes: boolean): GameInformation => ({ type: 'sameAlignment', players: [informationRef(first), informationRef(second)], yes });
+    const message = (yes: boolean): GameInformation => ({ type: 'sameAlignment', players: [informationRef(originalChoice(ctx, first)), informationRef(originalChoice(ctx, second))], yes });
     await planInformation(ctx, { prompt: '女裁缝：选择两名玩家的阵营是否相同',
       reads: players.map(player => ({ player, reading: 'alignment' })), messages: [message(false), message(true)],
       evaluate: identities => [message(identities.get(first.seat)!.alignment === identities.get(second.seat)!.alignment)],

@@ -1,6 +1,7 @@
 import type { GameState } from '../domain/game-state.js';
 import {
   abilityPresent,
+  canWakeAtNight,
   activeGrantedAbilities,
   grantedAbilityPresent,
   hasRetainedAbilityLink,
@@ -115,7 +116,7 @@ export async function runNight(
     for (const player of state.players) {
       const plugin = deps.registry.get(player.role);
       if (!plugin) continue;
-      if (!abilityPresent(state, deps.registry, player) && !hasRetainedAbilityLink(state, deps.registry, player)) continue;
+      if (!canWakeAtNight(state, deps.registry, player) && !hasRetainedAbilityLink(state, deps.registry, player)) continue;
       const planner = plugin.hooks.onNightSchedule;
       if (!planner) continue;
 
@@ -246,7 +247,7 @@ export async function runNight(
       const player = findPlayer(state, entry.owner.seat);
       if (
         player && player.role === entry.role &&
-        abilityPresent(state, deps.registry, player)
+        canWakeAtNight(state, deps.registry, player)
       ) {
         // 座位定了就不会变，所以一定能找到人；这个分支只是让"万一找不到"
         // 的兜底路径别把指针跳过。
@@ -261,7 +262,7 @@ export async function runNight(
             night: control,
           });
           if (deps.registry.get(entry.role)?.team === 'demon') await context.nightDeathPolicy.resolve();
-          if (abilityPresent(state, deps.registry, player) && player.role === entry.role) await entry.run(context);
+          if (canWakeAtNight(state, deps.registry, player) && player.role === entry.role) await entry.run(context);
         }
         if (entry.kind === 'role' && entry.resolve) {
           const current = findPlayer(state, entry.owner.seat);

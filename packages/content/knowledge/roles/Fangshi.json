@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%96%B9%E5%A3%AB&oldid=6325",
+    "revisionId": 6325,
+    "checkedAt": "2026-12-20",
+    "sections": {}
+  },
+  "flavor": "“这炉丹要守几夜？取几枚铜钱压在炉盖上便是。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "方士选择夜号，也就确定了那一夜能得知多少个角色。说书人只展示角色，不透露它们分别属于谁。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "第一夜，方士选了三。第二夜，厨师变成了酒保。到了第三夜，说书人可以展示酒保，已经离场的厨师则不在名单里。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "按收信时的在场角色判断，包括死者的角色。中途获得能力时，可以选择当夜并立即收信，也可以选未来的夜晚，不能选已经过去的夜号。"
+      }
+    ],
+    "play": [],
+    "bluff": []
+  }
+}

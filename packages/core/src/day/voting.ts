@@ -170,7 +170,7 @@ async function collectAndSettleVotes(
       const question: VoteDecisionQuestion = {
         type: 'vote',
         ...(shown.maxVotesPerNomination === 1 ? {} : {maxVotes: shown.maxVotesPerNomination}),
-        nominee: { seat: nominee.seat, alive: nominee.alive },
+        nominee: toRef(nominee),
         prompt: `是否投票处决座位 ${nominee.seat}？`,
       };
       const sealed: Sealed = { debit: false, weight: 0, raw: 0 };
@@ -351,7 +351,7 @@ export async function notifyVoteListeners(bus: DayBus, event: PostVoteEvent, rec
 }
 
 function toRef(player: Player): PlayerRef {
-  return { seat: player.seat, alive: player.alive };
+  return { seat: player.seat, alive: isAliveForRules(player) };
 }
 
 /**

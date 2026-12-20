@@ -11,6 +11,7 @@ export const assassin = defineCharacter('assassin', '刺客', {
       return ctx.action.run('assassinate', async () => {
         const impairedBeforeChoice = impaired(ctx);
         const target = await ctx.choose.player({
+          bypassRedirect: true,
           prompt: '刺客：选择一名玩家发动本局唯一一次刺杀，或留空保留能力',
           candidates: ctx.players.map(playerRef),
           optional: true,

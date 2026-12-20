@@ -140,7 +140,8 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       includePlayer: player => event.type === 'postVote'
         ? abilityPresent(state, deps.registry, player)
         : !isAbilitySilenced(state, deps.registry, player.seat, player.role)
-          && (player.alive || (includeDeadActors && deps.registry.get(player.role)?.actsWhileDead === true)
+          && (player.alive || (event.type === 'publicClaim' && event.player.seat === player.seat && !!player.registeredAlive)
+            || (includeDeadActors && deps.registry.get(player.role)?.actsWhileDead === true)
             || hasRetainedAbilityLink(state, deps.registry, player)),
       includeGrant: grant => event.type !== 'postVote' || grant.mode === 'actual',
     });

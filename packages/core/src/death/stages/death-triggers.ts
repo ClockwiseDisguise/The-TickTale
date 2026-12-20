@@ -43,7 +43,8 @@ export async function runDeathTriggers(
   };
 
   const ownAbilities = activeAbilityBindings(state, deps.registry, deps, { seat: target.seat, allowDead: true });
-  for (const entry of ownAbilities) {
+  // A death-only wake would disclose the secret to its owner (e.g. Ravenkeeper).
+  if (!intent.secret) for (const entry of ownAbilities) {
     const hook = entry.plugin.hooks.onDeath;
     if (hook) await hook(await entry.buildContext(), event);
   }
@@ -71,6 +72,8 @@ export async function runDeathTriggers(
     }
   }
 
+  // A secret death ends the deceased's ability but is not a death to other abilities.
+  if (intent.secret) return;
   for (const entry of activeAbilityBindings(state, deps.registry, deps, { excludeSeat: target.seat })) {
     const listener = entry.plugin.hooks.onOtherDeath;
     if (listener) await listener(await entry.buildContext(), event);

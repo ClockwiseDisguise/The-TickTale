@@ -46,15 +46,15 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'abilityState': return base;
     case 'abilityChoice': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
     case 'alignment': return { ...base, alignment: message.alignment };
-    case 'secretWord': return { ...base, text: message.word };
+    case 'langzhongWord': case 'secretWord': return { ...base, text: message.word };
     case 'secretPhrase': return { ...base, text: message.phrase };
     case 'permanentCaretaker': case 'preacherChosen': return base;
     case 'puzzlemasterDemon': case 'bountyHunterPlayer': return { ...base, playerIds: [String(message.player.seat)] };
     case 'villageIdiotAlignment': return { ...base, playerIds: [String(message.player.seat)], alignment: message.alignment };
     case 'madnessAlignment': return { ...base, playerIds: [String(message.player.seat)] };
     case 'balloonistPlayer': return { ...base, playerIds: [String(message.player.seat)] };
-    case 'noblePlayers': case 'knightPlayers': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
-    case 'stewardPlayer': case 'highPriestessPlayer': case 'choirboyDemon': return { ...base, playerIds: [String(message.player.seat)] };
+    case 'noblePlayers': case 'dianxiaoerGuests': case 'knightPlayers': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
+    case 'bingbiPlayer': case 'stewardPlayer': case 'highPriestessPlayer': case 'choirboyDemon': return { ...base, playerIds: [String(message.player.seat)] };
     case 'kingKnown': case 'nightwatchmanKnown': return { ...base, sourceRoleId: '', sourceLabel: '收到的信息', playerIds: [String(message.player.seat)] };
     case 'kingRole': return { ...base, roleId: journalRoleId(message.role) };
     case 'shugenjaDirection': return { ...base, value: message.direction };
@@ -62,7 +62,7 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'fishermanAdvice': return { ...base, text: message.advice };
     case 'dreamerRoles': return { ...base, playerIds: [String(message.player.seat)], roleIds: [message.goodRole, message.evilRole].map(journalRoleId) };
     case 'abilityMalfunctionCount': case 'jugglerCount': return { ...base, value: message.count };
-    case 'demonVoted': case 'minionNominated': return { ...base, value: message.yes };
+    case 'demonVoted': case 'yinlurenHit': case 'zhifuDeath': case 'minionNominated': return { ...base, value: message.yes };
     case 'sameAlignment': return { ...base, playerIds: message.players.map(player => String(player.seat)), value: message.yes };
     case 'demonKillerAmongTwo': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
     case 'artistAnswer': return { ...base, ...(message.answer === 'unknown' ? { text: '我不知道' } : {}), value: message.answer === 'unknown' ? undefined : message.answer === 'yes' };
@@ -70,7 +70,7 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'madness': return { ...base, roleId: journalRoleId(message.role) };
     case 'identity': return { ...base, sourceRoleId: journalRoleId(message.role), roleId: journalRoleId(message.role), alignment: message.alignment };
     case 'wokeCount': case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount': return { ...base, value: message.count };
-    case 'outsiderRoles': return { ...base, roleIds: message.roles.map(journalRoleId) };
+    case 'fangshiRoles': case 'outsiderRoles': return { ...base, roleIds: message.roles.map(journalRoleId) };
     case 'lunaticChoice': return { ...base, playerIds: [String(message.player.seat), ...message.targets.map(player => String(player.seat))], ...(message.roles?.length ? { roleIds: message.roles.map(journalRoleId) } : {}) };
     case 'twoPlayersOneRole': return { ...base, playerIds: message.players.map(p => String(p.seat)), roleId: journalRoleId(message.role) };
     case 'demonAmongTwo': return { ...base, playerIds: message.players.map(p => String(p.seat)), value: message.yes };

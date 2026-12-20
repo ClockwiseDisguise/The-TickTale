@@ -1,3 +1,22 @@
+import { zhifu } from './townsfolk/zhifu.js';
+import { bingbi } from './townsfolk/bingbi.js';
+import { dianxiaoer } from './townsfolk/dianxiaoer.js';
+import { daoshi } from './townsfolk/daoshi.js';
+import { yinluren } from './townsfolk/yinluren.js';
+import { fangshi } from './townsfolk/fangshi.js';
+import { zhen } from './townsfolk/zhen.js';
+import { baojun } from './demons/baojun.js';
+import { huapi } from './minions/huapi.js';
+import { rulianshi, successionInformation } from './outsiders/rulianshi.js';
+import { bianlianshi } from './townsfolk/bianlianshi.js';
+import { langzhong } from './townsfolk/langzhong.js';
+import { jiubao } from './outsiders/jiubao.js';
+import { taotie } from './demons/taotie.js';
+import { dianyuzhang } from './demons/dianyuzhang.js';
+import { banxian } from './townsfolk/banxian.js';
+import { qianke } from './townsfolk/qianke.js';
+import { shijie } from './outsiders/shijie.js';
+import { shusheng } from './outsiders/shusheng.js';
 import { puzzlemaster } from './outsiders/puzzlemaster.js';
 import {cultLeader} from './townsfolk/cult-leader.js';
 import {psychopath} from './minions/psychopath.js';
@@ -143,7 +162,7 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
   const byId = new Map<RoleId, CharacterPlugin>(plugins.map((plugin) => [plugin.id, plugin]));
   const actionValue = (plugin: CharacterPlugin, firstNight: boolean): number | undefined => (firstNight ? plugin.firstNightOrder : plugin.order);
   return {
-    systemAbilities:[evilInformation],
+    systemAbilities:[evilInformation, successionInformation],
     interactions,
     register: (plugin) => {
       byId.set(plugin.id, plugin);
@@ -163,6 +182,14 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
 * 在此聚合。空的清单是合法起点——注册表与契约测试先于首个角色就位。
 */
 export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
+  shusheng,
+  banxian, qianke, shijie,
+  langzhong, jiubao, taotie, dianyuzhang,
+  bianlianshi,
+  rulianshi,
+  huapi,
+  yinluren, fangshi, zhen, baojun,
+  zhifu, bingbi, dianxiaoer, daoshi,
   cultLeader, psychopath, boomdandy, alHadikhia, legion, lilMonsta, summoner,
   engineer, hatter, kazali, golem, banshee, vizier, organGrinder, leviathan, riot,
   puzzlemaster,

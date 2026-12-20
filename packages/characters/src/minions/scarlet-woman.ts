@@ -36,7 +36,7 @@ async function inheritDemon(ctx: PluginContext, event: DeathEvent): Promise<void
   if (!ctx.self.alive || impaired(ctx))
     return;
   const dead = ctx.players.find(player => player.seat === event.player.seat);
-  if (!ctx.interactions.allowsSuccession({ dying: event.player, successor: ctx.self }))
+  if (!ctx.interactions.allowsSuccession({ dying: event.player, successor: ctx.self, event }))
     return;
   if (dead?.team !== 'demon' || !enoughSurvivors(ctx) || ctx.players.some(player => player.seat !== dead.seat && player.alive && player.team === 'demon'))
     return;

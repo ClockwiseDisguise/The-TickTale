@@ -93,6 +93,8 @@ export interface DayDeclarationDefinition {
   readonly logResolution?: boolean;
 }
 export interface DayPrivateVisitDefinition {
+  /** Private, shared guess about this role, available only after receiving its in-play notice. */
+  readonly invitedBy?: { readonly role: string; readonly team: import('../domain/alignment.js').Team };
   readonly id: string;
   readonly matches: (request: DayPrivateVisitRequest) => boolean;
   readonly allowDead?: boolean;

@@ -65,6 +65,15 @@ it.each(cases)('summarizes $0.type without exposing internal action/effect ident
   expect(text).toMatch(/[\u4e00-\u9fff]/u);
   expect(text).not.toMatch(/opaque-internal-action|父行动|来源行动|效果 e1|undefined/);
 });
+it('书生额外击杀被转移时，主持按实际选择者回看原选和结果', () => {
+  const entry = journalEntry(2, { type: 'rule.applied', role: 'shusheng', abilityKey: 'kill',
+    rule: 'choiceRedirected', targetSeat: 2, redirect: {
+      chooserSeat: 3, choiceSeq: 1, seat: 4, sourceSeat: 2, sourceRole: 'banxian',
+    } }, { actorSeat: 1 });
+  expect(compactEntry(entry)).toContain('3号原选2号，因2号的半仙改为4号');
+  expect(journalSeats([entry])).toEqual([1,2,3,4]);
+});
+
 it('keeps action ids on role-change identities but not on dealt identities', () => {
   const dealt = ownInformationEntries([journalEntry(1, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'washerwoman', alignment: 'good' } })], 1);
   const changed = ownInformationEntries([journalEntry(2, { type: 'information.received', recipientSeat: 1, channel: 'setup', actualMessage: { type: 'identity', role: 'imp', alignment: 'evil' } }, { actionId: 'a1' })], 1);
@@ -189,6 +198,12 @@ it('keeps personal receipt/choice ownership after reveal even when someone else 
 });
 
 const deliveries: Array<[GameInformation, string, number[], { playerIds: string[]; roleId?: string; roleIds?: string[] } | undefined, boolean]> = [
+  [{ type: 'zhifuDeath', yes: false }, '没有外来者', [1], { playerIds: [] }, true],
+  [{ type: 'bingbiPlayer', player: { seat: 2 } }, '2号', [1,2], { playerIds: ['2'] }, true],
+  [{ type: 'dianxiaoerGuests', players: [{ seat: 2 }, { seat: 3 }] }, '其中一人醉酒', [1,2,3], { playerIds: ['2','3'] }, true],
+  [{ type: 'yinlurenHit', yes: true }, '有邪恶玩家', [1], { playerIds: [] }, true],
+  [{ type: 'fangshiRoles', roles: ['imp','monk'] }, '小恶魔、僧侣', [1], { playerIds: [], roleIds: ['Imp','Monk'] }, true],
+  [{ type: 'langzhongWord', word: '死亡' }, '死亡', [1], { playerIds: [] }, true],
   [{ type: 'dreamerRoles', player: { seat: 2 }, goodRole: 'monk', evilRole: 'imp' }, '2号是僧侣或小恶魔', [1, 2], { playerIds: ['2'], roleIds: ['Monk', 'Imp'] }, false],
   [{ type: 'abilityMalfunctionCount', count: 2 }, '有2名玩家的能力', [1], undefined, false],
   [{ type: 'demonVoted', yes: true }, '有恶魔投过票', [1], undefined, false],

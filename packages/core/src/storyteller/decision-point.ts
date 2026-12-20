@@ -184,7 +184,7 @@ export interface RoleListInformationForm {
   readonly allowedRoleIds: readonly string[];
   readonly minCount: number;
   readonly maxCount: number;
-  readonly value: Extract<GameInformation, { type: 'outsiderRoles' }>;
+  readonly value: Extract<GameInformation, { type: 'outsiderRoles' | 'fangshiRoles' }>;
 }
 export interface InformationOption {
   readonly id: string;
