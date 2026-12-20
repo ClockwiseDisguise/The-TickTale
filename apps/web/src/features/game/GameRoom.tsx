@@ -902,7 +902,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
-          <div className="room-heading__title">{customTitle ?? <h1>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
+          <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
         <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
         <div className="room-heading__meta">{guestGuide}{inviteButton}{roomMeta}</div>

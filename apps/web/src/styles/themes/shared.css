@@ -232,7 +232,7 @@ html body .game-app[data-sky] .game-sky__night{background:var(--dawn)}
 .game-sky__orb linearGradient[id$="-moon"] stop:first-child{stop-color:#8fa4c6}
 .game-sky__orb linearGradient[id$="-moon"] stop:nth-child(2){stop-color:#c5d5e7}
 .game-sky__orb linearGradient[id$="-moon"] stop:last-child{stop-color:#faf0d8}
-html body .game-app[data-sky] :is(.room-heading__identity,.room-heading__meta,.game-box__heading,.mobile-room-header,.mobile-room-nav,.game-tabs){
+html body .game-app[data-sky] :is(.room-heading__identity,.room-heading__meta,.voice-desktop,.game-box__heading,.mobile-room-header,.mobile-room-nav,.game-tabs){
  background-color:var(--frame);color:var(--frame-ink);border-color:#fff2c812;--text:var(--frame-ink);--muted:#d6d2c8;--subtle:#c9c1b2;--gold:#edcd93;--gold-bright:#f1d39e;--success:#a5d9c3;--line:#505961;--blue:#b9d3de
 }
 /* The banner hangs under that dark bar but paints its own light surface, so it must not inherit the bar's light inks. */

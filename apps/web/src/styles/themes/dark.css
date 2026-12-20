@@ -95,7 +95,7 @@ html[data-theme=dark] .game-app .journal-summary .game-text:is(.game-text--seat,
 html[data-theme=dark] body .app-header .brand__divider{background:#64543750}
 html[data-theme=dark] body .app-header :focus-visible{outline-color:var(--frame-metal)}
 
-html[data-theme=dark] body .game-app[data-sky] :is(.room-heading__identity,.room-heading__meta,.game-box__heading,.mobile-room-header,.mobile-room-nav,.game-tabs){
+html[data-theme=dark] body .game-app[data-sky] :is(.room-heading__identity,.room-heading__meta,.voice-desktop,.game-box__heading,.mobile-room-header,.mobile-room-nav,.game-tabs){
  --muted:#4b4539;--subtle:#504b42;--gold:var(--frame-metal);--gold-bright:var(--frame-metal);--success:#195344;--line:var(--frame-rule);--blue:#254966;--warning:#8b321e;
  border-color:transparent
 }

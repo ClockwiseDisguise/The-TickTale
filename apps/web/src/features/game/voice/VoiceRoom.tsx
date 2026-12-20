@@ -250,13 +250,19 @@ function VoiceFeedback({ message }: { message: string }) {
   return show ? <div className="voice-feedback" role="status">{message}</div> : null;
 }
 
+const micStates = {
+  off: { icon: MicOff, status: '已闭麦', action: '开麦' },
+  opening: { icon: LoaderCircle, status: '开启中', action: '取消开麦' },
+  on: { icon: Mic, status: '已开麦', action: '闭麦' },
+};
+
 function MicButton({ ui }: { ui: VoiceUI }) {
   const { mic, canSpeak } = ui.state;
   if (!canSpeak) return <span className="voice-listener"><Headphones size={16} />只听</span>;
-  const label = mic === 'opening' ? '取消开麦' : mic === 'on' ? '闭麦' : '开麦';
-  return <button type="button" className="voice-mic" aria-label={label} aria-pressed={mic === 'on'} onClick={ui.toggleMic}>
-    {mic === 'opening' ? <LoaderCircle size={17} /> : mic === 'on' ? <Mic size={17} /> : <MicOff size={17} />}
-    <span>{label}</span>
+  const { icon: Icon, status, action } = micStates[mic];
+  return <button type="button" className="voice-mic" aria-label={action} title={action} aria-pressed={mic === 'on'} onClick={ui.toggleMic}>
+    <Icon size={17} className={mic === 'opening' ? 'spin' : undefined} />
+    <span>{status}</span>
   </button>;
 }
 
@@ -417,7 +423,7 @@ function VoiceSettings({ ui, call, members, device, selectDevice, close }: {
         const mine = peer === state.self;
         return <div className="voice-person" key={peer}>
           <span className="voice-name" title={label}>{state.speaking.includes(peer) && <AudioLines size={15} />}{label}</span>
-          {mine ? <small>我 · {!state.canSpeak ? '只听' : state.mic === 'on' ? '开麦中' : state.mic === 'opening' ? '开启中' : '已闭麦'}</small>
+          {mine ? <small>我 · {state.canSpeak ? micStates[state.mic].status : '只听'}</small>
             : listener ? <small>只听</small> : <>
             <button type="button" aria-label={(volume ? '静音' : '恢复收听') + label} onClick={() => call.toggleVolume(peer)}>
               {volume ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
