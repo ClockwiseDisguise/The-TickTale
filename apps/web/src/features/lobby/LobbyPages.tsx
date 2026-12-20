@@ -33,7 +33,7 @@ export function IdentityPage({ onNavigate, onBack, guest, activeRoom, onResume }
       <div><strong>你的故事还没有结束</strong><p>{activeRoom.title} · 房间 {activeRoom.id}</p></div>
       <button type="button" className="button button--primary" onClick={onResume}>返回房间<ArrowRight size={16} /></button>
     </aside> : <div className="identity-cards">
-      <EntryCard variant="storyteller" icon={BookOpenText} title="创建房间" description={guest ? '担任说书人，主持真人局' : '亲自担任说书人，\n或交由 AI 主持'}
+      <EntryCard variant="storyteller" icon={BookOpenText} title="创建房间" description={guest ? '担任说书人，主持真人局' : '亲自担任说书人，或交由 AI 主持'}
         details={['执掌魔典，主导昼夜流转', guest ? '选择内置剧本或临时剧本' : '交由 AI 主持，亲自入座推理', '分享房号或邀请链接']}
         action="创建新房间" onClick={() => onNavigate('create')} />
       <EntryCard variant="player" icon={VenetianMask} title="加入房间" description="凭房号加入同伴的房间"

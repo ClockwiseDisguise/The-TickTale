@@ -144,7 +144,7 @@ html[data-reduce-motion] .entry-card:hover, html[data-reduce-motion] .entry-card
 .identity-orbit::before, .identity-orbit::after { position: absolute; width: 7px; height: 7px; transform: rotate(45deg); top: -4px; left: calc(50% - 3px); }
 .identity-orbit::after { top: auto; bottom: -4px; }
 .identity-card h2 { align-self: end; font-size: 1.1875rem; line-height: 1.4; margin: 20px 0 0; }
-.identity-card > p { margin: 4px 0 20px; font-weight: 400; font-size: .875rem; line-height: 1.55; white-space: pre-line; text-wrap: pretty; }
+.identity-card > p { margin: 4px 0 20px; font-weight: 400; font-size: .875rem; line-height: 1.55; text-wrap: pretty; }
 .identity-card ul { display: none; }
 .identity-card__action {
   display: flex; align-items: center; justify-content: space-between;
