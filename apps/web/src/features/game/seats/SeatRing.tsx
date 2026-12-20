@@ -47,19 +47,27 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
     observer.observe(viewport);
     return () => observer.disconnect();
   }, []);
-  const layout = useMemo(() => circularSeatLayout(snapshot.seats.length, availableSize.width, availableSize.height), [snapshot.seats.length, availableSize.width, availableSize.height]);
+  const layout = useMemo(() => circularSeatLayout(snapshot.seats.length, availableSize.width, availableSize.height, compact), [snapshot.seats.length, availableSize.width, availableSize.height, compact]);
   const ringStyle = { width: layout.width, height: layout.height, '--seat-size': `${layout.seatSize}px`, '--seat-label-width': `${layout.labelWidth}px`, '--seat-label-height': `${layout.labelHeight}px`, '--seat-name-font': `${layout.nameFont}px`, '--seat-role-font': `${layout.roleFont}px`, '--seat-name-line': `${layout.dense ? layout.labelHeight / 2 : 22}px`, '--seat-role-line': `${layout.dense ? layout.labelHeight / 2 : 20}px` } as CSSProperties;
   const host = isStoryteller(snapshot);
   const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
   const ballots = nomination?.votes ?? (snapshot.phase === 'day' && snapshot.dayStage !== 'chat' ? snapshot.voteResults.at(-1)?.ballots : undefined);
   const votingId = snapshot.dayStage === 'vote' ? nomination?.order[nomination.cursor] : undefined;
   const name = (id: string) => { const seat = snapshot.seats.find(seat => seat.id === id); return seat ? playerName(seat.number, seat.name) : '玩家'; };
+  const resultInHeader = layout.numberRadius < 50;
+  const result = snapshot.phase === 'finished' && snapshot.seats.length > 0 && <div
+    className={`settlement-table-result settlement-table-result--${snapshot.winner}${layout.numberRadius < 90 ? ' settlement-table-result--compact' : ''}`}
+    style={resultInHeader ? undefined : { left: layout.center.x, top: layout.center.y }}>
+    {!resultInHeader && <Trophy size={28} strokeWidth={1.25} aria-hidden="true" />}
+    <strong>{snapshot.winner === 'good' ? '善良' : '邪恶'}获胜</strong><span>点击座位回顾经历</span>
+  </div>;
   return <div className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}`}>
     <div className="table-status">
       {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">{host ? '点击座位编辑本次展示的魔典' : '魔典查看中 · 只读'}</p>}
       <div className="table-status__identity"><h2>{!compact && <><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span></>}<span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
         {onOpenPublicClaim && <button type="button" className="table-public-claim-trigger" disabled={!!selection} onClick={onOpenPublicClaim}><Megaphone size={14} aria-hidden="true" /><span>发表公开声明</span></button>}
       </div>
+      {resultInHeader && result}
       {!compact && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
       {selection?.kind !== 'players' && onSeatViewChange && <div className="table-quick-view" role="group" aria-label="座位布局快捷切换">
         <button type="button" aria-pressed={!mobileList} onClick={() => onSeatViewChange('circle')}>圆桌</button>
@@ -75,9 +83,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         return <span key={seat.id} className="seat-ring__number" aria-hidden="true"
           style={{ left: numberX, top: numberY, fontSize: layout.numberFont }}>{seat.number}</span>;
       })}
-      {snapshot.phase === 'finished' && snapshot.seats.length > 0 && <div className={`settlement-table-result settlement-table-result--${snapshot.winner}${layout.numberRadius < 90 ? ' settlement-table-result--compact' : ''}`} style={{ left: layout.center.x, top: layout.center.y }}>
-        <Trophy size={28} strokeWidth={1.25} aria-hidden="true" /><strong>{snapshot.winner === 'good' ? '善良' : '邪恶'}获胜</strong><span>点击座位回顾经历</span>
-      </div>}
+      {!resultInHeader && result}
       {snapshot.seats.map((seat, index) => {
         const choosing = selection?.kind === 'players'; const eligible = !choosing || canPick(selection, seat.id); const selected = selection?.selected.includes(seat.id);
         const truthful = host && choosing && eligible && selection.truthfulId === seat.id;

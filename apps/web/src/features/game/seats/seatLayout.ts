@@ -8,13 +8,13 @@ interface SeatLayout {
 }
 const intersects = (a: Rect, b: Rect) => a.x < b.x + b.width + 2 && a.x + a.width + 2 > b.x
   && a.y < b.y + b.height + 2 && a.y + a.height + 2 > b.y;
-function distanceToLabel(label: Rect, point: Point) {
+function distanceToLabelSquared(label: Rect, point: Point) {
   const dx = point.x - Math.max(label.x, Math.min(point.x, label.x + label.width));
   const dy = point.y - Math.max(label.y, Math.min(point.y, label.y + label.height));
-  return Math.hypot(dx, dy);
+  return dx * dx + dy * dy;
 }
 /** Fit a complete circle with each name and role fixed directly below its portrait. */
-export function circularSeatLayout(count: number, availableWidth: number, availableHeight = 640): SeatLayout {
+export function circularSeatLayout(count: number, availableWidth: number, availableHeight = 640, mobile = false): SeatLayout {
   const width = Math.max(1, Math.floor(availableWidth));
   const height = Math.max(1, Math.floor(availableHeight));
   if (count <= 0) return {
@@ -42,17 +42,22 @@ export function circularSeatLayout(count: number, availableWidth: number, availa
     const radius = Math.min((width - Math.max(seatSize, labelWidth) - 16) / (maxX - minX), (height - seatSize - labelTail - 16) / (maxY - minY));
     if (radius <= 0 || count > 1 && 2 * radius * Math.sin(Math.PI / count) < seatSize + 4) return undefined;
     const center = { x: width / 2 - radius * (minX + maxX) / 2, y: (height - labelTail) / 2 - radius * (minY + maxY) / 2 };
-    const seats = units.map(unit => ({ x: center.x + radius * unit.x, y: center.y + radius * unit.y }));
+    const seats = units.map(unit => ({ x: width / 2 + radius * (unit.x - (minX + maxX) / 2), y: (height - labelTail) / 2 + radius * (unit.y - (minY + maxY) / 2) }));
     const labels = seats.map(seat => ({ x: seat.x - labelWidth / 2, y: seat.y + seatSize / 2 + 4, width: labelWidth, height: labelHeight }));
     if (labels.some((label, index) => label.x < 4 || label.y < 4 || label.x + labelWidth > width - 4 || label.y + labelHeight > height - 4
       || labels.slice(index + 1).some(other => intersects(label, other))
-      || seats.some(seat => distanceToLabel(label, seat) < seatSize / 2 + 3))) return undefined;
-    // 所有座号共用一条内圈，给离圆心最近的姓名和角色留出间距。
-    const numberFont = Math.max(15, Math.min(24, Math.round(radius * .1)));
-    const numberRadius = Math.min(...labels.map(label => distanceToLabel(label, center))) - numberFont;
-    if (numberRadius < Math.min(radius * .44, 72)) return undefined;
+      || seats.some(seat => distanceToLabelSquared(label, seat) < (seatSize / 2 + 3) ** 2))) return undefined;
+
+    // 座位尺寸和位置到这里已经确定。内圈只使用剩余空间，不能触发缩座重试。
+    const smallNumbers = mobile || compact;
+    const compactLabels = smallNumbers || radius - seatSize / 2 - labelTail < 64;
+    const textHeight = compactLabels ? Math.min(labelHeight, 32) : labelHeight;
+    const clearance = Math.sqrt(Math.min(...labels.map(label => distanceToLabelSquared({ ...label, height: textHeight }, center))));
+    const preferredFont = smallNumbers ? 12 : Math.max(15, Math.min(24, Math.round(radius * .1)));
+    const numberFont = Math.min(preferredFont, clearance / 2);
+    const numberRadius = clearance - numberFont * (compactLabels ? 2 / 3 : 1);
     return {
-      width, height, center, seatSize, labelWidth, labelHeight, nameFont, roleFont, numberFont, numberRadius, dense,
+      width, height, center, seatSize, labelWidth, labelHeight: textHeight, nameFont, roleFont, numberFont, numberRadius, dense: dense || compactLabels,
       positions: seats.map((seat, index) => ({
         ...seat, labelX: labels[index]!.x, labelY: labels[index]!.y,
         numberX: center.x + numberRadius * units[index]!.x, numberY: center.y + numberRadius * units[index]!.y,
@@ -65,7 +70,7 @@ export function circularSeatLayout(count: number, availableWidth: number, availa
     if (layout) return layout;
   }
   // Extremely small embedded views still receive a complete, uniformly scaled circle.
-  const larger = circularSeatLayout(count, Math.max(width, 360), Math.max(height, 420));
+  const larger = circularSeatLayout(count, Math.max(width, 360), Math.max(height, 420), mobile);
   const scale = Math.min(width / larger.width, height / larger.height);
   return {
     ...larger, width, height, seatSize: larger.seatSize * scale, labelWidth: larger.labelWidth * scale,

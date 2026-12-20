@@ -182,6 +182,14 @@ describe('seat ring', () => {
     }
   });
 
+  it.each([
+    [5, 350, 540, 88],
+    [7, 696, 440, 80],
+    [6, 500, 490, 108],
+  ])('preserves the original %i-seat diameter at %i × %i when fitting the number ring', (count, width, height, diameter) => {
+    expect(circularSeatLayout(count, width, height).seatSize).toBe(diameter);
+  });
+
   it('preserves readable name and role text when fixed bottom labels require smaller mobile seats', () => {
     const layout = circularSeatLayout(15, 308, 306);
     expect(layout.seatSize).toBeGreaterThanOrEqual(12);

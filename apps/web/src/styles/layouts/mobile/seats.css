@@ -11,6 +11,8 @@
 .table-status { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
 .table-status p { margin: 0; font-size: .8125rem; }
 .table-status__identity { min-width: 0; }
+.table-status__identity h2 { max-width: 100%; }
+.table-view .table-status .settlement-table-result { flex-direction: column; gap: 1px; line-height: 1.2; }
 .table-status h2 { display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0; font-size: 1rem; }
 .table-status__phase { flex: none; }
 .table-status__separator, .table-status__script { font-size: .875rem; }

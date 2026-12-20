@@ -1498,6 +1498,17 @@
 .seat-ring .settlement-table-result--compact > svg { width: 18px; height: 18px; }
 .seat-ring .settlement-table-result--compact strong { font-size: 1rem; }
 .seat-ring .settlement-table-result--compact span { max-width: 4em; font-size: .75rem; }
+.table-status .settlement-table-result {
+  position: static;
+  transform: none;
+  flex: none;
+  flex-direction: row;
+  max-width: none;
+  gap: 6px;
+  white-space: nowrap;
+}
+.table-status .settlement-table-result strong { font-size: .875rem; }
+.table-status .settlement-table-result span { font-size: .75rem; }
 .game-seat--review-related{outline:2px solid var(--gold);outline-offset:5px}
 .game-seat--review-related::after{border-color:var(--gold)}
 .table-view--finished .game-seat--dead .role-icon{opacity:.85}
