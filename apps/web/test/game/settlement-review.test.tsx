@@ -76,6 +76,28 @@ it('uses the role at each event without printing private seat labels on a shared
   expect(text).not.toMatch(/私人备注|玩家\d/);
 });
 
+it('colors the player label by the revealed alignment at each event in the review and PNG', () => {
+  const store = openRoom();
+  const snapshot = finished();
+  snapshot.seats[1]!.revealedFaction = 'evil';
+  snapshot.journal = [
+    journalEntry(1, { type: 'life.changed', seat: 2, alive: false }),
+    journalEntry(2, { type: 'alignment.changed', seat: 2, before: 'good', after: 'evil' }),
+    ...snapshot.journal.slice(2),
+  ];
+  act(() => store.replace(snapshot));
+  const panel = screen.getByRole('tabpanel', { name: '本局结算' });
+  expect(within(panel).getByText('2号 玩家2', { selector: '.journal-summary .game-text--evil' })).toBeTruthy();
+  expect(within(panel).getAllByText('7号 玩家7', { selector: '.journal-summary .game-text--evil' }).length).toBeGreaterThan(0);
+
+  const pages = layoutJournal(journalImage.exportGroups(snapshot), value => value.length * 34);
+  const sections = pages[0]!.sections;
+  expect(sections[0]!.lines[0]!.parts[0]).toMatchObject({ text: '2号（共情者）', tone: 'good' });
+  const ballot = sections[1]!.lines.flatMap(line => line.parts);
+  expect(ballot).toContainEqual({ text: '2号', tone: 'evil' });
+  expect(ballot).toContainEqual({ text: '7号（小恶魔）', tone: 'evil' });
+});
+
 it('keeps every line of an unusually long phase in order across bounded PNG pages', () => {
   const groups = journalImage.exportGroups(finished());
   const group = groups[0]!;

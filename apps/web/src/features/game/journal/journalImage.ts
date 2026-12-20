@@ -148,7 +148,7 @@ function drawPage(ctx: Context, page: JournalPage, index: number, total: number)
 
 export function exportGroups(snapshot: RoomSnapshot) {
   // Seat.name can be a private friend remark. Only pass revealed roles and seat numbers to the shared formatter.
-  const seats = snapshot.seats.map(({ number, revealedRole }) => ({ number, revealedRole }));
+  const seats = snapshot.seats.map(({ number, revealedRole, revealedFaction }) => ({ number, revealedRole, revealedFaction }));
   return journalGroups(snapshot.journal, seats, { storyteller: true, settlement: true });
 }
 

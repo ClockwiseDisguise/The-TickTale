@@ -1,4 +1,5 @@
 import { ROLES, roleById, type Category } from '../../../shared/roles/catalog';
+import type { Faction } from '../model';
 import { playerName } from './playerName';
 
 type Tone = 'good' | 'evil' | 'seat' | 'quantity' | 'victory' | 'warning' | 'positive' | 'muted' | 'poisoned' | 'drunk' | 'madness';
@@ -54,7 +55,7 @@ export interface GameTextPart { text: string; tone?: Tone }
 type SeatLabels = readonly { number: number; name?: string }[];
 
 /** Only tokenize already-visible text. Both the room and exported journal use these tones. */
-export function gameTextParts(text: string, seats?: SeatLabels): GameTextPart[] {
+export function gameTextParts(text: string, seats?: SeatLabels, factions?: ReadonlyMap<number, Faction>): GameTextPart[] {
   const seatLabels = seats?.map(seat => playerName(seat.number, seat.name)).filter(Boolean) ?? [];
   const matcher = seatLabels.length
     ? new RegExp([...seatLabels, ...words.keys()].sort((a, b) => b.length - a.length).map(escape).join('|')
@@ -67,7 +68,9 @@ export function gameTextParts(text: string, seats?: SeatLabels): GameTextPart[] 
     const start = match.index;
     if (start > end) parts.push({ text: text.slice(end, start) });
     const value = match[0];
-    const tone: Tone = seatSet?.has(value) ? 'seat' : words.get(value) ?? (value.endsWith('号') ? 'seat' : 'quantity');
+    const tone = seatSet?.has(value) || value.endsWith('号')
+      ? factions?.get(Number.parseInt(value, 10)) ?? 'seat'
+      : words.get(value) ?? 'quantity';
     parts.push({ text: value, tone });
     end = start + value.length;
   }
@@ -75,8 +78,8 @@ export function gameTextParts(text: string, seats?: SeatLabels): GameTextPart[] 
   return parts;
 }
 
-export function GameText({ text, seats }: { text: string; seats?: SeatLabels }) {
-  return <>{gameTextParts(text, seats).map(({ text: value, tone }, index) => {
+export function GameText({ text, seats, factions }: { text: string; seats?: SeatLabels; factions?: ReadonlyMap<number, Faction> }) {
+  return <>{gameTextParts(text, seats, factions).map(({ text: value, tone }, index) => {
     if (!tone) return value;
     const category = tone === 'good' || tone === 'evil' ? roleKinds.get(value.replace(/^（|）$/g, '')) : undefined;
     return <span key={index} data-role-kind={category} className={`game-text game-text--${tone}`}>{value}</span>;

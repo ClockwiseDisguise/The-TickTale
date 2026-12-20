@@ -18,13 +18,13 @@ interface Section { title: string; night: boolean; round: number; y: number; hei
 export interface JournalPage { height: number; sections: Section[] }
 type Measure = (text: string) => number;
 
-function wrap(text: string, measure: Measure): GameTextPart[][] {
+function wrap({ text, factions }: JournalGroup['rows'][number], measure: Measure): GameTextPart[][] {
   const lines: GameTextPart[][] = [[]];
   let used = 0;
-  const parts = gameTextParts(text.replace(/\s+/gu, ' '));
+  const parts = gameTextParts(text.replace(/\s+/gu, ' '), undefined, factions);
   for (const [index, { text: value, tone }] of parts.entries()) {
     const next = parts[index + 1];
-    const roleWidth = tone === 'seat' && next?.text.startsWith('（') && next.tone ? measure(next.text) : 0;
+    const roleWidth = value.endsWith('号') && next?.text.startsWith('（') && next.tone ? measure(next.text) : 0;
     const tokens = tone ? [value] : words ? Array.from(words.segment(value), item => item.segment) : Array.from(value);
     for (const token of tokens.flatMap(word => measure(word) > lineWidth ? Array.from(word) : [word])) {
       const width = measure(token);
@@ -53,7 +53,7 @@ export function layoutJournal(groups: readonly JournalGroup[], measure: Measure)
     pages.push(page);
   }
   for (const group of groups) {
-    const rows = group.rows.map(row => wrap(row.text, measure));
+    const rows = group.rows.map(row => wrap(row, measure));
     const fullHeight = headingHeight + bottom + rows.reduce((sum, row) => sum + row.length * leading + gap, -gap);
     if (page.sections.length && page.height + fullHeight > maxHeight) nextPage();
     function startSection(continued: boolean): Section {

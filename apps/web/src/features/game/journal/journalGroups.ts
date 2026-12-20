@@ -1,5 +1,5 @@
 import type { JournalEntry } from '@ticktale/core';
-import type { Seat } from '../model';
+import type { Faction, Seat } from '../model';
 import { journalPhase } from './journalRendering';
 import { summarizeJournal, type JournalSummary } from './journalSummary';
 import type { JournalReader } from './summaryText';
@@ -9,10 +9,25 @@ export interface JournalGroup {
   day: number;
   phase: JournalEntry['phase'];
   title: string;
-  rows: JournalSummary[];
+  rows: (JournalSummary & { factions: ReadonlyMap<number, Faction> })[];
 }
 
-export function journalGroups(entries: readonly JournalEntry[], seats: readonly Pick<Seat, 'number' | 'name' | 'revealedRole'>[],
+type JournalSeat = Pick<Seat, 'number' | 'name' | 'revealedRole' | 'revealedFaction'>;
+
+function journalFactions(seats: readonly JournalSeat[], history: readonly JournalEntry[]) {
+  const final = new Map(seats.flatMap(seat => seat.revealedFaction ? [[seat.number, seat.revealedFaction] as const] : []));
+  // Work backwards from revealed seats only. A role's usual team can differ from its player's alignment.
+  const changes = history.flatMap(({ seq, event }) => event.type === 'alignment.changed' && final.has(event.seat)
+    ? [{ seq, seat: event.seat, before: event.before }] : []).sort((a, b) => b.seq - a.seq);
+  let factions = final;
+  const snapshots = changes.map(({ seq, seat, before }) => {
+    factions = new Map(factions).set(seat, before);
+    return { seq, factions };
+  });
+  return (seq: number) => snapshots.findLast(change => change.seq > seq)?.factions ?? final;
+}
+
+export function journalGroups(entries: readonly JournalEntry[], seats: readonly JournalSeat[],
   reader: JournalReader, history = entries): JournalGroup[] {
   const summaries = summarizeJournal(entries, {
     ...reader,
@@ -22,6 +37,7 @@ export function journalGroups(entries: readonly JournalEntry[], seats: readonly 
       ? new Map(seats.filter(seat => seat.revealedRole).map(seat => [seat.number, seat.revealedRole!])) : undefined),
   }, history);
   const groups: JournalGroup[] = [];
+  const factionsAt = journalFactions(seats, history);
   for (const row of summaries) {
     const entry = row.entries[0]!;
     let group = groups.at(-1);
@@ -29,7 +45,7 @@ export function journalGroups(entries: readonly JournalEntry[], seats: readonly 
       group = { id: row.id, day: entry.day, phase: entry.phase, title: journalPhase(entry), rows: [] };
       groups.push(group);
     }
-    group.rows.push(row);
+    group.rows.push({ ...row, factions: factionsAt(entry.seq) });
   }
   return groups;
 }
