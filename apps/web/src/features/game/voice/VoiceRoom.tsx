@@ -37,11 +37,11 @@ export function RoomVoiceOptions({ dismiss }: { dismiss(): void }) {
     <h3>语音</h3>
     {voice && <button type="button" className="room-option" onClick={() => { dismiss(); voice.settings(); }}>
       <Volume2 size={16} />声音设置<ChevronRight size={15} /></button>}
-    <HostVoiceControl />
+    <HostVoiceControl inMenu />
   </section>;
 }
 
-export function HostVoiceControl() {
+export function HostVoiceControl({ inMenu = false }: { inMenu?: boolean }) {
   const host = useContext(HostContext);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,16 +53,23 @@ export function HostVoiceControl() {
     catch { notify('语音设置未更新，请检查房主权限后重试。', 'error'); }
     finally { setBusy(false); setConfirm(false); }
   }
-  return <div className="voice-owner">
-    <span><Headphones size={16} />本房语音</span>
-    <button className="button button--secondary" type="button" disabled={busy}
-      onClick={() => host.paused ? void change() : setConfirm(true)}>{host.paused ? '恢复语音' : '暂停语音'}</button>
+  const action = host.paused ? '恢复语音' : '暂停语音';
+  const toggle = () => host.paused ? void change() : setConfirm(true);
+  return <>
+    {inMenu ? <button type="button" className="room-option table-avatar-switch" role="switch"
+      aria-checked={!host.paused} title={action} disabled={busy} onClick={toggle}>
+      <Headphones size={16} />本房语音
+      <span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span>
+    </button> : <div className="voice-owner">
+      <span><Headphones size={16} />本房语音</span>
+      <button className="button button--secondary" type="button" disabled={busy} onClick={toggle}>{action}</button>
+    </div>}
     {confirm && !host.paused && <Modal title="暂停本房语音？" onClose={() => setConfirm(false)} dismissible={!busy}
       footer={<><button className="button button--ghost" disabled={busy} onClick={() => setConfirm(false)}>取消</button>
         <button className="button button--danger" disabled={busy} onClick={change}>确认暂停</button></>}>
       <p>本桌公聊和语音私聊将断开，文字聊天和对局继续。恢复后需要各自重新加入。</p>
     </Modal>}
-  </div>;
+  </>;
 }
 
 export function VoiceRoom({ enabled, roomId, snapshot, blocked, children }: {

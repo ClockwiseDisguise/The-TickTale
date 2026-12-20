@@ -375,7 +375,6 @@
   border-radius:5px;
   box-shadow:var(--shadow-popover)
 }
-.table-config__rename-actions{display:flex;gap:6px}
 .table-legend{
   color:var(--muted)
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Ellipsis, Gamepad2, Settings2, UserPlus } from 'lucide-react';
+import { ChevronRight, Ellipsis, Gamepad2, KeyRound, PenLine, Settings2, UserPlus } from 'lucide-react';
 import { RoomVoiceOptions } from '../voice/VoiceRoom';
 import './room-options.css';
 import { seatListActive, type SeatView } from './seatView';
@@ -45,10 +45,10 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
           <UserPlus size={16} />邀请与准入<ChevronRight size={15} /></button>}
         {gameSettings && <button type="button" className="room-option" onClick={() => { dismiss(); gameSettings.open(); }}>
           <Gamepad2 size={16} />{gameSettings.label}<ChevronRight size={15} /></button>}
-        {(canRename || canSetRoomKey) && <div className="table-config__row table-config__rename"><span>修改房间</span><div className="table-config__rename-actions">
-          {canRename && <button type="button" className="button button--secondary" onClick={() => { dismiss(); onRename?.(); }}>名称</button>}
-          {canSetRoomKey && <button type="button" className="button button--secondary" onClick={() => { dismiss(); onSetRoomKey?.(); }}>密钥</button>}
-        </div></div>}
+        {canRename && <button type="button" className="room-option" onClick={() => { dismiss(); onRename?.(); }}>
+          <PenLine size={16} />房间名称<ChevronRight size={15} /></button>}
+        {canSetRoomKey && <button type="button" className="room-option" onClick={() => { dismiss(); onSetRoomKey?.(); }}>
+          <KeyRound size={16} />房间密钥<ChevronRight size={15} /></button>}
       </section>}
       <RoomVoiceOptions dismiss={dismiss} />
       <section>
