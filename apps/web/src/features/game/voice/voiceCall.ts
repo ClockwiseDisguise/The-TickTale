@@ -7,6 +7,7 @@ import { VoiceSignal } from './signal';
 export interface CallState {
   status: 'idle' | 'joining' | 'joined';
   mic: 'off' | 'opening' | 'on';
+  micRestored?: boolean;
   self: string;
   canSpeak: boolean;
   members: { peer: string; accountId: string }[];
@@ -29,6 +30,9 @@ export class VoiceCall {
   private consumers = new Map<string, { source: string; consumer?: types.Consumer }>();
   private closed = false;
   private capture = 0;
+  private restoreMic = false;
+  private mutedTimer?: number;
+  private disconnectTimers = new Map<types.Transport, number>();
   private lastVolumes = new Map<string, number>();
 
   constructor(private publish: (state: CallState) => void, readonly callId?: string) {}
@@ -66,7 +70,17 @@ export class VoiceCall {
       this.signal!.request({ action: 'connect', direction, dtlsParameters: { ...dtlsParameters } }).then(() => ok(), fail);
     });
     transport.on('connectionstatechange', state => {
-      if (state === 'failed' || state === 'disconnected') this.close('语音网络中断，请重新加入', true);
+      if (this.closed) return;
+      const disconnected = () => this.close('语音网络中断，请重新加入', true);
+      if (state === 'failed') return disconnected();
+      if (state === 'disconnected') {
+        if (!this.disconnectTimers.has(transport)) {
+          this.disconnectTimers.set(transport, window.setTimeout(disconnected, 3000));
+        }
+      } else if (state === 'connected') {
+        clearTimeout(this.disconnectTimers.get(transport));
+        this.disconnectTimers.delete(transport);
+      }
     });
   }
   private event(message: VoiceEvent) {
@@ -74,6 +88,7 @@ export class VoiceCall {
       const peers = new Set(message.members.map(m => m.peer));
       const volumes = Object.fromEntries(Object.entries(this.state.volumes).filter(([peer]) => peers.has(peer)));
       for (const peer of this.lastVolumes.keys()) if (!peers.has(peer)) this.lastVolumes.delete(peer);
+      if (!message.canSpeak) this.mute();
       this.patch({ self: message.self, members: message.members, canSpeak: message.canSpeak && !!this.sender, volumes });
     } else if (message.type === 'consumer') {
       void this.receive(message).catch(() => this.close('无法收听语音，请重新加入'));
@@ -107,14 +122,51 @@ export class VoiceCall {
     this.patch({ volumes: { ...this.state.volumes, [peer]: value } });
   }
 
+  suspendForBackground() {
+    // Preserve only an established mic, including a return interrupted by another hide.
+    const restore = this.restoreMic || this.state.mic === 'on';
+    this.mute();
+    this.restoreMic = restore;
+  }
+
+  returnToForeground(deviceId?: string) {
+    this.resumeAudio();
+    if (this.restoreMic) void this.unmute(deviceId);
+  }
+
+  private watchMicrophone(track: MediaStreamTrack, attempt: number) {
+    const interrupt = () => {
+      if (this.closed || attempt !== this.capture) return;
+      this.mute();
+      this.patch({ error: '麦克风已中断，请重新开麦' });
+    };
+    const pause = () => {
+      if (this.closed || attempt !== this.capture || this.mutedTimer !== undefined) return;
+      this.mutedTimer = window.setTimeout(interrupt, 5000);
+    };
+    track.onended = interrupt;
+    track.onmute = pause;
+    track.onunmute = () => {
+      if (attempt !== this.capture) return;
+      clearTimeout(this.mutedTimer);
+      this.mutedTimer = undefined;
+    };
+    if (track.muted) pause();
+  }
+
   async unmute(deviceId?: string) {
     const sender = this.sender;
-    if (this.closed || !sender || this.state.mic !== 'off' || this.state.status !== 'joined') return;
+    if (this.closed || document.hidden || !sender || !this.state.canSpeak || this.state.mic !== 'off' || this.state.status !== 'joined') return;
     const attempt = ++this.capture;
     this.patch({ mic: 'opening', error: undefined });
     try {
+      if (this.restoreMic) {
+        // Confirm the same peer, seat and channel are still valid before recapturing.
+        await this.stopProducer();
+        if (this.closed || attempt !== this.capture || document.hidden) return;
+      }
       await this.mic.start(async track => {
-        track.onended = track.onmute = () => { if (attempt === this.capture) this.mute(); };
+        this.watchMicrophone(track, attempt);
         const producer = await sender.produce({
           track, stopTracks: false, codecOptions: { opusStereo: false, opusDtx: true, opusFec: true, opusMaxAverageBitrate: 24000 },
         });
@@ -125,7 +177,9 @@ export class VoiceCall {
         }
         this.producer = producer;
         this.audio!.attach(this.state.self, track, 0, true);
-        this.patch({ mic: 'on' });
+        const micRestored = this.restoreMic;
+        this.restoreMic = false;
+        this.patch({ mic: 'on', micRestored });
       }, deviceId);
     } catch (error) {
       if (this.closed || attempt !== this.capture) return;
@@ -139,7 +193,10 @@ export class VoiceCall {
     catch { this.close('语音连接中断，请重新加入'); }
   }
   mute() {
+    this.restoreMic = false;
     if (this.state.mic === 'off') return;
+    clearTimeout(this.mutedTimer);
+    this.mutedTimer = undefined;
     this.capture++;
     this.mic.stop();
     this.audio?.remove(this.state.self);
@@ -148,12 +205,16 @@ export class VoiceCall {
       this.producer = undefined;
       void this.stopProducer();
     }
-    this.patch({ mic: 'off' });
+    this.patch({ mic: 'off', micRestored: false });
   }
 
   close(error?: string, interrupted = false) {
     if (this.closed) return;
     this.closed = true;
+    this.restoreMic = false;
+    clearTimeout(this.mutedTimer);
+    for (const timer of this.disconnectTimers.values()) clearTimeout(timer);
+    this.disconnectTimers.clear();
     this.mic.stop();
     this.signal?.close();
     this.audio?.close();

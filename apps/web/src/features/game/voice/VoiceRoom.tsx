@@ -122,19 +122,27 @@ export function VoiceRoom({ enabled, roomId, snapshot, blocked, children }: {
   }, [enabled, connected, waiting, available]);
   useEffect(() => { if (blocked) call.current?.mute(); }, [blocked]);
   useEffect(() => {
+    const visibility = () => {
+      const current = call.current;
+      if (!current) return;
+      if (document.hidden) return current.suspendForBackground();
+      if (!enabled || !connected || !available || waiting || blocked || current.callId !== privateId) return current.mute();
+      current.returnToForeground(device);
+    };
+    document.addEventListener('visibilitychange', visibility);
+    return () => document.removeEventListener('visibilitychange', visibility);
+  }, [enabled, connected, available, waiting, blocked, privateId, device]);
+  useEffect(() => {
     const stop = () => call.current?.close();
-    const hide = () => { if (document.hidden) call.current?.mute(); };
     const modal = (event: FocusEvent) => {
       const panel = event.target instanceof Element && event.target.closest('dialog.modal[open]');
       if (panel && !panel.querySelector('.voice-settings')) call.current?.mute();
     };
     document.addEventListener('focusin', modal);
     window.addEventListener('pagehide', stop);
-    document.addEventListener('visibilitychange', hide);
     return () => {
       document.removeEventListener('focusin', modal);
       window.removeEventListener('pagehide', stop);
-      document.removeEventListener('visibilitychange', hide);
       stop();
     };
   }, [roomId]);
@@ -224,6 +232,7 @@ export function VoiceRoom({ enabled, roomId, snapshot, blocked, children }: {
       pairs: enabled && connected && !waiting ? privateVoice.pairs ?? access.pairs ?? [] : [] }}>
       <HostContext.Provider value={owner}>{children}</HostContext.Provider>
     </PairContext.Provider>
+    {value && state.micRestored && <VoiceFeedback message={privateId ? '私聊已恢复开麦' : '公聊已恢复开麦'} />}
     {value && !open && state.error && connected && !waiting &&
       <VoiceFeedback key={state.error} message={state.interrupted ? '语音已断开，对局仍在线' : state.error} />}
     {value && open &&
@@ -417,7 +426,7 @@ function VoiceSettings({ ui, call, members, device, selectDevice, close }: {
           </>}
         </div>;
       })}
-      {joined && <p>音量和静音只影响你听到的声音。{state.canSpeak && '切换麦克风或切到后台会自动闭麦。'}</p>}
+      {joined && <p>音量和静音只影响你听到的声音。{state.canSpeak && '切到后台会暂停收音，返回原通话时恢复之前的开麦状态。切换设备后需手动开麦。'}</p>}
       {members.some(m => m.aiControlled) && <p>AI 玩家只看文字，重要信息请同步到聊天室。</p>}
     </div>
   </Modal>;

@@ -19,6 +19,13 @@ function observePlayback(entry) {
   window.peak = 0;
   window.streams = [];
   window.joins = 0;
+  window.peers = [];
+  window.RTCPeerConnection = class extends RTCPeerConnection {
+    constructor(...args) {
+      super(...args);
+      window.peers.push(this);
+    }
+  };
   const send = WebSocket.prototype.send;
   WebSocket.prototype.send = function (data) {
     if (this.url.endsWith('/ws/voice') && JSON.parse(data).action === 'join') {
@@ -150,6 +157,17 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   await player.mic.click();
   await audible(narrator);
   await narrator.page.locator('.voice-seat.is-speaking').first().waitFor();
+  // A temporary media interruption must not tear down the established call.
+  await narrator.page.evaluate(() => {
+    const pc = window.peers.find(p => p.connectionState === 'connected' && p.getSenders().some(s => s.track));
+    Object.defineProperty(pc, 'connectionState', { value: 'disconnected', configurable: true });
+    pc.dispatchEvent(new Event('connectionstatechange'));
+    delete pc.connectionState;
+    pc.dispatchEvent(new Event('connectionstatechange'));
+    const track = window.streams.at(-1).getAudioTracks()[0];
+    track.dispatchEvent(new Event('mute'));
+    track.dispatchEvent(new Event('unmute'));
+  });
   // Exercise the voice connection alone. The game and invitation socket remain online.
   await player.page.evaluate(() => window.mediaSocket.dispatchEvent(new CloseEvent('close', { code: 1006 })));
   await player.page.waitForFunction(() => window.joins === 2, undefined, { timeout: 6000 });
@@ -167,18 +185,41 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   await audible(player);
   await player.page.getByRole('button', { name: '完成', exact: true }).click();
   await player.page.getByRole('button', { name: '聊天', exact: true }).click();
-  await player.page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  const visibility = hidden => player.page.evaluate(hidden => {
+    if (hidden) Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    else delete document.hidden;
     document.dispatchEvent(new Event('visibilitychange'));
-    delete document.hidden;
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  }, hidden);
+  await visibility(true);
+  await visibility(false);
   const stopped = () => player.page.waitForFunction(() => window.streams.every(s => s.getTracks().every(t => t.readyState === 'ended')));
   await stopped();
   await narrator.page.locator('.voice-seat.is-speaking').first().waitFor({ state: 'hidden' });
   assert.equal(await player.mic.getAttribute('aria-pressed'), 'false');
   await player.mic.click();
   await narrator.page.locator('.voice-seat.is-speaking').first().waitFor();
+  const returnToCall = async receiver => {
+    await visibility(true);
+    await stopped();
+    assert.equal(await player.mic.getAttribute('aria-pressed'), 'false');
+    await receiver.page.waitForTimeout(500);
+    await receiver.page.evaluate(() => { window.peak = 0; });
+    await visibility(false);
+    await player.page.locator('.voice-strip .voice-mic[aria-pressed=true]').waitFor({ timeout: 6000 });
+    await player.page.getByText(receiver === narrator ? '公聊已恢复开麦' : '私聊已恢复开麦', { exact: true }).waitFor({ timeout: 3000 });
+    await audible(receiver);
+  };
+  await returnToCall(narrator);
+  assert.equal(await narrator.page.evaluate(() => window.joins), 1);
+  assert.equal(await narrator.mic.getAttribute('aria-pressed'), 'true');
+  await player.mic.click();
+  await stopped();
+  const captures = await player.page.evaluate(() => window.streams.length);
+  await visibility(true);
+  await visibility(false);
+  await player.page.waitForTimeout(600);
+  assert.equal(await player.page.evaluate(() => window.streams.length), captures);
+  assert.equal(await player.mic.getAttribute('aria-pressed'), 'false');
   await player.page.locator('.voice-channel').click();
   await player.page.getByRole('button', { name: '退出语音', exact: true }).click();
   await stopped();
@@ -218,6 +259,7 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   await reset([listener, narrator]);
   await player.mic.click();
   await audible(friend);
+  await returnToCall(friend);
   await friend.mic.click();
   await audible(player);
   await player.page.waitForTimeout(650);
@@ -240,8 +282,22 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   await friend.page.getByRole('button', { name: '发起语音私聊' }).click();
   await player.page.getByRole('button', { name: '接听', exact: true }).click();
   await player.page.locator('.voice-private .voice-mic').waitFor();
+  await friend.page.evaluate(() => { window.peak = 0; });
+  await player.mic.click();
+  await audible(friend);
+  await player.page.locator('.voice-private .voice-mic[aria-pressed=true]').waitFor();
+  await visibility(true);
+  await stopped();
+  const beforeHangup = await player.page.evaluate(() => window.streams.length);
   await friend.page.close();
   await player.page.getByRole('button', { name: '回到公聊', exact: true }).waitFor();
+  await visibility(false);
+  await player.page.locator('.voice-join').click();
+  await player.mic.waitFor();
+  assert.equal(await player.mic.getAttribute('aria-pressed'), 'false');
+  assert.equal(await player.page.evaluate(() => window.streams.length), beforeHangup);
+  await player.page.locator('.voice-channel').click();
+  await player.page.getByRole('button', { name: '退出语音', exact: true }).click();
 
   const other = await participant('player2', 1280, 'storyteller');
   await other.page.waitForTimeout(1200);
