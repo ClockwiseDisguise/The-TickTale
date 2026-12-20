@@ -7,7 +7,7 @@ import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/Gr
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserPlus, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRound, Users } from 'lucide-react';
 import { theme } from '../../shared/theme';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
@@ -793,11 +793,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     canSetRoomKey={canManageAccess} onSetRoomKey={() => setSetKeyOpen(true)}
     onAccessSettings={canManageAccess ? () => setInvitePanel('settings') : undefined}
     themeSwitch={exitGuest || onlineGuest ? <GuestThemeSwitch /> : undefined} />;
-  const inviteButton = canManageAccess && <button type="button" aria-label="邀请" title="邀请"
-    className="button button--secondary button--small"
-    disabled={remoteWriteBlocked(snapshot)} onClick={() => setInvitePanel('share')}>
-    <UserPlus size={17} aria-hidden="true" />邀请
-  </button>;
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
     role="status" title="重连后将自动同步最新对局状态。"><i aria-hidden="true" />
     {snapshot.network.connection === 'connected' ? '已连接' : snapshot.network.connection === 'connecting' ? '正在连接' : '连接中断，正在重连'}
@@ -906,7 +901,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
           <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
         <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
-        <div className="room-heading__meta">{guestGuide}{inviteButton}{roomMeta}</div>
+        <div className="room-heading__meta">{guestGuide}{roomMeta}</div>
       </div>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">

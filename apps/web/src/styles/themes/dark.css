@@ -128,7 +128,6 @@ html[data-theme=dark] body .game-app[data-sky] .table-config__popover{--muted:va
 
 /* Dark surfaces and coloured ink. Keep the same type on both sides. */
 
-html[data-theme=dark]:root body .wiki-role__badge{opacity:1}
 html[data-theme=dark]:root body :is(.clock-story,.about-hero,.welcome-scene,.welcome-lobby){
  --gold:var(--label-gold);--gold-bright:var(--hot)
 }
@@ -150,8 +149,7 @@ html[data-theme=dark]:root body :is(.wiki-page .wiki-search-box,.scripts-page .s
  background:var(--well);border-color:var(--stroke)
 }
 html[data-theme=dark]:root body :is(.wiki-search-box,.script-editor__search) input{background:transparent}
-html[data-theme=dark]:root body :is(.wiki-role,.friends-workspace){box-shadow:inset 0 0 0 1px var(--tone-line)}
-html[data-theme=dark]:root body .wiki-page .wiki-role:is(:hover,:focus-visible){background:var(--alt);box-shadow:inset 0 0 0 1px var(--wiki-tone)}
+html[data-theme=dark]:root body .friends-workspace{box-shadow:inset 0 0 0 1px var(--tone-line)}
 
 /* Only paint the outer panel. The room's raised surfaces, fields, tabs and
    nested script cards retain their own backgrounds and interaction states. */
@@ -211,7 +209,7 @@ html[data-theme=dark] .about-hero__art::after{
 }
 /* Use the ivory of the original header only on self-contained cards. */
 html[data-theme=dark]:root body :is(
- .room-entry-form,.identity-card,.stat-card,.wiki-role,.script-card,.script-choice
+ .room-entry-form,.identity-card,.stat-card,.script-card,.script-choice
 ){
  color-scheme:light;
  --card-paper:#f5eedb;--card-hover:#fff8e5;--card-line:#ccbc99;
@@ -228,7 +226,7 @@ html[data-theme=dark]:root body :is(
 html[data-theme=dark]:root body .identity-card--player{
  --gold:var(--jade);--gold-bright:var(--jade)
 }
-html[data-theme=dark]:root body :is(.identity-card,.script-card,.wiki-role):is(:hover,:focus-visible):not(:disabled){
+html[data-theme=dark]:root body :is(.identity-card,.script-card):is(:hover,:focus-visible):not(:disabled){
  background:var(--card-hover);border-color:var(--gold)
 }
 html[data-theme=dark]:root body .room-entry-form :is(input,textarea,select){
@@ -255,7 +253,7 @@ html[data-theme=dark] body .welcome-stage .game-tabs>button[aria-selected=true]:
  background:#ffca55
 }
 /* Keep ink and paper together, including the hover and selected states. */
-html[data-theme=dark]:root body :is(.room-entry-form,.identity-card,.stat-card,.script-card,.script-choice,.wiki-role){
+html[data-theme=dark]:root body :is(.room-entry-form,.identity-card,.stat-card,.script-card,.script-choice){
  --card-paper:#fff1c9;--card-hover:#fff8df;--card-line:#e4b967;
  --ink1:#342315;--ink2:#583818;--ink3:#63461e;
  --gold:#a1460a;--gold-bright:#87330b;--well:#fffdf5;--stroke:#b37c35;
@@ -266,19 +264,6 @@ html[data-theme=dark]:root body .identity-card--player{
 }
 html[data-theme=dark]:root body .identity-card--player .identity-card__action{
  color:var(--gold-bright)
-}
-html[data-theme=dark]:root body .wiki-role[data-category]{
- --card-paper:color-mix(in srgb,var(--wiki-tint) 35%,#fffdf7);
- --card-hover:color-mix(in srgb,var(--wiki-tint) 16%,#fff);
- --card-line:color-mix(in srgb,var(--wiki-tone) 34%,var(--card-paper));
- --ink1:#292721;--ink2:#3a3935;--ink3:#484641
-}
-html[data-theme=dark] .wiki-role[data-category=townsfolk]{--wiki-tint:#a1dbff}
-html[data-theme=dark] .wiki-role[data-category=outsider]{--wiki-tint:#85efc5}
-html[data-theme=dark] .wiki-role[data-category=minion]{--wiki-tint:#ffb476}
-html[data-theme=dark] .wiki-role[data-category=demon]{--wiki-tint:#ff9ab8}
-html[data-theme=dark]:root body .wiki-role .role-icon{
- background:color-mix(in srgb,var(--wiki-tone) 12%,var(--card-paper))
 }
 html[data-theme=dark]:root body .game-app[data-sky] .game-box__content .script-choice:is(.is-selected,:hover,:focus-visible){
  background:var(--button-gold,#ffcf62);border-color:var(--button-edge,#ffc143);color:#452400
@@ -331,8 +316,8 @@ html[data-theme=dark]:root body{
  & .wiki-role-link[data-role-kind=demon]{color:var(--wiki-demon)}
  & .wiki-role-page[data-alignment=evil] .wiki-role-hero h1,
  & .wiki-group[data-alignment=evil] h2{color:var(--wiki-tone)}
- /* The encyclopedia, workshop picker and script preview share one set of card colors. */
- & :is(.wiki-role,.script-role-option,.script-preview__card,.script-summary :where(li))[data-category]{
+ /* The workshop picker and script preview share one set of card colors. */
+ & :is(.script-role-option,.script-preview__card,.script-summary :where(li))[data-category]{
   --ink1:#201e1a;--ink3:#403b34;
   --wiki-good:#08467d;--wiki-outsider:#00533f;--wiki-evil:#942408;--wiki-demon:#700f09;
   --card-line:color-mix(in srgb,var(--role-ink) 40%,var(--card-paper));
