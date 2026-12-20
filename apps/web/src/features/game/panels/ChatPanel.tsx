@@ -164,6 +164,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
   const list = useRef<HTMLDivElement>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const compact = !!onBack;
   const follow = useRef(true);
@@ -183,6 +184,11 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
   useLayoutEffect(() => {
     const element = list.current;
     if (!element || !visible) return;
+    const field = editor.current;
+    if (field && !globalThis.CSS?.supports?.('field-sizing', 'content')) {
+      field.style.height = 'auto';
+      field.style.height = field.scrollHeight + 'px';
+    }
     const previous = anchor.current;
     if (previous && (history.entries[0]?.seq ?? 0) < previous.seq) {
       element.scrollTop = previous.top + element.scrollHeight - previous.height;
@@ -190,7 +196,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
     } else if (!previous && follow.current) element.scrollTop = element.scrollHeight;
     else element.scrollTop = readingTop.current;
     readingTop.current = element.scrollTop;
-  }, [history.entries, visible]);
+  }, [history.entries, visible, draft]);
   async function submit() {
     if (blocked || sendingRef.current) return;
     sendingRef.current = true; setSending(true);
@@ -260,23 +266,31 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
         </div></Fragment>;
       })}</div>
     </div>
-    <form className={`chat-compose${length >= Math.floor(CHAT_MESSAGE_MAX_CODE_POINTS * .8) || feedback ? ' chat-compose--count-visible' : ''}`} onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <div className="chat-compose__row"><input aria-label={'发给' + destination} placeholder={peer === null ? '向全房间发言…' : evil ? '向邪恶方群组发言…' : '发送私聊消息…'}
-        value={draft} disabled={departed} onChange={event => {
-          edit(event.target.value);
-          if (event.target.value.length === 0) return;
-          chat.noteTyping?.(peer ?? undefined);
-        }}
-        onKeyDown={event => {
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-          event.preventDefault();
-          void submit();
-        }} />
-        <div className="chat-compose__action">
-          <button type="submit" className="button button--primary" disabled={blocked}><SendHorizontal size={14} />{sending ? '发送中' : '发送'}</button>
-          <small>{length} / {CHAT_MESSAGE_MAX_CODE_POINTS}</small>
-        </div></div>
-      {feedback && <div className="chat-compose__feedback"><span role="status">{feedback}</span></div>}
+    <form className="chat-compose" onSubmit={event => { event.preventDefault(); void submit(); }}>
+      <div className="chat-compose__row">
+        <label className="chat-compose__field">
+          <textarea ref={editor} rows={1} enterKeyHint="send" aria-label={'发给' + destination}
+            placeholder={peer === null ? '向全房间发言…' : evil ? '向邪恶方群组发言…' : '发送私聊消息…'}
+            value={draft} disabled={departed} onChange={event => {
+              // The wire format only accepts single-line messages, even when pasted.
+              edit(event.target.value.replace(/[\r\n]+/g, ' '));
+              if (event.target.value.length) chat.noteTyping?.(peer ?? undefined);
+            }}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+              event.preventDefault();
+              void submit();
+            }} />
+        </label>
+        <button type="submit" className="chat-compose__send" disabled={blocked}
+          aria-label={sending ? '发送中' : '发送'} title="发送">
+          {sending ? <LoaderCircle className="spin" size={17} /> : <SendHorizontal size={17} />}
+        </button>
+      </div>
+      <div className="chat-compose__info" hidden={!feedback && length < Math.floor(CHAT_MESSAGE_MAX_CODE_POINTS * .8)}>
+        {feedback && <span className="chat-compose__feedback" role="status">{feedback}</span>}
+        <small>{length} / {CHAT_MESSAGE_MAX_CODE_POINTS}</small>
+      </div>
     </form>
   </section>;
 }

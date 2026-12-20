@@ -396,9 +396,8 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   .game-app .game-panel-body :is(.ability-description, .journal-summary) {
     font-size: .875rem; line-height: var(--phone-reading-line); color: var(--phone-copy);
   }
-  .room-chat .chat-compose__row input { font-size: 1rem; }
   .game-panel-body, .script-info { padding: 12px var(--phone-gutter); }
-  .game-app .field :is(input, textarea, select), .game-app .chat-compose textarea { font-size: 1rem; }
+  .game-app .field :is(input, textarea, select) { font-size: 1rem; }
   .game-stack { gap: 12px; }
   .game-section { padding-top: 12px; }
   .settings-panel { gap: 12px; }

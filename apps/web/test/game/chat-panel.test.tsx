@@ -119,6 +119,19 @@ it('tracks unread channels while the panel is hidden and clears only the channel
   expect(onUnreadChange).toHaveBeenLastCalledWith(false);
 });
 
+it('keeps pasted lines readable and only sends on Enter after IME composition', async () => {
+  const { chat } = fixture();
+  render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
+  await screen.findByRole('heading', { name: '还没有人发言' });
+  const input = screen.getByRole('textbox', { name: '发给大群聊' });
+  fireEvent.change(input, { target: { value: '1 号已发言\n2 号待确认' } });
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+  expect(chat.send).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await waitFor(() => expect(chat.send).toHaveBeenCalledWith(null, '1 号已发言 2 号待确认'));
+  expect(chat.send).toHaveBeenCalledTimes(1);
+});
+
 it('shows the character count and blocks oversized messages', async () => {
   const { chat } = fixture();
   render(<ChatPanel room={room} snapshot={snapshot} chat={chat} now={1000} />);
