@@ -85,6 +85,8 @@
   .game-sky__orb { width: 480px; top: -145px; right: -105px; }
 }
 @media (max-width: 600px) {
+  /* The foreground dial and the dawn notice share this duration. */
+  .game-app[data-sky][data-phase] { --sky-duration: 1100ms; }
   .game-sky__orb { width: 380px; top: -85px; right: -100px; }
   .game-app[data-sky] .room-heading__identity { border-radius: 6px; background: var(--surface-soft); }
 }
