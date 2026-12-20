@@ -18,6 +18,15 @@ function observePlayback(entry) {
   window.entry = entry;
   window.peak = 0;
   window.streams = [];
+  window.joins = 0;
+  const send = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (data) {
+    if (this.url.endsWith('/ws/voice') && JSON.parse(data).action === 'join') {
+      window.mediaSocket = this;
+      window.joins++;
+    }
+    return send.call(this, data);
+  };
   const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   navigator.mediaDevices.getUserMedia = async options => {
     const stream = await capture(options);
@@ -69,8 +78,10 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
     import React from "react";
     import { createRoot } from "react-dom/client";
     import { GameRoom } from "/src/features/game/GameRoom.tsx";
+    import { ToastViewport } from "/src/shared/ui/ToastViewport.tsx";
     import "/src/styles/app.css";
-    createRoot(document.getElementById("root")).render(React.createElement(GameRoom, { room: window.entry, onLeave(){}, onProfile(){} }));
+    createRoot(document.getElementById("root")).render(React.createElement(React.Fragment, null,
+      React.createElement(GameRoom, { room: window.entry, onLeave(){}, onProfile(){} }), React.createElement(ToastViewport)));
   </script></body></html>`;
   web = await createServer({
     root: webDir, envFile: false, configFile: path.join(webDir, 'vite.config.ts'), logLevel: 'error',
@@ -115,6 +126,14 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
     await page.addInitScript(observePlayback, { profile, mode: viewer === 'storyteller' ? 'created' : 'joined',
       id: roomId, title: '公共语音测试', viewer });
     await page.goto('http://127.0.0.1:15389/voice.html');
+    if (mobile) {
+      await page.locator('.mobile-room-header .voice-join').waitFor({ timeout: 5000 });
+      assert.equal(await page.locator('.game-app > .voice-strip').count(), 0);
+      await page.getByRole('button', { name: '更多设置' }).click();
+      await page.getByRole('button', { name: '声音设置' }).click();
+      await page.getByRole('button', { name: '完成', exact: true }).click();
+      assert.equal(await page.evaluate(() => window.joins), 0);
+    }
     await page.locator('.voice-join').click();
     await page.locator('.voice-channel').waitFor();
     assert.equal(await page.evaluate(() => window.streams.length), 0);
@@ -131,6 +150,12 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   await player.mic.click();
   await audible(narrator);
   await narrator.page.locator('.voice-seat.is-speaking').first().waitFor();
+  // Exercise the voice connection alone. The game and invitation socket remain online.
+  await player.page.evaluate(() => window.mediaSocket.dispatchEvent(new CloseEvent('close', { code: 1006 })));
+  await player.page.waitForFunction(() => window.joins === 2, undefined, { timeout: 6000 });
+  await player.mic.waitFor();
+  assert.equal(await player.mic.getAttribute('aria-pressed'), 'false');
+  assert.equal(await player.page.evaluate(() => window.streams.length), 1);
   await player.page.locator('.voice-channel').click();
   const mute = player.page.locator('.voice-person button').first();
   await mute.click();
@@ -154,7 +179,8 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   assert.equal(await player.mic.getAttribute('aria-pressed'), 'false');
   await player.mic.click();
   await narrator.page.locator('.voice-seat.is-speaking').first().waitFor();
-  await player.page.locator('.voice-leave').click();
+  await player.page.locator('.voice-channel').click();
+  await player.page.getByRole('button', { name: '退出语音', exact: true }).click();
   await stopped();
   await narrator.page.locator('.voice-channel', { hasText: '2 人' }).waitFor();
 
@@ -167,7 +193,7 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   await invite.click();
   await friend.page.getByRole('button', { name: '拒绝', exact: true }).click();
   await player.page.locator('.voice-invitation').waitFor({ state: 'hidden' });
-  assert.match(await player.page.locator('.voice-channel').innerText(), /4 人/);
+  assert.match(await player.page.locator('.voice-channel').innerText(), /4\s+人/);
   await player.page.waitForTimeout(3100);
   await player.mic.click();
   await player.page.locator('.voice-strip .voice-mic[aria-pressed=true]').waitFor();
@@ -175,6 +201,7 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   await friend.page.getByRole('button', { name: '接听', exact: true }).click();
   await Promise.all([player, friend].map(actor => actor.page.locator('.voice-private .voice-mic').waitFor()));
   await stopped();
+  assert.equal(await player.page.locator('.mobile-room-header .voice-private').count(), 1);
   await narrator.page.locator('.voice-channel', { hasText: '2 人' }).waitFor();
   await narrator.page.locator('.voice-seat.is-private').first().waitFor();
   assert.equal(await narrator.page.locator('.voice-seat.is-private').count(), 2);
@@ -203,7 +230,8 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   await player.page.locator('.voice-join').click();
   await player.mic.waitFor();
   assert.equal(await player.mic.getAttribute('aria-pressed'), 'false');
-  await player.page.locator('.voice-leave').click();
+  await player.page.locator('.voice-channel').click();
+  await player.page.getByRole('button', { name: '退出语音', exact: true }).click();
   await narrator.page.locator('.voice-channel', { hasText: '2 人' }).waitFor();
 
   // Neither player has to join the public channel first. Closing one page releases both grants.

@@ -110,10 +110,21 @@ it('offers five fixed player destinations and keeps phase/countdown visible whil
 it('maps storyteller and spectator destinations to their permitted operations', () => {
   const host = mount(hostSnapshot());
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '决策', '投票', '聊天', '日志']);
+  const menu = screen.getByRole('button', { name: '更多设置' });
+  expect(screen.queryByRole('button', { name: '对局设置' })).toBeNull();
+  fireEvent.click(menu);
   expect(screen.getByRole('button', { name: '对局设置' })).toBeTruthy();
+  expect(screen.getByRole('switch', { name: '显示玩家头像' })).toBeTruthy();
+  fireEvent.keyDown(menu, { key: 'Escape' });
+  expect(menu.getAttribute('aria-expanded')).toBe('false');
   host.unmount();
   mount(playerSnapshot({ viewer: 'spectator', myRole: undefined, selfSeatId: undefined }));
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '投票', '聊天', '日志']);
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+  expect(screen.queryByRole('button', { name: '对局设置' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '邀请与准入' })).toBeNull();
+  fireEvent.pointerDown(document.body);
+  expect(screen.getByRole('button', { name: '更多设置' }).getAttribute('aria-expanded')).toBe('false');
 });
 
 it('applies a drunk disguise from the seat marker and returns to the table without a dock', () => {
@@ -150,6 +161,7 @@ it.each([true, false])('sets the Alchemist ability from the seat corner (compact
 it('maps AI-host preparation to five fixed destinations without a More drawer', () => {
   mount(playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, rolesDealt: false }));
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', 'AI 主持', '角色', '聊天', '日志']);
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
   expect(screen.getByRole('button', { name: 'AI 主持设置' })).toBeTruthy();
 });
 
@@ -284,7 +296,9 @@ it('preserves an unsent chat draft through navigation and the desktop breakpoint
 it('keeps seat edits local until confirmed and sends a single time change from the dialog', () => {
   const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: false });
   const { commands } = mount(snapshot);
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
   fireEvent.click(screen.getByRole('button', { name: '对局设置' }));
+  expect(screen.getByRole('button', { name: '更多设置' }).getAttribute('aria-expanded')).toBe('false');
   fireEvent.change(screen.getByRole('spinbutton', { name: '座位人数' }), { target: { value: String(snapshot.seats.length + 1) } });
   expect(commands.some(command => command.type === 'setSeatCount')).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: '确认座位人数' }));

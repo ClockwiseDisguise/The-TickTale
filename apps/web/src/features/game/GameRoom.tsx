@@ -778,25 +778,30 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     onSettings: goToSettings,
     onLogout: logout,
   };
+  const toggleSettings = () => {
+    if (live && snapshot.phase !== 'setup') setLiveSettingsOpen(open => !open);
+    else showDynamic('settings');
+  };
+  const canOpenHeaderSettings = host || snapshot.storytellerKind === 'ai' || speechHost;
+  const grouped = isCompactViewport && !live && !simulation;
   const settings = <SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={seatView}
+    compact={grouped} gameSettings={grouped && canOpenHeaderSettings ? {
+      label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: toggleSettings,
+    } : undefined}
     seatCount={snapshot.seats.length} onSeatViewChange={setSeatView}
     canRename={roomManagement && snapshot.isRoomHost === true} onRename={() => setRenameOpen(true)}
     canSetRoomKey={canManageAccess} onSetRoomKey={() => setSetKeyOpen(true)}
     onAccessSettings={canManageAccess ? () => setInviteOpen(true) : undefined}
     themeSwitch={exitGuest || onlineGuest ? <GuestThemeSwitch /> : undefined} />;
   const inviteButton = canManageAccess && <button type="button" aria-label="邀请" title="邀请"
-    className={isCompactViewport ? 'icon-button' : 'button button--secondary button--small'}
+    className="button button--secondary button--small"
     disabled={remoteWriteBlocked(snapshot)} onClick={() => setInviteOpen(true)}>
-    <UserPlus size={17} aria-hidden="true" />{!isCompactViewport && '邀请'}
+    <UserPlus size={17} aria-hidden="true" />邀请
   </button>;
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
     role="status" title="重连后将自动同步最新对局状态。"><i aria-hidden="true" />
     {snapshot.network.connection === 'connected' ? '已连接' : snapshot.network.connection === 'connecting' ? '正在连接' : '连接中断，正在重连'}
   </span>;
-  const toggleSettings = () => {
-    if (live && snapshot.phase !== 'setup') setLiveSettingsOpen(open => !open);
-    else showDynamic('settings');
-  };
   const roomMeta = <>
     {live ? !isCompactViewport && displayed.phase !== 'setup' && <button type="button" className="button button--secondary button--small"
       aria-pressed={liveSettingsOpen} disabled={!!selection} onClick={toggleSettings}><Dices size={16} />对局设置</button>
@@ -874,7 +879,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
         : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups} onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}
     </div>
   </div> : undefined;
-  const canOpenHeaderSettings = host || snapshot.storytellerKind === 'ai' || speechHost;
+
   const mobileDetails = <>{roomMeta}{roomStatus}</>;
   function startGuestTour() { setTourIndex(0); }
   const displayedStaticTab = tour ? 'status' : staticTab;
@@ -889,12 +894,12 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={displayed.phase} data-sky={sky}><GameSky />
     {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '说书辅助' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
-      customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}{inviteButton}{settings}</>}
-      onOpenRoomSettings={canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
+      customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}<VoiceBar mobile />{settings}</>}
+      onOpenRoomSettings={!grouped && canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
       roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? (!hideHeader ? localAccount : undefined)} onLeave={leave} blocked={publicDeclarationOpen} />
       : !hideHeader && <div inert={publicDeclarationOpen}><AppHeader {...localAccount} onHome={leave} /></div>)}
-    {isCompactViewport && <VoiceBar mobile />}
+
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
@@ -980,7 +985,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       </div>
       {showSelectionDock && selection && <MobileSelectionDock selection={selection} names={selectionNames} onCancel={cancelSelection}
         onReturn={() => { if (selectionReady(selection)) finishSelection(true); }} />}
-      {active && isCompactViewport && <PrivateVoicePanel />}
+      {active && isCompactViewport && <PrivateVoicePanel invitationsOnly />}
       {active && isCompactViewport && <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}
         current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}

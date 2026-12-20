@@ -1,0 +1,38 @@
+.game-app .table-config .room-options {
+  /* The popover uses the sheet palette even when its trigger sits on a dark header. */
+  --text:var(--ink1);
+  --muted:var(--ink2);
+  --line:var(--tone-line);
+  --gold:var(--label-gold,var(--metal));
+  --gold-bright:var(--hot);
+  width:min(300px,calc(100vw - 20px));
+  max-height:calc(100dvh - 140px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:6px 14px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--surface);
+  color:var(--text);
+  box-shadow:0 12px 30px #081c2d35;
+  gap:0;
+  font-size:.875rem;
+}
+.table-config .room-options section { padding-block:8px; min-width:0 }
+.table-config .room-options section + section { border-top:1px solid var(--line) }
+.table-config .room-options h3 { margin:2px 0 4px; color:var(--muted); font:600 .75rem/1.5 var(--font-body); letter-spacing:.05em }
+.room-options .room-option, .room-options .table-config__row, .room-options .voice-owner {
+  min-height:42px; font-size:.875rem; padding:2px 0; color:var(--text); border:none;
+}
+.room-options .room-option {
+  width:100%; background:transparent; cursor:pointer; display:flex; align-items:center; gap:9px;
+  border-radius:6px; padding:0 4px; font:inherit;
+}
+.room-options .room-option:hover, .room-options .room-option:focus-visible { background:var(--surface-soft) }
+.room-options .room-option svg:first-child { color:var(--gold) }
+.room-options .room-option svg:last-child { margin-left:auto; color:var(--muted) }
+.room-options .table-config__row .button, .room-options .voice-owner .button { min-height:32px; padding:4px 12px; font-size:.8125rem }
+.mobile-room-header .table-config .room-options { max-height:calc(100dvh - var(--mobile-header-height) - 30px); top:calc(100% + 6px) }
+.mobile-room-header .table-config .room-option, .mobile-room-header .room-options .table-config__row { min-height:44px }
+.mobile-room-header .room-options .button { min-height:38px }
+.mobile-room-header .table-config > button.icon-button[aria-expanded=true] { background:color-mix(in srgb,currentColor 15%,transparent); border-radius:7px }

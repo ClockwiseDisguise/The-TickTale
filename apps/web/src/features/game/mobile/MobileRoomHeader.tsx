@@ -15,6 +15,7 @@ export function MobileRoomHeader({ title, customTitle, snapshot, now, control, d
   const info = useRef<HTMLDetailsElement>(null);
   const summary = useRef<HTMLElement>(null);
   const disconnected = snapshot.network.connection !== 'connected';
+  const deadline = phaseDeadline(snapshot);
   const offline = disconnected && <i role="status" aria-label="服务器连接未就绪" className="mobile-room-header__offline" />;
   useEffect(() => {
     function closeOutside(event: PointerEvent) {
@@ -42,7 +43,7 @@ export function MobileRoomHeader({ title, customTitle, snapshot, now, control, d
       </details>}
     </div>
     <div className="mobile-room-header__phase"><span>{phaseLabel(snapshot)}</span>
-      {!hideClock && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock compact deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={disconnected} />}
+      {!hideClock && snapshot.phase !== 'finished' && !snapshot.manualProgression && (deadline !== undefined || snapshot.paused || disconnected) && <Clock compact deadline={deadline} now={now} paused={snapshot.paused} disconnected={disconnected} />}
     </div>
     {settings}
     {onOpenRoomSettings && <button type="button" className={`icon-button${roomSettingsActive ? ' is-active' : ''}`}

@@ -15,12 +15,6 @@
 .voice-strip .voice-channel span {opacity:.82;font-weight:400;font-variant-numeric:tabular-nums}
 .voice-strip .voice-mic, .voice-settings .voice-mic {background:color-mix(in srgb,currentColor 10%, transparent)}
 .voice-strip .voice-mic[aria-pressed=true], .voice-settings .voice-mic[aria-pressed=true] {background:#196654;color:#fff}
-.voice-strip .voice-leave:hover {color:white;background:#963b36}
-.voice-strip small {max-width:220px;padding:0 6px;line-height:1.45;font-size:.8125rem}
-.game-app > .voice-strip {flex:none;position:relative;z-index:2;border-radius:0;padding:2px 6px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
-.game-app > .voice-strip button {min-height:40px;min-width:40px;padding-inline:8px}
-.game-app > .voice-strip .voice-join {width:100%}
-.game-app > .voice-strip small {flex-basis:100%;max-width:none;text-align:center}
 .chat-heading .chat-voice {min-height:30px;gap:4px;padding:0 5px;color:var(--gold)}
 .member-list__meta .voice-member {padding:0 6px 0 0;min-height:24px;gap:3px;color:var(--success)}
 .game-seat .voice-seat {
@@ -93,15 +87,90 @@
   border-radius:12px; width:auto; padding:0 6px; font-size:.75rem; font-weight:700;
 }
 .voice-pair { color:var(--gold); font-size:.8125rem; white-space:nowrap }
-.game-workspace > .voice-invitation, .game-workspace > .voice-private {
+.game-workspace > .voice-invitation {
   flex:none; width:100%; border-radius:0; border-width:1px 0 0; padding:6px 10px; z-index:3;
 }
-.game-workspace > .voice-private .voice-partner { flex:1; padding:0 2px; min-width:112px }
-.game-workspace > .voice-private button, .game-workspace > .voice-invitation button { min-height:44px }
 @media (max-width:450px) {
   .game-workspace > .voice-invitation { gap:6px }
+  .game-workspace > .voice-invitation button { min-height:44px }
   .voice-invite-actions button { padding-inline:9px }
-  .voice-strip.voice-private > button { padding-inline:8px }
-  .game-workspace > .voice-private > small { flex-basis:100%; max-width:none; text-align:center }
   .chat-heading .chat-voice--invite { min-height:36px }
 }
+
+/* Keep a single row even when a transport drops or a call changes channel. */
+.game-app .voice-strip { flex-wrap:nowrap; white-space:nowrap; gap:0; padding:2px; line-height:1.25 }
+.game-app .voice-strip button+button { position:relative }
+.game-app .voice-strip button+button::before {
+  content:""; position:absolute; width:1px; height:16px; left:0; background:currentColor; opacity:.2;
+}
+.voice-strip .voice-join:has(.lucide-rotate-cw) { color:var(--warning, currentColor) }
+.voice-strip .voice-hangup { margin-left:3px }
+.voice-strip .voice-channel > span { font-weight:600; opacity:1 }
+.game-app .mobile-room-header:has(.voice-strip) {
+  padding-left:max(4px,env(safe-area-inset-left)); padding-right:max(6px,env(safe-area-inset-right)); gap:3px;
+}
+.mobile-room-header:has(.voice-strip) .mobile-room-header__identity { gap:1px }
+.mobile-room-header:has(.voice-strip) .mobile-room-header__phase { padding:4px 6px; gap:4px; font-size:.75rem }
+.mobile-room-header:has(.voice-strip) .mobile-room-header__back,
+.mobile-room-header:has(.voice-strip) .table-config > .icon-button { min-height:40px; width:36px }
+.game-app .mobile-room-header .voice-strip {
+  position:relative; flex:none; font-size:.8125rem; background:transparent; color:inherit; border:0;
+  border-radius:8px; box-shadow:none; gap:0; padding:0; isolation:isolate;
+}
+.mobile-room-header .voice-strip::before {
+  content:""; position:absolute; z-index:-1; inset:4px 0;
+  border:1px solid color-mix(in srgb,currentColor 13%,transparent);
+  border-radius:9px; background:color-mix(in srgb,currentColor 8%,transparent); pointer-events:none;
+}
+.game-app .mobile-room-header .voice-strip > :is(button, span) {
+  min-height:42px; min-width:42px; padding:0 8px; gap:4px; color:inherit; font-size:.8125rem;
+}
+.mobile-room-header .voice-strip .voice-mic > span { display:none }
+.game-app .mobile-room-header .voice-strip .voice-mic { background:transparent }
+.game-app .mobile-room-header .voice-strip .voice-mic[aria-pressed=true] { color:#fff; background:#176752; border-radius:8px; min-height:36px }
+.game-app .mobile-room-header .voice-strip .voice-hangup { background:#a43733; color:#fff; border-radius:8px; min-height:36px }
+.game-app .mobile-room-header .voice-strip .voice-partner { font-weight:700; justify-content:center }
+.game-app .mobile-room-header .voice-strip .voice-join:has(.lucide-rotate-cw) { color:var(--gold-bright); }
+.mobile-room-header:has(.voice-strip) .mobile-room-header__phase:has(.game-clock) {
+  flex-direction:column; gap:0; padding:2px 6px; line-height:1.2; border-radius:8px;
+}
+.mobile-room-header:has(.voice-strip) .mobile-room-header__phase .game-clock { font:inherit; line-height:1.15; padding:0 }
+@media (max-width:365px) {
+  .game-app .mobile-room-header:has(.voice-strip) { gap:1px; padding-inline:2px }
+  .game-app .mobile-room-header .voice-strip button { padding-inline:5px; min-width:39px }
+  .mobile-room-header:has(.voice-strip) .mobile-room-header__phase { font-size:.6875rem; padding-inline:3px }
+  .mobile-room-header:has(.voice-strip) .mobile-room-header__back,
+  .mobile-room-header:has(.voice-strip) .table-config > .icon-button { width:32px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .game-seat:has(.voice-seat.is-speaking)::before { animation:voice-pulse 1.3s ease-in-out infinite alternate }
+  @keyframes voice-pulse { from {box-shadow:0 0 2px #48b69366} to {box-shadow:0 0 10px 2px #48b69399} }
+}
+.voice-feedback {
+  position:fixed; z-index:19; left:50%; transform:translateX(-50%); top:130px; pointer-events:none;
+  width:max-content; max-width:calc(100vw - 24px); padding:9px 14px; border-radius:9px;
+  color:#fff8e7; background:#283541f5; font:500 .8125rem/1.5 var(--font-body); box-shadow:0 4px 12px #0002;
+}
+.game-app:has(.mobile-room-header) ~ .voice-feedback { top:calc(56px + env(safe-area-inset-top)) }
+/* Private calls add a hang-up button. Share the title column with the phase on narrow phones. */
+@media (max-width:420px) {
+  .game-app .mobile-room-header:has(.voice-private) {
+    display:grid; grid-template-columns:32px minmax(0,1fr) auto auto auto;
+    grid-template-rows:1fr 1fr; row-gap:0;
+  }
+  .mobile-room-header:has(.voice-private) .mobile-room-header__identity { display:contents }
+  .mobile-room-header:has(.voice-private) .mobile-room-header__back { grid-row:1/3;grid-column:1 }
+  .mobile-room-header:has(.voice-private) .mobile-room-header__info { grid-column:2;grid-row:1;align-self:end }
+  .mobile-room-header:has(.voice-private) .mobile-room-header__info summary { min-height:0 }
+  .mobile-room-header:has(.voice-private) .mobile-room-header__info h1 { font-size:.8125rem;line-height:1.25 }
+  .game-app .mobile-room-header:has(.voice-private) .mobile-room-header__phase {
+    grid-column:2;grid-row:2;flex-direction:row;align-self:start;gap:3px;
+    line-height:1.45; padding:0; font-size:.6875rem; border:0; background:transparent; color:inherit; opacity:.87;
+  }
+  .mobile-room-header:has(.voice-private) > :is(.voice-strip,.table-config,.account-menu--compact) { grid-row:1/3 }
+  .mobile-room-header .voice-private { grid-column:3 }
+  .mobile-room-header:has(.voice-private) .table-config { grid-column:4 }
+  .mobile-room-header:has(.voice-private) .account-menu--compact { grid-column:5 }
+}
+.mobile-room-header .voice-strip .voice-mic[aria-pressed=true]::after,
+.mobile-room-header .voice-strip .voice-hangup::after { content:''; position:absolute; inset:-4px 0 }

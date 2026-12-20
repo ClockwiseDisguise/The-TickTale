@@ -14,6 +14,7 @@ export interface CallState {
   volumes: Record<string, number>;
   blocked: boolean;
   error?: string;
+  interrupted?: boolean;
 }
 export const idle: CallState = { status: 'idle', mic: 'off', self: '', canSpeak: false, members: [], speaking: [], volumes: {}, blocked: false };
 
@@ -39,7 +40,7 @@ export class VoiceCall {
     this.patch({ status: 'joining' });
     try {
       this.audio = new VoiceAudio(speaking => this.patch({ speaking }), blocked => this.patch({ blocked }));
-      const signal = this.signal = new VoiceSignal(e => this.event(e), reason => this.close(reason));
+      const signal = this.signal = new VoiceSignal(e => this.event(e), (reason, interrupted) => this.close(reason, interrupted));
       const [media, data] = await Promise.all([import('mediasoup-client'), signal.request({ action: 'join', roomId, callId: this.callId })]);
       if (this.closed) return;
       const device = new media.Device();
@@ -65,7 +66,7 @@ export class VoiceCall {
       this.signal!.request({ action: 'connect', direction, dtlsParameters: { ...dtlsParameters } }).then(() => ok(), fail);
     });
     transport.on('connectionstatechange', state => {
-      if (state === 'failed' || state === 'disconnected') this.close('语音网络中断，请重新加入');
+      if (state === 'failed' || state === 'disconnected') this.close('语音网络中断，请重新加入', true);
     });
   }
   private event(message: VoiceEvent) {
@@ -150,7 +151,7 @@ export class VoiceCall {
     this.patch({ mic: 'off' });
   }
 
-  close(error?: string) {
+  close(error?: string, interrupted = false) {
     if (this.closed) return;
     this.closed = true;
     this.mic.stop();
@@ -159,6 +160,6 @@ export class VoiceCall {
     this.sender?.close();
     this.receiver?.close();
     this.consumers.clear();
-    this.publish({ ...idle, error });
+    this.publish({ ...idle, error, interrupted: interrupted && !this.callId && this.state.status === 'joined' });
   }
 }
