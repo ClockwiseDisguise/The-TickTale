@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { createVoicePolicy } from './policy.js';
+import { relayMonitor } from './relay-status.js';
+import type { VoiceDashboard, VoiceRoomAccess, VoiceRoomAction } from '@ticktale/protocol/voice';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Application, WebSocketOptions } from '@ticktale/communication';
 import type { RoomView } from '@ticktale/room';
@@ -18,6 +20,7 @@ interface Member {
 }
 interface Table {
   roomId: string;
+  createdAt: number;
   window: string;
   link: WebSocket;
   peers: Map<string, Member>;
@@ -25,8 +28,7 @@ interface Table {
   lastPong: number;
 }
 
-function permission(context: Authority | undefined, accountId: string) {
-  const room = context?.room;
+function permission(room: RoomView | undefined, accountId: string) {
   const member = room?.members.find(m => m.accountId === accountId);
   if (!room || !member || member.ai) return;
   const host = room.storyteller.kind === 'human' && room.storyteller.accountId === accountId;
@@ -40,21 +42,81 @@ function send(socket: WebSocket, event: VoiceEvent) {
 }
 
 // A control link owns exactly one public table. It carries no account identifiers.
-export function createPublicVoice(app: Application, read: ReadRoom, config: NonNullable<ServerConfig['voice']>) {
+export function createPublicVoice(app: Application, read: ReadRoom, info: (id: string) => Promise<RoomView>, config: NonNullable<ServerConfig['voice']>) {
   const tls = config.tls && { ca: readFileSync(config.tls.ca), cert: readFileSync(config.tls.cert), key: readFileSync(config.tls.key) };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024, perMessageDeflate: false });
   const rooms = new Map<string, Table>();
   const occupied = new Map<string, Member>();
   let disposed = false;
 
-  async function allowed(roomId: string) {
-    if (!config.roomsFile) return !config.tls;
-    try {
-      const text = (await readFile(config.roomsFile, 'utf8')).trim();
-      if (text === '*') return true;
-      const ids = text.split(/\s+/);
-      return ids.every(id => /^\d{6}$/.test(id)) && ids.includes(roomId);
-    } catch { return false; }
+  const monitor = relayMonitor(config.url, tls);
+  const pauses = new Map<string, { createdAt: number; adminPaused: boolean; hostPaused: boolean }>();
+  const policy = createVoicePolicy(config, () => {
+    if (!policy.current.settings.allowHostControl) {
+      for (const [id, flags] of pauses) {
+        flags.hostPaused = false;
+        if (!flags.adminPaused) pauses.delete(id);
+      }
+    }
+    for (const table of rooms.values()) {
+      if (!allowed(table.roomId, table.createdAt)) shutdown(table, 4003);
+      else if (!policy.current.settings.allowSpectators) {
+        for (const m of table.peers.values()) if (!m.canSpeak) remove(table, m, 4003);
+      }
+    }
+  });
+  function flagsFor(id: string, createdAt: number) {
+    const flags = pauses.get(id);
+    return flags?.createdAt === createdAt ? flags : { createdAt, adminPaused: false, hostPaused: false };
+  }
+  function allowed(id: string, createdAt: number) {
+    const flags = flagsFor(id, createdAt);
+    return policy.allowed(id) && !flags.adminPaused && !flags.hostPaused;
+  }
+  async function access(roomId: string, actorId: string): Promise<VoiceRoomAccess> {
+    await policy.refresh();
+    if (!policy.allowed(roomId)) return { enabled: false };
+    const room = await info(roomId).catch(() => undefined);
+    const grant = permission(room, actorId);
+    if (!room || !grant || room.status === 'closed' || !policy.allowed(roomId)) return { enabled: false };
+    const flags = flagsFor(roomId, room.createdAt);
+    const settings = policy.current.settings;
+    return {
+      enabled: !flags.adminPaused && !flags.hostPaused && (settings.allowSpectators || grant.canSpeak),
+      ...(room.hostId === actorId && settings.allowHostControl && !flags.adminPaused &&
+        { hostControl: { createdAt: room.createdAt, paused: flags.hostPaused } }),
+    };
+  }
+  async function pause(input: VoiceRoomAction, actorId?: string) {
+    await policy.refresh();
+    const { roomId, createdAt, paused } = input;
+    const room = await info(roomId).catch(() => undefined);
+    if (!room || room.status === 'closed' || room.createdAt !== createdAt) return 'missing';
+    const flags = flagsFor(roomId, createdAt);
+    if (actorId !== undefined) {
+      if (room.hostId !== actorId || !policy.current.settings.allowHostControl || flags.adminPaused || !policy.allowed(roomId)) return 'forbidden';
+      flags.hostPaused = paused;
+    } else flags.adminPaused = paused;
+    if (flags.adminPaused || flags.hostPaused) pauses.set(roomId, flags);
+    else pauses.delete(roomId);
+    const table = rooms.get(roomId);
+    if (paused && table?.createdAt === createdAt) shutdown(table, 4003);
+    return 'ok';
+  }
+  async function dashboard(): Promise<VoiceDashboard> {
+    const [relay] = await Promise.all([monitor(), policy.refresh()]);
+    const rows: VoiceDashboard['rooms'] = [];
+    const ids = new Set([...rooms.keys(), ...pauses.keys()]);
+    await Promise.all([...ids].map(async roomId => {
+      const room = await info(roomId).catch(() => undefined);
+      if (!room || room.status === 'closed') return;
+      const { createdAt, title } = room;
+      const table = rooms.get(roomId);
+      const flags = flagsFor(roomId, createdAt);
+      const members = table?.createdAt === createdAt ? table.peers.size : 0;
+      if (members || flags.adminPaused || flags.hostPaused) rows.push({ roomId, ...flags, title, members });
+    }));
+    return { ...policy.current, storage: policy.storage, relay, rooms: rows.sort((a, b) => a.roomId.localeCompare(b.roomId)) };
   }
 
   function shutdown(table: Table, code = 1011) {
@@ -76,9 +138,9 @@ export function createPublicVoice(app: Application, read: ReadRoom, config: NonN
       link.send(JSON.stringify(command));
     } else shutdown(table);
   }
-  function openTable(roomId: string, window: string) {
+  function openTable(roomId: string, window: string, createdAt: number) {
     const link = new WebSocket(config.url, { ...tls, handshakeTimeout: 6000, perMessageDeflate: false, maxPayload: 65536 });
-    const table: Table = { roomId, window, link, peers: new Map(), pending: [], lastPong: Date.now() };
+    const table: Table = { roomId, createdAt, window, link, peers: new Map(), pending: [], lastPong: Date.now() };
     link.on('pong', () => { table.lastPong = Date.now(); });
     rooms.set(roomId, table);
     link.on('error', () => shutdown(table));
@@ -113,11 +175,12 @@ export function createPublicVoice(app: Application, read: ReadRoom, config: NonN
   }
   async function validate(table: Table, renew = false) {
     try {
-      if (renew && !await allowed(table.roomId)) return shutdown(table, 4003);
+      if (renew) await policy.refresh();
+      if (!allowed(table.roomId, table.createdAt)) return shutdown(table, 4003);
       const current = await read(table.roomId);
       if (!current || current.window !== table.window) return shutdown(table, 4001);
       for (const m of table.peers.values()) {
-        if (permission(current, m.accountId)?.binding !== m.binding) remove(table, m, 4001);
+        if (permission(current.room, m.accountId)?.binding !== m.binding) remove(table, m, 4001);
       }
       if (renew && table.link.readyState === WebSocket.OPEN) {
         if (Date.now() - table.lastPong > 5000) return shutdown(table);
@@ -129,6 +192,10 @@ export function createPublicVoice(app: Application, read: ReadRoom, config: NonN
   const unsubscribe = app.subscribe(roomId => {
     const table = rooms.get(roomId);
     if (table) void validate(table);
+    const flags = pauses.get(roomId);
+    if (flags) void info(roomId).catch(() => undefined).then(room => {
+      if (pauses.get(roomId) === flags && (!room || room.status === 'closed' || room.createdAt !== flags.createdAt)) pauses.delete(roomId);
+    });
   });
   const heartbeat = setInterval(() => { for (const table of rooms.values()) void validate(table, true); }, 1000);
   heartbeat.unref();
@@ -162,17 +229,26 @@ export function createPublicVoice(app: Application, read: ReadRoom, config: NonN
       if (!await checkSession()) return stop(1008);
       const roomId = cmd.action === 'join' ? cmd.roomId : table?.roomId;
       if (!roomId) return stop(1008);
-      if (cmd.action === 'join' && !await allowed(roomId)) return stop(4003);
+      if (cmd.action === 'join') {
+        await policy.refresh();
+        if (!policy.allowed(roomId)) return stop(4003);
+      }
       const current = await read(roomId);
       if (socket.readyState !== WebSocket.OPEN || disposed) return;
-      const grant = permission(current, accountId);
+      const grant = permission(current?.room, accountId);
       if (!current || !grant) return stop(1008);
+      const settings = policy.current.settings;
+      if (!allowed(roomId, current.room.createdAt) || (!grant.canSpeak && !settings.allowSpectators)) return stop(4003);
       if (cmd.action === 'join') {
         if (member) return stop(1008);
         if (occupied.has(accountId)) return stop(4002);
         const prior = rooms.get(roomId);
         if (prior && prior.window !== current.window) shutdown(prior, 4001);
-        table = rooms.get(roomId) ?? openTable(roomId, current.window);
+        // Check and reserve capacity in a single turn, after all async identity checks.
+        const existing = rooms.get(roomId);
+        if (!existing && rooms.size >= settings.maxRooms) return stop(4004);
+        if (existing && existing.peers.size >= settings.maxMembers) return stop(4005);
+        table = existing ?? openTable(roomId, current.window, current.room.createdAt);
         member = { accountId, socket, peer: randomUUID(), ...grant };
         table.peers.set(member.peer, member);
         occupied.set(accountId, member);
@@ -204,7 +280,7 @@ export function createPublicVoice(app: Application, read: ReadRoom, config: NonN
       wss.handleUpgrade(req, socket, head, ws => attach(ws, actor.id, cookie));
     }).catch(() => socket.destroy());
   };
-  return { upgrade, allowed, dispose() {
+  return { upgrade, access, dashboard, pause, save: policy.save, dispose() {
     disposed = true;
     clearInterval(heartbeat);
     unsubscribe();

@@ -59,6 +59,7 @@ test('public voice on desktop and mobile, isolated rooms and independent game co
   });
   await Promise.race([once(relay.stdout, 'data'), once(relay, 'exit').then(() => { throw Error('语音转发未启动，请检查 worker 与端口'); })]);
   app = await createTestServer({}, { env: { TICKTALE_VOICE_URL: 'ws://127.0.0.1:43211' } });
+  await app.services.administration.setRoleByUsername('traveler', 'admin');
   app.listen(0, host);
   await once(app, 'listening');
   const base = 'http://' + host + ':' + app.address().port;
@@ -166,6 +167,25 @@ test('public voice on desktop and mobile, isolated rooms and independent game co
   });
   await other.mic.click();
   await other.page.getByText('麦克风权限未开启，仍可收听', { exact: true }).waitFor();
+  const status = async () => {
+    const response = await narrator.page.request.get(base + '/api/admin/voice');
+    assert.ok(response.ok());
+    return response.json();
+  };
+  const before = await status();
+  assert.equal(before.rooms.length, 2);
+  assert.ok(before.relay.totalBytes > 0 && before.relay.rttMs >= 0);
+  assert.ok(Number.isFinite(before.relay.cpuPercent));
+  await other.page.getByText('房间成员', { exact: true }).first().click();
+  await other.page.getByRole('button', { name: '暂停语音', exact: true }).click();
+  await other.page.getByRole('button', { name: '确认暂停', exact: true }).click();
+  await other.page.getByRole('button', { name: '恢复语音', exact: true }).waitFor();
+  const paused = (await status()).rooms.find(row => row.roomId === other.roomId);
+  assert.ok(paused.hostPaused && paused.members === 0);
+  assert.match(await narrator.page.locator('.voice-channel').innerText(), /2 人/);
+  await other.page.getByRole('button', { name: '恢复语音', exact: true }).click();
+  await other.page.locator('.voice-join').waitFor();
+  assert.equal((await status()).rooms.length, 1);
   relay.kill();
   await narrator.page.locator('.voice-join').waitFor();
   assert.equal(await narrator.page.locator('.room-status').innerText(), '已连接');

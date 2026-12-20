@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AudioLines, Headphones, LoaderCircle, Mic, MicOff, Moon, PhoneOff, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { Modal } from '../../../shared/ui/Modal';
+import { voiceRoomAccess, type VoiceRoomAccess } from '@ticktale/protocol/voice';
+import { http } from '../../../shared/network';
+import { notify } from '../../../shared/ui/useToast';
 import type { RoomMember, RoomSnapshot } from '../model';
 import { PublicCall, idle, type CallState } from './publicCall';
 import './voice.css';
@@ -17,11 +20,39 @@ interface VoiceUI {
   settings: () => void;
 }
 const Context = createContext<VoiceUI | null>(null);
+const HostContext = createContext<{ paused: boolean; toggle(): Promise<void> } | null>(null);
+
+export function HostVoiceControl() {
+  const host = useContext(HostContext);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!host) return null;
+  async function change() {
+    if (!host || busy) return;
+    setBusy(true);
+    try { await host.toggle(); }
+    catch { notify('语音设置未更新，请检查房主权限后重试。', 'error'); }
+    finally { setBusy(false); setConfirm(false); }
+  }
+  return <div className="voice-owner">
+    <span><Headphones size={16} />本房公共语音</span>
+    <button className="button button--secondary" type="button" disabled={busy}
+      onClick={() => host.paused ? void change() : setConfirm(true)}>{host.paused ? '恢复语音' : '暂停语音'}</button>
+    {confirm && !host.paused && <Modal title="暂停本房语音？" onClose={() => setConfirm(false)} dismissible={!busy}
+      footer={<><button className="button button--ghost" disabled={busy} onClick={() => setConfirm(false)}>取消</button>
+        <button className="button button--danger" disabled={busy} onClick={change}>确认暂停</button></>}>
+      <p>本桌成员将退出语音，文字聊天和对局继续。恢复后需要各自重新加入。</p>
+    </Modal>}
+  </div>;
+}
 
 export function VoiceRoom({ enabled, roomId, snapshot, blocked, children }: {
   enabled: boolean; roomId: string; snapshot: RoomSnapshot; blocked: boolean; children: ReactNode;
 }) {
-  const [available, setAvailable] = useState(false);
+  const [access, setAccess] = useState<VoiceRoomAccess>({ enabled: false });
+  const available = access.enabled;
+  const generation = useRef(0);
+  const self = snapshot.roomMembers.find(member => member.self);
   const [state, setState] = useState(idle);
   const [open, setOpen] = useState(false);
   const [wasJoined, setWasJoined] = useState(false);
@@ -31,20 +62,32 @@ export function VoiceRoom({ enabled, roomId, snapshot, blocked, children }: {
   const connected = snapshot.network.connection === 'connected';
 
   useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void fetch('/api/voice?roomId=' + encodeURIComponent(roomId), { signal: controller.signal, cache: 'no-store' })
-      .then(r => r.ok ? r.json() : null).then(data => { if (!controller.signal.aborted) setAvailable(data?.enabled === true); })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [enabled, roomId]);
+    if (!enabled || !connected) return;
+    let active = true;
+    async function refresh() {
+      if (document.hidden) return;
+      const request = ++generation.current;
+      try {
+        const next = voiceRoomAccess.parse(await http('/voice?roomId=' + encodeURIComponent(roomId), undefined, 'GET', false));
+        if (active && request === generation.current) setAccess(next);
+      } catch { /* The server enforces revocation independently of this UI refresh. */ }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 8000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [enabled, connected, roomId, self?.id, self?.host, self?.seat, self?.storyteller]);
   useEffect(() => {
-    if (!enabled || !connected || waiting) {
+    if (!enabled || !connected || waiting || !available) {
       call.current?.close();
       if (waiting) setState(idle);
       setOpen(false);
     }
-  }, [enabled, connected, waiting]);
+  }, [enabled, connected, waiting, available]);
   useEffect(() => { if (blocked) call.current?.mute(); }, [blocked]);
   useEffect(() => {
     const stop = () => call.current?.close();
@@ -86,8 +129,20 @@ export function VoiceRoom({ enabled, roomId, snapshot, blocked, children }: {
     exit() { call.current?.close(); setWasJoined(false); }, resume() { call.current?.resumeAudio(); },
   } : null;
 
+  const control = access.hostControl;
+  const owner = enabled && connected && control && self?.host ? {
+    paused: control.paused,
+    async toggle() {
+      const next = voiceRoomAccess.parse(await http('/voice/room', {
+        roomId, createdAt: control.createdAt, paused: !control.paused,
+      }, 'PUT'));
+      generation.current++;
+      setAccess(next);
+      notify(control.paused ? '本房语音已恢复，成员可以重新加入。' : '本房语音已暂停。', 'success');
+    },
+  } : null;
   return <Context.Provider value={value}>
-    {children}
+    <HostContext.Provider value={owner}>{children}</HostContext.Provider>
     {value && open && call.current && state.status === 'joined' &&
       <VoiceSettings ui={value} call={call.current} members={snapshot.roomMembers} device={device}
         selectDevice={id => { call.current?.mute(); setDevice(id); }} close={() => setOpen(false)} />}

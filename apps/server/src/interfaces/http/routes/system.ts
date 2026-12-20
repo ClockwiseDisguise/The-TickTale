@@ -1,19 +1,11 @@
 import { publicConfigSchema } from '@ticktale/protocol';
-import { authenticate, sendJson, type RouteRequest } from '../context.js';
+import { sendJson, type RouteRequest } from '../context.js';
 import type { HttpDependencies } from '../dependencies.js';
 
 export async function handleSystemRoutes(
-  { req, res, method, path, url }: RouteRequest,
+  { res, method, path, url }: RouteRequest,
   deps: HttpDependencies,
 ): Promise<boolean> {
-  if (method === 'GET' && path === '/api/voice') {
-    const id = url.searchParams.get('roomId') ?? '';
-    res.setHeader('Cache-Control', 'private, no-store');
-    const enabled = deps.voiceEnabled && /^\d{6}$/.test(id) && await deps.voiceEnabled(id, (await authenticate(req, deps)).id);
-    sendJson(res, 200, { enabled: !!enabled });
-    return true;
-  }
-
   if (method === 'GET' && path === '/api/config') {
     const admissionPlugins = (await deps.admissions.effective()).map(({ descriptor }) => ({
       id: descriptor.id,

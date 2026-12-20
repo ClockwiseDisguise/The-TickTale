@@ -127,15 +127,15 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       if (release.verifying()) return Promise.reject(new Error('版本验收中'));
       return app.resolveSession(cookie);
     } } : app;
-    const { isRoomMember } = runtime;
+
     let voice: ReturnType<typeof createPublicVoice> | undefined;
     if (config.voice) {
-      try { voice = createPublicVoice(socketApp, runtime.publicVoiceRoom, config.voice); }
+      try { voice = createPublicVoice(socketApp, runtime.publicVoiceRoom, runtime.voiceRoomInfo, config.voice); }
       catch { logger.warn('公共语音初始化失败，已停用语音，请检查证书配置'); }
     }
     unmount = () => voice?.dispose();
     const handler = createHttpHandler({ ...config, ...container, now, release, application: runtime.application, guestStorytellers,
-      voiceEnabled: voice && (async (id, actor) => await isRoomMember(id, actor) && voice!.allowed(id)),
+      voiceService: voice,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
       captcha: options.captcha ?? createCaptchaService({ now }), logger, singlePlayer });

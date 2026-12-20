@@ -6,7 +6,7 @@ import { FramedAvatar } from '../../account/FramedAvatar';
 import { AiConfigAlert, type AiConfigIssue } from '../preparation/SetupControls';
 import type { RoomMember, RoomSnapshot } from '../model';
 import './room-members.css';
-import { VoiceIndicator } from '../voice/VoiceRoom';
+import { HostVoiceControl, VoiceIndicator } from '../voice/VoiceRoom';
 
 type Rename = (memberId: string, name: string) => Promise<void>;
 
@@ -160,6 +160,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxS
       </div>}
     </header>
 
+    <HostVoiceControl />
     {aiSeats ? toolbar : showStorytellerBar && <CompactGroup title="主持方式"
       summary={snapshot.storytellerKind === 'ai' ? 'AI 主持' : currentStoryteller?.name}>
       {toolbar}

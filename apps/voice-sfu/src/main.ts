@@ -5,6 +5,7 @@ import { isIPv4 } from 'node:net';
 import { WebSocketServer } from 'ws';
 import { createWorker } from 'mediasoup';
 import { serveTable } from './table.js';
+import { collectMetrics } from './metrics.js';
 
 const port = (name: string, fallback: number) => {
   const value = Number(process.env[name] ?? fallback);
@@ -24,7 +25,14 @@ const server = local ? http() : https({
   ca: file('VOICE_CA'), cert: file('VOICE_CERT'), key: file('VOICE_KEY'),
   minVersion: 'TLSv1.2', requestCert: true, rejectUnauthorized: true,
 });
-server.on('request', (_, res) => { res.writeHead(404); res.end(); });
+const metrics = collectMetrics();
+server.on('request', (req, res) => {
+  if (req.method !== 'GET' || req.url !== '/status' || req.headers.origin !== undefined) {
+    res.writeHead(404); res.end(); return;
+  }
+  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(metrics.read()));
+});
 const worker = await createWorker({ logLevel: 'warn' });
 worker.on('died', () => process.exit(1));
 const webRtcServer = await worker.createWebRtcServer({ listenInfos: [
@@ -40,6 +48,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 server.listen(port('VOICE_CONTROL_PORT', 42380), ip, () => console.log('Voice relay ready'));
 function shutdown() {
+  metrics.close();
   for (const client of controls.clients) client.terminate();
   controls.close();
   server.close();

@@ -422,8 +422,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   reclaimTimer?.unref();
   return { application, invitations, publishAccountEvent, archive, roomAdministration: manager.administration,
     publicVoiceRoom: (roomId: string) => manager.publicVoiceRoom(roomId as RoomId),
-    isRoomMember: (roomId: string, actorId: string) =>
-      manager.get(roomId as RoomId, actorId as AccountId).then(() => true, () => false),
+    voiceRoomInfo: (roomId: string) => manager.peek(roomId as RoomId),
     tick, dispose() {
     return closing ??= (async () => {
       clearInterval(timer);

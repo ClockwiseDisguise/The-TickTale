@@ -43,6 +43,9 @@
 .voice-name {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .voice-name svg {vertical-align:middle;margin-right:4px;color:var(--success)}
 .voice-person small {color:var(--muted)}
+.voice-owner, .voice-owner > span {display:flex;align-items:center;gap:8px}
+.voice-owner {justify-content:space-between;padding-block:8px;border-bottom:1px solid var(--line);font-size:.875rem}
+.voice-owner > span {color:var(--text)}
 @media (max-width:900px) {
   .modal:has(.voice-settings) {
     margin:auto auto 0; width:100%; max-width:100%; border-radius:16px 16px 0 0;

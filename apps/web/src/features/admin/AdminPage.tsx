@@ -23,6 +23,7 @@ import { AvatarFrames } from './AvatarFrames';
 import { BubbleThemes } from './BubbleThemes';
 import { CardBacks } from './CardBacks';
 import { ServerStatus } from './ServerStatus';
+import { VoiceAdmin } from './VoiceAdmin';
 import { GameArchive } from '../records/GameArchive';
 import { LlmRequests } from './LlmRequests';
 import { AdminNavigation, adminTabFromHash, type AdminTab } from './AdminNavigation';
@@ -196,6 +197,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     <AdminNavigation tab={tab} onChange={changeTab} />
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} aria-busy={tab === 'accounts' || tab === 'rooms' ? loading : undefined}>
       {(tab === 'games' || tab === 'traces') && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
+        : tab === 'voice' ? <VoiceAdmin />
         : tab === 'games' ? <GameArchive key={gameId} initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
         : tab === 'traces' ? <LlmRequests key={gameId} gameId={gameId} onDenied={revokeArchive} onGame={id => { changeTab('games'); setGameId(id); }} />
         : tab === 'admission' ? <AdmissionPanel /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'aiTrial' ? <AiTrial /> : tab === 'status' ? <ServerStatus /> : <>

@@ -59,7 +59,9 @@ it('binds public voice to membership, blocks audience publishing and revokes on 
     denied.send(join);
     expect((await once(denied, 'close'))[0]).toBe(4003);
     await writeFile(file, roomId);
-    await vi.waitFor(async () => expect(await available(host.cookie)).toEqual({ enabled: true }), { timeout: 3500 });
+    await vi.waitFor(async () => expect(await available(host.cookie)).toEqual({
+      enabled: true, hostControl: { createdAt: expect.any(Number), paused: false },
+    }), { timeout: 3500 });
     expect(await available(other.cookie)).toEqual({ enabled: false });
     const outsider = await connect(other.cookie);
     outsider.send(join);
