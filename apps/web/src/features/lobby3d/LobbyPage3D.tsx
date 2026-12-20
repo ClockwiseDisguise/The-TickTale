@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { AccountPage } from '../../app/shell/AccountLobby';
+import type { SinglePlayerMode } from '../single-player/SinglePlayerPage';
 import { AccountMenu } from '../../app/shell/AppHeader';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -24,7 +25,7 @@ export interface LobbyPage3DProps {
   activeRoom: RoomEntry | null;
   onNavigate(page: AccountPage): void;
   onResume(): void;
-  onEnterSimulation?(): void;
+  onEnterSimulation?(mode: SinglePlayerMode): void;
   onLogout(): void;
 }
 
@@ -160,7 +161,8 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     closeDialog();
     switch (entry.id) {
       case 'play': onNavigate('identity'); break;
-      case 'simulation': onEnterSimulation?.(); break;
+      case 'storyteller': onEnterSimulation?.('live-storytelling'); break;
+      case 'simulation': onEnterSimulation?.('manual'); break;
       case 'wiki': onNavigate('wiki'); break;
       case 'resume': onResume(); break;
       case 'friends': onNavigate('friends'); break;

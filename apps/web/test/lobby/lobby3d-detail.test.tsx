@@ -30,7 +30,7 @@ async function openDetail() {
 it('switches available entries without restarting the scene and runs the active action', async () => {
   const { navigate } = await openDetail();
   const rail = within(screen.getByRole('navigation', { name: '切换大厅入口' }));
-  expect(rail.queryByText(/返回房间|后台管理|说书助手/)).toBeNull();
+  expect(rail.queryByText(/返回房间|后台管理|说书辅助|单人模拟/)).toBeNull();
   fireEvent.click(rail.getByText('好友'));
   expect(screen.getByRole('dialog', { name: '好友' })).toBeTruthy();
   const dock = within(screen.getByRole('navigation', { name: '相邻入口' }));

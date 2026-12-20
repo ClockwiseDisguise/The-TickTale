@@ -9,6 +9,7 @@ import { setAuthNotice, takeAuthNotice } from '../../shared/authNotice';
 import { readAuthorizedRoom, readSessionProfile, browserStorage, saveSession, SESSION_KEY } from '../../shared/session';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { AuthForm, AuthMenu } from '../../features/account/AuthForms';
+import type { SinglePlayerMode } from '../../features/single-player/SinglePlayerPage';
 import { GuestEntry } from '../../features/account/GuestEntry';
 import { transitionAuth } from '../../features/account/authTransition';
 import { IdentityPage, LobbyHome, RoomForm } from '../../features/lobby/LobbyPages';
@@ -68,7 +69,7 @@ function welcomeTarget(target: AccountPage, current: UserProfile): AccountPage {
   if (hashInvitationParams() !== null || readAuthorizedRoom()) return target;
   return 'welcome';
 }
-export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnterSinglePlayer, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; onEnterSinglePlayer?(): void; initialPage?: HubPage }) {
+export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnterSinglePlayer, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; onEnterSinglePlayer?(mode: SinglePlayerMode): void; initialPage?: HubPage }) {
   const [profile, setProfile] = useState<UserProfile | null>(readSessionProfile);
   const [checkingSession, setCheckingSession] = useState(true);
   useEffect(() => { if (profile) onPrepareRoom?.(); }, [profile?.id, onPrepareRoom]);

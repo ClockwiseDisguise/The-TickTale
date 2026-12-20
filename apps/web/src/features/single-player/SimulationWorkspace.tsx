@@ -79,7 +79,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
     if (!owner) return;
     if (!live) try { sessionStorage.setItem(actorStorageKey(owner.id, state.id), selectedActorId); } catch { /* Selection still works without browser storage. */ }
     replaceView({ surface: 'single-player' }, `#single-player/${live ? 'live-storytelling/' : ''}${encodeURIComponent(state.id)}`);
-    document.title = '说书助手 · The TickTale';
+    document.title = live ? '说书辅助 · The TickTale' : '单人模拟 · The TickTale';
   }, [state.id, selectedActorId, owner?.id]);
   useEffect(() => {
     if (restarting) return;
@@ -132,10 +132,10 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
         <button type="button" className="guest-exit" onClick={onLeave}>结束体验</button></header>}</div>}
     <div className="single-player-layout" data-live={live}>
       {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label="关闭侧边控制栏" tabIndex={-1} onClick={() => setControlsOpen(false)} />}
-      {!live && <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="说书助手控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
+      {!live && <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="单人模拟控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
         onTransitionEnd={event => { if (controlsOpen && event.target === event.currentTarget && !controlsRef.current?.contains(document.activeElement)) controlsClose.current?.focus({ preventScroll: true }); }}>
         <button ref={controlsClose} type="button" className="icon-button single-player-controls-close" aria-label="关闭侧边控制栏" onClick={() => setControlsOpen(false)}><X size={20} /></button>
-        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>说书助手</h1></div><p>配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。</p></div>
+        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>单人模拟</h1></div><p>配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。</p></div>
         <section className="single-player-identities" aria-labelledby="simulation-identities-heading"><h2 id="simulation-identities-heading"><Users size={16} />切换身份<span>{state.actors.length}</span></h2><div className="single-player-actor-list">{state.actors.map(actor => {
           const pending = state.tasks.filter(task => task.actorId === actor.id).length;
           return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{!actor.storyteller && actor.seat === null ? '观众' : actor.name}</strong>视角</span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
@@ -162,7 +162,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
 
 type Actor = SimulationState['actors'][number];
 function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, onRestart, onSwitch, roomHeadingControl, mobileAccount }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; onRestart?(): void; onSwitch?(state: SimulationState): void; roomHeadingControl?: ReactNode; mobileAccount?: AccountMenuProps }) {
-  const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: '说书助手', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
+  const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: state.mode === 'live-storytelling' ? '说书辅助' : '单人模拟', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
   const live = state.mode === 'live-storytelling';
   const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, {
     connectionFactory: session.connectionFactory(actor.id), now: session.now, liveStorytelling: live,

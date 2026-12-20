@@ -52,6 +52,13 @@
 .clock-story__scene { width: 100%; height: 100%; object-fit: cover; object-position: 63% 46%; }
 .clock-story--wiki { --clock-card-accent: #eed7a0; background: #233935; }
 .clock-story--wiki .clock-story__art::after { background: linear-gradient(180deg, #0e241a00, #0e2114aa 50%, #11251afa 85%); }
+.clock-story--storyteller { --clock-card-accent: #f1d39b; background: #382025; }
+.clock-story--storyteller .clock-story__art { background: radial-gradient(ellipse at 77% 15%, #a96039a6, transparent 61%); }
+.clock-story--storyteller .clock-story__art::after { background: linear-gradient(180deg, transparent 30%, #321c22a6 54%, #321c22 78%); }
+.clock-grimoire {
+  position: absolute; top: 8px; right: 2%; width: min(56cqw, 262px);
+  filter: drop-shadow(3px 10px 10px #25101c52);
+}
 .clock-story--simulation { --clock-card-accent: #e9cda0; background: #292536; }
 .clock-story--simulation .clock-story__art { background: radial-gradient(ellipse at 68% 20%, #65516555, transparent 65%); }
 .clock-story--simulation .clock-story__art::after { background: linear-gradient(180deg, #211a2900 0%, #211a2900 26%, #231b31b8 50%, #231b31fa 76%); }
@@ -322,13 +329,18 @@
   .clock-story__moon { width: 170px; height: 170px; top: -32px; right: -25px; }
   .clock-story__book { top: 11px; right: 10%; width: 54px; height: 77px; }
   .clock-story .clock-workshop { top: 25px; right: 5px; width: min(40cqw, 128px); }
+  .clock-grimoire { top: 4px; right: 3%; width: min(43cqw, 136px); }
   .clock-story .clock-study { top: 1px; right: 11px; transform: scale(.44); transform-origin: top right; }
   @container (max-width: 270px) {
     .clock-story .clock-study { top: 5px; transform: scale(.38); }
   }
-  .clock-navigation, .clock-navigation > div { gap: clamp(4px, 2vw, 12px); }
-  .clock-navigation [role=tab] { font-size: .75rem; gap: 5px; }
-  .clock-navigation .clock-navigation__arrow { width: 38px; height: 44px; border: 0; }
+  .clock-navigation, .clock-navigation > div { gap: clamp(4px, calc(5vw - 12px), 12px); }
+  .clock-navigation [role=tab] { font-size: .75rem; white-space: nowrap; }
+  .clock-navigation .clock-navigation__arrow { width: 38px; height: 44px; border: 0; padding: 0; }
+  @media (max-width: 22rem) {
+    .clock-navigation .clock-navigation__arrow { display: none; }
+    .clock-navigation > div { width: 100%; justify-content: space-evenly; gap: 0; }
+  }
   .clock-resume { margin: 10px var(--phone-gutter) 0; padding-block: 6px; gap: 8px; }
   .clock-lobby:not(.clock-lobby--auth) .clock-stage { margin-top: 0; }
   .clock-focus { width: min(calc(50vw - 32px), 220px); }

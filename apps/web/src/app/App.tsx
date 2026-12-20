@@ -14,7 +14,7 @@ import { ToastViewport } from '../shared/ui/ToastViewport';
 import { remoteLogout } from '../features/account/remoteTransport';
 import { MascotLayer } from '../features/live2d/MascotLayer';
 import { checkRemoteRoom } from '../features/lobby/roomsApi';
-import { SinglePlayerPage } from '../features/single-player/SinglePlayerPage';
+import { SinglePlayerPage, type SinglePlayerMode } from '../features/single-player/SinglePlayerPage';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
 import type { HubPage } from './shell/AccountLobby';
 
@@ -31,12 +31,12 @@ async function checkRoom(room: RoomEntry): Promise<RoomCheck> {
   catch (error) { return { status: error instanceof HttpFailure && [401, 403, 404].includes(error.status) ? 'closed' : 'error' }; }
 }
 function routedRoom(): RoomEntry | null { return location.hash.startsWith('#room/') ? readAuthorizedRoom() : null; }
-function routedSinglePlayer(): 'choose' | 'manual' | 'live-storytelling' | null {
+function routedSinglePlayer(): SinglePlayerMode | null {
   if (location.hash === '#simulation-modes') return 'manual';
   const route = location.hash.split('/');
   if (route[0] !== '#single-player') return null;
   if (route[1] === 'live-storytelling' && route.length <= 3) return 'live-storytelling';
-  return route.length === 1 ? 'choose' : route.length === 2 ? 'manual' : null;
+  return route.length === 2 ? 'manual' : null;
 }
 function hubPage(): HubPage {
   const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
@@ -214,7 +214,12 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     }} onAiSettings={() => {
       pushView({ accountPage: 'settings' }, '#settings/ai');
       setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
-    }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={() => { entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null); setSinglePlayer('choose'); pushView({ surface: 'single-player' }, '#single-player'); window.scrollTo(0, 0); }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
+    }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => {
+      entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null);
+      setSinglePlayer(mode);
+      pushView({ surface: 'single-player' }, `#single-player/${mode}`);
+      window.scrollTo(0, 0);
+    }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
   </Suspense>{entering && <LoadingDots className="room-entry-progress loading-state--inline" label="正在进入房间…" />}<ToastViewport />
     <MascotLayer inGame={Boolean(room || singlePlayer)} />
   </ErrorBoundary>;

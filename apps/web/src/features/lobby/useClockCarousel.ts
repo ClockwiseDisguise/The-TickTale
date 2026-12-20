@@ -18,10 +18,10 @@ function positionCard(card: HTMLElement, offset: number) {
 
 /** One RAF: direct tracking during drags, damped settling, no per-frame React renders. */
 export function useClockCarousel(count: number, root: RefObject<HTMLElement | null>, compact: boolean, enabled = true) {
-  const [selected, setSelected] = useState(1);
+  const [station, setStation] = useState(1);
   const position = useRef(1);
   const target = useRef(1);
-  const selectedRef = useRef(1);
+  const stationRef = useRef(1);
   const frame = useRef(0);
   const lastTime = useRef(0);
   const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -59,8 +59,8 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       const end = centers[next]! + (next === 0 ? cycle : 0);
       marker.style.transform = `translate3d(${start + (end - start) * (phase - from)}px, 0, 0)`;
     }
-    const next = modulo(Math.round(value), count);
-    if (next !== selectedRef.current) { selectedRef.current = next; setSelected(next); }
+    const next = Math.round(value);
+    if (next !== stationRef.current) { stationRef.current = next; setStation(next); }
   }, [count, enabled, root]);
 
   const finishEntrance = useCallback(() => {
@@ -290,5 +290,5 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
       element.removeEventListener('click', click, true);
     };
   }, [animate, enabled, finishEntrance, root, stopAnimation]);
-  return { selected, select, step };
+  return { selected: modulo(station, count), station, select, step };
 }

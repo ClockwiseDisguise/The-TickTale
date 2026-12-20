@@ -38,7 +38,7 @@ it('tracks touch movement on the next frame and only eases after release', () =>
   expect(Number(lobby.dataset.position)).toBeGreaterThan(1.4);
   expect(Number(lobby.dataset.position)).toBeLessThan(2);
   settle();
-  expect(selected().textContent).toBe('说书助手');
+  expect(selected().textContent).toBe('说书辅助');
 });
 
 it('keeps the login dial rim and pointer tip in view as the space below the form shrinks', () => {
@@ -60,8 +60,8 @@ it('keeps the login dial rim and pointer tip in view as the space below the form
 });
 
 it.each([
-  { dx: -120, direction: -1, numeral: 'II', entry: '说书助手' },
-  { dx: 120, direction: 1, numeral: 'IV', entry: '剧本工坊' },
+  { dx: -120, direction: -1, numeral: 'II', entry: '说书辅助' },
+  { dx: 120, direction: 1, numeral: 'V', entry: '剧本工坊' },
 ])('moves the top of the mobile dial and hand with a $dx px swipe', ({ dx, direction, numeral, entry }) => {
   vi.stubGlobal('innerWidth', 390);
   setup();
@@ -144,7 +144,7 @@ it('finishes the clock entrance when the carousel is used and preserves the dial
   fireEvent.wheel(screen.getByRole('main'), { deltaY: 120 }); settle();
   expect(dial.dataset.entered).toBe('true');
   expect(screen.getByRole('main').dataset.contentEntered).toBe('true');
-  expect(selected().textContent).toBe('说书助手');
+  expect(selected().textContent).toBe('说书辅助');
   fireEvent.click(screen.getByRole('tab', { name: '联机对局' })); settle();
   expect(document.querySelector('.clock-dial')).toBe(dial);
   expect(dial.dataset.entered).toBe('true');
@@ -175,7 +175,7 @@ it.each(['touchEnd', 'touchCancel'] as const)('preserves the entrance after nati
   expect(dial.dataset.entered).toBeUndefined();
   fireEvent.click(screen.getByRole('button', { name: '下一个入口' })); settle();
   expect(dial.dataset.entered).toBe('true');
-  expect(selected().textContent).toBe('说书助手');
+  expect(selected().textContent).toBe('说书辅助');
 });
 
 it('waits for clock visibility, pauses while hidden and cleans up the observer on leaving', () => {
@@ -248,29 +248,36 @@ it('moves mounted cards continuously before snapping and keeps dial and active a
   expect(Number(lobby.getAttribute('data-position'))).toBe(2);
   expect(document.querySelector<HTMLElement>('.clock-dial__rotor')!.style.transform).toBe('rotate(60deg)');
   expect(handDeflection()).toBe(0);
-  expect(selected().textContent).toContain('说书助手');
-  fireEvent.click(screen.getByRole('button', { name: /打开说书助手/ }));
+  expect(selected().textContent).toContain('说书辅助');
+  fireEvent.click(screen.getByRole('button', { name: /打开说书辅助/ }));
   expect(simulate).toHaveBeenCalledOnce();
+  expect(simulate).toHaveBeenCalledWith('live-storytelling');
 });
 it('continues through both ends instead of freezing on the last entry', () => {
   setup();
   const lobby = screen.getByRole('main');
-  for (const name of ['说书助手', '钟楼百科', '剧本工坊', '联机对局', '说书助手']) {
-    fireEvent.wheel(lobby, { deltaY: 120 }); settle();
-    expect(selected().textContent).toContain(name);
-  }
-  for (const name of ['联机对局', '剧本工坊', '钟楼百科', '说书助手']) {
-    fireEvent.wheel(lobby, { deltaY: -120 }); settle();
-    expect(selected().textContent).toContain(name);
+  const names = ['联机对局', '说书辅助', '单人模拟', '钟楼百科', '剧本工坊'];
+  const numbers = ['I', 'II', 'III', 'IV', 'V'];
+  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(names);
+  let slot = 0;
+  // 跨过十二点并反向转过起点，验证可见卡片与指针始终一致。
+  for (const direction of [1, -1]) {
+    const steps = direction === 1 ? 13 : 16;
+    for (let step = 0; step < steps; step++) {
+      fireEvent.wheel(lobby, { deltaY: 120 * direction }); settle();
+      slot = (slot + direction + names.length) % names.length;
+      expect(selected().textContent).toBe(names[slot]);
+      expect(pointedNumber()).toBe(numbers[slot]);
+    }
   }
 });
 it('accepts horizontal trackpad input and ignores browser zoom gestures', () => {
   setup();
   const lobby = screen.getByRole('main');
   fireEvent.wheel(lobby, { deltaX: 180, deltaY: 0 }); settle();
-  expect(selected().textContent).toContain('说书助手');
+  expect(selected().textContent).toContain('说书辅助');
   fireEvent.wheel(lobby, { deltaY: 200, ctrlKey: true }); settle();
-  expect(selected().textContent).toContain('说书助手');
+  expect(selected().textContent).toContain('说书辅助');
 });
 it('shares the continuous position with horizontal touch drags, including cancellation', () => {
   setup();
@@ -278,7 +285,7 @@ it('shares the continuous position with horizontal touch drags, including cancel
   fireEvent.touchStart(surface, { touches: [{ clientX: 340, clientY: 400, identifier: 1 }] });
   fireEvent.touchMove(surface, { touches: [{ clientX: 120, clientY: 400, identifier: 1 }] });
   fireEvent.touchCancel(surface, { touches: [] }); settle();
-  expect(selected().textContent).toContain('说书助手');
+  expect(selected().textContent).toContain('说书辅助');
 });
 it('supports keyboard navigation, immediate reduced-motion selection and explicit activation', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
@@ -314,7 +321,7 @@ it('moves keyboard focus in visible navigation order across both ends', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   setup();
   for (const [key, name] of [
-    ['ArrowRight', '说书助手'], ['ArrowRight', '钟楼百科'], ['ArrowRight', '剧本工坊'], ['ArrowRight', '联机对局'],
+    ['ArrowRight', '说书辅助'], ['ArrowRight', '单人模拟'], ['ArrowRight', '钟楼百科'], ['ArrowRight', '剧本工坊'], ['ArrowRight', '联机对局'],
     ['ArrowLeft', '剧本工坊'], ['ArrowLeft', '钟楼百科'], ['Home', '联机对局'], ['End', '剧本工坊'],
   ]) {
     fireEvent.keyDown(selected(), { key });

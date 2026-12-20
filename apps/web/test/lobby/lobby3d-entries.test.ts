@@ -14,7 +14,7 @@ it('hides the admin slot for non-admins', () => {
   expect(outer[5]).toBeNull();
 });
 
-it('hides the simulation slot when single player is unavailable', () => {
-  const { inner } = resolveEntries({ ...all, canSimulate: false });
-  expect(inner[1]).toBeNull();
+it('puts live storytelling second and hides both local modes when unavailable', () => {
+  expect(resolveEntries(all).inner.map(entry => entry?.title)).toEqual(['联机对局', '说书辅助', '单人模拟', '钟楼百科']);
+  expect(resolveEntries({ ...all, canSimulate: false }).inner.map(entry => entry?.id)).toEqual(['play', undefined, undefined, 'wiki']);
 });

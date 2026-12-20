@@ -1,4 +1,4 @@
-export type Lobby3DEntryId = 'play' | 'simulation' | 'wiki' | 'resume' | 'friends' | 'profile' | 'welcome' | 'settings' | 'admin' | 'about' | 'classic';
+export type Lobby3DEntryId = 'play' | 'storyteller' | 'simulation' | 'wiki' | 'resume' | 'friends' | 'profile' | 'welcome' | 'settings' | 'admin' | 'about' | 'classic';
 export type Lobby3DRing = 'inner' | 'outer';
 
 export interface Lobby3DEntry {
@@ -15,12 +15,13 @@ export interface Lobby3DVisibility {
   canSimulate: boolean;
 }
 
-export const INNER_SLOTS: readonly Lobby3DEntryId[] = ['play', 'simulation', 'wiki'];
+export const INNER_SLOTS: readonly Lobby3DEntryId[] = ['play', 'storyteller', 'simulation', 'wiki'];
 export const OUTER_SLOTS: readonly Lobby3DEntryId[] = ['resume', 'friends', 'profile', 'welcome', 'settings', 'admin', 'about', 'classic'];
 
 const COPY: Record<Lobby3DEntryId, Omit<Lobby3DEntry, 'ring'>> = {
   play: { id: 'play', title: '联机对局', description: '创建或加入房间，与真人或 AI 同桌。', cta: '选择入座方式' },
-  simulation: { id: 'simulation', title: '说书助手', description: '主持线下对局，或独自模拟整场游戏。', cta: '打开说书助手' },
+  storyteller: { id: 'storyteller', title: '说书辅助', description: '为线下朋友主持对局，分发角色、记录投票。', cta: '打开魔典' },
+  simulation: { id: 'simulation', title: '单人模拟', description: '切换角色视角，独自推演整局。', cta: '开始模拟' },
   wiki: { id: 'wiki', title: '钟楼百科', description: '查询角色技能与游戏规则百科。', cta: '进入百科' },
   resume: { id: 'resume', title: '返回房间', description: '你的故事还没有结束，回到正在进行的对局。', cta: '返回房间' },
   friends: { id: 'friends', title: '好友', description: '查看好友、邀请与待处理的请求。', cta: '查看好友' },
@@ -35,7 +36,7 @@ const COPY: Record<Lobby3DEntryId, Omit<Lobby3DEntry, 'ring'>> = {
 function available(id: Lobby3DEntryId, visibility: Lobby3DVisibility) {
   if (id === 'resume') return visibility.hasActiveRoom;
   if (id === 'admin') return visibility.isAdmin;
-  if (id === 'simulation') return visibility.canSimulate;
+  if (id === 'storyteller' || id === 'simulation') return visibility.canSimulate;
   return true;
 }
 

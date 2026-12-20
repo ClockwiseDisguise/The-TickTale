@@ -44,12 +44,11 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   history.replaceState({}, '', '#lobby');
   const first = render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
-  fireEvent.click(await screen.findByRole('tab', { name: '说书助手' }));
-  fireEvent.click(await screen.findByRole('button', { name: /打开说书助手/ }));
-  expect(screen.getByRole('button', { name: '说书辅助' })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('tab', { name: '单人模拟' }));
+  await screen.findByRole('button', { name: /打开单人模拟/ });
   expect(screen.getByRole('button', { name: /真实账号，个人菜单/ })).toBeTruthy();
   expect(reads.some(path => path.startsWith('/api/single-player'))).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: '模拟对局' }));
+  fireEvent.click(screen.getByRole('button', { name: /打开单人模拟/ }));
   await act(async () => { await vi.dynamicImportSettled(); });
   await screen.findByRole('button', { name: '切换到说书人' });
   await waitFor(() => expect(location.hash).toBe('#single-player/simulation-one'));
@@ -57,7 +56,7 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   render(<App />);
   await screen.findByRole('button', { name: '切换到说书人' });
   expect(location.hash).toBe('#single-player/simulation-one');
-  const controls = screen.getByRole('complementary', { name: '说书助手控制' });
+  const controls = screen.getByRole('complementary', { name: '单人模拟控制' });
   fireEvent.click(within(controls).getByRole('button', { name: '返回大厅' }));
   expect(await screen.findByRole('button', { name: /联机对局/ })).toBeTruthy();
   expect(location.hash).toBe('#lobby');
@@ -228,7 +227,8 @@ it('opens the current live save directly without loading the simulation or switc
   render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
   expect(reads.some(path => path.startsWith('/api/single-player'))).toBe(false);
-  fireEvent.click(await screen.findByRole('button', { name: '说书辅助' }));
+  fireEvent.click(await screen.findByRole('tab', { name: '说书辅助' }));
+  fireEvent.click(await screen.findByRole('button', { name: /打开说书辅助/ }));
   await screen.findByRole('tab', { name: '对局设置' });
   expect(requests.mock.calls.filter(([path]) => String(path).startsWith('/api/single-player')))
     .toEqual([['/api/single-player', expect.objectContaining({ method: 'POST', body: JSON.stringify({ mode: 'live-storytelling' }) })]]);
@@ -411,7 +411,7 @@ it('creates only a manual game when the storyteller assistant has no saved game'
   render(<SinglePlayerPage onLeave={() => {}} />);
   await screen.findByRole('button', { name: '切换到说书人' });
   expect(created).toEqual([{ mode: 'manual' }]);
-  expect(document.title).toBe('说书助手 · The TickTale');
+  expect(document.title).toBe('单人模拟 · The TickTale');
   expect(screen.queryByRole('button', { name: '配置 AI 模型' })).toBeNull();
 });
 
@@ -421,7 +421,7 @@ it.each(['#simulation-modes', '#single-player/ai-storyteller'])('opens the manua
   await act(async () => { await vi.dynamicImportSettled(); });
   await screen.findByRole('button', { name: '切换到说书人' });
   await waitFor(() => expect(location.hash).toBe('#single-player/simulation-one'));
-  expect(document.title).toBe('说书助手 · The TickTale');
+  expect(document.title).toBe('单人模拟 · The TickTale');
   expect(reads).not.toContain('/api/single-player?mode=ai-storyteller');
 });
 
@@ -429,7 +429,7 @@ it('returns a removed nested AI bookmark to the lobby without opening an AI game
   history.replaceState({}, '', '#single-player/ai-storyteller/old-game');
   render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
-  await screen.findByRole('tab', { name: '说书助手' });
+  await screen.findByRole('tab', { name: '说书辅助' });
   expect(reads.some(read => read.includes('/single-player'))).toBe(false);
 });
 
@@ -444,7 +444,7 @@ it('opens mobile controls and closes them after changing identity while preservi
   fireEvent.change(count, { target: { value: '9' } });
   toggle.focus();
   fireEvent.click(toggle);
-  const controls = screen.getByRole('dialog', { name: '说书助手控制' });
+  const controls = screen.getByRole('dialog', { name: '单人模拟控制' });
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   fireEvent.keyDown(controls, { key: 'Escape' });
   expect(toggle.getAttribute('aria-expanded')).toBe('false');

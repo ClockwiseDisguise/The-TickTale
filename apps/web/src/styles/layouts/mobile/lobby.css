@@ -25,23 +25,8 @@
 .resume-banner strong { font-size: 0.9375rem; }
 .resume-banner p { font-size: 0.875rem; margin-top: 3px; }
 .resume-banner .button { font-size: 0.875rem; }
-.identity-page { padding-top: 27px; padding-bottom: 50px; }
-.center-heading { text-align: center; }
-.center-heading h1 { margin: 11px 0 15px; }
-.identity-cards { display: grid; margin: 0 auto; }
-.identity-card { text-align: center; padding: 28px 37px 0; overflow: hidden; }
 .identity-card:hover:where(:not(:disabled)) { transform: translateY(-3px); }
 .identity-card:active:where(:not(:disabled)) { transform: translateY(1px); }
-.identity-card__art { display: grid; place-items: center; position: relative; }
-.identity-orbit { position: absolute; width: 119px; height: 119px; transform: rotate(-30deg); }
-.identity-orbit::before, .identity-orbit::after { position: absolute; width: 7px; height: 7px; transform: rotate(45deg); top: -4px; left: calc(50% - 3px); }
-.identity-orbit::after { top: auto; bottom: -4px; }
-.identity-card .eyebrow { font-size: 0.75rem; margin-top: 8px; }
-.identity-card h2 { font-size: 1.6875rem; margin-top: 7px; }
-.identity-card > p { font-size: 0.9375rem; margin-top: 10px; }
-.identity-card ul { text-align: left; display: inline-flex; flex-direction: column; padding-left: 17px; gap: .5rem; font-size: 0.875rem; }
-.identity-card__action { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; font-size: 0.9375rem; }
-.identity-note { display: flex; justify-content: center; gap: .5rem; margin-top: 30px; }
 .lobby-hero__art { right: -30px; }
 .lobby-hero__art > img { right: -40px; }
 .lobby-hero__caption { display: none; }
@@ -60,14 +45,6 @@
 .lobby-card-heading > span:last-child { font-size: 0.8125rem; }
 .resume-banner { flex-wrap: wrap; padding: 14px; gap: .6rem; }
 .resume-banner .button { width: 100%; margin-top: 5px; }
-.center-heading { padding: 25px 0 30px; }
-.center-heading h1 { font-size: 1.625rem; }
-.center-heading p { font-size: 0.875rem; max-width: 30ch; margin: 0 auto; line-height: 1.9; }
-.identity-cards { grid-template-columns: 1fr; gap: 22px; max-width: 450px; }
-.identity-card { padding-top: 17px; }
-.identity-card__art { height: 120px; }
-.identity-card ul { margin: 17px 0 25px; }
-.identity-note { align-items: flex-start; text-align: left; line-height: 1.8; font-size: 0.8125rem; }
 .lobby-hero h1, .center-heading h1, .entry-card h2, .identity-card h2 { letter-spacing: .025em; }
 .lobby-hero { overflow: hidden; }
 .lobby-welcome { margin: 0; }
@@ -140,18 +117,47 @@ html[data-reduce-motion] .entry-card:hover, html[data-reduce-motion] .entry-card
   .entry-card__icon > svg:not(.entry-card__accent) { width: 30px; height: 30px; }
   .entry-card__accent { width: 18px; height: 18px; }
   .lobby-footer { margin-top: 16px; padding-block: 12px 20px; }
-  .identity-page { padding: 8px 0 24px; }
-  .center-heading { padding: 6px 0 14px; }
-  .center-heading h1 { font-size: 1.3125rem; margin: 4px 0 6px; }
-  .center-heading p { font-size: .8125rem; line-height: 1.65; }
-  .identity-cards { gap: 12px; }
-  .identity-card { border-radius: 28px 28px 10px 10px; padding: 12px 14px 0; }
-  .identity-card__art { height: 44px; }
-  .identity-card__art > svg { width: 36px; height: 36px; }
-  .identity-orbit { width: 50px; height: 50px; }
-  .identity-card h2 { font: 500 1.0625rem/1.45 var(--font-body); }
-  .identity-card > p { margin-top: 6px; font-size: .875rem; font-weight: 400; }
-  .identity-card ul { margin: 8px 0 12px; gap: 4px; font-size: .8125rem; line-height: 1.6; }
-  .identity-card__action { min-height: 44px; padding: 8px 0; font-size: .875rem; }
-  .identity-note { margin-top: 16px; }
+}
+
+/* Keep the back link at the top. Auto margins collapse when the choices need to scroll. */
+.identity-page {
+  display: flex; flex-direction: column; min-height: calc(100svh - var(--mobile-header-height));
+  padding: 8px 0 calc(24px + env(safe-area-inset-bottom));
+}
+.identity-page > .back-link { align-self: flex-start; }
+.identity-page .center-heading {
+  text-align: center; margin-top: auto; padding: clamp(8px, 2svh, 20px) 0 clamp(16px, 3svh, 26px);
+}
+.identity-page .center-heading h1 { font-size: 1.375rem; margin: 0; }
+.identity-page .center-heading p { font-size: .875rem; margin-top: 6px; line-height: 1.6; text-wrap: balance; }
+.identity-cards {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px;
+  width: min(100%, 480px); margin-inline: auto;
+}
+.identity-card {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 16px;
+  padding: 0 18px; text-align: left; border-radius: 14px;
+}
+.identity-card__art { display: grid; place-items: center; position: relative; grid-row: 1 / 3; align-self: center; height: 56px; }
+.identity-card__art > svg { width: 36px; height: 36px; }
+.identity-orbit { position: absolute; width: 50px; height: 50px; transform: rotate(-30deg); }
+.identity-orbit::before, .identity-orbit::after { position: absolute; width: 7px; height: 7px; transform: rotate(45deg); top: -4px; left: calc(50% - 3px); }
+.identity-orbit::after { top: auto; bottom: -4px; }
+.identity-card h2 { align-self: end; font-size: 1.1875rem; line-height: 1.4; margin: 20px 0 0; }
+.identity-card > p { margin: 4px 0 20px; font-weight: 400; font-size: .875rem; line-height: 1.55; text-wrap: pretty; }
+.identity-card ul { display: none; }
+.identity-card__action {
+  display: flex; align-items: center; justify-content: space-between;
+  grid-column: 1 / -1; min-height: 44px; padding: 8px 0; font-size: .875rem;
+}
+.identity-note { display: flex; justify-content: center; gap: .5rem; margin: 16px 0 auto; font-size: .8125rem; line-height: 1.8; }
+.identity-note > svg { flex: none; margin-top: .3em; }
+@media (max-width: 359px), (max-height: 600px) {
+  .identity-page .center-heading p { display: none; }
+  .identity-card { padding-inline: 12px; column-gap: 10px; }
+  .identity-card h2 { margin-top: 14px; }
+  .identity-card > p { margin-bottom: 14px; }
+}
+@media (min-width: 601px) and (max-height: 600px) {
+  .identity-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 800px); }
 }

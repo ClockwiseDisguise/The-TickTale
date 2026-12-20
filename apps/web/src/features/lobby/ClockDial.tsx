@@ -1,7 +1,7 @@
 import { memo, useEffect, useId, useRef } from 'react';
 import { ClockOuterRing, ClockRadialRing, ClockTextureRing } from './ClockRingArtwork';
 
-const ROMAN_NUMBERS: Record<string, string> = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV' };
+const ROMAN_NUMBERS: Record<string, string> = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV', '5': 'V' };
 // Static engine-turned lines; generated once rather than on animation frames.
 const ENGINE_LINES = Array.from({ length: 7 }, (_, band) => Array.from({ length: 241 }, (_, point) => {
   const angle = point * Math.PI / 120;

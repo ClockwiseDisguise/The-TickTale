@@ -124,7 +124,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const exitGuest = useGuestExit();
   const onlineGuest = room.profile.guest === true;
   const [tourIndex, setTourIndex] = useState<number>();
-  const backLabel = exitGuest ? '结束游客体验' : live ? '返回说书助手' : '返回大厅';
+  const backLabel = exitGuest ? '结束游客体验' : '返回大厅';
   const [settingsOpen, setLiveSettingsOpen] = useState(false);
   const liveSettingsOpen = !!live && settingsOpen;
   const panelId = useId();
@@ -416,7 +416,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     if (exitGuest) return exitGuest();
     if (live) {
       if (snapshot.phase === 'finished') onLeave();
-      else confirm('返回说书助手', '本局会继续保留，未提交的内容需重新录入。', onLeave);
+      else confirm('返回大厅', '本局会继续保留，未提交的内容需重新录入。', onLeave);
     } else confirm('返回大厅', '返回大厅不会退出房间，随时可重返本局。', onLeave);
   }
   function logout() {

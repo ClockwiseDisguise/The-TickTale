@@ -46,9 +46,9 @@ it('offers to resume an active room while keeping the independent simulator avai
   fireEvent.click(screen.getByRole('button', { name: /联机对局/ }));
   expect(await screen.findByRole('dialog', { name: '对局尚未结束' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '留在大厅' }));
-  fireEvent.click(screen.getByRole('tab', { name: '说书助手' }));
-  fireEvent.click(await screen.findByRole('button', { name: /打开说书助手/ }));
-  expect(enterSimulation).toHaveBeenCalledWith();
+  fireEvent.click(screen.getByRole('tab', { name: '单人模拟' }));
+  fireEvent.click(await screen.findByRole('button', { name: /打开单人模拟/ }));
+  expect(enterSimulation).toHaveBeenCalledWith('manual');
   expect(enterRoom).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '返回房间' }));
   expect(enterRoom).toHaveBeenCalledWith(expect.objectContaining({ id: activeRoom.id }));

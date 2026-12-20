@@ -471,7 +471,13 @@
     backdrop-filter: blur(18px);
   }
   .lobby3d-page:not(.is-fallback) .lobby3d-entrynav__item--outer { display: none; }
-  .lobby3d-entrynav ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; overflow: auto; }
+  .lobby3d-entrynav ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .lobby3d-entrynav .lobby3d-glyph { color: #efd29b; }
+  @media (min-width: 540px) {
+    .lobby3d-page:not(.is-fallback) .lobby3d-entrynav ul:has(li:nth-child(4 of .lobby3d-entrynav__item--inner)) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
   .lobby3d-entrynav button { min-height: 46px; padding: 0.45rem 0.6rem; border: 1px solid rgba(247, 242, 230, 0.1); background: rgba(255, 255, 255, 0.03); }
   .lobby3d-entrynav button span:last-child { font-size: 0.75rem; }
   .lobby3d-hover { display: none; }
