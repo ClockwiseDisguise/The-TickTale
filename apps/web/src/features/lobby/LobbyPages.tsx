@@ -27,7 +27,7 @@ export function IdentityPage({ onNavigate, onBack, guest, activeRoom, onResume }
   return <main className="account-main identity-page">
     {!guest && <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>}
     <div className="center-heading"><h1>{guest ? '游客联机' : '选择入座方式'}</h1>
-      <p>{guest ? '与同伴一起体验真人局。含游客的对局不计正式战绩。' : '开设一间新房主持对局，或凭房号加入同伴的圆桌。'}</p>
+      {!guest && <p>开设一间新房主持对局，或凭房号加入同伴的圆桌。</p>}
     </div>
     {activeRoom ? <aside className="resume-banner">
       <div><strong>你的故事还没有结束</strong><p>{activeRoom.title} · 房间 {activeRoom.id}</p></div>

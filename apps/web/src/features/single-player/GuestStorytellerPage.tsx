@@ -78,7 +78,7 @@ export function GuestStorytellerPage() {
     {leaving && <Modal title="结束游客体验？" dismissible={!ending} onClose={() => setLeaving(false)}
       footer={<><button type="button" className="button button--secondary" disabled={ending} onClick={() => setLeaving(false)}>继续体验</button>
         <button type="button" className="button button--danger" disabled={ending} onClick={() => void end()}>清除本局并返回首页</button></>}>
-      <p>结束后本局无法恢复。需要长期保存对局时，请登录后从「说书助手」新建对局。</p>
+      <p>结束后会清除本局进度。</p>
       {endError && <p role="alert">{endError}</p>}
     </Modal>}
   </GuestExit.Provider>;

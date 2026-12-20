@@ -17,7 +17,7 @@ function useAuthOptions(notify: Notify) {
   async function loadConfig() {
     setConfigError('');
     try { setConfig(await getCapabilities()); }
-    catch { setConfigError('注册配置加载失败，请重试。'); }
+    catch { setConfigError('暂时无法注册。'); }
   }
   useEffect(() => { const message = takeAuthNotice(); if (message) notify(message, 'info'); }, [notify]);
   useEffect(() => { void loadConfig(); }, []);
@@ -131,11 +131,11 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
           ? <h1 className="auth-title">写下你的名字，<br /><span>今夜，为你留座。</span></h1>
           : <ClockHeading className="auth-title" />}
         <h2 className="sr-only" id="auth-form-title">{registration ? '注册账号' : '欢迎回到钟楼'}</h2>
-        {configError
+        {registration && (configError
           ? <p className="inline-error" role="alert">{configError} <button type="button" className="text-button" onClick={() => void loadConfig()}>重试</button></p>
           : config === null
-            ? <p className="auth-privacy" role="status">正在加载注册配置…</p>
-            : !invitation && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>}
+            ? <p className="auth-privacy" role="status">正在加载…</p>
+            : !invitation && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>)}
         <form onSubmit={submit} className="form-grid auth-form" aria-labelledby="auth-form-title" noValidate>
           <div className="auth-form-pair">
             <Field label="用户名" hint={registration ? '注册后不可修改' : undefined}><input name="username" autoFocus={!!onBackToMenu && !registration && !created} autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
@@ -144,7 +144,7 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
           {registration && <Field label="邮箱" hint="支持 QQ、163、Outlook 等常见邮箱"><input name="email" type="email" autoComplete="email" value={values.email} placeholder="输入常用邮箱" maxLength={254} onChange={event => change('email', event.target.value)} /></Field>}
           <div className="auth-form-pair">
             <Field label="密码" hint={registration ? '8–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
-            {registration && <Field label="确认密码" hint='牢记密码，除联系管理员外暂无法找回' error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
+            {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
           </div>
           {registration && invitation?.fields.map(field => <Field key={field.name} label={field.label} hint={field.hint}>
             <input aria-label={field.label} name={field.name} autoComplete="off" inputMode={field.inputMode} maxLength={field.maxLength} value={filled[field.name] ?? ''} placeholder={`输入${field.label}`} onChange={event => changeCredential(field.name, event.target.value)} />

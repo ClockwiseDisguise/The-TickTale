@@ -46,7 +46,7 @@ it('uses captcha login, closed registration and room keys in the original accoun
  fireEvent.click(signIn);
  await screen.findByRole('img', { name: '登录验证码' });
  expect(document.querySelector('.clock-dial')).toBe(clock);
- expect(await screen.findByText(/注册暂未开放/)).toBeTruthy();
+ expect(screen.queryByText(/注册暂未开放/)).toBeNull();
  expect(screen.queryByText('立即注册')).toBeNull();
  fireEvent.change(screen.getByLabelText(/^用户名/),{target:{value:'player2'}});fireEvent.change(screen.getByLabelText(/^密码/),{target:{value:'explicit password'}});fireEvent.change(screen.getByLabelText('验证码'),{target:{value:'ABCD'}});fireEvent.click(screen.getByRole('button',{name:'登录钟楼'}));
  await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });

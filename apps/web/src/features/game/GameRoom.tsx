@@ -420,9 +420,9 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     } else confirm('返回大厅', '返回大厅不会退出房间，随时可重返本局。', onLeave);
   }
   function logout() {
-    if (onlineGuest) confirm('退出游客体验', host && !preparing && snapshot.phase !== 'finished'
-      ? '你是本局说书人。退出游客后，房间将解散，所有人都无法继续本局。暂时离开请返回大厅。'
-      : '退出后无法凭昵称找回当前身份和座位。', onLogout ?? onLeave);
+    if (onlineGuest) confirm('退出游客联机？', host && !preparing && snapshot.phase !== 'finished'
+      ? '你是说书人，退出会解散房间。暂时离开请选择「返回大厅」。'
+      : '想保留座位，请选择「返回大厅」。', onLogout ?? onLeave);
     else confirm('登出账号', '当前对局仍会保留，使用同一账号登录即可重返。', onLogout ?? onLeave);
   }
   function showDynamic(tab: RoomTab) {
@@ -903,7 +903,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
         <VoiceBar />
         <div className="room-heading__meta">{guestGuide}{inviteButton}{roomMeta}</div>
       </div>}
-      {trialGame && <p className="room-trial-notice" role="status">有游客参与，本局不计正式战绩，仅临时保存。</p>}
+      {trialGame && <p className="room-trial-notice" role="status">有游客参与，本局不计正式战绩。</p>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">
           <div className="game-box__heading">

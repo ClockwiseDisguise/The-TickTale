@@ -50,9 +50,11 @@ it('does not fall back to USTC if invitations are disabled', async () => {
   }));
   const props = { onLogin: vi.fn(), onNavigate: vi.fn(), notify: vi.fn() };
   const view = render(<AuthForm {...props} registration={false} />);
-  await screen.findByText(/注册暂未开放/);
+  await screen.findByAltText('登录验证码');
+  expect(screen.queryByText(/注册暂未开放/)).toBeNull();
   expect(screen.queryByText('立即注册')).toBeNull();
   view.rerender(<AuthForm {...props} registration />);
+  await screen.findByText(/注册暂未开放/);
   expect(screen.queryByLabelText('证明码')).toBeNull();
   expect(screen.getByRole('button', { name: '创建账号' })).toHaveProperty('disabled', true);
 });
