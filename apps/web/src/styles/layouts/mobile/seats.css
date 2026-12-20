@@ -54,7 +54,7 @@
 .seat-position { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; }
 .game-seat { position: relative; display: flex; align-items: center; justify-content: center; padding: 0; }
 .game-seat > img { width: 100%; height: 100%; object-fit: cover; }
-.seat-name { display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.seat-name { display: flex; align-items: center; justify-content: center; gap: 3px; padding: 0; white-space: nowrap; }
 .seat-name .seat-name__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .seat-name .seat-name__number { flex: none; }
 .seat-disconnected { position: absolute; right: -5px; top: 0; padding: 3px; box-sizing: content-box; }

@@ -64,7 +64,8 @@ it.each([
   const information = await open(snapshot);
   const [player, learnedRole] = within(information).getAllByRole('listitem');
   expect(within(player!).getByText('玩家2')).toBeTruthy();
-  expect(within(player!).getByText('2号')).toBeTruthy();
+  expect(within(player!).getByText('2')).toBeTruthy();
+  expect(within(player!).getByTitle('2号 玩家2')).toBeTruthy();
   expect(player!.querySelector('.role-icon')).toBeNull();
   expect(within(learnedRole!).getByText(roleName)).toBeTruthy();
   expect(information.querySelectorAll('.information-token')).toHaveLength(2);
