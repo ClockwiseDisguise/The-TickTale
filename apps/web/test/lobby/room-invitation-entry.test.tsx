@@ -194,8 +194,14 @@ it('keeps guest play separate from the offline assistant and account-only routes
   history.replaceState({}, '', '#login');
   const { fetcher } = serve();
   render(<App />);
-  await screen.findByAltText('登录验证码');
-  expect(screen.getByRole('link', { name: '免注册体验说书辅助' }).getAttribute('href')).toBe('/storyteller/');
+  expect((await screen.findByRole('link', { name: '说书辅助' })).getAttribute('href')).toBe('/storyteller/');
+  const clock = document.querySelector('.clock-dial');
+  click('游客联机');
+  expect(screen.getByLabelText(/^昵称/)).toBe(document.activeElement);
+  click('返回菜单');
+  await screen.findByRole('button', { name: '账号登录' });
+  expect(document.querySelector('.clock-dial')).toBe(clock);
+  expect(fetcher.mock.calls.some(([path]) => path === '/api/auth/captcha')).toBe(false);
   click('游客联机'); fill(/^昵称/, '小青'); click('以游客身份进入');
   await screen.findByRole('button', { name: '创建房间' });
   act(() => { history.pushState({}, '', '#settings/ai'); window.dispatchEvent(new PopStateEvent('popstate')); });
@@ -205,6 +211,6 @@ it('keeps guest play separate from the offline assistant and account-only routes
   expect(screen.queryByRole('button', { name: '个人主页' })).toBeNull();
   expect(fetcher.mock.calls.some(([path]) => /friends|accounts|scripts|ai-presets/.test(path))).toBe(false);
   click('退出游客'); click('确认');
-  await screen.findByRole('button', { name: '登录钟楼' });
+  await screen.findByRole('button', { name: '账号登录' });
   expect(readSessionProfile()).toBeNull();
 });

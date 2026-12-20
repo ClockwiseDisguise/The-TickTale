@@ -28,7 +28,10 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); clearToasts(); sessionStorage.clear(); vi.unstubAllGlobals(); });
 function open() {
-  return render(<StrictMode><AuthForm registration={false} onLogin={() => {}} onNavigate={() => {}} notify={notify} /><ToastViewport /></StrictMode>);
+  return render(<StrictMode>
+    <main><AuthForm registration={false} onLogin={() => {}} onNavigate={() => {}} notify={notify} /></main>
+    <ToastViewport />
+  </StrictMode>);
 }
 async function submit() {
   await screen.findByAltText('登录验证码');

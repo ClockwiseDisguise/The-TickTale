@@ -38,11 +38,16 @@ it('uses captcha login, closed registration and room keys in the original accoun
   if(path==='/api/rooms/123456/join'){expect(JSON.parse(String(init?.body))).toEqual({roomKey:'secret42'});return new Response(JSON.stringify(room));}
   if(path==='/api/rooms/123456')return new Response(JSON.stringify(room));throw new Error(path);
  });vi.stubGlobal('fetch',fetcher);render(<App/>);
- await screen.findByRole('heading',{name:'欢迎回到钟楼'}, { timeout: 5000 });expect(document.querySelector('.auth-illustration')).toBeTruthy();expect(screen.queryByText('立即注册')).toBeNull();expect(await screen.findByText(/注册暂未开放/)).toBeTruthy();
- // Loading the challenge clears its input; fill only after the challenge is ready.
- await screen.findByRole('img', { name: '登录验证码' });
+ const signIn = await screen.findByRole('button', { name: '账号登录' }, { timeout: 5000 });
+ expect(document.querySelector('.auth-illustration')).toBeTruthy();
  const clock = document.querySelector('.clock-dial');
  expect(clock).toBeTruthy();
+ expect(screen.queryByLabelText('用户名')).toBeNull();
+ fireEvent.click(signIn);
+ await screen.findByRole('img', { name: '登录验证码' });
+ expect(document.querySelector('.clock-dial')).toBe(clock);
+ expect(await screen.findByText(/注册暂未开放/)).toBeTruthy();
+ expect(screen.queryByText('立即注册')).toBeNull();
  fireEvent.change(screen.getByLabelText(/^用户名/),{target:{value:'player2'}});fireEvent.change(screen.getByLabelText(/^密码/),{target:{value:'explicit password'}});fireEvent.change(screen.getByLabelText('验证码'),{target:{value:'ABCD'}});fireEvent.click(screen.getByRole('button',{name:'登录钟楼'}));
  await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });
  expect(document.querySelector('.clock-dial')).toBe(clock);

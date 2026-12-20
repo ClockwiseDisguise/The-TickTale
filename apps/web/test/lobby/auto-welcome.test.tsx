@@ -80,7 +80,7 @@ it('enters the guide after the first login instead of the lobby', async () => {
   history.replaceState({}, '', '#login');
 
   render(<App />);
-  await screen.findByRole('heading', { name: '欢迎回到钟楼' }, { timeout: 5000 });
+  fireEvent.click(await screen.findByRole('button', { name: '账号登录' }, { timeout: 5000 }));
   await screen.findByAltText('登录验证码');
   fireEvent.change(screen.getByLabelText(/^用户名/), { target: { value: 'player2' } });
   fireEvent.change(screen.getByLabelText(/^密码/), { target: { value: 'explicit password' } });

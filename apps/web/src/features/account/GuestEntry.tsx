@@ -25,7 +25,7 @@ export function GuestEntry({ onBack, onLogin }: { onBack(): void; onLogin(profil
     finally { setBusy(false); }
   }
   return <section className="auth-scene"><div className="auth-form-wrap"><div className="auth-form-body">
-    <button type="button" className="back-link" disabled={busy} onClick={onBack}><ArrowLeft size={16} />返回登录</button>
+    <button type="button" className="back-link" disabled={busy} onClick={onBack}><ArrowLeft size={16} />返回菜单</button>
     <h1 className="auth-title">游客联机</h1>
     <p className="auth-privacy">取个昵称，就能创建或加入真人房间。游客对局不计正式战绩。</p>
     <form className="form-grid auth-form" onSubmit={submit}>

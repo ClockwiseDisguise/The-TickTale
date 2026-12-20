@@ -40,7 +40,7 @@ export function IdentityPage({ onNavigate, onBack, guest, activeRoom, onResume }
         details={['输入六位房间 ID 定位对局', '房主设置了密钥时需验证', '在对话与投票中分辨真伪']}
         action="加入已有房间" onClick={() => onNavigate('join')} />
     </div>}
-    {guest ? <p className="identity-note"><a href="/storyteller/" className="text-button"><BookOpenText size={16} />免注册体验说书辅助</a></p>
+    {guest ? <p className="identity-note"><a href="/storyteller/" className="text-button"><BookOpenText size={16} />说书辅助</a></p>
       : <p className="identity-note"><ShieldCheck size={15} />房号、密钥与邀请链接仅分享给本局同伴。</p>}
   </main>;
 }
