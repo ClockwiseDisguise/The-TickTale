@@ -37,7 +37,7 @@ it('lets an online guest host use temporary scripts, room controls and chat with
   fireEvent.click(screen.getByRole('button', { name: /自定义剧本/ }));
   fireEvent.click(screen.getByRole('button', { name: '应用到本局' }));
   expect(store.commands).toContainEqual({ type: 'script', script: expect.objectContaining({ id: expect.stringMatching(/^guest-/) }) });
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   expect(within(screen.getByRole('list', { name: '房间成员列表' })).getByText('游客')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /邀请好友|个人主页|添加 AI|交给 AI/ })).toBeNull();
   fireEvent.click(screen.getByRole('tab', { name: '聊天室' }));

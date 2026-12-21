@@ -42,13 +42,24 @@ function mount(snapshot: RoomSnapshot = playerSnapshot({ deadline: 43_000 }), cl
 function navigation() { return within(screen.getByRole('navigation', { name: '房间主导航' })); }
 function navigate(name: string) { fireEvent.click(navigation().getByRole('button', { name })); }
 
-it.each([true, false])('lets a storyteller end play outside settings only after choosing a winner (compact=%s)', small => {
+it.each([true, false])('offers separate end actions in the mobile menu or desktop management tab (compact=%s)', small => {
   compact = small;
-  const store = mount(hostSnapshot({ phase: small ? 'night' : 'day' }));
-  if (small) navigate('圆桌');
-  else fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
-  const finish = screen.getByRole('button', { name: '结束对局' });
+  const store = mount(hostSnapshot({ phase: small ? 'night' : 'day',
+    roomMembers: [{ id: 'host', name: '房主', seat: null, host: true, storyteller: true, self: true }],
+  }));
+  expect(screen.queryByRole('button', { name: /结束对局|解散房间/ })).toBeNull();
+  fireEvent.click(small ? screen.getByRole('button', { name: '更多设置' }) : screen.getByRole('tab', { name: '房间管理' }));
+  const panel = within(small ? screen.getByRole('group', { name: '房间选项' }) : screen.getByRole('tabpanel', { name: '房间管理' }));
+  const info = panel.getByRole('button', { name: '房间与对局操作说明' });
+  fireEvent.click(info);
+  expect(panel.getByText(/说书人.*提前结算并保留房间/)).toBeTruthy();
+  expect(panel.getByText(/房主.*所有成员返回大厅/)).toBeTruthy();
+  fireEvent.keyDown(info, { key: 'Escape' });
+  expect(info.getAttribute('aria-expanded')).toBe('false');
+  expect(panel.getByRole<HTMLButtonElement>('button', { name: '解散房间' }).disabled).toBe(true);
+  const finish = panel.getByRole('button', { name: '结束对局' });
   fireEvent.click(finish);
+  if (small) expect(screen.queryByRole('group', { name: '房间选项' })).toBeNull();
   const dialog = within(screen.getByRole('dialog', { name: '结束对局' }));
   expect(dialog.getByRole<HTMLButtonElement>('button', { name: '确认结束' }).disabled).toBe(true);
   fireEvent.click(dialog.getByRole('radio', { name: '邪恶获胜' }));
@@ -61,9 +72,13 @@ it('keeps disbanding limited to the room host before and after play and drops st
   const initial = playerSnapshot({ phase: 'setup', isRoomHost: true });
   initial.roomMembers[0] = { ...initial.roomMembers[0]!, host: true };
   const store = mount(initial);
+  const menu = screen.getByRole('button', { name: '更多设置' });
+  fireEvent.click(menu);
+  expect(screen.queryByRole('button', { name: '结束对局' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '解散房间' }));
   act(() => store.replace({ ...initial, phase: 'night', rolesDealt: true }));
   expect(screen.queryByRole('dialog', { name: '解散房间' })).toBeNull();
+  fireEvent.click(menu);
   expect(screen.queryByRole('button', { name: /解散房间|结束对局/ })).toBeNull();
   act(() => store.replace({ ...initial, phase: 'finished', winner: 'good' }));
   expect(screen.getByRole('button', { name: '解散房间' })).toBeTruthy();
@@ -128,7 +143,7 @@ it('offers five fixed player destinations and keeps phase/countdown visible whil
   navigate('圆桌');
   expect(screen.getByRole('tab', { name: '座位' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: '剧本' })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: '成员' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: '房间管理' })).toBeTruthy();
   navigate('聊天');
   fireEvent.click(within(screen.getByRole('navigation', { name: '对话列表' })).getByRole('button', { name: '进入对话：大群聊' }));
   expect(await screen.findByRole('textbox', { name: '发给大群聊' })).toBeTruthy();
@@ -200,7 +215,7 @@ it('opens AI seat management without filling seats, including when all seats are
   state.roomMembers[1]!.aiControlled = true;
   const store = mount(state);
   fireEvent.click(screen.getByRole('button', { name: '配置 AI 玩家' }));
-  expect(screen.getByRole('tab', { name: '成员' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tab', { name: '房间管理' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '清除全部 AI' }).disabled).toBe(false);
   expect(store.commands.some(command => command.type === 'fillAiSeats')).toBe(false);
 

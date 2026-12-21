@@ -38,7 +38,7 @@ export function TourStage({ profile, panel, theme, frame, compact, ownChatFirst 
         <div className="game-box__heading">
           <div className="game-tabs game-tabs--table" role="tablist" aria-label="对局展示">
             <button type="button" role="tab" aria-selected className="is-active">对局状态</button>
-            <button type="button" role="tab" aria-selected={false}>房间成员</button>
+            <button type="button" role="tab" aria-selected={false}>房间管理</button>
             <button type="button" role="tab" aria-selected={false}>剧本信息</button>
           </div>
         </div>

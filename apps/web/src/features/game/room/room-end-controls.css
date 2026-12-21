@@ -1,0 +1,64 @@
+.room-end-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.room-members-panel .room-end-controls {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.room-end-controls__title, .room-end-controls__actions { display: flex; align-items: center; }
+.room-members-panel .room-end-controls__title h3 { font-size: 1.125rem; margin: 0; }
+.room-end-controls__info {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.room-end-controls__info:is(:hover, :focus-visible, [aria-expanded=true]) { color: var(--hot); background: var(--alt); }
+.room-end-controls__actions { gap: 10px; }
+.room-end-controls__actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 4px 13px;
+  font-size: .875rem;
+  font-weight: 500;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: 7px;
+  color: var(--hot);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.room-end-controls__actions .room-end-controls__disband { color: var(--red); }
+.room-end-controls__actions button:disabled {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--line);
+}
+.room-end-controls__actions button:enabled:is(:hover, :focus-visible) {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.room-end-controls__help {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: .8125rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.room-end-controls__help:not([hidden]) { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; }
+.room-end-controls__help dt { color: var(--text); font-weight: 500; }
+.room-end-controls__help dd { margin: 0; }
+.room-options .room-end-controls { gap: 4px; margin-bottom: 6px; }
+.room-options .room-end-controls__actions { width: 100%; }
+.room-options .room-end-controls__actions button { flex: 1; min-height: 44px; padding-inline: 4px; }
+.room-options .room-end-controls__help { margin-block: 6px; }

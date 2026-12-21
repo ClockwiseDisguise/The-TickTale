@@ -7,7 +7,7 @@ import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/Gr
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, BookOpen, Copy, Dices, DoorClosed, Eye, Flag, Moon, Shield, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRoundCog, Users } from 'lucide-react';
 import { theme } from '../../shared/theme';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
@@ -35,6 +35,7 @@ import { DawnDialog, useDawnNotice } from './room/DawnNotice';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { RoomMembersPanel } from './room/RoomMembersPanel';
 import { RoomEndDialog, type RoomEndAction } from './room/RoomEndDialog';
+import type { RoomEndOptions } from './room/RoomEndControls';
 import { ScriptInfo } from './room/ScriptInfo';
 import { SeatDisplaySettings } from './seats/SeatDisplaySettings';
 import { RenameRoomDialog } from './room/RenameRoomDialog';
@@ -86,7 +87,7 @@ const isPreparing = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !s
 const tableTabs = {
   status: { name: '对局状态', compactName: '座位', icon: Users },
   script: { name: '剧本信息', compactName: '剧本', icon: BookOpen },
-  members: { name: '房间成员', compactName: '成员', icon: UserRound },
+  members: { name: '房间管理', compactName: '房间管理', icon: UserRoundCog },
 };
 
 type Props = {
@@ -313,9 +314,11 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     || !!confirmation || !!pendingEnd || !!aiConfigPrompt || distributionOpen || !!managedSeat || !!viewedMember);
   const preparing = isPreparing(snapshot);
   const roomHost = snapshot.roomMembers.some(member => member.self && member.host);
+  const managesRoom = roomManagement && roomHost;
+  const managesGame = host && snapshot.storytellerKind === 'human';
   const endAction = !active || tour || publicDeclarationOpen ? undefined
-    : roomManagement && roomHost && (preparing || snapshot.phase === 'finished') ? 'close'
-    : host && snapshot.storytellerKind === 'human' && (snapshot.phase === 'day' || snapshot.phase === 'night') ? 'forceFinish'
+    : managesRoom && (preparing || snapshot.phase === 'finished') ? 'close'
+    : managesGame && (snapshot.phase === 'day' || snapshot.phase === 'night') ? 'forceFinish'
     : undefined;
   useEffect(() => { setPendingEnd(undefined); }, [endAction, snapshot.gameId]);
   const isHostAccount = snapshot.isRoomHost ?? roomHost;
@@ -784,8 +787,14 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   };
   const canOpenHeaderSettings = host || snapshot.storytellerKind === 'ai' || speechHost;
   const grouped = isCompactViewport && !live && !simulation;
+  const endBlocked = remoteWriteBlocked(snapshot) || !!live?.busy || !!selection;
+  const endOptions: RoomEndOptions | undefined = endAction ? {
+    showDisband: managesRoom, showFinish: managesGame, action: endAction, disabled: endBlocked,
+    open: setPendingEnd,
+  } : undefined;
   const settings = <SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={seatView}
-    compact={grouped} gameSettings={grouped && canOpenHeaderSettings ? {
+    compact={isCompactViewport} endOptions={isCompactViewport ? endOptions : undefined}
+    gameSettings={grouped && canOpenHeaderSettings ? {
       label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: toggleSettings,
     } : undefined}
     seatCount={snapshot.seats.length} onSeatViewChange={setSeatView}
@@ -876,11 +885,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   </div> : undefined;
 
   const mobileDetails = <>{roomMeta}{roomStatus}</>;
-  const endBlocked = remoteWriteBlocked(snapshot) || !!live?.busy || !!selection;
-  const endButton = endAction && <button type="button" className="button button--danger room-end-action"
-    aria-haspopup="dialog" disabled={endBlocked} onClick={() => setPendingEnd(endAction)}>
-    {endAction === 'close' ? <><DoorClosed size={16} aria-hidden="true" />解散房间</> : <><Flag size={16} aria-hidden="true" />结束对局</>}
-  </button>;
   function startTutorial() { setTourIndex(0); }
   const displayedStaticTab = tour ? 'status' : staticTab;
   const displayedTab = tour?.tab ?? dynamicTab;
@@ -907,7 +911,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
           <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
         <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
-        <div className="room-heading__meta">{tutorialButton}{roomMeta}{endButton}</div>
+        <div className="room-heading__meta">{tutorialButton}{roomMeta}</div>
       </div>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">
@@ -917,7 +921,10 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
                 const entry = tableTabs[tab];
                 return <button key={tab} type="button" role="tab" disabled={publicDeclarationOpen || (!!selection && staticTab !== tab)}
                   aria-selected={displayedStaticTab === tab} aria-controls={`${panelId}-static`} id={`${panelId}-tab-${tab}`}
-                  onClick={() => setStaticTab(tab)} className={displayedStaticTab === tab ? 'is-active' : ''}>
+                  onClick={() => {
+                    if (tab === 'members' && staticContent.current) staticContent.current.scrollTop = 0;
+                    setStaticTab(tab);
+                  }} className={displayedStaticTab === tab ? 'is-active' : ''}>
                   {!isCompactViewport && <entry.icon size={16} />}{isCompactViewport ? entry.compactName : entry.name}
                 </button>;
               })}
@@ -939,6 +946,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
               selection={selection} onChoose={choose} onSeat={seatClick} onPerceivedRole={choosePerceivedRole}
               onManage={seat => editingGrimoire ? editingGrimoire.open(seat.number) : snapshot.phase === 'finished' ? reviewSeat(seat) : preparing ? setManagedSeatId(seat.id) : seatNotesActive ? setNoteSeatId(seat.id) : undefined} now={now} />}
             {staticTab === 'members' && <RoomMembersPanel
+              endOptions={isCompactViewport ? undefined : endOptions}
               aiSeats={canManageAiSeats ? {
                 pick: () => chooseAiSeat(),
                 fill: () => requireHostAiConfig(() => send({ type: 'fillAiSeats' }), emptyCount),
@@ -985,12 +993,9 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       {showSelectionDock && selection && <MobileSelectionDock selection={selection} names={selectionNames} onCancel={cancelSelection}
         onReturn={() => { if (selectionReady(selection)) finishSelection(true); }} />}
       {active && isCompactViewport && <PrivateVoicePanel invitationsOnly />}
-      {active && isCompactViewport && <div className="mobile-room-footer">
-        <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}
-          current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
-          onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />
-        {endButton}
-      </div>}
+      {active && isCompactViewport && <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}
+        current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
+        onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
     {pendingEnd && pendingEnd === endAction && <RoomEndDialog action={pendingEnd} disabled={endBlocked}
       send={send} onClose={() => setPendingEnd(undefined)} />}

@@ -97,7 +97,7 @@ it('mounts the original remote workbench tabs, queue and three-token card with l
   mocks.network.mockReturnValue(adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
   expect(mocks.network).toHaveBeenCalledWith(room, expect.any(Function));
-  for (const name of ['对局状态', '房间成员', '剧本信息', '对局设置', '能力决策', '全局日志', '聊天室']) expect(screen.getByRole('tab', { name })).toBeTruthy();
+  for (const name of ['对局状态', '房间管理', '剧本信息', '对局设置', '能力决策', '全局日志', '聊天室']) expect(screen.getByRole('tab', { name })).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
   expect(screen.getByRole('region', { name: '说书人行动队列' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '选择 2 名玩家' }));
@@ -155,14 +155,14 @@ function mountOnline(snapshot: ReturnType<typeof setupSnapshot>, viewer: 'storyt
 
 it('lets the storyteller arrange and unseat members from the room members tab', () => {
   const dispatch = mountOnline(setupSnapshot());
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   expect(screen.getByText('迟到玩家')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '安排迟到玩家入座' }));
   expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByText('为「迟到玩家」选择座位')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^3号，空座位/ }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'assignSeat', id: 'late', value: 3 });
-  expect(screen.getByRole('tab', { name: '房间成员' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tab', { name: '房间管理' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: '将玩家2移出座位' }));
   fireEvent.click(screen.getByRole('button', { name: '确认' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'removePlayer', id: '2' });
@@ -174,15 +174,17 @@ it('shows the room member list to players without management controls', () => {
     { id: 'p2', name: '玩家2', seat: 2, host: false, storyteller: false, self: true },
     { id: 'late', name: '迟到玩家', seat: null, host: false, storyteller: false, self: false },
   ]), 'player');
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   expect(screen.getByText('迟到玩家')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /安排.*入座/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /移出/ })).toBeNull();
   expect(screen.queryByRole('button', { name: '解散房间' })).toBeNull();
 });
 
-it('lets the room host dissolve the room without opening the members tab', () => {
+it('lets the room host confirm disbanding from room management before dealing', () => {
   const dispatch = mountOnline(setupSnapshot());
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '结束对局' }).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '解散房间' }));
   const dialog = document.querySelector('dialog[open]') as HTMLElement;
   expect(within(dialog).getByText('解散后所有成员将回到大厅，房间不再可用。')).toBeTruthy();
@@ -197,7 +199,7 @@ it('lets a non-storyteller room host kick a member but not manage seats', () => 
     { id: 'storyteller', name: '说书人', seat: null, host: false, storyteller: true, self: false },
     { id: 'p2', name: '玩家2', seat: 2, host: false, storyteller: false, self: false },
   ]), 'player');
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   expect(screen.queryByRole('button', { name: /安排.*入座/ })).toBeNull();
   expect(screen.queryByRole('button', { name: '将玩家2移出座位' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '将玩家2移出房间' }));
@@ -207,7 +209,7 @@ it('lets a non-storyteller room host kick a member but not manage seats', () => 
 
 it('does not offer leave to the host or storyteller', () => {
   mountOnline(setupSnapshot());
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   expect(screen.queryByRole('button', { name: '离开房间' })).toBeNull();
 });
 
@@ -220,7 +222,7 @@ it('lets a member leave the room without reporting it as a removal', () => {
   mocks.network.mockReturnValue({ getSnapshot: () => snapshot, subscribe: () => () => {}, dispatch, clear: vi.fn(), dispose: vi.fn() });
   sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify(room));
   render(<GameRoom room={{ ...room, viewer: 'player' }} onLeave={onLeave} onProfile={() => {}} onRemoved={onRemoved} />);
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   fireEvent.click(screen.getByRole('button', { name: '离开房间' }));
   const dialog = document.querySelector('dialog[open]') as HTMLElement;
   fireEvent.click(within(dialog).getByRole('button', { name: '确认' }));

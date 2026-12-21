@@ -364,7 +364,7 @@ it('manages arbitrary AI seats from the ordinary room roster using preparation a
   next.room.members = next.room.members.slice(0, 3);
   next.room.members[2]!.ai = true;
   act(() => transport.receive(next));
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   const bot = within(screen.getByText('玩家2').closest('li')!);
   expect(bot.getByText('AI')).toBeTruthy();
   for (const name of ['个人主页', '转让房主', '转让说书人', '移出座位']) expect(bot.queryByRole('button', { name })).toBeNull();
@@ -379,7 +379,7 @@ it('manages arbitrary AI seats from the ordinary room roster using preparation a
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.addAiAtSeat', payload: { roomId: room.id, seat: 4 } });
   await act(async () => { await adapter.dispatch({ type: 'setAiPersona', id: 'p2', text: 'pink-elf' }); });
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.setAiPersona', payload: { roomId: room.id, memberId: 'p2', personaId: 'pink-elf' } });
-  expect(screen.getByRole('tabpanel', { name: '房间成员' })).toBeTruthy();
+  expect(screen.getByRole('tabpanel', { name: '房间管理' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /移除 AI.*玩家2/ }));
   await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '确认' })));
   expect(transport.request).toHaveBeenLastCalledWith({ type: 'room.kick', payload: { roomId: room.id, targetId: 'p2' } });
@@ -1112,7 +1112,7 @@ it('keeps voice available when a guest takes over a room with AI seats, allowing
   act(() => { transport.status('connected'); transport.receive(snapshot); });
   expect(await screen.findByRole('button', { name: '加入语音' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '核对并分发角色' })).toHaveProperty('disabled', true);
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   expect(screen.getByRole('button', { name: '暂停语音' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /添加 AI|用 AI 填满空座位/ })).toBeNull();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '清除全部 AI' })); });

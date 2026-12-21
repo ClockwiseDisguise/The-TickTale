@@ -50,7 +50,7 @@ it('drops a compact AI seat picker when the AI room host authority is revoked', 
   initial.seats[1] = { ...initial.seats[1]!, playerId: undefined, name: undefined };
   const store = mountCompact(initial);
   fireEvent.click(store.nav.getByRole('button', { name: '圆桌' }));
-  fireEvent.click(screen.getByRole('tab', { name: '成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   fireEvent.click(screen.getByRole('button', { name: '选择空座位添加 AI' }));
   expect(store.container.querySelector('.mobile-selection-banner')?.textContent).toContain('选择 AI 玩家的空座位');
   act(() => store.replace({ ...initial, isRoomHost: false, roomMembers: initial.roomMembers.map(member => ({ ...member, host: !member.self && member.seat === 3 })) }));
@@ -248,7 +248,7 @@ it('keeps selecting targets in the locked tab until the action panel submits and
   actionContent.scrollTop = 140;
   trigger.focus();
   fireEvent.click(trigger);
-  for (const name of ['剧本信息', '房间成员']) {
+  for (const name of ['剧本信息', '房间管理']) {
     const otherTab = screen.getByRole('tab', { name });
     fireEvent.click(otherTab);
     expect(screen.getByRole('tab', { name: '对局状态' }).getAttribute('aria-selected')).toBe('true');
@@ -293,8 +293,8 @@ it.each(['players', 'roles'] as const)('cancels an unfinished %s selection witho
     expect(document.querySelector('.game-seat--selected')).toBeNull();
   } else expect(screen.getByRole('tab', { name: '剧本信息' }).getAttribute('aria-selected')).toBe('true');
   await waitFor(() => expect(document.querySelector('.selection-banner')).toBeNull());
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
-  expect(screen.getByRole('tab', { name: '房间成员' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
+  expect(screen.getByRole('tab', { name: '房间管理' }).getAttribute('aria-selected')).toBe('true');
 });
 
 it('preserves a prior bluff draft on cancel and submits only the three confirmed roles', () => {

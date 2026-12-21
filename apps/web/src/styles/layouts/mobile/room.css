@@ -191,30 +191,15 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .mobile-room-header .account-menu__trigger { min-width: 36px; min-height: 36px; justify-content: center; }
 .mobile-room-header .account-menu__trigger .avatar { max-width: 26px; max-height: 26px; }
 
-.mobile-room-footer {
-  display: flex;
-  flex: none;
-  height: var(--mobile-room-nav-height);
-  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  border-top: 1px solid var(--compact-rule);
-  background: var(--sheet);
-}
-.mobile-room-footer .room-end-action {
-  flex: none;
-  align-self: center;
-  min-height: 44px;
-  margin-inline: 6px 8px;
-  padding: 4px 10px;
-}
-@media (max-width: 440px) {
-  .mobile-room-footer .room-end-action > svg { display: none; }
-}
 .mobile-room-nav {
   position: relative;
   display: grid;
-  flex: 1;
-  min-width: 0;
+  flex: none;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: var(--mobile-room-nav-height);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border-top: 1px solid var(--line);
+  background: #081726;
 }
 .mobile-room-nav--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .mobile-room-nav > button {

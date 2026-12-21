@@ -58,7 +58,7 @@ export function SetupIssues({ snapshot }: { snapshot: RoomSnapshot }) {
   const issues = [...new Set(snapshot.setupIssues?.map(issue => describeIssue(issue, snapshot)) ?? [])];
   const pending = snapshot.setupChoices.filter(choice => !choice.value);
   const missing: string[] = [];
-  if (mustClearAi(snapshot)) missing.push('游客主持真人局，请先在房间成员中清除 AI 玩家。');
+  if (mustClearAi(snapshot)) missing.push('游客主持真人局，请先在「房间管理」中清除 AI 玩家。');
   if (!snapshot.scriptId) {
     missing.push('尚未选择剧本');
   } else {

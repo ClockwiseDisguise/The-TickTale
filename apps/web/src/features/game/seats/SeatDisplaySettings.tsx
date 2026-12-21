@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, Ellipsis, Gamepad2, KeyRound, PenLine, Settings2, UserPlus } from 'lucide-react';
 import { RoomVoiceOptions } from '../voice/VoiceRoom';
+import { RoomEndControls, type RoomEndOptions } from '../room/RoomEndControls';
 import './room-options.css';
 import { seatListActive, type SeatView } from './seatView';
 
-export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, compact, gameSettings }: {
+export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, compact, gameSettings, endOptions }: {
+  endOptions?: RoomEndOptions;
   compact?: boolean;
   gameSettings?: { label: string; open(): void };
   avatars: boolean; onAvatarsChange(value: boolean): void; seatView: SeatView | null; seatCount: number; onSeatViewChange(value: SeatView): void;
@@ -39,8 +41,8 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
       {compact ? <Ellipsis size={21} /> : <Settings2 size={18} />}
     </button>
     {settings && <div id={settingsId} className="table-config__popover room-options" role="group" aria-label="房间选项">
-      {(canRename || canSetRoomKey || onAccessSettings || gameSettings) && <section>
-        <h3>房间与对局</h3>
+      {(canRename || canSetRoomKey || onAccessSettings || gameSettings || endOptions) && <section>
+        {endOptions ? <RoomEndControls options={endOptions} onDismiss={dismiss} /> : <h3>房间与对局</h3>}
         {onAccessSettings && <button type="button" className="room-option" onClick={() => { dismiss(); onAccessSettings(); }}>
           <UserPlus size={16} />邀请与准入<ChevronRight size={15} /></button>}
         {gameSettings && <button type="button" className="room-option" onClick={() => { dismiss(); gameSettings.open(); }}>

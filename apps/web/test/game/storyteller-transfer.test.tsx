@@ -61,8 +61,8 @@ it('keeps the AI handover entry for a room host in both settings and members pan
   expect(screen.getByRole('dialog', { name: '交给 AI 说书人' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
   // Direct switch from members panel without expanding any accordion
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
-  const panel = screen.getByRole('tabpanel', { name: '房间成员' });
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
+  const panel = screen.getByRole('tabpanel', { name: '房间管理' });
   fireEvent.click(within(panel).getByRole('button', { name: '交给 AI 说书人' }));
   expect(screen.getByRole('dialog', { name: '交给 AI 说书人' })).toBeTruthy();
 });
@@ -88,8 +88,8 @@ it('offers the reclaim entry in both AI setup and members panels after handing h
   expect(screen.getByRole('dialog', { name: '收回说书人' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
   // Direct reclaim from members panel
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
-  const panel = screen.getByRole('tabpanel', { name: '房间成员' });
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
+  const panel = screen.getByRole('tabpanel', { name: '房间管理' });
   fireEvent.click(within(panel).getByRole('button', { name: '由我主持' }));
   expect(screen.getByRole('dialog', { name: '收回说书人' })).toBeTruthy();
 });
@@ -105,9 +105,9 @@ it('blocks AI handover and AI game start with a setup prompt when host has no us
   render(<GameRoom room={room} adapterFactory={() => humanStore.adapter} onLeave={() => {}} onProfile={() => {}} onAiSettings={onAiSettings} />);
   await screen.findByRole('button', { name: '交给 AI 说书人' });
   // Wait for the AI settings check to resolve
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   await screen.findByText(/尚未配置可用 AI 模型/);
-  fireEvent.click(within(screen.getByRole('tabpanel', { name: '房间成员' })).getByRole('button', { name: '交给 AI 说书人' }));
+  fireEvent.click(within(screen.getByRole('tabpanel', { name: '房间管理' })).getByRole('button', { name: '交给 AI 说书人' }));
   const dialog = screen.getByRole('dialog', { name: '需要先配置 AI 模型' });
   expect(dialog).toBeTruthy();
   expect(dispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'chooseStoryteller' }));

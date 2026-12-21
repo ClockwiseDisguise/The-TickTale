@@ -268,7 +268,7 @@ it('opens the current live save directly without loading the simulation or switc
   expect(screen.queryByRole('complementary')).toBeNull();
   expect(screen.queryByRole('tab', { name: '提名投票' })).toBeNull();
   expect(screen.queryByRole('tab', { name: '聊天室' })).toBeNull();
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   fireEvent.click(screen.getByRole('button', { name: /修改3号玩家昵称/ }));
   fireEvent.change(screen.getByLabelText('3号玩家昵称'), { target: { value: ' 秋山 ' } });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
@@ -304,7 +304,7 @@ it('lists the current save first, renames in place and switches to the requested
     return json({ state });
   });
   render(<SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} />);
-  fireEvent.click(await screen.findByRole('tab', { name: '房间成员' }));
+  fireEvent.click(await screen.findByRole('tab', { name: '房间管理' }));
   fireEvent.click(screen.getByRole('button', { name: '周末场 切换存档' }));
   const menu = within(await screen.findByRole('dialog', { name: '对局存档' }));
   const entries = await menu.findAllByRole('button', { name: /暗流涌动 · 7 人 · 准备中/ });
@@ -317,7 +317,7 @@ it('lists the current save first, renames in place and switches to the requested
   fireEvent.change(screen.getByRole('textbox', { name: '存档名称' }), { target: { value: '周日场' } });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
   const trigger = await screen.findByRole('button', { name: '周日场 切换存档' });
-  expect(screen.getByRole('tab', { name: '房间成员' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tab', { name: '房间管理' }).getAttribute('aria-selected')).toBe('true');
   fireEvent.click(trigger);
   fireEvent.click(await screen.findByRole('button', { name: /^周三场.*暗流涌动/ }));
   await waitFor(() => expect(location.hash).toBe('#single-player/live-storytelling/runtime-b'));
@@ -370,7 +370,7 @@ it('restores a live game on a narrow screen with access to member names and no a
   expect(menu.getByText('已连接')).toBeTruthy();
   fireEvent.click(menu.getByRole('button', { name: '关闭弹窗' }));
   fireEvent.click(bar.getByRole('button', { name: '圆桌' }));
-  fireEvent.click(screen.getByRole('tab', { name: '成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   fireEvent.click(screen.getByRole('button', { name: /修改3号玩家昵称/ }));
   fireEvent.click(screen.getByRole('button', { name: '取消' }));
   expect(operations.some(operation => operation.type === 'rename')).toBe(false);

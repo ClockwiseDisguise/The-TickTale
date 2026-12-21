@@ -7,6 +7,7 @@ import { AiConfigAlert, type AiConfigIssue } from '../preparation/SetupControls'
 import type { RoomMember, RoomSnapshot } from '../model';
 import './room-members.css';
 import { HostVoiceControl, VoiceIndicator } from '../voice/VoiceRoom';
+import { RoomEndControls, type RoomEndOptions } from './RoomEndControls';
 
 type Rename = (memberId: string, name: string) => Promise<void>;
 
@@ -43,7 +44,8 @@ function MemberNickname({ member, busy, onRename }: { member: RoomMember; busy: 
   </form>;
 }
 
-export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxSeats, onConfigureAi, canArrange, canKick, canLeave, busy, onArrange, onUnseat, onKick, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller, onRename }: {
+export function RoomMembersPanel({ snapshot, endOptions, aiSeats, aiConfigIssue, aiTrialMaxSeats, onConfigureAi, canArrange, canKick, canLeave, busy, onArrange, onUnseat, onKick, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller, onRename }: {
+  endOptions?: RoomEndOptions;
   onRename?: Rename;
   aiSeats?: { pick?(): void; fill?(): void; clear(): void };
   aiConfigIssue?: AiConfigIssue;
@@ -151,6 +153,7 @@ export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxS
     </section>;
 
   return <div className="game-panel-body room-members-panel">
+    {endOptions && <RoomEndControls options={endOptions} />}
     <header className="member-overview">
       <div>
         <h3>房间成员 <span className="member-overview__count">{members.length}{!onRename && snapshot.memberLimit !== undefined && ` / ${snapshot.memberLimit}`}</span></h3>

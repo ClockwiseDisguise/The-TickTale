@@ -13,7 +13,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it('removes room lifecycle actions from a simulation while retaining the original room workspace', () => {
   const store = snapshotStore(hostSnapshot({ phase: 'setup', rolesDealt: false, roomMembers: [{ id: profile.id, name: profile.displayName, host: true, storyteller: true, self: true, seat: null }, { id: 'p1', name: '玩家1', host: false, storyteller: false, self: false, seat: 1 }] }));
   render(<GameRoom room={room} adapterFactory={() => store.adapter} roomManagement={false} hideHeader now={() => 1_000} onLeave={() => {}} onProfile={() => {}} />);
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
   expect(screen.getByText('玩家1')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '解散房间' })).toBeNull();
   expect(screen.queryByRole('button', { name: '将玩家1移出房间' })).toBeNull();

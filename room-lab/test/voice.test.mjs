@@ -317,7 +317,7 @@ test('public and private voice on desktop and mobile, isolated audio and indepen
   assert.equal(before.rooms.length, 2);
   assert.ok(before.relay.totalBytes > 0 && before.relay.rttMs >= 0);
   assert.ok(Number.isFinite(before.relay.cpuPercent));
-  await other.page.getByText('房间成员', { exact: true }).first().click();
+  await other.page.getByText('房间管理', { exact: true }).first().click();
   await other.page.getByRole('button', { name: '暂停语音', exact: true }).click();
   await other.page.getByRole('button', { name: '确认暂停', exact: true }).click();
   await other.page.getByRole('button', { name: '恢复语音', exact: true }).waitFor();

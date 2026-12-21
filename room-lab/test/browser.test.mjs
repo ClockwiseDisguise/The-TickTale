@@ -75,7 +75,7 @@ test('original room UI, host-only sessions, seat creation and persistent identit
     const firstSeat = host.getByRole('button', { name: /^1号，玩家/ });
     await firstSeat.click();
     assert.equal(await host.getByRole('button', { name: '确定', exact: true }).count(), 0);
-    assert.equal(await host.getByRole('tab', { name: '房间成员' }).isDisabled(), true);
+    assert.equal(await host.getByRole('tab', { name: '房间管理' }).isDisabled(), true);
     const rightPanel = host.getByRole('region', { name: '角色与对局操作' });
     const submitRole = rightPanel.getByRole('button', { name: '提交', exact: true });
     assert.equal(await submitRole.count(), 0);
@@ -126,7 +126,7 @@ test('original room UI, host-only sessions, seat creation and persistent identit
       assert.equal(await hostFrame.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), true, `room fits ${viewport.width}x${viewport.height}`);
     }
     await players[0].client.request('room.stand', { roomId: lab.roomId });
-    await host.getByRole('tab', { name: '房间成员' }).click();
+    await host.getByRole('tab', { name: '房间管理' }).click();
     await host.getByRole('button', { name: `安排${players[0].profile.displayName}入座` }).click();
     await host.getByRole('button', { name: /^1号，空座位/ }).click();
     const assignedSeat = async () => {
