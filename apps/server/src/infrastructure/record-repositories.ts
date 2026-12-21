@@ -3,8 +3,8 @@ import {
   createPostgresGameArchiveRepository, createPostgresGameStatsRepository, createPostgresLlmRequestRepository,
 } from '@ticktale/persistence';
 
-export function createMemoryRecordRepositories() {
-  const gameArchive = createInMemoryGameArchiveRepository();
+export function createMemoryRecordRepositories(accounts?: Parameters<typeof createInMemoryGameArchiveRepository>[0]) {
+  const gameArchive = createInMemoryGameArchiveRepository(accounts);
   return { gameArchive, stats: createInMemoryGameStatsRepository(gameArchive), llmRequests: createInMemoryLlmRequestRepository(gameArchive) };
 }
 

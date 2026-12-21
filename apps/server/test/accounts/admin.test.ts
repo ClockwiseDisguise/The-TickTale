@@ -131,8 +131,9 @@ describe('admin HTTP API', () => {
     expect(JSON.stringify(data)).not.toMatch(/password|email|seed|steps|rolePresets|players|cookie|token|@qq|127\.0\.0\.1/i);
     expect(JSON.stringify(data)).not.toContain(temporary.hostId);
     expect(JSON.stringify(data)).not.toContain(temporary.id);
-    const games = await request(server, '/api/admin/games?source=live-storytelling', { cookie });
-    expect(await games.json()).toMatchObject({ items: [{ source: 'live-storytelling', title: '线下说书' }] });
+    const games = await request(server, '/api/admin/games?source=live-storytelling&query=%40traveler', { cookie });
+    expect(await games.json()).toMatchObject({ items: [{ source: 'live-storytelling', title: '线下说书',
+      starterUsername: 'traveler', starterDisplayName: 'traveler' }] });
     const rooms = await request(server, '/api/admin/rooms?kind=guest&query=' + room.id, { cookie });
     expect(await rooms.json()).toMatchObject({ rooms: [{ id: room.id, guestCount: 1, aiCount: 0 }], total: 1 });
     expect((await request(server, path + '?limit=0', { cookie })).status).toBe(400);

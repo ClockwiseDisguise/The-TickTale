@@ -20,12 +20,15 @@ export const gameRecordEventsQuerySchema = z.strictObject({
   limit: queryNumber.pipe(z.number().min(1).max(200)).default(100), scope: scope.optional(), afterOrder: queryNumber.optional(),
 }).refine(q => (q.scope === undefined) === (q.afterOrder === undefined), 'incomplete event cursor');
 
-export const adminGameRecordSummarySchema = z.strictObject({
+const summarySchema = z.strictObject({
   gameId: identifierSchema, roomId: identifierSchema.nullable(), title: z.string().nullable(), source, roster, storytellerType,
   startedAt: timestampSchema.nullable(), status, endedAt: timestampSchema.nullable(), winner: gameAlignmentSchema.nullable(),
   revealed: z.boolean(), incomplete: z.boolean(),
 });
-export const gameRecordSummarySchema = adminGameRecordSummarySchema.extend({ favorited: z.boolean(), canFavorite: z.boolean() });
+export const adminGameRecordSummarySchema = summarySchema.extend({
+  starterDisplayName: z.string().nullish(), starterUsername: z.string().nullish(),
+});
+export const gameRecordSummarySchema = summarySchema.extend({ favorited: z.boolean(), canFavorite: z.boolean() });
 export const gameRecordParticipantSchema = z.strictObject({
   actorId: z.string(), kind: z.enum(['player', 'storyteller', 'controller']), actorType: z.enum(['ai', 'human', 'simulated']),
   accountId: identifierSchema.nullable(), seat: z.number().int().positive().nullable(), displayName: z.string().nullable(),

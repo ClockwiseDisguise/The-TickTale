@@ -16,6 +16,7 @@ export interface RoomAdminSummary {
   readonly status: RoomState;
   readonly hostId: AccountId;
   readonly hostDisplayName: string | null;
+  readonly starterDisplayName?: string | null;
   readonly storyteller: RoomStoryteller;
   readonly storytellerDisplayName: string | null;
   readonly seatCount: number;
@@ -44,7 +45,8 @@ export interface RoomAdministration {
   forceClose(roomId: RoomId): Promise<RoomAdminSummary>;
 }
 
-export function roomAdminSummary(room: Room, hasActiveGame: boolean, gameId: GameId | null = null): RoomAdminSummary {
+export function roomAdminSummary(room: Room, hasActiveGame: boolean, gameId: GameId | null = null,
+  starterDisplayName: string | null = null): RoomAdminSummary {
   const displayName = (accountId: AccountId | null): string | null =>
     room.members.find((member) => member.accountId === accountId)?.displayName ?? null;
   return {
@@ -53,6 +55,7 @@ export function roomAdminSummary(room: Room, hasActiveGame: boolean, gameId: Gam
     status: room.status,
     hostId: room.hostId,
     hostDisplayName: displayName(room.hostId),
+    starterDisplayName,
     storyteller: { ...room.storyteller },
     storytellerDisplayName: room.storyteller.kind === 'ai' ? 'AI 说书人' : displayName(room.storyteller.accountId),
     seatCount: room.seatCount,

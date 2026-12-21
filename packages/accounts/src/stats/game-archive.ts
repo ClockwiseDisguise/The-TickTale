@@ -27,6 +27,8 @@ export interface GameArchiveParticipant extends GameArchiveActor {
 
 export interface GameArchiveStart {
   readonly gameId: GameId;
+  /** 发起开局的账号可以没有入座，不授予参与者权限。 */
+  readonly starter?: { readonly accountId: AccountId; readonly displayName: string };
   readonly roomId: RoomId | null;
   readonly title: string | null;
   readonly source: GameArchiveSource;
@@ -54,7 +56,9 @@ export interface GameArchiveUpdate {
   readonly participants?: readonly GameArchiveParticipantUpdate[];
 }
 
-export interface GameArchiveSummary extends Omit<GameArchiveStart, 'participants'> {
+export interface GameArchiveSummary extends Omit<GameArchiveStart, 'participants' | 'starter'> {
+  readonly starterDisplayName?: string | null;
+  readonly starterUsername?: string | null;
   readonly status: GameArchiveStatus;
   readonly endedAt: number | null;
   readonly winner: Alignment | null;

@@ -149,11 +149,11 @@ export function createApplication(services: AccountServices, cookieName: string,
     aiMemberId: options.createRoomPlayer ? () => randomUUID() as AccountId : undefined,
     personas, aiAvatarIds: AI_AVATAR_IDS, aiNicknames: AI_PLAYER_NICKNAMES,
     archive: archive.observer, flushArchive: archive.flush,
-    beforeGameStarted: async (room, gameId) => {
+    beforeGameStarted: async (room, gameId, starter) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       options.releaseGames?.start(gameId);
       // 恢复同一局时不要把历史操作作为另一场新对局再次归档。
-      if (!saved?.restoring()) await archive.start(room, gameId);
+      if (!saved?.restoring()) await archive.start(room, gameId, starter);
     },
     onGameStarted: (room, gameId, scriptRoleIds, aiSpeech) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');

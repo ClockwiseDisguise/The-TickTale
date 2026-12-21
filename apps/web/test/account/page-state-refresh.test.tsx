@@ -107,7 +107,12 @@ it('restores AI request filters, cursor history and its selected detail', async 
 
 it('honors repeated explicit game and AI links over previously cached navigation', async () => {
   history.replaceState({}, '', '#admin/traces');
-  stubFetch();
+  const fetcher = stubFetch();
+  const expectScopedLog = async () => {
+    expect(screen.queryByLabelText('对局 ID')).toBeNull();
+    expect(screen.getByText('仅显示本局的 AI 请求')).toBeTruthy();
+    await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('/admin/llm-requests?gameId=g1'));
+  };
   render(<AdminPage profile={admin} onHome={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看对应对局' }));
@@ -118,12 +123,12 @@ it('honors repeated explicit game and AI links over previously cached navigation
   if (request) fireEvent.click(request);
   fireEvent.click(await screen.findByRole('button', { name: '查看对应对局' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 日志' }));
-  expect((screen.getByLabelText('对局 ID') as HTMLInputElement).value).toBe('g1');
+  await expectScopedLog();
   fireEvent.click(screen.getByRole('button', { name: '清空筛选' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看请求 try1' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看对应对局' }));
   fireEvent.click(await screen.findByRole('button', { name: '查看本局 AI 日志' }));
-  expect((screen.getByLabelText('对局 ID') as HTMLInputElement).value).toBe('g1');
+  await expectScopedLog();
 });
 
 it('restores invitation pagination and isolates the cached state between accounts', async () => {

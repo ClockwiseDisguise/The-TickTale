@@ -20,7 +20,7 @@ function Metrics({ data }: { data: VoiceDashboard }) {
   const metrics = [
     { label: '语音房间', value: tables, unit: '/ ' + settings.maxRooms + ' 桌', level: tables * 100 / settings.maxRooms },
     { label: '在线人数', value: members, unit: '人' },
-    { label: '控制往返', value: relay?.rttMs, unit: 'ms' },
+    { label: '连接延迟', value: relay?.rttMs, unit: 'ms' },
     { label: 'CPU', value: relay?.cpuPercent?.toFixed(1), unit: '%', level: relay?.cpuPercent },
     { label: '内存', value: memory?.toFixed(1), unit: '%', level: memory },
     { label: '出带宽', value: mbps?.toFixed(2), unit: 'Mbps', level: mbps == null ? null : mbps * 100 / settings.warningMbps },
@@ -203,7 +203,7 @@ export function VoiceAdmin() {
         <p>{data ? (data.settings.enabled ? data.settings.scope === 'all' ? '全部房间已开放' : '已开放 ' + data.settings.roomIds.length + ' 个房号' : '全站语音已关闭') : '公共语音'}
           {updated && ' · ' + updated + ' 更新'}</p></div>
       <div className="va-actions">
-        <button type="button" className="button button--secondary" disabled={busy} onClick={refresh}><RefreshCw size={15} />刷新</button>
+        <button type="button" className="text-button refresh-button" disabled={busy} onClick={refresh}><RefreshCw size={15} />刷新</button>
         <button type="button" className="button button--danger" disabled={busy || !data?.settings.enabled}
           onClick={() => setDialog({ kind: 'stop' })}><Power size={15} />紧急停用</button>
       </div>
@@ -213,6 +213,7 @@ export function VoiceAdmin() {
     {data && <>
       {data.storage === 'error' && <p className="va-alert" role="alert">设置文件异常，当前已停用语音。请核实存储权限并重新保存。</p>}
       <Metrics data={data} />
+      <RoomList rooms={data.rooms} busy={busy} manage={room => setDialog({ kind: 'room', room })} />
       <Editor data={data} draft={draft} edit={setDraft} busy={busy} save={() => {
         if (!draft) return;
         const s = draft.fields;
@@ -221,7 +222,6 @@ export function VoiceAdmin() {
         if (kicking) setDialog({ kind: 'save' });
         else void execute({ kind: 'save' });
       }} />
-      <RoomList rooms={data.rooms} busy={busy} manage={room => setDialog({ kind: 'room', room })} />
     </>}
     {dialog && <Modal title={title} dismissible={!busy} onClose={() => setDialog(undefined)}
       footer={<><button className="button button--ghost" disabled={busy} onClick={() => setDialog(undefined)}>取消</button>

@@ -129,7 +129,7 @@ html[data-theme] body .account-main .motion-tabs.archive-tabs {
 }
 
 .archive-workspace .archive-summary { font-size: .8125rem; line-height: 1.65; text-wrap: pretty; }
-.archive-row > span:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive-row > .archive-source { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Fit all seven columns of the participant table into two lines per player. */
 .archive-workspace .archive-participants :is(.record-detail-table, tbody) {

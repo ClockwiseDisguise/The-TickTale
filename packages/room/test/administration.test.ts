@@ -62,6 +62,7 @@ describe('room administration', () => {
 
     clock.time = 2000;
     const playing = await prepareRoom(manager, 'play');
+    await manager.transferHost(playing.roomId, playing.roomHost.accountId, 'play-p1' as AccountId);
     await startTestGame(manager, playing.roomId, playing.roomHost.accountId).completed;
     clock.time = 3000;
     const finished = await prepareRoom(manager, 'finish');
@@ -90,6 +91,7 @@ describe('room administration', () => {
     expect(lobbyView).not.toHaveProperty('members');
 
     const playingView = all.rooms.find((room) => room.id === playing.roomId)!;
+    expect(playingView).toMatchObject({ hostDisplayName: 'play玩家1', starterDisplayName: 'play房主' });
     expect(playingView).toMatchObject({ status: 'playing', hasActiveGame: true, memberCount: 6, occupiedSeats: 5 });
     expect(playingView.script).toEqual({ id: 'test-script', name: '测试剧本' });
     const finishedView = all.rooms.find((room) => room.id === finished.roomId)!;

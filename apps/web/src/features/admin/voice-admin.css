@@ -61,14 +61,15 @@
 .va-input input { min-width: 0; width: 100%; font-size: .9375rem; }
 .va-input span { min-width: 36px; }
 .va-input input:invalid { border-color: var(--danger); }
-.va-save { margin-top: 16px; justify-content: flex-end; flex-wrap: wrap; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.va-rooms { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.va-save { margin-top: 16px; justify-content: flex-end; flex-wrap: wrap; }
 .va-save small { margin-right: auto; }
 .va-room { gap: 18px; padding: 10px 0; }
 .va-room + .va-room { border-top: 1px solid var(--line); }
 .va-room div { flex: 1; min-width: 0; }
 .va-room div strong { overflow-wrap: anywhere; }
 .va-room div span { margin-left: 10px; }
-.va-empty { justify-content: center; padding: 24px 0; background: var(--va-wash); border-radius: 7px; }
+.va-empty { padding: 4px 0; }
 @media (max-width: 1100px) {
   .va-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .va-columns { gap: 24px; }

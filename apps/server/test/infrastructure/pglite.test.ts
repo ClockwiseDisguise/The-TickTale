@@ -35,7 +35,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
         const accountId = 'archivist' as AccountId, roomId = '111111' as RoomId;
         await recorder.start({ id: roomId, title: 'fixture', status: 'playing', hostId: accountId,
           createdAt: 1, updatedAt: 1, version: 1, seatCount: 5, memberLimit: 6, storyteller: { kind: 'ai' }, spectatorVisibility: 'public',
-          members: [{ accountId, displayName: 'A', seat: 1, joinedAt: 1 }] }, id);
+          members: [{ accountId, displayName: 'A', seat: 1, joinedAt: 1 }] }, id, { accountId, displayName: 'A' });
         const entry = { at: 2, seq: 1, sender: { accountId, displayName: 'A' }, body: 'before\0after' };
         recorder.chat({ gameId: id, roomId, channel: 'public', recipients: [accountId], seatRecipients: [{ accountId, seat: 1 }],
           entry, publication: { kind: 'chat', entry, id: 'chat:1', publishOrder: 1, day: 1, phase: 'day', from: 1 } });
@@ -51,7 +51,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       const next = await createAccountContainer(cfg, silentLogger, { now: () => 1000 });
       try {
         // Account maintenance opens the same container without owning any running rooms.
-        expect(await next.gameArchive.detail({ kind: 'admin' }, id)).toMatchObject({ status: 'running' });
+        expect(await next.gameArchive.detail({ kind: 'admin' }, id)).toMatchObject({ status: 'running', starterDisplayName: 'A' });
         expect(await next.llmRequests.detail('interrupted-attempt')).toMatchObject({ status: 'pending' });
         expect(await next.llmRequests.detail('unconfirmed-parse')).toMatchObject({ status: 'succeeded', parseStatus: 'pending' });
         const runtime = await createApplicationServer({ config: cfg, container: next, now: () => 1000, logger: silentLogger });

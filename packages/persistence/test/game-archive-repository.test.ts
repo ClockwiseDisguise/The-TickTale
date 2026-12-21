@@ -48,6 +48,18 @@ const chat = {
 } as const;
 
 function archiveContract(repository: () => GameArchiveRepository, statsRepository: () => GameStatsRepository) {
+  it('按开局人昵称检索，未入座的房主不因此获得复盘权限', async () => {
+    const archive = repository();
+    await archive.start({ ...mixed, storytellerType: 'ai', participants: mixed.participants.slice(0, 2),
+      starter: { accountId: stranger, displayName: '小镇房主' } });
+    await archive.update(gameId, { status: 'finished', endedAt: 1200, revealed: true });
+    const query = { limit: 5, query: '房主' };
+    expect((await archive.list(asAdmin, query)).items).toMatchObject([{ gameId, starterDisplayName: '小镇房主' }]);
+    expect(await archive.detail(viewer(stranger), gameId)).toBeUndefined();
+    expect(await archive.detail(viewer(human), gameId)).not.toHaveProperty('starterDisplayName');
+    expect((await archive.list(viewer(human), query)).items).toEqual([]);
+  });
+
   it('区分线下说书和模拟，房间号、标题与对局编号可检索且不扩大查看权限', async () => {
     const archive = repository();
     const seat = { ...mixed.participants[0]!, actorType: 'simulated' as const, accountId: null };

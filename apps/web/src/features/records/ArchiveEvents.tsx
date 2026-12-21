@@ -57,7 +57,7 @@ function EventStream({ admin, game, onDenied, restart }: {
   }, [result.data, result.loading, result.refresh, game.status]);
   const groups = useMemo(() => groupEvents(result.data?.items ?? []), [result.data]);
   const seats = game.participants.flatMap(p => p.seat === null ? [] : [{ id: p.actorId, number: p.seat,
-    name: p.accountId ? remarkName(p.accountId, p.displayName ?? p.actorId) : p.displayName ?? undefined,
+    name: p.accountId ? remarkName(p.accountId, p.displayName || '未记录') : p.displayName ?? undefined,
     online: false, alive: p.alive ?? true, deadVoteUsed: false }]);
   const history = groups.flatMap(group => group.kind === 'journal' ? group.entries : []);
   return <section className="record-detail-journal"><div className="records-toolbar"><h3>事件与公开聊天</h3>

@@ -50,6 +50,13 @@ const roomFilters = { ...accountFilters, kind: '' };
 function roomMembers(room: AdminRoomDto) {
   return [`${room.memberCount} 人`, room.guestCount && `游客 ${room.guestCount}`, room.aiCount && `AI ${room.aiCount}`].filter(Boolean).join(' · ');
 }
+function roomStarter(room: AdminRoomDto) {
+  return room.starterDisplayName || (room.status === 'lobby' ? '尚未开局' : '未记录');
+}
+function roomStoryteller(room: AdminRoomDto) {
+  if (room.storyteller.kind === 'ai') return 'AI 说书人';
+  return room.starterDisplayName ? '真人说书人' : '说书人 ' + (room.storytellerDisplayName || '暂无');
+}
 const validAccountFilters = (value: unknown): value is typeof accountFilters => isRecord(value)
   && isString(value.search) && isString(value.query) && isString(value.status) && ['', 'active', 'disabled'].includes(value.status) && isOffset(value.offset);
 const validRoomFilters = (value: unknown): value is typeof roomFilters => isRecord(value)
@@ -225,7 +232,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
         : tab === 'games' ? <GameArchive key={gameId} initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
         : tab === 'traces' ? <LlmRequests key={gameId} gameId={gameId} onDenied={revokeArchive} onGame={openGame} />
         : tab === 'admission' ? <AdmissionPanel /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'aiTrial' ? <AiTrial /> : tab === 'status' ? <ServerStatus /> : <>
-      <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '仅列出尚未回收的联机房间，按最近更新排序。开局时含游客的对局仅临时保存。'}</p></div>
+      <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '联机房间按最近更新排序。开局时有游客的对局只临时保存。'}</p></div>
       <form className={tab === 'rooms' ? 'admin-filters room-filters' : 'admin-filters'} onSubmit={event => {
         event.preventDefault();
         const nextQuery = tab === 'rooms' ? search.trim().replace(/^#(?=\d+$)/, '') : search.trim();
@@ -258,13 +265,17 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
             </CompactMenu>
           </li>) : data.rows.map(room => <li key={room.id}>
             <CompactMenu title={room.title} className="management-row" trigger={<>
-              <span><strong>{room.title} · #{room.id}</strong><small>{room.script?.name ?? '未选剧本'} · {room.occupiedSeats}/{room.seatCount} 座</small><small>{roomMembers(room)}</small></span>
+              <span><strong>{room.title} · #{room.id}</strong>
+                <small>房主 {room.hostDisplayName || '暂无'}{room.status !== 'lobby' && <> · 开局人 <b className="archive-starter">{roomStarter(room)}</b></>}</small>
+                <small>{room.script?.name ?? '未选剧本'} · {room.occupiedSeats}/{room.seatCount} 座 · {roomMembers(room)}</small>
+              </span>
               <small className={room.hasActiveGame ? 'ok' : ''}>{roomStatus[room.status]}</small><ChevronRight size={15} />
             </>}>
               <p>房间号 {room.id} · {roomStatus[room.status]}</p>
               <p>更新于 {time(room.updatedAt)}</p>
               <p>房主　{room.hostDisplayName ?? '暂无'}</p>
-              <p>说书人　{room.storytellerDisplayName ?? '暂无'}</p>
+              {room.status !== 'lobby' && <p>开局人　{roomStarter(room)}</p>}
+              <p>{roomStoryteller(room)}</p>
               {roomAction(room)}
             </CompactMenu>
           </li>)}
@@ -282,12 +293,13 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
           <td className="admin-table__actions">{accountActions(account)}</td>
         </tr>)}</tbody></table></div>
         : <div className="admin-table-wrap"><table className="admin-table admin-rooms" aria-label="联机房间">
-          <thead><tr><th>房间 / 房号</th><th>状态 / 更新</th><th>剧本 / 入座</th><th>房主 / 说书人</th><th>成员</th><th className="admin-table__actions">操作</th></tr></thead>
+          <thead><tr><th>房间 / 房主</th><th>开局人</th><th>状态 / 更新</th><th>剧本 / 入座</th><th>成员</th><th className="admin-table__actions">操作</th></tr></thead>
           <tbody>{data.rows.map(room => <tr key={room.id}>
-            <td><strong className="admin-table__primary">{room.title}</strong><small>#{room.id}</small></td>
+            <td><strong className="admin-table__primary">{room.title}</strong><small>#{room.id} · 房主 {room.hostDisplayName ?? '暂无'}</small></td>
+            <td><span className={room.starterDisplayName ? 'archive-starter' : 'admin-table__muted'}>{roomStarter(room)}</span>
+              <small>{roomStoryteller(room)}</small></td>
             <td className="admin-table__nowrap"><span className={`admin-badge ${room.hasActiveGame ? 'admin-badge--active' : ''}`}>{roomStatus[room.status]}</span><small>{time(room.updatedAt)}</small></td>
             <td>{room.script?.name ?? '未选剧本'}<small>{room.occupiedSeats}/{room.seatCount} 座</small></td>
-            <td>{room.hostDisplayName ?? '暂无'}<small>{room.storytellerDisplayName ?? '暂无'}</small></td>
             <td>{roomMembers(room)}</td>
             <td className="admin-table__actions">{roomAction(room)}</td>
           </tr>)}</tbody>

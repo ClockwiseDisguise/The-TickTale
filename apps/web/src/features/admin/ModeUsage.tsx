@@ -34,7 +34,7 @@ function Summary({ data, onRooms }: { data: AdminUsageResponse; onRooms(): void 
         <option value="week">近 7 天</option>
         {data.days.map(({ day }, index) => <option key={day} value={day}>{index === 0 ? '今天' : day}</option>)}
       </select></label>
-      <small>按北京时间统计，完成分发计为开局。仅统计功能上线后的次数。</small>
+      <small>按北京时间统计，发牌完成计为开局。仅含统计上线后的数据。</small>
     </div>
     <ul className="usage-summary">
       {rows.map(({ name, Icon, opens, unit, detail, games }) => <li key={name}>
@@ -44,10 +44,10 @@ function Summary({ data, onRooms }: { data: AdminUsageResponse; onRooms(): void 
       </li>)}
     </ul>
     <div className="usage-heading">
-      <h3>游客会话</h3>
+      <h3>游客临时局</h3>
       <button className="text-button" type="button" onClick={onRooms}>查看游客房间<ChevronRight size={15} /></button>
     </div>
-    <p className="usage-note">联机有效会话 {data.roomGuestSessions} 个（闲置 24 小时失效） · 线下可恢复 {data.guestStories.length} 局（离开 1 小时后清除）</p>
+    <p className="usage-note">联机游客 {data.roomGuestSessions} 个会话，闲置 24 小时后失效。线下说书可恢复 {data.guestStories.length} 局，离开 1 小时后清除。</p>
     {data.guestStories.length > 0 && <ul className="usage-entries usage-guests" aria-label="游客线下说书临时局">
       {data.guestStories.map((story, index) => <li key={index}>
         <strong>{story.scriptName ?? '未选剧本'}</strong><span>{story.seatCount} 人 · {story.phase}</span>
@@ -72,17 +72,18 @@ export function ModeUsage({ username, onRooms, onGame, onDenied }: {
   const [overview, setOverview] = useState<AdminUsageResponse>();
   useEffect(() => { if (data) setOverview(data); }, [data]);
   const saves = data?.saves;
+  const siteUsage = overview && <Summary data={overview} onRooms={onRooms} />;
   useEffect(() => {
     if (saves && offset && offset >= saves.total) setFilters(current => ({ ...current, offset: 0 }));
   }, [saves, offset, setFilters]);
   return <section className="mode-usage" aria-busy={loading}>
     <div className="records-toolbar">
-      <div><h2>使用情况</h2><p>查看游客联机、线下说书的使用次数与当前进度。</p></div>
+      <div><h2>使用情况</h2><p>查看游客联机和线下说书的开局次数、存档与进度。</p></div>
       <button className="text-button refresh-button" type="button" disabled={loading} onClick={refresh}>
         <RefreshCw size={16} className={loading ? 'spin' : undefined} />刷新统计
       </button>
     </div>
-    {overview && <Summary data={overview} onRooms={onRooms} />}
+    {!username && siteUsage}
     <div className="usage-heading"><h3>账号线下说书存档</h3>
       {saves && <small>{saves.owners} 个账号 · {saves.total} 份存档</small>}
     </div>
@@ -104,7 +105,7 @@ export function ModeUsage({ username, onRooms, onGame, onDenied }: {
       ? <EmptyState title={query || status ? '没有符合条件的存档' : '暂无账号存档'} description={query || status ? '请检查搜索内容或清除筛选。' : '注册用户进入线下说书后，存档会显示在这里。'} />
       : <ul className="usage-entries usage-saves" aria-label="账号线下说书存档">
         {saves.items.map(save => <li key={save.ownerId + '/' + save.id}>
-          <span><strong>{save.displayName}</strong><small>@{save.username}</small></span>
+          <span><strong className="archive-starter">{save.displayName}</strong><small>@{save.username}</small></span>
           <span><strong>{save.name}</strong><small>{save.scriptName ?? '未选剧本'} · {save.seatCount} 人</small></span>
           <span>{save.phase}<small>更新于 {time(save.updatedAt)}</small></span>
           {save.gameId && <button type="button" className="admin-table__link" onClick={() => onGame(save.gameId!)}>查看对局<ChevronRight size={14} /></button>}
@@ -112,5 +113,6 @@ export function ModeUsage({ username, onRooms, onGame, onDenied }: {
       </ul>)}
     <Pager index={offset / pageSize} more={!!saves && offset + pageSize < saves.total} busy={loading}
       previous={() => setFilters({ ...filters, offset: offset - pageSize })} next={() => setFilters({ ...filters, offset: offset + pageSize })} />
+    {username && siteUsage}
   </section>;
 }

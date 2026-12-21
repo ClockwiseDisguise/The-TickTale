@@ -192,7 +192,7 @@ export interface RoomManagerDeps {
   /** AI 日常昵称池；与人设分别分配，更换人设时保留昵称。 */
   readonly aiNicknames?: readonly string[];
   readonly archive?: import('./game-session.js').RoomArchiveObserver;
-  readonly beforeGameStarted?: (room: RoomView, gameId: GameId) => Promise<void>;
+  readonly beforeGameStarted?: (room: RoomView, gameId: GameId, starter: RoomActor) => Promise<void>;
   readonly flushArchive?: (gameId: GameId) => Promise<void>;
   readonly onGameStarted?: (room: RoomView, gameId: GameId, scriptRoleIds: readonly string[], aiSpeech: AiSpeechConfig) => void;
   readonly onRoomEnded?: (roomId: RoomId, gameId: GameId) => void;
@@ -322,7 +322,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
   const invitations = createRoomInvitations(deps.inviteToken);
   const accountKey = (accountId: AccountId): RoomId => `account:${accountId}` as RoomId;
   const sessions = new Map<RoomId, GameSession>();
-  const initialMembers = new WeakMap<GameSession, Room['members']>();
+  const initialRoster = new WeakMap<GameSession, { members: Room['members']; starter: RoomActor }>();
   /** 聊天记录按房间保存：房间存在即可聊，不依赖对局会话。 */
   const chats = new Map<RoomId, ChatLog>();
   const deliveredOperations = new WeakMap<GameSession, Map<string, ChatReceipt>>();
@@ -647,7 +647,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     runHook(() => deps.onRoomEnded?.(id, session.gameId));
     if (deps.onGameFinished && verdict) {
       const players = session.state.players.flatMap<FinishedGamePlayer>(player => {
-        const member = initialMembers.get(session)?.find(candidate => candidate.seat === player.seat);
+        const member = initialRoster.get(session)?.members.find(candidate => candidate.seat === player.seat);
         return member ? [{
           accountId: member.accountId,
           ...(member.ai ? { ai: true as const } : {}),
@@ -727,7 +727,11 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
       return {
         rooms: rooms.slice(offset, offset + limit)
-          .map((room) => roomAdminSummary(room, room.status === 'playing' && isGameRunning(room.id), sessions.get(room.id)?.gameId)),
+          .map(room => {
+            const session = sessions.get(room.id);
+            return roomAdminSummary(room, room.status === 'playing' && isGameRunning(room.id), session?.gameId,
+              session && initialRoster.get(session)?.starter.displayName);
+          }),
         total: rooms.length,
       };
     },
@@ -1251,6 +1255,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         if (current.storyteller.kind === 'ai' && configuration) throw new RoomError('forbidden', 'AI room configuration is server-generated');
         if (sessions.has(id)) throw new RoomError('game-already-started', 'a game session already exists for this room');
         const prepared = cloneRoom(current);
+        const starter = requireMember(prepared, actorId);
         if (configuration) {
           if (configuration.seatCount !== current.seatCount) throw new RoomError('invalid-game-setup', '座位人数已变化，请重新核对配置');
           prepared.script = normalizeScript(configuration.script, deps.registry);
@@ -1317,9 +1322,9 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         }
 
         sessions.set(id, session);
-        initialMembers.set(session, prepared.members);
+        initialRoster.set(session, { members: prepared.members, starter });
         try {
-          if (deps.beforeGameStarted) await deps.beforeGameStarted(roomView(playing), gameId);
+          if (deps.beforeGameStarted) await deps.beforeGameStarted(roomView(playing), gameId, starter);
           if (disposed || sessions.get(id) !== session) throw new RoomError('invalid-game', 'session closed during registration');
           // Attach player controllers before the engine can suspend on a first-night choice.
           deps.onGameStarted?.(roomView(playing), gameId, Object.freeze([...script.roles]), copyAiSpeechConfig(playing.aiSpeech));

@@ -32,12 +32,19 @@ function own() {
   render(<><ProfilePage profile={profile} onHome={vi.fn()} onSettings={vi.fn()} activeRoom={null} onResume={vi.fn()} /><ToastViewport /></>);
   fireEvent.click(screen.getByRole('tab', { name: '我的对局' }));
 }
-it('后台按房号或对局 ID 检索，能单独筛出线下说书', async () => {
+it('后台能按开局人检索线下说书，列表和详情均隐藏内部编号', async () => {
+  const offline = { ...game, gameId: 'offline-1', source: 'live-storytelling', title: '周末说书',
+    starterDisplayName: '小月', starterUsername: 'alice' };
   const fetcher = vi.fn(async (path: string) => {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path.startsWith('/api/admin/games/offline-1/events')) return Response.json({ scope: 'full', ...page([]) });
+    if (path === '/api/admin/games/offline-1') return Response.json({ ...offline, participants: [{
+      actorId: 'internal-actor', kind: 'player', actorType: 'human', accountId: null, displayName: null,
+      seat: 1, role: 'unknown-role-code', alignment: null, alive: null, won: null,
+    }] });
     const params = new URL(path, location.href).searchParams;
-    if (params.get('source') === 'live-storytelling' && params.get('query') === 'offline') {
-      return Response.json(page([{ ...game, gameId: 'offline-1', source: 'live-storytelling', title: '周末说书' }]));
+    if (params.get('source') === 'live-storytelling' && params.get('query') === '@alice') {
+      return Response.json(page([offline]));
     }
     return Response.json(page(params.has('query') ? [] : [game]));
   });
@@ -45,11 +52,21 @@ it('后台按房号或对局 ID 检索，能单独筛出线下说书', async () 
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
   await screen.findByText(/#r1/);
+  expect(screen.getByText('未记录')).toBeTruthy();
   fireEvent.change(screen.getByRole('combobox', { name: '来源' }), { target: { value: 'live-storytelling' } });
-  fireEvent.change(screen.getByRole('searchbox', { name: '搜索对局' }), { target: { value: ' offline ' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: '搜索对局' }), { target: { value: ' @alice ' } });
   fireEvent.click(screen.getByRole('button', { name: '搜索对局' }));
   await screen.findByText('周末说书');
+  expect(screen.getByText('小月')).toBeTruthy();
+  expect(screen.getByText('@alice')).toBeTruthy();
   expect(screen.queryByText(/#r1/)).toBeNull();
+  expect(screen.queryByTitle(offline.gameId)).toBeNull();
+  expect(document.body.textContent).not.toContain(offline.gameId);
+  fireEvent.click(screen.getByRole('button', { name: /查看对局.*周末说书/ }));
+  await screen.findByText('未知角色');
+  expect(screen.getByText('@alice')).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/对局 ID|房间 ID|offline-1|internal-actor|unknown-role-code|r1/);
+  fireEvent.click(screen.getByRole('button', { name: '返回对局列表' }));
   fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
   await screen.findByText(/#r1/);
 });
@@ -181,13 +198,13 @@ it('writes favorites only on eligible references and retains independent archive
     return Response.json(page(path.includes('favorites=true') ? (saved ? [eligible] : []) : [eligible, mine]));
   });
   vi.stubGlobal('fetch', fetcher); own();
-  fireEvent.click(await screen.findByRole('button', { name: '收藏对局 g2' }));
-  await screen.findByRole('button', { name: '取消收藏对局 g2' });
+  fireEvent.click(await screen.findByRole('button', { name: /^收藏对局 已结算的对局/ }));
+  await screen.findByRole('button', { name: /^取消收藏对局 已结算的对局/ });
   expect(await screen.findByText('已收藏对局')).toBeTruthy();
   expect(screen.getByText('已收藏对局').closest('.archive-workspace')).toBeNull();
-  expect(screen.queryByRole('button', { name: '收藏对局 g1' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^收藏对局 月下小镇/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '收藏对局' }));
-  fireEvent.click(await screen.findByRole('button', { name: '取消收藏对局 g2' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^取消收藏对局 已结算的对局/ }));
   await screen.findByText('没有符合条件的对局');
   expect(fetcher.mock.calls.filter(([p]) => p.endsWith('/favorite')).map(([, init]) => init?.method)).toEqual(['PUT', 'DELETE']);
   fireEvent.click(screen.getByRole('button', { name: '全部对局' }));
@@ -200,11 +217,11 @@ it('announces a rejected favorite update outside the records while keeping the a
     return Response.json(page([{ ...mine, canFavorite: true }]));
   }));
   own();
-  fireEvent.click(await screen.findByRole('button', { name: '收藏对局 g1' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^收藏对局 月下小镇/ }));
   const message = '收藏已达 20 场上限，请先取消其他收藏。';
   const notice = await screen.findByText(message);
   expect(notice.closest('.archive-workspace')).toBeNull();
-  expect((screen.getByRole('button', { name: '收藏对局 g1' }) as HTMLButtonElement).disabled).toBe(false);
+  expect((screen.getByRole('button', { name: /^收藏对局 月下小镇/ }) as HTMLButtonElement).disabled).toBe(false);
 });
 it('sends attempt filters and cursor, distinguishes unknown usage and execution expiry, and exports the authenticated DTO', async () => {
   const current = { ...trace, executionStatus: 'expired' };
@@ -406,8 +423,9 @@ it('groups multiple games into collapsible summary rows by default and expands o
   vi.stubGlobal('fetch', fetcher);
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: 'AI 日志' }));
-  const alphaToggle = await screen.findByRole('button', { name: /对局 game-alpha/ });
-  const betaToggle = screen.getByRole('button', { name: /对局 game-beta/ });
+  const alphaToggle = await screen.findByRole('button', { name: /房间 #1001/ });
+  const betaToggle = screen.getByRole('button', { name: /房间 #1002/ });
+  expect(document.body.textContent).not.toMatch(/game-alpha|game-beta/);
   expect(alphaToggle.getAttribute('aria-expanded')).toBe('false');
   expect(betaToggle.getAttribute('aria-expanded')).toBe('false');
   expect(screen.queryByRole('button', { name: '查看请求 try-g2' })).toBeNull();

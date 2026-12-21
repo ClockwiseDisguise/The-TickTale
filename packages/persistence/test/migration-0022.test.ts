@@ -26,6 +26,8 @@ it('preserves known terminal fields and keeps ambiguous historical fields replac
     const upgrade = journal.entries.find(entry => entry.idx === 22);
     expect(upgrade).toBeDefined();
     await client.exec(await migration(upgrade!.tag));
+    // The current repository also selects columns introduced after this migration.
+    for (const { tag } of journal.entries.filter(entry => entry.idx > 22)) await client.exec(await migration(tag));
     const archive = createPostgresGameArchiveRepository(db);
     const viewer = { kind: 'participant', accountId: 'a' as AccountId } as const;
     const gameId = 'formal' as GameId;

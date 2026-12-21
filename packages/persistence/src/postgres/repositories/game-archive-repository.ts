@@ -1,6 +1,6 @@
 import type { GameArchiveEventInput, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
 import type { GameId } from '@ticktale/core';
-import { and, asc, eq, exists, gt, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, isNotNull, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   validateSimulationActors, archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
@@ -31,9 +31,12 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
   return {
     async start(input) {
       validateSimulationActors(input);
-      const { participants: actors, ...game } = input;
+      const { participants: actors, starter, ...game } = input;
       await database.transaction(async tx => {
-        const [inserted] = await tx.insert(gameRecords).values({ ...game, status: 'running' })
+        const [inserted] = await tx.insert(gameRecords).values({
+          ...game, status: 'running', starterDisplayName: starter?.displayName,
+          starterUsername: starter && sql`(select username from ${schema.accounts} where id = ${starter.accountId})`,
+        })
           .onConflictDoNothing({ target: gameRecords.gameId }).returning({ gameId: gameRecords.gameId });
         if (inserted && actors.length > 0) {
           await tx.insert(participants).values(actors.map(actor => ({ ...actor, gameId: game.gameId })));
@@ -126,11 +129,14 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
     },
     async list(viewer, query) {
       const limit = recordPageSize(query.limit, 100);
+      const needle = query.query;
+      const match = viewer.kind === 'admin' && needle?.startsWith('@')
+        ? eq(gameRecords.starterUsername, needle.slice(1).toLowerCase())
+        : needle ? or(...[gameRecords.title, gameRecords.roomId, gameRecords.gameId,
+            ...(viewer.kind === 'admin' ? [gameRecords.starterDisplayName, gameRecords.starterUsername] : []),
+          ].map(field => sql`strpos(lower(${field}), lower(${needle})) > 0`)) : undefined;
       const rows = await database.select().from(gameRecords).where(and(
-        scope(viewer),
-        query.query ? sql`(strpos(lower(${gameRecords.title}), lower(${query.query})) > 0
-          or strpos(lower(${gameRecords.gameId}), lower(${query.query})) > 0
-          or strpos(lower(${gameRecords.roomId}), lower(${query.query})) > 0)` : undefined,
+        scope(viewer), match,
         query.source && eq(gameRecords.source, query.source),
         query.roster && eq(gameRecords.roster, query.roster),
         query.storytellerType && eq(gameRecords.storytellerType, query.storytellerType),

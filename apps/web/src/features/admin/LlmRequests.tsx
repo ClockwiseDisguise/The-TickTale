@@ -2,6 +2,7 @@ import { CompactGroup } from '../../shared/ui/CompactControls';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { isOffset, isOption, isRecord, isString, stringFields, useViewState } from '../../shared/pageState';
 import { ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { roleById } from '../../shared/roles/catalog';
 import type { LlmRequestListDto, LlmRequestMetadataDto } from '@ticktale/protocol';
 import { Pager, ReadState, SelectFilter, time } from '../records/controls';
 import { queryString } from '../records/transport';
@@ -10,7 +11,7 @@ import { listAttempts } from './llmTransport';
 import { AttemptDetail, attemptKind, executionStatus, parseStatus, taskLabel, transportStatus } from './AttemptDetail';
 
 const initial = { gameId: '', actorId: '', actorKind: '', roleId: '', seat: '', task: '', model: '', status: '', startedFrom: '', startedTo: '' };
-const fields = { gameId: '对局 ID', model: '模型', task: '任务', actorId: '发起方 ID', roleId: '角色 ID', seat: '座位' };
+const fields = { model: '模型', task: '任务', actorId: '发起方 ID', roleId: '角色 ID', seat: '座位' };
 const validFilterFields = stringFields(initial);
 const validFilter = (value: unknown): value is typeof initial => validFilterFields(value)
   && isOption(value.status, transportStatus) && ['', 'player', 'storyteller'].includes(value.actorKind)
@@ -121,8 +122,8 @@ function RequestTable({ items, onSelect }: { items: readonly LlmRequestMetadataD
     <tbody>{items.map(item => <tr key={item.attemptId} className={isIssue(item) ? 'trace-row--issue' : undefined}>
       <td className="admin-table__nowrap admin-table__muted">{time(item.startedAt)}</td>
       <td>{item.provider && <><span className="admin-badge admin-badge--muted">{item.provider}</span>{' '}</>}<span className="admin-table__primary">{item.model}</span>{item.kind !== 'initial' && <span className="admin-table__muted"> · {attemptKind[item.kind]}</span>}</td>
-      <td className="admin-table__nowrap">{item.actorKind === 'storyteller' ? '说书人' : item.seat !== null ? `${item.seat} 号` : '玩家'}{item.roleId ? ` · ${item.roleId}` : ''}</td>
-      <td className="admin-table__nowrap">{taskLabel(item.task)}<span className="admin-table__muted"> · D{item.day}</span></td>
+      <td className="admin-table__nowrap">{item.actorKind === 'storyteller' ? '说书人' : item.seat !== null ? `${item.seat} 号` : '玩家'}{item.roleId ? ' · ' + (roleById(item.roleId)?.name ?? '未知角色') : ''}</td>
+      <td className="admin-table__nowrap">{taskLabel(item.task)}<span className="admin-table__muted"> · 第 {item.day} 天</span></td>
       <td className="admin-table__nowrap"><span className={statusTone(item.status)}>{transportStatus[item.status]}</span>
         {item.parseStatus === 'failed' && <span className="admin-table__muted"> · 解析{parseStatus[item.parseStatus]}</span>}
         {item.executionStatus !== 'unknown' && item.executionStatus !== 'accepted' && <span className="admin-table__muted"> · {executionStatus[item.executionStatus]}</span>}
@@ -213,7 +214,7 @@ export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGa
     </div>
 
     {filter.gameId && <div className="trace-scope-bar">
-      <span>当前仅看对局 <code>{filter.gameId}</code></span>
+      <span>仅显示本局的 AI 请求</span>
       <div className="trace-scope-bar__actions">
         <button type="button" className="text-button" onClick={() => onGame(filter.gameId)}>查看对局复盘</button>
         <button type="button" className="text-button" onClick={() => apply({ ...filter, gameId: '' })}>返回全部对局</button>
@@ -253,8 +254,7 @@ export function LlmRequests({ gameId, onGame, onDenied }: { gameId: string; onGa
             <div className="trace-group__row">
               <button type="button" className="trace-group__toggle" aria-expanded={expanded} onClick={() => toggleGroup(group.gameId)}>
                 {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-                <strong className="trace-group__id">对局 {group.gameId}</strong>
-                <span className="trace-group__meta">房间 #{group.roomId}</span>
+                <strong className="trace-group__id">房间 #{group.roomId}</strong>
                 <span className="trace-group__meta">{time(group.latestAt)}</span>
                 <span className="trace-group__model">{modelSummary}</span>
                 <span className="admin-badge admin-badge--muted">{group.items.length} 次</span>

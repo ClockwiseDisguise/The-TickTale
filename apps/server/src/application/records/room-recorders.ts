@@ -1,5 +1,4 @@
-import type { RoomArchiveObserver, RoomView } from '@ticktale/room';
-import type { GameId } from '@ticktale/core';
+import type { RoomArchiveObserver } from '@ticktale/room';
 import type { AccountServices } from '../accounts/services.js';
 import type { Logger } from '../../infrastructure/logger.js';
 import { createMemoryRecordRepositories } from '../../infrastructure/record-repositories.js';
@@ -35,9 +34,9 @@ export function createRoomRecorders(services: AccountServices, now: () => number
   };
   const archive: ReturnType<typeof createGameArchiveRecorder> = {
     observer,
-    async start(room: RoomView, id: GameId) {
+    async start(room, id, starter) {
       if (room.members.some(member => member.guest)) temporary.set(id, create(createMemoryRecordRepositories()));
-      await forGame(id).archive.start(room, id);
+      await forGame(id).archive.start(room, id, starter);
     },
     chat: event => { if (event.gameId) forGame(event.gameId).archive.chat(event); },
     finish: result => forGame(result.gameId).archive.finish(result),

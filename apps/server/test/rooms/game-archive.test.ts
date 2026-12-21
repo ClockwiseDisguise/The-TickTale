@@ -12,6 +12,9 @@ it('archives the exact seat stream, public chat and fixed storyteller while inte
     const seat = table.humans.get(1)!;
     const viewer = { kind: 'participant', accountId: seat.id as AccountId } as const;
     const id = (await table.game()).id as GameId;
+    expect(await archive.detail({ kind: 'admin' }, id)).toMatchObject({ starterDisplayName: table.owner.displayName,
+      starterUsername: null });
+    expect(await archive.detail(viewer, id)).not.toHaveProperty('starterUsername');
     expect(await archive.detail(viewer, id)).toMatchObject({ source: 'room', roster: 'mixed', status: 'running' });
     await table.until(game => game.lifecycle === 'ready' && !game.busy, 'setup');
     await table.command('enterNight');
@@ -49,7 +52,7 @@ it('serializes retries and drains in-flight writes before interruption, preservi
   const room: RoomView = { id: roomId, status: 'playing', title: 'retry', hostId: accountId, storyteller: { kind: 'human', accountId },
     seatCount: 5, memberLimit: 6, spectatorVisibility: 'public', members: [{ accountId, seat: null, displayName: 'Host', joinedAt: 0 }],
     version: 1, createdAt: 1, updatedAt: 10 };
-  await recorder.start(room, gameId);
+  await recorder.start(room, gameId, room.members[0]!);
   const emit = (seq: number) => {
     const entry = { seq, at: 10, body: 'body ' + seq, sender: { accountId, displayName: 'Host' } };
     recorder.chat({ gameId, roomId, channel: 'public', seatRecipients: [], recipients: [accountId], entry,
@@ -86,7 +89,7 @@ it('retries a known terminal result at shutdown after an extended storage outage
   const gameId = 'terminal-retry' as GameId, accountId = 'human' as AccountId;
   await recorder.start({ id: '111111' as RoomId, title: '', status: 'playing', hostId: accountId, storyteller: { kind: 'ai' },
     seatCount: 5, memberLimit: 6, spectatorVisibility: 'public', members: [{ accountId, seat: 1, displayName: 'A', joinedAt: 0 }],
-    version: 1, createdAt: 1, updatedAt: 10 }, gameId);
+    version: 1, createdAt: 1, updatedAt: 10 }, gameId, { accountId, displayName: 'A' });
   const persist = archive.update.bind(archive);
   let available = false;
   vi.spyOn(archive, 'update').mockImplementation(async (id, changes) => {
@@ -118,7 +121,7 @@ it('retries the identical registration after a lost commit acknowledgement', asy
     await persist(input);
     throw Error('lost acknowledgement');
   });
-  await recorder.start(registrationRoom, gameId);
+  await recorder.start(registrationRoom, gameId, registrationRoom.members[0]!);
   expect(start).toHaveBeenCalledTimes(2);
   expect(start.mock.calls[1]).toEqual(start.mock.calls[0]);
   expect(await archive.detail({ kind: 'admin' }, gameId)).toMatchObject({ status: 'running' });
@@ -139,7 +142,7 @@ it.each([true, false])('reconciles an uncertain registration during shutdown (co
     throw failure;
   });
   const lookup = vi.spyOn(archive, 'detail').mockRejectedValue(failure);
-  await expect(recorder.start(registrationRoom, gameId)).rejects.toThrow('game archive registration failed');
+  await expect(recorder.start(registrationRoom, gameId, registrationRoom.members[0]!)).rejects.toThrow('game archive registration failed');
   recorder.interrupt(gameId);
   await expect(recorder.flush(gameId)).rejects.toThrow('game archive flush failed');
   await expect(recorder.dispose()).rejects.toThrow('game archive flush failed');
@@ -163,7 +166,7 @@ it('drains an in-flight registration that committed but never returned confirmat
     await gate;
     throw Error('lost acknowledgement');
   });
-  const registration = recorder.start(registrationRoom, gameId);
+  const registration = recorder.start(registrationRoom, gameId, registrationRoom.members[0]!);
   const drain = recorder.flush(gameId);
   release();
   await expect(registration).rejects.toThrow('game archive registration failed');
@@ -175,7 +178,7 @@ it('keeps a trace collection gap pending until the archive marker can be persist
   const repository = createInMemoryGameArchiveRepository();
   const gameId = 'trace-write-gap' as GameId;
   const archive = createGameArchiveRecorder(repository, () => 20, { info() {}, warn() {}, error() {} });
-  await archive.start(registrationRoom, gameId);
+  await archive.start(registrationRoom, gameId, registrationRoom.members[0]!);
   const save = repository.update.bind(repository);
   let unavailable = true;
   vi.spyOn(repository, 'update').mockImplementation(async (id, changes) => {

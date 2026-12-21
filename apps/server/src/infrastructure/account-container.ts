@@ -113,14 +113,15 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
   const warnOnOpen = options.skipAdmissionWarning !== true;
   if (config.storage === 'memory') {
     logger.warn('TICKTALE_STORAGE=memory: accounts and sessions are lost on restart; use database for deployments');
-    const records = createMemoryRecordRepositories();
+    const accounts = createInMemoryAccountRepository();
+    const records = createMemoryRecordRepositories(accounts);
     const invitationCodeRepository = createInMemoryInvitationCodeRepository();
     const { invitationCodes, admissionPlugins } = composeAdmissions(
       config, invitationCodeRepository, createInMemoryRegistrationSubjectRepository(), now, logger, warnOnOpen,
     );
     return {
       ...createAccountServices(
-        createInMemoryAccountRepository(),
+        accounts,
         createInMemoryFriendRepository(),
         records,
         invitationCodeRepository,

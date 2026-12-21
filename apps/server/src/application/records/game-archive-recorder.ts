@@ -160,13 +160,14 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     markIncomplete(gameId: GameId) {
       return enqueue(gameId, async () => { missing.add(gameId); });
     },
-    async start(room: RoomView, gameId: GameId) {
+    async start(room: RoomView, gameId: GameId, starter: NonNullable<GameArchiveStart['starter']>) {
       const participants = actors(room, simulator);
       const players = participants.filter(actor => actor.kind === 'player');
       const ai = players.filter(actor => actor.actorType === 'ai').length;
       const accounts = new Set(participants.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
       active.set(gameId, { actors: participants, accounts, orders: new Map(), players: new Map(), finished: false });
       await track(gameId, register({ gameId, roomId: room.id, title: room.title, startedAt: recordingNow(),
+        starter: { accountId: starter.accountId, displayName: simulator?.displayName ?? starter.displayName },
         source: simulator?.live ? 'live-storytelling' : simulator ? 'simulation' : 'room',
         roster: !ai ? 'human' : ai === players.length ? 'ai' : 'mixed',
         storytellerType: room.storyteller.kind, participants }));

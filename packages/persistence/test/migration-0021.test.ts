@@ -33,6 +33,8 @@ it('upgrades visible positions and existing model diagnostics from 0020', async 
     const upgrade = journal.entries.find(entry => entry.idx === 21);
     expect(upgrade).toBeDefined();
     await client.exec(await migration(upgrade!.tag));
+    // The current repositories also select columns introduced after this migration.
+    for (const { tag } of journal.entries.filter(entry => entry.idx > 21)) await client.exec(await migration(tag));
     const archive = createPostgresGameArchiveRepository(db);
     const human = { kind: 'participant', accountId: 'player' as AccountId } as const;
     const gameId = 'live' as GameId;
@@ -47,8 +49,6 @@ it('upgrades visible positions and existing model diagnostics from 0020', async 
     });
     expect(await archive.events({ kind: 'participant', accountId: 'host' as AccountId }, gameId, { limit: 1 }))
       .toMatchObject({ items: [{ id: 'visible:1', payload: { entry: { id: 'public-1' } } }], nextCursor: null });
-    // The current repository also selects columns introduced after this migration.
-    for (const { tag } of journal.entries.filter(entry => entry.idx > 21)) await client.exec(await migration(tag));
     expect(await createPostgresLlmRequestRepository(db).detail('attempt')).toMatchObject({
       status: 'failed', error: { code: 'http', message: 'already saved' },
     });

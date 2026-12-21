@@ -69,7 +69,9 @@ export function archiveParticipantUpdate(
 }
 
 export function projectArchiveSummary(game: GameArchiveSummary, viewer: GameArchiveViewer): GameArchiveSummary {
-  return viewer.kind === 'admin' || game.revealed ? game : { ...game, winner: null };
+  if (viewer.kind === 'admin') return game;
+  const { starterDisplayName, starterUsername, ...summary } = game;
+  return game.revealed ? summary : { ...summary, winner: null };
 }
 
 export function projectArchiveParticipant(

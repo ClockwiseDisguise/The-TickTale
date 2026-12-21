@@ -288,6 +288,7 @@ export const adminRoomSchema = z.strictObject({
   status: roomStateSchema,
   hostId: identifierSchema,
   hostDisplayName: visibleTextSchema(24).nullable(),
+  starterDisplayName: visibleTextSchema(24).nullish(),
   storyteller: storytellerSchema,
   storytellerDisplayName: visibleTextSchema(24).nullable(),
   seatCount: seatSchema,

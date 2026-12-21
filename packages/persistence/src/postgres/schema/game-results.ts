@@ -10,6 +10,8 @@ export const gameRecords = pgTable('game_records', {
   endedAt: bigint('ended_at', { mode: 'number' }),
   roomId: text('room_id').$type<RoomId>(),
   title: text('title'),
+  starterDisplayName: text('starter_display_name'),
+  starterUsername: text('starter_username'),
   source: text('source').$type<GameArchiveSource>().notNull().default('legacy'),
   startedAt: bigint('started_at', { mode: 'number' }),
   status: text('status').$type<GameArchiveStatus>().notNull().default('finished'),

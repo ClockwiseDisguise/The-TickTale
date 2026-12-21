@@ -32,8 +32,8 @@ export async function createTestServer(
     TICKTALE_REGISTRATION_PLUGINS: 'open',
     ...overrides.env,
   });
-  const records = createMemoryRecordRepositories();
   const accountRepository = createInMemoryAccountRepository();
+  const records = createMemoryRecordRepositories(accountRepository);
   const invitationCodeRepository = createInMemoryInvitationCodeRepository();
   // 插件与 AccountServices 必须共用同一邀请码服务实例，否则消耗与回滚会串到另一份仓库视图。
   const invitationCodes = createInvitationCodeService({ repository: invitationCodeRepository, now: Date.now });

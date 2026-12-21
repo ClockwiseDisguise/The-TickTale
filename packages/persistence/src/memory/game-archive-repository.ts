@@ -1,5 +1,5 @@
 import type {
-  GameArchiveEvent, GameArchiveRepository, GameArchiveSummary,
+  AccountRepository, GameArchiveEvent, GameArchiveRepository, GameArchiveSummary,
   GameArchiveViewer,
 } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
@@ -25,14 +25,14 @@ function canView(game: StoredArchive, viewer: GameArchiveViewer): boolean {
   return viewer.kind === 'admin' || game.streams.has(viewer.accountId);
 }
 
-export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
+export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepository, 'findById'>): GameArchiveRepository {
   const games = new Map<GameId, StoredArchive>();
 
   return {
     async start(input) {
       validateSimulationActors(input);
       if (games.has(input.gameId)) return;
-      const { participants, ...game } = structuredClone(input);
+      const { participants, starter, ...game } = structuredClone(input);
       const actors = new Map(participants.map(actor => [actor.actorId, archiveParticipant(actor)]));
       const seats = participants.flatMap(actor => actor.seat === null ? [] : [actor.seat]);
       if (actors.size !== participants.length || new Set(seats).size !== seats.length
@@ -40,8 +40,11 @@ export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
           || (actor.seat !== null && (actor.kind !== 'player' || !Number.isSafeInteger(actor.seat) || actor.seat <= 0)))) {
         throw new Error('invalid archive participants');
       }
+      const starterUsername = starter && accounts ? (await accounts.findById(starter.accountId))?.username : null;
+      if (games.has(game.gameId)) return;
       games.set(game.gameId, {
-        summary: { ...game, status: 'running', endedAt: null, winner: null, revealed: false, incomplete: false },
+        summary: { ...game, starterDisplayName: starter?.displayName ?? null, starterUsername: starterUsername ?? null,
+          status: 'running', endedAt: null, winner: null, revealed: false, incomplete: false },
         participants: actors,
         events: new Map(),
         streams: new Map(participants.flatMap(actor => actor.accountId === null ? []
@@ -86,7 +89,13 @@ export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
     async list(viewer, query) {
       const needle = query.query?.toLowerCase();
       const rows = [...games.values()].filter(game => canView(game, viewer)).map(game => game.summary)
-        .filter(game => !needle || [game.title, game.gameId, game.roomId].some(value => value?.toLowerCase().includes(needle)))
+        .filter(game => {
+          if (!needle) return true;
+          if (viewer.kind === 'admin' && needle.startsWith('@')) return game.starterUsername === needle.slice(1);
+          const fields = [game.title, game.gameId, game.roomId];
+          if (viewer.kind === 'admin') fields.push(game.starterDisplayName ?? null, game.starterUsername ?? null);
+          return fields.some(value => value?.toLowerCase().includes(needle));
+        })
         .filter(game => (!query.source || game.source === query.source)
           && (!query.roster || game.roster === query.roster)
           && (!query.storytellerType || game.storytellerType === query.storytellerType)
