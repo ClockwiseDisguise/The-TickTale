@@ -26,6 +26,8 @@ import { consoleLogger, type Logger } from '../infrastructure/logger.js';
 
 export interface ApplicationOptions {
   readonly roomGuests?: RoomGuests;
+  readonly onGuestRoomAction?: (event: 'guestRooms' | 'guestJoins' | 'guestGames') => void;
+  readonly onStoryDeal?: () => void;
   readonly now?: () => number;
   /** Host time for archive lifecycle and model receipts when gameplay uses a simulated clock. */
   readonly recordingNow?: () => number;
@@ -75,7 +77,7 @@ function createInviteToken() {
   return Array.from({ length: 8 }, () => inviteAlphabet[randomInt(inviteAlphabet.length)]).join('');
 }
 
-// 电子魔典的房间由服务器私有实例创建，随机入座令牌只在实例内使用。
+// 线下说书的房间由服务器私有实例创建，随机入座令牌只在实例内使用。
 // 用实例独有的密钥校验同一批虚拟玩家，不对每个座位重复计算用户口令哈希。
 function createSimulationRoomKeys() {
   const secret = randomBytes(32);
@@ -95,7 +97,9 @@ export function createApplication(services: AccountServices, cookieName: string,
   const registry = options.registry ?? createOfficialRegistry();
   const logger = options.logger ?? consoleLogger;
   const recordingNow = options.recordingNow ?? now;
-  const records = createRoomRecorders(services, recordingNow, logger, options.simulationOwner);
+  const records = createRoomRecorders(services, recordingNow, logger, options.simulationOwner && {
+    ...options.simulationOwner, live: !!options.liveStorytelling,
+  });
   const { archive, traces } = records;
   const storytellerOrigin = new AsyncLocalStorage<{ requestId: string; trace: ReturnType<typeof traces.bind> }>();
   const listeners = new Set<(roomId: string) => void>();
@@ -154,6 +158,8 @@ export function createApplication(services: AccountServices, cookieName: string,
     onGameStarted: (room, gameId, scriptRoleIds, aiSpeech) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       roomAi.start(room, gameId, scriptRoleIds, aiSpeech);
+      if (records.isTemporary(gameId)) options.onGuestRoomAction?.('guestGames');
+      if (saved && !saved.restoring()) options.onStoryDeal?.();
     },
     onRoomEnded: (id, gameId) => {
       retire(id, gameId, 'finished');
@@ -411,6 +417,8 @@ export function createApplication(services: AccountServices, cookieName: string,
       }
       // RoomManager notifies after committed changes (including invitation joins).
       // Broadcasting here again duplicates every lobby update for every connection.
+      if (actor.guest && request.type === 'room.create') options.onGuestRoomAction?.('guestRooms');
+      if (actor.guest && request.type === 'room.join') options.onGuestRoomAction?.('guestJoins');
       return roomViewSchema.parse(result);
     },
   };
@@ -447,7 +455,15 @@ export function createApplication(services: AccountServices, cookieName: string,
   const reclaimTimer = options.manualClock ? undefined : setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
   timer?.unref();
   reclaimTimer?.unref();
-  return { application, invitations, publishAccountEvent, archive, roomAdministration: manager.administration,
+  const roomAdministration: typeof manager.administration = {
+    ...manager.administration,
+    async listAll(input) {
+      const { rooms, total } = await manager.administration.listAll(input);
+      // 以开局时的归档策略为准。游客离开后也不能生成指向临时档案的链接。
+      return { total, rooms: rooms.map(room => room.gameId && records.isTemporary(room.gameId) ? { ...room, gameId: null } : room) };
+    },
+  };
+  return { application, invitations, publishAccountEvent, archive, roomAdministration,
     roomInvites: { access: manager.access, share: manager.share, preview: manager.preview },
     expireRoomGuests: () => options.roomGuests?.expire(isLive => manager.reclaimExpiredGuests(isLive)),
     publicVoiceRoom: (roomId: string) => manager.publicVoiceRoom(roomId as RoomId),

@@ -211,7 +211,7 @@ it('keeps guest play separate from the offline assistant and account-only routes
   const { fetcher } = serve();
   render(<App />);
   await screen.findByAltText('登录验证码');
-  expect(screen.getByRole('link', { name: '电子魔典' }).getAttribute('href')).toBe('/storyteller/');
+  expect(screen.getByRole('link', { name: '线下说书' }).getAttribute('href')).toBe('/storyteller/');
   const clock = document.querySelector('.clock-dial');
   click('游客联机');
   expect(screen.getByRole('dialog', { name: '游客联机' })).toBeTruthy();

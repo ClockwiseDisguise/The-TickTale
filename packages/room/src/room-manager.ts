@@ -701,13 +701,21 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
         throw new RoomError('invalid-room', 'invalid room list range');
       }
+      const needle = input.query?.trim().toLowerCase();
       const rooms = (await deps.repository.list())
         .filter((room) => input.status === undefined || room.status === input.status)
-        .sort((left, right) => right.createdAt - left.createdAt
+        .filter(room => {
+          if (input.kind === 'guest' && !room.members.some(member => member.guest)) return false;
+          if (input.kind === 'account' && room.members.some(member => member.guest)) return false;
+          if (input.kind === 'ai' && room.storyteller.kind !== 'ai' && !room.members.some(member => member.ai)) return false;
+          return !needle || [room.id, room.title, room.script?.name, ...room.members.map(member => member.displayName)]
+            .some(value => value?.toLowerCase().includes(needle));
+        })
+        .sort((left, right) => right.updatedAt - left.updatedAt || right.createdAt - left.createdAt
           || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
       return {
         rooms: rooms.slice(offset, offset + limit)
-          .map((room) => roomAdminSummary(room, room.status === 'playing' && isGameRunning(room.id))),
+          .map((room) => roomAdminSummary(room, room.status === 'playing' && isGameRunning(room.id), sessions.get(room.id)?.gameId)),
         total: rooms.length,
       };
     },

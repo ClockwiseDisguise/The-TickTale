@@ -23,7 +23,7 @@ export type SinglePlayerMode = 'manual' | 'live-storytelling';
 
 export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { onLeave(): void; initialMode?: SinglePlayerMode }) {
   const live = mode === 'live-storytelling';
-  const title = live ? '电子魔典' : '单人模拟';
+  const title = live ? '线下说书' : '单人模拟';
   const [loaded, setLoaded] = useState<{ owner: UserProfile; session: SimulationSession; Workspace: WorkspaceView }>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);

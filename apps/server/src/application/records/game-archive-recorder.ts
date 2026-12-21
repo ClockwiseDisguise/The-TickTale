@@ -5,7 +5,7 @@ import type { AccountId, GameId, JournalEntry } from '@ticktale/core';
 import type { FinishedGame, RoomArchiveObserver, RoomChatEvent, RoomView } from '@ticktale/room';
 import type { Logger } from '../../infrastructure/logger.js';
 
-type Simulator = { readonly id: string; readonly displayName: string };
+type Simulator = { readonly id: string; readonly displayName: string; readonly live?: boolean };
 type PlayerSnapshot = Omit<GameArchiveParticipantUpdate, 'won'>;
 
 function actors(room: RoomView, simulator?: Simulator): GameArchiveActor[] {
@@ -167,7 +167,8 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       const accounts = new Set(participants.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
       active.set(gameId, { actors: participants, accounts, orders: new Map(), players: new Map(), finished: false });
       await track(gameId, register({ gameId, roomId: room.id, title: room.title, startedAt: recordingNow(),
-        source: simulator ? 'simulation' : 'room', roster: !ai ? 'human' : ai === players.length ? 'ai' : 'mixed',
+        source: simulator?.live ? 'live-storytelling' : simulator ? 'simulation' : 'room',
+        roster: !ai ? 'human' : ai === players.length ? 'ai' : 'mixed',
         storytellerType: room.storyteller.kind, participants }));
     },
     chat(event: RoomChatEvent) {

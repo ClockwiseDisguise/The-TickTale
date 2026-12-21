@@ -3,7 +3,7 @@ import { journalEntrySchema } from '@ticktale/core';
 import { identifierSchema, timestampSchema } from '../schemas/common.js';
 import { gameAlignmentSchema } from '../dto/stats.js';
 
-const source = z.enum(['room', 'simulation', 'legacy']);
+const source = z.enum(['room', 'simulation', 'live-storytelling', 'legacy']);
 const roster = z.enum(['human', 'mixed', 'ai']);
 const storytellerType = z.enum(['human', 'ai', 'unknown']);
 const status = z.enum(['running', 'finished', 'interrupted']);
@@ -11,6 +11,7 @@ const scope = z.enum(['visible', 'full']);
 const queryNumber = z.union([z.string().regex(/^\d+$/).transform(Number), z.number()]).pipe(timestampSchema);
 const queryFlag = z.enum(['true', 'false']).transform(value => value === 'true');
 export const gameRecordListQuerySchema = z.strictObject({
+  query: z.string().trim().max(64).optional(),
   limit: queryNumber.pipe(z.number().min(1).max(100)).default(25), source: source.optional(), roster: roster.optional(),
   storytellerType: storytellerType.optional(), status: status.optional(), favorites: queryFlag.optional(),
   afterAt: queryNumber.optional(), afterGameId: identifierSchema.optional(),

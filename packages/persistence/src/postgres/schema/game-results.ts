@@ -22,7 +22,7 @@ export const gameRecords = pgTable('game_records', {
   check('game_records_winner_valid', sql`${table.winner} in ('good', 'evil')`),
   check('game_records_ended_at_safe', sql`${table.endedAt} between 0 and 9007199254740991`),
   check('game_records_started_at_safe', sql`${table.startedAt} between 0 and 9007199254740991`),
-  check('game_records_source_valid', sql`${table.source} in ('room', 'simulation', 'legacy')`),
+  check('game_records_source_valid', sql`${table.source} in ('room', 'simulation', 'live-storytelling', 'legacy')`),
   check('game_records_status_valid', sql`${table.status} in ('running', 'finished', 'interrupted')`),
   check('game_records_roster_valid', sql`${table.roster} in ('human', 'mixed', 'ai')`),
   check('game_records_storyteller_type_valid', sql`${table.storytellerType} in ('human', 'ai', 'unknown')`),

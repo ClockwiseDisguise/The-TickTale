@@ -10,7 +10,8 @@ import { consoleLogger, type Logger } from './infrastructure/logger.js';
 import { createSinglePlayerService } from './application/simulator/single-player.js';
 import { createGuestStorytellers } from './application/simulator/guest-storyteller.js';
 import { createRoomGuests } from './application/rooms/guest-sessions.js';
-import { createInMemoryGameArchiveRepository, createInMemoryLlmRequestRepository } from '@ticktale/persistence';
+import { createInMemoryGameArchiveRepository, createInMemoryLlmRequestRepository, createInMemoryModeUsageRepository, createInMemoryStorySaveRepository } from '@ticktale/persistence';
+import { createModeUsage } from './application/records/mode-usage.js';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
 import { createRoomPlayerModel } from './application/ai-player/runtime/room-player-model.js';
@@ -21,7 +22,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { startupPlayerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'liveStorytelling' | 'roomGuests'> {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'liveStorytelling' | 'roomGuests' | 'onStoryDeal' | 'onGuestRoomAction'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;
@@ -41,6 +42,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   const logger = options.logger ?? consoleLogger;
   const now = options.now ?? Date.now;
   const container = options.container ?? await createAccountContainer(config, logger, { now });
+  const usage = createModeUsage(container.modeUsage ?? createInMemoryModeUsageRepository(), now, logger);
+  const storySaves = container.storySaves ?? createInMemoryStorySaveRepository();
   let runtime: ReturnType<typeof createApplication> | undefined;
   let retentionTimer: ReturnType<typeof setInterval> | undefined;
   let expiring: Promise<void> | undefined;
@@ -98,7 +101,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     });
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
     const retentionMs = (config.llmTraceRetentionDays ?? 7) * 86_400_000;
-    const roomGuests = createRoomGuests(config.cookieName, now);
+    const roomGuests = createRoomGuests(config.cookieName, now, () => usage.record('guestSessions'));
     await container.gameArchive.interruptRunning(now());
     await container.llmRequests.interruptPending(now());
     await container.llmRequests.expireBodies(now(), retentionMs);
@@ -110,13 +113,15 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       ]).then(() => {}).finally(() => { expiring = undefined; });
     }, 60_000);
     retentionTimer.unref();
-    runtime = createApplication(container, config.cookieName, { ...appOptions, roomGuests, createRoomPlayer, releaseGames: release.games('ordinary') });
+    runtime = createApplication(container, config.cookieName, { ...appOptions, roomGuests, createRoomPlayer,
+      onGuestRoomAction: usage.record, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
-      storySaves: container.storySaves,
+      storySaves, onStoryOpen: () => usage.record('accountVisits'),
       verifyOwner: (id, password) => container.verifyAccountPassword(id as AccountId, password),
       createRuntime: (now, progression) => createApplication(container, config.cookieName, {
         ...appOptions, ...progression, now, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
+        onStoryDeal: () => usage.record('accountDeals'),
       }),
     });
     guestStorytellers = createGuestStorytellers(now, (clock, progression) => {
@@ -124,8 +129,9 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       const gameArchive = createInMemoryGameArchiveRepository();
       return createApplication({ ...container, gameArchive, llmRequests: createInMemoryLlmRequestRepository(gameArchive) }, config.cookieName, {
         registry, logger, ...progression, now: clock, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
+        onStoryDeal: () => usage.record('guestDeals'),
       });
-    });
+    }, () => usage.record('guestStories'));
     const app = runtime.application;
     const socketApp = release.verifying() ? { ...app, resolveSession(cookie: string | undefined) {
       if (release.verifying()) return Promise.reject(new Error('版本验收中'));
@@ -142,6 +148,11 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       voiceService: voice, roomGuests, roomInvites: runtime.roomInvites,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
+      async readUsage(input) {
+        const [days, saves] = await Promise.all([usage.days(),
+          storySaves.listForAdmin(input, id => container.administration.find(id as AccountId))]);
+        return { days, saves, roomGuestSessions: roomGuests.sessionCount(), guestStories: guestStorytellers!.summaries() };
+      },
       captcha: options.captcha ?? createCaptchaService({ now }), logger, singlePlayer });
     server = createNodeServer(handler) as ApplicationServer;
     server.requestTimeout = 15_000;
@@ -173,6 +184,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     // Close both admission lanes immediately while their internal receipt sources drain.
     const results = await Promise.allSettled([httpClosed, guestStorytellers?.dispose(), singlePlayer?.dispose(), runtime?.dispose()]);
     for (const row of results) if (row.status === 'rejected') errors.push(row.reason);
+    await usage.flush();
     try { await container.close(); } catch (error) { errors.push(error); }
     if (errors.length) throw errors.length === 1 ? errors[0] : new AggregateError(errors, 'Server shutdown failed');
   })();

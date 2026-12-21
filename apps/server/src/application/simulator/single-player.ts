@@ -55,6 +55,7 @@ export function createSinglePlayerService(options: {
     random?: RandomSource;
     liveStorytelling?: { memberName(id: string): string | undefined; saved?: { roomId: string; gameId: string; restoring(): boolean } } }) => SinglePlayerRuntime;
   storySaves?: StorySaveRepository;
+  onStoryOpen?(): void;
   /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
   now?: () => number;
   verifyOwner?: (id: string, password: string) => Promise<boolean>;
@@ -292,7 +293,7 @@ export function createSinglePlayerService(options: {
       const host = { ...owner, displayName: mode === 'ai-storyteller' ? '房主管理' : '说书人' };
       sim.profiles.set(host.id, host);
       sim.hostId = host.id;
-      const room = await send(sim, host, 'room.create', { title: mode === 'live-storytelling' ? '电子魔典' : mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
+      const room = await send(sim, host, 'room.create', { title: mode === 'live-storytelling' ? '线下说书' : mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
       sim.roomId = room.id;
       await send(sim, host, 'room.chooseStoryteller', { roomId: room.id, kind: mode === 'ai-storyteller' ? 'ai' : 'human' });
       if (mode === 'live-storytelling') await send(sim, host, 'room.setRoutineConfirmation', { roomId: room.id, confirmRoutineActions: false });
@@ -381,7 +382,11 @@ export function createSinglePlayerService(options: {
         const parsed = simulationCreateSchema.safeParse(input);
         if (!parsed.success) throw new SinglePlayerError(400, 'invalid-request');
         const mode = parsed.data.mode;
-        if (mode === 'live-storytelling') return { state: await library.current(owner, slot, true) };
+        if (mode === 'live-storytelling') {
+          const state = await library.current(owner, slot, true);
+          options.onStoryOpen?.();
+          return { state };
+        }
         const sim = slot.simulations.get(mode) ?? await initialize(owner, mode);
         slot.simulations.set(mode, sim);
         return { state: await snapshot(sim) };

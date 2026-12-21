@@ -5,19 +5,19 @@ import { Modal } from '../../shared/ui/Modal';
 import type { RoomSnapshot } from '../game/model';
 import { previewSnapshot } from './GuestTourPreview';
 
-const hiddenKey = 'ticktale.guest.hideTutorial';
-function isHidden() {
-  try { return localStorage.getItem(hiddenKey) === '1'; } catch { return false; }
-}
+type TutorialMode = 'guest' | 'live' | 'manual';
 
-export function GuestGuide({ start }: { start(): void }) {
-  const [hidden, setHidden] = useState(isHidden);
+export function TutorialButton({ start, mode, ownerId }: { start(): void; mode: TutorialMode; ownerId?: string }) {
+  const hiddenKey = mode === 'guest' ? 'ticktale.guest.hideTutorial' : `ticktale.${mode}.hideTutorial:${ownerId}`;
+  const [hidden, setHidden] = useState(() => {
+    try { return localStorage.getItem(hiddenKey) === '1'; } catch { return false; }
+  });
   function hide() {
     setHidden(true);
     try { localStorage.setItem(hiddenKey, '1'); } catch { /* 内置浏览器可能禁用存储。 */ }
   }
   if (hidden) return null;
-  return <span className="guest-tutorial">
+  return <span className="guest-tutorial" data-mode={mode}>
     <button type="button" aria-label="新手教程" aria-haspopup="dialog" onClick={start}>
       <BookOpen size={16} /><span><span className="guest-tutorial__prefix">新手</span>教程</span>
     </button>
@@ -25,7 +25,7 @@ export function GuestGuide({ start }: { start(): void }) {
   </span>;
 }
 
-const steps = [
+const liveSteps = [
   { scene: 'deal', target: '.setup-readiness > button', title: '选本排座并分发',
     tip: '选内置剧本或自定义拼板，可一键随机预设，也能点圆桌座位微调，核对后点「核对并分发角色」。' },
   { scene: 'identity', target: '.decisions-panel .live-tool', title: '逐一给玩家看身份',
@@ -40,21 +40,38 @@ const steps = [
     tip: '讨论结束开放提名，按现场举手逐席记录（误录可撤销），完成计票并处决后进入下一夜。' },
 ] as const;
 
-export function guestTourStep(index: number, room: RoomSnapshot) {
+const manualSteps = [
+  { scene: 'deal', target: '.setup-readiness > button', title: '用说书人视角开局',
+    tip: '在「对局设置」选择剧本和人数，虚拟玩家会自动入座。随机预设角色，或点圆桌上的座位逐个选角，核对后分发。' },
+  { scene: 'actors', target: '.single-player-actor-list', title: '切换身份，查看各自的牌',
+    tip: '在左侧「切换身份」选择玩家，打开「我的角色」查看身份。手机点左上角两条横线展开侧栏。切回说书人，在待办中进入首夜。' },
+  { scene: 'tasks', target: '.single-player-tasks', title: '跟着待办完成行动',
+    tip: '点玩家的待办会切到对应视角。例如占卜师要选两名玩家，选好后提交，再处理说书人的待办。' },
+  { scene: 'confirm', target: '.action-shell__choice', title: '以说书人身份裁决',
+    tip: '在「能力决策」核对系统标出的真实结果，考虑中毒或醉酒后确认信息。处理完夜间待办，点「确认结算，进入白天」。' },
+  { scene: 'dayTasks', target: '.single-player-tasks', title: '推进白天与投票',
+    tip: '从待办进入提名，切换玩家发起提名并逐席投票。确认推进后结算处决，进入下一夜。模拟对局不计入正式战绩。' },
+] as const;
+
+export function tutorialStep(index: number, room: RoomSnapshot, mode: TutorialMode) {
+  const steps = mode === 'manual' ? manualSteps : liveSteps;
   const step = steps[index]!;
   const snapshot = previewSnapshot(step.scene, room);
   const tab = snapshot.phase === 'day' ? 'vote' : snapshot.phase === 'night' || step.scene === 'identity' ? 'decisions' : 'settings';
-  return { ...step, index, snapshot, tab, table: false } as const;
+  const tip = mode === 'live' && step.scene === 'deal'
+    ? '点「切换存档」可新建或继续对局。选择剧本和人数，随机预设或点座位单独选角，核对后分发。进度会自动保存到账号。'
+    : step.tip;
+  return { ...step, tip, index, total: steps.length, snapshot, tab, table: false } as const;
 }
 
-type Tour = ReturnType<typeof guestTourStep>;
+type Tour = ReturnType<typeof tutorialStep>;
 
 export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: number): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
   const next = useRef<HTMLButtonElement>(null);
-  const last = step.index === steps.length - 1;
+  const last = step.index === step.total - 1;
   const phase = step.snapshot.phase === 'setup' ? '开局' : step.snapshot.phase === 'night' ? '首夜' : '白天';
 
   useLayoutEffect(() => {
@@ -122,7 +139,7 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
     <div ref={ring} className="guest-tour__ring" aria-hidden="true" />
     <aside ref={card} className="guest-tour__note" aria-label="新手教程">
       <div className="guest-tour__progress">
-        <span><BookOpen size={16} />{phase} · {step.index + 1} / {steps.length}</span>
+        <span><BookOpen size={16} />{phase} · {step.index + 1} / {step.total}</span>
         <button type="button" onClick={() => navigate()}>跳过教程</button>
       </div>
       <div aria-live="polite" aria-atomic="true"><h2>{step.title}</h2><p>{step.tip}</p></div>
@@ -146,7 +163,7 @@ export function GuestHelp({ start }: { start?: () => void }) {
         <p>一台设备就能主持整桌游戏。请保持联网，其他玩家不用登录。</p>
         <p>您可以选择现有剧本，也可以自己搭配角色。自定义剧本会随本局一起保留。</p>
         <p>中途离开后，请在 1 小时内用同一浏览器继续本局。</p>
-        <p>想长期保留进度，可以登录后在「电子魔典」里开局。</p>
+        <p>想长期保留进度，可以登录后在「线下说书」里开局。</p>
       </div>
     </Modal>}
   </>;

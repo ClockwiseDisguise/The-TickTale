@@ -8,7 +8,7 @@ import { createLlmRequestRecorder, type LlmRequestRecorder } from './llm-request
 
 /** 在开始写档前按本局成员确定存储位置。此后即使游客退出、转让房主，也不会改写为正式局。 */
 export function createRoomRecorders(services: AccountServices, now: () => number, logger: Logger,
-  simulator?: { id: string; displayName: string }) {
+  simulator?: { id: string; displayName: string; live?: boolean }) {
   function create(repositories: Pick<AccountServices, 'gameArchive' | 'llmRequests'>) {
     const archive = createGameArchiveRecorder(repositories.gameArchive, now, logger, simulator);
     const traces = createLlmRequestRecorder(repositories.llmRequests, now, async gameId => {

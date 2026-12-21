@@ -111,45 +111,47 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
 }
 
 
-/* 顶栏入口收起后，教程仍可从体验说明打开。 */
+/* 顶栏入口收起后，教程仍可从对局设置或游客体验说明打开。 */
 .guest-tutorial {
   display: inline-flex; align-items: center; flex: none; border-radius: 18px;
   color: #fff8df; background: #176358; border: 1px solid #114d46;
 }
 html[data-theme=light] .guest-tutorial { color: #123d38; background: #aee9d6; border-color: #78c5b4; }
-.guest-table .guest-tutorial button, .guest-tour__note button {
+.single-player-app .guest-tutorial button, .guest-tour__note button {
   display: inline-flex; justify-content: center; align-items: center; gap: 6px; border: 0;
   color: inherit; background: none; font: inherit; font-size: .875rem; cursor: pointer;
   min-height: 36px; padding: 0 10px;
 }
-.guest-table .guest-tutorial button:first-child { font-weight: 700; }
+.single-player-app .guest-tutorial button:first-child { font-weight: 700; }
 .guest-tutorial button:focus-visible { border-radius: 16px; outline: 2px solid currentColor; outline-offset: -3px; }
-.guest-table .guest-tutorial button { min-height: 32px; font-size: .84rem; white-space: nowrap; }
-.guest-table .guest-tutorial button + button { width: 32px; padding: 0; position: relative; }
+.single-player-app .guest-tutorial button { min-height: 32px; font-size: .84rem; white-space: nowrap; }
+.single-player-app .guest-tutorial button + button { width: 32px; padding: 0; position: relative; }
 .guest-tutorial button + button::before {
   content: ''; position: absolute; left: 0; height: 14px; border-left: 1px solid currentColor; opacity: .3;
 }
-.guest-table .guest-tutorial button:hover { text-decoration: underline; }
+.single-player-app .guest-tutorial button:hover { text-decoration: underline; }
 @media (max-width: 540px) {
-  .guest-table .game-app[data-phase=setup] .mobile-room-header:has(.guest-tutorial) .mobile-room-header__phase { display: none; }
-  .guest-table .game-app:not([data-phase=setup]) .guest-tutorial :is(.guest-tutorial__prefix, button:first-child svg) { display: none; }
-  .guest-table .game-app:not([data-phase=setup]) .guest-tutorial button:first-child { padding-inline: 7px; }
+  .single-player-app .game-app[data-phase=setup] .mobile-room-header:has(.guest-tutorial) .mobile-room-header__phase { display: none; }
+  .single-player-app .game-app:not([data-phase=setup]) .guest-tutorial :is(.guest-tutorial__prefix, button:first-child svg) { display: none; }
+  .single-player-app .game-app:not([data-phase=setup]) .guest-tutorial button:first-child { padding-inline: 7px; }
 }
 @media (max-width: 440px) {
-  .guest-table .guest-tutorial button:first-child svg { display: none; }
-  .guest-table .guest-tutorial button:first-child { padding-inline: 7px; }
+  .single-player-app .guest-tutorial button:first-child svg { display: none; }
+  .single-player-app .guest-tutorial button:first-child { padding-inline: 7px; }
+  .single-player-app .game-app .guest-tutorial:not([data-mode=guest]) button:first-child svg { display: block; }
+  .single-player-app .guest-tutorial:not([data-mode=guest]) button:first-child > span { display: none; }
 }
 @media (max-width: 404px) {
-  .guest-table .mobile-room-header__info h1 { font-size: .875rem; }
-  .guest-table .mobile-room-header:has(.guest-tutorial) { gap: 3px; }
+  .single-player-app .mobile-room-header__info h1 { font-size: .875rem; }
+  .single-player-app .mobile-room-header:has(.guest-tutorial) { gap: 3px; }
 }
 @media (max-width: 387px) {
   .guest-tutorial__prefix { display: none; }
 }
 @media (max-width: 345px) {
-  .guest-table .guest-tutorial button:first-child { padding-inline: 5px; }
-  .guest-table .game-app .guest-tutorial button:first-child svg { display: block; }
-  .guest-table .guest-tutorial button:first-child > span { display: none; }
+  .single-player-app .guest-tutorial button:first-child { padding-inline: 5px; }
+  .single-player-app .game-app .guest-tutorial button:first-child svg { display: block; }
+  .single-player-app .guest-tutorial button:first-child > span { display: none; }
 }
 
 /* 高亮的是工作台内的临时示例，透明遮罩连同方框内部一起拦截操作。 */
@@ -194,7 +196,7 @@ dialog.guest-tour {
   .guest-tour__progress, .guest-tour__progress button { font-size: .8rem; }
 }
 @media (max-width: 540px) {
-  .guest-table .game-app:not([data-phase=setup]):has([data-guest-preview]) .mobile-room-header .guest-tutorial { display: none; }
+  .single-player-app .game-app:not([data-phase=setup]):has([data-guest-preview]) .mobile-room-header .guest-tutorial { display: none; }
 }
 @media (min-width: 560px) and (max-width: 900px) and (max-height: 550px) {
   .guest-tour__note { width: min(44vw, 340px); }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { PROTOCOL_VERSION, type SimulationResponse } from '@ticktale/protocol';
 import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
 
 type TestServer = Awaited<ReturnType<typeof createTestServer>>;
@@ -87,6 +88,60 @@ async function accountId(server: TestServer, username: string): Promise<string> 
 }
 
 describe('admin HTTP API', () => {
+  it('按使用方式统计游客和账号，重连不重复建档，管理端只返回摘要', async () => {
+    const server = await startServer();
+    const path = '/api/admin/usage';
+    const cookie = await login(server, 'traveler');
+    expect((await request(server, path)).status).toBe(401);
+    expect((await request(server, path, { cookie })).status).toBe(403);
+    const post = (url: string, body: unknown, cookie?: string) => request(server, url, { method: 'POST', body, cookie });
+    const online = sessionCookie(await post('/api/auth/guest', { displayName: '联机游客' }));
+    await post('/api/auth/guest', { displayName: '联机游客' }, online);
+    const room = await (await post('/api/rooms', { title: '周末联机', roomKey: ROOM_KEY }, online)).json() as RoomRow;
+    const mode = { mode: 'live-storytelling' };
+    const guest = await post('/api/guest-storyteller', mode);
+    const token = sessionCookie(guest);
+    const temporary = (await guest.json() as SimulationResponse).state!;
+    await post('/api/guest-storyteller', mode, token);
+    const personal = (await (await post('/api/single-player', mode, cookie)).json() as SimulationResponse).state!;
+    const roles = ['slayer', 'soldier', 'mayor', 'poisoner', 'imp'];
+    for (const [state, prefix, auth] of [[temporary, '/api/guest-storyteller', token], [personal, '/api/single-player', cookie]] as const) {
+      const response = await post(prefix + '/' + state.id, { type: 'request', actorId: state.hostId, request: {
+        version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type: 'game.start',
+        payload: { roomId: state.snapshot.room.id, configuration: {
+          seatCount: 5, script: { id: 'test', name: '周末桌', roles, minPlayers: 5, maxPlayers: 15 },
+          times: { night: 15, chat: 60, nomination: 10, debate: 15, vote: 5 },
+          rolePresets: roles.map((role, i) => ({ seat: i + 1, role })),
+        } },
+      } }, auth);
+      expect(response.status).toBe(200);
+      await post(prefix + '/' + state.id, { type: 'snapshot' }, auth);
+    }
+    await promote(server, 'traveler');
+    const usage = await request(server, path + '?query=TRAVEL', { cookie });
+    expect(usage.status).toBe(200);
+    const data = await usage.json();
+    expect(data).toMatchObject({
+      roomGuestSessions: 1, guestStories: [{ seatCount: 5, phase: '待入夜' }],
+      days: expect.arrayContaining([expect.objectContaining({
+        guestSessions: 1, guestRooms: 1, guestStories: 1, guestDeals: 1, accountVisits: 1, accountDeals: 1,
+      })]),
+      saves: { owners: 1, total: 1, items: [{ username: 'traveler', scriptName: '周末桌', phase: '待入夜', gameId: expect.any(String) }] },
+    });
+    expect(JSON.stringify(data)).not.toMatch(/password|email|seed|steps|rolePresets|players|cookie|token|@qq|127\.0\.0\.1/i);
+    expect(JSON.stringify(data)).not.toContain(temporary.hostId);
+    expect(JSON.stringify(data)).not.toContain(temporary.id);
+    const games = await request(server, '/api/admin/games?source=live-storytelling', { cookie });
+    expect(await games.json()).toMatchObject({ items: [{ source: 'live-storytelling', title: '线下说书' }] });
+    const rooms = await request(server, '/api/admin/rooms?kind=guest&query=' + room.id, { cookie });
+    expect(await rooms.json()).toMatchObject({ rooms: [{ id: room.id, guestCount: 1, aiCount: 0 }], total: 1 });
+    expect((await request(server, path + '?limit=0', { cookie })).status).toBe(400);
+    await post('/api/guest-storyteller/' + temporary.id + '/end', {}, token);
+    expect(await (await request(server, path + '?query=unknown', { cookie })).json()).toMatchObject({
+      guestStories: [], saves: { total: 0 }, days: expect.arrayContaining([expect.objectContaining({ guestStories: 1 })]),
+    });
+  }, 30_000);
+
   it('requires an authenticated administrator', async () => {
     const server = await startServer();
     expect((await request(server, '/api/admin/accounts')).status).toBe(401);

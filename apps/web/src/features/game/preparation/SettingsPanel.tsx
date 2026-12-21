@@ -1,7 +1,7 @@
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { CompactGroup } from '../../../shared/ui/CompactControls';
 import { useMemo, useState } from 'react';
-import { ChevronRight, Dices, Moon, Pause, RotateCcw, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Dices, Moon, Pause, RotateCcw, X } from 'lucide-react';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { useGuestExit } from '../../single-player/guest';
 import { GuestHelp } from '../../single-player/GuestGuide';
@@ -70,7 +70,7 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
   </div>;
 }
 
-export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, onGuestGuide, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void; onGuestGuide?(): void; onOpenMembers?(): void }) {
+export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, onTutorial, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void; onTutorial?(): void; onOpenMembers?(): void }) {
   const live = useLive();
   const guest = !!useGuestExit();
   const compact = useViewportMatch(compactViewportQuery);
@@ -100,11 +100,12 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
   const tools = live && <div className={guest ? 'guest-tools' : 'button-row'}>
     {!ended && <button type="button" className={guest ? undefined : 'button button--secondary'} onClick={live.shield}><Pause size={16} />暂停并遮屏</button>}
     <button type="button" className={guest ? undefined : 'button button--ghost'} disabled={live.busy || writeBlocked} onClick={onRestart}><RotateCcw size={16} />重新开始</button>
-    {guest && <GuestHelp start={onGuestGuide} />}
+    {guest && <GuestHelp start={onTutorial} />}
   </div>;
   return <div className="game-panel-body game-stack settings-panel">
     {onClose ? <div className="section-heading"><h2>对局设置</h2><button className="icon-button" aria-label="关闭对局设置" onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">对局设置</h2>}
     {(!guest || locked) && tools}
+    {!guest && onTutorial && <button type="button" className="text-button" onClick={onTutorial}><BookOpen size={16} />查看新手教程</button>}
     <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
       canTakeStoryteller={canTakeStoryteller} canUseAiStoryteller={canUseAiStoryteller}
       onTakeStoryteller={onTakeStoryteller} onUseAiStoryteller={onUseAiStoryteller} />

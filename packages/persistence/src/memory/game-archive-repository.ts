@@ -84,7 +84,9 @@ export function createInMemoryGameArchiveRepository(): GameArchiveRepository {
       }
     },
     async list(viewer, query) {
+      const needle = query.query?.toLowerCase();
       const rows = [...games.values()].filter(game => canView(game, viewer)).map(game => game.summary)
+        .filter(game => !needle || [game.title, game.gameId, game.roomId].some(value => value?.toLowerCase().includes(needle)))
         .filter(game => (!query.source || game.source === query.source)
           && (!query.roster || game.roster === query.roster)
           && (!query.storytellerType || game.storytellerType === query.storytellerType)

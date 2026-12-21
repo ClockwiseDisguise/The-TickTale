@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createInMemoryStorySaveRepository } from '../src/memory/story-save-repository.js';
 import { createPostgresStorySaveRepository } from '../src/postgres/repositories/story-save-repository.js';
+import { createPostgresModeUsageRepository } from '../src/postgres/repositories/mode-usage-repository.js';
 import type { StorySave, StorySaveRepository } from '../src/story-save.js';
 import { createPgliteTestDatabase } from '../src/testing/index.js';
 
@@ -32,6 +33,18 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
     }
   });
 
+  if (adapter === 'postgres') it('并发累计每日次数，重新读取时不包含统计区间外的数据', async () => {
+    const usage = createPostgresModeUsageRepository(database.db);
+    await Promise.all([
+      usage.increment('2026-12-20', 'guestSessions'),
+      usage.increment('2026-12-21', 'guestDeals'),
+      usage.increment('2026-12-21', 'guestDeals'),
+    ]);
+    expect(await createPostgresModeUsageRepository(database.db).since('2026-12-21')).toEqual([
+      { day: '2026-12-21', metric: 'guestDeals', total: 2 },
+    ]);
+  });
+
   it('isolates owners and snapshots, listing the latest changes first', async () => {
     const original = save('first');
     await repository.put('alice', original, 0);
@@ -48,6 +61,21 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
     expect(await repository.put('alice', renamed, 1)).toBe('saved');
     expect(await repository.list('alice')).toEqual([renamed, save('copy')]);
     expect(await repository.list('bob')).toEqual([save('first')]);
+  });
+
+  it('按账号和进度检索全站存档，先筛选再分页且不返回操作内容', async () => {
+    const data = { gameId: 'real-id', scriptName: '周末剧本', seatCount: 8, phase: '第 1 夜', steps: ['private'] };
+    await repository.put('alice', { ...save('first'), data }, 0);
+    await repository.put('alice', { ...save('second', 1, true), data, updatedAt: 3000 }, 0);
+    await repository.put('bob', { ...save('other'), data }, 0);
+    const owner = async (id: string) => ({ username: id, displayName: id === 'alice' ? 'Alice' : 'Bob' });
+    const page = await repository.listForAdmin({ query: 'ALICE', offset: 1, limit: 1 }, owner);
+    expect(page).toMatchObject({ total: 2, owners: 1, items: [{ username: 'alice', id: 'first', seatCount: 8, phase: '第 1 夜' }] });
+    expect(JSON.stringify(page)).not.toContain('private');
+    expect(await repository.listForAdmin({ query: '@ALICE', offset: 0, limit: 5 }, owner)).toMatchObject({ total: 2, owners: 1 });
+    expect(await repository.listForAdmin({ query: '@ali', offset: 0, limit: 5 }, owner)).toMatchObject({ total: 0 });
+    expect(await repository.listForAdmin({ status: 'unfinished', query: '周末剧本', offset: 0, limit: 1 }, owner))
+      .toMatchObject({ total: 2, owners: 2 });
   });
 
   it('rejects competing or stale writes and deletes, including updates after deletion', async () => {

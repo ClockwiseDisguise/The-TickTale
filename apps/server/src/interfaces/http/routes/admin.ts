@@ -11,7 +11,7 @@ import {
   adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema,
   adminCardBackListResponseSchema,
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
-  adminServerStatusResponseSchema,
+  adminServerStatusResponseSchema, adminUsageQuerySchema, adminUsageResponseSchema,
   aiPresetResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema, cardBackResponseSchema,
   createAiPresetRequestSchema, createAvatarFrameRequestSchema, createBubbleThemeRequestSchema,
   createCardBackRequestSchema,
@@ -27,7 +27,7 @@ import {
   updateCardBackRequestSchema,
 } from '@ticktale/protocol';
 import type {
-  AdminAccountListRequest, AdminRoomListRequest, CreateAiPresetRequest, CreateAvatarFrameRequest,
+  AdminAccountListRequest, AdminRoomListRequest, AdminUsageQuery, AdminUsageResponse, CreateAiPresetRequest, CreateAvatarFrameRequest,
   CreateBubbleThemeRequest, CreateCardBackRequest, CreateInvitationCodeRequest, InvitationCodeListRequest,
   ReplaceAvatarFrameImageRequest, ReplaceBubbleThemeImageRequest, ReplaceCardBackImageRequest,
   ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
@@ -53,6 +53,7 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly bubbleThemes: BubbleThemeService;
   readonly cardBacks: CardBackService;
   readonly roomAdministration?: RoomAdministration;
+  readonly readUsage?: (input: AdminUsageQuery) => Promise<AdminUsageResponse>;
   readonly bodyLimitBytes: number;
   readonly avatarBodyLimitBytes: number;
   readonly logger?: Logger;
@@ -82,6 +83,16 @@ export async function handleAdminRoutes(
   limiter: RateLimiter,
 ): Promise<boolean> {
   if (!path.startsWith('/api/admin/')) return false;
+
+  if (method === 'GET' && path === '/api/admin/usage') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    if (!deps.readUsage) throw new HttpError(404, 'invalid-request', 'not found');
+    const input = parseBody<AdminUsageQuery>(adminUsageQuerySchema, queryObject(url, ['offset', 'limit']));
+    res.setHeader('Cache-Control', 'no-store');
+    sendJson(res, 200, adminUsageResponseSchema.parse(await deps.readUsage(input)));
+    return true;
+  }
 
   if (method === 'GET' && path === '/api/admin/status') {
     const actor = await requireAdmin(req, deps);

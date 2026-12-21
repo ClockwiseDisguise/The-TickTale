@@ -48,6 +48,18 @@ const chat = {
 } as const;
 
 function archiveContract(repository: () => GameArchiveRepository, statsRepository: () => GameStatsRepository) {
+  it('区分线下说书和模拟，房间号、标题与对局编号可检索且不扩大查看权限', async () => {
+    const archive = repository();
+    const seat = { ...mixed.participants[0]!, actorType: 'simulated' as const, accountId: null };
+    await archive.start({ ...mixed, source: 'live-storytelling', participants: [seat, mixed.participants[2]!] });
+    await archive.start({ ...mixed, gameId: 'other' as GameId, source: 'simulation', roomId: null, title: '其他' });
+    for (const query of ['ARCHIVE-room', '混合', 'mixed-game']) {
+      expect((await archive.list(asAdmin, { limit: 5, query })).items).toMatchObject([{ gameId, source: 'live-storytelling' }]);
+      expect((await archive.list(viewer(stranger), { limit: 5, query })).items).toEqual([]);
+    }
+    expect((await archive.list(asAdmin, { limit: 5, source: 'simulation' })).items).toMatchObject([{ gameId: 'other' }]);
+  });
+
   it('admits a simulation controller only in simulations', async () => {
     const archive = repository();
     const controller = { ...mixed.participants[2]!, kind: 'controller' as const };

@@ -99,6 +99,57 @@ it('edits an email and resets a password through the admin forms', async () => {
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/admin/accounts/target/reset-password', expect.objectContaining({ method: 'POST', body: JSON.stringify({ password: 'a long new password' }) })));
   await screen.findByText(/密码已重置/);
 });
+it('从账号管理直接查看该用户的线下说书存档，覆盖之前的搜索', async () => {
+  history.replaceState({}, '', '#admin/accounts');
+  sessionStorage.setItem('ticktale.view.v1.admin:' + admin.id + '.usage', JSON.stringify({ query: 'bob', offset: 20, status: 'finished' }));
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [account], total: 1 });
+    const params = new URL(path, location.href).searchParams;
+    if (params.get('query') === '@alice' && params.get('offset') === '0' && !params.has('status')) {
+      return Response.json({ days: [], roomGuestSessions: 0, guestStories: [], saves: { total: 0, owners: 0, items: [] } });
+    }
+    throw Error(path);
+  });
+  render(<AdminPage profile={admin} onHome={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: '线下存档' }));
+  await screen.findByText('没有符合条件的存档');
+  expect(screen.getByDisplayValue('@alice')).toBeTruthy();
+});
+
+it('从使用情况区分账号存档与游客临时局，并可定位有游客的联机房间', async () => {
+  history.replaceState({}, '', '#admin/usage');
+  const progress = { createdAt: 10, updatedAt: 11, phase: '第 1 夜', seatCount: 7, scriptName: '暗流涌动' };
+  const room = { id: '123456', title: '周末房间', status: 'playing', hostId: 'host', hostDisplayName: '房主',
+    storyteller: { kind: 'human', accountId: 'host' }, storytellerDisplayName: '房主', seatCount: 7, memberLimit: 20,
+    spectatorVisibility: 'public', memberCount: 8, occupiedSeats: 7, guestCount: 2, aiCount: 0,
+    hasActiveGame: true, script: null, version: 1, createdAt: 1, updatedAt: 1 };
+  vi.stubGlobal('fetch', async (path: string) => {
+    const url = new URL(path, 'http://localhost');
+    if (url.pathname === '/api/admin/usage') return Response.json({
+      days: [{ day: '2026-12-21', guestSessions: 7, guestRooms: 3, guestJoins: 4, guestGames: 1, guestStories: 2, guestDeals: 1, accountVisits: 4, accountDeals: 3 }],
+      roomGuestSessions: 5, guestStories: [{ ...progress, lastSeen: 12, scriptName: '临时拼板' }],
+      saves: { total: 1, owners: 1, items: [{ ...progress, ownerId: 'owner', username: 'alice', displayName: '爱丽丝',
+        id: 'slot', name: '账号周末局', finished: false, gameId: 'game-id' }] },
+    });
+    if (url.pathname === '/api/admin/rooms' && url.searchParams.get('kind') === 'guest') {
+      return Response.json(url.searchParams.get('query') === '不存在' ? { rooms: [], total: 0 } : { rooms: [room], total: 1 });
+    }
+    throw new Error(path);
+  });
+  render(<AdminPage profile={admin} onHome={vi.fn()} />);
+  await screen.findByText('账号周末局');
+  expect(screen.getByText('@alice')).toBeTruthy();
+  expect(screen.getByText('临时拼板')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '查看游客房间' }));
+  await screen.findByText('周末房间');
+  expect(screen.getByText(/#123456/)).toBeTruthy();
+  expect(screen.getByText(/游客 2/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '查看对局' })).toBeNull();
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '不存在' } });
+  fireEvent.click(screen.getByRole('button', { name: '搜索房间' }));
+  await screen.findByText('没有符合条件的房间');
+});
+
 it('prevents disabling admins and shows a failed room close in a toast while retaining confirmation', async () => {
   const room = { id: '123456', title: '测试房间', status: 'playing', hostId: 'host', hostDisplayName: '房主', storyteller: { kind: 'human', accountId: 'host' }, storytellerDisplayName: '房主', seatCount: 7, memberLimit: 20, spectatorVisibility: 'public', memberCount: 8, occupiedSeats: 7, hasActiveGame: true, script: null, version: 1, createdAt: 1, updatedAt: 1 };
   const fetcher = vi.fn(async (path: string) => path.endsWith('/close') ? Response.json({ error: { message: '失败' } }, { status: 500 })

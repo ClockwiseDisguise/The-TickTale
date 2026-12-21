@@ -1,9 +1,9 @@
-import { and, count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, countDistinct, desc, eq, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { MAX_UNFINISHED_STORY_SAVES, type StorySaveRepository } from '../../story-save.js';
 import * as schema from '../schema/index.js';
 
-const { storySaves: saves } = schema;
+const { storySaves: saves, accounts } = schema;
 const byId = (ownerId: string, id: string) => and(eq(saves.ownerId, ownerId), eq(saves.id, id));
 
 export function createPostgresStorySaveRepository<TResult extends PgQueryResultHKT>(
@@ -15,6 +15,25 @@ export function createPostgresStorySaveRepository<TResult extends PgQueryResultH
         .orderBy(desc(saves.updatedAt), desc(saves.id));
       const rows = await (limit === undefined ? query : query.limit(limit));
       return rows.map(({ ownerId: _, ...save }) => save);
+    },
+    async listForAdmin({ query, status, limit, offset }) {
+      const scriptName = sql<string | null>`${saves.data}->>'scriptName'`;
+      const phase = sql<string>`${saves.data}->>'phase'`;
+      const owner = eq(saves.ownerId, accounts.id);
+      const match = query?.startsWith('@') ? eq(accounts.username, query.slice(1).toLowerCase())
+        : query ? or(...[accounts.username, accounts.displayName, saves.ownerId, saves.name, scriptName]
+          .map(field => sql`strpos(lower(${field}), lower(${query})) > 0`)) : undefined;
+      const filters = and(status ? eq(saves.finished, status === 'finished') : undefined, match);
+      const [counts] = await database.select({ total: count(), owners: countDistinct(saves.ownerId) })
+        .from(saves).innerJoin(accounts, owner).where(filters);
+      const items = await database.select({
+        ownerId: saves.ownerId, username: accounts.username, displayName: accounts.displayName,
+        id: saves.id, name: saves.name, createdAt: saves.createdAt, updatedAt: saves.updatedAt, finished: saves.finished,
+        phase, scriptName, seatCount: sql<number>`(${saves.data}->>'seatCount')::int`,
+        gameId: sql<string | null>`case when ${phase} <> '准备中' then ${saves.data}->>'gameId' end`,
+      }).from(saves).innerJoin(accounts, owner).where(filters)
+        .orderBy(desc(saves.updatedAt), desc(saves.id), desc(saves.ownerId)).limit(limit).offset(offset);
+      return { ...counts!, items };
     },
     async put(ownerId, save, expectedVersion) {
       if (save.version !== expectedVersion + 1) return 'conflict';

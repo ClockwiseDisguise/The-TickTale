@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, RefreshCw, Search, Shield, ShieldClose } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
-import type { AdminAccountDto, AdminRoomDto } from '@ticktale/protocol';
+import type { AdminAccountDto, AdminRoomDto, AdminRoomListRequest } from '@ticktale/protocol';
 import { Avatar } from '../../shared/ui/Avatar';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
@@ -25,6 +25,8 @@ import { CardBacks } from './CardBacks';
 import { ServerStatus } from './ServerStatus';
 import { VoiceAdmin } from './VoiceAdmin';
 import { GameArchive } from '../records/GameArchive';
+import { time } from '../records/controls';
+import { ModeUsage } from './ModeUsage';
 import { LlmRequests } from './LlmRequests';
 import { AdminNavigation, adminTabFromHash, type AdminTab } from './AdminNavigation';
 import './admin.css';
@@ -43,10 +45,16 @@ type LoadState =
   | { status: 'error'; resource: string; message: string; data?: Data };
 
 const accountFilters = { search: '', query: '', status: '', offset: 0 };
-const roomFilters = { status: '', offset: 0 };
+const roomKinds: Record<string, string> = { guest: '含游客', account: '无游客', ai: '含 AI' };
+const roomFilters = { ...accountFilters, kind: '' };
+function roomMembers(room: AdminRoomDto) {
+  return [`${room.memberCount} 人`, room.guestCount && `游客 ${room.guestCount}`, room.aiCount && `AI ${room.aiCount}`].filter(Boolean).join(' · ');
+}
 const validAccountFilters = (value: unknown): value is typeof accountFilters => isRecord(value)
   && isString(value.search) && isString(value.query) && isString(value.status) && ['', 'active', 'disabled'].includes(value.status) && isOffset(value.offset);
 const validRoomFilters = (value: unknown): value is typeof roomFilters => isRecord(value)
+  && isString(value.search) && isString(value.query) && value.query.length <= 64
+  && isString(value.kind) && (!value.kind || Object.hasOwn(roomKinds, value.kind))
   && isString(value.status) && ['', 'lobby', 'playing', 'finished', 'closed'].includes(value.status) && isOffset(value.offset);
 
 export function AdminPage({ profile, onHome }: { profile: UserProfile; onHome(): void }) {
@@ -58,18 +66,17 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const compact = useViewportMatch(compactViewportQuery);
   const [tab, setTab] = useHashTab('admin', adminTabFromHash, 'accounts');
   const [gameId, setGameId] = useState('');
+  const [storyUser, setStoryUser] = useState('');
   const [archiveDenied, setArchiveDenied] = useState(false);
   const revokeArchive = useCallback(() => setArchiveDenied(true), []);
   const panel = useRef<HTMLElement>(null);
   const [accounts, setAccounts] = useViewState('accounts', accountFilters, validAccountFilters);
   const [rooms, setRooms] = useViewState('rooms', roomFilters, validRoomFilters);
-  const { search, query } = accounts;
-  const { status, offset } = tab === 'rooms' ? rooms : accounts;
-  const setSearch = (search: string) => setAccounts(current => ({ ...current, search }));
-  const setQuery = (query: string) => setAccounts(current => ({ ...current, query }));
-  function setStatus(status: string) {
-    if (tab === 'rooms') setRooms(current => ({ ...current, status }));
-    else setAccounts(current => ({ ...current, status }));
+  const { search, query, status, offset } = tab === 'rooms' ? rooms : accounts;
+  const kind = tab === 'rooms' ? rooms.kind : '';
+  function updateList(values: Partial<typeof accountFilters>) {
+    if (tab === 'rooms') setRooms(current => ({ ...current, ...values }));
+    else setAccounts(current => ({ ...current, ...values }));
   }
   function setOffset(next: number | ((current: number) => number)) {
     const update = <T extends { offset: number }>(current: T): T => ({ ...current, offset: typeof next === 'function' ? next(current.offset) : next });
@@ -91,7 +98,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [viewed, setViewed] = useViewState<{ id: string; displayName: string } | null>('viewedAccount', null,
     (value): value is { id: string; displayName: string } | null => value === null || (isRecord(value) && isString(value.id) && isString(value.displayName)));
-  const resource = JSON.stringify([tab, tab === 'accounts' ? query : '', status, offset]);
+  const resource = JSON.stringify([tab, query, status, kind, offset]);
   useEffect(() => {
     if (tab !== 'accounts' && tab !== 'rooms') return;
     let active = true;
@@ -100,7 +107,8 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     setState(current => ({ status: 'loading', resource, data: current.resource === resource && 'data' in current ? current.data : undefined }));
     const request: Promise<Data> = tab === 'accounts'
       ? listAccounts({ query, ...(status ? { status: status as 'active' | 'disabled' } : {}), offset, limit: PAGE_SIZE }).then(result => ({ kind: 'accounts', rows: result.accounts, total: result.total }))
-      : listRooms({ ...(status ? { status: status as AdminRoomDto['status'] } : {}), offset, limit: PAGE_SIZE }).then(result => ({ kind: 'rooms', rows: result.rooms, total: result.total }));
+      : listRooms({ query, kind: (kind || undefined) as AdminRoomListRequest['kind'], ...(status ? { status: status as AdminRoomDto['status'] } : {}),
+          offset, limit: PAGE_SIZE }).then(result => ({ kind: 'rooms', rows: result.rooms, total: result.total }));
     void request.then(data => {
       if (!active || generation !== accessGeneration.current) return;
       if (data.total > 0 && offset >= data.total) { setOffset(Math.floor((data.total - 1) / PAGE_SIZE) * PAGE_SIZE); return; }
@@ -113,7 +121,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
       setState(current => ({ status: 'error', resource, message: '暂时无法读取管理数据，请重试。', data: current.resource === resource && 'data' in current ? current.data : undefined }));
     });
     return () => { active = false; };
-  }, [tab, query, status, offset, resource, revision]);
+  }, [tab, query, status, kind, offset, resource, revision]);
   function clearPermission() {
     accessGeneration.current++;
     reading.current = false;
@@ -134,7 +142,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     if (next === tab) return;
     preservePanelViewport(panel.current);
     setState({ status: 'loading', resource: '' });
-    setGameId(''); setTab(next); setViewed(null);
+    setGameId(''); setStoryUser(''); setTab(next); setViewed(null);
   }
   function openEmail(account: AdminAccountDto) { setEmail(account.email); confirm({ kind: 'email', account }); }
   function openPassword(account: AdminAccountDto) { setPassword(''); setPasswordConfirmation(''); confirm({ kind: 'password', account }); }
@@ -185,10 +193,24 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const busyText = action?.kind === 'email' ? '正在保存…' : action?.kind === 'password' ? '正在重置…' : '正在处理…';
   const statusOptions: Record<string, string> = tab === 'rooms' ? roomStatus : { active: '正常', disabled: '已停用' };
   const accountActions = (account: AdminAccountDto) => <div className="admin-table__row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed({ id: account.id, displayName: account.displayName })}>查看主页</button>
+            <button className="button button--ghost" type="button" onClick={() => { changeTab('usage'); setStoryUser(account.username); }}>线下存档</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
             <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>;
-  const roomAction = (room: AdminRoomDto) => <button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button>;
+  function openGame(id: string) { changeTab('games'); setGameId(id); }
+  const roomAction = (room: AdminRoomDto) => <>
+    {room.gameId && <button type="button" className="text-button" onClick={() => openGame(room.gameId!)}>查看对局</button>}
+    <button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button>
+  </>;
+  function filterSelect(label: string, options: Record<string, string>, fallback: string, value: string, choose: (value: string) => void) {
+    const choices = Object.entries({ '': fallback, ...options });
+    return compact ? <CompactMenu title={label} trigger={<>{options[value] ?? fallback}<ChevronDown size={15} /></>}>
+      {choices.map(([key, text]) => <button type="button" key={key} aria-pressed={value === key} onClick={() => choose(key)}>{text}</button>)}
+    </CompactMenu> : <Field label={label}><select value={value} onChange={event => choose(event.target.value)}>
+      {choices.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+    </select></Field>;
+  }
+  const searchLabel = tab === 'rooms' ? '搜索房间' : '搜索账号';
 
   return <main className="account-main admin-page account-section-page">
     <AccountPageHeader title="后台管理" description={<>账号、房间、<em>对局记录</em>与系统服务管理。</>} onHome={onHome}
@@ -196,23 +218,28 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     <div className="admin-layout">
     <AdminNavigation tab={tab} onChange={changeTab} />
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} aria-busy={tab === 'accounts' || tab === 'rooms' ? loading : undefined}>
-      {(tab === 'games' || tab === 'traces') && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
+      {(tab === 'games' || tab === 'traces' || tab === 'usage') && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
+        : tab === 'usage' ? <ModeUsage username={storyUser} onDenied={revokeArchive} onGame={openGame}
+          onRooms={() => { setRooms({ ...roomFilters, kind: 'guest' }); changeTab('rooms'); }} />
         : tab === 'voice' ? <VoiceAdmin />
         : tab === 'games' ? <GameArchive key={gameId} initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
-        : tab === 'traces' ? <LlmRequests key={gameId} gameId={gameId} onDenied={revokeArchive} onGame={id => { changeTab('games'); setGameId(id); }} />
+        : tab === 'traces' ? <LlmRequests key={gameId} gameId={gameId} onDenied={revokeArchive} onGame={openGame} />
         : tab === 'admission' ? <AdmissionPanel /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'aiTrial' ? <AiTrial /> : tab === 'status' ? <ServerStatus /> : <>
-      <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '查看房间状态与成员，可按需解散房间。'}</p></div>
-      <form className="admin-filters" onSubmit={event => {
+      <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '仅列出尚未回收的联机房间，按最近更新排序。开局时含游客的对局仅临时保存。'}</p></div>
+      <form className={tab === 'rooms' ? 'admin-filters room-filters' : 'admin-filters'} onSubmit={event => {
         event.preventDefault();
-        const nextQuery = search.trim();
+        const nextQuery = tab === 'rooms' ? search.trim().replace(/^#(?=\d+$)/, '') : search.trim();
         if (nextQuery === query && offset === 0) { refresh(); return; }
-        setQuery(nextQuery); setOffset(0);
+        updateList({ query: nextQuery, offset: 0 });
       }}>
-        {tab === 'accounts' && <Field label="搜索账号"><div className="admin-search"><input type="search" maxLength={64} placeholder={compact ? '搜索账号' : '用户名、昵称或邮箱'} value={search} onChange={event => setSearch(event.target.value)} /><button type="submit" className="button button--secondary" aria-label="搜索账号"><Search size={17} /></button></div></Field>}
-        {compact ? <CompactMenu title="状态筛选" trigger={<>{statusOptions[status] ?? '全部状态'}<ChevronDown size={15} /></>}>
-          {Object.entries({ '': '全部状态', ...statusOptions }).map(([key, label]) =>
-            <button type="button" key={key} aria-pressed={status === key} onClick={() => { setStatus(key); setOffset(0); }}>{label}</button>)}
-        </CompactMenu> : <Field label="状态筛选"><select value={status} onChange={event => { setStatus(event.target.value); setOffset(0); }}><option value="">全部状态</option>{tab === 'accounts' ? <><option value="active">正常</option><option value="disabled">已停用</option></> : Object.entries(roomStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>}
+        <Field label={searchLabel}><div className="admin-search">
+          <input type="search" maxLength={64} placeholder={tab === 'rooms' ? '房号、房名、成员或剧本' : compact ? '搜索账号' : '用户名、昵称或邮箱'}
+            value={search} onChange={event => updateList({ search: event.target.value })} />
+          <button type="submit" className="button button--secondary" aria-label={searchLabel}><Search size={17} /></button>
+        </div></Field>
+        {filterSelect('状态筛选', statusOptions, '全部状态', status, status => updateList({ status, offset: 0 }))}
+        {tab === 'rooms' && filterSelect('房间成员', roomKinds, '全部成员', kind, kind => setRooms({ ...rooms, kind, offset: 0 }))}
+        {tab === 'rooms' && (status || kind || query) && <button className="text-button" type="button" onClick={() => setRooms(roomFilters)}>清除筛选</button>}
         <button type="button" aria-label="刷新列表" className="button button--ghost refresh-button" disabled={loading || busy} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />{!compact && '刷新列表'}</button>
       </form>
       {loading && !data && <LoadingDots label={`正在读取${tab === 'accounts' ? '账号' : '房间'}…`} />}
@@ -231,10 +258,11 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
             </CompactMenu>
           </li>) : data.rows.map(room => <li key={room.id}>
             <CompactMenu title={room.title} className="management-row" trigger={<>
-              <span><strong>{room.title}</strong><small>{room.script?.name ?? '未选剧本'} · {room.occupiedSeats}/{room.seatCount} 座 · {room.memberCount} 人</small></span>
+              <span><strong>{room.title} · #{room.id}</strong><small>{room.script?.name ?? '未选剧本'} · {room.occupiedSeats}/{room.seatCount} 座</small><small>{roomMembers(room)}</small></span>
               <small className={room.hasActiveGame ? 'ok' : ''}>{roomStatus[room.status]}</small><ChevronRight size={15} />
             </>}>
-              <p>房间号 {room.id} · {room.hasActiveGame ? '对局中' : roomStatus[room.status]}</p>
+              <p>房间号 {room.id} · {roomStatus[room.status]}</p>
+              <p>更新于 {time(room.updatedAt)}</p>
               <p>房主　{room.hostDisplayName ?? '暂无'}</p>
               <p>说书人　{room.storytellerDisplayName ?? '暂无'}</p>
               {roomAction(room)}
@@ -253,14 +281,14 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
           <td className="admin-table__nowrap"><span className={`admin-badge ${account.status === 'active' ? 'admin-badge--ok' : 'admin-badge--muted'}`}>{account.status === 'active' ? '正常' : '已停用'}</span></td>
           <td className="admin-table__actions">{accountActions(account)}</td>
         </tr>)}</tbody></table></div>
-        : <div className="admin-table-wrap"><table className="admin-table">
-          <thead><tr><th>房间</th><th>状态</th><th>剧本</th><th>房主 / 说书人</th><th>人数</th><th className="admin-table__actions">操作</th></tr></thead>
+        : <div className="admin-table-wrap"><table className="admin-table admin-rooms" aria-label="联机房间">
+          <thead><tr><th>房间 / 房号</th><th>状态 / 更新</th><th>剧本 / 入座</th><th>房主 / 说书人</th><th>成员</th><th className="admin-table__actions">操作</th></tr></thead>
           <tbody>{data.rows.map(room => <tr key={room.id}>
-            <td><span className="admin-table__primary">{room.title}</span></td>
-            <td className="admin-table__nowrap"><span className={`admin-badge ${room.status === 'playing' ? 'admin-badge--active' : room.status === 'closed' ? 'admin-badge--muted' : ''}`}>{roomStatus[room.status]}</span>{room.hasActiveGame && <span className="admin-table__muted"> · 对局中</span>}</td>
-            <td className="admin-table__nowrap">{room.script?.name ?? '未选剧本'}</td>
-            <td className="admin-table__nowrap">{room.hostDisplayName ?? '暂无'}<span className="admin-table__muted"> / {room.storytellerDisplayName ?? '暂无'}</span></td>
-            <td className="admin-table__nowrap">{room.occupiedSeats}/{room.seatCount} 座<span className="admin-table__muted"> · {room.memberCount} 人</span></td>
+            <td><strong className="admin-table__primary">{room.title}</strong><small>#{room.id}</small></td>
+            <td className="admin-table__nowrap"><span className={`admin-badge ${room.hasActiveGame ? 'admin-badge--active' : ''}`}>{roomStatus[room.status]}</span><small>{time(room.updatedAt)}</small></td>
+            <td>{room.script?.name ?? '未选剧本'}<small>{room.occupiedSeats}/{room.seatCount} 座</small></td>
+            <td>{room.hostDisplayName ?? '暂无'}<small>{room.storytellerDisplayName ?? '暂无'}</small></td>
+            <td>{roomMembers(room)}</td>
             <td className="admin-table__actions">{roomAction(room)}</td>
           </tr>)}</tbody>
         </table></div>}

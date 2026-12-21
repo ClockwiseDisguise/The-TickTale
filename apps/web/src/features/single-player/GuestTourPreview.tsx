@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Eye, Hand, LockKeyhole, Sun, Vote } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, ChevronRight, Eye, Hand, ListTodo, LockKeyhole, Sun, Users, Vote } from 'lucide-react';
 import { BASE_SCRIPTS, roleById } from '../../shared/roles/catalog';
 import type { RoomEntry } from '../../shared/types';
 import { ActionCardShell } from '../game/actions/ActionCardShell';
@@ -10,8 +10,11 @@ import { ChoiceResultCard } from '../game/night/NightInformation';
 import { RoundOptions } from '../game/night/RoundOptions';
 import { FirstNightControl } from '../game/preparation/FirstNightControl';
 import { SettingsPanel } from '../game/preparation/SettingsPanel';
+import { AllocationCounts } from '../game/preparation/SetupFeedback';
 import { RoleName } from '../game/text/GameText';
 import { LiveSeatButton } from './live-storytelling/LiveSeatButton';
+import { useLive } from './live-storytelling/context';
+import { useGuestExit } from './guest';
 
 // 从同一桌示例身份生成圆桌、行动队列和投票座位，实局的玩家和进度不参与演示。
 const seats = ['Soldier', 'Fortuneteller', 'Empath', 'Imp', 'Poisoner'].map((roleId, i) => ({
@@ -37,6 +40,7 @@ const groups = queue.map(({ seat, cards }) => {
 });
 
 function NightPreview({ card, dawn }: { card: CardId; dawn: boolean }) {
+  const live = useLive();
   const index = groups.findIndex(group => group.cards.some(item => item.id === card));
   const current = { groupId: groups[index]!.id, cardId: card };
   const deck = useActionDeck(groups, current);
@@ -45,10 +49,10 @@ function NightPreview({ card, dawn }: { card: CardId; dawn: boolean }) {
   return <div className="game-panel-body game-stack decisions-panel">
     <div className="night-actions__heading">
       <div className="night-actions__title-row"><h2>夜晚行动</h2><span>{dawn ? groups.length : index}/{groups.length}</span></div>
-      <div className="live-night-tools">
+      {live && <div className="live-night-tools">
         <button type="button" className="live-tool"><Eye size={16} />玩家信息</button>
         {dawn && <button className="button button--primary button--small"><Sun size={16} />进入白天</button>}
-      </div>
+      </div>}
     </div>
     <ActionDeckView label="说书人行动队列" groups={groups} deck={deck} current={current} pagingUnit="card"
       render={({ id, roleId, seat, prompt }) => id === card && <ActionCardShell viewer="storyteller" effects={null}
@@ -74,18 +78,20 @@ function NightPreview({ card, dawn }: { card: CardId; dawn: boolean }) {
   </div>;
 }
 
-type Scene = 'script' | 'seats' | 'table' | 'deal' | 'identity' | CardId | 'dawn' | 'chat' | 'nominations' | 'vote' | 'execution';
+type Scene = 'script' | 'seats' | 'table' | 'deal' | 'identity' | CardId | 'dawn' | 'chat' | 'nominations' | 'vote' | 'execution'
+  | 'actors' | 'tasks' | 'dayTasks';
 
 export function previewSnapshot(scene: Scene, { roles, network, times, deliveryDelay, aiSpeech }: RoomSnapshot): StorytellerSnapshot {
-  const setup = ['script', 'seats', 'table', 'deal', 'identity'].includes(scene);
-  const day = scene === 'chat' || scene === 'nominations' || scene === 'vote' || scene === 'execution';
-  const dealt = !setup || scene === 'identity';
+  const setup = ['script', 'seats', 'table', 'deal', 'identity', 'actors'].includes(scene);
+  const dayStage = scene === 'dayTasks' ? 'vote' : scene;
+  const day = dayStage === 'chat' || dayStage === 'nominations' || dayStage === 'vote' || dayStage === 'execution';
+  const dealt = !setup || scene === 'identity' || scene === 'actors';
   const preset = scene !== 'script' && scene !== 'seats';
   const counts = { townsfolk: 3, outsider: 0, minion: 1, demon: 1 };
   return {
     viewer: 'storyteller', storytellerKind: 'human', phase: setup ? 'setup' : day ? 'day' : 'night',
     lifecycle: setup ? 'ready' : 'running', rolesDealt: dealt, manualProgression: true,
-    round: 1, dayStage: day ? scene : 'chat', network, roles, times, deliveryDelay, aiSpeech,
+    round: 1, dayStage: day ? dayStage : 'chat', network, roles, times, deliveryDelay, aiSpeech,
     script: { ...script, roles: [...script.roles] }, scriptId: script.id,
     seats, secretSeats: seats.map(({ roleId, id, number }) => ({
       id, trueFaction: number > 3 ? 'evil' : 'good', drunk: false, poisoned: !setup && scene !== 'poison' && number === 1,
@@ -95,7 +101,7 @@ export function previewSnapshot(scene: Scene, { roles, network, times, deliveryD
     setupChoices: [], checklist: [{ text: '预设角色', done: preset }], roomMembers: [], personas: [],
     paused: false, startedAt: 0, queue: [], journal: [], voteResults: [], nominated: [], nominators: [],
     candidateId: scene === 'execution' ? '5' : null,
-    nomination: scene === 'vote' ? {
+    nomination: dayStage === 'vote' ? {
       actorId: '2', targetId: '5', order: seats.map(seat => seat.id), cursor: 0, votes: {},
       hands: Object.fromEntries(seats.slice(0, 3).map(seat => [seat.id, { raised: true, useDeadVote: false }])),
     } : undefined,
@@ -103,10 +109,37 @@ export function previewSnapshot(scene: Scene, { roles, network, times, deliveryD
 }
 
 export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapshot: StorytellerSnapshot; room: RoomEntry }) {
+  const guest = useGuestExit();
   switch (scene) {
     case 'script': case 'seats': case 'table': case 'deal':
+      // 账号教程不挂载真实剧本库和常用剧本请求。
+      if (!guest) return <div className="game-panel-body game-stack settings-panel">
+        <section className="game-section"><h3>选择剧本</h3><strong>{script.name}</strong></section>
+        <section className="game-section setup-seats">
+          <h3>座位与角色</h3><AllocationCounts snapshot={snapshot} />
+        </section>
+        <section className="setup-readiness"><button className="button button--primary button--wide">核对并分发角色<ChevronRight size={17} /></button></section>
+      </div>;
       return <SettingsPanel snapshot={snapshot} room={room} now={0} begin={() => {}} send={() => false}
         confirm={() => {}} distribute={() => {}} />;
+    case 'actors': case 'tasks': case 'dayTasks':
+      return <div className="game-panel-body game-stack">
+        <section>
+          <h3><Users size={16} /> 切换身份</h3>
+          <div className="single-player-actor-list">
+            <button className="single-player-actor is-selected"><span className="single-player-seat is-storyteller"><BookOpen size={16} /></span>说书人视角</button>
+            {seats.slice(0, 3).map(seat => <button key={seat.id} className="single-player-actor">
+              <span className="single-player-seat">{seat.number}</span>{seat.name}视角
+            </button>)}
+          </div>
+        </section>
+        <section className="single-player-tasks">
+          <h3><ListTodo size={16} /> 待办</h3>
+          <ul>{(scene === 'actors' ? ['进入首夜'] : scene === 'tasks' ? ['玩家2 · 请选择两名玩家']
+            : ['玩家1 · 确认本次投票选择', '确认 1 号投票并推进']).map(label =>
+            <li key={label}><button>{label}<ArrowRight size={14} /></button></li>)}</ul>
+        </section>
+      </div>;
     case 'identity':
       return <div className="game-panel-body game-stack decisions-panel">
         <button type="button" className="live-tool"><Eye size={16} />给玩家看</button>

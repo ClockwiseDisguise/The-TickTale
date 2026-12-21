@@ -42,7 +42,7 @@ it('uses captcha login, closed registration and room keys in the original accoun
  expect(document.querySelector('.auth-illustration')).toBeTruthy();
  const clock = document.querySelector('.clock-dial');
  expect(clock).toBeTruthy();
- expect(screen.getByRole('link', { name: '电子魔典' }).getAttribute('href')).toBe('/storyteller/');
+ expect(screen.getByRole('link', { name: '线下说书' }).getAttribute('href')).toBe('/storyteller/');
  // Loading the challenge clears its input; fill only after the challenge is ready.
  await screen.findByRole('img', { name: '登录验证码' });
  expect(document.querySelector('.clock-dial')).toBe(clock);

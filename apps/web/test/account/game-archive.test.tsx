@@ -32,6 +32,28 @@ function own() {
   render(<><ProfilePage profile={profile} onHome={vi.fn()} onSettings={vi.fn()} activeRoom={null} onResume={vi.fn()} /><ToastViewport /></>);
   fireEvent.click(screen.getByRole('tab', { name: '我的对局' }));
 }
+it('后台按房号或对局 ID 检索，能单独筛出线下说书', async () => {
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    const params = new URL(path, location.href).searchParams;
+    if (params.get('source') === 'live-storytelling' && params.get('query') === 'offline') {
+      return Response.json(page([{ ...game, gameId: 'offline-1', source: 'live-storytelling', title: '周末说书' }]));
+    }
+    return Response.json(page(params.has('query') ? [] : [game]));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
+  await screen.findByText(/#r1/);
+  fireEvent.change(screen.getByRole('combobox', { name: '来源' }), { target: { value: 'live-storytelling' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: '搜索对局' }), { target: { value: ' offline ' } });
+  fireEvent.click(screen.getByRole('button', { name: '搜索对局' }));
+  await screen.findByText('周末说书');
+  expect(screen.queryByText(/#r1/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
+  await screen.findByText(/#r1/);
+});
+
 it('uses archived player seats in public dialogue, distinguishing namesakes and preserving nonplayer names', async () => {
   const participants: AdminGameRecordDetailDto['participants'] = ([
     { actorId: 'human-actor', accountId: 'human-account', kind: 'player', actorType: 'human', seat: 2, displayName: '村民' },

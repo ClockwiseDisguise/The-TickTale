@@ -253,6 +253,34 @@ export const invitationCodeResponseSchema = z.strictObject({
   invitation: invitationCodeSchema,
 });
 
+const count = z.number().int().nonnegative();
+export const adminUsageQuerySchema = z.strictObject({
+  query: z.string().trim().max(64).optional(),
+  status: z.enum(['unfinished', 'finished']).optional(),
+  offset: count.default(0), limit: count.min(1).max(100).default(20),
+});
+const storyProgress = z.strictObject({
+  phase: z.string(), seatCount: seatSchema, scriptName: z.string().nullable(),
+  createdAt: timestampSchema, updatedAt: timestampSchema,
+});
+export const adminUsageResponseSchema = z.strictObject({
+  days: z.array(z.strictObject({
+    day: z.string(), guestSessions: count, guestRooms: count, guestJoins: count, guestGames: count,
+    guestStories: count, guestDeals: count, accountVisits: count, accountDeals: count,
+  })),
+  roomGuestSessions: count,
+  guestStories: z.array(storyProgress.extend({ lastSeen: timestampSchema })),
+  saves: z.strictObject({
+    total: count, owners: count,
+    items: z.array(storyProgress.extend({
+      ownerId: identifierSchema, username: z.string(), displayName: z.string(),
+      id: identifierSchema, name: z.string(), finished: z.boolean(), gameId: identifierSchema.nullable(),
+    })).max(100),
+  }),
+});
+export type AdminUsageQuery = z.infer<typeof adminUsageQuerySchema>;
+export type AdminUsageResponse = z.infer<typeof adminUsageResponseSchema>;
+
 /** 后台房间投影：不含加入密钥摘要、黑名单、角色预设或成员明细。 */
 export const adminRoomSchema = z.strictObject({
   id: roomCodeSchema,
@@ -266,6 +294,9 @@ export const adminRoomSchema = z.strictObject({
   memberLimit: memberLimitSchema,
   spectatorVisibility: spectatorVisibilitySchema,
   memberCount: z.number().int().min(0).max(64),
+  guestCount: count.max(64).optional(),
+  aiCount: count.max(64).optional(),
+  gameId: identifierSchema.nullable().optional(),
   occupiedSeats: z.number().int().min(0).max(20),
   hasActiveGame: z.boolean(),
   script: z.strictObject({
@@ -278,6 +309,8 @@ export const adminRoomSchema = z.strictObject({
 });
 
 export const adminRoomListRequestSchema = z.strictObject({
+  query: z.string().trim().max(64).optional(),
+  kind: z.enum(['guest', 'account', 'ai']).optional(),
   status: roomStateSchema.optional(),
   offset: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
   limit: z.number().int().min(1).max(100).optional(),

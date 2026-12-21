@@ -115,7 +115,7 @@ export class SimulationSession {
   }
   async live(operation: Extract<SimulationOperation, { type: 'rename' | 'act' | 'group' | 'reveal' | 'request' | 'lock' | 'unlock' }>) {
     const { state } = this.view;
-    if (state.mode !== 'live-storytelling') throw new Error('请先进入电子魔典');
+    if (state.mode !== 'live-storytelling') throw new Error('请先进入线下说书');
     const result = await this.operation(operation, state.hostId);
     if (this.disposed || this.view.restarting || state.id !== this.view.state.id) throw new Error('本局已更换');
     return { state: this.view.state, result };

@@ -11,7 +11,7 @@ import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRound, Users }
 import { theme } from '../../shared/theme';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
-import { GuestGuide, GuestTour, guestTourStep } from '../single-player/GuestGuide';
+import { GuestTour, TutorialButton, tutorialStep } from '../single-player/GuestGuide';
 import { GuestTourPanel } from '../single-player/GuestTourPreview';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import type { RoomEntry } from '../../shared/types';
@@ -152,7 +152,9 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   }, [adapter]);
   const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
   // 只替换可见内容，实局的快照、页签、草稿和滚动位置都留在原处。
-  const tour = tourIndex !== undefined && !live?.isShielded() ? guestTourStep(tourIndex, snapshot) : undefined;
+  const tutorialMode = exitGuest ? 'guest' : live ? 'live' : 'manual';
+  const canShowTutorial = simulation && active && snapshot.phase !== 'finished' && !live?.isShielded();
+  const tour = canShowTutorial && tourIndex !== undefined ? tutorialStep(tourIndex, snapshot, tutorialMode) : undefined;
   const displayed = tour?.snapshot ?? snapshot;
   const announcedDraftNotices = useRef(new Map<string, number>());
   useEffect(() => {
@@ -162,7 +164,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       if (active) notify(notice.message, 'info');
     }
   }, [snapshot.draftNotices, active]);
-  const roomTitle = exitGuest ? '电子魔典 · 游客' : live ? '电子魔典' : snapshot.roomTitle ?? room.title;
+  const roomTitle = exitGuest ? '线下说书 · 游客' : live ? '线下说书' : snapshot.roomTitle ?? room.title;
   useEffect(() => {
     if (!hideHeader && active && snapshot.roomTitle) document.title = `${snapshot.roomTitle} · The TickTale`;
   }, [active, hideHeader, snapshot.roomTitle]);
@@ -266,8 +268,11 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     }
   }
   const preferSettings = (snapshot.storytellerKind === 'human' && host) || aiHostSettings || speechHost;
+  const storytellerTabs: { id: RoomTab; name: string }[] = [
+    { id: 'decisions', name: '能力决策' }, { id: 'vote', name: '提名投票' }, { id: 'chat', name: '聊天室' }, { id: 'logs', name: '全局日志' }, { id: 'settings', name: '对局设置' },
+  ];
   const availableTabs: { id: RoomTab; name: string }[] = host
-    ? [{ id: 'decisions', name: '能力决策' }, { id: 'vote', name: '提名投票' }, { id: 'chat', name: '聊天室' }, { id: 'logs', name: '全局日志' }, { id: 'settings', name: '对局设置' }]
+    ? storytellerTabs
     : [{ id: 'role', name: '我的角色' }, { id: 'vote', name: '提名投票' }, { id: 'chat', name: '聊天室' }, { id: 'logs', name: '全局日志' }];
   if (snapshot.storytellerKind === 'ai' && !host) availableTabs.push({ id: 'settings', name: snapshot.storytellerControl?.status === 'failed' ? 'AI 暂停' : 'AI 主持' });
   else if (!host && speechHost) availableTabs.push({ id: 'settings', name: '对局设置' });
@@ -399,8 +404,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     const bounded = { ...command, ...(['selectInformation', 'submitAction', 'resolve'].includes(command.type) ? { actionId: command.actionId ?? active?.id } : {}), ...(['vote'].includes(command.type) ? { voterId: command.voterId ?? (snapshot.selfSeatId), voteTargetId: command.voteTargetId ?? snapshot.nomination?.targetId } : {}) };
     const result = adapter.dispatch(bounded);
     // Day abilities and declarations share the same picker lifecycle as night decisions.
-    if (selection && !(live && command.type === 'preset') && (command.intentId || [
-      'submitAction', 'answer', 'resolve', 'nominate', 'judgeMadness', 'storytellerKill', 'preset', 'roleChoice', 'assignSeat',
+    if (selection && (command.intentId || [
+      'submitAction', 'answer', 'resolve', 'nominate', 'judgeMadness', 'storytellerKill', 'roleChoice', 'assignSeat',
       'slayerClaim', 'moonchildClaim', 'jugglerClaim', 'klutzClaim',
     ].includes(command.type))) finishSelection();
     if (result && typeof result.then === 'function') {
@@ -482,16 +487,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     if (!selected || remoteWriteBlocked(snapshot)) return;
     setSelection({ ...selection, selected });
     selection.complete(selected);
-    if (live && selection.presetSeat) {
-      // Preset edits publish synchronously. Use the updated candidates before opening the next seat.
-      const updated = adapter.getSnapshot();
-      if (!isStoryteller(updated)) { finishSelection(); return; }
-      const index = updated.seats.findIndex(seat => seat.number === selection.presetSeat);
-      const empty = (seat: Seat) => !updated.secretSeats.some(secret => secret.id === seat.id && secret.presetRole);
-      const next = [...updated.seats.slice(index + 1), ...updated.seats.slice(0, index)].find(empty);
-      const current = updated.seats[index];
-      if (next && current && !empty(current)) { preset(next, updated); return; }
-    }
     if (selection.presetSeat || selection.finishOnPick) finishSelection();
   }
   function finishSelection(returnToSubmit = false) {
@@ -541,7 +536,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       if (dialog) (trigger?.isConnected && dialog.contains(trigger) && !trigger.matches(':disabled') ? trigger : dialog).focus({ preventScroll: true });
     });
   }
-  function preset(seat: Seat, state = snapshot) {
+  function preset(seat: Seat) {
+    const state = snapshot;
     if (!isStoryteller(state) || state.phase !== 'setup' || state.rolesDealt) return;
     if (!state.scriptId) { notify('请先选择剧本', 'info'); showDynamic('settings'); return; }
     const eligible = state.presetCandidates
@@ -833,7 +829,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
             canTakeStoryteller={roomManagement && canTakeStoryteller} onTakeStoryteller={takeStoryteller} />
           : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDistributionOpen(true)} onRestart={onRestart}
             onOpenMembers={openAiPlayers}
-            onGuestGuide={exitGuest && snapshot.phase !== 'finished' ? startGuestTour : undefined}
+            onTutorial={canShowTutorial && !selection ? startTutorial : undefined}
             onClose={liveSettingsOpen ? () => setLiveSettingsOpen(false) : undefined}
             canTakeStoryteller={roomManagement && canTakeStoryteller} canUseAiStoryteller={roomManagement && canUseAiStoryteller}
             onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller} />
@@ -876,20 +872,21 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   </div> : undefined;
 
   const mobileDetails = <>{roomMeta}{roomStatus}</>;
-  function startGuestTour() { setTourIndex(0); }
+  function startTutorial() { setTourIndex(0); }
   const displayedStaticTab = tour ? 'status' : staticTab;
   const displayedTab = tour?.tab ?? dynamicTab;
-  const displayedTabs = tour ? liveRoomTabs(displayed).flatMap(id => availableTabs.filter(tab => tab.id === id)) : tabs;
-  const guestGuide = exitGuest && snapshot.phase !== 'finished' && !selection && <GuestGuide start={startGuestTour} />;
+  const displayedTabs = !tour ? tabs : live ? liveRoomTabs(displayed).flatMap(id => storytellerTabs.filter(tab => tab.id === id)) : storytellerTabs;
+  const tutorialButton = canShowTutorial && !selection &&
+    <TutorialButton start={startTutorial} mode={tutorialMode} ownerId={mobileAccount?.profile.id} />;
   const customTitle = renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot),
     isCompactViewport ? mobileDetails : undefined);
 
   return <VoiceRoom key={room.id + '/' + room.profile.id} roomId={room.id} snapshot={snapshot} blocked={publicDeclarationOpen}
     enabled={active && !simulation && !live && !exitGuest && adapterFactory === createRemoteAdapter}>
     <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={displayed.phase} data-sky={sky}><GameSky />
-    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '电子魔典' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
+    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '线下说书' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
-      customTitle={customTitle} details={mobileDetails} settings={<>{guestGuide}<VoiceBar mobile />{settings}</>}
+      customTitle={customTitle} details={mobileDetails} settings={<>{tutorialButton}<VoiceBar mobile />{settings}</>}
       onOpenRoomSettings={!grouped && canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
       roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? (!hideHeader ? localAccount : undefined)} onLeave={leave} blocked={publicDeclarationOpen} />
@@ -901,7 +898,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
           <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
         </div>
         <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
-        <div className="room-heading__meta">{guestGuide}{roomMeta}</div>
+        <div className="room-heading__meta">{tutorialButton}{roomMeta}</div>
       </div>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">

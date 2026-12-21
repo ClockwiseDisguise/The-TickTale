@@ -5,11 +5,12 @@ import type {
 import type { AccountId } from '@ticktale/core';
 
 export function validateSimulationActors(input: GameArchiveStart): void {
+  const simulated = input.source === 'simulation' || input.source === 'live-storytelling';
   for (const actor of input.participants) {
     if (actor.kind === 'controller' && (input.source !== 'simulation' || actor.actorType !== 'human' || actor.seat !== null)) {
       throw new Error('invalid simulation controller');
     }
-    if (actor.actorType === 'simulated' && (input.source !== 'simulation' || actor.kind !== 'player' || actor.seat === null || actor.accountId !== null)) {
+    if (actor.actorType === 'simulated' && (!simulated || actor.kind !== 'player' || actor.seat === null || actor.accountId !== null)) {
       throw new Error('invalid simulated seat');
     }
   }

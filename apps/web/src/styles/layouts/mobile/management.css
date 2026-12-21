@@ -57,6 +57,8 @@
   flex-wrap: nowrap; align-items: center; padding: 0; margin: 0; border: 0; background: transparent; gap: 8px;
 }
 .admin-page .admin-body .admin-filters .field:has(.admin-search) { flex: 1; min-width: 0; }
+.admin-page .admin-body :is(.mode-usage .admin-filters, .room-filters) { flex-wrap: wrap; }
+.admin-page .admin-body :is(.mode-usage .admin-filters, .room-filters) .field:has(.admin-search) { flex: 1 0 100%; max-width: none; }
 .admin-filters .field:has(.admin-search) .field__label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .admin-page .admin-filters .compact-link { flex: none; gap: 4px; font-size: .8125rem; }
 .admin-page .admin-filters .refresh-button { flex: none; min-width: 44px; min-height: 44px; padding: 6px; margin-left: auto; }

@@ -128,6 +128,9 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
       const limit = recordPageSize(query.limit, 100);
       const rows = await database.select().from(gameRecords).where(and(
         scope(viewer),
+        query.query ? sql`(strpos(lower(${gameRecords.title}), lower(${query.query})) > 0
+          or strpos(lower(${gameRecords.gameId}), lower(${query.query})) > 0
+          or strpos(lower(${gameRecords.roomId}), lower(${query.query})) > 0)` : undefined,
         query.source && eq(gameRecords.source, query.source),
         query.roster && eq(gameRecords.roster, query.roster),
         query.storytellerType && eq(gameRecords.storytellerType, query.storytellerType),

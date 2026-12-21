@@ -91,6 +91,35 @@ it('only reveals the answer during a locked handoff and hides it on blur or revo
   expect(screen.queryByText('按住查看')).toBeNull();
 });
 
+it.each(['manual', 'live-storytelling'] as const)('注册账号在 %s 可独立查看对应教程，结束后仍是原局', async mode => {
+  const live = mode === 'live-storytelling';
+  state = { ...state, mode, ...(live && { liveSave: current }) };
+  localStorage.setItem('ticktale.guest.hideTutorial', '1');
+  try {
+    render(<SinglePlayerPage initialMode={mode} onLeave={vi.fn()} />);
+    await act(async () => { await vi.dynamicImportSettled(); });
+    await screen.findByRole('button', { name: live ? '周末场 切换存档' : '切换到说书人' });
+    fireEvent.click(await screen.findByRole('button', { name: '新手教程' }));
+    const dialog = screen.getByRole('dialog', { name: '新手教程' });
+    const guide = within(dialog);
+    const tips: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      tips.push(dialog.textContent!);
+      expect(document.querySelector('[data-guest-preview="dynamic"]')?.hasAttribute('inert')).toBe(true);
+      const next = guide.queryByRole('button', { name: '下一步' });
+      if (!next) break;
+      fireEvent.click(next);
+    }
+    expect(tips.join('')).toContain(live ? '切换存档' : '切换身份');
+    expect(tips.join('').includes('给玩家看')).toBe(live);
+    expect(tips.join('')).toContain(live ? '计票' : '待办');
+    fireEvent.click(guide.getByRole('button', { name: '完成教程' }));
+    expect(document.querySelector('[data-guest-preview]')).toBeNull();
+    expect(operations.filter(op => op.type !== 'snapshot')).toEqual([]);
+    expect(screen.getByRole('button', { name: live ? '周末场 切换存档' : '切换到说书人' })).toBeTruthy();
+  } finally { localStorage.removeItem('ticktale.guest.hideTutorial'); }
+});
+
 it('游客只点下一步就能从开局看到计票，结束即移除演示且不发出对局操作', async () => {
   history.replaceState({}, '', '/storyteller/');
   state = { ...state, mode: 'live-storytelling', liveSave: current };
@@ -193,7 +222,7 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   render(<StrictMode><GuestStorytellerPage /></StrictMode>);
   await act(async () => { await vi.dynamicImportSettled(); });
-  const heading = await screen.findByRole('heading', { name: '电子魔典 · 游客' });
+  const heading = await screen.findByRole('heading', { name: '线下说书 · 游客' });
   expect(heading).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
   const switcher = screen.getByRole('radiogroup', { name: '界面主题' });
@@ -227,8 +256,8 @@ it('opens the current live save directly without loading the simulation or switc
   render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
   expect(reads.some(path => path.startsWith('/api/single-player'))).toBe(false);
-  fireEvent.click(await screen.findByRole('tab', { name: '电子魔典' }));
-  fireEvent.click(await screen.findByRole('button', { name: /打开电子魔典/ }));
+  fireEvent.click(await screen.findByRole('tab', { name: '线下说书' }));
+  fireEvent.click(await screen.findByRole('button', { name: /打开线下说书/ }));
   await screen.findByRole('tab', { name: '对局设置' });
   expect(requests.mock.calls.filter(([path]) => String(path).startsWith('/api/single-player')))
     .toEqual([['/api/single-player', expect.objectContaining({ method: 'POST', body: JSON.stringify({ mode: 'live-storytelling' }) })]]);
@@ -347,6 +376,21 @@ it('restores a live game on a narrow screen with access to member names and no a
   expect(operations.some(operation => operation.type === 'rename')).toBe(false);
 });
 
+it.each([false, true])('线下说书为单座选角后直接回到圆桌，其他空位不变（游客 %s）', async guest => {
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  if (!guest) vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  render(guest ? <GuestStorytellerPage /> : <SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} />);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  if (!guest) fireEvent.click(within(await screen.findByRole('navigation', { name: '房间主导航' })).getByRole('button', { name: '圆桌' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^3号，/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^洗衣妇：/ }));
+  expect(screen.getByRole('button', { name: /^3号，.*洗衣妇/ })).toBeTruthy();
+  await waitFor(() => expect(operations.find(op => op.type === 'prepare')?.draft.rolePresets).toEqual([{ seat: 3, role: 'washerwoman' }]));
+  fireEvent.click(screen.getByRole('button', { name: /^3号，/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
+  expect(screen.getByRole('button', { name: /^3号，.*小恶魔/ })).toBeTruthy();
+});
+
 it('keeps the physical role with its member when swapping seats in a live setup', () => {
   const current = networkSnapshot();
   const draft = createPreparationDraft(current, undefined, true);
@@ -429,7 +473,7 @@ it('returns a removed nested AI bookmark to the lobby without opening an AI game
   history.replaceState({}, '', '#single-player/ai-storyteller/old-game');
   render(<App />);
   await act(async () => { await vi.dynamicImportSettled(); });
-  await screen.findByRole('tab', { name: '电子魔典' });
+  await screen.findByRole('tab', { name: '线下说书' });
   expect(reads.some(read => read.includes('/single-player'))).toBe(false);
 });
 

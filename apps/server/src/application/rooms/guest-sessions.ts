@@ -8,7 +8,7 @@ const idleMs = 24 * 60 * 60_000;
 type Entry = { profile: AccountProfileDto; lastSeen: number; source: string };
 
 /** 联机游客只存在于房间服务进程内。公开的成员 ID 不能用于恢复会话。 */
-export function createRoomGuests(cookieName: string, now: () => number) {
+export function createRoomGuests(cookieName: string, now: () => number, onOpen?: () => void) {
   const name = cookieName + '_room_guest';
   const sessions = new Map<string, Entry>();
   const actors = new Map<string, Entry>();
@@ -29,6 +29,10 @@ export function createRoomGuests(cookieName: string, now: () => number) {
   }
   return {
     name, resolve,
+    sessionCount() {
+      const cutoff = now() - idleMs;
+      return [...sessions.values()].filter(entry => entry.lastSeen > cutoff).length;
+    },
     open(header: string | undefined, displayName: string, source: string) {
       const previous = resolve(header);
       if (previous) return { profile: previous, token: readCookie(header, name)! };
@@ -44,6 +48,7 @@ export function createRoomGuests(cookieName: string, now: () => number) {
       const entry = { profile, lastSeen: profile.createdAt, source };
       sessions.set(token, entry);
       actors.set(id, entry);
+      onOpen?.();
       return { profile, token };
     },
     revoke(header?: string) {

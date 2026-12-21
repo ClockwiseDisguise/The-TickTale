@@ -15,6 +15,6 @@ it('hides the admin slot for non-admins', () => {
 });
 
 it('puts live storytelling second and hides both local modes when unavailable', () => {
-  expect(resolveEntries(all).inner.map(entry => entry?.title)).toEqual(['联机对局', '电子魔典', '单人模拟', '钟楼百科']);
+  expect(resolveEntries(all).inner.map(entry => entry?.title)).toEqual(['联机对局', '线下说书', '单人模拟', '钟楼百科']);
   expect(resolveEntries({ ...all, canSimulate: false }).inner.map(entry => entry?.id)).toEqual(['play', undefined, undefined, 'wiki']);
 });

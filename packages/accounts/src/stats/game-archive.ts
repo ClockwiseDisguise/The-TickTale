@@ -1,6 +1,6 @@
 import type { AccountId, Alignment, GameId, JournalEntry, RoleId, RoomId } from '@ticktale/core';
 
-export type GameArchiveSource = 'room' | 'simulation' | 'legacy';
+export type GameArchiveSource = 'room' | 'simulation' | 'live-storytelling' | 'legacy';
 export type GameArchiveStatus = 'running' | 'finished' | 'interrupted';
 export type GameArchiveRoster = 'human' | 'mixed' | 'ai';
 export type GameArchiveStoryteller = 'human' | 'ai' | 'unknown';
@@ -107,6 +107,7 @@ export interface GameArchiveCursor {
 
 export interface GameArchiveListQuery {
   readonly limit: number;
+  readonly query?: string;
   readonly after?: GameArchiveCursor;
   readonly source?: GameArchiveSource;
   readonly roster?: GameArchiveRoster;

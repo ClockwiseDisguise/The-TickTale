@@ -106,12 +106,12 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
           ? <h1 className="auth-title">写下你的名字，<br /><span>今夜，为你留座。</span></h1>
           : <ClockHeading className="auth-title" />}
         <h2 className="sr-only" id="auth-form-title">{registration ? '注册账号' : '欢迎回到钟楼'}</h2>
-        {!registration && !onBackToInvite && <nav className="auth-tabs" aria-label="游客联机与电子魔典">
+        {!registration && !onBackToInvite && <nav className="auth-tabs" aria-label="游客联机与线下说书">
           <button type="button" className="auth-tab" disabled={busy} onClick={() => { setError(''); setGuest(true); }}>
             <VenetianMask size={19} aria-hidden="true" /><strong>游客联机</strong>
           </button>
           <a className="auth-tab" href="/storyteller/">
-            <BookOpenText size={19} aria-hidden="true" /><strong>电子魔典</strong>
+            <BookOpenText size={19} aria-hidden="true" /><strong>线下说书</strong>
           </a>
         </nav>}
         {registration && (configError

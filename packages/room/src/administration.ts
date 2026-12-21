@@ -1,7 +1,9 @@
-import type { AccountId, RoomId } from '@ticktale/core';
+import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import type { Room, RoomStoryteller, RoomState, SpectatorVisibility } from './room.js';
 
 export interface RoomAdminListInput {
+  readonly query?: string;
+  readonly kind?: 'guest' | 'account' | 'ai';
   readonly status?: RoomState;
   readonly offset?: number;
   readonly limit?: number;
@@ -20,6 +22,9 @@ export interface RoomAdminSummary {
   readonly memberLimit: number;
   readonly spectatorVisibility: SpectatorVisibility;
   readonly memberCount: number;
+  readonly guestCount: number;
+  readonly aiCount: number;
+  readonly gameId: GameId | null;
   readonly occupiedSeats: number;
   readonly hasActiveGame: boolean;
   readonly script: { readonly id: string; readonly name: string } | null;
@@ -39,7 +44,7 @@ export interface RoomAdministration {
   forceClose(roomId: RoomId): Promise<RoomAdminSummary>;
 }
 
-export function roomAdminSummary(room: Room, hasActiveGame: boolean): RoomAdminSummary {
+export function roomAdminSummary(room: Room, hasActiveGame: boolean, gameId: GameId | null = null): RoomAdminSummary {
   const displayName = (accountId: AccountId | null): string | null =>
     room.members.find((member) => member.accountId === accountId)?.displayName ?? null;
   return {
@@ -54,6 +59,9 @@ export function roomAdminSummary(room: Room, hasActiveGame: boolean): RoomAdminS
     memberLimit: room.memberLimit,
     spectatorVisibility: room.spectatorVisibility,
     memberCount: room.members.length,
+    guestCount: room.members.filter(member => member.guest).length,
+    aiCount: room.members.filter(member => member.ai).length,
+    gameId,
     occupiedSeats: room.members.filter((member) => member.seat !== null).length,
     hasActiveGame,
     script: room.script ? { id: room.script.id, name: room.script.name } : null,

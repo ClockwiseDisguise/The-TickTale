@@ -11,16 +11,16 @@ import {
   createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository,
   createInMemoryInvitationCodeRepository, createInMemoryRegistrationSubjectRepository, createInMemorySessionStore,
-  createInMemoryStorySaveRepository,
+  createInMemoryStorySaveRepository, createInMemoryModeUsageRepository,
   createPostgresAccountRepository, createPostgresAdmissionPluginStateRepository, createPostgresAiPresetRepository,
   createPostgresAiSettingsRepository, createPostgresAiTrialRepository,
   createPostgresAvatarFrameRepository, createPostgresBubbleThemeRepository, createPostgresCardBackRepository,
   createPostgresCustomScriptRepository,
   createPostgresDatabase,
   createPostgresFriendRepository, createPostgresInvitationCodeRepository,
-  createPostgresRegistrationSubjectRepository, createPostgresStorySaveRepository,
+  createPostgresRegistrationSubjectRepository, createPostgresStorySaveRepository, createPostgresModeUsageRepository,
   createRedisClient, createRedisSessionStore, migratePostgresDatabase, PostgresPool,
-  type StorySaveRepository,
+  type StorySaveRepository, type ModeUsageRepository,
 } from '@ticktale/persistence';
 import type { ServerConfig, StorageKind } from './env.js';
 import { ConfigurationError } from './env.js';
@@ -35,6 +35,7 @@ import type { AccountServices } from '../application/accounts/services.js';
 export interface AccountContainer extends AccountServices {
   readonly storage: StorageKind;
   readonly storySaves?: StorySaveRepository;
+  readonly modeUsage?: ModeUsageRepository;
   close(): Promise<void>;
 }
 
@@ -143,6 +144,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       ),
       storage: 'memory',
       storySaves: createInMemoryStorySaveRepository(),
+      modeUsage: createInMemoryModeUsageRepository(),
       close: async () => {},
     };
   }
@@ -194,6 +196,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         ),
         storage: 'pglite',
         storySaves: createPostgresStorySaveRepository(db),
+        modeUsage: createPostgresModeUsageRepository(db),
         close,
       };
     } catch (error) {
@@ -243,6 +246,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       ),
       storage: 'database',
       storySaves: createPostgresStorySaveRepository(database),
+      modeUsage: createPostgresModeUsageRepository(database),
       async close() {
         if (closed) return;
         closed = true;

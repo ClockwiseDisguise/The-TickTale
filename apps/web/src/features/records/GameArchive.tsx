@@ -2,14 +2,14 @@ import { compactViewportQuery, useViewportMatch } from '../../shared/useViewport
 import { MotionTabs } from '../../shared/motion';
 import { Modal } from '../../shared/ui/Modal';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight, FileClock, Star, SlidersHorizontal, RefreshCw } from 'lucide-react';
+import { ChevronRight, FileClock, Star, SlidersHorizontal, RefreshCw, Search } from 'lucide-react';
 import type { AdminGameRecordListDto, GameRecordSummaryDto } from '@ticktale/protocol';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { HttpFailure } from '../../shared/network';
 import { notify } from '../../shared/ui/useToast';
 import { isOffset, isOption, isRecord, isString, stringFields, useViewState } from '../../shared/pageState';
 import { setFavorite } from '../account/recordsTransport';
-import { Pager, ReadState, SelectFilter, roster, source, status, storyteller, time } from './controls';
+import { Pager, ReadState, SelectFilter, roster, rosterLabel, source, status, storyteller, time } from './controls';
 import { ArchiveDetail } from './ArchiveDetail';
 import { games, queryString } from './transport';
 import { accessDenied, useArchiveRead } from './useArchiveRead';
@@ -28,9 +28,9 @@ const validPages = (value: unknown): value is GamePages => Array.isArray(value)
 type Filters = typeof initialFilters;
 function FiltersForm({ value, change }: { value: Filters; change(key: keyof Filters, next: string): void }) {
   return <div className="archive-filters">
-      <SelectFilter label="玩家阵容" value={value.roster} options={roster} change={value => change('roster', value)} />
-      <SelectFilter label="对局状态" value={value.status} options={status} change={value => change('status', value)} />
       <SelectFilter label="来源" value={value.source} options={source} change={value => change('source', value)} />
+      <SelectFilter label="对局状态" value={value.status} options={status} change={value => change('status', value)} />
+      <SelectFilter label="玩家阵容" value={value.roster} options={roster} change={value => change('roster', value)} />
       <SelectFilter label="说书人" value={value.storytellerType} options={storyteller} change={value => change('storytellerType', value)} />
     </div>;
 }
@@ -59,6 +59,8 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
   const [denied, setDenied] = useState(false);
   const revoke = useCallback(() => { setDenied(true); onDenied?.(); }, [onDenied]);
   const [filters, setFilters] = useViewState('games.filters', initialFilters, validFilters);
+  const [query, setQuery] = useViewState('games.query', '', (value): value is string => isString(value) && value.length <= 64);
+  const [searchText, setSearchText] = useState(query);
   const [pages, setPages] = useViewState<GamePages>('games.pages', [], validPages);
   function filter(key: keyof typeof filters, value: string) {
     setFilters(current => ({ ...current, [key]: value }));
@@ -73,14 +75,27 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
   if (denied) return <p role="alert">你暂无权限查看这些对局记录。</p>;
   if (selected) return <ArchiveDetail key={selected} gameId={selected} onDebug={onDebug} back={() => setSelected('')} onDenied={revoke} />;
   const cursor = pages.at(-1);
-  const search = queryString({ ...filters, afterAt: cursor?.at, afterGameId: cursor?.gameId });
+  const search = queryString({ ...filters, query: onDebug ? query : undefined, afterAt: cursor?.at, afterGameId: cursor?.gameId });
+  function reset() {
+    setSearchText(''); setQuery('');
+    apply({ ...initialFilters, favorites: filters.favorites });
+  }
+  const searchForm = onDebug && <form className="admin-search archive-search" onSubmit={event => {
+    event.preventDefault(); setQuery(searchText.trim().replace(/^#(?=\d+$)/, '')); setPages([]);
+  }}>
+    <input aria-label="搜索对局" type="search" maxLength={64} placeholder={compact ? '房号、名称或 ID' : '房号、对局名或对局 ID'}
+      value={searchText} onChange={event => setSearchText(event.target.value)} />
+    <button type="submit" className="button button--secondary" aria-label="搜索对局"><Search size={16} /></button>
+    {!compact && (query || active.length > 0) && <button type="button" className="text-button" onClick={reset}>清除筛选</button>}
+  </form>;
   const watchNewGames = !!onDebug && !cursor && filters.source !== 'legacy' && (!filters.status || filters.status === 'running');
   return <section className={onDebug ? 'archive-workspace' : 'records-history archive-workspace'}>
     {!compact && <><div className="records-toolbar">
       <div>
         <h2>{onDebug ? '对局记录' : '我的对局'}</h2>
-        {onDebug && <p className="muted">按阵容、状态、来源与说书人筛选全部对局记录，查看详情与复盘。</p>}
+        {onDebug && <p className="muted">查看已记录的对局与复盘。游客临时局请前往「使用情况」。</p>}
       </div>
+      {searchForm}
       {!onDebug && <div className="records-switch" role="group" aria-label="对局范围">
         <button type="button" aria-pressed={!filters.favorites} onClick={() => filter('favorites', '')}>全部对局</button>
         <button type="button" aria-pressed={!!filters.favorites} onClick={() => filter('favorites', 'true')}><Star size={15} />收藏对局</button>
@@ -89,6 +104,7 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
     <FiltersForm value={filters} change={filter} />
     </>}
     {compact && <div className="archive-compact-tools">
+      {searchForm}
       {!onDebug && <MotionTabs label="对局范围" activeKey={filters.favorites} className="archive-tabs">
         <button type="button" role="tab" aria-selected={!filters.favorites} onClick={() => filter('favorites', '')}>全部</button>
         <button type="button" role="tab" aria-selected={!!filters.favorites} onClick={() => filter('favorites', 'true')}><Star size={14} />收藏</button>
@@ -97,8 +113,8 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
         <SlidersHorizontal size={16} />筛选{active.length ? ' ' + active.length : ''}
       </button>
     </div>}
-    {compact && !!active.length && <div className="archive-active">{active.join(' · ')}
-      <button type="button" className="text-button" onClick={() => apply({ ...initialFilters, favorites: filters.favorites })}>清除</button>
+    {compact && (active.length > 0 || !!query) && <div className="archive-active">{[query, ...active].filter(Boolean).join(' · ')}
+      <button type="button" className="text-button" onClick={reset}>清除</button>
     </div>}
     {compact && filtering && <FilterDialog value={filters} apply={apply} close={() => setFiltering(false)} />}
     <GamePage key={search} admin={!!onDebug} watchNewGames={watchNewGames} search={search} onDenied={revoke} open={setSelected} index={pages.length}
@@ -146,7 +162,7 @@ function GamePage({ admin, watchNewGames, search, onDenied, open, index, previou
           <button type="button" className="archive-row" onClick={() => open(item.gameId)}>
             <strong>{item.title ?? '未命名对局'}</strong>
             <span className={`archive-state archive-state--${item.status}`}>{status[item.status]}</span>
-            <span>{item.incomplete && '不完整 · '}{source[item.source]} · {storyteller[item.storytellerType]}说书人</span>
+            <span>{item.incomplete && '不完整 · '}{source[item.source]} · {admin && item.source === 'room' && item.roomId ? '#' + item.roomId : storyteller[item.storytellerType] + '说书人'}</span>
             <time title={time(at)}>{shortTime(at)}</time>
           </button>
           {favoriteButton(personal) || <ChevronRight size={15} aria-hidden="true" />}
@@ -159,9 +175,12 @@ function GamePage({ admin, watchNewGames, search, onDenied, open, index, previou
         const badge = item.status === 'running' ? 'admin-badge admin-badge--active'
           : item.status === 'finished' ? 'admin-badge admin-badge--ok' : 'admin-badge admin-badge--fail';
         return <tr key={item.gameId}>
-          <td><span className="admin-table__primary">{item.title ?? '未命名对局'}</span>{item.incomplete && <span className="admin-table__muted"> · 不完整</span>}</td>
+          <td><span className="admin-table__primary">{item.title ?? '未命名对局'}</span>{item.incomplete && <span className="admin-table__muted"> · 不完整</span>}
+            {admin && <small className="archive-identifiers" title={item.gameId}>
+              {item.source === 'room' && item.roomId && '#' + item.roomId + ' · '}ID {item.gameId.slice(0, 8)}
+            </small>}</td>
           <td className="admin-table__nowrap"><span className={badge}>{status[item.status]}</span></td>
-          <td className="admin-table__nowrap">{roster[item.roster]}<span className="admin-table__muted"> · {storyteller[item.storytellerType]}说书人</span></td>
+          <td className="admin-table__nowrap">{rosterLabel(item)}<span className="admin-table__muted"> · {storyteller[item.storytellerType]}说书人</span></td>
           <td className="admin-table__nowrap admin-table__muted">{source[item.source]}</td>
           <td className="admin-table__nowrap admin-table__muted">{item.startedAt !== null ? time(item.startedAt) : time(item.endedAt)}</td>
           <td className="admin-table__actions">

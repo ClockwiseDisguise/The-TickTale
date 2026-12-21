@@ -52,6 +52,7 @@ export async function readGameRecords(route: RouteRequest, deps: HttpDependencie
       if (favorites !== undefined) throw new HttpError(400, 'invalid-request', 'unexpected favorites filter');
       sendJson(res, 200, adminGameRecordListSchema.parse(await deps.gameArchive.list(viewer, query)));
     } else {
+      if (filters.query !== undefined) throw new HttpError(400, 'invalid-request', 'unexpected search filter');
       const history = await deps.gameStats.getHistory(viewer.accountId);
       const page = favorites ? await favoritePage(deps, viewer, history, query) : await deps.gameArchive.list(viewer, query);
       sendJson(res, 200, gameRecordListSchema.parse({
