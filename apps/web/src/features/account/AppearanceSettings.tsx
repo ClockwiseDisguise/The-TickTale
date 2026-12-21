@@ -1,7 +1,7 @@
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { CompactPicker } from '../../shared/ui/CompactControls';
 import { useRef, useState } from 'react';
-import { Camera, Frame, Layers, MessageSquare, UserRound } from 'lucide-react';
+import { Camera, Frame, Layers, MessageCircleHeart, UserRound } from 'lucide-react';
 import { HttpFailure } from '../../shared/network';
 import type { Notify } from '../../shared/ui/useToast';
 import type { UserProfile } from '../../shared/types';
@@ -109,7 +109,7 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
       renderOptions={compact => <AvatarFrameOptions profile={profile} frames={frames.items ?? []} selected={frameSelected}
         busy={frameBusy} onChoose={next => void chooseFrame(next)} limit={compact ? FRAME_LIMIT : undefined} />} />
 
-    <CompactPicker title="气泡主题" icon={<MessageSquare size={16} />} busy={themeBusy} loadingLabel="正在读取气泡主题…"
+    <CompactPicker title="气泡主题" icon={<MessageCircleHeart size={16} />} busy={themeBusy} loadingLabel="正在读取气泡主题…"
       note="选中的气泡会出现在你发送的每条消息上，房间内所有人可见。" error={themes.items === null ? themes.error : ''}
       onRetry={themes.reload} capacity={THEME_LIMIT} total={themes.items ? themes.items.length + 1 : undefined}
       renderOptions={compact => <BubbleThemeOptions themes={themes.items ?? []} selected={themeSelected}

@@ -100,8 +100,7 @@ textarea:focus-visible, select:focus-visible { border-color: var(--gold-bright);
 .lobby-footer > span:first-child { color: var(--paper); }
 .resume-banner { background: var(--surface); border-color: #a5ad97; }
 .identity-card { border-radius: 120px 120px 6px 6px; background: var(--surface); border-color: #8ba4a5; }
-.identity-card--storyteller { background: #13384d; border-color: #d2a354; }
-.identity-card__art, .identity-card--player .identity-card__art { color: var(--gold-bright); }
+.identity-card__art { color: var(--gold-bright); }
 .identity-orbit { border-color: #dfc79c70; }
 .identity-card > p, .identity-card ul { color: var(--muted); }
 .identity-card__action { color: var(--gold-bright); border-color: var(--line-warm); }

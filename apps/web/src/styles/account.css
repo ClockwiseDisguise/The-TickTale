@@ -44,11 +44,9 @@
 .center-heading h1 { font-weight: 400; }
 .center-heading p { color: var(--muted); }
 .identity-card { border: 1px solid #59505b; border-radius: 10px; background: #1d2637; transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
-.identity-card--storyteller { background: #272431; border-color: #71515e; }
 .identity-card:hover:where(:not(:disabled)) { border-color: var(--gold); box-shadow: 0 12px 30px #060b1866; }
 .identity-card:disabled { opacity: .6; cursor: not-allowed; }
 .identity-card__art { color:var(--gold); }
-.identity-card--player .identity-card__art { color:var(--muted); }
 .identity-orbit { border: 1px solid #9d827744; border-radius: 50%; }
 .identity-orbit::before, .identity-orbit::after { content: ''; background: var(--gold); }
 .identity-card h2 { font-family: var(--font-display); font-weight: 500; }

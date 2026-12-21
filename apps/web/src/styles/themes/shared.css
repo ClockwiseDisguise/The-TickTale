@@ -78,11 +78,9 @@ html body :is(.about-hero,.welcome-scene,.clock-story){
 }
 html body .about-hero :is(h1,h2,h3,p){color:#fff3db}
 html body .identity-card{background:var(--surface-tint);border-color:var(--tone-line);color:var(--ink1);box-shadow:0 10px 30px var(--shadow)}
-html body .identity-card--storyteller{background:color-mix(in srgb,var(--surface-tint) 90%,var(--light));border-color:var(--rim)}
 html body .identity-card:hover{background:var(--raised);border-color:var(--metal)}
 html body .identity-card .identity-orbit{border-color:color-mix(in srgb,var(--metal) 35%,transparent)}
 html body .identity-card .identity-card__art{color:var(--metal)}
-html body .identity-card--player :is(.identity-card__art,.identity-card__action){color:var(--jade)}
 html body .identity-card .identity-card__action{border-color:var(--tone-line)}
 html body .entry-steps__marker{border-color:var(--stroke)}
 html[data-theme] body .account-main .motion-tabs{background:transparent;border:0;border-radius:0;backdrop-filter:none;padding-inline:0;box-shadow:inset 0 -1px color-mix(in srgb,var(--tone-line) 68%,transparent)}

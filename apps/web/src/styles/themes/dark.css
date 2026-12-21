@@ -131,16 +131,12 @@ html[data-theme=dark] body .game-app[data-sky] .table-config__popover{--muted:va
 html[data-theme=dark]:root body :is(.clock-story,.about-hero,.welcome-scene,.welcome-lobby){
  --gold:var(--label-gold);--gold-bright:var(--hot)
 }
-html[data-theme=dark]:root body :is(.identity-card,.room-entry-form,.panel,.profile-details,.profile-avatar-card,.modal,.account-menu__panel,.table-config__popover,.scripts-hero,.scripts-empty,.about-guide){
+html[data-theme=dark]:root body :is(.identity-card,.panel,.profile-details,.profile-avatar-card,.modal,.account-menu__panel,.table-config__popover,.scripts-hero,.scripts-empty,.about-guide){
  border-color:var(--panel-edge)
 }
-html[data-theme=dark]:root body .identity-card--storyteller{border-color:var(--rim)}
-html[data-theme=dark]:root body .identity-card--player .identity-orbit{border-color:color-mix(in srgb,var(--jade) 54%,transparent)}
-html[data-theme=dark]:root body .identity-card--storyteller .identity-orbit{border-color:color-mix(in srgb,var(--metal) 60%,transparent)}
 html[data-theme=dark]:root body .identity-card:is(:hover,:focus-visible):enabled{
  background:var(--alt);border-color:var(--hot)
 }
-html[data-theme=dark]:root body .identity-card--player:is(:hover,:focus-visible):enabled{border-color:var(--jade)}
 html[data-theme=dark]:root body :is(.account-shell,.game-app,.auth-scene,.modal,.single-player-app) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea):not(.wiki-search,.script-editor__search input){
  background:var(--well);border-color:var(--stroke)
 }
@@ -154,7 +150,7 @@ html[data-theme=dark]:root body .friends-workspace{box-shadow:inset 0 0 0 1px va
 /* Only paint the outer panel. The room's raised surfaces, fields, tabs and
    nested script cards retain their own backgrounds and interaction states. */
 html[data-theme=dark]:root body :is(
- .panel:not(.room-entry-form),.role-stat-panel,.friends-workspace,.wiki-toc,
+ .panel,.role-stat-panel,.friends-workspace,.wiki-toc,
  .scripts-hero,.scripts-empty,.script-editor__source,.script-editor__shared,
  .script-role-group,.script-summary,.script-hints,.script-preview,
  .about-feature,.about-principles,.about-guide,
@@ -209,7 +205,7 @@ html[data-theme=dark] .about-hero__art::after{
 }
 /* Use the ivory of the original header only on self-contained cards. */
 html[data-theme=dark]:root body :is(
- .room-entry-form,.identity-card,.stat-card,.script-card,.script-choice
+ .identity-card,.stat-card,.script-card,.script-choice
 ){
  color-scheme:light;
  --card-paper:#f5eedb;--card-hover:#fff8e5;--card-line:#ccbc99;
@@ -223,21 +219,14 @@ html[data-theme=dark]:root body :is(
  --wiki-good:#21517c;--wiki-outsider:#165e52;--wiki-evil:#903f1e;--wiki-demon:#91273a;
  background:var(--card-paper);color:var(--ink1);border-color:var(--card-line)
 }
-html[data-theme=dark]:root body .identity-card--player{
- --gold:var(--jade);--gold-bright:var(--jade)
-}
 html[data-theme=dark]:root body :is(.identity-card,.script-card):is(:hover,:focus-visible):not(:disabled){
  background:var(--card-hover);border-color:var(--gold)
 }
-html[data-theme=dark]:root body .room-entry-form :is(input,textarea,select){
- background:var(--well);color:var(--ink1);caret-color:var(--ink1);border-color:var(--stroke)
-}
-html[data-theme=dark]:root body .room-entry-form .field--error :is(input,select,textarea){border-color:var(--danger)!important}
-html[data-theme=dark]:root body :is(.room-entry-form,.script-card) .button--primary{
+html[data-theme=dark]:root body .script-card .button--primary{
  --cta:#ffc44c;--cta-over:#ffb532;--on-cta:#352305;
  background:var(--cta);border-color:#d29228;color:var(--on-cta)
 }
-html[data-theme=dark]:root body :is(.room-entry-form,.script-card) .button--primary:disabled{
+html[data-theme=dark]:root body .script-card .button--primary:disabled{
  opacity:1;background:#ffe5a6;border-color:#d2ad64;color:#745018
 }
 html[data-theme=dark]:root body .game-app[data-sky] .game-box__content .script-choice:is(.is-selected,:hover,:focus-visible){
@@ -253,17 +242,11 @@ html[data-theme=dark] body .welcome-stage .game-tabs>button[aria-selected=true]:
  background:#ffca55
 }
 /* Keep ink and paper together, including the hover and selected states. */
-html[data-theme=dark]:root body :is(.room-entry-form,.identity-card,.stat-card,.script-card,.script-choice){
+html[data-theme=dark]:root body :is(.identity-card,.stat-card,.script-card,.script-choice){
  --card-paper:#fff1c9;--card-hover:#fff8df;--card-line:#e4b967;
  --ink1:#342315;--ink2:#583818;--ink3:#63461e;
  --gold:#a1460a;--gold-bright:#87330b;--well:#fffdf5;--stroke:#b37c35;
  --wiki-good:#0b5396;--wiki-outsider:#006047;--wiki-evil:#a03a09;--wiki-demon:#a91945;
-}
-html[data-theme=dark]:root body .identity-card--player{
- --jade:var(--gold)
-}
-html[data-theme=dark]:root body .identity-card--player .identity-card__action{
- color:var(--gold-bright)
 }
 html[data-theme=dark]:root body .game-app[data-sky] .game-box__content .script-choice:is(.is-selected,:hover,:focus-visible){
  background:var(--button-gold,#ffcf62);border-color:var(--button-edge,#ffc143);color:#452400
@@ -376,17 +359,17 @@ html[data-theme=dark]:root body{
   background:var(--sheet);border-color:#cea760;color:#ffe3a5
  }
  /* Warm cards have dark ink and their own control states. */
- & :is(.room-entry-form,.script-card){
+ & .script-card{
   --inactive-text:#705531;--inactive-edge:#b09a71
  }
- & :is(.room-entry-form,.script-card) .button--primary{
+ & .script-card .button--primary{
   --cta:#ebbc84;--cta-over:#e0a869;--on-cta:#352311;
   background:var(--cta);color:var(--on-cta);border-color:#bf8b54
  }
- & :is(.room-entry-form,.script-card) .button.button--primary:is(:hover,:focus-visible):enabled{
+ & .script-card .button.button--primary:is(:hover,:focus-visible):enabled{
   background:var(--cta-over);color:var(--on-cta)
  }
- & :is(.room-entry-form,.script-card) .button.button--primary:disabled{
+ & .script-card .button.button--primary:disabled{
   background:#f3dfc0;border-color:#c7a57e;color:#6a4a2d
  }
  & .script-card .button.button--ghost:enabled{border-color:var(--stroke)}
