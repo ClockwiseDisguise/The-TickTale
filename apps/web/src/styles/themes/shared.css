@@ -137,14 +137,12 @@ html[data-theme=light] .clock-lobby .clock-story{
    linear-gradient(90deg,var(--story-paper) 5%,color-mix(in srgb,var(--story-paper) 95%,transparent) 38%,transparent 70%)
  }
  & .clock-story__scene{filter:saturate(.62) sepia(.15)}
- & :is(.clock-study,.clock-workshop,.clock-story__book){filter:saturate(.68) sepia(.12)}
- & .clock-story__moon{mix-blend-mode:multiply}
+ & :is(.clock-study,.clock-workshop,.clock-rehearsal){filter:saturate(.68) sepia(.12)}
  @container (max-width:390px){
   & .clock-story__art::after{
    background:linear-gradient(0deg,var(--story-paper) 34%,transparent 58%),
     linear-gradient(90deg,var(--story-paper) 10%,color-mix(in srgb,var(--story-paper) 91%,transparent) 45%,transparent 69%)
   }
-  & .clock-story__book{right:13%}
   @media (width > 600px) {
    & .clock-study{right:0;transform:scale(.72);transform-origin:top right}
   }
