@@ -176,6 +176,7 @@ export {
   outsiderAdjustmentAlternatives,
   outsiderChoicesFromPresets,
   scriptFeasibility,
+  scriptPlayerLimit,
   SETUP_TEAMS,
   SetupError,
   validateSetup,

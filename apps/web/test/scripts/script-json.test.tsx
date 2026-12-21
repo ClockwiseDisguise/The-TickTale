@@ -84,6 +84,12 @@ it('游客可粘贴剧本，替换前提示不可用的角色，只有应用时�
   expect(screen.getByText(/已合并 1 个重复项/)).toBeTruthy();
   fireEvent.click(replace);
   expect(select).not.toHaveBeenCalled();
+  expect((screen.getByRole('button', { name: '应用到本局' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '导入 JSON' }));
+  fireEvent.change(screen.getByLabelText('粘贴剧本 JSON'), {
+    target: { value: '["imp","chef","fortune_teller","imp","poisoner","empath","librarian"]' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '替换当前选角' }));
   fireEvent.click(screen.getByRole('button', { name: '应用到本局' }));
-  expect(select).toHaveBeenCalledWith(expect.objectContaining({ roles: ['imp', 'fortuneteller'] }));
+  expect(select).toHaveBeenCalledWith(expect.objectContaining({ roles: ['imp', 'fortuneteller', 'poisoner', 'empath', 'librarian'], maxPlayers: 5 }));
 });

@@ -1214,8 +1214,9 @@ it.each(['addSeat', 'setSeatCount'] as const)('preserves local presets through a
 
 it('edits a Drunk perception locally and sends it only with the final draft', async () => {
  const adapter=start();const initial=structuredClone(networkSnapshot());
- initial.roles.push({id:'baron',name:'男爵',icon:'Baron',team:'minion',enabled:true});
- initial.setup={...initial.setup,script:{...initial.setup.script!,roles:[...initial.setup.script!.roles,'baron']}};
+ initial.roles.push({id:'baron',name:'男爵',icon:'Baron',team:'minion',enabled:true},
+   {id:'chef',name:'厨师',icon:'Chef',team:'townsfolk',enabled:true});
+ initial.setup={...initial.setup,script:{...initial.setup.script!,roles:[...initial.setup.script!.roles,'baron','chef']}};
  transport.receive(initial);
  for(const [i,role] of ['Baron','Drunk','Butler','Washerwoman','Empath','Fortuneteller','Imp'].entries()) adapter.dispatch({type:'preset',id:String(i+1),text:role});
  expect(adapter.getSnapshot().checklist.every(item=>item.done)).toBe(false);
@@ -1291,7 +1292,7 @@ it.each([0, 1])('automatically selects and submits outsider adjustment %i withou
   expect(transport.request).not.toHaveBeenCalled();
   await act(async () => { fireEvent.click(distribute); });
   expect(transport.request.mock.calls[0]![0]).toMatchObject({ type: 'game.start', payload: { configuration: {
-    script: { id: 'setup-fixture', minPlayers: 5, maxPlayers: 15 },
+    script: { id: 'setup-fixture', minPlayers: 5, maxPlayers: 6 },
     rolePresets: [{ seat: 1, role: 'balloonist', outsiderAdjustment: adjustment }, ...roles.slice(1).map(role => ({ role: role.toLowerCase() }))],
   } } });
   adapter.dispose?.();
@@ -1312,6 +1313,26 @@ it('rejects a script command that carries no script', async () => {
 
 const libraryScript = { id: 'script-9', name: '鸦影镇', roles: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 15 };
 
+it('真人主持换小剧本时先缩空座，超出范围的真人座位会保留', async () => {
+  const adapter = start();
+  const initial = live();
+  initial.game = null;
+  initial.room.status = 'lobby';
+  initial.room.seatCount = 7;
+  initial.room.members[1]!.seat = 7;
+  transport.receive(initial);
+  expect(() => adapter.dispatch({ type: 'script', script: libraryScript })).toThrow(/真人座位/);
+  expect(transport.request).not.toHaveBeenCalled();
+  const moved = structuredClone(initial);
+  moved.room.members[1]!.seat = 1;
+  moved.room.version++;
+  transport.receive(moved);
+  await adapter.dispatch({ type: 'script', script: libraryScript });
+  expect(transport.request).toHaveBeenCalledExactlyOnceWith({ type: 'room.setSeatCount', payload: { roomId: room.id, seatCount: 5 } });
+  expect(adapter.getSnapshot().script).toMatchObject({ id: libraryScript.id, maxPlayers: 5 });
+  adapter.dispose?.();
+});
+
 it('hands a library script to an AI-hosted room through room.setScript', async () => {
   const adapter = start();
   const initial = live();
@@ -1321,7 +1342,7 @@ it('hands a library script to an AI-hosted room through room.setScript', async (
   initial.configuration = undefined;
   transport.receive(initial);
   await adapter.dispatch({ type: 'script', script: libraryScript });
-  expect(transport.request).toHaveBeenCalledWith({ type: 'room.setScript', payload: { roomId: room.id, script: libraryScript } });
+  expect(transport.request).toHaveBeenCalledWith({ type: 'room.setScript', payload: { roomId: room.id, script: { ...libraryScript, maxPlayers: 5 } } });
   adapter.dispose?.();
 });
 
@@ -1351,7 +1372,7 @@ it('keeps a library script in the local draft, clears presets and submits it wit
   expect((selected as import('../../src/features/game/model').StorytellerSnapshot).secretSeats.every(seat => !seat.presetRole)).toBe(true);
   await adapter.dispatch({ type: 'randomize' });
   await adapter.dispatch({ type: 'distribute' });
-  expect(transport.request.mock.calls[0]![0].payload.configuration.script).toEqual(libraryScript);
+  expect(transport.request.mock.calls[0]![0].payload.configuration.script).toEqual({ ...libraryScript, maxPlayers: 5 });
   adapter.dispose?.();
 });
 

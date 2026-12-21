@@ -1,4 +1,4 @@
-import { outsiderAdjustmentAlternatives, randomSetupPresets } from '@ticktale/core';
+import { outsiderAdjustmentAlternatives, randomSetupPresets, scriptPlayerLimit } from '@ticktale/core';
 import type { RandomSource } from '@ticktale/core';
 import { TIME_FIELDS } from '@ticktale/protocol';
 import type { ScriptDto, SnapshotDto, StartConfigurationDto } from '@ticktale/protocol';
@@ -37,6 +37,10 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
       seat, role, ...(choices ? { choices: { ...choices } } : {}), ...(outsiderAdjustment === undefined ? {} : { outsiderAdjustment }),
     })),
   };
+  if (draft.script) {
+    const limit = scriptPlayerLimit(draft.script, registry);
+    if (limit !== null) draft.script.maxPlayers = limit;
+  }
   const inspect = () => ({
     ...inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry),
     deliveryDelay: latest.setup.deliveryDelay,

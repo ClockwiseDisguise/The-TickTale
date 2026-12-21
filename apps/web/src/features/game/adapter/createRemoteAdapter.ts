@@ -3,6 +3,7 @@ import { allowsPlayerCount } from '@ticktale/core';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import type { GameActionDto, DecisionDto, JournalPageDto, LiveDraft, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { createPreparationDraft } from '../preparation/draft';
+import { workshopPlayerLimit } from '../../scripts/roles';
 import { clearPreparationCache, readPreparationCache, writePreparationCache } from '../preparation/cache';
 import { TIME_FIELDS, aiSpeechConfigSchema, chatViewSchema, type ChatMessagePayloadDto } from '@ticktale/protocol';
 import { chatChannel, type RoomChat } from '../chat/transport';
@@ -231,9 +232,23 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
         const roles = unique(selected.roles);
         if (!roles.length) throw new Error('剧本未包含任何角色');
         if (!roles.every(role => enabled.has(role))) throw new Error('该剧本含当前不可用角色');
-        const script = { id: selected.id, name: selected.name, roles, minPlayers: selected.minPlayers, maxPlayers: selected.maxPlayers };
+        const maxPlayers = workshopPlayerLimit(selected);
+        if (maxPlayers === null) throw new Error('当前剧本无法组成可开局的角色配置');
+        const script = { id: selected.id, name: selected.name, roles, minPlayers: selected.minPlayers, maxPlayers };
+        if (latest!.room.members.some(member => !member.ai && member.seat !== null && member.seat > maxPlayers)) {
+          throw new Error(`本剧本最多支持 ${maxPlayers} 人，请先调整超出范围的真人座位。`);
+        }
         if (aiHost()) return send({ type: 'room.setScript', payload: { roomId: room.id, script } });
-        preparation!.script(script); publishPreparation(); return;
+        const local = preparation!;
+        const apply = () => {
+          if (preparation !== local) return;
+          local.script(script);
+          publishPreparation();
+        };
+        if (latest!.room.seatCount > maxPlayers) {
+          return send({ type: 'room.setSeatCount', payload: { roomId: room.id, seatCount: maxPlayers } }).then(apply);
+        }
+        apply(); return;
       }
       case 'preset': requireSetup(); preparation!.preset(numberSeat(command.id), command.text ? backendRole(command.text) : undefined); publishPreparation(); return;
       case 'roleChoice': requireSetup(); if (command.key && command.text) preparation!.choice(numberSeat(command.id), command.key, backendRole(command.text)); publishPreparation(); return;

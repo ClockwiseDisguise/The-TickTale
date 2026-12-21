@@ -2,7 +2,6 @@ import { Check } from 'lucide-react';
 import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import { guestAiRestricted, isStoryteller, type Category, type RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
-import { setupBluffWarning } from '../../scripts/bluffHints';
 
 const mustClearAi = (snapshot: RoomSnapshot) => guestAiRestricted(snapshot) && snapshot.roomMembers.some(member => member.aiControlled);
 export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt && !mustClearAi(snapshot)
@@ -68,10 +67,6 @@ export function SetupIssues({ snapshot }: { snapshot: RoomSnapshot }) {
     if (isStoryteller(snapshot)) {
       const unsetSeats = snapshot.seats.filter(seat => !snapshot.secretSeats.find(secret => secret.id === seat.id)?.presetRole).length;
       if (unsetSeats > 0) missing.push(`尚有 ${unsetSeats} 个座位未预设角色`);
-      else if (snapshot.script && !issues.length) {
-        const warning = setupBluffWarning(snapshot.script.roles, snapshot.secretSeats.flatMap(seat => seat.presetRole ?? []));
-        if (warning) issues.push(warning);
-      }
     }
   }
   if (!issues.length && !pending.length && !missing.length) return null;

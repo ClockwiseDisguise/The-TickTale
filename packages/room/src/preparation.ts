@@ -2,7 +2,7 @@ import type {
   CharacterRegistry, RandomSource, RoleId, SetupCandidateView, SetupChoices, SetupIssue, SetupRequirement,
   SetupSeat, SetupScript,
 } from '@ticktale/core';
-import { setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, validateSetup } from '@ticktale/core';
+import { setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, scriptPlayerLimit, validateSetup } from '@ticktale/core';
 import { copyAiSpeechConfig } from './ai-speech.js';
 import { DEFAULT_TIMES } from './timing.js';
 import { RoomError } from './errors.js';
@@ -30,7 +30,7 @@ function normalizeRoleId(value: unknown): RoleId {
 }
 
 /** 校验并复制剧本；角色允许尚未注册，开局时 core 只要求实际入座的角色已注册。 */
-export function normalizeScript(input: RoomScript): RoomScript {
+export function normalizeScript(input: RoomScript, registry: CharacterRegistry): RoomScript {
   if (!input || typeof input !== 'object' || !Array.isArray(input.roles) || input.roles.length === 0) {
     throw new RoomError('invalid-script', 'script must list at least one role');
   }
@@ -45,7 +45,9 @@ export function normalizeScript(input: RoomScript): RoomScript {
     || minPlayers < 1 || maxPlayers > 20 || minPlayers > maxPlayers) {
     throw new RoomError('invalid-script', 'script player range must be integers with 1 <= min <= max <= 20');
   }
-  return Object.freeze({ id, name, roles: Object.freeze(roles), minPlayers, maxPlayers });
+  const limit = minPlayers >= 5 && maxPlayers <= 15 ? scriptPlayerLimit(input, registry) : maxPlayers;
+  if (limit === null) throw new RoomError('invalid-script', '当前剧本无法组成可开局的角色配置');
+  return Object.freeze({ id, name, roles: Object.freeze(roles), minPlayers, maxPlayers: limit });
 }
 
 export function sameScript(left: RoomScript | null, right: RoomScript | null): boolean {

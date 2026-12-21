@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight, Feather, FileUp, Search } from 'lucide-react';
-import { scriptFeasibility } from '@ticktale/core';
+import { scriptPlayerLimit } from '@ticktale/core';
 import type { ScriptDto } from '@ticktale/protocol';
 import { CATEGORY_NAMES, roleById, type Category } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
@@ -9,6 +9,7 @@ import type { RoomSnapshot } from '../game/model';
 import { preparationRegistry } from '../game/preparation/rules';
 import { ScriptJsonImport } from '../scripts/ScriptJsonImport';
 import { ScriptJsonExport } from '../scripts/ScriptJsonExport';
+import { playerRange } from '../scripts/roles';
 
 type Props = { snapshot: RoomSnapshot; disabled: boolean; onSelect(script: ScriptDto): void };
 
@@ -60,11 +61,9 @@ function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { 
     return () => observer.disconnect();
   }, [listKey, snapshot.roles, selectedOnly ? chosen : null]);
   const selected = available.filter(role => chosen.has(role.id));
-  const count = snapshot.seats.length;
-  const fit = useMemo(() => chosen.size > 0 && chosen.size <= 100
-    ? scriptFeasibility({ roles: [...chosen], minPlayers: count, maxPlayers: count }, preparationRegistry(snapshot.roles))
-      .players.find(entry => entry.players === count)
-    : undefined, [chosen, count, snapshot.roles]);
+  const maxPlayers = useMemo(() => chosen.size > 0 && chosen.size <= 100
+    ? scriptPlayerLimit({ roles: [...chosen], minPlayers: 5, maxPlayers: 15 }, preparationRegistry(snapshot.roles))
+    : null, [chosen, snapshot.roles]);
   const tooMany = chosen.size > 100;
   const invalidName = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name.trim());
   function toggle(id: string) {
@@ -74,14 +73,15 @@ function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { 
   }
   const draft = { name: name.trim() || '我的剧本', roles: [...chosen].filter(id => availableIds.has(id)) };
   function apply() {
-    onSelect({ id: 'guest-' + crypto.randomUUID(), ...draft, minPlayers: 5, maxPlayers: 15 });
+    if (maxPlayers === null) return;
+    onSelect({ id: 'guest-' + crypto.randomUUID(), ...draft, minPlayers: 5, maxPlayers });
     onClose();
   }
   return <><Modal title="自定义剧本" onClose={onClose} footer={<>
     <button type="button" className="text-button" aria-pressed={selectedOnly} onClick={() => { setSelectedOnly(!selectedOnly); setQuery(''); }}>
       {selectedOnly ? '继续选角' : `查看已选 (${chosen.size})`}
     </button>
-    <button type="button" className="button button--primary" disabled={disabled || !draft.roles.length || tooMany || invalidName} onClick={apply}>应用到本局</button>
+    <button type="button" className="button button--primary" disabled={disabled || maxPlayers === null || invalidName} onClick={apply}>应用到本局</button>
   </>}>
     <div className="guest-editor">
       <div className="button-row">
@@ -103,8 +103,7 @@ function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { 
         </button>)}
       </div>
       <p className="guest-fit" role="status">{tooMany ? '每个剧本最多可选 100 名角色。'
-        : !fit ? '请从四类角色中挑选，看看能组成怎样的一局。'
-          : fit.playable ? `这套角色可以开 ${count} 人局。` : `${count} 人局 · ${fit.reason}`}</p>
+        : chosen.size ? playerRange(5, maxPlayers) : '请从四类角色中挑选，看看能组成怎样的一局。'}</p>
       {invalidName && <p role="alert">请去掉名称中的控制字符。</p>}
       <div className="guest-roles" ref={grid} key={listKey}>
         {!visible.length && <p className="muted">{selectedOnly ? '还没选择角色。' : '没有匹配的角色。'}</p>}

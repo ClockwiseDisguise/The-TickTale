@@ -6,6 +6,7 @@ import { BASE_SCRIPTS, CUSTOM_SCRIPT_ICON, SCRIPTS, scriptById, type ScriptPrese
 import { Modal } from '../../../shared/ui/Modal';
 import { notify } from '../../../shared/ui/useToast';
 import { ScriptFavoriteButton } from '../../scripts/ScriptFavoriteButton';
+import { playerRange, workshopPlayerLimit } from '../../scripts/roles';
 import { useScriptPreferences } from '../../scripts/useScriptPreferences';
 import type { RoomSnapshot } from '../model';
 import { ScriptOrder } from './ScriptOrder';
@@ -36,11 +37,14 @@ function scriptOptions({ snapshot, mode, library }: PickerProps): Option[] {
       : `《${name}》包含已禁用的角色，无法选择。`;
     return { id, name, icon, roles, minPlayers, maxPlayers, unavailable, preset };
   });
-  const custom = library?.map(({ id, name, roles, minPlayers, maxPlayers }) => ({
-    id, name, roles, minPlayers, maxPlayers, icon: CUSTOM_SCRIPT_ICON,
-    unavailable: roles.every(roleId => enabled.some(role => role.id === roleId)) ? ''
-      : `《${name}》包含当前版本未注册或已禁用的角色，无法选择。`,
-  }));
+  const custom = library?.map(script => {
+    const { id, name, roles, minPlayers } = script;
+    const available = roles.every(roleId => enabled.some(role => role.id === roleId));
+    const limit = available ? workshopPlayerLimit(script) : null;
+    return { id, name, roles, minPlayers, maxPlayers: limit ?? script.maxPlayers, icon: CUSTOM_SCRIPT_ICON,
+      unavailable: !available ? `《${name}》包含当前版本未注册或已禁用的角色，无法选择。`
+        : limit === null ? `《${name}》暂无可用人数，请先在剧本工坊调整角色。` : '' };
+  });
   return [...presets, ...(custom ?? [])];
 }
 
@@ -49,7 +53,7 @@ function currentOption(script: RoomSnapshot['script'], byId: Map<string, Option>
   if (!script) return;
   const id = scriptById(script.id)?.id ?? script.id;
   const option = byId.get(id);
-  if (!option || option.minPlayers !== script.minPlayers || option.maxPlayers !== script.maxPlayers) return;
+  if (!option || option.minPlayers !== script.minPlayers || option.maxPlayers > script.maxPlayers) return;
   if (option.name !== script.name && option.preset?.originalName !== script.name) return;
   const roles = new Set(script.roles.map(publicRoleAssetId));
   if (roles.size === option.roles.length && option.roles.every(role => roles.has(role))) return option;
@@ -146,7 +150,7 @@ export function ScriptPicker(props: PickerProps) {
           {matches.length === 0 && <p className="muted">暂无匹配的剧本</p>}
           {matches.map(option => <div className="pick-line" key={option.id}>
             <img src={option.icon} alt="" />
-            <span>{option.name}<small className="muted">{option.minPlayers}–{option.maxPlayers} 人{option.unavailable && ' · 含不可用角色'}</small>
+            <span>{option.name}<small className="muted">{option.unavailable ? '暂不可用' : playerRange(option.minPlayers, option.maxPlayers)}</small>
               {option.preset?.editionNote && <small className="muted">{option.preset.editionNote}</small>}
             </span>
             {!guest && <ScriptFavoriteButton script={option} preferences={preferences} saving={saving} save={save} />}

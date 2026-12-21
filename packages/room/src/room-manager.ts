@@ -57,6 +57,18 @@ function seatRange(room: Room): { readonly min: number; readonly max: number } {
   };
 }
 
+function resizeSeats(room: Room, seatCount: number) {
+  const occupied = room.members.flatMap(member =>
+    !member.ai && member.seat !== null && member.seat > seatCount ? [member.seat] : []).sort((a, b) => a - b);
+  if (occupied.length) {
+    throw new RoomError('invalid-player-count', `seats ${occupied.join(', ')} are occupied; move those players before reducing seats`);
+  }
+  room.members = room.members.filter(member => !(member.ai && member.seat !== null && member.seat > seatCount));
+  const previousIds = roomSeatIds(room);
+  room.seatIds = Array.from({ length: seatCount }, (_, i) => previousIds[i] ?? `seat-${room.version + 1}-${i + 1}`);
+  room.seatCount = seatCount;
+}
+
 /** 房主重复提交同一说书人选择时保持幂等；换人/换模式则继续提交变更。 */
 function sameStoryteller(room: Room, kind: 'human' | 'ai', actorId: AccountId): boolean {
   if (room.storyteller.kind === 'ai') return kind === 'ai';
@@ -1152,8 +1164,9 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
     },
     setScript: (id, actorId, script) => change(id, (room) => {
       requirePreparationController(room, actorId);
-      const next = normalizeScript(script);
+      const next = normalizeScript(script, deps.registry);
       if (sameScript(room.script, next)) return false;
+      if (room.seatCount > next.maxPlayers) resizeSeats(room, next.maxPlayers);
       room.script = next;
       room.rolePresets = [];
       return true;
@@ -1225,17 +1238,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (deps.liveStorytelling) {
         for (const member of room.members) if (member.seat !== null && member.seat > seatCount) member.seat = null;
       }
-      const occupied = room.members
-        .flatMap((member) => !member.ai && member.seat !== null && member.seat > seatCount ? [member.seat] : [])
-        .sort((left, right) => left - right);
-      if (occupied.length > 0) {
-        throw new RoomError('invalid-player-count', `seats ${occupied.join(', ')} are occupied; move those players before reducing seats`);
-      }
-      // 超出新范围的 AI 座位随缩座自动移除；真人绝不自动裁掉。
-      room.members = room.members.filter(member => !(member.ai && member.seat !== null && member.seat > seatCount));
-      const previousIds = roomSeatIds(room);
-      room.seatIds = Array.from({ length: seatCount }, (_, i) => previousIds[i] ?? `seat-${room.version + 1}-${i + 1}`);
-      room.seatCount = seatCount;
+      resizeSeats(room, seatCount);
       return true;
     }),
 
@@ -1250,7 +1253,7 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
         const prepared = cloneRoom(current);
         if (configuration) {
           if (configuration.seatCount !== current.seatCount) throw new RoomError('invalid-game-setup', '座位人数已变化，请重新核对配置');
-          prepared.script = normalizeScript(configuration.script);
+          prepared.script = normalizeScript(configuration.script, deps.registry);
           for (const key of Object.keys(DEFAULT_TIMES) as TimeKey[]) assertTime(key, configuration.times[key]);
           prepared.times = { ...configuration.times };
           const presets = configuration.rolePresets;
@@ -1260,7 +1263,10 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
           }
           prepared.rolePresets = presets.map(preset => ({ ...preset, ...(preset.choices ? { choices: { ...preset.choices } } : {}) }));
         }
-        if (current.storyteller.kind === 'ai') prepared.rolePresets = randomRolePresets(prepared, deps.registry, deps.random);
+        if (current.storyteller.kind === 'ai') {
+          if (prepared.script) prepared.script = normalizeScript(prepared.script, deps.registry);
+          prepared.rolePresets = randomRolePresets(prepared, deps.registry, deps.random);
+        }
         const { script, seats, setupChoices, outsiderChoices } = startSeats(prepared, deps.registry);
         if (current.storyteller.kind === 'ai' && (!current.aiOwnerId || !await deps.aiAvailable?.(current.aiOwnerId))) {
           throw new RoomError('ai-model-unavailable', '说书人尚未配置可用模型');

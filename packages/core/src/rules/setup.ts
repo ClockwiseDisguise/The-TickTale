@@ -383,6 +383,50 @@ export function poolPlans(script: SetupScript, count: number, registry: Characte
   return [...searchPoolPlans(script, count, registry).plans];
 }
 
+/** 随机分配也要留下足够的伪装。按角色种类计数，同一身份的多个座位只占一种。 */
+function bluffCapacity(script: SetupScript, registry: CharacterRegistry) {
+  const good = new Set(script.roles.filter(id => {
+    const team = registry.get(id)?.team;
+    return team === 'townsfolk' || team === 'outsider';
+  }));
+  const needsBluffs = (id: RoleId, count: number) => {
+    const role = registry.get(id);
+    return id === 'snitch' || id === 'summoner'
+      || (count >= 7 && role?.team === 'demon' && role.recognition?.bluffs !== false);
+  };
+  return (count: number, search: PoolPlanSearch) => {
+    const base = baseSetupComposition(count)!;
+    // 复杂剧本超过自动枚举上限时仍允许手动配角，按标准配比预留。
+    if (search.tooManyModifiers) {
+      return !script.roles.some(id => needsBluffs(id, count)) || good.size >= base.townsfolk + base.outsider + 3;
+    }
+    return search.plans.length > 0 && search.plans.every(({ fixed, pools }) => {
+      if (!fixed.some(seat => needsBluffs(seat.role, count))
+        && !pools.some(pool => pool.count && pool.roles.some(id => needsBluffs(id, count)))) return true;
+      const used = new Set(fixed.map(seat => seat.role).filter(id => good.has(id)));
+      let occupied = used.size;
+      for (const pool of pools) {
+        const distinct = new Set(pool.roles.filter(id => good.has(id) && !used.has(id)));
+        occupied += Math.min(pool.count, distinct.size);
+      }
+      // 卡扎力先给爪牙座位发善良身份，首夜互认前才替换。
+      if (fixed.some(seat => registry.get(seat.role)?.setup?.deferredMinionSetup)) {
+        occupied = Math.min(occupied, count - 1 - base.minion);
+      }
+      return good.size - occupied >= 3;
+    });
+  };
+}
+
+/** 在剧本声明的范围内寻找平台支持的最高人数，允许人数配比有间隔。 */
+export function scriptPlayerLimit(script: SetupScript, registry: CharacterRegistry): number | null {
+  const enough = bluffCapacity(script, registry);
+  for (let count = Math.min(script.maxPlayers, 15); count >= Math.max(script.minPlayers, 5); count--) {
+    if (enough(count, searchPoolPlans(script, count, registry))) return count;
+  }
+  return null;
+}
+
 /** Without a seat, query complete pool plans. During manual editing an incomplete
  * table may need several changes, so only enforce constraints on this assignment. */
 export function feasibleSetupRoles(script: SetupScript, count: number, registry: CharacterRegistry,
@@ -433,6 +477,7 @@ const SETUP_TEAM_LABELS: Readonly<Record<SetupTeam, string>> = {
  */
 export function scriptFeasibility(script: SetupScript, registry: CharacterRegistry): ScriptFeasibility {
   const players: ScriptFeasibilityPlayerCount[] = [];
+  const enough = bluffCapacity(script, registry);
   for (let count = 5; count <= 15; count += 1) {
     if (count < script.minPlayers || count > script.maxPlayers) {
       players.push({
@@ -444,6 +489,8 @@ export function scriptFeasibility(script: SetupScript, registry: CharacterRegist
     const search = searchPoolPlans(script, count, registry);
     players.push(search.plans.length === 0
       ? { players: count, playable: false, reason: unplayableReason(search), roles: [] }
+      : !enough(count, search)
+      ? { players: count, playable: false, reason: '场外善良角色不足 3 个', roles: [] }
       : { players: count, playable: true, roles: [...rolesFromPlans(search.plans)] });
   }
   return { players, requirementGaps: scriptRequirementGaps(script, registry) };

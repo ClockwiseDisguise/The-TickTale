@@ -1,5 +1,5 @@
 import { characterName, createCharacterRegistry, officialCharacters } from '@ticktale/characters';
-import type { CharacterRegistry } from '@ticktale/core';
+import { scriptPlayerLimit, type CharacterRegistry, type SetupScript } from '@ticktale/core';
 import { publicRoleDescription, roleCategoryNames, type Category } from '@ticktale/content/roles';
 import { matchesRoleSearch, type Role } from '../../shared/roles/catalog';
 
@@ -19,6 +19,17 @@ export interface WorkshopRole {
 
 /** 编辑器提示与可用性判断都基于当前构建的真实插件，不复制规则。 */
 export const workshopRegistry: CharacterRegistry = createCharacterRegistry(officialCharacters);
+
+// 剧本库和选本列表会反复渲染，同一份只读剧本只计算一次。
+const limits = new WeakMap<SetupScript, number | null>();
+export function workshopPlayerLimit(script: SetupScript) {
+  if (!limits.has(script)) limits.set(script, scriptPlayerLimit(script, workshopRegistry));
+  return limits.get(script) ?? null;
+}
+
+export function playerRange(min: number, max: number | null) {
+  return max === null ? '暂无可用人数' : min === max ? `${max} 人` : `${min}–${max} 人`;
+}
 
 const isCategory = (team: string | undefined): team is Category => !!team && (SCRIPT_CATEGORIES as readonly string[]).includes(team);
 const collator = new Intl.Collator('zh-CN');

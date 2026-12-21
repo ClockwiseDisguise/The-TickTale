@@ -12,7 +12,7 @@ import { ScriptEditor } from './ScriptEditor';
 import { ScriptJsonImport } from './ScriptJsonImport';
 import { ScriptJsonExport } from './ScriptJsonExport';
 import type { ScriptRoster } from './scriptJson';
-import { unavailableRoles, workshopRegistry } from './roles';
+import { playerRange, unavailableRoles, workshopPlayerLimit, workshopRegistry } from './roles';
 import { scriptsApi } from './transport';
 import './scripts.css';
 
@@ -162,7 +162,7 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
             <h3 title={script.name}>{script.name}</h3>
             <span className="script-card__shared">{sharedLabel(script)}</span>
           </header>
-          <p className="script-card__meta">{script.roles.length} 名角色 · {script.minPlayers}–{script.maxPlayers} 人 · 创建者 <CreatorName script={script} /></p>
+          <p className="script-card__meta">{script.roles.length} 名角色 · {playerRange(script.minPlayers, unavailable.length ? null : workshopPlayerLimit(script))} · 创建者 <CreatorName script={script} /></p>
           {unavailable.length > 0 && <p className="script-card__warning">含当前不可用角色：{unavailable.map(role => role.name).join('、')}</p>}
           <div className="script-card__actions">
             <button type="button" className="button button--primary" onClick={() => setEditing({ script })}><PencilLine size={16} />编辑</button>

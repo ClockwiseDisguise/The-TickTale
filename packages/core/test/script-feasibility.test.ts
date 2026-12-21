@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
-import { scriptFeasibility } from '../src/rules/setup.js';
+import { scriptFeasibility, scriptPlayerLimit } from '../src/rules/setup.js';
 import type { SetupScript } from '../src/rules/setup.js';
 import { makeRegistry } from './night-test-kit.js';
 
@@ -13,6 +13,25 @@ const demon: CharacterPlugin = { id: 'demon', team: 'demon', hooks: {} };
 
 const scriptOf = (roles: readonly CharacterPlugin[], minPlayers = 5, maxPlayers = 15): SetupScript => ({
   roles: roles.map((role) => role.id), minPlayers, maxPlayers,
+});
+
+describe('scriptPlayerLimit', () => {
+  const outsider: CharacterPlugin = { id: 'outsider', team: 'outsider', hooks: {} };
+  const limit = (roles: CharacterPlugin[], min = 5, max = 15) => scriptPlayerLimit(scriptOf(roles, min, max), makeRegistry(roles));
+
+  it('只在能够完成配比并留足三个场外善良身份时开放常规七人以上的局', () => {
+    expect(limit([...townsfolk(7), minion, demon])).toBe(5);
+    expect(limit([...townsfolk(6), outsider, minion, demon])).toBe(6);
+    expect(limit([...townsfolk(7), outsider, minion, demon])).toBe(7);
+    expect(limit([...townsfolk(8), outsider, minion, demon])).toBe(8);
+    expect(limit([...townsfolk(8), outsider, minion, demon], 5, 6)).toBe(6);
+    expect(limit([...townsfolk(6), outsider, minion, demon], 7)).toBeNull();
+  });
+
+  it('五六人局若有告密者则仍留出伪装，不发伪装的恶魔不占名额', () => {
+    expect(limit([...townsfolk(4), { ...outsider, id: 'snitch' }, minion, demon])).toBe(5);
+    expect(limit([...townsfolk(5), minion, { ...demon, recognition: { bluffs: false, project: (_, plan) => plan } }])).toBe(7);
+  });
 });
 
 describe('scriptFeasibility', () => {

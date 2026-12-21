@@ -11,7 +11,7 @@ import { ScriptHints } from './ScriptHints';
 import { ScriptJsonExport } from './ScriptJsonExport';
 import type { ScriptRoster } from './scriptJson';
 import { ScriptPreview } from './ScriptPreview';
-import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, iconRole, matchesQuery, unavailableRoles, workshopRole } from './roles';
+import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, iconRole, matchesQuery, playerRange, unavailableRoles, workshopPlayerLimit, workshopRole } from './roles';
 import { scriptsApi } from './transport';
 
 const NAME_MAX_CODE_POINTS = 64;
@@ -41,7 +41,6 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
 }) {
   const [name, setName] = useState(script?.name ?? draft?.name ?? '');
   const [minPlayers, setMinPlayers] = useState(String(script?.minPlayers ?? MIN_PLAYERS));
-  const [maxPlayers, setMaxPlayers] = useState(String(script?.maxPlayers ?? MAX_PLAYERS));
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(script?.roles ?? draft?.roles));
   const [preserveOrder] = useState(Boolean(script || draft));
   const [query, setQuery] = useState('');
@@ -81,10 +80,11 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
 
   const nameProblem = nameError(name);
   const minProblem = playersError(minPlayers);
-  const maxProblem = playersError(maxPlayers);
-  const rangeProblem = !minProblem && !maxProblem && Number(minPlayers) > Number(maxPlayers) ? '最少人数不能大于最多人数' : '';
+  const maxPlayers = useMemo(() => !roles.length || unavailable.length || minProblem ? null
+    : workshopPlayerLimit({ roles, minPlayers: Number(minPlayers), maxPlayers: MAX_PLAYERS }),
+  [roles, minPlayers, unavailable, minProblem]);
   const roleProblem = roles.length === 0 ? '至少选择一名角色' : roles.length > 100 ? '角色数量不能超过 100' : '';
-  const valid = !nameProblem && !minProblem && !maxProblem && !rangeProblem && !roleProblem;
+  const valid = !nameProblem && !minProblem && !roleProblem;
 
   function toggle(id: string) {
     setSelected(current => {
@@ -101,7 +101,8 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
     finally { setBusy(false); }
   }
   function request() {
-    return { name: name.trim() || defaultName, roles, minPlayers: Number(minPlayers), maxPlayers: Number(maxPlayers) };
+    // 未配完的剧本仍可保存为草稿，选用前按角色重新计算。
+    return { name: name.trim() || defaultName, roles, minPlayers: Number(minPlayers), maxPlayers: maxPlayers ?? MAX_PLAYERS };
   }
   function finishSave(saved: CustomScriptDto, previousId?: string) {
     setName(current => current === name ? saved.name : current);
@@ -181,8 +182,8 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
             </Field>
           </div>
           <div className="script-editor__field script-editor__field--max">
-            <Field label="最多人数" error={maxProblem || rangeProblem || undefined}>
-              <input type="number" inputMode="numeric" min={MIN_PLAYERS} max={MAX_PLAYERS} value={maxPlayers} onChange={event => setMaxPlayers(event.target.value)} />
+            <Field label="最多人数" hint="自动计算">
+              <input type="number" readOnly value={maxPlayers ?? ''} placeholder="—" />
             </Field>
           </div>
           <div className="script-editor__field script-editor__field--search">
@@ -245,12 +246,12 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
         <div className="script-summary">
           <div className="script-summary__top">
             <h3>剧本概览</h3>
-            <p className="script-summary__total"><strong>{roles.length}</strong>名角色 · {minPlayers || '?'}–{maxPlayers || '?'} 人</p>
+            <p className="script-summary__total"><strong>{roles.length}</strong>名角色 · {playerRange(Number(minPlayers), maxPlayers)}</p>
           </div>
           <ul>{SCRIPT_CATEGORIES.map(category => <li key={category} data-category={category}><span>{CATEGORY_NAMES[category]}</span><strong>{counts.get(category) ?? 0}</strong></li>)}</ul>
           {roleProblem && <p className="inline-error" role="alert">{roleProblem}</p>}
         </div>
-        <ScriptHints roles={roles} minPlayers={Number(minPlayers) || MIN_PLAYERS} maxPlayers={Number(maxPlayers) || MAX_PLAYERS} unavailable={unavailable} />
+        <ScriptHints roles={roles} minPlayers={Number(minPlayers) || MIN_PLAYERS} maxPlayers={maxPlayers ?? MAX_PLAYERS} unavailable={unavailable} />
         <ScriptPreview roles={roles} onRemove={toggle} />
       </aside>
     </div>

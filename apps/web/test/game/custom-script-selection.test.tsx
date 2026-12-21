@@ -45,7 +45,7 @@ it('offers held library scripts beside the built-in ones and selects the whole s
   expect(card.querySelector('img')?.getAttribute('src')).toBe('/compact/script-icon/custom-script.webp');
   expect(screen.getByRole('button', { name: /暗流涌动/ })).toBeTruthy();
   fireEvent.click(card);
-  expect(send).toHaveBeenCalledWith({ type: 'script', script: { id: 'script-9', name: '鸦影镇', roles: ['imp', 'poisoner', 'washerwoman', 'librarian', 'empath'], minPlayers: 5, maxPlayers: 15 } });
+  expect(send).toHaveBeenCalledWith({ type: 'script', script: { id: 'script-9', name: '鸦影镇', roles: ['imp', 'poisoner', 'washerwoman', 'librarian', 'empath'], minPlayers: 5, maxPlayers: 5 } });
 });
 
 it('marks the selected library script from the room snapshot', async () => {

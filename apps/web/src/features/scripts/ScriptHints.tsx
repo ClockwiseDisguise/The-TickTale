@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import { scriptFeasibility } from '@ticktale/core';
 import { workshopRegistry, type WorkshopRole } from './roles';
-import { limitedBluffCounts } from './bluffHints';
 
 function formatPlayerRanges(counts: readonly number[]): string {
   if (!counts.length) return '';
@@ -35,11 +34,11 @@ export function ScriptHints({ roles, minPlayers, maxPlayers, unavailable }: {
     if (!feasibility?.players.some(entry => entry.players === inspected)) setInspected(null);
   }, [feasibility, inspected]);
 
-  const playable = feasibility?.players.filter(entry => entry.playable) ?? [];
-  const blocked = feasibility?.players.filter(entry => !entry.playable) ?? [];
+  const counts = feasibility?.players.filter(entry => entry.players >= minPlayers && entry.players <= maxPlayers) ?? [];
+  const playable = counts.filter(entry => entry.playable);
+  const blocked = counts.filter(entry => !entry.playable);
   const gaps = feasibility?.requirementGaps ?? [];
-  const limited = limitedBluffCounts(roles, playable);
-  const inspectedEntry = inspected !== null ? feasibility?.players.find(entry => entry.players === inspected) ?? null : null;
+  const inspectedEntry = counts.find(entry => entry.players === inspected);
 
   return <section className="script-hints" aria-label="开局提示">
     <h3>开局提示</h3>
@@ -47,7 +46,7 @@ export function ScriptHints({ roles, minPlayers, maxPlayers, unavailable }: {
       <strong>暂不可选用</strong>剧本含当前构建未注册的角色（{unavailable.map(role => role.name).join('、')}），移除后才能在房间中选用。
     </p> : !feasibility ? <p className="muted">选择角色后，这里会显示每个人数能否开局。</p> : <>
       <ol className="script-hints__counts">
-        {feasibility.players.map(entry => {
+        {counts.map(entry => {
           const active = inspected === entry.players;
           return <li key={entry.players}>
             <button
@@ -75,9 +74,6 @@ export function ScriptHints({ roles, minPlayers, maxPlayers, unavailable }: {
         </p>
       )}
 
-      {limited.length > 0 && <p className="script-hints__summary">
-        按标准配比，{formatPlayerRanges(limited)}可能凑不齐 3 个伪装。可补充镇民或外来者，开局时有几个发几个，没有则跳过。
-      </p>}
       {inspectedEntry && (
         <p className={`script-hints__detail ${inspectedEntry.playable ? 'is-playable' : 'is-blocked'}`} role="status">
           <strong>{inspectedEntry.players} 人</strong>

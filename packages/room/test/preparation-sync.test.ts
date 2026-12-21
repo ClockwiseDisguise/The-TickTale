@@ -24,6 +24,23 @@ async function setup(repository: RoomRepository = createInMemoryRoomRepository()
 }
 
 describe('preparation contract used by the original UI', () => {
+  it('选用小剧本时自动缩减空座，拒绝超出自动上限的加座和开局请求', async () => {
+    const { manager, host, id } = await setup();
+    try {
+      await manager.setSeatCount(id, host, 7);
+      const roles = ['washerwoman', 'librarian', 'investigator', 'monk', 'slayer', 'butler', 'poisoner', 'imp'];
+      const script = { id: 'small', name: '小镇', roles, minPlayers: 5, maxPlayers: 15 };
+      const { times } = await manager.getConfiguration(id, host);
+      await expect(startTestGame(manager, id, host, { seatCount: 7, script, times,
+        rolePresets: roles.filter(role => role !== 'butler').map((role, i) => ({ seat: i + 1, role })),
+      }).completed).rejects.toMatchObject({ code: 'invalid-player-count' });
+      await manager.setScript(id, host, script);
+      expect(await manager.getSetup(id, host)).toMatchObject({ seatCount: 6, script: { maxPlayers: 6 } });
+      await expect(manager.addSeat(id, host)).rejects.toMatchObject({ code: 'invalid-player-count' });
+      await expect(manager.setSeatCount(id, host, 7)).rejects.toMatchObject({ code: 'invalid-player-count' });
+    } finally { manager.dispose(); }
+  });
+
   it('randomizes a Baron-only minion pool using the modified outsider count', async () => {
     const { manager, host, id, registry, repository } = await setup();
     try {
