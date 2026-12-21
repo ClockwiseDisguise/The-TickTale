@@ -76,7 +76,10 @@ process.on('message', message => { if (message === 'shutdown') stop(); });
 process.on('disconnect', () => stop());
 
 for (const source of sources) {
-  watchers.push(watch(source, { recursive: true }, scheduleRestart).on('error', fail));
+  watchers.push(watch(source, { recursive: true }, (event, file) => {
+    console.log(`[dev] fs event: ${event} ${file ?? ''}`);
+    scheduleRestart();
+  }).on('error', fail));
 }
 if (process.argv.includes('--voice')) {
   // Local demo only. Never bind the relay to the public network or dial a production relay.

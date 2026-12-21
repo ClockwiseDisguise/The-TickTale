@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Moon, Palette, Sun } from 'lucide-react';
+import { Monitor, Moon, Palette, Sun } from 'lucide-react';
 import { CircleSpeedLines } from '../../shared/ui/icons';
 import { theme } from '../../shared/theme';
 import {
@@ -14,10 +14,10 @@ function ThemeSettings() {
   return <section className="settings-section settings-inline-row" aria-labelledby="settings-color-title">
     <div className="settings-inline-row__copy">
       <div className="settings-section__heading"><h3 id="settings-color-title"><Palette size={16} />界面主题</h3></div>
-      <p className="settings-section__note">不影响对局昼夜。</p>
+      <p className="settings-section__note">默认跟随浏览器外观，不影响对局昼夜。</p>
     </div>
     <div className="theme-options" role="radiogroup" aria-labelledby="settings-color-title">
-      {([['light', '浅色', Sun], ['dark', '深色', Moon]] as const).map(([value, label, Icon]) =>
+      {([['system', '系统', Monitor], ['light', '浅色', Sun], ['dark', '深色', Moon]] as const).map(([value, label, Icon]) =>
         <label key={value}>
           <input className="sr-only" type="radio" name="theme" value={value}
             checked={current === value} onChange={() => theme.write(value)} />

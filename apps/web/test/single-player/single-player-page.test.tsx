@@ -227,8 +227,10 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
   const switcher = screen.getByRole('radiogroup', { name: '界面主题' });
   expect(switcher.closest('.table-config__popover')).toBeTruthy();
-  const light = within(switcher).getByRole('radio', { name: '浅色', checked: true });
+  const light = within(switcher).getByRole('radio', { name: '浅色' });
   const dark = within(switcher).getByRole('radio', { name: '深色' });
+  const follow = within(switcher).getByRole('radio', { name: '跟随' });
+  expect(within(switcher).getByRole('radio', { checked: true })).toBe(follow);
   fireEvent.click(dark);
   expect(within(switcher).getByRole('radio', { checked: true })).toBe(dark);
   expect(localStorage.getItem('ticktale.theme')).toBe('dark');

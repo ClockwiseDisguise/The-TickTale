@@ -6,7 +6,9 @@
     <meta name="theme-color" content="#fff8df" />
     <script>
       try {
-        if (localStorage.getItem('ticktale.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+        const stored = localStorage.getItem('ticktale.theme');
+        const dark = stored === 'dark' || (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.dataset.theme = 'dark';
       } catch {}
     </script>
     <meta name="description" content="免注册即可使用血染钟楼线下说书工具。按现场座次分配角色、代录夜间行动、记录提名与投票。" />

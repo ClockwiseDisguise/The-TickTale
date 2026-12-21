@@ -1,8 +1,7 @@
 import { mountApp } from './bootstrap';
-import { applyTheme, theme } from './shared/theme';
+import { installTheme } from './shared/theme';
 import { installReduceMotion } from './shared/motionPreference';
 
-applyTheme();
-theme.subscribe(applyTheme);
+installTheme();
 installReduceMotion();
 mountApp();

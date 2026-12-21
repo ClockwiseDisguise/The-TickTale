@@ -109,8 +109,8 @@ function GuestThemeSwitch() {
   const current = useSyncExternalStore(theme.subscribe, theme.read);
   const name = useId();
   return <div className="room-theme" role="radiogroup" aria-label="界面主题">
-    {([['dark', '深色'], ['light', '浅色']] as const).map(([value, label]) =>
-      <label key={value}>
+    {([['system', '系统'], ['dark', '深色'], ['light', '浅色']] as const).map(([value, label]) =>
+      <label key={value} title={value === 'system' ? '跟随浏览器外观' : undefined}>
         <input type="radio" className="sr-only" name={name} value={value}
           checked={current === value} onChange={() => theme.write(value)} />
         <span>{label}</span>
