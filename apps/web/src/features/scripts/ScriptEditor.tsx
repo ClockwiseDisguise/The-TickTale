@@ -20,7 +20,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 function nameError(value: string): string {
   const name = value.trim();
-  if ([...name].length < 1 || [...name].length > NAME_MAX_CODE_POINTS) return `名称需为 1–${NAME_MAX_CODE_POINTS} 个字符`;
+  if ([...name].length > NAME_MAX_CODE_POINTS) return `名称不能超过 ${NAME_MAX_CODE_POINTS} 个字符`;
   return UNSAFE_TEXT.test(name) ? '名称不能包含控制或格式字符' : '';
 }
 function playersError(value: string): string {
@@ -30,8 +30,9 @@ const roleOrder = new Map(WORKSHOP_ROLES.map((role, index) => [role.id, index]))
 type Source = { state: 'loading' | 'found' | 'deleted' | 'unknown'; name?: string };
 type MobilePane = 'pick' | 'preview';
 
-export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
+export function ScriptEditor({ script, defaultName, onBack, onSaved, onRemoved }: {
   script: CustomScriptDto | null;
+  defaultName: string;
   onBack(): void;
   onSaved(saved: CustomScriptDto, previousId?: string): void;
   onRemoved(scriptId: string): void;
@@ -96,7 +97,11 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
     finally { setBusy(false); }
   }
   function request() {
-    return { name: name.trim(), roles, minPlayers: Number(minPlayers), maxPlayers: Number(maxPlayers) };
+    return { name: name.trim() || defaultName, roles, minPlayers: Number(minPlayers), maxPlayers: Number(maxPlayers) };
+  }
+  function finishSave(saved: CustomScriptDto, previousId?: string) {
+    setName(current => current === name ? saved.name : current);
+    onSaved(saved, previousId);
   }
   function save() {
     if (!valid) return;
@@ -105,7 +110,7 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
     void run(async () => {
       const saved = script ? await scriptsApi.update(script.id, request()) : await scriptsApi.create(request());
       notify(script ? '剧本已保存' : '剧本已创建', 'success');
-      onSaved(saved, script?.id);
+      finishSave(saved, script?.id);
     });
   }
   function saveAs() {
@@ -114,7 +119,7 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
       const saved = await scriptsApi.create(request());
       notify('已另存为新剧本', 'success');
       // 另存为不会动原剧本，库里两条引用并存；不传 previousId。
-      onSaved(saved);
+      finishSave(saved);
     });
   }
   function remove() {
@@ -161,8 +166,8 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
       <div className="script-editor__main">
         <div className="script-editor__fields">
           <div className="script-editor__field script-editor__field--name">
-            <Field label="剧本名称" error={name ? nameProblem : undefined} hint={`${[...name.trim()].length}/${NAME_MAX_CODE_POINTS} 字`}>
-              <input value={name} maxLength={NAME_MAX_CODE_POINTS * 2} placeholder="例如：周五夜的鸦影镇" onChange={event => setName(event.target.value)} />
+            <Field label="剧本名称（选填）" error={nameProblem || undefined} hint={`${[...name.trim()].length}/${NAME_MAX_CODE_POINTS} 字`}>
+              <input value={name} maxLength={NAME_MAX_CODE_POINTS * 2} placeholder={`留空时使用「${defaultName}」`} onChange={event => setName(event.target.value)} />
             </Field>
           </div>
           <div className="script-editor__field script-editor__field--min">
@@ -250,7 +255,7 @@ export function ScriptEditor({ script, onBack, onSaved, onRemoved }: {
       <button type="button" className="button button--primary" disabled={busy} onClick={() => { setForkConfirm(false); void run(async () => {
         const saved = await scriptsApi.update(script!.id, request());
         notify('已保存为新剧本', 'success');
-        onSaved(saved, script!.id);
+        finishSave(saved, script!.id);
       }); }}>确认保存</button>
     </>}>
       <p>编辑将复制出新剧本，并把原剧本引用量 -1。</p>

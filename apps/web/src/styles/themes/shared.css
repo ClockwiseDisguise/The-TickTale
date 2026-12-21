@@ -214,10 +214,10 @@ html body .wiki-page .wiki-search-box:focus-within{background:var(--raised)}
 html body .wiki-page .wiki-search-box input.wiki-search{border:0;outline:none}
 html body .wiki-page :is(.wiki-role__chevron,.wiki-role__script){color:var(--ink3)}
 html body .wiki-page .wiki-filters>button[aria-pressed=true]{color:var(--wiki-tone);background:var(--wiki-tone-soft);border-color:var(--wiki-tone-line)}
-html body .scripts-page :is(.script-role-option,.script-hints__pill,.script-card):hover{background-color:var(--alt)}
+html body .scripts-page :is(.script-role-option,.script-card):hover{background-color:var(--alt)}
 html body .scripts-page .script-role-option:is([aria-pressed=true],.is-selected){background:var(--alt);border-color:var(--script-tone)}
 html body .scripts-page .scripts-import__input,html body .scripts-page .scripts-import__input:focus{background:var(--raised)!important;color:var(--ink1)!important;border-color:var(--stroke)!important}
-html body .scripts-page :is(.script-hints__pill,.script-editor__search:focus-within){background-color:var(--alt)}
+html body .scripts-page .script-editor__search:focus-within{background-color:var(--alt)}
 /* Room. Day and night still follow the game independently of theme. */
 html body :is(.single-player-app,.single-player-controls){background:var(--sheet);border-color:var(--tone-line)}
 html body .single-player-controls .single-player-seat{color:var(--label-gold,var(--metal));background:var(--raised);border-color:var(--rim)}

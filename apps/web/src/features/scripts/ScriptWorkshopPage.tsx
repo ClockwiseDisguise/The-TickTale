@@ -17,6 +17,15 @@ const SCRIPT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const errorText = (error: unknown) => (error instanceof Error ? error.message : '操作未完成，请稍后重试。');
 const sharedLabel = (script: CustomScriptDto) => (script.refCount > 1 ? `被 ${script.refCount} 人引用` : '仅你持有');
 
+function nextScriptName(scripts: readonly CustomScriptDto[]) {
+  const names = new Set(scripts.map(script => script.name));
+  const base = '未命名剧本';
+  if (!names.has(base)) return base;
+  let number = 2;
+  while (names.has(`${base} ${number}`)) number++;
+  return `${base} ${number}`;
+}
+
 /** 单独成组件，列表长度变化时不能在 map 里直接调 hook。 */
 function CreatorName({ script }: { script: CustomScriptDto }) {
   return <>{useRemarkName(script.creatorId, script.creatorDisplayName ?? '已注销账号')}</>;
@@ -97,7 +106,8 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
   }
 
   if (editing) return <main className="account-main scripts-page account-section-page">
-    <ScriptEditor script={editing.script} onBack={() => setEditing(null)} onSaved={applySaved} onRemoved={applyRemoved} />
+    <ScriptEditor script={editing.script} defaultName={nextScriptName(scripts ?? [])}
+      onBack={() => setEditing(null)} onSaved={applySaved} onRemoved={applyRemoved} />
   </main>;
 
   return <main className="account-main scripts-page account-section-page">

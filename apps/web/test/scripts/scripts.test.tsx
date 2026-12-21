@@ -101,6 +101,26 @@ it('rejects a malformed import id before sending a request', async () => {
   expect(calls.filter(call => call.path.includes('/import'))).toEqual([]);
 });
 
+it('saves without a name and gives an unnamed copy its own title', async () => {
+  open();
+  await screen.findByText('剧本库还是空的');
+  fireEvent.click(screen.getAllByRole('button', { name: '新建剧本' })[0]!);
+  const name = screen.getByLabelText(/^剧本名称/) as HTMLInputElement;
+  const save = screen.getByRole('button', { name: '保存' }) as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: '士兵' }));
+  expect(save.disabled).toBe(false);
+  fireEvent.click(save);
+  await waitFor(() => expect(name.value).toBe('未命名剧本'));
+
+  fireEvent.change(name, { target: { value: '   ' } });
+  fireEvent.click(screen.getByRole('button', { name: '另存为' }));
+  await waitFor(() => expect(name.value).toBe('未命名剧本 2'));
+  fireEvent.click(screen.getByRole('button', { name: '返回剧本库' }));
+  expect(screen.getByText('未命名剧本')).toBeDefined();
+  expect(screen.getByText('未命名剧本 2')).toBeDefined();
+});
+
 it('creates a script from the editor with the selected roles', async () => {
   open();
   await screen.findByText('剧本库还是空的');
