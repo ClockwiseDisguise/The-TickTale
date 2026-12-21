@@ -29,7 +29,7 @@ type Filters = typeof initialFilters;
 function FiltersForm({ value, change, children }: { value: Filters; change(key: keyof Filters, next: string): void; children?: ReactNode }) {
   return <div className="archive-filters">
       {children}
-      <SelectFilter label="来源" value={value.source} options={source} change={value => change('source', value)} />
+      <SelectFilter label="类型" value={value.source} options={source} change={value => change('source', value)} />
       <SelectFilter label="对局状态" value={value.status} options={status} change={value => change('status', value)} />
       <SelectFilter label="玩家阵容" value={value.roster} options={roster} change={value => change('roster', value)} />
       <SelectFilter label="说书人" value={value.storytellerType} options={storyteller} change={value => change('storytellerType', value)} />
@@ -174,16 +174,17 @@ function GamePage({ admin, watchNewGames, search, onDenied, open, index, previou
         </li>;
       })}
     </ul> : <div className="admin-table-wrap game-archive-list"><table className="admin-table" aria-label="对局列表">
-      <thead><tr><th>对局</th>{admin && <th>开局人</th>}<th>状态</th><th>阵容 / 说书人</th>{!admin && <th>来源</th>}<th>时间</th><th className="admin-table__actions">操作</th></tr></thead>
+      <thead><tr><th>对局</th>{admin && <><th>开局人</th><th>类型</th></>}<th>状态</th><th>阵容 / 说书人</th>{!admin && <th>类型</th>}<th>时间</th><th className="admin-table__actions">操作</th></tr></thead>
       <tbody>{list.data.items.map(item => {
         const personal = 'canFavorite' in item ? item as GameRecordSummaryDto : null;
-        const subtitle = admin && gameSource(item);
+        const defaultTitle = admin && item.source !== 'room' && item.title === source[item.source];
         const badge = item.status === 'running' ? 'admin-badge admin-badge--active'
           : item.status === 'finished' ? 'admin-badge admin-badge--ok' : 'admin-badge admin-badge--fail';
         return <tr key={item.gameId}>
-          <td><span className="admin-table__primary">{item.title || '未命名对局'}</span>{item.incomplete && <span className="admin-table__muted"> · 不完整</span>}
-            {subtitle && <small>{subtitle}</small>}</td>
-          {admin && <td><StarterName game={item} /></td>}
+          <td>{defaultTitle ? <span className="admin-table__muted">未命名</span> : <span className="admin-table__primary">{item.title || '未命名对局'}</span>}
+            {item.incomplete && <span className="admin-table__muted"> · 不完整</span>}
+            {admin && item.source === 'room' && item.roomId && <small>#{item.roomId}</small>}</td>
+          {admin && <><td><StarterName game={item} /></td><td className="admin-table__nowrap">{source[item.source]}</td></>}
           <td className="admin-table__nowrap"><span className={badge}>{status[item.status]}</span></td>
           <td className="admin-table__nowrap">{rosterLabel(item)}{admin ? <small>{storyteller[item.storytellerType]}说书人</small>
             : <span className="admin-table__muted"> · {storyteller[item.storytellerType]}说书人</span>}</td>

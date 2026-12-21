@@ -53,10 +53,13 @@ it('后台能按开局人检索线下说书，列表和详情均隐藏内部编�
   fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
   await screen.findByText(/#r1/);
   expect(screen.getByText('未记录')).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: '来源' }), { target: { value: 'live-storytelling' } });
+  expect(screen.getByRole('columnheader', { name: '类型' })).toBeTruthy();
+  expect(screen.getByRole('cell', { name: '联机对局' })).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: '类型' }), { target: { value: 'live-storytelling' } });
   fireEvent.change(screen.getByRole('searchbox', { name: '搜索对局' }), { target: { value: ' @alice ' } });
   fireEvent.click(screen.getByRole('button', { name: '搜索对局' }));
   await screen.findByText('周末说书');
+  expect(screen.getByRole('cell', { name: '线下说书' })).toBeTruthy();
   expect(screen.getByText('小月')).toBeTruthy();
   expect(screen.getByText('@alice')).toBeTruthy();
   expect(screen.queryByText(/#r1/)).toBeNull();
