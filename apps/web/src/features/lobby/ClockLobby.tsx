@@ -144,22 +144,7 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
             const CardIcon = item.icon;
             return <article key={item.id} data-clock-card={index} className={`clock-story clock-story--${item.id}`} role="tabpanel" id={`${id}-panel-${index}`} aria-labelledby={`${id}-tab-${index}`} aria-hidden={!active} onClick={() => { if (!active) select(index); }}>
               <div className="clock-story__art" aria-hidden="true">
-                {item.id === 'play' ? <img className="clock-story__scene" src="/art/clocktower-poster.webp" alt="" draggable={false} /> : item.id === 'wiki' ? <>
-                  <img className="clock-story__moon" src="/clock-lobby/moon-ring-large.png" alt="" draggable={false} />
-                  <img className="clock-story__book" src="/card-back/1.webp" alt="" draggable={false} />
-                </> : item.id === 'custom' ? <div className="clock-workshop">
-                  <div className="clock-workshop__sheet clock-workshop__sheet--back" />
-                  <div className="clock-workshop__sheet clock-workshop__sheet--front">
-                    <ScrollText className="clock-workshop__seal" size={22} strokeWidth={1.2} />
-                    <div className="clock-workshop__roles">
-                      <img src="/char-avatar/Fortuneteller.webp" alt="" draggable={false} />
-                      <span /><span />
-                      <img src="/char-avatar/Ravenkeeper.webp" alt="" draggable={false} />
-                      <span /><span />
-                    </div>
-                  </div>
-                  <img className="clock-workshop__box" src="/art/custom-script-box.webp" width={256} height={256} alt="" draggable={false} />
-                </div> : item.id === 'storyteller' ? <img className="clock-grimoire" src="/clock-lobby/grimoire.svg" alt="" draggable={false} /> : <div className="clock-study">
+                {item.id === 'play' ? <img className="clock-story__scene" src="/art/clocktower-poster.webp" alt="" draggable={false} /> : item.id === 'wiki' ? <div className="clock-study">
                   <img className="clock-study__dial" src="/clock-lobby/circle-texture-whole.png" alt="" draggable={false} />
                   <img className="clock-study__back" src="/card-back/1.webp" alt="" draggable={false} />
                   <div className="clock-study__card clock-study__card--raven">
@@ -174,7 +159,27 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
                     <span className="clock-study__name">占卜师</span>
                     <span className="clock-study__english">FORTUNE TELLER</span>
                   </div>
-                </div>}
+                </div> : item.id === 'custom' ? <div className="clock-workshop">
+                  <div className="clock-workshop__sheet clock-workshop__sheet--back" />
+                  <div className="clock-workshop__sheet clock-workshop__sheet--front">
+                    <ScrollText className="clock-workshop__seal" size={22} strokeWidth={1.2} />
+                    <div className="clock-workshop__roles">
+                      <img src="/char-avatar/Fortuneteller.webp" alt="" draggable={false} />
+                      <span /><span />
+                      <img src="/char-avatar/Ravenkeeper.webp" alt="" draggable={false} />
+                      <span /><span />
+                    </div>
+                  </div>
+                  <img className="clock-workshop__box" src="/clock-lobby/custom-script-box.webp" width={256} height={256} alt="" draggable={false} />
+                </div> : item.id === 'storyteller' ? <div className="clock-desk">
+                  <img className="clock-desk__quill" src="/clock-lobby/quill-and-paper.webp" width={256} height={256} alt="" draggable={false} />
+                  <img className="clock-desk__hat" src="/clock-lobby/hat.webp" width={256} height={256} alt="" draggable={false} />
+                </div> : item.id === 'simulation' ? <div className="clock-rehearsal">
+                  <img className="clock-rehearsal__letter" src="/clock-lobby/mask-and-letter.webp" width={256} height={256} alt="" draggable={false} />
+                  <img className="clock-rehearsal__cards clock-rehearsal__cards--a" src="/clock-lobby/cards.webp" width={300} height={300} alt="" draggable={false} />
+                  <img className="clock-rehearsal__cards clock-rehearsal__cards--b" src="/clock-lobby/cards.webp" width={300} height={300} alt="" draggable={false} />
+                  <img className="clock-rehearsal__cards clock-rehearsal__cards--c" src="/clock-lobby/cards.webp" width={300} height={300} alt="" draggable={false} />
+                </div> : null}
               </div>
               <div className="clock-story__top"><CardIcon size={20} strokeWidth={1.2} /><span>{item.english}</span></div>
               <div className="clock-story__copy">
