@@ -7,6 +7,19 @@ const first = ['chef', 'empath', 'saint'];
 const second = ['empath', 'saint', 'chef'];
 
 describe('Snitch', () => {
+  it.each([0, 1, 2])('only offers the %i remaining bluffs to each minion once', async count => {
+    const remaining = first.slice(0, count);
+    const h = visitRolesFixture(snitch, count ? [[remaining, remaining]] : []);
+    const small = () => {
+      const ctx = h.nightContext();
+      return { ...ctx, scriptRoles: ctx.scriptRoles.filter(r => !first.slice(count).includes(r.id)) };
+    };
+    await snitch.hooks.onFirstNight!(small());
+    await snitch.hooks.onFirstNight!(small());
+    expect(h.questions).toHaveLength(count ? 1 : 0);
+    expect(h.received()).toEqual(count ? [4, 5].map(() => ({ type: 'demonBluffs', bluffs: remaining })) : []);
+  });
+
   it('gives each Minion three distinct not-in-play good bluffs only once', async () => {
     const h = visitRolesFixture(snitch, [[first, second]]);
     await h.run(); await h.run();

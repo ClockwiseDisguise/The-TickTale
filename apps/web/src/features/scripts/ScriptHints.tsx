@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import { scriptFeasibility } from '@ticktale/core';
 import { workshopRegistry, type WorkshopRole } from './roles';
+import { limitedBluffCounts } from './bluffHints';
 
 function formatPlayerRanges(counts: readonly number[]): string {
   if (!counts.length) return '';
@@ -37,6 +38,7 @@ export function ScriptHints({ roles, minPlayers, maxPlayers, unavailable }: {
   const playable = feasibility?.players.filter(entry => entry.playable) ?? [];
   const blocked = feasibility?.players.filter(entry => !entry.playable) ?? [];
   const gaps = feasibility?.requirementGaps ?? [];
+  const limited = limitedBluffCounts(roles, playable);
   const inspectedEntry = inspected !== null ? feasibility?.players.find(entry => entry.players === inspected) ?? null : null;
 
   return <section className="script-hints" aria-label="开局提示">
@@ -73,6 +75,9 @@ export function ScriptHints({ roles, minPlayers, maxPlayers, unavailable }: {
         </p>
       )}
 
+      {limited.length > 0 && <p className="script-hints__summary">
+        按标准配比，{formatPlayerRanges(limited)}可能凑不齐 3 个伪装。可补充镇民或外来者，开局时有几个发几个，没有则跳过。
+      </p>}
       {inspectedEntry && (
         <p className={`script-hints__detail ${inspectedEntry.playable ? 'is-playable' : 'is-blocked'}`} role="status">
           <strong>{inspectedEntry.players} 人</strong>

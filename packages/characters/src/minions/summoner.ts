@@ -1,6 +1,7 @@
 import type {NightContext,PluginContext,Role,IdentityRegistrationEvent,RegisteredIdentity} from '@ticktale/core';
 import {defineCharacter,characterName} from '../define-character.js';
 import {confirmAction,impaired,playerRef} from '../ability/ability.js';
+import {chooseBluffs} from '../ability/bluffs.js';
 import {comesFromGrantedRole} from '../interactions/granted-source.js';
 import {booleanRuling} from '../ability/storyteller-questions.js';
 import {informChangedRoles} from '../ability/role-mutation.js';
@@ -9,10 +10,9 @@ import {delegatedSummoner,releaseSummoner,summonOwner,summonSpent} from '../inte
 
 async function bluffs(ctx:NightContext):Promise<void> {
   if(ctx.self.seat===0||comesFromGrantedRole(ctx,'alchemist')||ctx.state.summonerBluffs===true) return;
-  const roles=ctx.scriptRoles.filter(role=>(role.team==='townsfolk'||role.team==='outsider')&&!ctx.players.some(player=>player.role===role.id)).map(role=>({...role,name:characterName(role.id)??role.id}));
-  if(roles.length<3)return;
-  const picked=await ctx.storyteller.decide({type:'freeform',prompt:'召唤师：选择三个不在场善良角色作为伪装',form:{type:'bluffs',roles,count:3},schema:{parse(value:unknown):string[]{if(!Array.isArray(value)||value.length!==3||new Set(value).size!==3||!value.every(id=>roles.some(role=>role.id===id)))throw new Error('必须提供三个不在场善良角色');return value;}}});
-  await ctx.inform({type:'demonBluffs',bluffs:picked});await ctx.update(draft=>{draft.state.summonerBluffs=true;});
+  const picked = await chooseBluffs(ctx, '召唤师');
+  if (picked.length) await ctx.inform({type:'demonBluffs',bluffs:picked});
+  await ctx.update(draft=>{draft.state.summonerBluffs=true;});
 }
 async function summon(ctx: NightContext): Promise<void> {
   if (ctx.ability.mode !== 'actual' || !ctx.ability.active || !ctx.self.alive || ctx.clock.phase !== 'night'

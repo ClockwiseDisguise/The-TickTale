@@ -291,7 +291,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
             z.string().max(4096), z.number(), z.boolean(), boundedArray(seat).max(1000), boundedArray(role).max(1000), gameInformationSchema, z.strictObject({
                 role: role.optional(), team: team.optional(), alignment: alignment.optional()
             }),
-            z.strictObject({seat,role}), z.array(z.array(role).length(3)).min(1).max(20),
+            z.strictObject({seat,role}), z.array(z.array(role).min(1).max(3)).min(1).max(20),
             z.strictObject({reference:gameInformationSchema,message:gameInformationSchema}),
             z.strictObject({message:gameInformationSchema.refine(message => message.type === 'generalAdvantage')}),
             z.strictObject({message:gameInformationSchema,helpsTeamWin:z.boolean()}),

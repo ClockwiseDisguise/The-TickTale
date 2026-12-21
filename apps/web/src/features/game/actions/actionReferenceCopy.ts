@@ -37,6 +37,11 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
   const operation = typeof reference.action === 'string' ? reference.action : '';
   const madnessRuling = operation === 'madness' && (action.decision?.type ?? action.decisionType) === 'madness';
   const name = roleById(action.roleId)?.name ?? '本次行动';
+  if (operation === 'no-false-information') {
+    return { actionLabel: '跳过告知', targetSeats: [], roleIds: [], deathPreview: false,
+      prompt: action.decision?.prompt ?? '没有合法的错误信息，请确认跳过本次告知。',
+      historyPrompt: '没有合法的错误信息，已跳过本次告知。', buttonLabel: '确认跳过' };
+  }
   const values = Array.isArray(reference.targets) ? reference.targets : typeof reference.target === 'number' ? [reference.target]
     : operation === 'host' && typeof reference.targetSeat === 'number' ? [reference.targetSeat] : [];
   const targetSeats = values.filter((value): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0);

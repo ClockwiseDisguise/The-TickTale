@@ -384,7 +384,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
               || !roles.every(role => decision.roles.includes(role))) throw new Error('请为每名玩家选择不同的伪装角色。');
             return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: groups } }, decision.id);
           }
-          if (roles.length !== decision.max || unique(roles).length !== roles.length || !roles.every(role => decision.roles.includes(role))) throw new Error('请从可选范围内选择三个不同的伪装角色');
+          if (roles.length !== decision.max || unique(roles).length !== roles.length || !roles.every(role => decision.roles.includes(role))) throw new Error(`请选择 ${decision.max} 个不同的可用伪装角色`);
           drafts.bluffs[decision.id] = roles;
           return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id);
         }
@@ -425,7 +425,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       }
       case 'resolve': {
         requireStoryteller(); const decision = current(command);
-        if (decision.type === 'bluffs') { const roles = drafts.bluffs[decision.id]; if (!roles || roles.length !== decision.max || !roles.every(role => decision.roles.includes(role))) throw new Error('请先确认三个有效伪装'); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id); }
+        if (decision.type === 'bluffs') { const roles = drafts.bluffs[decision.id]; if (!roles || roles.length !== decision.max || !roles.every(role => decision.roles.includes(role))) throw new Error(`请先确认 ${decision.max} 个有效伪装`); return send({ type: 'decision.answer', payload: { roomId: room.id, decisionId: decision.id, answer: roles } }, decision.id); }
         if (decision.type !== 'pairInformation') throw new Error('当前行动需由对应玩家本人提交');
         const choice = informationChoice(decision, drafts, uiRole); if (!choice.ready) throw new Error('请选择有效的两名玩家与角色组合');
         if (choice.noneSelected && !decision.noneType) throw new Error('当前暂不支持提交“无信息”');

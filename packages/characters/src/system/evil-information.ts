@@ -1,4 +1,4 @@
-import { characterName } from '../define-character.js';
+import { chooseBluffs } from '../ability/bluffs.js';
 import type { SystemAbility, SystemContext, SystemNightPlan } from '@ticktale/core';
 
 function seats(players: SystemContext['players'], team: 'demon' | 'minion') {
@@ -56,22 +56,8 @@ async function recognition(ctx: SystemContext, audience: 'minions' | 'demon', re
 
 async function bluffs(ctx: SystemContext, demonSeat: number) {
   if (ctx.allowsBluffs?.(demonSeat) === false) return;
-  const inPlay = new Set(ctx.players.map(player => player.role));
-  const roles = ctx.scriptRoles
-    .filter(role => (role.team === 'townsfolk' || role.team === 'outsider') && !inPlay.has(role.id))
-    .map(role => ({ ...role, name: characterName(role.id) ?? role.name }));
-  const selected = await ctx.storyteller.decide({
-    type: 'freeform', prompt: '恶魔首夜：选择三个不在场的善良角色作为伪装',
-    form: { type: 'bluffs', roles, count: 3 },
-    schema: { parse(value: unknown): readonly string[] {
-      if (!Array.isArray(value) || value.length !== 3 || new Set(value).size !== 3
-        || !value.every(id => typeof id === 'string' && roles.some(role => role.id === id))) {
-        throw new Error('choose three distinct non-in-play good bluff roles');
-      }
-      return [...value];
-    }},
-  });
-  await ctx.inform([demonSeat], { type: 'demonBluffs', bluffs: [...selected] });
+  const selected = await chooseBluffs(ctx, '恶魔首夜');
+  if (selected.length) await ctx.inform([demonSeat], { type: 'demonBluffs', bluffs: selected });
 }
 
 export const evilInformation: SystemAbility = {

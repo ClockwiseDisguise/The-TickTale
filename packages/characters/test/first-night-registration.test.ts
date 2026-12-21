@@ -11,6 +11,25 @@ import { informationEqual } from '../src/validation/fake-info.js';
 const troubleBrewing = new Set(['washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'undertaker', 'monk', 'ravenkeeper', 'virgin', 'slayer', 'soldier', 'mayor', 'butler', 'drunk', 'recluse', 'saint', 'poisoner', 'spy', 'baron', 'scarletwoman', 'imp']);
 const pair = (a: number, b: number, role: string): GameInformation => ({ type: 'twoPlayersOneRole', players: [{ seat: a }, { seat: b }], role });
 
+it('涡流在场且剧本无外来者时，确认后跳过图书管理员的告知，不发送真实的零信息', async () => {
+  const roles = ['librarian', 'soldier', 'slayer', 'poisoner', 'vortox'];
+  const registry = createCharacterRegistry(officialCharacters.filter(role => roles.includes(role.id)));
+  const state = testState('night', 0, roles.map((role, i) => testPlayer(i + 1, { role, alignment: i < 3 ? 'good' : 'evil' })));
+  const questions: unknown[] = [];
+  const host = createTestHost(state, registry, {
+    closed: false, pending: () => [], answer() {}, abandon() {}, close() {},
+    async open(request) {
+      questions.push(request.question);
+      return request.parse({ confirmed: true });
+    },
+  });
+  const ctx = host.factory.buildNightContext({ owner: state.players[0]!, role: librarian.id, nightNumber: 1,
+    night: { insert() {}, suppress() {}, suppressWake() {}, awaken() {} } });
+  await librarian.hooks.onFirstNight!(ctx);
+  expect(questions).toMatchObject([{ form: { type: 'confirmation' }, reference: { manualConfirmation: true } }]);
+  expect(state.journal.entries.some(entry => entry.event.type === 'information.received')).toBe(false);
+});
+
 async function run(plugin: CharacterPlugin, desired: GameInformation, configure?: (ctx: NightContext, state: ReturnType<typeof testState>) => NightContext,
   maladies: { seat: number; kind: 'poisoned' | 'drunk' }[] = []) {
   const registry = createCharacterRegistry(officialCharacters.filter(role => troubleBrewing.has(role.id)));

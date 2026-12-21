@@ -4,7 +4,7 @@ import { createOfficialRegistry } from '../../characters/src/registry.js';
 import { createGameSession } from '../src/game-session.js';
 import { createTestRandom, createTestRegistry } from './test-kit.js';
 
-async function start(count: number, systems = createOfficialRegistry().systemAbilities, clock?:{now:number}) {
+async function start(count: number, systems = createOfficialRegistry().systemAbilities, clock?:{now:number}, spareCount = 3) {
   const registry = Object.assign(createTestRegistry(), {
     systemAbilities: systems,
   });
@@ -13,14 +13,21 @@ async function start(count: number, systems = createOfficialRegistry().systemAbi
   const townsfolk = ['washerwoman', 'librarian', 'investigator', 'monk', 'slayer', 'artist', 'gossip'];
   for (const id of townsfolk) registry.register({id, team:'townsfolk', hooks:{}});
   const roles = ['test-demon', 'test-minion', ...(count >= 10 ? ['poisoner'] : []), ...(count===6?['saint']:[]), ...townsfolk].slice(0, count);
+  const spare = ['savant', 'fisherman', 'juggler'].slice(0, spareCount);
   const game = createGameSession({
     ...(clock?{now:()=>clock.now,deliveryDelay:{minSeconds:10,maxSeconds:10}}:{}),
     roomId: '123456' as RoomId, gameId: 'system-test' as GameId, registry, random: createTestRandom(),
     members: roles.map((_, index) => ({ accountId: `p${index + 1}` as AccountId, seat: index + 1 })),
-    decideStoryteller: async decision => (decision.question as {form?:{type:string}}).form?.type === 'bluffs' ? ['savant', 'fisherman', 'juggler'] : true,
+    decideStoryteller: async decision => {
+      const form = (decision.question as { form?: { type: string; count?: number } }).form;
+      if (form?.type !== 'bluffs') return true;
+      expect(form.count).toBe(spare.length);
+      expect(spare.length).toBeGreaterThan(0);
+      return spare;
+    },
   });
   await game.start({ gameId: 'system-test' as GameId,
-    script: { roles: [...new Set([...roles, 'savant', 'fisherman', 'juggler'])], minPlayers: count, maxPlayers: count },
+    script: { roles: [...new Set([...roles, ...spare])], minPlayers: count, maxPlayers: count },
     seats: roles.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
   game.setStorytellerMode('automated');
   return game;
@@ -40,6 +47,17 @@ it.each([7,10])('gives %i-player evil teams seat-only information without a demo
     }
     expect(receipts.some(entry => entry.event.type === 'information.received' && entry.event.actualMessage.type === 'demonBluffs')).toBe(true);
     expect(game.state.nightAwakened).toEqual([]);
+  } finally { game.close(); }
+});
+
+it.each([0, 1, 2])('七人小剧本仅剩 %i 个伪装时可完成首夜，不发送空列表', async count => {
+  const game = await start(7, undefined, undefined, count);
+  try {
+    await game.dispatch({ type: 'enterNight' }, { kind: 'storyteller' });
+    const receipts = game.state.journal.entries.flatMap(({ event }) =>
+      event.type === 'information.received' && event.actualMessage.type === 'demonBluffs'
+        ? [{ seat: event.recipientSeat, roles: event.actualMessage.bluffs }] : []);
+    expect(receipts).toEqual(count ? [{ seat: 1, roles: ['savant', 'fisherman'].slice(0, count) }] : []);
   } finally { game.close(); }
 });
 

@@ -4,6 +4,7 @@ import type {
   PluginContext, PluginState, RoleId, SetupCandidateView,
 } from '@ticktale/core';
 import { impaired, playerRef } from '../ability/ability.js';
+import { chooseBluffs } from '../ability/bluffs.js';
 import { characterName, defineCharacter } from '../define-character.js';
 import { imp } from '../demons/imp.js';
 import { pukka } from '../demons/pukka.js';
@@ -86,20 +87,8 @@ async function learnFalseSetup(ctx: NightContext): Promise<void> {
     await ctx.informPlayer(playerRef(ctx.self), {
       type: 'evilRecognition', demon: { seat: ctx.self.seat }, minions: minions.map(player => ({ seat: player.seat })),
     });
-    const roles = ctx.scriptRoles.filter(role => role.team === 'townsfolk' || role.team === 'outsider')
-      .map(role => ({ id: role.id, name: characterName(role.id) ?? role.id, team: role.team }));
-    const bluffs = await ctx.storyteller.decide({
-      type: 'freeform', prompt: '疯子首夜：选择三个善良角色作为假伪装，允许在场角色',
-      form: { type: 'bluffs', roles, count: 3 },
-      schema: { parse(value: unknown): string[] {
-        if (!Array.isArray(value) || value.length !== 3 || new Set(value).size !== 3
-          || !value.every(id => typeof id === 'string' && roles.some(role => role.id === id))) {
-          throw new Error('疯子的假伪装必须是三个不同的本剧本善良角色');
-        }
-        return [...value];
-      } },
-    });
-    await ctx.informPlayer(playerRef(ctx.self), { type: 'demonBluffs', bluffs });
+    const bluffs = await chooseBluffs(ctx, '疯子首夜');
+    if (bluffs.length) await ctx.informPlayer(playerRef(ctx.self), { type: 'demonBluffs', bluffs });
     ctx.action.resolve({ outcome: 'effective' });
   });
 }

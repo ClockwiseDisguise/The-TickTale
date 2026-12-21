@@ -51,6 +51,14 @@ it('Lil Monsta includes dead Minions in the shared choice and leaves the holder 
   f.state.players[1]!.alive=false;
   expect(baseWinVerdict(f.state,f.registry)).toEqual({winner:'good',reason:'all-demons-dead'});
 });
+it('召唤师在小剧本中只获得一次剩余的单个伪装',async()=>{
+  const summoner=await role('summoner');
+  const f=fixture([summoner,{id:'spare',team:'townsfolk',hooks:{}}],['summoner','good-a','good-b','good-c','minion-a'],[['spare']],0);
+  await summoner.hooks.onFirstNight!(f.bound());
+  await summoner.hooks.onFirstNight!(f.bound());
+  const messages=f.state.journal.entries.flatMap(entry=>entry.event.type==='information.received'?[entry.event.actualMessage]:[]);
+  expect(messages).toEqual([{type:'demonBluffs',bluffs:['spare']}]);
+});
 it('Summoner creates an evil Demon on night three and its new role acts that night',async()=>{
   const summoner=await role('summoner');
   const demon:CharacterPlugin={id:'test-demon',team:'demon',order:170,hooks:{onNight:async ctx=>{await ctx.kill({seat:3,alive:true});}}};
