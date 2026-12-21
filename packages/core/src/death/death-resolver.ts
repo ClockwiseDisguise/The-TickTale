@@ -17,6 +17,34 @@ import { runWillDeath } from './stages/will-die.js';
 import { conditionalPrevention } from './stages/conditional-prevention.js';
 import { DeathPipelineError } from './death-errors.js';
 import { STORYTELLER_SEAT } from '../plugin/granted-ability.js';
+import { activeAbilityBindings } from '../plugin/ability-presence.js';
+
+/** A sacrifice can only be offered once every ordinary protection has failed. */
+async function lethalReaction(state: GameState, deps: DeathResolverDeps, intent: DeathIntent): Promise<PreventedDeath | undefined> {
+  const piercing = isPiercing(intent);
+  for (const key of ['onFirstLethal','onSubstituteDeath'] as const) {
+    if (piercing && key === 'onSubstituteDeath') break;
+    for (const entry of activeAbilityBindings(state, deps.registry, deps)) {
+      const hook = entry.plugin.hooks[key];
+      if (hook && await hook(await entry.buildContext(), intent, piercing) && !piercing)
+        return {player:{seat:entry.seat,alive:entry.alive},plugin:entry.role};
+    }
+  }
+  return undefined;
+}
+
+async function concealment(state: GameState, deps: DeathResolverDeps, intent: DeathIntent) {
+  for (const binding of activeAbilityBindings(state, deps.registry, deps)) {
+    const hook = binding.plugin.hooks.onConcealDeath;
+    if (!hook) continue;
+    const ctx = await binding.buildContext();
+    if (!hook(ctx,intent)) continue;
+    // Plugin history deliberately omits hidden deaths. A revived seat has nevertheless died.
+    if (state.journal.entries.some(({event}) => event.type === 'life.changed' && event.seat === intent.target.seat && !event.alive)) continue;
+    return {seat:binding.seat,role:binding.role,instance:ctx.ability.rootInstanceId ?? ctx.ability.instanceId};
+  }
+  return undefined;
+}
 
 // 错误类住在独立叶子模块；这里继续转出，
 // 保持既有导入路径可用。
@@ -118,7 +146,9 @@ export function createDeathResolver(
           // redirected death cannot fire on top of a save. Piercing intents
           // are unstoppable and are not consulted at all — the hook is
           // storyteller-visible only, so skipping it leaks nothing to players.
-          const replacement = isPiercing(intent)
+          // A concealed death can still be reversed by conditional prevention (e.g. 画皮).
+          // Only a living target can incur a new sacrifice, prediction or conversion.
+          let replacement: PreventedDeath | null | undefined = isPiercing(intent)
             ? null
             : await conditionalPrevention(state, deps, intent) ?? await runWillDeath(state, deps, intent, target);
           if (replacement) {
@@ -128,13 +158,27 @@ export function createDeathResolver(
             const policy = state.arbitraryDeathSource;
             const seat = policy?.seat ?? STORYTELLER_SEAT;
             preventedBy = [{ player: {seat, alive: findPlayer(state, seat)?.alive ?? false}, plugin: policy?.role ?? 'arbitrary-deaths' }];
-          } else if (intent.replaceLethal) {
-            await intent.replaceLethal();
+          } else if (target.alive && (replacement = await lethalReaction(state, deps, intent))) {
+            preventedBy = [replacement];
+          } else if (target.alive && intent.replaceLethal && await intent.replaceLethal() !== false) {
+            // The replacement has settled this hit.
           } else if (target.registeredAlive) {
             // A lethal hit that got through reveals the earlier death. Do not fire it twice.
             delete target.registeredAlive;
+            delete target.registeredAliveBy;
             target.votes = 1;
-          } else if (applyDeath(target, intent.secret)) {
+            const reveal = deps.registry.get(target.role)?.hooks.onDeathRevealed;
+            if (reveal) await reveal(await deps.buildContext(target), {
+              player:{seat:target.seat,alive:false}, tags:intent.tags, sourceSeat:intent.sourceSeat, phase:state.phase,
+            });
+          } else if (target.alive) {
+            await intent.beforeLethal?.();
+            const by = intent.secretBy ?? (!intent.secret && await concealment(state, deps, intent));
+            if (by) {
+              target.registeredAliveBy = by;
+              intent = {...intent,secret:true};
+            }
+            applyDeath(target, intent.secret);
             const team = deps.registry.get(target.role)?.team;
             if (team) intent.onDeathCommitted?.(Object.freeze({ role: target.role, team, alignment: target.alignment }));
             // Stage 3. The snapshot reads alive: false — hooks observe the

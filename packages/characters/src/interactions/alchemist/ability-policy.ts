@@ -1,10 +1,10 @@
 import type { PluginContext, SetupCandidateView } from '@ticktale/core';
 
-export const ALCHEMIST_GUESS_ROLES = ['spy', 'widow', 'wraith'];
+export const ALCHEMIST_GUESS_ROLES = ['spy', 'widow', 'wraith', 'gudiao'];
 export const alchemistForcedChoiceKey = 'interaction.alchemist.forcedDemonChoice';
 
 function allowedAbility(role: string, inPlay: ReadonlySet<string>, granterRole?: string): boolean {
-  return (!['spy', 'widow', 'wraith', 'marionette', 'organgrinder'].includes(role) || inPlay.has(role))
+  return (![...ALCHEMIST_GUESS_ROLES, 'marionette', 'organgrinder'].includes(role) || inPlay.has(role))
     && (role !== 'mastermind' || !inPlay.has(role)) && role !== granterRole;
 }
 

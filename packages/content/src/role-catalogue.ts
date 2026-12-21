@@ -44,15 +44,16 @@ export const canonicalRoleIds: readonly string[] = Object.freeze(allRoleDescript
 
 export { editionRoles } from './edition-roles.js';
 export { baseScriptIds, builtInScripts, type BuiltInScript } from './built-in-scripts.js';
-export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-20.1';
+export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-21.1';
 
-const roleKey = (id: string) => id.replace(/[\s-]/g, '').toLowerCase();
-const byId = new Map(allRoleDescriptions.map(row => [row.id.toLowerCase(), row]));
+/** Keep English script IDs such as mr_misfortune searchable as “Mr. Misfortune”. */
+export const normalizeRoleSearch = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s._·・-]/g, '');
+const byId = new Map(allRoleDescriptions.map(row => [normalizeRoleSearch(row.id), row]));
 // 华灯剧本可能使用英文名，选人、查阅时仍返回同一个拼音图鉴 ID。
 for (const { id, englishName } of allRoleIndexEntries) {
-  if (englishName) byId.set(roleKey(englishName), byId.get(roleKey(id))!);
+  if (englishName) byId.set(normalizeRoleSearch(englishName), byId.get(normalizeRoleSearch(id))!);
 }
-export const publicRoleDescription = (id: string) => byId.get(roleKey(id));
+export const publicRoleDescription = (id: string) => byId.get(normalizeRoleSearch(id));
 /** Resolve a registered engine spelling to the catalogue asset key without changing the engine ID. */
 export const publicRoleAssetId = (id: string): string => {
   const role = publicRoleDescription(id);

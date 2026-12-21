@@ -52,6 +52,7 @@ export function createEffectRuntime(
   getActionId?: () => string | undefined,
   protection: {
     readonly immune: (intent: EffectIntent) => boolean;
+    readonly beforeStatus?: (intent: EffectIntent) => Promise<boolean>;
     readonly tagsFor: (source: AbilityIdentity) => readonly EffectTag[];
     readonly scopeFor?: (source: AbilityIdentity, target: number) => AbilityInstanceId | undefined;
     readonly silenced?: (source: AbilityIdentity) => boolean;
@@ -63,14 +64,18 @@ export function createEffectRuntime(
   let editing = false;
   const pending = new Map<number, { before: PlayerStatus; changed: Set<EffectId> }>();
 
-  function immune(effect: StatusEffect): boolean {
+  function intentFor(effect: StatusEffect): EffectIntent {
     const target = findPlayer(game, effect.target)!;
-    return protection.immune(Object.freeze({
+    return Object.freeze({
       target: Object.freeze({ seat: target.seat, alive: target.alive }),
       kind: effect.kind,
       source: Object.freeze({ ...effect.source }),
       tags: Object.freeze([...effect.tags]),
-    }));
+    });
+  }
+
+  function immune(effect: StatusEffect): boolean {
+    return protection.immune(intentFor(effect));
   }
 
   function records(): Map<EffectId, StatusEffect> {
@@ -122,7 +127,7 @@ export function createEffectRuntime(
     } finally { draining = false; }
   }
 
-  function commit<S extends PluginState>(source: AbilityIdentity, state: S, edit: (draft: PluginUpdateDraft<S>) => void): void {
+  function prepare<S extends PluginState>(source: AbilityIdentity, state: S, edit: (draft: PluginUpdateDraft<S>) => void) {
     if (editing) throw new EffectUpdateError('nested edit callbacks are not supported');
     const before = snapshot();
     const original = records();
@@ -244,84 +249,111 @@ export function createEffectRuntime(
     // Restore authority before validating: failed journal batches must leave no staged state.
     replaceState(priorState);
     game.players.forEach((player, index) => { player.status.effects = priorEffects[index]!; });
-    const changed = new Map<number, Set<EffectId>>();
-    for (const [id, effect] of draftRecords) {
-      const prior = original.get(id);
-      if (prior && prior.state === effect.state && prior.suspensions.length === effect.suspensions.length &&
-        prior.suspensions.every(reason => effect.suspensions.some(item => item.by === reason.by && item.reason === reason.reason))) {
-        draftRecords.set(id, prior);
-        continue;
+
+    const expectedRevision = revision;
+    return {
+      // A suspended effect becomes a real threat only when its last suspension ends.
+      activations: [...draftRecords.values()].filter(e => e.state === 'active' && original.get(e.id)?.state !== 'active'),
+      block(effect: StatusEffect) {
+        prevented.add(effect.id);
+        draftRecords.set(effect.id, frozenEffect({ ...effect, state: 'ended' }));
+      },
+      apply,
+    };
+
+    function apply() {
+      if (revision !== expectedRevision) throw new EffectUpdateError('status changed during pre-commit ruling');
+      const changed = new Map<number, Set<EffectId>>();
+      for (const [id, effect] of draftRecords) {
+        const prior = original.get(id);
+        if (prior && prior.state === effect.state && prior.suspensions.length === effect.suspensions.length &&
+          prior.suspensions.every(reason => effect.suspensions.some(item => item.by === reason.by && item.reason === reason.reason))) {
+          draftRecords.set(id, prior);
+          continue;
+        }
+        const ids = changed.get(effect.target) ?? new Set<EffectId>();
+        ids.add(id); changed.set(effect.target, ids);
       }
-      const ids = changed.get(effect.target) ?? new Set<EffectId>();
-      ids.add(id); changed.set(effect.target, ids);
-    }
-    // Build every fact against draft authority and validate the whole batch first.
-    const actionId = getActionId?.();
-    const metadata = {audience: {kind: 'truth'} as const, ...(actionId ? {actionId} : {})};
-    const facts: JournalInput[] = [];
-    for (const [seat, ids] of changed) {
-      for (const id of ids) {
-        const effect = draftRecords.get(id)!;
-        facts.push({...metadata, event: {
-          type: 'effect.changed', effectId: id, targetSeat: seat,
-          kind: effect.kind, state: effect.state,
-          ...(prevented.has(id) ? { prevented: true as const } : {}),
-          sourceSeat: effect.source.seat === 0 ? null : effect.source.seat, role: effect.source.role,
-          ...(effect.source.originActionId ? {originActionId: effect.source.originActionId} : {}),
-          ...(effect.source.key ? {key: effect.source.key} : {}),
+      // Build every fact against draft authority and validate the whole batch first.
+      const actionId = getActionId?.();
+      const metadata = {audience: {kind: 'truth'} as const, ...(actionId ? {actionId} : {})};
+      const facts: JournalInput[] = [];
+      for (const [seat, ids] of changed) {
+        for (const id of ids) {
+          const effect = draftRecords.get(id)!;
+          facts.push({...metadata, event: {
+            type: 'effect.changed', effectId: id, targetSeat: seat,
+            kind: effect.kind, state: effect.state,
+            ...(prevented.has(id) ? { prevented: true as const } : {}),
+            sourceSeat: effect.source.seat === 0 ? null : effect.source.seat, role: effect.source.role,
+            ...(effect.source.originActionId ? {originActionId: effect.source.originActionId} : {}),
+            ...(effect.source.key ? {key: effect.source.key} : {}),
+          }});
+        }
+        const player = findPlayer(game, seat)!;
+        const prior = before.get(seat)!;
+        const after = statusOf({...player, status: {
+          ...player.status,
+          effects: [...draftRecords.values()].filter(effect => effect.target === seat),
         }});
+        if (prior.drunk !== after.drunk || prior.poisoned !== after.poisoned) {
+          facts.push({...metadata, event: {
+            type: 'status.changed', seat,
+            before: {drunk: prior.drunk, poisoned: prior.poisoned},
+            after: {drunk: after.drunk, poisoned: after.poisoned},
+          }});
+        }
       }
-      const player = findPlayer(game, seat)!;
-      const prior = before.get(seat)!;
-      const after = statusOf({...player, status: {
-        ...player.status,
-        effects: [...draftRecords.values()].filter(effect => effect.target === seat),
-      }});
-      if (prior.drunk !== after.drunk || prior.poisoned !== after.poisoned) {
-        facts.push({...metadata, event: {
-          type: 'status.changed', seat,
-          before: {drunk: prior.drunk, poisoned: prior.poisoned},
-          after: {drunk: after.drunk, poisoned: after.poisoned},
-        }});
+      const prepared = prepareGameEvents(game, facts);
+      // Commit state and all prepared facts synchronously, before notifying observers.
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, committedState);
+      for (const player of game.players) {
+        player.status.effects = [...draftRecords.values()].filter(effect => effect.target === player.seat);
       }
+      sequence = draftSequence;
+      revision++;
+      game.journal.entries.push(...prepared);
+      enqueue(before, changed);
     }
-    const prepared = prepareGameEvents(game, facts);
-    // Commit state and all prepared facts synchronously, before notifying observers.
-    for (const key of Object.keys(state)) delete state[key];
-    Object.assign(state, committedState);
-    for (const player of game.players) {
-      player.status.effects = [...draftRecords.values()].filter(effect => effect.target === player.seat);
-    }
-    sequence = draftSequence;
-    revision++;
-    game.journal.entries.push(...prepared);
-    enqueue(before, changed);
   }
 
-  function release(source: AbilityIdentity): boolean {
+  async function commit(transaction: ReturnType<typeof prepare>) {
+    if (protection.beforeStatus) {
+      for (const effect of transaction.activations) {
+        if (await protection.beforeStatus(intentFor(effect))) transaction.block(effect);
+      }
+    }
+    transaction.apply();
+  }
+
+  function prepareRelease(source: AbilityIdentity) {
     const belongs = (id: string) => id === source.instanceId || id.startsWith(source.instanceId + ':');
     const affected = game.players.flatMap(p => p.status.effects).filter(effect => effect.state !== 'ended' &&
       (belongs(effect.source.instanceId) || effect.suspensions.some(s => belongs(s.by))));
-    if (!affected.length) return false;
-    commit(source,{},draft => {
+    if (!affected.length) return;
+    return prepare(source,{},draft => {
       for (const effect of affected) {
         if (belongs(effect.source.instanceId)) draft.effects.end(effect.id);
         else for (const reason of effect.suspensions) if (belongs(reason.by)) draft.effects.resume(effect.id,reason);
       }
     });
-    return true;
   }
 
   return {
     get revision() { return revision; },
     get(id) { const effect = records().get(id); return effect ? frozenEffect(effect) : undefined; },
     async update(source,state,edit,notifyWithinScope = notify) {
-      commit(source,state,edit);
+      await commit(prepare(source,state,edit));
       await drain(notifyWithinScope);
     },
     async release(source,notifyWithinScope = notify) {
-      if (release(source)) await drain(notifyWithinScope);
+      const transaction = prepareRelease(source);
+      if (transaction) {
+        await commit(transaction);
+        await drain(notifyWithinScope);
+      }
     },
-    projectRelease(source) { release(source); },
+    projectRelease(source) { prepareRelease(source)?.apply(); },
   };
 }

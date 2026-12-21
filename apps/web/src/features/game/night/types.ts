@@ -30,7 +30,7 @@ export interface NightInformation {
   playerIds: string[];
   roleId?: string;
   roleIds?: string[];
-  value?: number | boolean | 'clockwise' | 'counterclockwise' | 'good' | 'evil' | 'neither';
+  value?: number | boolean | 'clockwise' | 'counterclockwise' | 'equal' | 'good' | 'evil' | 'neither';
   grantDirection?: 'given' | 'received';
   alignment?: 'good' | 'evil';
   phaseKey?: `N${number}` | `D${number}`;

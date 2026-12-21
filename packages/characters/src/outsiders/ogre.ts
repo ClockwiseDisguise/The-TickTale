@@ -10,7 +10,13 @@ async function chooseFriend(ctx: NightContext): Promise<void> {
     const registered = await ctx.registration.identity(target, 'alignment', 'selectedRole');
     const alignment = await ctx.interactions.alignmentDecision({ target, alignment: registered.alignment });
     // The exception is drunkenness/poison, never simulated abilities.
-    if (ctx.ability.active && ctx.self.alive) await ctx.changeAlignment(ctx.self, alignment);
+    if (ctx.ability.active && ctx.self.alive) {
+      const changed = ctx.self.alignment !== alignment;
+      await ctx.changeAlignment(ctx.self, alignment);
+      if (changed && alignment === 'evil' && registered.role === 'gudiao' && ctx.self.alignment === 'evil'
+        && ctx.interactions.informationPrerequisite('ogre.gudiao'))
+        await ctx.inform({ type: 'alignment', alignment });
+    }
   });
 }
 export const ogre = defineCharacter('ogre', '食人魔', { team: 'outsider', firstNightOrder: 296,

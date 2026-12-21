@@ -199,6 +199,13 @@ it('keeps personal receipt/choice ownership after reveal even when someone else 
 
 const deliveries: Array<[GameInformation, string, number[], { playerIds: string[]; roleId?: string; roleIds?: string[] } | undefined, boolean]> = [
   [{ type: 'zhifuDeath', yes: false }, '没有外来者', [1], { playerIds: [] }, true],
+  [{ type:'gudiaoRole',role:'monk' }, '僧侣', [1], {playerIds:[],roleId:'Monk'}, true],
+  [{ type:'tixingguanRole',role:'slayer' }, '猎手', [1], {playerIds:[],roleId:'Slayer'}, true],
+  [{ type:'heshangTriggered' }, '和尚能力', [1], {playerIds:[]}, true],
+  [{ type:'chongfeiException',effect:'poisoned' }, '中毒', [1], {playerIds:[]}, true],
+  [{ type:'qintianjianDirection',direction:'equal' }, '等距', [1], {playerIds:[]}, true],
+  [{ type:'yinyangshiRoles',roles:['monk','slayer','imp','poisoner'] }, '两个在场', [1], {playerIds:[],roleIds:['Monk','Slayer','Imp','Poisoner']}, true],
+  [{ type:'yishiAnswer',role:'imp',yes:false }, '小恶魔不在场', [1], {playerIds:[],roleId:'Imp'}, true],
   [{ type: 'bingbiPlayer', player: { seat: 2 } }, '2号', [1,2], { playerIds: ['2'] }, true],
   [{ type: 'dianxiaoerGuests', players: [{ seat: 2 }, { seat: 3 }] }, '其中一人醉酒', [1,2,3], { playerIds: ['2','3'] }, true],
   [{ type: 'yinlurenHit', yes: true }, '有邪恶玩家', [1], { playerIds: [] }, true],

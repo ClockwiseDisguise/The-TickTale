@@ -1,3 +1,22 @@
+import { hundun } from './demons/hundun.js';
+import { gudiao } from './minions/gudiao.js';
+import { heshang } from './townsfolk/heshang.js';
+import { qintianjian } from './townsfolk/qintianjian.js';
+import { yinyangshi } from './townsfolk/yinyangshi.js';
+import { nichen } from './outsiders/nichen.js';
+import { yishi } from './townsfolk/yishi.js';
+import { tixingguan } from './townsfolk/tixingguan.js';
+import { yangguren } from './minions/yangguren.js';
+import { shaxing } from './outsiders/shaxing.js';
+import { humeiniang } from './minions/humeiniang.js';
+import { ganshiren } from './minions/ganshiren.js';
+import { geling } from './townsfolk/geling.js';
+import { jianning } from './demons/jianning.js';
+import { chongfei } from './townsfolk/chongfei.js';
+import { xuncha } from './townsfolk/xuncha.js';
+import { jinyiwei } from './townsfolk/jinyiwei.js';
+import { dagengren } from './townsfolk/dagengren.js';
+import { qiongqi } from './demons/qiongqi.js';
 import { zhifu } from './townsfolk/zhifu.js';
 import { bingbi } from './townsfolk/bingbi.js';
 import { dianxiaoer } from './townsfolk/dianxiaoer.js';
@@ -182,6 +201,11 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
 * 在此聚合。空的清单是合法起点——注册表与契约测试先于首个角色就位。
 */
 export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
+  xuncha, jinyiwei, dagengren, qiongqi,
+  tixingguan, yangguren, shaxing, humeiniang,
+  ganshiren, jianning, geling, chongfei,
+  qintianjian, yinyangshi, nichen, yishi,
+  hundun, gudiao, heshang,
   shusheng,
   banxian, qianke, shijie,
   langzhong, jiubao, taotie, dianyuzhang,

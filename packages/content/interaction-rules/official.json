@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-21.1",
+  "version": "jinx-2026-12-21.2",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -1875,6 +1875,202 @@
         "checkedAt": "2026-12-21"
       },
       "publicText": "痢蛭选定宿主时，宿主及相应的中毒效果都不能转移。",
+      "support": "automatic"
+    },
+    {
+      "id": "alchemist-gudiao",
+      "participants": [
+        "alchemist",
+        "gudiao"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "炼金术士选用蛊雕配方时不获其能力，蛊雕必须在场。每次处决后，活着的炼金术士可公开猜一名活人是蛊雕。猜对则当晚恶魔必须选中蛊雕。",
+      "support": "automatic"
+    },
+    {
+      "id": "gudiao-magician",
+      "participants": [
+        "gudiao",
+        "magician"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "蛊雕移动时跳过魔术师。",
+      "support": "automatic"
+    },
+    {
+      "id": "gudiao-ogre",
+      "participants": [
+        "gudiao",
+        "ogre"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "食人魔因把受蛊毒者认作邪恶的蛊雕而转邪时，会获知自己的新阵营。",
+      "support": "automatic"
+    },
+    {
+      "id": "plague-doctor-gudiao",
+      "participants": [
+        "plaguedoctor",
+        "gudiao"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "瘟疫医生使说书人获得蛊雕能力时，改由一名爪牙获得，并私下告知这名爪牙。",
+      "support": "automatic"
+    },
+    {
+      "id": "plague-doctor-ganshiren",
+      "participants": [
+        "plaguedoctor",
+        "ganshiren"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "瘟疫医生使说书人获得赶尸人能力时，改由一名爪牙获得，并私下告知这名爪牙。",
+      "support": "automatic"
+    },
+    {
+      "id": "plague-doctor-humeiniang",
+      "participants": [
+        "plaguedoctor",
+        "humeiniang"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "瘟疫医生使说书人获得狐媚娘能力时，改由一名爪牙获得，并私下告知这名爪牙。",
+      "support": "automatic"
+    },
+    {
+      "id": "plague-doctor-yangguren",
+      "participants": [
+        "plaguedoctor",
+        "yangguren"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "瘟疫医生使说书人获得养蛊人能力时，改由一名爪牙获得，并私下告知这名爪牙。",
+      "support": "automatic"
+    },
+    {
+      "id": "heretic-humeiniang",
+      "participants": [
+        "heretic",
+        "humeiniang"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "异端分子和狐媚娘不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "riot-heshang",
+      "participants": [
+        "riot",
+        "heshang"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "暴乱提名并处决和尚的一名相邻存活玩家，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "riot-dagengren",
+      "participants": [
+        "riot",
+        "dagengren"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "暴乱提名并处决打更人上夜所猜距离对应的一名玩家，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "riot-xuncha",
+      "participants": [
+        "riot",
+        "xuncha"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "暴乱提名并处决巡察上夜实际保护的一名玩家，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-heshang",
+      "participants": [
+        "leviathan",
+        "heshang"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "利维坦提名并处决和尚的一名相邻存活玩家，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-dagengren",
+      "participants": [
+        "leviathan",
+        "dagengren"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "利维坦提名并处决打更人上夜所猜距离对应的一名玩家，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-xuncha",
+      "participants": [
+        "leviathan",
+        "xuncha"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "利维坦提名并处决巡察上夜实际保护的一名玩家，善良阵营获胜。",
       "support": "automatic"
     }
   ]

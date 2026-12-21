@@ -30,7 +30,9 @@ export function useDeclarationReview(snapshot: RoomSnapshot, viewerScope: string
     if (ceremony && result && !seen.includes(result.id)) remember(result.id);
   }, [scope, ceremony, result?.id]);
   const review = pending && (isStoryteller(snapshot) || declarationOwner(snapshot, pending.actor)) ? pending : undefined;
+  // An approved declaration may still need its author's group response or follow-up choice.
+  const answering = result?.allowed && snapshot.myAction?.decision?.kind === 'choose' && snapshot.myAction.decision.canAnswer;
   const outcome = !review && result && !isStoryteller(snapshot) && declarationOwner(snapshot, result.actor)
-    && result.day === snapshot.round && !seen.includes(result.id) && !ceremony ? result : undefined;
+    && result.day === snapshot.round && !seen.includes(result.id) && !ceremony && !answering ? result : undefined;
   return { review, outcome, acknowledge: () => { if (outcome) remember(outcome.id); } };
 }

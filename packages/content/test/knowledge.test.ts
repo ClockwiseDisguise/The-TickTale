@@ -17,7 +17,7 @@ describe('unified versioned role knowledge', () => {
   it('keeps the two Huadeng seasons distinct and credits their summaries as references', async () => {
     expect(publicRoleDescriptions).toHaveLength(72);
     expect(experimentalRoleDescriptions).toHaveLength(63);
-    for (const [edition, count] of [['huadeng-1', 7], ['huadeng-2', 12]] as const) {
+    for (const [edition, count] of [['huadeng-1', 20], ['huadeng-2', 18]] as const) {
       const entries = allRoleIndexEntries.filter(role => role.edition === edition);
       expect(entries).toHaveLength(count);
       for (const { id, englishName, source } of entries) {
@@ -27,6 +27,12 @@ describe('unified versioned role knowledge', () => {
         expect(source.url, id).toContain('&oldid=' + source.revisionId);
       }
     }
+  });
+
+  it('resolves English script spellings to the same Huadeng role and knowledge', async () => {
+    expect(publicRoleAssetId('mr_misfortune')).toBe('shaxing');
+    expect(publicRoleAssetId('Yin-Yang Diviner')).toBe('yinyangshi');
+    expect((await readFull(WIKI_VERSION, 'Mr Misfortune', 'rules'))?.source.revisionId).toBe(3551);
   });
 
   it('preserves source revisions, paragraph identifiers and section links', async () => {
@@ -56,6 +62,6 @@ describe('unified versioned role knowledge', () => {
 
   it('rebuilds the same content hashes and coverage using only local inputs', async () => {
     const published = await verifyKnowledge();
-    expect(published.coverage).toMatchObject({ roles: 154, articles: 2, flavors: 154, examples: 154 });
+    expect(published.coverage).toMatchObject({ roles: 173, articles: 2, flavors: 173, examples: 173 });
   });
 });

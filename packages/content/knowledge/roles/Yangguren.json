@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%BB%E8%9B%8A%E4%BA%BA&oldid=6155",
+    "revisionId": 6155,
+    "checkedAt": "2026-12-21",
+    "sections": {}
+  },
+  "flavor": "“坛子里空了？方才堂上喊我名字的人，劳烦你翻一翻袖口。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "养蛊人会在被提名时记下提名者。只要这一刻养蛊人还活着，提名者就会在当夜死亡。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "投毒者为取信众人，提名了同伴养蛊人。养蛊人死于这次处决，夜里投毒者也死了。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "提名者的阵营和最终票数都不影响结果。养蛊人随后死亡也不能解除已经生效的报复。若发起提名时养蛊人已经死去，提名者便不会因此死亡。"
+      }
+    ],
+    "play": [],
+    "counter": []
+  }
+}

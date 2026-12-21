@@ -3,7 +3,7 @@ import { journalRoleId, journalRoleName } from '@ticktale/characters/journal-tex
 import type { Command, RoomSnapshot } from '../model';
 
 export const PUBLIC_CLAIM_ROLE_IDS = [
-  'Slayer', 'Gossip', 'Juggler', 'Moonchild', 'Klutz', 'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Damsel', 'Alchemist', 'Magician',
+  'Slayer', 'Gossip', 'Juggler', 'Moonchild', 'Klutz', 'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Damsel', 'Alchemist', 'Magician', 'Yishi', 'Geling',
 ] as const;
 export type PublicClaimRoleId = typeof PUBLIC_CLAIM_ROLE_IDS[number];
 export type DeclarationClaim = NonNullable<RoomSnapshot['pendingDeclarationReview']>['claim'];
@@ -29,7 +29,19 @@ export function alchemistCommand(snapshot: RoomSnapshot, tag: string | undefined
   return { type: 'customClaim', key: tag, text: String(seat.number), intentId };
 }
 
+export const performanceInvitation = '我是歌伶，请大家来看我的演出。';
+
 export const CLAIM_META = {
+  Yishi: {
+    title: '驿使', timing: '每个白天一次', prompt: '选择一个剧本角色，公开声明该角色在场。今晚你会得知声明是否正确。',
+    recordingPrompt: '选择该玩家公开声明在场的角色。', submitLabel: '声明在场',
+    review: '{actor}以驿使身份声明以下角色在场。', confirm: '确认声明',
+  },
+  Geling: {
+    title: '歌伶', timing: '每局一次', prompt: '邀请全体玩家报名，包括死者。报名结束后，你可以从中选择观众并公布名单。',
+    recordingPrompt: '记录该玩家发起演出。确认后请记录全体玩家的报名，再由发起人选择观众。', submitLabel: '发起演出',
+    review: '{actor}以歌伶身份邀请所有玩家观看演出。', confirm: '开始报名',
+  },
   Magician: {
     title: '魔术师', timing: '每次处决后一次', prompt: '请选择一名你认为是幽魂的存活玩家。',
     recordingPrompt: '请选择该玩家猜测为幽魂的存活玩家。', submitLabel: '公开猜测',
@@ -156,12 +168,16 @@ export function unavailableReason(snapshot: RoomSnapshot, roleId: PublicClaimRol
     return `${actor}已死亡，无法发起这项声明。`;
   }
   if (roleId === 'Slayer' && snapshot.myRole?.roleId === 'Slayer' && snapshot.myRole.remaining === 0) return `${actor}已经用过这局唯一的射击机会了。`;
+  if (roleId === 'Geling' && snapshot.dayAbilities?.some(item => item.role === 'geling' && item.remaining === 0)) return `${actor}本局已发起过演出。`;
+  if (roleId === 'Yishi' && snapshot.dayAbilities?.some(item => item.role === 'yishi' && !item.usedToday && item.remaining === 0)) return `${actor}已收到过“是”和“否”，驿使能力已用完。`;
   if (usedToday(snapshot, roleId)) return roleId === 'Juggler' ? `${actor}今天的猜测次数已用完。` : `${actor}今天已经发起过这项声明了。`;
   switch (roleId) {
     case 'Slayer':
     case 'Damsel':
       return ['chat', 'nominations', 'debate', 'vote'].includes(stage) ? undefined : `请在${chat}、提名或投票时发起声明。`;
     case 'Gossip':
+    case 'Yishi':
+    case 'Geling':
     case 'Juggler':
       return ['chat', 'nominations'].includes(stage) ? undefined : `请在${chat}或等待提名时发起声明。`;
     case 'Goblin':

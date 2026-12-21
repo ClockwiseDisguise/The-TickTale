@@ -62,6 +62,7 @@ export const imp = defineCharacter('imp', '小恶魔', {
       // 改挑别的爪牙，红唇女郎自己的死亡钩子随后再变出第二个恶魔。
       if (scarletWoman && canInheritDemon(ctx, scarletWoman, event.player)) {
         await ctx.action.run('succession', async () => {
+          if (await ctx.interceptInfluence?.([scarletWoman!],true)) return;
           await ctx.changeRole(scarletWoman!, 'imp');
           await ctx.informPlayer(scarletWoman!, {
             type: 'identity', role: 'imp', alignment: ctx.players.find(p => p.seat === scarletWoman!.seat)!.alignment
@@ -82,6 +83,7 @@ export const imp = defineCharacter('imp', '小恶魔', {
       });
       if (successor) {
         await ctx.action.run('succession', async () => {
+          if (await ctx.interceptInfluence?.([successor],true)) return;
           await ctx.changeRole(successor, 'imp');
           await ctx.informPlayer(successor, {
             type: 'identity', role: 'imp', alignment: ctx.players.find(p => p.seat === successor.seat)!.alignment

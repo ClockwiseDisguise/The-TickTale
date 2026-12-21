@@ -1,7 +1,7 @@
 import type { InteractionRule, PluginContext } from '@ticktale/core';
 import { getInteractionDescription } from '@ticktale/content/interaction-rules';
 
-const partners = ['baron', 'godfather', 'lleech', 'pithag', 'spy', 'widow'] as const;
+const partners = ['baron', 'godfather', 'lleech', 'pithag', 'spy', 'widow', 'humeiniang'] as const;
 function includesHeretic(script: readonly string[], roles: readonly string[]): boolean {
   return roles.includes('heretic') || script.includes('heretic') && roles.includes('hermit');
 }

@@ -5,7 +5,7 @@ import { createTestHost } from '../../core/test/production-test-host.js';
 import { heretic } from '../src/outsiders/heretic.js';
 import { hereticExclusionInteractions } from '../src/interactions/heretic/rules.js';
 
-it.each(['baron','godfather','lleech','pithag','spy','widow'])('a Hermit inherits the Heretic / %s setup restriction', partner => {
+it.each(['baron','godfather','lleech','pithag','spy','widow','humeiniang'])('a Hermit inherits the Heretic / %s setup restriction', partner => {
   const rule = hereticExclusionInteractions.find(r => r.participants.includes(partner))!;
   const registry = makeRegistry([heretic, { id: 'hermit', team: 'outsider', hooks: {} }, { id: partner, team: 'minion', hooks: {} }]);
   expect(rule.hooks.setupAllowed!({ scriptRoles: ['hermit','heretic',partner], registry, seats: [{ seat: 1, role: 'hermit' }, { seat: 2, role: partner }] })).toBe(false);

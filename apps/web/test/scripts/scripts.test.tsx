@@ -116,11 +116,13 @@ it('creates a script from the editor with the selected roles', async () => {
   fireEvent.click(screen.getByRole('button', { name: '知府' }));
   fireEvent.change(search, { target: { value: '华灯初上' } });
   fireEvent.click(screen.getByRole('button', { name: '店小二' }));
+  fireEvent.change(search, { target: { value: 'mr_misfortune' } });
+  fireEvent.click(screen.getByRole('button', { name: '煞星' }));
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
   await waitFor(() => expect(calls.some(call => call.method === 'POST' && call.path === '/api/scripts')).toBe(true));
   const created = calls.find(call => call.method === 'POST' && call.path === '/api/scripts')!;
   expect(created.body).toMatchObject({ name: '周五夜', minPlayers: 5, maxPlayers: 15 });
-  expect((created.body as { roles: string[] }).roles).toEqual(expect.arrayContaining(['imp', 'fortuneteller', 'zhifu', 'dianxiaoer']));
+  expect((created.body as { roles: string[] }).roles).toEqual(expect.arrayContaining(['imp', 'fortuneteller', 'zhifu', 'dianxiaoer', 'shaxing']));
 });
 
 it('confirms the copy-on-write fork before saving a script other accounts still reference', async () => {

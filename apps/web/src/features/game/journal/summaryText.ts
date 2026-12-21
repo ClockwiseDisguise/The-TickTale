@@ -41,7 +41,7 @@ export function joinList(items: readonly string[]): string {
 }
 export function groupAnswer(value: unknown, reader: JournalReader): string | undefined {
   return typeof value === 'number' ? seatName(value, reader) : typeof value === 'string'
-    ? ({ yes:'是', no:'否', join:'是', decline:'否', live:'生', die:'死', rock:'石头', paper:'布', scissors:'剪刀' } as Record<string,string>)[value] : undefined;
+    ? ({ yes:'是', no:'否', join:'是', decline:'否', attend:'举手报名', skipShow:'不报名', live:'生', die:'死', rock:'石头', paper:'布', scissors:'剪刀' } as Record<string,string>)[value] : undefined;
 }
 export const joinNames = (seats: readonly number[], reader: JournalReader = {}) => joinList(seats.map(seat => seatName(seat, reader)));
 export const joinSubjects = (seats: readonly number[], reader: JournalReader = {}) => joinList(seats.map(seat => subject(seat, undefined, reader)));
@@ -55,7 +55,7 @@ export const abilityNames: Record<string, string> = {
   survival: '首次免死', surviveFirstDeath: '首次假死', assassinate: '刺杀',
   drink: '共饮醉酒', inebriate: '施加醉酒', intoxicate: '施加醉酒', drunk: '心上人醉酒', drunkenness: '群体醉酒',
   gamble: '猜测角色', exorcise: '驱魔', exorcism: '驱魔', resurrection: '复活', resurrect: '复活',
-  regurgitate: '反刍复活', charge: '蓄力', gossip: '公开造谣', statement: '公开声明判定',
+  regurgitate: '反刍复活', charge: '蓄力', gossip: '公开造谣', statement: '公开声明判定', performance: '歌伶演出',
   outsiders: '获知外来者', appearance: '假死表现', preventExecutionDeath: '处决免死',
   death: '能力致死', deathDefault: '默认选择自己', proxyChoice: '说书人代选', deathKill: '月之子致死',
   charm: '交换身份', exchange: '交换角色', transform: '改变角色', gainAbility: '获取能力',
@@ -92,6 +92,8 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'highPriestessPlayer': return `说书人建议${isSelf ? '你' : ''}与${name(message.player.seat)}交谈`;
     case 'shugenjaDirection': return `距离${isSelf ? '你' : '自己'}最近的邪恶玩家在${message.direction === 'clockwise' ? '顺时针' : '逆时针'}方向`;
     case 'kingRole': return `${journalRoleName(message.role)}仍然存活`;
+    case 'gudiaoRole': case 'tixingguanRole': case 'heshangTriggered': case 'chongfeiException':
+    case 'yishiAnswer': case 'yinyangshiRoles': case 'qintianjianDirection':
     case 'yinlurenHit': case 'fangshiRoles': case 'zhifuDeath': case 'noblePlayers': case 'bingbiPlayer': case 'stewardPlayer': case 'dianxiaoerGuests': case 'knightPlayers': case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
     case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而产生异常` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
@@ -404,6 +406,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
           if (klutzSeat !== undefined) return `${asRole('klutz')}公开选择${name(klutzSeat)}。`;
           if (claim.tag === 'psychopath' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) return `${asRole('psychopath')}公开选择杀害${name(Number(claim.text))}。`;
           if (claim.tag === 'cultleader') return `${asRole('cultleader')}邀请所有玩家加入教派。`;
+          if (claim.tag === 'geling') return `${asRole('geling')}邀请所有玩家观看演出。`;
+          if (claim.tag === 'yishi' && claim.text) return `${asRole('yishi')}公开声明${journalRoleName(claim.text)}在场。`;
           if (claim.tag === 'goblin') return `${actor}公开宣称自己是哥布林。`;
           if (claim.tag === 'gossip' && claim.text) return `${actor}公开造谣「${claim.text}」。`;
           return `${actor}声明「${claim.tag}」${claim.text === undefined ? '' : `并称「${claim.text}」`}。`;
@@ -530,6 +534,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       return `${who}完成了开局设置${target ? `，目标是${target}` : ''}。`;
     case 'rule.applied':
       if (event.redirect) return `${name(event.redirect.chooserSeat)}原选${target}，因${name(event.redirect.sourceSeat)}的${journalRoleName(event.redirect.sourceRole)}改为${name(event.redirect.seat)}。`;
+      if (event.rule === 'nightInterrupted') return `${who}阻止了${target}本次能力。`;
       if (event.rule === 'system-information-requested') return '';
       if (event.rule === 'appearedDead') return `${who}触发假死，在场面上表现为死亡。`;
       if (event.rule === 'ballotAdjusted' && event.role === 'butler' && event.targetSeat === entry.actorSeat

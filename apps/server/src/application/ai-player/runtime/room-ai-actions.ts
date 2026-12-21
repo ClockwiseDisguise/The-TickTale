@@ -85,7 +85,7 @@ export interface ActionPlan {
 type PlannedAbilityCommand =
   | { type: 'privateVisit'; request: Extract<SeatActionCommand, {type: 'privateVisit'}>['request'] }
   | { type: 'publicClaim'; claim: { type: 'roleGuess'; ability?: string; guesses: readonly { target: number; role: string }[] } }
-  | { type: 'publicClaim'; claim: { type: 'custom'; tag: 'klutz' | 'goblin'; text: string } };
+  | { type: 'publicClaim'; claim: { type: 'custom'; tag: 'klutz' | 'goblin' | 'yishi' | 'geling' | 'alchemist-gudiao'; text: string } };
 
 /** Every choice comes from public seats/script roles and the owner's delivered ability metadata. */
 function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDto['game']> & { self: NonNullable<NonNullable<SnapshotDto['game']>['self']> } }, alive: boolean): ActionPlan[] {
@@ -105,6 +105,14 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
         const question = `${player.seat}号玩家是${alignment === 'good' ? '善良' : '邪恶'}阵营吗？`;
         options.push({ id, description: question, targetSeats: [player.seat] });
         commands[id] = { type: 'privateVisit', request: { type: 'artist', question } };
+      }
+    } else if (ability.role === 'alchemist' && ability.guessRole === 'gudiao' && alive
+      && game.phase === 'day' && game.dayStage === 'complete' && game.executedToday) {
+      prompt = '你的炼金术士配方为蛊雕。处决后可公开猜测一名存活玩家是蛊雕，猜对可限制恶魔今晚的选择，也可放弃。';
+      for (const player of game.players.filter(p => p.alive)) {
+        const id = String(player.seat);
+        options.push({id,description:'公开猜测'+id+'号是蛊雕',targetSeats:[player.seat]});
+        commands[id] = {type:'publicClaim',claim:{type:'custom',tag:'alchemist-gudiao',text:id}};
       }
     } else if (ability.role === 'shusheng' && ability.guessRole === 'shusheng' && alive
       && ['chat', 'nominations', 'execution', 'complete'].includes(game.dayStage ?? '')) {
@@ -129,6 +137,17 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
       prompt = '博学者：本席拥有此能力，每个白天可私下拜访说书人一次，获得两条信息。';
       options.push({ id: 'visit', description: '私下拜访说书人，获得今天的两条信息' });
       commands.visit = { type: 'privateVisit', request: { type: 'savant' } };
+    } else if (ability.role === 'yishi' && alive && ordinaryStage && !game.self.usedDeclarationsToday?.includes('yishi')) {
+      prompt = `驿使今天还可声明${ability.remaining}次。结合你实际收到的往夜答复，公开声明一个剧本角色在场，也可以跳过。今晚会得知声明是否正确，收到过“是”和“否”后失去能力。`;
+      const names = new Map(snapshot.roles?.map(role => [role.id, role.name]) ?? []);
+      for (const role of new Set(snapshot.setup.script?.roles ?? [])) {
+        options.push({ id: role, description: `公开声明${names.get(role) ?? role}在场` });
+        commands[role] = { type: 'publicClaim', claim: { type: 'custom', tag: 'yishi', text: role } };
+      }
+    } else if (ability.role === 'geling' && alive && ordinaryStage && !game.self.usedDeclarationsToday?.includes('geling')) {
+      prompt = '歌伶每局一次。可公开邀请所有玩家报名观看演出，再从报名者中选择观众。若选中恶魔，你会在当晚死亡。可以保留机会。';
+      options.push({ id: 'perform', description: '发起演出并邀请全场报名' });
+      commands.perform = { type: 'publicClaim', claim: { type: 'custom', tag: 'geling', text: '我是歌伶，请大家来看我的演出。' } };
     } else if (ability.role === 'juggler' && alive && ordinaryStage && ability.firstDay === game.dayNumber) {
       const roles = [...new Set(snapshot.setup.script?.roles ?? [])].sort();
       const names = new Map(snapshot.roles?.map(role => [role.id, role.name]) ?? []);
@@ -304,9 +323,9 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
   }
 }
 
-const hostileFallbackRoles = new Set(['baojun', 'dianyuzhang', 'taotie', 'huapi', 'imp', 'poisoner', 'pukka', 'fanggu', 'no-dashii', 'vortox', 'vigormortis',
+const hostileFallbackRoles = new Set(['qiongqi', 'hundun', 'jianning', 'humeiniang', 'baojun', 'dianyuzhang', 'taotie', 'huapi', 'imp', 'poisoner', 'pukka', 'fanggu', 'no-dashii', 'vortox', 'vigormortis',
   'zombuul', 'shabaloth', 'po', 'assassin', 'godfather', 'witch', 'cerenovus', 'harpy']);
-const carefulFallbackRoles = new Set(['langzhong', 'yinluren', 'qianke', 'daoshi', 'fortuneteller', 'dreamer', 'chambermaid', 'seamstress', 'ravenkeeper', 'sage', 'snakecharmer', 'gambler',
+const carefulFallbackRoles = new Set(['jinyiwei', 'nichen', 'langzhong', 'yinluren', 'qianke', 'daoshi', 'fortuneteller', 'dreamer', 'chambermaid', 'seamstress', 'ravenkeeper', 'sage', 'snakecharmer', 'gambler',
   'monk', 'innkeeper', 'exorcist', 'butler', 'sailor', 'devilsadvocate', 'philosopher']);
 
 /** Failure recovery only: rank authorized candidates without restricting a valid model decision. */

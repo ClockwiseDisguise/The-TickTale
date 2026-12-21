@@ -15,7 +15,7 @@ export function truthfulPlanOption(options: readonly InformationOption[], raw: u
   const truth = gameInformationSchema.safeParse(reference.truth);
   if (!truth.success) return;
   switch (truth.data.type) {
-    case 'shugenjaDirection': case 'choirboyDemon':
+    case 'qintianjianDirection': case 'shugenjaDirection': case 'choirboyDemon':
       // Older plans also stored the first of several possible answers as "truth".
       if (reference.truthCount !== 1) return;
       break;
@@ -55,6 +55,7 @@ function resultLabel(message: GameInformation): string | undefined {
   if (message.type === 'sameAlignment') return message.yes ? '相同' : '不同';
   if (message.type === 'demonAmongTwo') return message.yes ? '有' : '无';
   if (message.type === 'villageIdiotAlignment') return message.alignment === 'good' ? '善良' : '邪恶';
+  if (message.type === 'qintianjianDirection') return message.direction === 'equal' ? '等距' : message.direction === 'clockwise' ? '顺时针' : '逆时针';
   if (message.type === 'shugenjaDirection') return message.direction === 'clockwise' ? '顺时针' : '逆时针';
 }
 

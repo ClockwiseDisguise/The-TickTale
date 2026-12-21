@@ -308,6 +308,7 @@ export function createNightScheduler(
       if (!Number.isFinite(options.order)) {
         throw new NightScheduleError(`insert order must be a finite number, got ${options.order}`);
       }
+      if (options.ifPassed === 'immediate' && options.order < cursor) options = { ...options, order: cursor };
       if (options.order < cursor) {
         throw new NightScheduleError(
           `night slot ${options.order} has already passed (cursor at ${cursor})`,

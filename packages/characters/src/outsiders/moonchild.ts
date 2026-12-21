@@ -137,6 +137,7 @@ export const moonchild = defineCharacter('moonchild', '月之子', {
   },
   hooks: {
     onDeath: recordDeath,
+    onDeathRevealed: recordDeath,
     onDawn: offerOnDawn,
     onDusk: chooseAtDusk,
     onNight: killPending,

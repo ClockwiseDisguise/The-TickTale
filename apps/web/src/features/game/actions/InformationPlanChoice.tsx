@@ -26,6 +26,7 @@ const samePlayers = (a: readonly number[], b: readonly number[]) => a.length ===
 function compactLabel(message: GameInformation): string | undefined {
   if ('count' in message) return String(message.count);
   if ('yes' in message) return message.yes ? '是' : '否';
+  if (message.type === 'qintianjianDirection') return message.direction === 'equal' ? '等距' : message.direction === 'clockwise' ? '顺时针' : '逆时针';
   if (message.type === 'shugenjaDirection') return message.direction === 'clockwise' ? '顺时针' : '逆时针';
   return;
 }

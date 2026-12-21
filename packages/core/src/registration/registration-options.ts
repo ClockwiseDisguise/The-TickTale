@@ -1,5 +1,5 @@
 import type { GameState } from '../domain/game-state.js';
-import { applyExternalRegistration } from './external-registration.js';
+import { applyExternalRegistration, externalOption } from './external-registration.js';
 import { findPlayer } from '../domain/game-state.js';
 import { statusOf } from '../domain/status.js';
 import { activeGrantedAbilities, isAbilitySilenced } from '../plugin/ability-presence.js';
@@ -63,9 +63,9 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
       }
       // External projections use their own bindings too. Materialize them before
       // authority is captured so legacy ability identities cannot change mid-plan.
-      for (const owner of state.players) if (deps.registry.get(owner.role)?.hooks.passive?.externalIdentityRegistration) await deps.buildContext(owner);
+      for (const owner of state.players) if (deps.registry.get(owner.role)?.hooks.onExternalIdentityOption || deps.registry.get(owner.role)?.hooks.passive?.externalIdentityRegistration) await deps.buildContext(owner);
       if (deps.buildGrantedContext) for (const grant of activeGrantedAbilities(state, deps.registry)) {
-        if (grant.mode === 'actual' && deps.registry.get(grant.role)?.hooks.passive?.externalIdentityRegistration) await deps.buildGrantedContext(grant);
+        if (grant.mode === 'actual' && (deps.registry.get(grant.role)?.hooks.onExternalIdentityOption || deps.registry.get(grant.role)?.hooks.passive?.externalIdentityRegistration)) await deps.buildGrantedContext(grant);
       }
       const source = deps.source();
       const authority = JSON.stringify([deps.authority(), state.demonHolderSeat]);
@@ -110,9 +110,15 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
           }
           if (!canonical.some(value => equal(value, projected))) canonical.push({ ...projected });
         }
+        const option = await externalOption(state, deps, read.player);
+        if (option && !canonical.some(value => equal(value, option.identity))) {
+          if (option.identity.seat !== player.seat || !validRegisteredRoleTeam(option.identity, player, deps.registry, state))
+            throw new IdentityRegistrationError('invalid external registration candidate');
+          canonical.push(option.identity);
+        }
         canonical.sort((a, b) => Number(!equal(a, actual)) - Number(!equal(b, actual)) || a.role.localeCompare(b.role) || a.alignment.localeCompare(b.alignment));
         queries.push({ id: `${id}:${queries.length}`, targetSeat: player.seat, reading: read.reading,
-          ...(read.purpose ? { purpose: read.purpose } : {}), actual, candidates: canonical, scope });
+          ...(read.purpose ? { purpose: read.purpose } : {}), actual, ...(option ? { linkedAlternative: option.identity } : {}), candidates: canonical, scope });
       }
       if (JSON.stringify([deps.authority(),state.demonHolderSeat]) !== authority) throw new IdentityRegistrationError('registration authority changed during candidate preparation');
       const plan = freeze({ id, revision, authorityRevision: token, queries });
@@ -127,10 +133,17 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
       if (choices.length !== plan.queries.length || new Set(choices.map(choice => choice.queryId)).size !== choices.length) throw new IdentityRegistrationError('incomplete registration choices');
       const inputs: JournalInput[] = [];
       const accepted: RegisteredIdentity[] = [];
+      const linked = new Map<number, boolean>();
       for (const query of plan.queries) {
         const choice = choices.find(value => value.queryId === query.id);
         const candidate = choice && query.candidates.find(value => equal(value, choice.identity));
         if (!candidate) throw new IdentityRegistrationError('illegal registration choice');
+        if (query.linkedAlternative) {
+          const use = equal(candidate, query.linkedAlternative);
+          if (linked.has(query.targetSeat) && linked.get(query.targetSeat) !== use)
+            throw new IdentityRegistrationError('inconsistent external registration');
+          linked.set(query.targetSeat, use);
+        }
         accepted.push(candidate);
         if (!equal(candidate, query.actual)) inputs.push({ audience: { kind: 'truth' }, actionId: query.scope.actionId, event: {
           type: 'registration.resolved', seat: query.targetSeat, askerSeat: query.scope.askerSeat, reading: query.reading, query: query.scope,

@@ -13,6 +13,7 @@ function alchemistGuess(role: string) {
 const summaries: Readonly<Record<string, string>> = {
   'alchemist-spy': alchemistGuess('间谍'),
   'alchemist-widow': alchemistGuess('寡妇'),
+  'alchemist-gudiao': alchemistGuess('蛊雕'),
   'alchemist-marionette': '炼金术士的配方是提线木偶时，场上有提线木偶，炼金术士本人没有这项能力。',
   'alchemist-mastermind': '炼金术士的配方是主谋时，场上没有主谋，炼金术士本人也没有这项能力。',
   'alchemist-organ-grinder': '炼金术士获得街头风琴手能力时，场上也有街头风琴手。若两人都清醒，他们会一同醉酒。',

@@ -13,7 +13,7 @@ import { SeatLabels } from '../seats/SeatLabels';
 import { RoleName } from '../text/GameText';
 
 function ValueToken({ value, messageType }: { value?: NightInformation['value']; messageType?: NightInformation['messageType'] }) {
-  const labels = { clockwise: '顺时针', counterclockwise: '逆时针', good: '善良方占优', evil: '邪恶方占优', neither: '双方均不占优' };
+  const labels = { clockwise: '顺时针', counterclockwise: '逆时针', equal: '两侧等距', good: '善良方占优', evil: '邪恶方占优', neither: '双方均不占优' };
   if (value === 'good' || value === 'evil') return <><AlignmentToken alignment={value} /><span className="information-card__label">{labels[value]}</span></>;
   const booleanLabel = messageType === 'sameAlignment' ? value ? '相同' : '不同' : messageType === 'demonAmongTwo' ? value ? '有' : '无' : value ? '是' : '否';
   return <span className={`information-token information-token--value game-seat${typeof value === 'string' ? ' action-shell__value-text' : ''}`}>{typeof value === 'boolean' ? booleanLabel : typeof value === 'string' ? labels[value] : value}</span>;

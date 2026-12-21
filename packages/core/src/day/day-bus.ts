@@ -145,6 +145,16 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
             || hasRetainedAbilityLink(state, deps.registry, player)),
       includeGrant: grant => event.type !== 'postVote' || grant.mode === 'actual',
     });
+    if (event.type === 'nomination') {
+      for (const entry of bindings) {
+        const observe = entry.plugin.hooks.onNominationAccepted;
+        if (!observe) continue;
+        const id = 'accepted:' + (entry.grant?.id ?? abilityIdentityFor(entry.player!).instanceId);
+        if (progress?.delivered.includes(id)) continue;
+        await observe(await entry.buildContext(), event);
+        progress?.delivered.push(id);
+      }
+    }
     for (const entry of bindings) {
       const hooks = entry.plugin.hooks;
       if (!hooks[listeners[event.type]]) continue;

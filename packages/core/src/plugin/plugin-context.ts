@@ -88,7 +88,12 @@ export interface KillOptions {
     readonly demonEffect?: boolean;
     /** Keep only this target's death secret. Redirected kills do not inherit this. */
     readonly secret?: boolean;
-    readonly replaceLethal?: () => Promise<void>;
+    /** Track an ability-dependent registration independently from public visibility. */
+    readonly concealWhileActive?: boolean;
+    /** A delegated player's attack does not inherit the host Demon's attack tags. */
+    readonly delegatedAttack?: boolean;
+    readonly beforeLethal?: () => Promise<void>;
+    readonly replaceLethal?: () => Promise<void | false>;
     /**
      * 额外的死亡标签。是谁动的手，宿主默认标成提交者自己。
      * 比如处决致死，就这样请求：`kill(target, { tags: ['execution'] })`。
@@ -191,6 +196,10 @@ export interface PluginContext<S extends PluginState = PluginState> {
     update(edit: (draft: PluginUpdateDraft<S>) => void): Promise<void>;
     /** Explicit registration queries; truthful reads use self and players. */
     readonly registration: RegistrationContext;
+    /** Check a new non-choice influence before applying it. */
+    interceptInfluence?(targets: readonly PlayerRef[], deathTrigger?: boolean): Promise<boolean>;
+    /** Apply player reactions for an explicitly selected role with an in-play holder. */
+    observeSelection?(targets: readonly PlayerRef[]): Promise<void>;
     /** 说书人服务（ports/storyteller.ts）：插件经 decide() 显式让出裁定权。 */
     readonly storyteller: Storyteller;
     readonly random: RandomSource;

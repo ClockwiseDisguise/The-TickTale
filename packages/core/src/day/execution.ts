@@ -2,6 +2,7 @@ import type { AbilityRef } from '../death/death-intent.js';
 import type { DeathOutcome } from '../death/death-outcome.js';
 import type { DeathResolver } from '../death/death-resolver.js';
 import { findPlayer } from '../domain/game-state.js';
+import { isAliveForRules } from '../domain/player.js';
 import type { DayDelivery, GameState } from '../domain/game-state.js';
 import type { ExecutionEvent } from '../plugin/hooks.js';
 import { recordGameEvent } from '../journal/index.js';
@@ -29,7 +30,7 @@ export interface PendingExecution {
   readonly before: DayDelivery;
   readonly after: DayDelivery;
   beforeDeath?: DayDelivery;
-  resolution?: { outcome: DeathOutcome; identity?: ExecutionEvent['deceasedIdentity'] };
+  resolution?: { revealed?: number[]; outcome: DeathOutcome; identity?: ExecutionEvent['deceasedIdentity'] };
   failedInsideDeath?: boolean;
   finished?: boolean;
 }
@@ -117,6 +118,7 @@ export async function executeSeat(
     const beforeDeath = await deps.bus.emit({type: 'beforeExecutionDeath', player: {seat: target.seat, alive: target.alive},
       ...(nominatorSeat === undefined ? {} : {nominator: {seat: nominatorSeat, alive: findPlayer(state, nominatorSeat)?.alive ?? false}})},
       undefined, progress ? (progress.beforeDeath ??= {delivered: []}) : undefined);
+    const concealed = state.players.filter(player => player.registeredAlive);
     const outcome: DeathOutcome = beforeDeath.preventDeath ? {actuallyDied: [], preventedBy: [], chainTriggered: []} : await deps.deathResolver.submit({
       ...(deps.registry ? {onDeathCommitted: (committed: NonNullable<typeof identity>) => { identity = committed; }} : {}),
       ...(nominatorSeat === undefined ? {} : {executionNominator: {seat: nominatorSeat, alive: findPlayer(state, nominatorSeat)?.alive ?? false}}),
@@ -130,14 +132,15 @@ export async function executeSeat(
       if (progress) progress.failedInsideDeath = true;
       throw error;
     });
-    resolution = {outcome, ...(identity ? {identity} : {})};
+    const revealed = concealed.filter(player => !player.alive && !player.registeredAlive).map(player => player.seat);
+    resolution = {outcome, ...(revealed.length ? {revealed} : {}), ...(identity ? {identity} : {})};
     if (progress) {
-      const chainTriggered = outcome.chainTriggered.map(({onDeathCommitted, replaceLethal, ...intent}) => intent);
+      const chainTriggered = outcome.chainTriggered.map(({onDeathCommitted, replaceLethal, beforeLethal, ...intent}) => intent);
       progress.resolution = {...resolution, outcome: {...outcome, chainTriggered}};
     }
   }
   const {outcome, identity} = resolution;
-  const died = outcome.actuallyDied.some(death => death.seat === seat);
+  const died = resolution.revealed?.includes(seat) || (outcome.actuallyDied.some(death => death.seat === seat) && !target.registeredAlive);
   // 处决已经发生：即使被处决者活下来，今天也不再接受提名。
   if (state.phase === 'day') state.dayState.executedToday = true;
 
@@ -154,7 +157,9 @@ export async function executeSeat(
       ...(nominatorSeat === undefined ? {} : {nominator: {seat: nominatorSeat, alive: findPlayer(state, nominatorSeat)?.alive ?? false}}),
     }, {executionDied: died, executionPrivate: state.phase === 'night'}, progress?.after);
 
-    for (const death of state.phase === 'day' ? outcome.actuallyDied : []) {
+    const announced = [...outcome.actuallyDied, ...(resolution.revealed ?? []).map(seat=>({seat}))];
+    for (const death of state.phase === 'day' ? announced : []) {
+      if (isAliveForRules(findPlayer(state,death.seat)!)) continue;
       recordGameEvent(state, { audience: {kind:'public'}, event: {type:'life.announced',seat:death.seat,alive:false,atDawn:false} });
     }
     if (progress) progress.finished = true;

@@ -55,6 +55,11 @@ async function nominate(ctx: PluginContext, first?: PlayerRef) {
 export const riot = defineCharacter('riot', '暴乱', {
   team: 'demon',
   hooks: {
+    onExecutionCommitted: (ctx, event) => ctx.interactions.emit({ type: 'executionCommitted', event }),
+    winClaim: async (ctx, event) => {
+      const claim = await ctx.interactions.winCondition(event);
+      return claim && claim !== 'defer' ? claim : null;
+    },
     onNightSchedule: view => view.nightNumber < 2 ? [] : [
       { order: 184, action: async ctx => { await ctx.interactions.emit({ type: 'night' }); } },
       ...(view.nightNumber === 3 ? [{ order: 400, action: convertMinions }] : []),

@@ -474,6 +474,13 @@ export interface PassiveModifier {
 
 export interface CharacterHooks {
   /** Offered by a source ability at night, after the actor has committed a legal choice. */
+  readonly onBeforeNightInfluence?: (ctx: PluginContext, event: {
+    actor: number; targets: readonly PlayerRef[]; kind: 'choice' | 'effect';
+  }) => Promise<boolean>;
+  /** May only decide and record a pending status exception. The effect draft is still private. */
+  readonly onBeforeStatus?: (ctx: PluginContext, intent: EffectIntent) => Promise<boolean>;
+  readonly onExternalIdentityOption?: (ctx: PluginContext, target: PlayerRef) =>
+    { identity: RegisteredIdentity; accept: () => Promise<boolean> } | undefined;
   readonly onRedirectChoice?: (ctx: PluginContext, event: { target: PlayerRef; chooser: PlayerRef }) => {
     readonly candidates: readonly PlayerRef[];
     readonly optional?: boolean;
@@ -497,6 +504,12 @@ export interface CharacterHooks {
   readonly onChosen?: (ctx: PluginContext, event: { readonly chooser: PlayerRef; readonly role: RoleId; readonly mode: 'actual' | 'simulated'; readonly targets: readonly PlayerRef[]; readonly nightNumber: number; readonly phase: Phase }) => Promise<void>;
   /** 有条件的说书人免死裁定，仅实际非穿透死亡运行；只读预览不调用。 */
   readonly onPreventDeath?: (ctx: PluginContext, intent: DeathIntent, phase: Phase) => boolean | Promise<boolean>;
+  /** After ordinary saves, before a sacrifice. Piercing hits consume a first-hit prediction but cannot be saved. */
+  readonly onFirstLethal?: (ctx: PluginContext, intent: DeathIntent, piercing: boolean) => Promise<boolean>;
+  readonly onSubstituteDeath?: (ctx: PluginContext, intent: DeathIntent) => Promise<boolean>;
+  readonly onConcealDeath?: (ctx: PluginContext, intent: DeathIntent) => boolean;
+  /** Only the owner's expressly supported delayed or simulated wake. Never a second real death. */
+  readonly onDeathRevealed?: (ctx: PluginContext, event: DeathEvent) => Promise<void>;
   readonly onStatusChanged?: StatusChangedTrigger;
   readonly onNightResolve?: NightResolveTrigger;
   /** 初始化能力。中途换角也经过此钩子。首夜自行初始化的角色在初始发牌时跳过它。 */
@@ -534,6 +547,8 @@ export interface CharacterHooks {
    */
   readonly onAbilityLost?: AbilityLostTrigger;
   readonly onOtherDeath?: DeathListener;
+  /** Snapshot an accepted nomination before another ability can interrupt it. */
+  readonly onNominationAccepted?: DayListener<NominationEvent>;
   /**
    * 提名事件。可以返回 `immediateExecution` 要求宿主立刻处决某人并关闭
    * 当日提名（贞洁者）；不返回就按普通提名继续投票。处决后的白天仍由

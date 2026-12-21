@@ -13,24 +13,8 @@ it.each([
   { role: 'banxian', chosen: [3,5,4], watch: 1 },
 ])('实房首夜含 $role，AI 多选保序、方士密选、引路人不泄露命中依据', async ({role, chosen, watch}) => {
   const roles = ['dianyuzhang','fangshi','yinluren',role,'assassin'];
-  const gameId = 'huadeng-room' as GameId;
-  const host = { kind: 'storyteller' } as const;
-  const player = (seat: number) => ({ kind: 'player' as const, seat });
-  const members = roles.map((_, i) => ({ seat: i + 1, accountId: ('p' + (i + 1)) as AccountId }));
-  const game = createGameSession({ roomId: '100008' as RoomId, gameId, registry: createOfficialRegistry(), members,
-    random: createTestRandom(), confirmRoutineActions: false, manualProgression: true });
-  const read = (seat: number) => mapGameSnapshot(game.snapshot(player(seat), members[seat - 1]!.accountId))!;
-  const plan = (seat: number) => planPlayerActions({room:{status:'playing'},setup:{},game:read(seat)} as SnapshotDto,false,0)[0]!;
-  const answer = (seat: number, raw: unknown) => {
-    const p = plan(seat);
-    const cmd = actionCommand(p, parseDecisionAnswer(raw, p.task), 'ai');
-    if (cmd.type !== 'decision.answer') throw Error('expected answer');
-    const pending = game.pending.find(d => d.id === cmd.decisionId);
-    if (!pending) throw Error('unknown pending decision');
-    game.answer(pending.id, cmd.answer);
-  };
-  await game.start({ gameId, script: { roles, minPlayers: 5, maxPlayers: 5 },
-    seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
+  const {game,host,player,read,plan,members,answer,start} = fixture(roles);
+  await start();
   const night = game.dispatch({ type: 'enterNight' }, host);
   try {
     await expect.poll(() => game.pending[0]?.ownerSeat).toBe(1);
@@ -75,4 +59,98 @@ it('鸩与暴君奖励夜允许 AI 保留能力或空选，禁止重复和越界
   expect(parseDecisionAnswer(defaultAnswer(bonus),bonus)).toEqual({kind:'choosePlayers',seats:[]});
   expect(() => parseDecisionAnswer({kind:'choosePlayers',seats:[1,1]},bonus)).toThrow();
   expect(() => parseDecisionAnswer({kind:'choosePlayers',seats:[1,2,3]},bonus)).toThrow();
+});
+
+function fixture(roles:string[], pool = roles) {
+  const gameId = 'huadeng-room' as GameId;
+  const host = { kind: 'storyteller' } as const;
+  const player = (seat: number) => ({ kind: 'player' as const, seat });
+  const members = roles.map((_, i) => ({ seat: i + 1, accountId: ('p' + (i + 1)) as AccountId }));
+  const game = createGameSession({ roomId: '100008' as RoomId, gameId, registry: createOfficialRegistry(), members,
+    random: createTestRandom(), confirmRoutineActions: false, manualProgression: true });
+  const read = (seat: number) => mapGameSnapshot(game.snapshot(player(seat), members[seat - 1]!.accountId))!;
+  const plan = (seat: number) => planPlayerActions({room:{status:'playing'},setup:{},game:read(seat)} as SnapshotDto,false,0)[0]!;
+  const answer = (seat: number, raw: unknown) => {
+    const p = plan(seat);
+    const cmd = actionCommand(p, parseDecisionAnswer(raw, p.task), 'ai');
+    if (cmd.type !== 'decision.answer') throw Error('expected answer');
+    const pending = game.pending.find(d => d.id === cmd.decisionId);
+    if (!pending) throw Error('unknown pending decision');
+    game.answer(pending.id, cmd.answer);
+  };
+  const start = () => game.start({ gameId, script: { roles:pool, minPlayers: 5, maxPlayers: 5 },
+    seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
+  return {game,host,player,members,read,plan,answer,start};
+}
+
+it('蛊雕密选方向，AI 只能提交给出的两个选项，私信不随重连外泄',async () => {
+  const {game,host,members,read,plan,answer,start} = fixture(['gudiao','slayer','tixingguan','imp','dagengren']);
+  await start();
+  const night = game.dispatch({type:'enterNight'},host);
+  try {
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(1);
+    expect(plan(1).task).toMatchObject({kind:'ability',options:[{id:'keep'},{id:'reverse'}],allowSkip:false});
+    expect(()=>answer(1,{kind:'ability',optionId:'skip'})).toThrow();
+    answer(1,{kind:'ability',optionId:'keep'});
+    await night;
+    game.syncMembers(members.slice(1)); game.syncMembers(members);
+    expect(JSON.stringify(read(1).actionCards)).toContain('gudiaoRole');
+    expect(JSON.stringify(read(2).actionCards)).not.toMatch(/gudiaoRole|group-choice|逆时针/);
+  } finally {game.close();await night.catch(()=>{});}
+});
+
+it('实房次夜打更人猜距、巡察盲选角色、死亡爪牙获奸佞选择且不读他人答案',async () => {
+  const roles=['dagengren','xuncha','slayer','jianning','scarlet-woman'];
+  const {game,host,members,read,plan,answer,start} = fixture(roles,[...roles,'monk','assassin']);
+  await start();
+  await game.dispatch({type:'enterNight'},host);
+  await game.dispatch({type:'enterDay'},host);
+  const night = game.dispatch({type:'enterNight'},host);
+  try {
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(1);
+    expect(plan(1).task).toMatchObject({kind:'ability',options:[{id:'0'},{id:'1'},{id:'2'}]});
+    answer(1,{kind:'ability',optionId:'0'});
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(2);
+    expect(plan(2).task).toMatchObject({kind:'chooseRole',candidates:expect.arrayContaining(['monk','slayer','xuncha'])});
+    answer(2,{kind:'chooseRole',roleId:'xuncha'});
+    await expect.poll(()=>read(2).decisions[0]?.choiceIndex).toBe(2);
+    expect(()=>answer(2,{kind:'chooseRole',roleId:'xuncha'})).toThrow();
+    answer(2,{kind:'chooseRole',roleId:'slayer'});
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(4);
+    answer(4,{kind:'choosePlayers',seats:[5]});
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(5);
+    game.syncMembers(members.slice(0,4));game.syncMembers(members);
+    expect(plan(5).task).toMatchObject({kind:'choosePlayers',grantedByOther:true,prompt:expect.stringContaining('奸佞')});
+    expect(read(4).decisions).toEqual([]);
+    expect(JSON.stringify(read(5).actionCards)).not.toMatch(/group-choice|距离 0|巡察：/);
+    answer(5,{kind:'choosePlayers',seats:[1]});
+    await night;
+    expect(game.state.players.map(p=>p.alive)).toEqual([false,true,true,true,false]);
+  } finally {game.close(); await night.catch(()=>{});}
+});
+
+it('实房赶尸人和奸佞连续命中，玩家与 AI 在第二次黎明才收到死讯', async () => {
+  const {game,host,read,answer,start,members} = fixture(['ganshiren','slayer','monk','jianning','tixingguan']);
+  await start();
+  await game.dispatch({type:'enterNight'},host);
+  await game.dispatch({type:'enterDay'},host);
+  for (const first of [true,false]) {
+    const night = game.dispatch({type:'enterNight'},host);
+    try {
+      await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(3);
+      answer(3,{kind:'choosePlayers',seats:[5]});
+      await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(4);
+      answer(4,{kind:'choosePlayers',seats:[2]});
+      await night;
+      expect(read(2).players[1]!.alive).toBe(true);
+      await game.dispatch({type:'enterDay'},host);
+      game.syncMembers(members.filter(m=>m.seat!==2));game.syncMembers(members);
+      for (const {seat,accountId} of members) {
+        expect(read(seat).players[1]!.alive).toBe(first);
+        expect(JSON.stringify([read(seat).actionCards,game.seatHistory(seat,accountId)])).not.toMatch(/registeredAliveBy|life\.changed|death\.resolved/);
+      }
+      expect(game.state.players[1]!.alive).toBe(false);
+    } catch (error) { game.close(); await night.catch(()=>{}); throw error; }
+  }
+  game.close();
 });

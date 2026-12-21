@@ -6,20 +6,20 @@ import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { PanelProps } from '../panels/types';
-import { PlayerSelection } from '../selection/SelectionChoices';
+import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { ChoiceResultCard } from '../night/NightInformation';
-import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, diedToday, jugglerProgress, jugglerRemaining, ownAlchemistGuess, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
+import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, diedToday, jugglerProgress, jugglerRemaining, ownAlchemistGuess, performanceInvitation, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
 import { RoleName } from '../text/GameText';
 import { isPrivateVisit, visitCompleted, PrivateVisit, type PrivateVisitKind } from './PrivateVisit';
 
 export type DayAbilityKind =
   | PrivateVisitKind
-  | 'Slayer' | 'Moonchild' | 'Klutz' | 'Gossip' | 'Juggler'
+  | 'Slayer' | 'Moonchild' | 'Klutz' | 'Gossip' | 'Juggler' | 'Yishi' | 'Geling'
   | 'Goblin' | 'Alsaahir' | 'Psychopath' | 'Cultleader' | 'DamselGuess' | 'Alchemist' | 'Magician';
 
 const OWN_DAY_ROLES = new Set<string>([
   'Artist', 'Savant', 'Fisherman', 'Puzzlemaster',
-  'Slayer', 'Moonchild', 'Klutz', 'Gossip', 'Juggler',
+  'Slayer', 'Moonchild', 'Klutz', 'Gossip', 'Juggler', 'Yishi', 'Geling',
   'Goblin', 'Alsaahir', 'Psychopath', 'Cultleader', 'Alchemist', 'Magician',
 ]);
 
@@ -113,6 +113,12 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
     choice = <label className="game-field"><span>造谣声明</span><textarea rows={2} maxLength={512} value={text} disabled={blocked || !!disabledReason || submitted} onChange={event => setText(event.target.value)} placeholder="例如：今天有两名玩家中毒。" /></label>;
     canSubmit = !!text.trim();
     onSubmit = () => { if (send({ type: 'publicClaim', text: text.trim(), intentId: crypto.randomUUID() })) setSubmitted(true); };
+  } else if (kind === 'Yishi') {
+    const roles = snapshot.script?.roles ?? [];
+    choice = <RoleSelection snapshot={snapshot} begin={begin} eligible={roles} selected={target ? [target] : []}
+      label="选择声明在场的角色" disabled={blocked || !!disabledReason || submitted} onChange={([id]) => setTarget(id ?? '')} />;
+    canSubmit = roles.includes(target);
+    onSubmit = () => { if (send({ type: 'customClaim', key: 'yishi', text: target, intentId: crypto.randomUUID() })) setSubmitted(true); };
   } else if (kind === 'Juggler') {
     submitLabel += `（${jugglerGuesses.length}/${limit}）`;
     choice = <JugglerFields snapshot={snapshot} draft={draft} limit={limit} begin={begin} disabled={blocked || !!disabledReason || submitted} />;
@@ -122,9 +128,9 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
         setSubmitted(true);
       }
     };
-  } else if (kind === 'Goblin' || kind === 'Cultleader') {
-    const invitation = kind === 'Cultleader';
-    const statement = invitation ? '请加入我的教派。' : '我是哥布林。';
+  } else if (kind === 'Goblin' || kind === 'Cultleader' || kind === 'Geling') {
+    const invitation = kind !== 'Goblin';
+    const statement = kind === 'Geling' ? performanceInvitation : '请加入我的教派。';
     choice = invitation ? <p>{statement}</p> : <ChoiceResultCard seats={snapshot.seats} playerIds={[]} roleIds={['Goblin']} />;
     canSubmit = true;
     onSubmit = () => {
@@ -162,7 +168,7 @@ function DeclarationAbilityCard({ kind, snapshot, begin, send }: DayCardProps & 
     {promptText}
   </>;
 
-  const receipt = kind === 'Gossip' || kind === 'Goblin' || kind === 'Cultleader' ? '内容已提交' : '选择已提交';
+  const receipt = kind === 'Gossip' || kind === 'Goblin' || kind === 'Cultleader' || kind === 'Geling' ? '内容已提交' : '选择已提交';
   const footer = submitted
     ? <p role="status" className="action-shell__status--muted">{receipt}</p>
     : disabledReason

@@ -41,7 +41,7 @@ export async function previewDeath(state: GameState, deps: DeathResolverDeps, in
         else if (result !== false) throw new Error('death preview must return a synchronous verdict');
       }
     }
-    if (hooks.onPreventDeath || (player.seat === target.seat && hooks.onWillDeath)) needsRuling = true;
+    if (hooks.onFirstLethal || hooks.onSubstituteDeath || hooks.onPreventDeath || (player.seat === target.seat && hooks.onWillDeath)) needsRuling = true;
   }
   if (deps.buildGrantedContext) {
     for (const grant of state.grantedAbilities ?? []) {
@@ -58,7 +58,7 @@ export async function previewDeath(state: GameState, deps: DeathResolverDeps, in
           else if (result !== false) throw new Error('death preview must return a synchronous verdict');
         }
       }
-      if (hooks.onPreventDeath || (grant.seat === target.seat && hooks.onWillDeath)) needsRuling = true;
+      if (hooks.onFirstLethal || hooks.onSubstituteDeath || hooks.onPreventDeath || (grant.seat === target.seat && hooks.onWillDeath)) needsRuling = true;
     }
   }
   // A deterministic save already stops later discretionary prevention stages.

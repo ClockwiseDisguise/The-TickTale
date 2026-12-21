@@ -286,6 +286,13 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       && grant.seat === target && grant.impairmentMode === 'granter')?.id,
     silenced: source => isAbilitySilenced(state, registry, source.seat, source.role),
     immune: effectImmune,
+    beforeStatus: async intent => {
+      for (const binding of activeAbilityBindings(state, registry, contextBuilders(), {seat:intent.target.seat})) {
+        const hook = binding.plugin.hooks.onBeforeStatus;
+        if (hook && await hook(binding.buildContext(), intent)) return true;
+      }
+      return false;
+    },
   });
   const statusResolver = createStatusRegistrationResolver(state, {
     registry,
@@ -671,6 +678,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       return chain;
     };
     const abilityLineage = Object.freeze([...(binding?.lineage ?? (granted ? lineageForGrant(granted) : [])), Object.freeze({role, mode})]);
+    let interrupted = false;
     const ability = Object.freeze({
       rootInstanceId: rootInstance as AbilityInstanceId,
       get impairments() {
@@ -695,6 +703,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           && (secretWake ? !isAbilitySilenced(state, registry, seat, role) : abilityPresent(state, registry, current));
       },
       get impaired() {
+        if (interrupted) return true;
         if (mode === 'simulated') return true;
         if (granted) return isGrantedAbilityImpaired(state, granted);
         if (!current) return false;
@@ -883,6 +892,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       get id() { return activeAction?.id; },
       async run(key, operation, runOptions) {
         const parent = activeAction;
+        const parentInterrupted = interrupted;
+        interrupted = false;
         const parentActionId = runOptions?.parentActionId ?? parent?.id;
         const id = reservation?.actionKey === key && !reservedActionUsed ? reservation.actionId : `${state.gameId}:a${++actionSeq}`;
         if (id === reservation?.actionId) reservedActionUsed = true;
@@ -906,6 +917,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           return await operation();
         } finally {
           activeAction = parent;
+          interrupted = parentInterrupted;
         }
       },
       resolve(result) {
@@ -990,9 +1002,19 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         }
       }
     };
+    const intercept = async (targets: readonly PlayerRef[], actor: number, kind: 'effect' | 'choice', deathTrigger = false) => {
+      if (state.phase !== 'night' || !targets.length || ability.mode !== 'actual' || (!ability.active && !deathTrigger)
+        || findPlayer(state, actor)?.alignment !== 'evil') return false;
+      for (const binding of activeAbilityBindings(state, registry, reactionContexts)) {
+        const hook = binding.plugin.hooks.onBeforeNightInfluence;
+        if (hook && await hook(binding.buildContext(), { actor, targets, kind })) return true;
+      }
+      return false;
+    };
     const resolveChoice = async (targets: readonly PlayerRef[], choice: ChoosePlayerOptions,
       chooser: PlayerRef = {seat: self.seat, alive: current?.alive ?? true}) => {
       let effective = targets;
+      interrupted = false;
       if (state.phase === 'night' && !choice.bypassRedirect && ability.mode === 'actual') {
         const sources = activeAbilityBindings(state, registry, reactionContexts).flatMap(entry => {
           const propose = entry.plugin.hooks.onRedirectChoice;
@@ -1000,6 +1022,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         });
         if (sources.length) effective = await redirectChoice(context, targets, sources, state.journal.entries.at(-1)!.seq, choice.choicePurpose, chooser);
       }
+      if (!choice.bypassRedirect) interrupted = await intercept(effective, chooser.seat, 'choice');
       await notifyChosen(effective, chooser);
       return effective;
     };
@@ -1080,6 +1103,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
          } : undefined,
           () => context.interactions,
           granted?.hiddenFromOwner === true,
+          () => context.publiclyAlive,
         );
     const revival = createRevivalActions(state, {
       getActionId,
@@ -1190,7 +1214,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           if (options.onChosenWhen) return resolveChoice(targets, options, {seat: player.seat, alive: player.alive});
           return targets;
         }, player.seat !== self.seat ? { grantedByOther: true } : {}, nextPresentation, undefined,
-          () => context.interactions, granted?.hiddenFromOwner === true);
+          () => context.interactions, granted?.hiddenFromOwner === true, () => context.publiclyAlive);
       },
       gameFlags: {
         get: key => readonlySnapshot(state.ruleState?.[key] as unknown) as import('../domain/json.js').JsonValue | undefined,
@@ -1333,7 +1357,13 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       )]); },
       get inPreSetup() { return deps.inPreSetup?.() === true; },
       get self() { return current ? snapshot(current) : storytellerSelf(); },
-      get players() { return Object.freeze(state.players.map(player => Object.freeze({ ...snapshot(player), actualAlive: player.alive, alive: isAliveForRules(player) }))); },
+      get players() {
+        return Object.freeze(state.players.map(player => {
+          const by = player.registeredAliveBy;
+          const alive = isAliveForRules(player) && (!by || (!by.townsfolkOnly || registry.get(player.role)?.team === 'townsfolk') && context.abilityIsEffective({seat:by.seat,alive:true},by.role,by.instance));
+          return Object.freeze({ ...snapshot(player), actualAlive: player.alive, alive });
+        }));
+      },
       get publiclyAlive() {
         const life = new Set(state.players.map(player => player.seat));
         for (const entry of state.journal.entries) if (entry.audience.kind === 'public' && entry.event.type === 'life.announced') {
@@ -1448,6 +1478,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         return result;
       },scopedStatus(reactionOptions)),
       registration,
+      interceptInfluence: (targets, deathTrigger) => intercept(targets, self.seat, 'effect', deathTrigger),
+      observeSelection: targets => notifyChosen(targets),
       storyteller,
       random,
       get state() { return readonlySnapshot(nestedState(pluginState, statePath)); },
@@ -1476,14 +1508,20 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       },
       informPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'setup'),
       kill: async (target: PlayerRef, killOptions?: KillOptions): Promise<DeathOutcome> => {
+        if (state.phase === 'night' && !killOptions?.tags?.includes('pierce') && !hostTags.includes('pierce')
+          && (interrupted || await intercept([target], killOptions?.sourceSeat ?? self.seat, 'effect'))) {
+          return { actuallyDied: [], preventedBy: [], chainTriggered: [] };
+        }
         const presentation = nextPresentation();
         const tags = [
-          ...new Set<DeathTag>([...hostTags, ...(killOptions?.tags ?? [])]),
+          ...new Set<DeathTag>([...(killOptions?.delegatedAttack ? [] : hostTags), ...(killOptions?.tags ?? [])]),
         ];
         return submitDeath({
           presentation,
           ...(killOptions?.replaceLethal ? { replaceLethal: killOptions.replaceLethal } : {}),
           ...(killOptions?.secret ? { secret: true } : {}),
+          ...(killOptions?.beforeLethal ? {beforeLethal:killOptions.beforeLethal} : {}),
+          ...(killOptions?.concealWhileActive ? {secret:true,secretBy:{seat:self.seat,role,instance:rootInstance}} : {}),
           ...(killOptions?.demonEffect ? { demonEffect: true } : {}),
           target,
           actionId: presentation.actionId,
@@ -1606,6 +1644,7 @@ function createChooseContext(
   review?: (question: ChoosePlayerQuestion | ChooseRoleQuestion, selected: unknown) => Promise<boolean>,
   interactions?: () => PluginContext['interactions'],
   concealSource = false,
+  publiclyAlive?: () => readonly number[],
 ): ChooseContext {
   const originals = new WeakMap<PlayerRef, PlayerRef>();
   async function openPlayerChoice(
@@ -1619,7 +1658,9 @@ function createChooseContext(
     const query = { chooserSeat: self.seat, candidates: legal, count: requested.max };
     const requiredSeats = policies?.requiredPlayerSeats(query) ?? [];
     // Player choices here are fixed-size, with an optional pass. A required seat rules out passing.
-    const count = requiredSeats.length ? { min: requested.max, max: requested.max } : requested;
+    const count = requiredSeats.length
+      ? { min: requested.allowedCounts ? requested.max : Math.max(requested.min, requiredSeats.length), max: requested.max }
+      : requested;
     if (requiredSeats.length && (requiredSeats.length > count.max || new Set(legal.map(p => p.seat)).size < count.min
       || requiredSeats.some(seat => !legal.some(p => p.seat === seat)))) {
       throw new EngineContextError('required players conflict with choice candidates or count');
@@ -1630,10 +1671,11 @@ function createChooseContext(
       && policies?.validatePlayerChoice(targets, query) !== false;
     // The original optional prompt may still offer a pass (e.g. charge). Keep other clients' instructions consistent.
     const prompt = requiredSeats.length && requested.min === 0
-      ? `请${count.max > 1 ? '依次' : ''}选择 ${count.max} 名玩家，必须选中${requiredSeats.map(seat => seat + '号').join('、')}。`
+      ? `请${count.max > 1 ? '依次' : ''}选择 ${count.min === count.max ? count.max : count.min + '–' + count.max} 名玩家，必须选中${requiredSeats.map(seat => seat + '号').join('、')}。`
       : concealSource ? count.max === 1 ? '请选择一名玩家' : `请选择 ${count.max} 名玩家` : options.prompt;
     let reselect = false;
     for (;;) {
+      const disclosed = publiclyAlive?.();
       const question: ChoosePlayerQuestion = {
         ...(nextPresentation ? { presentation: nextPresentation() } : {}),
         ...origin,
@@ -1642,7 +1684,7 @@ function createChooseContext(
         type: 'choosePlayer',
         prompt: reselect ? `请重新进行选择。${prompt}` : prompt,
         ...(reselect ? { reselect: true } : {}),
-        candidates: candidates.map(({ seat, alive }) => ({ seat, alive })),
+        candidates: candidates.map(({ seat, alive }) => ({ seat, alive: disclosed?.includes(seat) ?? alive })),
         ...(paired && !review ? { pairedRoles: paired.candidates } : {}),
         ...(assignments ? { roleAssignments: Array.from(assignments, ([seat, pool]) => ({ seat, roles: pool.map(r => r.id) })) } : {}),
         ...(requiredSeats.length ? { requiredSeats } : {}),

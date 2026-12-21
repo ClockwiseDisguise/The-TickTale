@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A5%B8%E4%BD%9E&oldid=6473",
+    "revisionId": 6473,
+    "checkedAt": "2026-12-21",
+    "sections": {}
+  },
+  "flavor": "“我的人临刑前，总要找刽子手借一回刀。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "奸佞照常在夜间杀人。爪牙一旦死亡，死者本人当夜还有一次选人的机会。只有被选中的人是善良玩家时，才会因此死亡。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "白天投毒者死于处决，夜里奸佞又杀死男爵。投毒者选择了善良的士兵，士兵死亡。男爵选择了邪恶的奸佞，奸佞安然无恙。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "按死去时的角色判断爪牙身份。爪牙行凶时，专门抵御恶魔的保护无效。若奸佞在该爪牙死亡时或轮到奸佞行动时醉酒或中毒，这名爪牙就不能选人。"
+      }
+    ],
+    "play": [],
+    "counter": []
+  }
+}

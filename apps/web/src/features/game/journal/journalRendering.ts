@@ -56,8 +56,10 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'noblePlayers': case 'dianxiaoerGuests': case 'knightPlayers': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
     case 'bingbiPlayer': case 'stewardPlayer': case 'highPriestessPlayer': case 'choirboyDemon': return { ...base, playerIds: [String(message.player.seat)] };
     case 'kingKnown': case 'nightwatchmanKnown': return { ...base, sourceRoleId: '', sourceLabel: '收到的信息', playerIds: [String(message.player.seat)] };
-    case 'kingRole': return { ...base, roleId: journalRoleId(message.role) };
-    case 'shugenjaDirection': return { ...base, value: message.direction };
+    case 'heshangTriggered': case 'chongfeiException': return { ...base, text: renderInformation(message) };
+    case 'yishiAnswer': return { ...base, roleId: journalRoleId(message.role), value: message.yes };
+    case 'gudiaoRole': case 'tixingguanRole': case 'kingRole': return { ...base, roleId: journalRoleId(message.role) };
+    case 'qintianjianDirection': case 'shugenjaDirection': return { ...base, value: message.direction };
     case 'generalAdvantage': return { ...base, value: message.advantage };
     case 'fishermanAdvice': return { ...base, text: message.advice };
     case 'dreamerRoles': return { ...base, playerIds: [String(message.player.seat)], roleIds: [message.goodRole, message.evilRole].map(journalRoleId) };
@@ -70,7 +72,7 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'madness': return { ...base, roleId: journalRoleId(message.role) };
     case 'identity': return { ...base, sourceRoleId: journalRoleId(message.role), roleId: journalRoleId(message.role), alignment: message.alignment };
     case 'wokeCount': case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount': return { ...base, value: message.count };
-    case 'fangshiRoles': case 'outsiderRoles': return { ...base, roleIds: message.roles.map(journalRoleId) };
+    case 'yinyangshiRoles': case 'fangshiRoles': case 'outsiderRoles': return { ...base, roleIds: message.roles.map(journalRoleId) };
     case 'lunaticChoice': return { ...base, playerIds: [String(message.player.seat), ...message.targets.map(player => String(player.seat))], ...(message.roles?.length ? { roleIds: message.roles.map(journalRoleId) } : {}) };
     case 'twoPlayersOneRole': return { ...base, playerIds: message.players.map(p => String(p.seat)), roleId: journalRoleId(message.role) };
     case 'demonAmongTwo': return { ...base, playerIds: message.players.map(p => String(p.seat)), value: message.yes };

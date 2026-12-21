@@ -35,6 +35,7 @@ function effectNote(snapshot: RoomSnapshot, role: PublicClaimRoleId, claim: Decl
   if (details.remaining === 0) return `${name}已用完行动次数，本次声明不会生效。`;
   if (details.eligible === false && details.remaining !== undefined) return `${name}当前无法使用能力，本次声明不会生效。`;
   const state = details.poisoned ? '中毒' : details.drunk ? '醉酒' : undefined;
+  if (state && (role === 'Yishi' || role === 'Geling')) return `${name}当前${state}，请照常记录。能力在当晚结算时检查醉酒和中毒。`;
   if (state && impairedCopy[role]) return `${name}已${state}，${impairedCopy[role]}`;
   return details.reviewEffect;
 }

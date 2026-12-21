@@ -16,6 +16,7 @@ export function applyRevival(target: Player): boolean {
   }
   target.alive = true;
   delete target.registeredAlive;
+  delete target.registeredAliveBy;
   delete target.registeredDead;
   target.votes = UNLIMITED_VOTES;
   return true;

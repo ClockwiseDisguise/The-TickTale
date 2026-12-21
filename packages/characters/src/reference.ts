@@ -55,6 +55,14 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'minionNominated': return `今天白天${message.yes ? '有' : '没有'}爪牙发起过提名。`;
     case 'yinlurenHit': return `今晚${message.yes ? '有' : '没有'}邪恶玩家的能力选择或影响你查验的人。`;
     case 'fangshiRoles': return `方士获知的在场角色为${message.roles.map(roleName).join('、')}。`;
+    case 'heshangTriggered': return '你的和尚能力刚刚触发。';
+    case 'chongfeiException': return `说书人为你破例，阻止了本次${{ death: '死亡', poisoned: '中毒', drunk: '醉酒' }[message.effect]}。`;
+    case 'gudiaoRole': return `本次蛊毒标记移至${roleName(message.role)}。`;
+    case 'tixingguanRole': return `你首次提名的玩家是${roleName(message.role)}。`;
+    case 'qintianjianDirection': return message.direction === 'equal' ? '两个方向最近的邪恶玩家与你等距。'
+      : `最近的邪恶玩家在${message.direction === 'clockwise' ? '顺时针' : '逆时针'}方向。`;
+    case 'yinyangshiRoles': return `以下四个角色中有两个在场：${message.roles.map(roleName).join('、')}。`;
+    case 'yishiAnswer': return `你声明时，${roleName(message.role)}${message.yes ? '在场' : '不在场'}。`;
     case 'zhifuDeath': return `今天白天及今晚${message.yes ? '有' : '没有'}外来者、爪牙或恶魔死亡。`;
     case 'bingbiPlayer': return `秉笔得知的玩家是${name(message.player.seat)}。`;
     case 'dianxiaoerGuests': return `两位熟客是${message.players.map(p => name(p.seat)).join('、')}，其中一人醉酒。`;

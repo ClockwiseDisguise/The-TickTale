@@ -33,6 +33,8 @@ export interface Player {
   registeredDead?: boolean;
   /** 已真实死亡，仍按活人参与公开流程与他人的能力查询。 */
   registeredAlive?: boolean;
+  /** 公开状态保持，特殊生死登记可随来源暂时失效。 */
+  registeredAliveBy?: {seat:number; role:string; instance:string; townsfolkOnly?:boolean};
   /** 座位号，从 1 开始。这就是玩家在局内的身份。 */
   readonly seat: number;
 

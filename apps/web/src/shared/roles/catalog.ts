@@ -1,4 +1,4 @@
-import { allRoleDescriptions, allRoleIndexEntries, builtInScripts, type BuiltInScript, publicRoleDescription, type Category } from '@ticktale/content/roles';
+import { allRoleDescriptions, allRoleIndexEntries, builtInScripts, type BuiltInScript, normalizeRoleSearch, publicRoleDescription, type Category } from '@ticktale/content/roles';
 import { WIKI_ORIGIN } from '@ticktale/content/wiki-reference';
 
 export type { Category };
@@ -81,14 +81,13 @@ const roleSources = new Map(allRoleIndexEntries.map(({ id, edition, englishName 
 }));
 export const roleSourceLabel = (id: string) => roleSources.get(id)?.label;
 
-const normalizeSearch = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s·・-]/g, '');
 /** 剧本编辑器按名称、来源和 ID 查询，百科还可以按能力查找。 */
 export function matchesRoleSearch(role: Pick<Role, 'id' | 'name'>, query: string, ability = '') {
-  const needle = normalizeSearch(query);
+  const needle = normalizeRoleSearch(query);
   if (!needle) return true;
   const source = roleSources.get(publicRoleDescription(role.id)?.id ?? role.id);
   return [role.name, role.id, source?.englishName, source?.label, ability]
-    .some(field => field && normalizeSearch(field).includes(needle));
+    .some(field => field && normalizeRoleSearch(field).includes(needle));
 }
 
 /** 剧本库里的自定义剧本没有专属图标，统一使用这一张。 */

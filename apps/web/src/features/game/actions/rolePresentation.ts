@@ -67,6 +67,10 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
     passLabel: '不交换角色', emptyChoiceText: live ? '该玩家选择了不交换角色。' : '你选择了不交换角色。',
   };
   if (action.grantedByOther) {
+    if (context === '奸佞') return {
+      prompt: '奸佞：请选择一名玩家。若他是善良的，他死亡。', waitingPrompt: '等待{actor}使用奸佞能力选择玩家…',
+      submittedPrompt: '你使用奸佞能力选择了：',
+    };
     if (context === '书生') return {
       prompt: '书生：请选择一名玩家，使其死亡。', waitingPrompt: '等待{actor}使用书生能力选择玩家…',
       submittedPrompt: '你使用书生能力选择了：',
@@ -176,6 +180,7 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
   }
   if (viewer === 'player' && (decision?.kind === 'storyteller' || decision?.type === 'bluffs')) return '当前无需操作';
   if (action.grantedByOther && (action.choiceContext ?? decision?.choiceContext) === '书生') return '书生：请选择一名玩家，使其死亡。';
+  if (action.grantedByOther && (action.choiceContext ?? decision?.choiceContext) === '奸佞') return '奸佞：请选择一名玩家。若他是善良的，他死亡。';
   if (action.grantedByOther) return viewer === 'player' ? '请完成本次选择。' : stripRolePrefix(decision?.prompt ?? action.trigger ?? '');
   if (viewer === 'storyteller') {
     const options = decision?.informationPlan?.plan.options;

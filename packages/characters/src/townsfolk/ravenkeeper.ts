@@ -36,6 +36,9 @@ export const ravenkeeper = defineCharacter('ravenkeeper', '守鸦人', {
   team: 'townsfolk',
   order: 230,
   hooks: {
+    onDeathRevealed: async (ctx, event) => {
+      if (event.phase === 'night') await learnRole({...ctx,ability:{...ctx.ability, mode:'simulated', impaired:true}});
+    },
     onDeath: async (ctx, event) => {if (event.phase === 'night') await learnRole(ctx);},
     onAbilityTriggered: async (ctx, event) => {if (event.kind === 'nightBenefit') await learnRole(ctx);},
   },

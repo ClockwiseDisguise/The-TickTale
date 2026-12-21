@@ -16,7 +16,7 @@ export function table(roles: string[], decisions: unknown[], nightNumber = 2) {
   const context = (seat: number) => host.factory.buildNightContext({
     owner: at(seat), role: at(seat).role, nightNumber: state.dayNumber + 1,
     night: { insert() {}, suppress() {}, suppressWake() {}, awaken() {} },
-  });
+  }, registry.get(at(seat).role)!.team === 'demon' ? {tags:['demon-ability']} : {});
   const act = async (seat: number) => {
     const hooks = registry.get(at(seat).role)!.hooks;
     await (state.dayNumber === 0 ? hooks.onFirstNight! : hooks.onNight!)(context(seat));

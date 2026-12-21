@@ -78,6 +78,12 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     }
     case 'demonVoted': return yes === undefined ? undefined : viewer === 'storyteller' ? `${prefix}告知${actor}：今天${yes ? '有' : '没有'}恶魔投票。` : `你得知今天${yes ? '有' : '没有'}恶魔投票：`;
     case 'minionNominated': return yes === undefined ? undefined : viewer === 'storyteller' ? `${prefix}告知${actor}：今天${yes ? '有' : '没有'}爪牙发起提名。` : `你得知今天${yes ? '有' : '没有'}爪牙发起提名：`;
+    case 'qintianjianDirection': return told(info.value === 'equal' ? '两侧邪恶玩家等距' : `最近的邪恶玩家在${info.value === 'clockwise' ? '顺时针' : '逆时针'}方向`);
+    case 'yinyangshiRoles': return viewer === 'storyteller' ? `${prefix}告知${actor}四个角色为${roles.join('、')}。` : '以下四个角色中有两个在场';
+    case 'gudiaoRole': return viewer === 'storyteller' ? `${prefix}告知${actor}蛊毒移至${role(info.roleId)}。` : '蛊毒移至以下角色';
+    case 'tixingguanRole': return viewer === 'storyteller' ? `${prefix}向${actor}展示${role(info.roleId)}。` : '你首次提名的玩家的角色为';
+    case 'yishiAnswer': return told(`声明时${role(info.roleId)}${yes ? '在场' : '不在场'}`);
+    case 'heshangTriggered': case 'chongfeiException': return viewer === 'storyteller' ? `${prefix}将触发结果告知${actor}` : '你的能力已触发';
     case 'zhifuDeath': return yes === undefined ? undefined : `${viewer === 'storyteller' ? prefix + '告知' + actor : '你得知'}今天白天及今晚${yes ? '有' : '没有'}外来者、爪牙或恶魔死亡。`;
     case 'yinlurenHit': return yes === undefined ? undefined : `${viewer === 'storyteller' ? prefix + '告知' + actor : '你得知'}今晚${yes ? '有' : '没有'}邪恶玩家的能力选择或影响所查玩家。`;
     case 'fangshiRoles': return viewer === 'storyteller' ? `${prefix}告知${actor}在场的角色为${roles.join('、')}。` : '你获知的在场角色为';

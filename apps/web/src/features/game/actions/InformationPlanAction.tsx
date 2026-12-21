@@ -26,7 +26,7 @@ function constrainedPrompt(message: GameInformation, role: string, name: (seat: 
     case 'dianxiaoerGuests': case 'knightPlayers': case 'demonKillerAmongTwo': return `请选择要告诉${role}的两名玩家。`;
     case 'twoPlayersOneRole': return `要告诉${role}哪两名玩家和哪个角色？`;
     case 'noTownsfolk': case 'noMinions': case 'noOutsiders': return `这次要告诉${role}什么？`;
-    case 'kingRole': case 'roleInPlay': return `请选择要告诉${role}的角色。`;
+    case 'gudiaoRole': case 'tixingguanRole': case 'kingRole': case 'roleInPlay': return `请选择要告诉${role}的角色。`;
     case 'playerRole': return `关于${name(message.player.seat)}的身份，要告诉${role}哪个角色？`;
     case 'villageIdiotAlignment': return `关于${name(message.player.seat)}的阵营，要怎样回答${role}？`;
     case 'dreamerRoles': return `请为${name(message.player.seat)}选一善一恶两个角色，告诉${role}。`;
@@ -36,7 +36,8 @@ function constrainedPrompt(message: GameInformation, role: string, name: (seat: 
       return message.type === 'demonAmongTwo' ? `${subject}中是否有恶魔？`
         : `关于${subject}的阵营是否相同，要怎样回答${role}？`;
     }
-    case 'shugenjaDirection': return `要告诉${role}哪个方向？`;
+    case 'qintianjianDirection': case 'shugenjaDirection': return `要告诉${role}哪个方向？`;
+    case 'yishiAnswer': return '驿使公开声明时，该角色在场吗？';
     case 'demonVoted': return `关于今天有无恶魔投票，要怎样回答${role}？`;
     case 'minionNominated': return `关于今天有无爪牙提名，要怎样回答${role}？`;
     case 'zhifuDeath': return `今天白天及今晚有无外来者、爪牙或恶魔死亡，要怎样回答${role}？`;

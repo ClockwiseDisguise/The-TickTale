@@ -35,7 +35,7 @@ async function learnOutsiders(ctx: NightContext): Promise<void> {
 }
 
 /** 事实来自规范死亡历史，因此中途获得教父也能回溯当天死亡。 */
-async function outsiderDiedToday(ctx: PluginContext): Promise<boolean> {
+export async function outsiderDiedToday(ctx: PluginContext): Promise<boolean> {
   const deaths = ctx.history.deaths.filter(death => death.day === ctx.clock.dayNumber && death.phase === 'day');
   for (const death of deaths) {
     const target = ctx.players.find(player => player.seat === death.seat);

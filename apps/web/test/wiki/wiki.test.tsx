@@ -56,6 +56,9 @@ it('filters by name and folds punctuation in search', () => {
   expect(screen.queryByText('洗衣妇')).toBeNull();
   fireEvent.change(search, { target: { value: '诺达鲺' } });
   expect(screen.getByText('诺·达鲺')).toBeTruthy();
+  fireEvent.change(search, { target: { value: 'Mr Misfortune' } });
+  expect(screen.getByRole('button', { name: '查看煞星的百科详情' }).textContent).toContain('华灯初上');
+  expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(1);
   fireEvent.change(search, { target: { value: '' } });
   expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(ROLES.length);
 });

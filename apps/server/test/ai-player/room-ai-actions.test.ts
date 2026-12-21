@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { barber, baron, gossip, imp, moonchild, spy, recluse, slayer } from '@ticktale/characters';
+import { barber, baron, geling, gossip, imp, moonchild, spy, recluse, slayer, yishi } from '@ticktale/characters';
 import { createDecisionGateway, type DecisionGateway } from '@ticktale/core';
 import type { RoomId, AccountId, RoleId } from '@ticktale/core';
 import { createInMemoryRoomRepository, createInMemoryJoinThrottle, createRoomManager, type RoomManager } from '@ticktale/room';
@@ -10,6 +10,7 @@ import { mapGameSnapshot } from '../../src/application/rooms/view-mapper.js';
 import type { SnapshotDto } from '@ticktale/protocol';
 import { reviewDeclarationInRoomForTest } from '../../../../packages/room/test/day-test-helpers.js';
 import { declarationClock } from '../support/declaration-clock.js';
+import { renderJournalEntry } from '@ticktale/characters/journal-text';
 
 const host = 'host' as AccountId, actor = 'p1' as AccountId, rid = '123456' as RoomId;
 const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'] as const;
@@ -35,6 +36,25 @@ it('keeps nomination opportunity keys stable for the day while refreshing candid
   expect(before.key).toBe('nominate-2');
   expect(after.key).toBe(before.key);
   expect(after.task).toMatchObject({ candidates: [1, 2, 4, 5] });
+});
+
+it('炼金术士 AI 按本人获知的蛊雕配方，在处决后只猜公开存活者', () => {
+  const snapshot = voteFixture({ alive:true }).snapshot;
+  const game = snapshot.game!;
+  Object.assign(game,{ dayNumber:2,dayStage:'complete',executedToday:false,voting:null });
+  Object.assign(game.self!,{ role:'alchemist',dayAbilities:[{role:'alchemist',guessRole:'gudiao',remaining:1,epoch:'e2'}] });
+  Object.assign(game.players[1]!,{alive:false});
+  const guess = () => planPlayerActions(snapshot,false,1000).find(plan => plan.ability==='alchemist');
+  expect(guess()).toBeUndefined();
+  Object.assign(game,{executedToday:true});
+  const plan = guess()!;
+  expect(plan.task).toMatchObject({kind:'ability',allowSkip:true});
+  expect(()=>actionCommand(plan,{kind:'ability',optionId:'2'},'invalid')).toThrow();
+  expect(actionCommand(plan,{kind:'ability',optionId:'3'},'guess')).toMatchObject({
+    type:'publicClaim',claim:{type:'custom',tag:'alchemist-gudiao',text:'3'},
+  });
+  Object.assign(game.self!,{dayAbilities:[]});
+  expect(guess()).toBeUndefined();
 });
 
 it('labels ability targets from the generated action commands instead of option text', () => {
@@ -376,6 +396,113 @@ it('admits an AI Gossip option as a real public declaration and stops planning a
     expect(history.events.some(event => event.kind === 'journal' && event.entry.event.type === 'public.claim'
       && event.entry.event.claim.type === 'custom' && event.entry.event.claim.tag === 'gossip')).toBe(true);
     expect(bound.execute('ai-gossip', command, () => true)).toBe(declaration);
+  } finally { manager.dispose(); }
+});
+
+it('驿使 AI 仅从公开剧本选角，白天按次申报，声明结果只回到本人', async () => {
+  const registry = createTestRegistry();
+  registry.register(yishi);
+  const manager = managerFor(registry);
+  const script = ['yishi', ...roles.slice(1)];
+  try {
+    const gameId = await startRoom(manager, script);
+    await manager.dispatch(rid, host, { type: 'enterNight' }).completed;
+    await manager.dispatch(rid, host, { type: 'enterDay' }).completed;
+    const read = async () => ({ room: { status: 'playing' }, setup: { script: { roles: script } },
+      game: mapGameSnapshot(await manager.getGameSnapshot(rid, actor)) }) as SnapshotDto;
+    const plans = async () => planPlayerActions(await read(), false, 1000).filter(p => p.ability === 'yishi');
+    const plan = (await plans())[0]!;
+    expect(plan.task.kind === 'ability' && plan.task.options.map(o => o.id)).toEqual(script);
+    expect(() => actionCommand(plan, { kind: 'ability', optionId: 'monk' }, 'invalid')).toThrow();
+    const bound = createSeatActionBindings(manager).bind(actor, rid, gameId, 1);
+    const wrong = bound.execute('wrong', { type: 'publicClaim', intentId: 'wrong',
+      claim: { type: 'custom', tag: 'yishi', text: 'monk' } }, () => true);
+    await expect(wrong.accepted).rejects.toThrow();
+    const command = actionCommand(plan, { kind: 'ability', optionId: 'imp' }, 'post');
+    const declaration = bound.execute('post', command, () => true);
+    await declaration.accepted;
+    const review = await reviewDeclarationInRoomForTest(manager, rid, host);
+    expect(review.claim).toEqual({ type: 'custom', tag: 'yishi', text: 'imp' });
+    await declarationClocks.get(manager)!.publish(manager, rid, host);
+    await declaration.completed;
+    expect(await plans()).toEqual([]);
+    expect((await read()).game!.self?.remaining).toBe(0);
+    const night = manager.dispatch(rid, host, { type: 'enterNight' });
+    const decision = async () => (await manager.pendingDecisions(rid, host))[0];
+    await expect.poll(decision).toBeDefined();
+    const question = (await decision())!;
+    const { form } = question.question as { form: import('@ticktale/core').InformationPlanForm };
+    expect(form.plan.options.map(o => o.message)).toEqual([{ type: 'yishiAnswer', role: 'imp', yes: true }]);
+    await manager.answerDecision(rid, host, question.id, { planId: form.plan.id, revision: form.plan.revision, optionId: form.plan.options[0]!.id });
+    await night.completed;
+    await manager.dispatch(rid, host, { type: 'enterDay' }).completed;
+    const history = async (seat: number) => (await manager.getSeatHistory(rid, ('p' + seat) as AccountId, gameId, seat))
+      .events.flatMap(event => event.kind === 'journal' ? [renderJournalEntry(event.entry)] : []).join('\n');
+    expect(await history(1)).toContain('你声明时，小恶魔在场');
+    expect(await history(2)).toContain('以驿使身份声明小恶魔在场');
+    expect(await history(2)).not.toContain('你声明时');
+    expect((await read()).game!.self?.remaining).toBe(1);
+    expect(await plans()).toHaveLength(1);
+  } finally { manager.dispose(); }
+});
+
+it.each([1, 2])('歌伶由 %i 号发起，真假同流程，死者也可用 AI 任务报名，仅发起人重连后能选观众', async seat => {
+  const registry = createTestRegistry();
+  registry.register(geling);
+  const manager = managerFor(registry);
+  const script = ['geling', ...roles.slice(1)];
+  const account = (n: number) => ('p' + n) as AccountId;
+  try {
+    const gameId = await startRoom(manager, script);
+    await manager.dispatch(rid, host, { type: 'enterNight' }).completed;
+    await manager.dispatch(rid, host, { type: 'enterDay' }).completed;
+    await manager.dispatch(rid, host, { type: 'storytellerKill', target: 3 }).completed;
+    const read = async (n: number) => ({ room: { status: 'playing' }, setup: { script: { roles: script } },
+      game: mapGameSnapshot(await manager.getGameSnapshot(rid, account(n))) }) as SnapshotDto;
+    const plans = async (n: number) => planPlayerActions(await read(n), false, 1000);
+    const bind = (n: number) => createSeatActionBindings(manager).bind(account(n), rid, gameId, n);
+    const plan = (await plans(seat)).find(p => p.ability === 'geling');
+    expect(!!plan).toBe(seat === 1);
+    const command = plan ? actionCommand(plan, { kind: 'ability', optionId: 'perform' }, 'show')
+      : { type: 'publicClaim', intentId: 'show', claim: { type: 'custom', tag: 'geling', text: '我是歌伶，请大家来看我的演出。' } } as const;
+    const performance = bind(seat).execute('show', command, () => true);
+    await performance.accepted;
+    await reviewDeclarationInRoomForTest(manager, rid, host);
+    await expect.poll(async () => (await manager.pendingDecisions(rid, host)).length).toBe(5);
+    for (const n of [1, 2, 3, 4, 5]) {
+      const answer = (await plans(n))[0]!;
+      expect(answer.task).toMatchObject({ kind: 'ability', allowSkip: false, group: { visibility: 'public' } });
+      const op = actionCommand(answer, { kind: 'ability', optionId: n === 3 || n === 5 ? 'attend' : 'skipShow' }, 'hand');
+      if (n === 3) await expect(manager.answerDecision(rid, host, (await manager.pendingDecisions(rid, host))[0]!.id, 'attend')).rejects.toThrow();
+      await bind(n).execute('hand', op, () => true).accepted;
+    }
+    await expect.poll(async () => (await read(seat)).game?.decisions[0]?.type).toBe('choosePlayer');
+    const choice = (await plans(seat))[0]!;
+    expect(choice.task).toMatchObject({ kind: 'choosePlayers', candidates: [3, 5], min: 0, max: 2 });
+    expect((await read(3)).game!.decisions).toEqual([]);
+    // The private decision retains the seat's known role. The simulated declaration controls the host's display.
+    expect((await read(seat)).game!.decisions[0]).toMatchObject({ ownerSeat: seat, roleId: script[seat - 1], choiceContext: '歌伶选择观众' });
+    expect(mapGameSnapshot(await manager.getGameSnapshot(rid, host))!.decisions[0]).toMatchObject({
+      ownerSeat: seat, roleId: 'geling', canAnswer: false,
+    });
+    const select = (seats: number[]) => actionCommand(choice, { kind: 'choosePlayers', seats }, 'pick');
+    await expect(bind(3).execute('other', select([3]), () => true).accepted).rejects.toThrow();
+    const reconnected = bind(seat);
+    await expect(reconnected.execute('invalid', select([4]), () => true).accepted).rejects.toThrow();
+    await reconnected.execute('pick', select([3, 5]), () => true).accepted;
+    await declarationClocks.get(manager)!.publish(manager, rid, host);
+    await performance.completed;
+    const after = (await read(seat)).game!;
+    expect(after.self?.completedDeclarationIntents).toContain('show');
+    expect(after.self?.usedDeclarationsToday).toContain('geling');
+    expect(after.declarationPresentation).toMatchObject({ stage: 'revealed', resultText: '' });
+    const journal = (await manager.getSeatHistory(rid, account(3), gameId, 3)).events
+      .flatMap(event => event.kind === 'journal' && event.entry.audience.kind === 'public' ? [renderJournalEntry(event.entry)] : []).join('\n');
+    expect(journal).toContain(`${seat}号的演出观众：3号、5号。`);
+    expect(journal).not.toMatch(/实际行动|命中|消耗本局能力|当时角色/);
+    await manager.dispatch(rid, host, { type: 'enterNight' }).completed;
+    await manager.dispatch(rid, host, { type: 'enterDay' }).completed;
+    expect((await read(3)).game?.dawn?.deaths ?? []).toEqual(seat === 1 ? [1] : []);
   } finally { manager.dispose(); }
 });
 

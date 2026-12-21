@@ -14,6 +14,16 @@ interface ExternalRegistrationDeps {
   readonly buildGrantedContext?: (grant: GrantedAbility) => PluginContext | Promise<PluginContext>;
 }
 
+/** A simultaneous role/alignment alternative remains a single authorized identity. */
+export async function externalOption(state: GameState, deps: ExternalRegistrationDeps, target: PlayerRef) {
+  for (const binding of activeAbilityBindings(state, deps.registry, deps)) {
+    const offer = binding.plugin.hooks.onExternalIdentityOption;
+    if (!offer) continue;
+    const option = offer(await binding.buildContext(), target);
+    if (option) return option;
+  }
+}
+
 /** Pure projections shared by direct registration and candidate enumeration. */
 export async function applyExternalRegistration(
   state: GameState, deps: ExternalRegistrationDeps, target: PlayerRef,

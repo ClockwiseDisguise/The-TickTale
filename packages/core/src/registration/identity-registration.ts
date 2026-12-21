@@ -1,5 +1,5 @@
 import {recordGameEvent} from '../journal/index.js';
-import { applyExternalRegistration } from './external-registration.js';
+import { applyExternalRegistration, externalOption } from './external-registration.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
@@ -47,6 +47,7 @@ export function createIdentityRegistrationResolver(
   deps: IdentityRegistrationResolverDeps,
 ): IdentityRegistrationResolver {
   const answers = new Map<string, Promise<RegisteredIdentity>>();
+  const linked = new Map<string, Promise<boolean>>();
   const authorityKey = () => JSON.stringify([
     deps.cacheRevision?.() ?? 0, state.phase, state.dayNumber, state.demonHolderSeat,
     state.players.map(present => [
@@ -65,7 +66,8 @@ export function createIdentityRegistrationResolver(
       .filter(entry => !!entry.plugin.hooks.onIdentityRegistration);
     const hasExternal = state.players.some(owner => deps.registry.get(owner.role)?.hooks.passive?.externalIdentityRegistration)
       || state.grantedAbilities?.some(grant => deps.registry.get(grant.role)?.hooks.passive?.externalIdentityRegistration);
-    if (!responders.length && !hasExternal) return truth;
+    const option = await externalOption(state, deps, target);
+    if (!responders.length && !hasExternal && !option) return truth;
 
     // Materialize the target's host context before taking the authority snapshot,
     // since legacy state restoration may initialize its ability identity on first build.
@@ -83,6 +85,12 @@ export function createIdentityRegistrationResolver(
     }
 
     const runChain = async (): Promise<RegisteredIdentity> => {
+      if (option) {
+        const shared = JSON.stringify([actionId, askerSeat, player.seat, authority, option.identity]);
+        const answer = (actionId && linked.get(shared)) || option.accept();
+        if (actionId) linked.set(shared, answer);
+        if (await answer) return validateAnswer(player, option.identity, deps.registry);
+      }
       let current = truth;
       for (const item of responderContexts) {
         current = await askResponder(player, current, item.respond, reading, askerSeat, deps, query, item.context);

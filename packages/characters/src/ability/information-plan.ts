@@ -88,6 +88,10 @@ export async function registrationOutcomesByQuery(ctx: PluginContext, plan: Regi
       return;
     }
     for (const identity of candidates.get(query.id)!) {
+      if (query.linkedAlternative && plan.queries.some(other => other.targetSeat === query.targetSeat
+        && other.linkedAlternative && identities.has(other.id)
+        && (identityKey(identities.get(other.id)!) === identityKey(other.linkedAlternative))
+          !== (identityKey(identity) === identityKey(query.linkedAlternative!)))) continue;
       const next = new Map(identities); next.set(query.id, identity);
       visit(index + 1, [...choices, { queryId: query.id, identity }], next);
     }

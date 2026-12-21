@@ -16,7 +16,13 @@ export function DeclarationFlowDialog({ snapshot, presentation, review, outcome,
 }) {
   const revealTime = useRoomTime(now, time => presentation?.stage === 'revealing' ? Math.min(time, presentation.revealAt) : 0);
   if (!presentation) return <DeclarationReviewDialog snapshot={snapshot} review={review} outcome={outcome} send={send} onContinue={onContinue} processingAction={processingAction} begin={begin} picker={picker} now={now} />;
-  const result = presentation.stage === 'revealed' ? presentation.resultText.trim() : '';
+  const audience = presentation.claim.type === 'custom' && presentation.claim.tag === 'geling'
+    ? snapshot.journal.findLast(({ audience, day, event }) => audience.kind === 'public' && day === snapshot.round
+      && event.type === 'ability.announced' && event.fact?.key === 'geling.audience' && event.fact.seat === presentation.actor)?.event
+    : undefined;
+  const result = presentation.stage === 'revealed'
+    ? audience?.type === 'ability.announced' ? audience.text : presentation.resultText.trim()
+    : '';
   const progress = Math.max(0, Math.min(1, (revealTime - presentation.startedAt) / (presentation.revealAt - presentation.startedAt)));
   return <Modal period="day" title="公开声明" dismissible={false} onClose={() => {}} footer={presentation.stage === 'revealed' && <button className="button button--primary" onClick={onContinue}>继续</button>}>
     <div className="public-declaration" data-publication-stage={presentation.stage}>

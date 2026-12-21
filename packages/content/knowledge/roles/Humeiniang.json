@@ -1,0 +1,31 @@
+{
+  "source": {
+    "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8B%90%E5%AA%9A%E5%A8%98&oldid=6154",
+    "revisionId": 6154,
+    "checkedAt": "2026-12-21",
+    "sections": {}
+  },
+  "flavor": "“把这把梳子藏好。若听见法场锣响，今晚就用它梳头。”",
+  "sections": {
+    "overview": [
+      {
+        "kind": "p",
+        "text": "狐媚娘先让一名玩家知道场上有狐媚娘，却不告诉他自己坐在哪儿。若狐媚娘因处决丧命，那人就会转为邪恶。"
+      }
+    ],
+    "examples": [
+      {
+        "kind": "p",
+        "text": "狐媚娘选中郎中，郎中得知狐媚娘在场。第二天狐媚娘受到保护，被处决却没有死。郎中当晚仍是善良的。"
+      }
+    ],
+    "rules": [
+      {
+        "kind": "p",
+        "text": "选择时若狐媚娘醉酒或中毒，等她恢复清醒健康后，在夜间尽快补发在场消息。只有处决致死才会改变目标的阵营。目标本就邪恶时，阵营不变。"
+      }
+    ],
+    "play": [],
+    "counter": []
+  }
+}

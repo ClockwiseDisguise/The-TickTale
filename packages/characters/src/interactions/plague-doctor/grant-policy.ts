@@ -3,7 +3,7 @@ import { playerRef } from '../../ability/ability.js';
 import { characterName } from '../../define-character.js';
 import { adjacentDemons, informAdjacentDemons } from '../marionette/recognition.js';
 
-const TRANSFER = ['fearmonger', 'goblin', 'scarlet-woman', 'spy', 'wraith'];
+const TRANSFER = ['fearmonger', 'goblin', 'scarlet-woman', 'spy', 'wraith', 'gudiao', 'ganshiren', 'humeiniang', 'yangguren'];
 
 async function replaceCharacter(ctx: PluginContext, target: PlayerRef, nextRole: string) {
   // Only the resulting perceived identity may be sent, even for a hidden replacement.
@@ -22,7 +22,8 @@ export async function applyPlagueDoctorGrantJinx(ctx: PluginContext, role: strin
     const [chosen] = candidates.length === 1 ? candidates : await ctx.storyteller.decide({ type: 'choosePlayer',
       choiceContext: `说书人选定的${name ?? '能力'}接收者`, prompt: `请选择一名爪牙，让其获得${name ? name + '的' : '这项'}能力。`, candidates: candidates.map(playerRef), count: { min: 1, max: 1 } });
     if (chosen && ctx.players.some(player => player.seat === chosen.seat && player.team === 'minion')) {
-      const grant = await ctx.grantAbility!({ seat: chosen.seat, role, impairmentMode: 'owner', persistAfterGranterDeath: true, ...(granter ? { granter } : {}) });
+      const grant = await ctx.grantAbility!({ seat: chosen.seat, role, impairmentMode: 'owner', persistAfterGranterDeath: true,
+        ...(['yangguren', 'humeiniang'].includes(role) ? { persistAfterOwnerDeath: true } : {}), ...(granter ? { granter } : {}) });
       // Acquisition hooks can revoke or redirect a grant before it returns.
       if (grant.mode === 'actual' && ctx.grantedAbilities?.some(current => current.id === grant.id)) {
         await ctx.informPlayer(chosen, { type: 'abilityGrant', role: grant.role, direction: 'received' });

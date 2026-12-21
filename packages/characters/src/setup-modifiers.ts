@@ -26,6 +26,8 @@ export const characterSetupModifiers = {
   baron: { outsiderDelta: 2 }, // 男爵
   xaan: { outsiderDelta: 'any' }, // 限
   fanggu: { outsiderDelta: 1 }, // 方古
+  ganshiren: { outsiderDelta: -1 }, // 赶尸人
+  qiongqi: { outsiderDelta: 1 }, // 穷奇
   vigormortis: { outsiderDelta: -1 }, // 亡骨魔
   riot: {}, // 暴乱在第三夜替换爪牙，开局保留正常配置。
   lilmonsta: { minionDelta: 1 }, // 小怪宝：只采用正文明确写出的 +1 爪牙

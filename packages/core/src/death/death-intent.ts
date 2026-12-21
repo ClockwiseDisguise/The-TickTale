@@ -15,6 +15,8 @@ export interface DeathIntent {
   readonly demonEffect?: boolean;
   /** A property of this target, separate from tags propagated by redirections. */
   readonly secret?: boolean;
+  readonly secretBy?: import('../domain/player.js').Player['registeredAliveBy'];
+  readonly beforeLethal?: () => Promise<void>;
   /** Internal causal snapshot, delivered at committed death before reactions. */
   readonly onDeathCommitted?: (identity: Readonly<{
     role: import('../domain/role.js').RoleId;
@@ -24,7 +26,7 @@ export interface DeathIntent {
   readonly presentation?: import('../action/presentation.js').ActionPresentationRef;
   /** Causal nomination only for the executee; never inherited by chain deaths. */
   readonly executionNominator?: PlayerRef;
-  readonly replaceLethal?: () => Promise<void>;
+  readonly replaceLethal?: () => Promise<void | false>;
   readonly actionId?: string;
   readonly originActionId?: string;
   readonly hostSeat?: number;

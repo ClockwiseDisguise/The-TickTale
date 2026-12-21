@@ -6,8 +6,9 @@ import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
 import { LiveSeatButton } from '../../single-player/live-storytelling/LiveSeatButton';
 import { remoteWriteBlocked, type Command, type RoomSnapshot } from '../model';
+import { CharacterToken } from '../selection/SelectionTokens';
 import { VisitFields, type PrivateVisitKind } from './PrivateVisit';
-import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, alchemistOptions, jugglerProgress, jugglerRemaining, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
+import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, alchemistOptions, jugglerProgress, jugglerRemaining, performanceInvitation, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
 
 export { PUBLIC_CLAIM_ROLE_IDS, type PublicClaimRoleId } from './declarations';
 
@@ -42,6 +43,7 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
   const formulas = alchemistOptions(snapshot, selectedRole ?? 'Alchemist');
   const formula = formulas.find(item => item.tag === formulaTag) ?? formulas[0];
   const [statement, setStatement] = useState('');
+  const [declaredRole, setDeclaredRole] = useState('');
 
   useEffect(() => {
     if (roles.length > 0 && !roles.includes(selectedRole)) {
@@ -83,11 +85,13 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
       canSubmit = !!target && eligibleSeatIds.has(target);
     } else if (selectedRole === 'Gossip') {
       canSubmit = statement.trim().length > 0;
+    } else if (selectedRole === 'Yishi') {
+      canSubmit = !!snapshot.script?.roles.includes(declaredRole);
     } else if (selectedRole === 'Juggler') {
       canSubmit = draft.ready;
     } else if (selectedRole === 'Alsaahir') {
       canSubmit = draft.teamsReady;
-    } else if (selectedRole === 'Goblin' || selectedRole === 'Cultleader') {
+    } else if (selectedRole === 'Goblin' || selectedRole === 'Cultleader' || selectedRole === 'Geling') {
       canSubmit = true;
     }
   }
@@ -114,6 +118,12 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
         break;
       case 'Gossip':
         accepted = send({ type: 'publicClaim', text: statement.trim(), intentId });
+        break;
+      case 'Yishi':
+        accepted = send({ type: 'customClaim', key: 'yishi', text: declaredRole, intentId });
+        break;
+      case 'Geling':
+        accepted = send({ type: 'customClaim', key: 'geling', text: performanceInvitation, intentId });
         break;
       case 'Juggler':
         accepted = send({
@@ -239,9 +249,16 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
 
           {selectedRole === 'Juggler' && <JugglerFields snapshot={snapshot} draft={draft} limit={jugglerLimit} disabled={!!reason} />}
           {selectedRole === 'Alsaahir' && <AlsaahirFields snapshot={snapshot} draft={draft} disabled={!!reason} />}
+          {selectedRole === 'Yishi' && <div className="guess-options" role="group" aria-label="选择声明在场的角色">
+            {snapshot.script?.roles.map(id => <button type="button" key={id} disabled={!!reason}
+              aria-pressed={declaredRole === id} onClick={() => setDeclaredRole(id)}>
+              <CharacterToken roleId={id} />{roleById(id)?.name ?? id}
+            </button>)}
+          </div>}
 
           {selectedRole === 'Goblin' && !reason && <p className="public-claim-callout">我是哥布林。</p>}
           {selectedRole === 'Cultleader' && !reason && <p className="public-claim-callout">请加入我的教派。</p>}
+          {selectedRole === 'Geling' && !reason && <p className="public-claim-callout">{performanceInvitation}</p>}
         </div>
       </section>}
     </div>

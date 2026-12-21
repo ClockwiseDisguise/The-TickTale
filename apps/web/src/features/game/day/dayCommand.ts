@@ -25,7 +25,9 @@ export function dayCommand(command: Command, backendRole: (role: string) => stri
     case 'customClaim': {
       const tag = command.key?.trim();
       if (!tag) throw new Error('缺少声明类型');
-      return { type: 'publicClaim', intentId: command.intentId ?? crypto.randomUUID(), claim: { type: 'custom', tag, text: command.text ?? '' } };
+      if (tag === 'yishi' && !command.text) throw new Error('请选择声明在场的角色');
+      const text = tag === 'yishi' ? backendRole(command.text!) : command.text ?? '';
+      return { type: 'publicClaim', intentId: command.intentId ?? crypto.randomUUID(), claim: { type: 'custom', tag, text } };
     }
     case 'alsaahirClaim': {
       const guesses = command.teamGuesses ?? [];

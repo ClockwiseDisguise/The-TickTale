@@ -48,6 +48,7 @@ export interface RegistrationPlanQuery {
   readonly reading: IdentityReading;
   readonly purpose?: RegistrationPurpose;
   readonly actual: RegisteredIdentity;
+  readonly linkedAlternative?: RegisteredIdentity;
   readonly candidates: readonly RegisteredIdentity[];
   readonly scope: RegistrationScope;
 }

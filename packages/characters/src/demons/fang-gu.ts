@@ -24,14 +24,16 @@ export const fangGu = defineCharacter('fanggu', '方古', {
         const result = await ctx.kill(target, {
           tags: ['demon-ability'],
           ...(outsider ? { replaceLethal: async () => {
-            await ctx.gameFlags.set(JUMP_USED, true);
-            await ctx.changeAlignment(target, 'evil');
-            await ctx.changeRole(target, 'fanggu');
-            await ctx.informPlayer(target, { type: 'identity', role: 'fanggu', alignment: 'evil' });
-            // The new Demon must exist before the old one dies: Scarlet Woman
-            // cannot add a second successor to this replacement.
-            jumped = true;
-            await ctx.kill(ctx.self, { tags: ['demon-ability'] });
+            // Only transform if the original Fang Gu can pay the death. A bodyguard
+            // taking that hit leaves the original attack on the Outsider intact.
+            await ctx.kill(ctx.self, { tags: ['demon-ability'], beforeLethal: async () => {
+              await ctx.gameFlags.set(JUMP_USED, true);
+              await ctx.changeAlignment(target, 'evil');
+              await ctx.changeRole(target, 'fanggu');
+              await ctx.informPlayer(target, { type: 'identity', role: 'fanggu', alignment: 'evil' });
+              jumped = true;
+            } });
+            if (!jumped) return false as const;
           } } : {}),
         });
         ctx.action.resolve({ outcome: jumped || result.actuallyDied.some(player => player.seat === target.seat) ? 'effective' : 'noChange', targetSeat: target.seat });

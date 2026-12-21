@@ -36,6 +36,9 @@ async function learnKiller(ctx: PluginContext, sourceSeat: number, trigger: 'dea
 }
 export const sage = defineCharacter('sage', '贤者', { team: 'townsfolk', order: 232, actsWhileDead: true, hooks: {
   onDeath: killed,
+  onDeathRevealed: async (ctx,event) => {
+    if (event.phase === 'night') await killed({...ctx,ability:{...ctx.ability,mode:'simulated',impaired:true}},event);
+  },
   onAbilityTriggered: async (ctx, event) => {if (event.kind === 'nightBenefit') await learnKiller(ctx, event.source.seat, 'selection');},
   onRevived: async ctx => { await ctx.update(draft => { delete draft.state.sagePending; }); },
   onAbilityLost: async (ctx, event) => { if (event.reason === 'roleChange') await ctx.update(draft => { delete draft.state.sagePending; }); },

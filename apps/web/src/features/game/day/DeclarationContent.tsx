@@ -4,7 +4,7 @@ import type { RoomSnapshot } from '../model';
 import { ChoiceResultCard, InformationCard } from '../night/NightInformation';
 import { PlayerToken } from '../selection/SelectionTokens';
 import { SeatLabels } from '../seats/SeatLabels';
-import { CLAIM_META, declarationRole, declaredFormula, type DeclarationClaim } from './declarations';
+import { CLAIM_META, declarationRole, declaredFormula, performanceInvitation, type DeclarationClaim } from './declarations';
 
 export function DeclarationSummary({ actor, claim, snapshot }: { actor: number; claim: DeclarationClaim; snapshot: RoomSnapshot }) {
   const role = declarationRole(claim);
@@ -39,6 +39,10 @@ export function DeclarationContent({ claim, seats }: { claim: DeclarationClaim; 
     </div>;
   })}</InformationCard>;
   if (role === 'Goblin') return <ChoiceResultCard label="宣称的角色" playerIds={[]} roleIds={['Goblin']} seats={seats} />;
+  if (role === 'Yishi' && claim.type === 'custom' && claim.text) {
+    return <ChoiceResultCard label="声明在场的角色" playerIds={[]} roleIds={[journalRoleId(claim.text)]} seats={seats} />;
+  }
+  if (role === 'Geling') return <p className="public-declaration__text">{performanceInvitation}</p>;
   if (role === 'Cultleader') return <p className="public-declaration__text">请加入我的教派。</p>;
   return <p className="public-declaration__text">{'text' in claim && claim.text}</p>;
 }
