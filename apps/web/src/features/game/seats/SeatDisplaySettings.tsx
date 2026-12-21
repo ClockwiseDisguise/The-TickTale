@@ -1,13 +1,12 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Ellipsis, Gamepad2, KeyRound, PenLine, Settings2, UserPlus } from 'lucide-react';
+import { ChevronRight, Ellipsis, Gamepad2, KeyRound, PenLine, UserPlus } from 'lucide-react';
 import { RoomVoiceOptions } from '../voice/VoiceRoom';
 import { RoomEndControls, type RoomEndOptions } from '../room/RoomEndControls';
 import './room-options.css';
 import { seatListActive, type SeatView } from './seatView';
 
-export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, compact, gameSettings, endOptions }: {
+export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, gameSettings, endOptions }: {
   endOptions?: RoomEndOptions;
-  compact?: boolean;
   gameSettings?: { label: string; open(): void };
   avatars: boolean; onAvatarsChange(value: boolean): void; seatView: SeatView | null; seatCount: number; onSeatViewChange(value: SeatView): void;
   canRename?: boolean; onRename?(): void; canSetRoomKey?: boolean; onSetRoomKey?(): void; onAccessSettings?(): void; themeSwitch?: ReactNode;
@@ -36,9 +35,9 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
       dismiss();
     }
   }}>
-    <button ref={trigger} type="button" className="icon-button" aria-label={compact ? '更多设置' : '座位显示设置'}
+    <button ref={trigger} type="button" className="icon-button" aria-label="更多设置"
       title="更多设置" aria-controls={settingsId} aria-expanded={settings} onClick={() => setSettings(value => !value)}>
-      {compact ? <Ellipsis size={21} /> : <Settings2 size={18} />}
+      <Ellipsis size={21} aria-hidden="true" />
     </button>
     {settings && <div id={settingsId} className="table-config__popover room-options" role="group" aria-label="房间选项">
       {(canRename || canSetRoomKey || onAccessSettings || gameSettings || endOptions) && <section>

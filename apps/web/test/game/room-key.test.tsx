@@ -8,7 +8,7 @@ beforeEach(mockDialogMethods);
 afterEach(cleanupGameRoom);
 
 function openKeyDialog() {
-  fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
   fireEvent.click(screen.getByRole('button', { name: '房间密钥' }));
 }
 
@@ -62,10 +62,10 @@ it('blocks invalid keys and keeps the dialog open', () => {
 
 it('hides the key entry from non-host members and during play', () => {
   setup({ phase: 'setup' });
-  fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
   expect(screen.queryByRole('button', { name: '房间密钥' })).toBeNull();
   cleanup();
   setup({ isRoomHost: true });
-  fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
   expect(screen.queryByRole('button', { name: '房间密钥' })).toBeNull();
 });

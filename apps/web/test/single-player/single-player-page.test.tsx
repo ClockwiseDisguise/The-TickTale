@@ -224,7 +224,7 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   await act(async () => { await vi.dynamicImportSettled(); });
   const heading = await screen.findByRole('heading', { name: '线下说书 · 游客' });
   expect(heading).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
   const switcher = screen.getByRole('radiogroup', { name: '界面主题' });
   expect(switcher.closest('.table-config__popover')).toBeTruthy();
   const light = within(switcher).getByRole('radio', { name: '浅色', checked: true });

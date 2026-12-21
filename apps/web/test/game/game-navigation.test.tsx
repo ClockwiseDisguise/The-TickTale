@@ -181,7 +181,7 @@ it('turns avatars off when the room confirms storyteller access after the initia
   const store = snapshotStore(playerSnapshot({ phase: 'setup' }));
   vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={{ ...room, viewer: 'player' }} onLeave={() => {}} onProfile={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
   const toggle = () => screen.getByRole('switch', { name: '显示玩家头像' });
   expect(toggle().getAttribute('aria-checked')).toBe('true');
   act(() => store.replace(hostSnapshot({ phase: 'setup' })));
@@ -193,10 +193,10 @@ it.each([
   { viewer: 'player', simulation: true },
 ] as const)('places display settings after the room status and retains the avatar choice across tabs ($viewer, simulation=$simulation)', ({ viewer, simulation }) => {
   render(<GameRoom room={{ ...room, viewer, mode: 'joined' }} simulation={simulation} onLeave={() => {}} onProfile={() => {}} />);
-  const trigger = screen.getByRole('button', { name: '座位显示设置' });
+  const trigger = screen.getByRole('button', { name: '更多设置' });
   expect(trigger.closest('.room-heading__title')).not.toBeNull();
   expect(trigger.closest('.room-heading__status')?.firstElementChild?.textContent).toBe('已连接');
-  expect(screen.getByRole('region', { name: '对局静态展示' }).querySelector('[aria-label="座位显示设置"]')).toBeNull();
+  expect(screen.getByRole('region', { name: '对局静态展示' }).querySelector('[aria-label="更多设置"]')).toBeNull();
   fireEvent.click(trigger);
   const toggle = screen.getByRole('switch', { name: '显示玩家头像' });
   expect(toggle.getAttribute('aria-checked')).toBe('false');

@@ -793,7 +793,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     open: setPendingEnd,
   } : undefined;
   const settings = <SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={seatView}
-    compact={isCompactViewport} endOptions={isCompactViewport ? endOptions : undefined}
+    endOptions={isCompactViewport ? endOptions : undefined}
     gameSettings={grouped && canOpenHeaderSettings ? {
       label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: toggleSettings,
     } : undefined}

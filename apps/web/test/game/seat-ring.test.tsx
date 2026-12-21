@@ -58,7 +58,7 @@ describe('seat ring', () => {
     }
     const { container } = render(<Table />);
     expect(container.querySelector('.table-view--mobile-list')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
+    fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
     fireEvent.click(screen.getByRole('button', { name: '圆桌' }));
     expect(container.querySelector('.table-view--mobile-list')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '座位列表' }));
@@ -215,7 +215,7 @@ describe('seat ring', () => {
     const seat = screen.getByRole('button', { name: /^1号，/ });
     const roleImage = seat.querySelector('img')?.getAttribute('src');
     expect(roleImage).toContain('/char-avatar/');
-    fireEvent.click(screen.getByRole('button', { name: '座位显示设置' }));
+    fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
     const toggle = screen.getByRole('switch', { name: '显示玩家头像' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(toggle);
