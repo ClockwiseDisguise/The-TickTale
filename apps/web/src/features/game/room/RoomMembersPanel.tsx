@@ -43,14 +43,14 @@ function MemberNickname({ member, busy, onRename }: { member: RoomMember; busy: 
   </form>;
 }
 
-export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxSeats, onConfigureAi, canArrange, canKick, canDisband, canLeave, busy, onArrange, onUnseat, onKick, onDisband, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller, onRename }: {
+export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxSeats, onConfigureAi, canArrange, canKick, canLeave, busy, onArrange, onUnseat, onKick, onLeaveRoom, onViewProfile, onInvite, onTransferHost, canTransferStoryteller = false, canTakeStoryteller = false, canUseAiStoryteller = false, onTransferStoryteller, onTakeStoryteller, onUseAiStoryteller, onRename }: {
   onRename?: Rename;
   aiSeats?: { pick?(): void; fill?(): void; clear(): void };
   aiConfigIssue?: AiConfigIssue;
   aiTrialMaxSeats?: number;
   onConfigureAi?(): void;
-  snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canDisband: boolean; canLeave: boolean; busy: boolean;
-  onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onDisband(): void; onLeaveRoom(): void;
+  snapshot: RoomSnapshot; canArrange: boolean; canKick: boolean; canLeave: boolean; busy: boolean;
+  onArrange(member: RoomMember): void; onUnseat(member: RoomMember): void; onKick(member: RoomMember): void; onLeaveRoom(): void;
   onViewProfile?(member: RoomMember): void; onInvite?(): void; onTransferHost?(member: RoomMember): void;
   canTransferStoryteller?: boolean; canTakeStoryteller?: boolean; canUseAiStoryteller?: boolean;
   onTransferStoryteller?(member: RoomMember): void; onTakeStoryteller?(): void; onUseAiStoryteller?(): void;
@@ -179,15 +179,11 @@ export function RoomMembersPanel({ snapshot, aiSeats, aiConfigIssue, aiTrialMaxS
 
     {!members.length && <div className="game-empty"><UserRound size={36} /><h3>房间里还没有成员</h3><p>成员加入后会显示在这里。</p></div>}
 
-    {(canLeave || canDisband) && <footer className="member-room-actions">
-      {canLeave && <div className="member-room-actions__row">
+    {canLeave && <footer className="member-room-actions">
+      <div className="member-room-actions__row">
         <p>离开后将退出本房间，不影响其他成员继续游戏。</p>
         <button type="button" className="button button--secondary" disabled={busy} onClick={onLeaveRoom}>离开房间</button>
-      </div>}
-      {canDisband && <div className="member-room-actions__row">
-        <p>解散后所有成员将回到大厅，房间不再可用。</p>
-        <button type="button" className="button button--danger" disabled={busy} onClick={onDisband}>解散房间</button>
-      </div>}
+      </div>
     </footer>}
   </div>;
 }

@@ -12,9 +12,9 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it('opens another member’s profile and the friend invitation entry from the room roster', () => {
   const view = vi.fn();
   const invite = vi.fn();
-  render(<RoomMembersPanel snapshot={playerSnapshot()} canArrange={false} canKick={false} canDisband={false}
+  render(<RoomMembersPanel snapshot={playerSnapshot()} canArrange={false} canKick={false}
     canLeave={false} busy={false} onArrange={() => {}} onUnseat={() => {}} onKick={() => {}}
-    onDisband={() => {}} onLeaveRoom={() => {}} onViewProfile={view} onInvite={invite} />);
+    onLeaveRoom={() => {}} onViewProfile={view} onInvite={invite} />);
   fireEvent.click(screen.getByRole('button', { name: '查看玩家2的个人主页' }));
   expect(view).toHaveBeenCalledWith(expect.objectContaining({ id: 'p2', name: '玩家2' }));
   fireEvent.click(screen.getByRole('button', { name: '邀请好友' }));

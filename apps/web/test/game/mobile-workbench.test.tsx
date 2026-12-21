@@ -42,6 +42,35 @@ function mount(snapshot: RoomSnapshot = playerSnapshot({ deadline: 43_000 }), cl
 function navigation() { return within(screen.getByRole('navigation', { name: '房间主导航' })); }
 function navigate(name: string) { fireEvent.click(navigation().getByRole('button', { name })); }
 
+it.each([true, false])('lets a storyteller end play outside settings only after choosing a winner (compact=%s)', small => {
+  compact = small;
+  const store = mount(hostSnapshot({ phase: small ? 'night' : 'day' }));
+  if (small) navigate('圆桌');
+  else fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
+  const finish = screen.getByRole('button', { name: '结束对局' });
+  fireEvent.click(finish);
+  const dialog = within(screen.getByRole('dialog', { name: '结束对局' }));
+  expect(dialog.getByRole<HTMLButtonElement>('button', { name: '确认结束' }).disabled).toBe(true);
+  fireEvent.click(dialog.getByRole('radio', { name: '邪恶获胜' }));
+  expect(store.commands.some(command => command.type === 'forceFinish')).toBe(false);
+  fireEvent.click(dialog.getByRole('button', { name: '确认结束' }));
+  expect(store.commands).toContainEqual(expect.objectContaining({ type: 'forceFinish', faction: 'evil' }));
+});
+
+it('keeps disbanding limited to the room host before and after play and drops stale confirmations', () => {
+  const initial = playerSnapshot({ phase: 'setup', isRoomHost: true });
+  initial.roomMembers[0] = { ...initial.roomMembers[0]!, host: true };
+  const store = mount(initial);
+  fireEvent.click(screen.getByRole('button', { name: '解散房间' }));
+  act(() => store.replace({ ...initial, phase: 'night', rolesDealt: true }));
+  expect(screen.queryByRole('dialog', { name: '解散房间' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /解散房间|结束对局/ })).toBeNull();
+  act(() => store.replace({ ...initial, phase: 'finished', winner: 'good' }));
+  expect(screen.getByRole('button', { name: '解散房间' })).toBeTruthy();
+  expect(screen.queryByRole('dialog', { name: '解散房间' })).toBeNull();
+  expect(store.commands.some(command => command.type === 'close')).toBe(false);
+});
+
 it('retains Dreamer role selection through mobile panel switches and live snapshots', () => {
   const base = targetAction('Dreamer');
   const action = { ...base, stage: 'decision' as const, eligiblePlayers: [], decision: {

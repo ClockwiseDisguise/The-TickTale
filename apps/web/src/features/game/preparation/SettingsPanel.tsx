@@ -1,5 +1,4 @@
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
-import { CompactGroup } from '../../../shared/ui/CompactControls';
 import { useMemo, useState } from 'react';
 import { BookOpen, ChevronRight, Dices, Moon, Pause, RotateCcw, X } from 'lucide-react';
 import { useLive } from '../../single-player/live-storytelling/context';
@@ -7,7 +6,7 @@ import { useGuestExit } from '../../single-player/guest';
 import { GuestHelp } from '../../single-player/GuestGuide';
 import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
 import type { ScriptDto } from '@ticktale/protocol';
-import { canEditAiSpeech, guestAiRestricted, isStoryteller, remoteWriteBlocked, type Faction, type RoomSnapshot } from '../model';
+import { canEditAiSpeech, guestAiRestricted, isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { hasSeatRoleChoice } from '../seats/perceivedRole';
@@ -77,7 +76,6 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
   const [seatsDirty, setSeatsDirty] = useState(false);
   const [delayDirty, setDelayDirty] = useState(false);
   const [speechDirty, setSpeechDirty] = useState(false);
-  const [forcedWinner, setForcedWinner] = useState<Faction>('good');
   if (!isStoryteller(snapshot)) return null;
   const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt;
   const ended = snapshot.phase === 'finished';
@@ -141,16 +139,5 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
       <FirstNightControl snapshot={snapshot} send={send} />
     </>}
     {!live && snapshot.phase === 'day' && <section className="game-section setup-phase"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
-    {(snapshot.phase === 'night' || snapshot.phase === 'day') && <CompactGroup title="异常结束对局" className="setup-danger"><section className="game-section">
-      <h3>异常结束对局</h3>
-      <p className="muted settings-hint">选定获胜阵营后提前结束本局并保存结算。</p>
-      <div className="force-finish-row">
-        <div className="button-row">
-          <label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'good'} onChange={() => setForcedWinner('good')} />善良</label>
-          <label className="checkbox-row"><input type="radio" name="forced-winner" checked={forcedWinner === 'evil'} onChange={() => setForcedWinner('evil')} />邪恶</label>
-        </div>
-        <button type="button" className="button button--danger button--small" disabled={writeBlocked} onClick={() => confirm('强制结束游戏', `仅用于异常情况。结束对局并记录${forcedWinner === 'good' ? '善良' : '邪恶'}阵营获胜，是否继续？`, () => send({ type: 'forceFinish', faction: forcedWinner, text: '说书人手动结束对局' }))}>强制结束本局</button>
-      </div>
-    </section></CompactGroup>}
   </div>;
 }

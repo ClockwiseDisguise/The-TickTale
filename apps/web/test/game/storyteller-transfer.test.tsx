@@ -20,8 +20,8 @@ const members: RoomMember[] = [
 ];
 
 const base = {
-  canArrange: false, canKick: false, canDisband: false, canLeave: false, busy: false,
-  onArrange: () => {}, onUnseat: () => {}, onKick: () => {}, onDisband: () => {}, onLeaveRoom: () => {}, onViewProfile: () => {},
+  canArrange: false, canKick: false, canLeave: false, busy: false,
+  onArrange: () => {}, onUnseat: () => {}, onKick: () => {}, onLeaveRoom: () => {}, onViewProfile: () => {},
 };
 
 it('keeps only the remove action on AI member rows without persona customization controls', () => {

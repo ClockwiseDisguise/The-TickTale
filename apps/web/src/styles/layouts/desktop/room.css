@@ -192,6 +192,7 @@
 .role-group__title { margin-bottom: 4px; }
 .room-heading__identity, .room-heading__identity > div { min-width: 0; }
 .room-heading__meta { flex-shrink: 0; }
+.room-heading__meta .room-end-action { min-height: 36px; padding: 6px 12px; }
 .game-box__heading { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
 .game-box__heading .game-tabs { flex-shrink: 0; }
 .game-panel-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 12px 0 auto; padding-block: 8px; font-size: .75rem; line-height: 1.5; }

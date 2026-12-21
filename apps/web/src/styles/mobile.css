@@ -13,7 +13,7 @@ html:is([data-keyboard="room"], [data-keyboard="chat"]) :is(.game-app, .single-p
   max-height: var(--keyboard-view-height);
   top: var(--keyboard-view-top);
 }
-html[data-keyboard="chat"] .game-app .mobile-room-nav { display: none; }
+html[data-keyboard="chat"] .game-app .mobile-room-footer { display: none; }
 html[data-keyboard="chat"] .room-chat--compact .chat-heading:not(.chat-heading--group) .mobile-chat-heading-copy {
   display: flex; align-items: center; gap: 8px;
 }

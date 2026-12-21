@@ -13,8 +13,8 @@ const members: RoomMember[] = [
 ];
 const base = {
   snapshot: hostSnapshot({ phase: 'setup', roomMembers: members }),
-  canArrange: true, canKick: true, canDisband: true, canLeave: false, busy: false,
-  onArrange: vi.fn(), onUnseat: vi.fn(), onKick: vi.fn(), onDisband: vi.fn(), onLeaveRoom: vi.fn(),
+  canArrange: true, canKick: true, canLeave: false, busy: false,
+  onArrange: vi.fn(), onUnseat: vi.fn(), onKick: vi.fn(), onLeaveRoom: vi.fn(),
 };
 
 it('provides invitations and quick management controls alongside ordered member groups', () => {

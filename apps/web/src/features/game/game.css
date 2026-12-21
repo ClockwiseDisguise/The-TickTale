@@ -46,6 +46,30 @@
 .room-heading h1{
   line-height:1.25
 }
+.room-end-winner {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
+.room-end-winner label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+  color: var(--blue);
+}
+.room-end-winner label:last-child { color: var(--danger); }
+.room-end-winner input { margin: 0; accent-color: currentColor; color: inherit; }
+.room-end-winner label:has(:checked) {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-weight: 600;
+}
 .game-app .eyebrow{
   font-weight:600;
   color:var(--muted)

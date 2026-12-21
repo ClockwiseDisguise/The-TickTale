@@ -181,13 +181,13 @@ it('shows the room member list to players without management controls', () => {
   expect(screen.queryByRole('button', { name: '解散房间' })).toBeNull();
 });
 
-it('lets the room host dissolve the room from the members tab', () => {
+it('lets the room host dissolve the room without opening the members tab', () => {
   const dispatch = mountOnline(setupSnapshot());
-  fireEvent.click(screen.getByRole('tab', { name: '房间成员' }));
   fireEvent.click(screen.getByRole('button', { name: '解散房间' }));
   const dialog = document.querySelector('dialog[open]') as HTMLElement;
   expect(within(dialog).getByText('解散后所有成员将回到大厅，房间不再可用。')).toBeTruthy();
-  fireEvent.click(within(dialog).getByRole('button', { name: '确认' }));
+  expect(dispatch).not.toHaveBeenCalledWith({ type: 'close' });
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认解散' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'close' });
 });
 

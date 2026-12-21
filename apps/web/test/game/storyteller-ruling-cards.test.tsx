@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Storyteller per-enforcer ruling cards & force-finish relocation', () => {
+describe('Storyteller per-enforcer ruling cards', () => {
   it('shows only current daytime actions while retaining daytime decisions and completed actions', () => {
     const action = targetAction('Fortuneteller');
     const snapshot = hostSnapshot({ phase: 'day', round: 2, queue: [
@@ -56,14 +56,14 @@ describe('Storyteller per-enforcer ruling cards & force-finish relocation', () =
     expect(screen.getByText('当前暂无待处理白天决策')).toBeTruthy();
     expect(screen.queryByText('疯狂判定')).toBeNull();
     expect(screen.queryByText('说书人裁定死亡')).toBeNull();
-    expect(screen.queryByText('异常结束对局')).toBeNull();
+    expect(screen.queryByRole('button', { name: '结束对局' })).toBeNull();
     unmount();
 
     const nightSnap = hostSnapshot({ phase: 'night' });
     render(<DecisionsPanel room={room} snapshot={nightSnap} send={() => true} begin={() => {}} now={0} confirm={() => {}} />);
     expect(screen.queryByText('疯狂判定')).toBeNull();
     expect(screen.queryByText('说书人裁定死亡')).toBeNull();
-    expect(screen.queryByText('异常结束对局')).toBeNull();
+    expect(screen.queryByRole('button', { name: '结束对局' })).toBeNull();
   });
 
   it('renders independent enforcer cards for Cerenovus, Harpy, Mutant, Pixie, and Tinker', () => {
@@ -168,21 +168,6 @@ describe('Storyteller per-enforcer ruling cards & force-finish relocation', () =
     expect(screen.queryByRole('textbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '重新提交' }));
     expect(send).toHaveBeenCalledWith({ type: 'judgeMadness', id: 's1', text: '更新前已提交的原因', intentId: 'original-intent' });
-  });
-
-  it('places 异常结束对局 inside SettingsPanel during active game phases', () => {
-    const send = vi.fn(() => true);
-    const snapshot = hostSnapshot({ phase: 'day', dayStage: 'chat' });
-    render(
-      <SettingsPanel room={room} snapshot={snapshot} send={send} begin={() => {}} now={0}
-        confirm={(_t, _b, action) => action()} distribute={() => {}}
-        canTakeStoryteller={false} canUseAiStoryteller={false}
-        onTakeStoryteller={() => {}} onUseAiStoryteller={() => {}} />,
-    );
-    expect(screen.getByText('异常结束对局')).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: '邪恶' }));
-    fireEvent.click(screen.getByRole('button', { name: '强制结束本局' }));
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'forceFinish', faction: 'evil' }));
   });
 
   it('merges multi-role outsider adjustments into a single discrete pill bar in SettingsPanel', () => {

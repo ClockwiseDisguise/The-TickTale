@@ -71,9 +71,7 @@ html body .game-app[data-sky] .game-box__content .settings-panel .allocation-cou
 }
 .game-app .settings-panel .ai-speech-heading-actions .button { min-height: var(--compact-button); }
 .game-app .settings-panel .compact-group .settings-hint { margin-top: 10px; }
-.setup-danger .game-section h3 { display: none; }
 .setup-time-dialog .setup-number + .setup-number { border-top: 1px solid var(--compact-rule); }
-.game-app .setup-danger .game-disclosure__title { color: var(--red); }
 .game-app .settings-panel .setup-readiness { border-top: 1px solid var(--compact-rule); padding: 16px 0 0; margin: 0; display: grid; gap: 12px; }
 html body .game-app[data-sky] .game-box__content .settings-panel .setup-readiness .game-callout {
   margin: 0; padding: 9px 12px; border: none; border-radius: 6px;

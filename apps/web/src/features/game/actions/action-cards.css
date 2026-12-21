@@ -213,9 +213,6 @@
 .first-night-control > div { flex: 1 1 220px; min-width: 0; }
 .first-night-control > div > h3 { margin: 0; font-size: 1.125rem; font-weight: 600; color: var(--gold); }
 .first-night-control > .button { flex-shrink: 0; }
-.force-finish-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
-.force-finish-row .button-row, .force-finish-row .checkbox-row, .force-finish-row .button { margin: 0; }
-.force-finish-row .checkbox-row { min-height: 34px; display: inline-flex; align-items: center; }
 .allocation-counts .allocation-counts__item--townsfolk, .allocation-counts .allocation-counts__item--townsfolk :is(strong, small, svg) { color: var(--faction-townsfolk); }
 .allocation-counts .allocation-counts__item--outsider, .allocation-counts .allocation-counts__item--outsider :is(strong, small, svg) { color: var(--faction-outsider); }
 .allocation-counts .allocation-counts__item--minion, .allocation-counts .allocation-counts__item--minion :is(strong, small, svg) { color: var(--faction-minion); }
