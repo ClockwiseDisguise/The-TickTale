@@ -8,6 +8,8 @@ import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { ScriptHints } from './ScriptHints';
+import { ScriptJsonExport } from './ScriptJsonExport';
+import type { ScriptRoster } from './scriptJson';
 import { ScriptPreview } from './ScriptPreview';
 import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, iconRole, matchesQuery, unavailableRoles, workshopRole } from './roles';
 import { scriptsApi } from './transport';
@@ -26,21 +28,22 @@ function nameError(value: string): string {
 function playersError(value: string): string {
   return /^\d+$/.test(value) && Number(value) >= MIN_PLAYERS && Number(value) <= MAX_PLAYERS ? '' : `人数需在 ${MIN_PLAYERS}–${MAX_PLAYERS} 之间`;
 }
-const roleOrder = new Map(WORKSHOP_ROLES.map((role, index) => [role.id, index]));
 type Source = { state: 'loading' | 'found' | 'deleted' | 'unknown'; name?: string };
 type MobilePane = 'pick' | 'preview';
 
-export function ScriptEditor({ script, defaultName, onBack, onSaved, onRemoved }: {
+export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRemoved }: {
   script: CustomScriptDto | null;
+  draft?: ScriptRoster;
   defaultName: string;
   onBack(): void;
   onSaved(saved: CustomScriptDto, previousId?: string): void;
   onRemoved(scriptId: string): void;
 }) {
-  const [name, setName] = useState(script?.name ?? '');
+  const [name, setName] = useState(script?.name ?? draft?.name ?? '');
   const [minPlayers, setMinPlayers] = useState(String(script?.minPlayers ?? MIN_PLAYERS));
   const [maxPlayers, setMaxPlayers] = useState(String(script?.maxPlayers ?? MAX_PLAYERS));
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(script?.roles ?? []));
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(script?.roles ?? draft?.roles));
+  const [preserveOrder] = useState(Boolean(script || draft));
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<'all' | (typeof SCRIPT_CATEGORIES)[number]>('all');
   const [mobilePane, setMobilePane] = useState<MobilePane>('pick');
@@ -59,8 +62,9 @@ export function ScriptEditor({ script, defaultName, onBack, onSaved, onRemoved }
     return () => { active = false; };
   }, [script?.derivedFromId]);
 
-  const roles = useMemo(() => [...selected].sort((a, b) =>
-    (roleOrder.get(a) ?? Number.MAX_SAFE_INTEGER) - (roleOrder.get(b) ?? Number.MAX_SAFE_INTEGER) || a.localeCompare(b)), [selected]);
+  // 保留文件或已存剧本的角色顺序，手动新建时仍按工坊目录排列。
+  const roles = useMemo(() => preserveOrder ? [...selected] : WORKSHOP_ROLES
+    .filter(role => selected.has(role.id)).map(role => role.id), [selected, preserveOrder]);
   const unavailable = useMemo(() => unavailableRoles(roles), [roles]);
   const counts = useMemo(() => {
     const tally = new Map(SCRIPT_CATEGORIES.map(category => [category, 0]));
@@ -144,6 +148,7 @@ export function ScriptEditor({ script, defaultName, onBack, onSaved, onRemoved }
           {busy ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />}保存
         </button>
         <button type="button" className="button button--secondary" disabled={!valid || busy} onClick={saveAs}><CopyPlus size={16} />另存为</button>
+        <ScriptJsonExport script={request()} disabled={busy || !!nameProblem || !!roleProblem} />
         {script && <button type="button" className="button button--danger" disabled={busy} onClick={() => setDeleteConfirm(true)}><Trash2 size={16} />删除</button>}
       </div>
     </div>

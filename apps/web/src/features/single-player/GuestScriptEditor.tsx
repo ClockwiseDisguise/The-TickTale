@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronRight, Feather, Search } from 'lucide-react';
+import { Check, ChevronRight, Feather, FileUp, Search } from 'lucide-react';
 import { scriptFeasibility } from '@ticktale/core';
 import type { ScriptDto } from '@ticktale/protocol';
 import { CATEGORY_NAMES, roleById, type Category } from '../../shared/roles/catalog';
@@ -7,6 +7,8 @@ import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { Modal } from '../../shared/ui/Modal';
 import type { RoomSnapshot } from '../game/model';
 import { preparationRegistry } from '../game/preparation/rules';
+import { ScriptJsonImport } from '../scripts/ScriptJsonImport';
+import { ScriptJsonExport } from '../scripts/ScriptJsonExport';
 
 type Props = { snapshot: RoomSnapshot; disabled: boolean; onSelect(script: ScriptDto): void };
 
@@ -26,10 +28,12 @@ export function GuestScriptButton(props: Props) {
 function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { onClose(): void }) {
   const { script } = snapshot;
   const available = snapshot.roles.filter(role => role.enabled);
+  const availableIds = new Set(available.map(role => role.id));
   const [name, setName] = useState(script?.id.startsWith('guest-') ? script.name : script ? script.name + '改编' : '');
   // 投影剧本里的角色使用界面图标 ID，交给开局配置时还原为规则引擎的角色 ID。
-  const [chosen, setChosen] = useState(() => new Set(available.filter(role =>
-    script?.roles.includes(role.icon) || script?.roles.includes(role.id)).map(role => role.id)));
+  const [chosen, setChosen] = useState(() => new Set(script?.roles.flatMap(id =>
+    available.find(role => role.icon === id || role.id === id)?.id ?? [])));
+  const [importing, setImporting] = useState(false);
   const [category, setCategory] = useState<Category>('townsfolk');
   const [query, setQuery] = useState('');
   const [selectedOnly, setSelectedOnly] = useState(false);
@@ -54,7 +58,7 @@ function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { 
     }, { root, rootMargin: '64px 0px' });
     root.querySelectorAll('[data-role]').forEach(button => observer.observe(button));
     return () => observer.disconnect();
-  }, [listKey, snapshot.roles]);
+  }, [listKey, snapshot.roles, selectedOnly ? chosen : null]);
   const selected = available.filter(role => chosen.has(role.id));
   const count = snapshot.seats.length;
   const fit = useMemo(() => chosen.size > 0 && chosen.size <= 100
@@ -68,18 +72,24 @@ function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { 
     if (!next.delete(id)) next.add(id);
     setChosen(next);
   }
+  const draft = { name: name.trim() || '我的剧本', roles: [...chosen].filter(id => availableIds.has(id)) };
   function apply() {
-    onSelect({ id: 'guest-' + crypto.randomUUID(), name: name.trim() || '我的剧本',
-      roles: selected.map(role => role.id), minPlayers: 5, maxPlayers: 15 });
+    onSelect({ id: 'guest-' + crypto.randomUUID(), ...draft, minPlayers: 5, maxPlayers: 15 });
     onClose();
   }
-  return <Modal title="自定义剧本" onClose={onClose} footer={<>
+  return <><Modal title="自定义剧本" onClose={onClose} footer={<>
     <button type="button" className="text-button" aria-pressed={selectedOnly} onClick={() => { setSelectedOnly(!selectedOnly); setQuery(''); }}>
       {selectedOnly ? '继续选角' : `查看已选 (${chosen.size})`}
     </button>
-    <button type="button" className="button button--primary" disabled={disabled || !chosen.size || tooMany || invalidName} onClick={apply}>应用到本局</button>
+    <button type="button" className="button button--primary" disabled={disabled || !draft.roles.length || tooMany || invalidName} onClick={apply}>应用到本局</button>
   </>}>
     <div className="guest-editor">
+      <div className="button-row">
+        <button type="button" className="button button--secondary button--small" onClick={() => setImporting(true)}>
+          <FileUp size={16} />导入 JSON
+        </button>
+        <ScriptJsonExport script={draft} disabled={tooMany || invalidName} />
+      </div>
       <div className="guest-editor__fields">
         <label><Feather size={16} /><input aria-label="剧本名称" value={name} maxLength={64} placeholder="剧本名称" onChange={e => setName(e.target.value)} /></label>
         <label><Search size={16} /><input type="search" aria-label="搜索角色" placeholder="搜索角色"
@@ -108,5 +118,14 @@ function GuestScriptEditor({ snapshot, disabled, onSelect, onClose }: Props & { 
         </button>)}
       </div>
     </div>
-  </Modal>;
+  </Modal>
+    {importing && <ScriptJsonImport guest available={id => availableIds.has(id)}
+      onClose={() => setImporting(false)}
+      onImport={roster => {
+        setName(roster.name);
+        setChosen(new Set(roster.roles));
+        setQuery('');
+        setSelectedOnly(true);
+      }} />}
+  </>;
 }

@@ -328,7 +328,7 @@
 .wiki-script .script-favorite { position: absolute; top: 12px; right: 12px; }
 .wiki-script-error, .wiki-script-title { display: flex; align-items: center; gap: 12px; }
 .wiki-script-error { flex-wrap: wrap; color: var(--muted); }
-.wiki-script-title { margin-bottom: 10px; }
+.wiki-script-title { flex-wrap: wrap; margin-bottom: 10px; }
 .wiki-script-title h1 { margin: 0; }
 .wiki-script-page .script-info { padding: 12px 0 0; }
 .wiki-script-page .script-role:focus-visible { outline-offset: -2px; }

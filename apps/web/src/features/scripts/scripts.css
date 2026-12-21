@@ -116,7 +116,7 @@
 .script-card__shared { flex-shrink: 0; font-size: .8rem; color: var(--subtle); opacity: .82; }
 .script-card__meta { font-size: .875rem; color: var(--muted); }
 .script-card__warning { font-size: .875rem; color: var(--warning); }
-.script-card__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.script-card__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
 .script-card__actions .button { min-height: 36px; padding: 6px 12px; font-size: .875rem; }
 
 /* Editor layout */
@@ -425,7 +425,9 @@
   .script-editor__toolbar { gap: 8px 12px; }
   .script-editor__heading > img { display: none; }
   .script-editor__heading h2 { font-size: 1.125rem; }
-  .script-editor__actions { width: 100%; }
+  .script-cards { grid-template-columns: minmax(0, 1fr); }
+  .script-editor__actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .script-editor__actions .button:first-child:nth-last-child(3) { grid-column: 1 / -1; }
   .script-editor__actions .button { flex: 1; min-height: 38px; }
   .script-editor__main { gap: 12px; }
   .script-editor__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Copy, Download, LoaderCircle, PencilLine, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Copy, Download, FileUp, LoaderCircle, PencilLine, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type { CustomScriptDto } from '@ticktale/protocol';
 import { SCRIPT_PAGE_LIMIT_MAX } from '@ticktale/protocol';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
@@ -9,7 +9,10 @@ import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
 import { useRemarkName } from '../friends/remarkStore';
 import { ScriptEditor } from './ScriptEditor';
-import { unavailableRoles } from './roles';
+import { ScriptJsonImport } from './ScriptJsonImport';
+import { ScriptJsonExport } from './ScriptJsonExport';
+import type { ScriptRoster } from './scriptJson';
+import { unavailableRoles, workshopRegistry } from './roles';
 import { scriptsApi } from './transport';
 import './scripts.css';
 
@@ -37,11 +40,12 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<{ script: CustomScriptDto | null } | null>(null);
+  const [editing, setEditing] = useState<{ script: CustomScriptDto | null; draft?: ScriptRoster } | null>(null);
   const [removing, setRemoving] = useState<CustomScriptDto>();
   const [importId, setImportId] = useState('');
   const [importError, setImportError] = useState('');
   const [importing, setImporting] = useState(false);
+  const [importingJson, setImportingJson] = useState(false);
   const alive = useRef(true);
 
   const load = useCallback(async () => {
@@ -107,13 +111,14 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
 
   if (editing) return <main className="account-main scripts-page account-section-page">
     <ScriptEditor script={editing.script} defaultName={nextScriptName(scripts ?? [])}
-      onBack={() => setEditing(null)} onSaved={applySaved} onRemoved={applyRemoved} />
+      draft={editing.draft} onBack={() => setEditing(null)} onSaved={applySaved} onRemoved={applyRemoved} />
   </main>;
 
   return <main className="account-main scripts-page account-section-page">
-    <AccountPageHeader title="剧本工坊" description="编排你自己的角色阵容，把剧本分享给同伴，或按 id 导入别人的剧本。" onHome={onHome}
+    <AccountPageHeader title="剧本工坊" description="编排角色阵容，通过剧本 id 分享，或导入、导出集石格式的 JSON 文件。" onHome={onHome}
       actions={<>
         <button type="button" className="button button--secondary refresh-button" aria-busy={loading} disabled={loading || busy} onClick={() => void load()}><RefreshCw size={16} className={loading ? 'spin' : ''} />刷新</button>
+        <button type="button" className="button button--secondary" onClick={() => setImportingJson(true)}><FileUp size={16} />导入 JSON</button>
         <button type="button" className="button button--primary" onClick={() => setEditing({ script: null })}><Plus size={16} />新建剧本</button>
       </>} />
 
@@ -147,7 +152,7 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
     {scripts && (scripts.length === 0
       ? <div className="scripts-empty">
         <img src="/workshop/floating-books.webp" alt="" aria-hidden="true" />
-        <EmptyState title="剧本库还是空的" description="新建一份剧本，或粘贴同伴分享的 id 导入。" />
+        <EmptyState title="剧本库还是空的" description="新建剧本，或通过 JSON 文件、同伴分享的 id 导入。" />
         <button type="button" className="button button--primary" onClick={() => setEditing({ script: null })}><Plus size={16} />新建剧本</button>
       </div>
       : <ul className="script-cards">{scripts.map(script => {
@@ -162,11 +167,14 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
           <div className="script-card__actions">
             <button type="button" className="button button--primary" onClick={() => setEditing({ script })}><PencilLine size={16} />编辑</button>
             <button type="button" className="button button--ghost" onClick={() => void copyId(script)} aria-label={`复制「${script.name}」的 id`}><Copy size={16} />复制 id</button>
+            <ScriptJsonExport script={script} label={`导出「${script.name}」的 JSON`} />
             <button type="button" className="button button--ghost" onClick={() => setRemoving(script)} aria-label={`从库中移除「${script.name}」`}><Trash2 size={16} />移除</button>
           </div>
         </li>;
       })}</ul>)}
 
+    {importingJson && <ScriptJsonImport available={id => workshopRegistry.has(id)}
+      onImport={draft => setEditing({ script: null, draft })} onClose={() => setImportingJson(false)} />}
     {removing && <Modal title="从剧本库中移除" onClose={() => setRemoving(undefined)} dismissible={!busy} footer={<>
       <button type="button" className="button button--ghost" disabled={busy} onClick={() => setRemoving(undefined)}>取消</button>
       <button type="button" className="button button--danger" disabled={busy} onClick={() => void remove(removing)}>确认移除</button>
