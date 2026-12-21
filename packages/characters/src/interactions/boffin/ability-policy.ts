@@ -3,7 +3,7 @@ import { hasSpareVillageIdiotToken } from '../../townsfolk/village-idiot.js';
 
 /** Boffin's prohibited gifts are jinx policy, independent of the ability carrier. */
 export function boffinGoodCandidates(ctx: PluginContext): readonly { id: string; team: 'townsfolk' | 'outsider' }[] {
-  const forbidden = new Set(['drunk', 'heretic', 'ogre', 'politician']);
+  const forbidden = new Set(['drunk', 'heretic', 'ogre', 'politician', 'wudaozhe', 'xizi']);
   const hermitHasForbidden = ctx.scriptRoles.some(r => r.team === 'outsider' && forbidden.has(r.id));
   const base = ctx.scriptRoles.filter((r): r is { id: string; team: 'townsfolk' | 'outsider' } =>
     (r.team === 'townsfolk' || r.team === 'outsider') && !forbidden.has(r.id) && !(r.id === 'hermit' && hermitHasForbidden)

@@ -10,11 +10,12 @@ import { createRoomLlmStoryteller, loadRoomStorytellerContext } from '../../src/
 const roles = ['zhifu','bingbi','dianxiaoer','daoshi','yinluren','fangshi','zhen','baojun','bianlianshi','shusheng',
   'rulianshi','huapi','langzhong','jiubao','taotie','dianyuzhang','banxian','qianke','shijie',
   'hundun','gudiao','heshang','qintianjian','yinyangshi','nichen','yishi','ganshiren','jianning','geling',
-  'chongfei','tixingguan','yangguren','shaxing','humeiniang','xuncha','jinyiwei','dagengren','qiongqi'];
+  'chongfei','tixingguan','yangguren','shaxing','humeiniang','xuncha','jinyiwei','dagengren','qiongqi',
+  'wudaozhe','xionghaizi','niangjiushi','limao','mengpo','guhuoniao','taowu','xizi','jinweijun'];
 const snapshot = (): StorytellerContextSnapshot => ({ gameId:'huadeng', phase:'night',day:1,
   players:[],scriptRoles:[],journal:[],releasedJournalSeqs:[] });
 
-it('前十批 38 人均可读取主持规则，待撰写的导演卡不阻断加载', async () => {
+it('华灯两季 47 人均可读取主持规则，待撰写的导演卡不阻断加载', async () => {
   const cards = loadStorytellerRoles(createOfficialRegistry().all().map(role => publicRoleAssetId(role.id)));
   for (const roleId of roles) {
     const context = await loadRoomStorytellerContext(snapshot(), {type:'chooseAlignment',roleId,prompt:'请选择阵营'}, undefined, cards);

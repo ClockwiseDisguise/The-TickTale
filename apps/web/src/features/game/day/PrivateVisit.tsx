@@ -14,6 +14,10 @@ import { useDaySubmission } from './useDaySubmission';
 import './public-declaration.css';
 
 const visits = {
+  Xizi: {
+    key:'xiziDeath',receipt:null,submit:'私下请求死亡',
+    prompt:'剧本包含戏子。你可请求今晚死亡。多名同角色玩家需要共同确认。此入口不表示戏子在场。',summary:'已私下请求今晚死亡',
+  },
   Artist: {
     key: 'artist', receipt: 'artistAnswer', submit: '向说书人提问',
     prompt: '你想问说书人哪个是非问题？', summary: '你的问题',
@@ -37,6 +41,7 @@ const visits = {
 } as const;
 
 const recordingPrompt = {
+  Xizi:'记录该玩家私下请求今晚死亡。',
   Artist: '记录玩家提出的是非问题。', Puzzlemaster: '选择玩家猜测的醉酒对象。',
   Shusheng: '选择恶魔猜测的书生，可以选择已死亡的玩家。',
   Savant: '记录博学者今天的私访。', Fisherman: '记录渔夫请求建议。',
@@ -72,7 +77,7 @@ export function visitCompleted(snapshot: Props['snapshot'], role: PrivateVisitKi
   // A renewed ability overrides receipts from earlier lifetimes. Older snapshots can
   // contain the authorized card before (or without) its journal page.
   if (meta) return meta.remaining <= 0;
-  if (role === 'Shusheng') return true;
+  if (role === 'Shusheng' || role === 'Xizi') return true;
   const delivered = (info?: NightInformation) =>
     info?.messageType === copy.receipt && (role !== 'Savant' || info.round === snapshot.round);
   return delivered(snapshot.myAction?.information)
@@ -86,14 +91,15 @@ export function visitCompleted(snapshot: Props['snapshot'], role: PrivateVisitKi
 export function PrivateVisit({ snapshot, send, begin, kind }: Props) {
   const role = kind ?? snapshot.myRole?.abilityRoleId ?? snapshot.myRole?.roleId;
   const seat = snapshot.seats.find(item => item.id === snapshot.selfSeatId);
-  if (snapshot.viewer !== 'player' || snapshot.phase !== 'day' || !seat?.alive || !isPrivateVisit(role)) return null;
+  if (snapshot.viewer !== 'player' || snapshot.phase !== 'day' || !seat || (!seat.alive && role !== 'Xizi') || !isPrivateVisit(role)) return null;
   const copy = visits[role];
   const meta = snapshot.dayAbilities?.find(item => item.role === copy.key);
   if (role === 'Shusheng' && meta?.guessRole !== 'shusheng') return null;
+  if (role === 'Xizi' && !meta) return null;
   const used = visitCompleted(snapshot, role);
   const storageKey = `private-visit:${snapshot.gameId ?? snapshot.startedAt}:${seat.id}:${snapshot.round}:${meta?.epoch ?? 'initial'}`;
   // Preserve each entry point's existing visit window.
-  const available = kind && kind !== 'Shusheng' ? snapshot.dayStage === 'chat' || snapshot.dayStage === 'nominations'
+  const available = kind === 'Xizi' ? true : kind && kind !== 'Shusheng' ? snapshot.dayStage === 'chat' || snapshot.dayStage === 'nominations'
     : !['accepting', 'debate', 'vote'].includes(snapshot.dayStage);
   return <VisitForm key={`${storageKey}:${copy.key}`} storageKey={storageKey} snapshot={snapshot} send={send} begin={begin}
     kind={role} used={used} available={available} />;
@@ -169,8 +175,8 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
     </footer>
   </section>;
 
-  const status = used ? kind === 'Savant' ? '今天已收到两条消息' : kind === 'Shusheng' ? '你已提交猜测' : '本局已使用这项能力'
-    : visit && !failed ? kind === 'Shusheng' ? '正在记录猜测' : '等说书人回复'
+  const status = used ? kind === 'Xizi' ? '已请求今晚死亡' : kind === 'Savant' ? '今天已收到两条消息' : kind === 'Shusheng' ? '你已提交猜测' : '本局已使用这项能力'
+    : visit && !failed ? kind === 'Xizi' ? '等待今晚处理' : kind === 'Shusheng' ? '正在记录猜测' : '等说书人回复'
     : !available ? '请在公聊或等待提名时私访' : undefined;
   return <div data-selection-form><ActionCardShell viewer="player" abilityRoleId={kind}
     header={<div className="action-shell__role">
@@ -178,7 +184,7 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
       <div className="action-shell__identity"><h3><RoleName id={header?.id ?? kind} /></h3></div>
     </div>}
     prompt={<>
-      {header?.id !== kind && kind !== 'Shusheng' && <span className="action-shell__ability-lead">{visit || used
+      {header?.id !== kind && kind !== 'Shusheng' && kind !== 'Xizi' && <span className="action-shell__ability-lead">{visit || used
         ? <><RoleName id={kind} />私访{!used && ' · '}</> : <>你正在使用<RoleName id={kind} />的能力，</>}</span>}
       {!used && (visit ? copy.summary : copy.prompt)}
     </>}

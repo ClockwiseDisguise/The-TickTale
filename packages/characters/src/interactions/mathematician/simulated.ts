@@ -21,8 +21,8 @@ function monkResult(ctx: PluginContext, ward: number): Pick<MalfunctionEvidence,
 }
 
 /** Compare what this instance actually sent. A normal miss or a pass needs no ruling. */
-export function simulatedMalfunctions(source: 'drunk' | 'marionette'): InteractionRule {
-  const rule = getInteractionDescription(`mathematician-${source}`);
+export function simulatedMalfunctions(source: 'drunk' | 'marionette' | 'wudaozhe'): InteractionRule {
+  const rule = getInteractionDescription(source === 'wudaozhe' ? 'wudaozhe-mathematician' : `mathematician-${source}`);
   return { ...rule, hooks: {
     async malfunctions(ctx) {
       if (ctx.ability.role !== 'mathematician') return [];
@@ -33,11 +33,11 @@ export function simulatedMalfunctions(source: 'drunk' | 'marionette'): Interacti
         if (!matches) continue;
         const { referenceMessage, actualMessage } = event;
         const ability = characterName(event.role) ?? '所认知角色';
-        const actor = source === 'drunk' ? '酒鬼' : '提线木偶';
+        const actor = source === 'drunk' ? '酒鬼' : source === 'wudaozhe' ? '悟道者' : '提线木偶';
         const base = { ruleId: rule.id, seat: event.actor, actionIds: event.actionId ? [event.actionId] : [] };
         if (referenceMessage && actualMessage) {
           if (informationEqual(referenceMessage, actualMessage)) {
-            if (source === 'drunk') evidence.push({ ...base, certainty: 'normal', reason: '实收信息与正常结果相同。' });
+            if (source !== 'marionette') evidence.push({ ...base, certainty: 'normal', reason: '实收信息与正常结果相同。' });
             continue;
           }
           const detail = 'count' in referenceMessage && 'count' in actualMessage

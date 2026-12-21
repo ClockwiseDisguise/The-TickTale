@@ -22,6 +22,7 @@ import { assertTime, DEFAULT_TIMES, type GameTimes, type TimeKey } from './timin
 import { toEngineCommand, type RoomCommandResult, type RoomGameCommand, type RoomPublicClaim } from './game-command.js';
 import { createStorytellerControl, type StorytellerControlView, type StorytellerMode } from './storyteller-control.js';
 import { chatEntryId, type ChatEntry, type ChatParticipant } from './chat-log.js';
+import { createImmediateMadness, type ImmediateMadnessView } from './immediate-madness.js';
 import { knownDayAbilityProjection, type KnownDayAbility } from './day-abilities.js';
 
 export type SessionDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
@@ -43,6 +44,7 @@ export interface PublicDeclaration { readonly actor: number; readonly ability: s
 export interface DeclarationReview { readonly id: string; readonly actor: number; readonly day: number; readonly claim: PublicClaim }
 export type DeclarationReviewResult = Omit<DeclarationReview, 'claim'> & { readonly allowed: boolean };
 export interface GameSessionSnapshot {
+  readonly immediateMadness?: ImmediateMadnessView;
   readonly declarationPresentation?: DeclarationPresentation;
   readonly declarationReviewDetails?: { readonly ability: string; readonly actualRole: string; readonly alive: boolean;
     readonly id: string; readonly actor: number; readonly day: number; readonly stage: 'preparing' | 'review' | 'settling';
@@ -204,6 +206,7 @@ export interface GameSession {
   supportsDeclarationInterrupt(claim: RoomPublicClaim): boolean;
   interruptDeclaration(command: RoomGameCommand, actor: CommandActor): Promise<RoomCommandResult>;
   supportsMadnessInterrupt(): boolean;
+  automaticMadness(): Extract<RoomGameCommand, { type: 'judgeMadness' }> | undefined;
   interruptMadness(command: Extract<RoomGameCommand, { type: 'judgeMadness' }>, actor: CommandActor): Promise<RoomCommandResult>;
   readonly lifecycle: SessionLifecycle;
   start(request: StartGameRequest, actorId?: AccountId): Promise<GameLoopResult>;
@@ -702,7 +705,12 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       seat, day: baseline?.dayNumber ?? 0, entries: ordinaryEntries(seatStream(seat)), scriptRoles: scriptRoles.map(role => role.id),
     });
   }
+  const speech = createImmediateMadness(() => engine, deps.registry, now,
+    () => !disposed && engine.initialized && (lifecycle === 'running' || operation === 'enterNight')
+      && (engine.state.phase === 'night' || dayStage !== 'complete'),
+    () => !deps.automatedHost && control.view.mode === 'human');
   engine = createGameEngine({
+    isSpeechCurrent: speech.current,
     groupImplicitActions: deps.liveStorytelling === true,
     publicDayPolicy: deliveredDayPolicy,
     deferFirstNight: true,
@@ -771,7 +779,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       // The original ballot writer and the declaration share one publication.
       if (name === 'startVote' && ballotDeclaration) await ballotDeclaration;
       if (['nominate', 'execute', 'enterDay', 'endDay', 'storytellerKill', 'judgeMadness'].includes(name)) await delivery.wait(publicResultId(name, journalHead));
-      if (name === 'enterNight' && engine.state.status === 'ended') await delivery.wait(publicResultId(name, journalHead));
+      // A terminal interruption already published its result and closed the delivery clock.
+      if (name === 'enterNight' && engine.state.status === 'ended' && lifecycle !== 'ended') await delivery.wait(publicResultId(name, journalHead));
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
       if (name === 'enterDay') {
         const announcement = engine.state.journal.entries.findLast(entry => entry.seq > journalHead && entry.event.type === 'phase.changed' && entry.event.stage === 'dawn');
@@ -927,6 +936,9 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     }
     const authenticated = toEngineCommand(command, actor);
     assertCommand(engine.state, authenticated, deps.registry);
+    if (command.type === 'judgeMadness' && command.speech && !speech.current(command.target, command.evidence, command.speech)) {
+      throw new RoomError('invalid-game', '该发言已失效或与记录不符');
+    }
     if (command.type === 'publicClaim') validateDeclaration(command, actor);
     if (lifecycle === 'ready' && command.type !== 'enterNight' && command.type !== 'forceEnd') {
       throw new RoomError('wrong-phase', '角色已分发，请先由说书人进入首夜');
@@ -1113,6 +1125,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       && engine.canInterruptDeclaration(normalizedClaim(claim), 'vote');
   }
   function supportsMadnessInterrupt(): boolean {
+    if (operation === 'enterNight' && engine.canInterruptNight) return !declarationInProgress;
     return !!voting && voting.cursor < voting.order.length && operation === 'startVote'
       && lifecycle === 'running' && engine.canInterruptDay && !declarationInProgress;
   }
@@ -1122,24 +1135,32 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     const replay = declarationReplay(command, actor); if (replay) return replay;
     if (disposed || !supportsMadnessInterrupt()) throw new RoomError('game-busy', '请先完成当前行动');
     if (authenticated.type !== 'judgeMadness') throw new RoomError('invalid-game', 'invalid madness judgment');
-    const voteRemaining = Math.max(0, voting!.deadline - now());
+    const night = engine.state.phase === 'night';
+    if (night && !command.speech) throw new RoomError('game-busy', '夜间仅能插入即时言论裁定');
+    speech.begin(command);
+    const voteRemaining = voting ? Math.max(0, voting.deadline - now()) : 0;
     declarationInProgress = true;
     changed();
     const journalHead = engine.state.journal.entries.at(-1)?.seq ?? 0;
-    const promise = engine.interruptMadness(authenticated).then(async result => {
+    const publish = async () => {
       await delivery.wait(publicResultId('judgeMadness', journalHead));
       if (disposed) throw new RoomError('invalid-game', 'session was closed');
       checkpoint();
-      if (engine.state.dayState.executedToday) {
+      if (!night && engine.state.dayState.executedToday) {
         executionResolved = true; dayStage = 'complete'; phaseDeadline = undefined; nomination = null;
       }
+    };
+    const promise = engine.interruptMadness(authenticated, night ? publish : undefined).then(async result => {
+      if (!night) await publish();
       return result;
     }).finally(() => {
+      speech.finish(command);
       declarationInProgress = false;
       if (lifecycle === 'running' && !disposed && voting) voting.deadline = now() + voteRemaining;
       changed();
     });
     abilityIntents.set(`storyteller:judgeMadness:${command.intentId}`, { signature: JSON.stringify(command), promise });
+    if (night) return promise;
     ballotDeclaration = promise;
     const clear = () => { if (ballotDeclaration === promise) ballotDeclaration = undefined; };
     void promise.then(clear, clear);
@@ -1225,6 +1246,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     get canInterruptDeclaration() { return !!voting && voting.cursor < voting.order.length && operation === 'startVote' && engine.canInterruptDay && !declarationInProgress; },
     supportsDeclarationInterrupt,
     supportsMadnessInterrupt,
+    automaticMadness() {
+      if (deps.automatedHost && control.view.mode === 'automated' && control.view.status !== 'failed'
+          && (!busy || supportsMadnessInterrupt()) && !declarationInProgress) return speech.automatic();
+    },
     interruptMadness,
     declarationReplay,
     interruptDeclaration,
@@ -1242,6 +1267,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     validate,
     async dispatch(command, actor, actorId) {
       const replay = declarationReplay(command, actor); if (replay) return replay;
+      if (command.type === 'judgeMadness' && command.speech && supportsMadnessInterrupt()) return interruptMadness(command, actor);
       validate(command, actor);
       if (command.type === 'groupChoiceClock') {
         const group = choiceGroups.get(command.groupId)!;
@@ -1273,7 +1299,10 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       }
       if (command.type === 'privateVisit' || command.type === 'judgeMadness') {
         const authenticated = toEngineCommand(command, actor);
-        const promise = run(actorId, command.type, () => engine.dispatch(authenticated));
+        if (command.type === 'judgeMadness') speech.begin(command);
+        const promise = run(actorId, command.type, () => engine.dispatch(authenticated)).finally(() => {
+          if (command.type === 'judgeMadness') speech.finish(command);
+        });
         abilityIntents.set(`${actor.kind === 'player' ? actor.seat : 'storyteller'}:${command.type}:${command.intentId}`, { signature: JSON.stringify(command), promise });
         return promise;
       }
@@ -1362,6 +1391,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     advanceVote: settleCurrent,
     setStorytellerMode(mode) {
       if (disposed) throw new RoomError('invalid-game', 'session is closed');
+      if (mode === 'automated' && speech.reviewing?.kind === 'witness') throw new RoomError('game-busy', '请先完成人工记录的言论裁定');
       try { control.setMode(mode); } catch { throw new RoomError('invalid-configuration', '说书人执行模式不可用'); }
     },
     setRoutineConfirmation(value) {
@@ -1379,6 +1409,13 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       declarationPresentation.tick();
       captureDeliveries();
       grimoire.validate();
+      if (speech.expired) {
+        const stale = gateway.pending().find(decision => {
+          const form = (decision.question as { form?: { type?: string; immediate?: true } }).form;
+          return decision.kind === 'storyteller' && form?.type === 'madness' && form.immediate;
+        });
+        if (stale) gateway.answer(stale.id, { execute: false });
+      }
       // At a live table the deadline fixes physical choices. The host still needs time to transcribe them.
       for (const [id, group] of choiceGroups) if (!deps.liveStorytelling && group.deadlineAt !== undefined && now() >= group.deadlineAt
         && gateway.pending().some(decision => decision.group?.id === id)) freezeGroup(id);
@@ -1476,6 +1513,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
             : group.drafts.has(seat) || gateway.pending().some(decision => decision.group?.id === group.metadata.id && decision.ownerSeat === seat))
             || group.metadata.visibility === 'public' && group.metadata.mutableUntilDeadline)).map(group => groupView(group, seat, isStoryteller)),
         ...(isStoryteller ? { confirmRoutineActions: routine.confirmRoutineActions } : {}),
+        ...(isStoryteller ? { immediateMadness: speech.view() } : {}),
         ...(isStoryteller || seat !== null ? {
           actionCards,
           phaseCompletions: cardState.phaseCompletions(),
@@ -1513,7 +1551,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
               entry.audience.kind === 'public' && entry.event.type === 'execution.resolved')?.seq))
           .map(([key]) => key.slice(String(seat).length + 1)),
           completedDeclarationIntents: [...declarationIntents.values()].filter(intent => intent.actor === seat && intent.completed).map(intent => intent.intentId) } : {}),
-        gameId: deps.gameId, lifecycle, busy: busy || declarationInProgress, ...(operation ? { operation } : {}), view,
+        gameId: deps.gameId, lifecycle, busy: busy || declarationInProgress,
+        ...(operation && (isStoryteller || operation !== 'judgeMadness' || !speech.reviewing) ? { operation } : {}), view,
         ...(engine.state.setup.interactionRules ? {interactionRules:structuredClone(engine.state.setup.interactionRules)} : {}),
         journalHead: streamOf(viewer).length, journalEpoch: epochOf(viewer), decisions, actions: actionState.project(isStoryteller, seat),
         ...(dayPolicy ? {dayPolicy, nominationCandidates} : {}),
@@ -1620,6 +1659,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       } else {
         publicChats.push(publication);
         const seat = members.find(member => member.accountId === entry.sender.accountId)?.seat ?? null;
+        if (seat !== null && typeof publication.from === 'number' && speech.recordPublic(seat, entry)) changed();
         publicStatements.push({ seq: entry.seq, journalSeq: engine.state.journal.entries.at(-1)?.seq ?? 0,
           day: engine.state.dayNumber, phase: engine.state.phase, seat,
           speaker: seat !== null ? 'player' : entry.sender.accountId === deps.storytellerAccountId ? 'storyteller' : 'spectator',

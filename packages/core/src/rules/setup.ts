@@ -299,6 +299,16 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
   // produce an automatic plan; the canonical validator remains authoritative.
   const base = baseSetupComposition(count);
   const deferredPlans: SetupPoolPlan[] = [];
+  if (base) for (const role of roles.filter(id => registry.get(id)?.setup?.rules?.includes('replace-good-with-self'))) {
+    const fixed = Array.from({length:base.townsfolk+base.outsider},(_,i) => ({seat:i+1,role}));
+    const pools = (['minion','demon'] as const).map(team => ({
+      count:base[team],roles:roles.filter(id => registry.get(id)?.team === team && !modifiers.includes(id)
+        && (registry.interactions?.all() ?? []).every(rule => rule.hooks.setupAllowed?.({
+          registry,scriptRoles:script.roles,seats:[...fixed,{seat:fixed.length+1,role:id}],
+        }) !== false)),
+    }));
+    if (pools.every(pool => pool.roles.length >= pool.count)) deferredPlans.push({fixed,pools});
+  }
   for (const role of roles.filter(id=>registry.get(id)?.setup?.rules?.includes('majority-self'))) {
     const good = roles.filter(id=>!modifiers.includes(id) && (registry.get(id)?.team==='townsfolk' || registry.get(id)?.team==='outsider'));
     for (let copies=Math.floor(count/2)+1; copies<=count; copies++) {

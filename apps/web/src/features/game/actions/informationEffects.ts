@@ -35,6 +35,8 @@ export function informationConstraint(policy: unknown, message: GameInformation 
   impairment?: unknown, alignment?: unknown): string | undefined {
   const team = alignment === 'good' ? '善良阵营' : alignment === 'evil' ? '邪恶阵营' : '渔夫所在的阵营';
   if (policy === 'unhelpful') return `涡流在场，这条建议不能帮助${team}获胜。`;
+  if (policy === 'niangjiushi') return '酿酒师已指定这次告知的内容。';
+  if (policy === 'xionghaizi') return '熊孩子选中了这个角色，这次必须给出错误信息。';
   const numeric = message && 'count' in message;
   const subjective = message?.type === 'artistAnswer' || message?.type === 'generalAdvantage' || message?.type === 'highPriestessPlayer';
   if (policy === 'false' || policy === 'vortox') {
@@ -81,6 +83,7 @@ function planEffects(reference: Record<string, unknown>, policy: unknown, role: 
   selected: GameInformation | undefined, changes: readonly Change[], roleName: RoleName, name: Name): string[] {
   const constraint = informationConstraint(policy, example, role, reference.impairment);
   const result = constraint ? [constraint] : [];
+  if (reference.conflictingBrew) result.push('酿酒师指定的值与错误信息要求冲突，本次未采用该值。');
   if (!selected || policy === 'malady') return result;
   if (selected.type === 'wokeCount' && Array.isArray(reference.expectedWakes)) {
     const expected = reference.expectedWakes.filter((seat): seat is number => typeof seat === 'number');
@@ -159,7 +162,7 @@ export function informationHistoryEffects(card: HostCard, roleName: RoleName, na
   const resolved = actual.success && actual.data.type === 'action.resolved' ? actual.data : undefined;
   if (type !== 'informationPlan') {
     const hint = details.specialHints?.find(value => value.startsWith('本次信息政策：'))?.slice('本次信息政策：'.length);
-    const policy = hint ?? reference.truthPolicy ?? (resolved?.reason === 'vortox' ? type === 'fishermanAdvice' ? 'unhelpful' : 'false'
+    const policy = reference.reason ?? hint ?? reference.truthPolicy ?? (resolved?.reason === 'vortox' ? type === 'fishermanAdvice' ? 'unhelpful' : 'false'
       : resolved?.reason === 'impaired' ? 'unrestricted' : undefined);
     const note = informationConstraint(policy, message, role, reference.impairment, reference.alignment);
     return note ? [note] : [];

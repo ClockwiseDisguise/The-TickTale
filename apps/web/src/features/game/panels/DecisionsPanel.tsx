@@ -18,6 +18,7 @@ import { DeclarationReviewCard } from '../day/DeclarationReviewCard';
 import { CLAIM_META, declarationRole } from '../day/declarations';
 import { journalRoleName } from '../journal/journalRendering';
 import { MezephelesToolCard, YaggababbleToolCard } from '../day/PhraseToolsCard';
+import { ImmediateMadnessCard } from '../day/ImmediateMadnessCard';
 import {
   MadnessEnforcerCard,
   TinkerRulingCard,
@@ -34,7 +35,9 @@ const STORYTELLER_STATUS_LABELS: Record<string, string> = {
   paused: '已暂停',
 };
 
+type SpeechCard = { id: string; kind: 'speech' };
 type DayDeckCard =
+  | SpeechCard
   | { id: string; kind: 'tinker'; seat: Seat }
   | { id: string; kind: 'madness'; spec: StorytellerMadnessCardSpec }
   | { id: string; kind: 'staticPhrase'; tool: StorytellerPhraseTool }
@@ -42,6 +45,7 @@ type DayDeckCard =
   | { id: string; kind: 'action'; action: NightAction };
 
 type NightDeckCard =
+  | SpeechCard
   | { id: string; kind: 'yaggababble'; tool: StorytellerPhraseTool }
   | { id: '__dawn'; kind: 'dawn' }
   | { id: string; kind: 'action'; action: NightAction };
@@ -79,6 +83,13 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const baseGroups = storytellerTimelineGroups(timeline, snapshot.seats, snapshot.secretSeats);
   const dawnReady = night && !waitingForNight && !snapshot.grimoire?.id;
   const phraseTools = (snapshot.storytellerPhraseTools ?? []).filter(tool => snapshot.seats.some(seat => seat.id === tool.seatId && seat.alive));
+  const speech = snapshot.immediateMadness;
+  const speechGroups: DeckGroup<SpeechCard>[] = speech && !speech.queued ? [{
+    id: '__immediate_madness', label: '禁卫军', title: '禁卫军 · 裁定求死言论', roleId: speech.role,
+    isStatic: true, cards: [{ id: '__immediate_madness', kind: 'speech' }],
+  }] : [];
+  const speechCard = speech && <ImmediateMadnessCard key={`${snapshot.phase}:${snapshot.round}`}
+    snapshot={snapshot} tool={speech} send={send} begin={begin} now={now} />;
 
   const nightPhraseGroups: DeckGroup<NightDeckCard>[] = phraseTools
     .filter(tool => tool.kind === 'yaggababble' && (snapshot.round > 1 && !tool.triggeredToday || (tool.triggeredToday ?? 0) > (tool.killsUsedToday ?? 0)))
@@ -106,9 +117,10 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   }));
 
   const nightGroups: DeckGroup<NightDeckCard>[] = [
+    ...(night ? speechGroups : []),
     ...(night ? nightPhraseGroups : []),
     ...nightActionGroups,
-    ...(!live && night && nightActionGroups.length ? [{
+    ...(!live && night && (nightActionGroups.length || speechGroups.length) ? [{
       id: '__dawn',
       label: '黎明结算',
       title: '黎明结算',
@@ -129,6 +141,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const Deck = live ? LiveActionDeck : ActionDeck;
   const nightDeck = !!nightGroups.length && <Deck key={live ? `N${snapshot.round}` : undefined} groups={nightGroups} current={nightCursor}
     returnHint={needsDecision(action) ? '有行动待你决策' : undefined} render={(item, controls) => {
+    if (item.kind === 'speech') return speechCard;
     if (item.kind === 'yaggababble') {
       return <YaggababbleToolCard {...props} tool={item.tool} />;
     }
@@ -151,6 +164,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const livingTinkers = deriveLivingTinkerSeats(snapshot);
   const madnessCards = deriveStorytellerMadnessCards(snapshot);
   const dayStaticGroups: DeckGroup<DayDeckCard>[] = [
+    ...speechGroups,
     ...livingTinkers.map(seat => {
       const id = `__tinker:${seat.id}`;
       return {
@@ -216,7 +230,8 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     const isPending = group.cards.some(card => card.action.decision && ['active', 'delegated'].includes(card.action.status));
     // Follow-up rulings belong to the same role holder's standing tool.
     const standingGroup = dayStaticGroups.find(candidate => candidate.roleId === group.roleId && candidate.cards.some(card => {
-      const holderId = card.kind === 'madness' ? (card.spec.enforcerSeat ?? card.spec.targetSeat).id
+      const holderId = card.kind === 'speech' ? snapshot.seats.find(seat => seat.number === speech?.seat)?.id
+        : card.kind === 'madness' ? (card.spec.enforcerSeat ?? card.spec.targetSeat).id
         : card.kind === 'tinker' ? card.seat.id : card.kind === 'staticPhrase' ? card.tool.seatId : undefined;
       return holderId && group.cards.every(item => item.action.actorId === holderId);
     }));
@@ -261,6 +276,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor}
         returnHint={dayNeedsDecision ? '有行动待你决策' : undefined} render={(item, controls) => {
         if (item.kind === 'tinker') return <TinkerRulingCard seat={item.seat} snapshot={snapshot} send={send} confirm={confirm} />;
+        if (item.kind === 'speech') return speechCard;
         if (item.kind === 'madness') return <MadnessEnforcerCard spec={item.spec} snapshot={snapshot} send={send} />;
         if (item.kind === 'staticPhrase') {
           return item.tool.kind === 'mezepheles'
@@ -289,6 +305,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
         </div>}
         {!live && night && snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>逐项确认常规行动</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
       </div>
+      {speech?.queued && action && action.decision?.type !== 'madness' && <p className="game-callout" role="status">已记录发言。请先完成当前行动，随后裁定仍有效的言论。</p>}
       {nightDeck}
       {night && !nightGroups.length && waitingForNight && <div className="action-shell__waiting" role="status"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p>等待夜晚推进…</p></div>}
     </>}

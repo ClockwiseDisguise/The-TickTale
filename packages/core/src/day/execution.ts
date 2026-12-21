@@ -17,6 +17,8 @@ export class ExecutionError extends Error {
 }
 
 export interface ExecutionDeps {
+  /** An immediately announced night execution reveals only its own target. */
+  readonly announceAtNight?: boolean;
   readonly progress?: PendingExecution;
   readonly registry?: import('../plugin/plugin-registry.js').CharacterRegistry;
   readonly bus: DayBus;
@@ -155,10 +157,10 @@ export async function executeSeat(
       ...(identity && died ? {deceasedIdentity: identity} : {}),
       player: { seat: after.seat, alive: after.alive },
       ...(nominatorSeat === undefined ? {} : {nominator: {seat: nominatorSeat, alive: findPlayer(state, nominatorSeat)?.alive ?? false}}),
-    }, {executionDied: died, executionPrivate: state.phase === 'night'}, progress?.after);
+    }, {executionDied: died, executionPrivate: state.phase === 'night' && !deps.announceAtNight}, progress?.after);
 
     const announced = [...outcome.actuallyDied, ...(resolution.revealed ?? []).map(seat=>({seat}))];
-    for (const death of state.phase === 'day' ? announced : []) {
+    for (const death of state.phase === 'day' ? announced : deps.announceAtNight && died ? [{ seat }] : []) {
       if (isAliveForRules(findPlayer(state,death.seat)!)) continue;
       recordGameEvent(state, { audience: {kind:'public'}, event: {type:'life.announced',seat:death.seat,alive:false,atDawn:false} });
     }

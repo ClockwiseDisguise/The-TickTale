@@ -39,6 +39,7 @@ export async function runDeathTriggers(
     player: { seat: target.seat, alive: false },
     tags: intent.tags,
     sourceSeat: intent.sourceSeat,
+    ...(intent.sourceRole ? {sourceRole:intent.sourceRole} : {}),
     phase: state.phase,
   };
 
@@ -77,5 +78,9 @@ export async function runDeathTriggers(
   for (const entry of activeAbilityBindings(state, deps.registry, deps, { excludeSeat: target.seat })) {
     const listener = entry.plugin.hooks.onOtherDeath;
     if (listener) await listener(await entry.buildContext(), event);
+  }
+  for (const entry of activeAbilityBindings(state, deps.registry, deps, { excludeSeat: target.seat })) {
+    const after = entry.plugin.hooks.onAfterDeathReactions;
+    if (after) await after(await entry.buildContext(),event);
   }
 }

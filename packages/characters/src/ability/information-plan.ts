@@ -1,3 +1,4 @@
+import { consumeBrew, mischief, previewBrew } from './role-information.js';
 import type {
   GameInformation, InformationOption, InformationPlan, InformationPlanAnswer, InformationPlanForm,
   PluginContext, RegisteredIdentity, RegistrationPlan, RegistrationPlanChoice,
@@ -140,15 +141,22 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   readonly consideredSeats?: number[];
   readonly referenceDetails?: Record<string, unknown>;
 }): Promise<GameInformation> {
-  const forced = forcedFalseInformation(ctx); const malady = impaired(ctx);
+  const proposed = previewBrew(ctx, options.messages);
+  // Unlike Vortox, there is no published precedence here. Only combine the
+  // effects for readings that can satisfy both constraints at the same time.
+  const conflicts = (outcome: InformationOutcome) => !!proposed && mischief(ctx) && !outcome.arbitrary
+    && (outcome.truthful ?? [outcome.reference]).some(value => informationEqual(value, proposed));
+  const brew = proposed && options.outcomes.some(outcome => !conflicts(outcome)) ? proposed : undefined;
+  const forced = !brew && forcedFalseInformation(ctx); const malady = !brew && impaired(ctx);
   const hasRuling = registration.queries.some(query => query.candidates.length > 1);
   const variants = new Map<string, { id: string; choices: readonly RegistrationPlanChoice[]; changes: InformationPlanForm['registrationVariants'][number]['changes'] }>();
   const rows: { message: GameInformation; variants: string[] }[] = [];
   const exemptVariants = new Set<string>();
   for (const outcome of options.outcomes) {
+    if (brew && conflicts(outcome)) continue;
     const truthful = outcome.truthful ?? [outcome.reference];
     const domain = outcome.messages ?? options.messages;
-    const messages = forced && !outcome.arbitrary ? domain.filter(message => !truthful.some(truth => informationEqual(message, truth)))
+    const messages = brew ? [brew] : forced && !outcome.arbitrary ? domain.filter(message => !truthful.some(truth => informationEqual(message, truth)))
       : malady || outcome.arbitrary ? domain
       : outcome.messages ? truthful.filter(truth => domain.some(message => informationEqual(message, truth))) : truthful;
     const key = choiceKey(outcome.choices);
@@ -216,10 +224,11 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
       ...(answer.registrationVariantId === undefined ? {} : { registrationVariantId: answer.registrationVariantId }) };
   } };
   const constrained = (forced || malady) && rows.some(row => row.variants.some(id => !exemptVariants.has(id)));
-  const reason = !constrained ? 'information' : forced ? 'vortox' : malady ? 'malady' : 'information';
+  const reason = brew ? 'niangjiushi' : !constrained ? 'information' : forced ? mischief(ctx) ? 'xionghaizi' : 'vortox' : malady ? 'malady' : 'information';
   const impairment = impairmentCause(ctx);
   const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: options.prompt, form, schema,
     reference: { reason, ...(options.actual ? { truth: options.actual } : {}),
+      ...(proposed && !brew ? { conflictingBrew: proposed } : {}),
       ...(reason === 'malady' && impairment ? { impairment } : {}),
       ...(constrained && exemptVariants.size ? { exemptVariants: form.registrationVariants.filter(variant => exemptVariants.has(variant.id)) } : {}),
       ...(registrationResults.length ? { registrationResults } : {}),
@@ -229,11 +238,12 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   const variant = byId.get(answer.registrationVariantId ?? defaultVariantByOption[selected.id] ?? row.variants[0]!)!;
   await ctx.registration.commit(registration, variant.choices);
   await ctx.inform(selected.message);
+  await consumeBrew(ctx);
   const outcome = options.outcomes.find(outcome => choiceKey(outcome.choices) === choiceKey(variant.choices))!;
   const reference = (outcome.truthful ?? [outcome.reference]).find(message => informationEqual(message, selected.message)) ?? outcome.reference;
   const falseRequired = forced && !outcome.arbitrary;
-  ctx.action.resolve({ outcome: falseRequired || malady ? 'ineffective' : 'effective', ...(outcome.referenceKnown === false ? {} : { referenceMessage: reference }),
-    ...(falseRequired ? { reason: 'vortox' } : malady ? { reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired' } : {}),
+  ctx.action.resolve({ outcome: falseRequired || malady || (brew && !informationEqual(reference,selected.message)) ? 'ineffective' : 'effective', ...(outcome.referenceKnown === false ? {} : { referenceMessage: reference }),
+    ...(brew ? { reason: 'niangjiushi' } : falseRequired ? { reason: mischief(ctx) ? 'xionghaizi' : 'vortox' } : malady ? { reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired' } : {}),
     ...(options.consideredSeats ? { consideredSeats: options.consideredSeats } : {}) });
   return selected.message;
 }

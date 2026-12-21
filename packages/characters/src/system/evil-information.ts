@@ -82,6 +82,7 @@ export const evilInformation: SystemAbility = {
     }
     const legion = demons.filter(d => view.players.find(p => p.seat === d.seat)?.role === 'legion').map(d => d.seat);
     for (const demon of demons) {
+      if (view.players.find(p => p.seat === demon.seat)?.role === 'taowu') continue;
       const recipients = legion.includes(demon.seat) ? legion : [demon.seat];
       if (recipients[0] === demon.seat) plans.push({
         key: `recognition:${trigger}`, deliveryKey: `recognition:demon:${demon.seat}`, actorSeat: demon.seat, order: 14,

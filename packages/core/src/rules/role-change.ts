@@ -19,11 +19,15 @@ export class RoleChangeError extends Error {
 export interface RoleMutation {
   readonly seat: number;
   readonly nextRole: RoleId;
+  /** An exchange can carry a spent one-use ability with the role. */
+  readonly carryUsesFrom?: number;
   /** By default the seat keeps its alignment. */
   readonly alignment?: Alignment;
 }
 
 export interface RoleBatchOptions {
+  /** Hold the new identity through the originating effect, or until nightfall during the day. */
+  readonly deferIdentity?: true;
   /** Limit assignments to the role's declared capacity, subject to interaction exceptions. */
   readonly enforceRoleLimits?: boolean;
 }
@@ -72,7 +76,7 @@ export function projectRoleState(
     grants.splice(grants.indexOf(grant),1);
     for (const child of grants.filter(item => item.granter?.instanceId === grant.id)) revoke(child);
     release({instanceId:grant.id,seat:grant.seat,role:grant.role});
-    state.silencedAbilities = state.silencedAbilities?.filter(item => item.sourceInstance !== grant.id);
+    state.silencedAbilities = state.silencedAbilities?.filter(item => item.permanent || item.sourceInstance !== grant.id);
   }
   for (const change of plan) {
     if (change.before === change.nextRole) continue;
@@ -98,6 +102,11 @@ export function validateRoleChanges(
   const rules = registry.interactions?.all() ?? [];
   for (const change of plan) {
     const target = players.find(p => p.seat === change.seat)!;
+    const collective = (id:string) => registry.get(id)?.setup?.rules?.includes('replace-good-with-self');
+    if (collective(change.nextRole) && (target.alignment !== 'good' || change.beforeAlignment !== 'good' || registry.get(change.before)?.team === 'traveler'))
+      throw new RoleChangeError('this role is only available to good non-travelers');
+    if (collective(change.before) && change.nextRole !== change.before && players.some(p => p.role === change.before))
+      throw new RoleChangeError('a single member of this group cannot change role');
     if (rules.some(rule => rule.hooks.allowsRoleChange?.(projected,target,change.nextRole) === false)) {
       throw new RoleChangeError('role change is forbidden by an interaction');
     }

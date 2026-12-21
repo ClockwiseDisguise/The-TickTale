@@ -3005,5 +3005,131 @@
       "checkedAt": "2026-12-21",
       "sections": {}
     }
+  },
+  {
+    "id": "Wudaozhe",
+    "name": "悟道者",
+    "englishName": "Enlightened One",
+    "category": "townsfolk",
+    "text": "你以为自己是外来者，却没有那个角色的能力。邪恶玩家的能力选中你或即将影响你时，你先变为一个不在场的镇民。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%82%9F%E9%81%93%E8%80%85&oldid=6443",
+      "revisionId": 6443,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Xizi",
+    "name": "戏子",
+    "englishName": "Actor",
+    "category": "townsfolk",
+    "text": "你认识其他戏子。无论戏子有几人、是否存活，胜负只对调一次。[所有善良玩家都是戏子]",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%88%8F%E5%AD%90&oldid=6435",
+      "revisionId": 6435,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Xionghaizi",
+    "name": "熊孩子",
+    "englishName": "Rascal",
+    "category": "townsfolk",
+    "text": "每夜选一个镇民角色。直到下个黄昏，该角色的能力产生的信息必须有误。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%86%8A%E5%AD%A9%E5%AD%90&oldid=5250",
+      "revisionId": 5250,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Jinweijun",
+    "name": "禁卫军",
+    "englishName": "Imperialist",
+    "category": "minion",
+    "text": "有玩家向他人「疯狂」地表达想死的愿望时，说书人可能当场处决他。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A6%81%E5%8D%AB%E5%86%9B&oldid=4242",
+      "revisionId": 4242,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Taowu",
+    "name": "梼杌",
+    "englishName": "Tao Wu",
+    "category": "demon",
+    "text": "除首夜外，每夜选择一名玩家使其死亡。你即将死亡时，若有存活且具有能力的爪牙，改为其中一人失去能力。你不获知恶魔信息。",
+    "edition": "huadeng-1",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%BC%E6%9D%8C&oldid=5872",
+      "revisionId": 5872,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Limao",
+    "name": "狸猫",
+    "englishName": "Dragon Li",
+    "category": "townsfolk",
+    "text": "除首夜外，每夜选一人。若他是镇民或外来者，且当晚死于邪恶角色的能力，你们交换角色。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8B%B8%E7%8C%AB&oldid=6322",
+      "revisionId": 6322,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Mengpo",
+    "name": "孟婆",
+    "englishName": "Meng Po",
+    "category": "minion",
+    "text": "除首夜外，每夜可选一名存活玩家。他须选择永久失去能力，或死亡并保留能力到下个黄昏。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AD%9F%E5%A9%86&oldid=6418",
+      "revisionId": 6418,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Niangjiushi",
+    "name": "酿酒师",
+    "englishName": "Brewer",
+    "category": "minion",
+    "text": "每夜选一个镇民角色，替他拟一条消息。他下次凭自身能力获取信息时，会收到你拟的内容。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%BF%E9%85%92%E5%B8%88&oldid=6282",
+      "revisionId": 6282,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    }
+  },
+  {
+    "id": "Guhuoniao",
+    "name": "姑获鸟",
+    "englishName": "Guhornia",
+    "category": "demon",
+    "text": "除首夜外，每夜选择一名玩家使其死亡。爪牙死于处决时，你可能获得他当时的能力，每局限一次。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A7%91%E8%8E%B7%E9%B8%9F&oldid=6345",
+      "revisionId": 6345,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    }
   }
 ]

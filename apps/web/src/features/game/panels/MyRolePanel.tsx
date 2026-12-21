@@ -40,6 +40,8 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   if (!role) return <div className="game-panel-body"><EmptyState title="角色尚未分发" description={snapshot.selfSeatId ? '你已落座，等待说书人完成配置并分发角色。' : '请选择一个空座位入座。'} icon={<Moon size={38} />} /></div>;
   const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
   const personalEntries = personalJournalEntries(snapshot.journal, selfSeat);
+  const forgotten = personalEntries.some(({event}) => event.type === 'information.received' && event.recipientSeat === selfSeat
+    && event.actualMessage.type === 'abilityState' && event.actualMessage.permanent);
   const initialEventIds = new Set(personalEntries.filter(entry => entry.event.type === 'information.received'
     && entry.event.channel === 'setup' && entry.event.actualMessage.type === 'identity' && entry.day === 0 && !entry.actionId).map(entry => entry.id));
   const initialAction = (item: NonNullable<typeof snapshot.myAction>) => item.information?.initialIdentity
@@ -122,8 +124,8 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     : snapshot.phase === 'finished' ? '本局已结束。' : '当前无需操作。';
   return <div className="game-panel-body"><div className="my-role-summary">
     <div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><div className="my-role-meta"><span className={`faction-label faction-label--${faction}`}><GameText text={faction === 'good' ? '善良阵营' : '邪恶阵营'} /></span><span className={`role-category-label role-category-label--${role.category}`}>{CATEGORY_NAMES[role.category]}</span>{snapshot.myRole?.remaining !== undefined && <span className="remaining-uses-inline">剩余 <strong>{snapshot.myRole.remaining}</strong> 次</span>}</div></div></div>
-    <p className="ability-description">{role.text}</p>
-    {extraAbilities.length > 0 && <div className="my-role-abilities" aria-label="当前拥有的额外能力">
+    <p className="ability-description">{forgotten ? '你没有能力。' : role.text}</p>
+    {!forgotten && extraAbilities.length > 0 && <div className="my-role-abilities" aria-label="当前拥有的额外能力">
       <div className="my-role-abilities__rule" aria-hidden="true" />
       <div className="my-role-abilities__content">
         <span className="my-role-abilities__label">你当前拥有的能力为</span>

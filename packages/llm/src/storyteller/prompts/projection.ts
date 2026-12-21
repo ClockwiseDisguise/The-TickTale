@@ -275,7 +275,10 @@ export function projectQuestion(
 }
 
 export function projectPresentedQuestion(question: StorytellerQuestion, context?: StorytellerPromptContext): ProjectedStorytellerInput {
-  const projectedContext = projectPromptContext(context);
+  // Immediate rulings cannot draw on previous speech, private roles or the game balance.
+  const projectedContext = projectPromptContext(context && question.type === 'freeform' && question.form?.type === 'madness' && question.form.immediate
+    ? { phase: context.phase, day: context.day, night: context.night, ruleKnowledge: context.ruleKnowledge }
+    : context);
   return {
     ...(projectedContext === undefined ? {} : { context: projectedContext }),
     question: projectQuestionBody(question),

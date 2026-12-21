@@ -9,6 +9,7 @@ export const SETUP_RULES = [
   'no-evil-characters',
   'replace-minions-with-self',
   'majority-self',
+  'replace-good-with-self',
 ] as const;
 
 export type SetupRule = (typeof SETUP_RULES)[number];

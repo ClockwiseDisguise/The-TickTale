@@ -16,7 +16,7 @@ async function refresh(ctx: PluginContext, initial = false): Promise<void> {
   const previous = records(ctx);
   if (ctx.state.deferNeighbourPoison) return;
   const added = targets.filter(seat => !previous.some(r => r.target === seat));
-  if (!initial && added.length && ctx.clock.phase === 'night' && !impaired(ctx)
+  if (!initial && added.length && !impaired(ctx)
     && await ctx.interceptInfluence?.(ctx.players.filter(p => added.includes(p.seat)))) {
     await ctx.update(d => {
       for (const record of previous) if (!targets.includes(record.target)) d.effects.end(record.effectId);
@@ -40,7 +40,7 @@ async function refresh(ctx: PluginContext, initial = false): Promise<void> {
 export const noDashii = defineCharacter('no-dashii', '诺 - 达鲺', {
   team: 'demon', order: 166,
   hooks: {
-    onSetup: ctx => refresh(ctx, ctx.clock.nightNumber <= 1),
+    onSetup: ctx => refresh(ctx, ctx.inPreSetup || ctx.clock.nightNumber <= 1 && !ctx.action.id),
     onRoleChanged: ctx => refresh(ctx),
     onNight: ctx => snvDemonKill(ctx, '诺 - 达鲺'),
     onDawn: async ctx => {

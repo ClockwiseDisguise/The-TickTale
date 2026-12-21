@@ -55,6 +55,14 @@ export const boffin = defineCharacter('boffin', '科学怪人', {
   setup: { initialization: 'firstNight' },
   hooks: {
     onSetup: ctx => synchronize(ctx, false),
+    onAbilityTriggered: async (ctx,event) => {
+      const previous = record(ctx);
+      if (event.kind !== 'exchangeGift' || typeof event.data !== 'string' || previous?.role !== 'limao' || previous.seat !== event.source.seat) return;
+      const grant = await ctx.grantAbility!({seat:previous.seat,role:event.data,impairmentMode:'granter',persistAfterOwnerDeath:continuesAfterDeath(event.data)});
+      await ctx.update(d => { d.state.boffin = {id:grant.id,seat:previous.seat,role:grant.role} satisfies Gift; });
+      await ctx.revokeAbility!(previous.id);
+      await informGift(ctx);
+    },
     onFirstNight: async ctx => { const previous = record(ctx); await synchronize(ctx, false); await informGift(ctx, !!previous && previous.id === record(ctx)?.id); },
     onRoleChanged: ctx => synchronize(ctx, true),
     onOtherDeath: ctx => synchronize(ctx, true),

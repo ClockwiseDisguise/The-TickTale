@@ -1,3 +1,4 @@
+import { withDeathRequest } from '../ability/xizi-request.js';
 import type {PluginContext} from '@ticktale/core';
 import {defineCharacter} from '../define-character.js';
 import {impaired} from '../ability/ability.js';
@@ -9,7 +10,7 @@ async function announce(ctx: PluginContext): Promise<void> {
   await ctx.update(draft => {draft.state.leviathanAnnouncedDay = day;});
   await ctx.announce('利维坦在场。现在是第' + day + '天。');
 }
-export const leviathan = defineCharacter('leviathan', '利维坦', {team: 'demon', hooks: {
+export const leviathan = defineCharacter('leviathan', '利维坦',withDeathRequest({team: 'demon', hooks: {
   onSetup: async ctx => {if (ctx.clock.dayNumber > 0 || ctx.clock.phase === 'day') await announce(ctx);},
   onDawn: announce,
   onRevived: async ctx => {await ctx.update(draft => {delete draft.state.leviathanAnnouncedDay;}); await announce(ctx);},
@@ -38,4 +39,4 @@ export const leviathan = defineCharacter('leviathan', '利维坦', {team: 'demon
     return null;
   },
   passive: {expectedNightWake: ctx => ctx.interactions.forecastWakes().includes(ctx.self.seat)},
-}});
+}}));

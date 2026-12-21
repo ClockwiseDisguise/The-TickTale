@@ -1,3 +1,4 @@
+import { mischief } from './role-information.js';
 import type { FreeformQuestion, InformationForm, JsonObject, GameInformation, PairInformationForm, PlayerRef, PluginContext, Team } from '@ticktale/core';
 import { informationEqual, informationSchema, validateFakeInfo } from '../validation/fake-info.js';
 import { pairInformationSchema } from '../validation/pair-information.js';
@@ -20,7 +21,7 @@ export function impairmentCause(ctx: Pick<PluginContext, 'ability' | 'self'>) {
 }
 /** Vortox overrides malady freedom: the delivered Townsfolk information must be false. */
 export function forcedFalseInformation(ctx: PluginContext): boolean {
-  return !!ctx.informationPolicy?.falseTownsfolk && (ctx.self.team === 'townsfolk'
+  return mischief(ctx) || !!ctx.informationPolicy?.falseTownsfolk && (ctx.self.team === 'townsfolk'
     || ctx.ability.mode === 'actual' && ctx.character?.(ctx.ability.role)?.team === 'townsfolk');
 }
 /** Trusted player snapshots must stay inside plugins. */

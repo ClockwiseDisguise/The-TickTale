@@ -37,7 +37,7 @@ export interface NightControl {
   suppress(target: PlayerRef): void;
 
   /** Skip the target's pending own-role wake, retaining its delayed resolution. */
-  suppressWake(target: PlayerRef): void;
+  suppressWake(target: PlayerRef, onlyRole?: string): void;
 
   /**
    * 目标重新变成存活状态后（复活），按他现在的角色把今晚还没到的

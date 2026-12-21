@@ -34,6 +34,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
   const savantPrompt = savant && (savant.truthPolicy === 'oneTrue' ? '请给博学者写两条信息，一条真，一条假。' : '请给博学者写两条信息。');
   const artist = decision.artistInformation;
   const madness = decision.madness;
+  const deathWish = madness?.immediate;
   const madRoleId = madness?.role && (ROLES.find(role => role.id.toLowerCase() === madness.role!.toLowerCase())?.id ?? madness.role);
   const ruling = decision.booleanRuling;
   const choice = decision.information?.shape === 'choice' ? decision.information : undefined;
@@ -55,7 +56,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
     : choice ? <button className="button button--primary" disabled={blocked || !chosen} onClick={() => chosen && submitAnswer(chosen)}><DeliveryLabel /></button>
     : ruling ? <button className="button button--primary" disabled={blocked || !['true','false'].includes(answer)} onClick={() => submitAnswer(answer === 'true')}>确认行动</button> : undefined;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submitted}
-    description={savantPrompt ?? (ruling ? decision.prompt : madness ? '是否处决该玩家？' : undefined)} contentMode={savant ? 'editor' : 'standard'} specialEffects={savantEffect ? <p>{savantEffect}</p> : undefined}
+    description={savantPrompt ?? (ruling || deathWish ? decision.prompt : madness ? '是否处决该玩家？' : undefined)} contentMode={savant ? 'editor' : 'standard'} specialEffects={savantEffect ? <p>{savantEffect}</p> : undefined}
     title={dreamer ? '筑梦师信息' : savant ? '博学者信息' : artist ? '艺术家回答' : madness ? '疯狂裁定' : ruling ? rulingLabel : '告知信息'} footer={footer}>
     {dreamer && <>
       <ChoiceResultCard label="查验目标" playerIds={[String(dreamer.targetSeat)]} roleIds={[]} seats={snapshot.seats} />
@@ -81,7 +82,8 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
       <ChoiceResultCard label="能力选择的对象" seats={snapshot.seats}
         playerIds={[snapshot.seats.find(seat => seat.number === madness.player.seat)?.id ?? String(madness.player.seat)]}
         roleIds={madRoleId ? [madRoleId] : action.roleTargets} />
-      <RoundOptions label="疯狂处理" options={[{ id: 'true', label: '是' }, { id: 'false', label: '否' }]} selected={answer} disabled={blocked} onChange={setAnswer} />
+      {deathWish && <p className="public-declaration__text">「{madness.evidence}」</p>}
+      <RoundOptions label="疯狂处理" options={[{ id: 'true', label: deathWish ? '立即处决' : '是' }, { id: 'false', label: deathWish ? '放过' : '否' }]} selected={answer} disabled={blocked} onChange={setAnswer} />
     </>}
     {choice && <>
       {slotChoices ? <InformationPlanChoice options={messageOptions} selected={messageOptions.find(option => option.id === answer)} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={blocked} onChange={setAnswer} />

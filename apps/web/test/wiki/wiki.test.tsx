@@ -68,6 +68,7 @@ it('finds both Huadeng seasons and opens the pinned summary by its English name'
   const search = screen.getByLabelText(/搜索角色/);
   fireEvent.change(search, { target: { value: '华灯初上' } });
   expect(screen.getByRole('button', { name: '查看店小二的百科详情' }).textContent).toContain('华灯初上');
+  expect(screen.getByRole('button', { name: '查看熊孩子的百科详情' }).getAttribute('data-category')).toBe('townsfolk');
   expect(screen.queryByText('知府')).toBeNull();
   fireEvent.change(search, { target: { value: 'prefect' } });
   const prefect = screen.getByRole('button', { name: '查看知府的百科详情' });

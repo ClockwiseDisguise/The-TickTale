@@ -1,3 +1,4 @@
+import { findPrince } from '../../ability/limao.js';
 import type {InteractionRule, PluginContext} from '@ticktale/core';
 import {getInteractionDescription} from '@ticktale/content/interaction-rules';
 import {confirmAction, impaired, playerRef} from '../../ability/ability.js';
@@ -44,7 +45,7 @@ export function demonNightBenefit(id: string, role: string, anyAlignment = false
         });
         // Keep the chosen reading across confirmation. Reading it twice could ask
         // the storyteller to make two different rulings about the same selection.
-        const applies = () => ctx.abilityProviders(role).some(player => player.seat === target.seat);
+        const applies = () => role === 'limao' ? !!findPrince(ctx,target) : ctx.abilityProviders(role).some(player => player.seat === target.seat);
         const matched = applies();
         const lethal = role === 'banshee';
         const preview = matched && eligible && !impaired(ctx);
@@ -67,7 +68,10 @@ export function demonNightBenefit(id: string, role: string, anyAlignment = false
         }
         if (applies()) {
           if (lethal) await ctx.kill(target, {tags: ['demon-ability']});
-          else await ctx.triggerAbility(target, role, {kind: 'nightBenefit', source: playerRef(ctx.self)});
+          else if (role === 'limao') {
+            const prince = findPrince(ctx,target);
+            if (prince) await ctx.triggerAbility({seat:prince.source,alive:true},role,{kind:'nightBenefit',target,source:playerRef(ctx.self)},prince.instance);
+          } else await ctx.triggerAbility(target, role, {kind: 'nightBenefit', source: playerRef(ctx.self)});
         }
         ctx.action.resolve({outcome: 'effective', targetSeat: target.seat});
       });

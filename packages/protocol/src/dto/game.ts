@@ -31,7 +31,7 @@ export const dreamerInformationFormSchema = z.strictObject({
 }).refine(form => form.pairs.every(pair => form.goodRoles.includes(pair.goodRole) && form.evilRoles.includes(pair.evilRole)), 'invalid Dreamer role pair');
 export const savantInformationFormSchema = z.strictObject({ type: z.literal('savantInformation'), truthPolicy: z.enum(['oneTrue', 'bothFalse', 'unrestricted']) });
 export const artistInformationFormSchema = z.strictObject({ type: z.literal('artistInformation'), question: z.string().min(1).max(4096), answers: z.array(z.enum(['yes', 'no', 'unknown'])).min(1).max(3) });
-export const madnessFormSchema = z.strictObject({ type: z.literal('madness'), player: z.strictObject({ seat: seatSchema, alive: z.boolean() }), role: identifierSchema.optional(), evidence: z.string().max(4096) });
+export const madnessFormSchema = z.strictObject({ type: z.literal('madness'), player: z.strictObject({ seat: seatSchema, alive: z.boolean() }), role: identifierSchema.optional(), evidence: z.string().max(4096), immediate: z.literal(true).optional() });
 export const booleanRulingFormSchema = z.strictObject({ type: z.literal('booleanRuling'), yesLabel: z.string().min(1).max(100), noLabel: z.string().min(1).max(100) });
 export const textInputSchema = z.strictObject({
   label: z.string().min(1).max(100), submitLabel: z.string().min(1).max(100),
@@ -246,6 +246,10 @@ export const declarationReviewDetailsSchema = z.strictObject({ id:z.string().reg
   reviewEffect:z.string().min(1).max(500).optional() });
 export const dayAbilitySchema = z.strictObject({ role:identifierSchema, guessRole:identifierSchema.optional(), epoch:z.string().min(1).max(4096), remaining:z.number().int().nonnegative().safe(), firstDay:z.number().int().nonnegative().optional(), usedToday:z.boolean().optional(), publiclyDead:z.boolean().optional() });
 export const gameSchema = z.strictObject({
+  immediateMadness: z.strictObject({
+    role: identifierSchema, seat: z.number().int().min(0).max(20), queued: z.boolean(), windowMs: z.number().int().positive(),
+    statements: z.array(z.strictObject({ seat: seatSchema, seq: z.number().int().positive(), body: visibleTextSchema(300), expiresAt: timestampSchema })).max(20),
+  }).optional(),
   actionCards: z.array(actionCardSchema).max(2000).optional(),
   phaseCompletions: z.array(phaseCompletionSchema).max(20).optional(),
   confirmRoutineActions: z.boolean().optional(),
@@ -319,7 +323,12 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('recordPhraseTrigger'), seat: seatSchema, phraseKey: z.string().min(1).max(1000), channel: z.enum(['public', 'private']), count: z.number().int().positive().max(1000).optional(), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) }),
   z.strictObject({ type: z.literal('useStorytellerAbility'), seat: seatSchema, abilityId: z.string().min(1).max(1000), targets: z.array(seatSchema).max(20), instanceId: z.string().min(1).max(1000).optional(), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) }),
   z.strictObject({ type: z.literal('privateVisit'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), request: z.strictObject({type:identifierSchema,question:visibleTextSchema(4096).optional()}) }),
-  z.strictObject({ type: z.literal('judgeMadness'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), target: seatSchema, evidence: visibleTextSchema(4096).or(z.literal('')) }),
+  z.strictObject({ type: z.literal('judgeMadness'), intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), target: seatSchema, evidence: visibleTextSchema(4096).or(z.literal('')),
+    speech: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('public'), seq: z.number().int().positive().safe() }),
+      z.strictObject({ kind: z.literal('witness'), phase: z.enum(['day', 'night']), round: z.number().int().positive().safe(), at: timestampSchema }),
+    ]).optional(),
+  }),
   z.strictObject({ type: z.literal('enterDay') }),
   z.strictObject({ type: z.literal('endDay') }),
   z.strictObject({ type: z.literal('publicClaim'), claim: publicClaimCommandSchema, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional() }),

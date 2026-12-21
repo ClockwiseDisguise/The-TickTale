@@ -55,6 +55,7 @@ export interface InteractionRoleChange {
   readonly after: RoleId;
   readonly beforeAlignment: Alignment;
   readonly previousInstanceId: string;
+  readonly silencedSeats?: readonly number[];
 }
 export interface GrimoireProjectionQuery {
   readonly observer: number;

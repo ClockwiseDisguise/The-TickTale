@@ -70,6 +70,7 @@ export interface CommandResult {
 }
 
 export interface GameEngineDeps {
+  readonly isSpeechCurrent?: import('./game-loop.js').GameLoopDeps['isSpeechCurrent'];
   /** Live in-person storytelling can present one hook as one timeline group. */
   readonly groupImplicitActions?: boolean;
   readonly publicDayPolicy?: import('./game-loop.js').GameLoopDeps['publicDayPolicy'];
@@ -132,7 +133,9 @@ export interface GameEngine {
   dispatch(command: Command): Promise<CommandResult>;
   readonly canInterruptDay: boolean;
   interruptPublicClaim(command: Extract<Command, { type: 'publicClaim' }>): Promise<CommandResult>;
-  interruptMadness(command: Extract<Command, { type: 'judgeMadness' }>): Promise<CommandResult>;
+  readonly immediateMadnessSource: GameLoop['immediateMadnessSource'];
+  readonly canInterruptNight: boolean;
+  interruptMadness(command: Extract<Command, { type: 'judgeMadness' }>, publish?: () => Promise<void>): Promise<CommandResult>;
 }
 
 export function createGameEngine(deps: GameEngineDeps): GameEngine {
@@ -214,8 +217,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       inPreSetup: () => inPreSetup,
       onWinCheck: () => gameLoop.checkWin(),
       activeNightControl: (seat,role,grant) => activeNightScheduler?.controlFor(seat,role,grant),
-      onRoleChanged: (seat, known) => {
-        deps.onIdentityChanged?.(seat,known);
+      onIdentityKnown: deps.onIdentityChanged,
+      onRoleChanged: seat => {
+
         activeNightScheduler?.rescheduleAfterRoleChange(seat);
       },
       onAbilityGranted: (grant) => {
@@ -227,6 +231,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     });
 
     const gameLoop = createGameLoop({
+      isSpeechCurrent: deps.isSpeechCurrent,
       publicDayPolicy: deps.publicDayPolicy,
       scriptRoles: request.script.roles,
       state: created,
@@ -333,7 +338,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         result = await started.loop.useStorytellerAbility(command);
         break;
       case 'judgeMadness':
-        result = await started.loop.judgeMadness(command.target, command.evidence, command.intentId);
+        result = await started.loop.judgeMadness(command.target, command.evidence, command.intentId, command.speech);
         break;
       case 'enterDay':
         result = await started.loop.enterDay();
@@ -452,11 +457,13 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       const result = await started.loop.interruptPublicClaim({ player: command.actor.seat, claim: command.claim, intentId: command.intentId });
       return { type: 'publicClaim', ...result, journalSeq: appendedRange(started.state, before) };
     },
-    async interruptMadness(command) {
-      const started = requireRunning();
+    get canInterruptNight() { return current?.loop.canInterruptNight ?? false; },
+    get immediateMadnessSource() { return current?.loop.immediateMadnessSource; },
+    async interruptMadness(command, publish) {
+      const started = command.speech && current?.loop.canInterruptNight ? current : requireRunning();
       assertCommand(started.state, command, registry);
       const before = started.state.journal.entries.length;
-      const result = await started.loop.interruptMadness(command.target, command.evidence, command.intentId);
+      const result = await started.loop.interruptMadness(command.target, command.evidence, command.intentId, command.speech, publish);
       return { type: 'judgeMadness', ...result, journalSeq: appendedRange(started.state, before) };
     },
     dispatch,
@@ -537,16 +544,20 @@ function createInitialState(
 
   const deferred = request.seats.some(seat => registry.get(seat.role)?.setup?.deferredMinionSetup);
   const owner = !deferred && request.seats.find(seat => registry.get(seat.role)?.setup?.rules?.includes('one-evil-townsfolk'));
-  const townsfolk = request.seats.filter(seat => registry.get(seat.role)?.team === 'townsfolk');
-  const evilSeat = owner && (Number(request.setupChoices?.get(owner.seat)?.evilTownsfolk)
+  const townsfolk = request.seats.filter(seat => registry.get(seat.role)?.team === 'townsfolk'
+    && !registry.get(seat.role)?.setup?.rules?.includes('replace-good-with-self'));
+  const declared = owner && Number(request.setupChoices?.get(owner.seat)?.evilTownsfolk);
+  const evilSeat = owner && (townsfolk.find(p => p.seat === declared)?.seat
     || townsfolk.find(seat => seat.alignment === 'evil')?.seat || random.pick(townsfolk).seat);
+  const collective = request.seats.find(p => registry.get(p.role)?.setup?.rules?.includes('replace-good-with-self'));
   const players: Player[] = [...request.seats]
     .sort((left, right) => left.seat - right.seat)
     .map((seat) => {
       const plugin = registry.get(seat.role);
       return {
         seat: seat.seat,
-        role: seat.role,
+        role: collective && plugin!.team !== 'traveler' && (plugin!.team === 'townsfolk' || plugin!.team === 'outsider')
+          && !(owner && seat.seat === evilSeat) ? collective.role : seat.role,
         alignment: owner && plugin!.team === 'townsfolk' ? (seat.seat === evilSeat ? 'evil' : 'good')
           : initialAlignment(plugin!.team, deferred ? undefined : seat.alignment),
         alive: true,

@@ -1,4 +1,5 @@
 import { huadengInteractions } from './huadeng.js';
+import { huadengFinalInteractions } from './huadeng-final.js';
 import { huadengLaterInteractions } from './huadeng-later.js';
 import {engineerInteractions} from './engineer/index.js';
 import {legionInteractions} from './legion/index.js';
@@ -42,6 +43,7 @@ const catalogueOrder = new Map(interactionDescriptions.map((rule, index) => [rul
 export const officialInteractions = createInteractionRegistry([
   ...huadengInteractions,
   ...huadengLaterInteractions,
+  ...huadengFinalInteractions,
   ...mathematicianInteractions,
   ...recluseInteractions,
   ...mastermindInteractions,

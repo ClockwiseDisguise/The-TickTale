@@ -181,3 +181,16 @@ it('offers the Juggler on the first day of a new ability and caps each batch at 
   fireEvent.click(screen.getByRole('button', { name: '公开猜测（1/1）' }));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'jugglerClaim', ids: [base.seats[0]!.id] }));
 });
+
+it('戏子只在剧本中即可向符合资格的恶魔开放私下请求，提交后不重复出现', () => {
+  const base = playerSnapshot({ phase:'day', dayStage:'chat', round:2, myRole:{ roleId:'Leviathan', faction:'evil' } });
+  const snapshot = { ...base, script:{...base.script!,roles:['Leviathan','Xizi']} };
+  const meta = { role:'xiziDeath', remaining:1, epoch:'xizi-2' };
+  expect(ownDayAbilityKinds(snapshot)).toEqual([]);
+  expect(ownDayAbilityKinds({...snapshot,dayAbilities:[{...meta,remaining:0}]})).toEqual([]);
+  const active = {...snapshot,dayAbilities:[meta]};
+  const send=vi.fn();
+  render(<MyRolePanel room={playerRoom} snapshot={active} send={send} begin={vi.fn()} now={0} />);
+  fireEvent.click(screen.getByRole('button',{name:'私下请求死亡'}));
+  expect(dayCommand(send.mock.calls[0]![0], id=>id)).toMatchObject({type:'privateVisit',request:{type:'xiziDeath'}});
+});

@@ -25,7 +25,7 @@ export function alchemistReceipt(role: string, subject = '你'): string {
 export function renderInformation(message: GameInformation, name = defaultName): string {
   switch (message.type) {
     case 'nightWake': return `你看到${name(message.seat)}醒来。`;
-    case 'abilityState': return message.active ? '你的能力现已恢复。' : '你的能力现已失效。';
+    case 'abilityState': return message.permanent ? '你没有能力。此后即使换角也不会恢复。' : message.active ? '你的能力现已恢复。' : '你的能力现已失效。';
     case 'abilityChoice': return `你得知${roleName(message.role)}选择了${message.players.map(player => name(player.seat)).join('、')}。`;
     case 'alignment': return `你的阵营变为${faction(message.alignment)}。`;
     case 'permanentCaretaker': return '你已接手小怪宝，将一直照看到游戏结束。';
@@ -88,7 +88,7 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'noOutsiders': return '没有外来者在场。';
     case 'noMinions': return '没有可告知的爪牙。';
     case 'noExecutionToday': return '今天没有玩家死于处决。';
-    case 'roleInPlay': return `${roleName(message.role)}在场。`;
+    case 'roleInPlay': return message.selected ? `${roleName(message.role)}选中了你。` : `${roleName(message.role)}在场。`;
     case 'abilityGrant': return `你${message.direction === 'given' ? '授予' : '获得'}了${roleName(message.role)}的能力。`;
     case 'teamRecognition': return `恶魔候选：${message.demons.map(player=>name(player.seat)).join('、') || '无'}；爪牙候选：${message.minions.map(player=>name(player.seat) + (message.audience === 'demon' && message.marionetteSeats?.includes(player.seat) ? '（提线木偶）' : '')).join('、') || '无'}。`;
     case 'alignmentPlayers': return `${message.alignment === 'good' ? '善良' : '邪恶'}玩家：${message.players.map(player => name(player.seat)).join('、') || '无'}。`;

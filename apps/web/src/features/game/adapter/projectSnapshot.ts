@@ -288,7 +288,7 @@ export function projectSnapshot({
           .map(uiRole)
         : [];
       const extraRoles = [...new Set([
-        ...(game.self.dayAbilities ?? []).filter(item => item.role !== item.guessRole).map(item => uiRole(item.role)),
+        ...(game.self.dayAbilities ?? []).filter(item => item.role !== item.guessRole && item.role !== 'xiziDeath').map(item => uiRole(item.role)),
         ...knownExtraAbilities(journal.entries, selfSeat, ownRoleId).map(uiRole),
         ...hermitRoles,
       ].filter(id => id && id !== ownRole))];
@@ -329,5 +329,6 @@ export function projectSnapshot({
   };
   const storytellerPhraseTools = isStoryteller && game ? deriveStorytellerPhraseTools(nativeActions, journal.entries, secretSeats, round) : undefined;
   return isStoryteller ? { ...snapshot, viewer: 'storyteller', secretSeats, queue,
+    ...(game?.immediateMadness ? { immediateMadness: { ...game.immediateMadness, role: uiRole(game.immediateMadness.role) } } : {}),
     ...(storytellerPhraseTools?.length ? { storytellerPhraseTools } : {}) } : snapshot;
 }

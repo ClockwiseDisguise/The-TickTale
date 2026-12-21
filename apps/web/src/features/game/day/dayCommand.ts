@@ -14,7 +14,7 @@ export function dayCommand(command: Command, backendRole: (role: string) => stri
     case 'moonchildClaim': return { type: 'publicClaim', claim: { type: 'moonchild', target: Number(command.id), intentId: command.intentId! } };
     case 'publicClaim': return { type: 'publicClaim', intentId: command.intentId, claim: { type: 'statement', text: command.text ?? '' } };
     case 'privateVisit': {
-      if (command.key !== 'artist' && command.key !== 'savant' && command.key !== 'fisherman' && command.key !== 'puzzlemaster' && command.key !== 'shusheng') throw new Error('请选择私访能力');
+      if (command.key !== 'artist' && command.key !== 'savant' && command.key !== 'fisherman' && command.key !== 'puzzlemaster' && command.key !== 'shusheng' && command.key !== 'xiziDeath') throw new Error('请选择私访能力');
       const request = command.key === 'artist'
         ? { type: 'artist', question: command.text?.trim() ?? '' }
         : command.key === 'puzzlemaster' || command.key === 'shusheng'

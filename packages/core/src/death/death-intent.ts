@@ -32,6 +32,7 @@ export interface DeathIntent {
   readonly hostSeat?: number;
   readonly target: PlayerRef;
   readonly source: AbilityRef;
+  readonly sourceRole?: string;
 
   readonly sourceSeat: number | null;
   readonly tags: readonly DeathTag[];

@@ -109,7 +109,7 @@ export function informationText(message: GameInformation, recipient?: number, re
       : `需疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`;
     case 'identity': return `${isSelf ? '你的角色' : '角色'}是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
     case 'nightWake': return `看到${name(message.seat)}醒来`;
-    case 'abilityState': return `能力已${message.active ? '恢复' : '失效'}`;
+    case 'abilityState': return `能力已${message.permanent ? '永久失效' : message.active ? '恢复' : '失效'}`;
     case 'abilityChoice': return `${journalRoleName(message.role)}选择了${names(message.players.map(player => player.seat))}`;
     case 'alignment': return `${isSelf ? '你的' : ''}阵营变为${factionName(message.alignment)}`;
     case 'wokeCount': return message.count ? `所选玩家中有${message.count}人当晚因自身能力醒来` : '所选玩家当晚均未因自身能力醒来';

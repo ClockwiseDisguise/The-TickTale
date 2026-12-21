@@ -12,6 +12,7 @@ type Retention = NonNullable<GameState['retainedAbilities']>[number];
 function matchingRetention(state: GameState, registry: CharacterRegistry, player: Player, record: Retention): boolean {
   const team = registry.get(player.role)?.team;
   if (record.target !== player.seat || !team || !record.teams.includes(team)) return false;
+  // A timed retention also ends if its provider dies or changes role.
   const source = state.players.find(value => value.seat === record.source);
   return !!source && (source.alive || record.persistAfterSourceDeath === true)
     && source.role === record.sourceRole && abilityIdentityFor(source).instanceId === record.sourceInstance;
@@ -26,6 +27,7 @@ export function hasRetainedAbilityLink(state: GameState, registry: CharacterRegi
 export function hasRetainedAbility(state: GameState, registry: CharacterRegistry, player: Player): boolean {
   return !!state.retainedAbilities?.some(record => {
     if (!matchingRetention(state, registry, player, record)) return false;
+    if (record.untilDusk) return true;
     const source = state.players.find(value => value.seat === record.source)!;
     if (!source.alive && record.persistAfterSourceDeath) return true;
     const status = statusOf(source);
@@ -58,10 +60,12 @@ export function abilitySilencingSources(state: GameState, registry: CharacterReg
   return (state.silencedAbilities ?? []).filter(record => {
     const team = registry.get(role)?.team;
     if (record.targetSeat !== seat || !team || record.teams && !record.teams.includes(team)) return false;
+    if (record.permanent) return true;
     const grant = state.grantedAbilities?.find(value => value.id === record.sourceInstance || value.id === record.sourceRootInstance);
     if (grant) return grantedAbilityPresent(state, registry, grant, next) && !isGrantedAbilityImpaired(state, grant);
     const source = state.players.find(player => player.seat === record.sourceSeat);
     if (!source?.alive || abilityIdentityFor(source).instanceId !== (record.sourceRootInstance ?? record.sourceInstance)) return false;
+    if (record.untilDeparture) return true;
     const status = statusOf(source);
     return !status.drunk && !status.poisoned && !isAbilitySilenced(state, registry, source.seat, source.role, next);
   }).map(record => ({ seat: record.sourceSeat, role: record.sourceRole

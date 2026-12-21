@@ -93,6 +93,8 @@ export interface DayDeclarationDefinition {
   readonly logResolution?: boolean;
 }
 export interface DayPrivateVisitDefinition {
+  /** A public script can offer a private request without revealing whether the host role was dealt. */
+  readonly scriptRequest?: {readonly role:string; readonly actors:readonly string[]};
   /** Private, shared guess about this role, available only after receiving its in-play notice. */
   readonly invitedBy?: { readonly role: string; readonly team: import('../domain/alignment.js').Team };
   readonly id: string;

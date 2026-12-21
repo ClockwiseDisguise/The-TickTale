@@ -2,9 +2,9 @@
 
 [分批计划](README.md) · [第一季](season-1.md) · [第二季](season-2.md) · [官网相克规则 6584](https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584)
 
-**已接入 26 对。** [前五批](implementation-b01-b05.md)包括 J23–26、J29–32、J53 和 J64–66 共 12 对。[第六至十批](implementation-b06-b10.md)新增 J33–36、J40–43、J45–46、J48–50、J52 共 14 对。参见[公开台账](../../packages/content/interaction-rules/official.json)与[相克注册入口](../../packages/characters/src/interactions/index.ts)。尚余 49 对，其中 J17 等待无神论者。
+**已接入 74 / 75 对。** [前五批](implementation-b01-b05.md)接入 12 对，[第六至十批](implementation-b06-b10.md)新增 14 对，[第十一至十三批](implementation-b11-b13.md)新增 48 对，其中 B11、B12、B13 分别接入 3、16、29 对。[J17](#j17) 等待无神论者。参见[公开台账](../../packages/content/interaction-rules/official.json)与[相克注册入口](../../packages/characters/src/interactions/index.ts)。
 
-本页按官网“与华灯初上系列角色相关的相克规则”一节的顺序给角色对编号，按实施批次归组。J01–J75 仅用于文档定位。72 对连接现有角色，J26、J44 两对发生在本次名单内，J17 依赖未接入角色。**每对只在两端具备条件的批次处理一次**。这 75 对不含角色页另列的普通互动，也不表示已有自动实现。官网[亡魂](https://clocktower-wiki.gstonegames.com/index.php?title=亡魂&oldid=6346)对应仓库幽魂（`wraith`），引用现有 ID。
+本页按官网“与华灯初上系列角色相关的相克规则”一节的顺序给角色对编号，按实施批次归组。J01–J75 仅用于文档定位。72 对连接基线角色，J26、J44 两对发生在本次名单内，J17 依赖未接入角色。**每对只在两端具备条件的批次处理一次**。这 75 对不含角色页另列的普通互动。各批按共用机制验证，逐例边界见分批记录。官网[亡魂](https://clocktower-wiki.gstonegames.com/index.php?title=亡魂&oldid=6346)对应仓库幽魂（`wraith`），引用现有 ID。
 
 **怎样省掉重复工作**　每组共用一条执行策略或同一组场景。登记时每对保留独立的公开条款、角色 ID 和支持状态。房间内按剧本展示相克，触发时再查条款要求的实际在场、能力与历史。不能从提示是否出现泄露发牌结果。AI 玩家只读公开条款和本人获准任务，主持看到触发依据。
 

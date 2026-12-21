@@ -55,6 +55,8 @@ export type NightContextBuilder = (
 ) => NightContext | Promise<NightContext>;
 
 export interface NightPipelineDeps {
+  /** Run an admitted interruption on this same writer, before advancing the scheduler. */
+  readonly interrupt?: () => Promise<void> | undefined;
   readonly refreshSystems?: () => void;
   readonly registry: CharacterRegistry;
   readonly buildContext: NightContextBuilder;
@@ -128,7 +130,7 @@ export async function runNight(
         night: control,
       });
       const plans = planner({
-        self: context.self, character: context.character,
+        self: context.self, character: context.character, scriptRoles: context.scriptRoles,
         players: context.players,
         state: context.state,
         ability: context.ability,
@@ -152,7 +154,7 @@ export async function runNight(
         night: control,
       });
       const plans = planner({
-        self: context.self, character: context.character,
+        self: context.self, character: context.character, scriptRoles: context.scriptRoles,
         players: context.players,
         state: context.state,
         ability: context.ability,
@@ -166,13 +168,17 @@ export async function runNight(
 
   try {
     await schedulePlannedActions();
-    deps.refreshSystems?.();
-    let entry = scheduler.takeNext();
+    let attemptedExtraDeaths = false;
     while (state.status !== 'ended') {
+      const interruption = deps.interrupt?.();
+      if (interruption) { await interruption; continue; }
+      deps.refreshSystems?.();
+      const entry = scheduler.takeNext();
       // A new Demon may have no wake left. Resolve before closing the queue so death reactions can still run.
       if (!entry) {
         const source = state.arbitraryDeathSource;
-        if (state.arbitraryDeathNight !== nightNumber || !source || source.extraDeathsResolved) break;
+        if (attemptedExtraDeaths || state.arbitraryDeathNight !== nightNumber || !source || source.extraDeathsResolved) break;
+        attemptedExtraDeaths = true;
         const grant = state.grantedAbilities?.find(item => item.id === source.instanceId);
         // A temporary storyteller grant may already have expired. The context only supplies the
         // decision and death ports. The captured policy owns both attributions, even in that case.
@@ -183,15 +189,11 @@ export async function runNight(
           owner, role, nightNumber, ...(grant ? {granted: grant} : {}), night: scheduler.controlFor(owner.seat, role, grant),
         });
         await context.nightDeathPolicy.resolve();
-        deps.refreshSystems?.();
-        entry = scheduler.takeNext();
-        if (!entry) break;
         continue;
       }
+      attemptedExtraDeaths = false;
       if (entry.kind === 'system') {
         await entry.runSystem?.(entry.id!);
-        deps.refreshSystems?.();
-        entry = scheduler.takeNext();
         continue;
       }
       if (entry.granted) {
@@ -236,8 +238,6 @@ export async function runNight(
             }
           }
         }
-        deps.refreshSystems?.();
-        entry = scheduler.takeNext();
         continue;
       }
       // 记录每次现读：从排好这条到现在，他可能已经死了，也可能换过角色。
@@ -285,8 +285,6 @@ export async function runNight(
           }
         }
       }
-      deps.refreshSystems?.();
-      entry = scheduler.takeNext();
     }
   } finally {
     scheduler.close();

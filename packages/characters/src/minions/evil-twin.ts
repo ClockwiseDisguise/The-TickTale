@@ -36,7 +36,9 @@ async function recognize(ctx: PluginContext, review = false): Promise<void> {
     if (record(ctx)?.announced && record(ctx)?.partnerRole === buddy.role) return;
     ctx.awakenSelf();
     await ctx.informPlayer(playerRef(ctx.self), { type: 'playerRole', player: { seat: buddy.seat }, role: buddy.role });
-    await ctx.informPlayer(playerRef(buddy), { type: 'playerRole', player: { seat: ctx.self.seat }, role: ctx.self.role });
+    if (ctx.self.role === 'guhuoniao' && ctx.interactions.informationPrerequisite('guhuoniao.eviltwin'))
+      await ctx.informPlayer(playerRef(buddy),{type:'roleInPlay',role:'guhuoniao'});
+    else await ctx.informPlayer(playerRef(buddy), { type: 'playerRole', player: { seat: ctx.self.seat }, role: ctx.self.role });
     await ctx.update(d => { const current=d.state.evilTwin as TwinRecord;current.announced=true;current.partnerRole=buddy.role; });
 }
 async function refreshPair(ctx: PluginContext) {

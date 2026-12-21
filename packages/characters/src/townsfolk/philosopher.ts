@@ -80,6 +80,9 @@ async function act(ctx: NightContext): Promise<void> {
       d.state.usesRemaining = { ...d.state.usesRemaining, philosopher: 0 };
       d.state.philosopher = { role: selected.id, effective } satisfies Record;
     });
+    if (selected.id === 'xizi' && (ctx.self.alignment !== 'good' || !ctx.interactions.allowsRoleChange(ctx.self,selected.id))) {
+      ctx.action.resolve({outcome:'ineffective'}); return;
+    }
     if (selected.id !== 'philosopher') {
       const own = ctx.grantedAbilities?.find(g => g.id === ctx.ability.instanceId);
       const persists = continuesAfterDeath(selected.id) || ctx.character(selected.id)?.actsWhileDead === true;

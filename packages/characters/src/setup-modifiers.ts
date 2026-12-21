@@ -13,7 +13,8 @@ export const characterSetupModifiers = {
     requirements: [{
       id: 'evilTownsfolk', kind: 'seat', prompt: '请选择一名成为邪恶阵营的镇民',
       applies: view => !view.seats.some(player => view.registry.get(player.role)?.setup?.deferredMinionSetup),
-      candidates: view => view.seats.filter(player => view.registry.get(player.role)?.team === 'townsfolk')
+      candidates: view => view.seats.filter(player => view.registry.get(player.role)?.team === 'townsfolk'
+        && !view.registry.get(player.role)?.setup?.rules?.includes('replace-good-with-self'))
         .map(player => String(player.seat)),
     }],
   },

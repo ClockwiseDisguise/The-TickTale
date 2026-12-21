@@ -13,6 +13,16 @@ const role = (id: string) => id;
 const plan = (message: GameInformation): NonNullable<DecisionDto['informationPlan']> => ({ type: 'informationPlan', registrationVariants: [],
   plan: { id: 'p', actionId: 'a', revision: 1, defaultVariantByOption: {}, options: [{ id: 'o', message, registrationVariantIds: [] }] } });
 
+it('向主持区分熊孩子的强制错误、酿酒师的指定值与同时冲突', () => {
+  const form = plan({type:'zhifuDeath',yes:true});
+  const notes = (reference:unknown) => informationPlanEffects(form,reference,form.plan.options[0],undefined,'知府',role,name).join('');
+  expect(notes({reason:'niangjiushi'})).toContain('酿酒师已指定');
+  const conflict = notes({reason:'xionghaizi',conflictingBrew:{type:'zhifuDeath',yes:false}});
+  expect(conflict).toContain('熊孩子');
+  expect(conflict).toContain('冲突');
+  expect(conflict).not.toContain('涡流');
+});
+
 it.each([false, true])('只在贤者所选组合不含真正恶魔时说明认知，并与回看一致（含真正恶魔 %s）', includesKiller => {
   const message: GameInformation = { type: 'demonKillerAmongTwo', players: [{ seat: 2 }, { seat: includesKiller ? 3 : 4 }] };
   const reference = { reason: 'information', killerSeat: 3, registeredKillers: [2] };

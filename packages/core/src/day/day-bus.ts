@@ -115,9 +115,14 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
   const emit: DayBus['emit'] = async (event, facts, progress) => {
     if (progress?.finished) return progress.preventDeath ? {immediateExecution: null, preventDeath: true} : CONTINUE;
     let preventDeath = progress?.preventDeath === true;
+    const conceal = event.type === 'execution' && state.ruleState?.['execution.conceal'] === event.player.seat;
     const entry = journalInputFor(event, facts);
     if (entry && !progress?.journaled) {
-      recordGameEvent(state, entry);
+      if (conceal && entry.event.type === 'execution.resolved') {
+        recordGameEvent(state,{audience:{kind:'truth'},event:{...entry.event,concealed:true}});
+        recordGameEvent(state,{audience:{kind:'public'},event:{type:'ability.announced',text:'无人被处决。'}});
+        delete state.ruleState!['execution.conceal'];
+      } else recordGameEvent(state, entry);
       if (event.type === 'voteResult' && event.tallyConcealed) {
         recordGameEvent(state, {audience: {kind: 'public'}, event: {
           type: 'vote.completed', nominator: event.nominator.seat, nominee: event.nominee.seat,

@@ -154,3 +154,140 @@ it('实房赶尸人和奸佞连续命中，玩家与 AI 在第二次黎明才收
   }
   game.close();
 });
+
+it('酿酒师和熊孩子的 AI 都能选未入场镇民，只有酿酒师看得到指定值',async () => {
+  const roles=['niangjiushi','xionghaizi','slayer','soldier','imp'];
+  const {game,host,start,plan,answer,read}=fixture(roles,[...roles,'zhifu','empath']);
+  await start();
+  const night=game.dispatch({type:'enterNight'},host);
+  try {
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(1);
+    expect(plan(1).task).toMatchObject({kind:'chooseRole',candidates:expect.arrayContaining(['zhifu','empath'])});
+    answer(1,{kind:'chooseRole',roleId:'zhifu'});
+    await expect.poll(()=>read(1).decisions[0]?.type).toBe('chooseOption');
+    expect(plan(1).task).toMatchObject({kind:'ability',options:[{id:'yes'},{id:'no'}]});
+    answer(1,{kind:'ability',optionId:'no'});
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(2);
+    expect(plan(2).task).toMatchObject({kind:'chooseRole',candidates:expect.arrayContaining(['zhifu','empath'])});
+    expect(JSON.stringify(read(2).actionCards)).not.toMatch(/酿酒师|niangjiushi|group-choice/);
+    answer(2,{kind:'chooseRole',roleId:'empath'});
+    await night;
+  } finally {game.close();await night.catch(()=>{});}
+});
+
+it('孟婆与被选者收到不同的 AI 任务，选择失能后本人可见，孟婆看不到',async () => {
+  const {game,host,start,plan,answer,read}=fixture(['mengpo','soldier','slayer','virgin','imp']);
+  await start();
+  await game.dispatch({type:'enterNight'},host);
+  await game.dispatch({type:'enterDay'},host);
+  const night=game.dispatch({type:'enterNight'},host);
+  try {
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(1);
+    expect(plan(1).task).toMatchObject({kind:'choosePlayers',min:0,max:1});
+    answer(1,{kind:'choosePlayers',seats:[2]});
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(2);
+    expect(plan(2).task).toMatchObject({kind:'ability',prompt:expect.stringContaining('孟婆'),options:[{id:'forget'},{id:'die'}]});
+    answer(2,{kind:'ability',optionId:'forget'});
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(5);
+    expect(read(1).decisions).toEqual([]);
+    expect(JSON.stringify(read(1).actionCards)).not.toMatch(/forget|permanent|abilityState/);
+    answer(5,{kind:'choosePlayers',seats:[2]});
+    await night;
+    expect(JSON.stringify(read(2).actionCards)).toContain('abilityState');
+  } finally {game.close();await night.catch(()=>{});}
+});
+
+it('戏子只在剧本中时仍给利维坦私下求死任务，白天请求后当晚真死',async () => {
+  const roles=['soldier','virgin','slayer','assassin','leviathan'];
+  const {game,host,start,answer,plan,player,read}=fixture(roles,[...roles,'xizi']);
+  await start();
+  const first=game.dispatch({type:'enterNight'},host);
+  try {
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(5);
+    expect(plan(5).task).toMatchObject({kind:'ability',options:[{id:'stay'},{id:'die'}]});
+    answer(5,{kind:'ability',optionId:'stay'});
+    await first;
+    await game.dispatch({type:'enterDay'},host);
+    expect(read(5).self?.dayAbilities).toContainEqual(expect.objectContaining({role:'xiziDeath',remaining:1}));
+    expect(read(1).self?.dayAbilities ?? []).toEqual([]);
+    await game.dispatch({type:'privateVisit',request:{type:'xiziDeath'},intentId:'die'},player(5));
+    expect(read(5).self?.dayAbilities).toContainEqual(expect.objectContaining({role:'xiziDeath',remaining:0}));
+    expect(JSON.stringify(read(1).actionCards)).not.toContain('xiziDeath');
+    const night=game.dispatch({type:'enterNight'},host);
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(4);
+    answer(4,{kind:'choosePlayers',seats:[]});
+    await night;
+    expect(game.state.players[4]?.alive).toBe(false);
+    await game.dispatch({type:'enterDay'},host);
+    expect(game.state.verdict?.winner).toBe('good');
+  } finally {game.close();await first.catch(()=>{});}
+});
+
+it('戏子全体替换后仅给盟友送达善良座位，梼杌不补全队友或伪装',async () => {
+  const {game,host,start,read}=fixture(['xizi','slayer','soldier','assassin','taowu']);
+  try {
+    await start();
+    expect([1,2,3].map(seat=>read(seat).self?.role)).toEqual(['xizi','xizi','xizi']);
+    await game.dispatch({type:'enterNight'},host);
+    expect(JSON.stringify(read(2).actionCards)).toContain('alignmentPlayers');
+    expect(JSON.stringify(read(5).actionCards)).not.toMatch(/alignmentPlayers|teamRecognition|evilRecognition|demonBluffs/);
+  } finally {game.close();}
+});
+
+it('有戏子的利维坦请求死亡后，黎明的公开胜方与原始原因一致可追溯', async () => {
+  const {game,host,start,answer,player} = fixture(['xizi','virgin','slayer','assassin','leviathan']);
+  await start();
+  const night=game.dispatch({type:'enterNight'},host);
+  try {
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(5);
+    answer(5,{kind:'ability',optionId:'die'});
+    await night;
+    await game.dispatch({type:'enterDay'},host);
+    expect(game.state.verdict).toMatchObject({winner:'evil',reason:expect.stringMatching(/^xizi-inverted:.+/)});
+    for (const audience of [host,player(1),player(5)]) {
+      const entries=journalEntriesFor(game.state.journal,audience);
+      expect(JSON.stringify(entries.map(e=>e.event))).toContain(game.state.verdict!.reason);
+    }
+  } finally {game.close();await night.catch(()=>{});}
+});
+
+it('姑获鸟秘密继承后能完成两步任务，驱魔只阻止恶魔夜杀',async () => {
+  const roles=['exorcist','soldier','slayer','niangjiushi','guhuoniao'];
+  const {game,host,start,plan,answer,read,player}=fixture(roles,[...roles,'zhifu']);
+  const brew=async (seat:number) => {
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(seat);
+    if (seat === 5) expect(plan(seat).task).toMatchObject({kind:'chooseRole',grantedByOther:true});
+    answer(seat,{kind:'chooseRole',roleId:'zhifu'});
+    await expect.poll(()=>read(seat).decisions[0]?.type).toBe('chooseOption');
+    if (seat === 5) {
+      const visible=JSON.stringify([plan(seat).task,read(seat).decisions,read(seat).actionCards]);
+      expect(visible).not.toMatch(/酿酒师|niangjiushi/);
+      expect(visible).toContain('知府');
+    }
+    answer(seat,{kind:'ability',optionId:'no'});
+  };
+  await start();
+  let work=game.dispatch({type:'enterNight'},host);
+  try {
+    await brew(4); await work;
+    await game.dispatch({type:'enterDay'},host);
+    await game.dispatch({type:'nominations'},host);
+    await game.dispatch({type:'nominate',nominee:4},player(1));
+    work=game.dispatch({type:'startVote'},host);
+    await expect.poll(()=>game.snapshot(host).voting?.id).toBeTruthy();
+    const vote=game.snapshot(host).voting!;
+    for (const seat of vote.order) { game.setVote(seat,vote.id,true,false); game.advanceVote(vote.id); }
+    await work;
+    await game.dispatch({type:'endNominations'},host);
+    work=game.dispatch({type:'execute'},host);
+    await expect.poll(()=>game.pending[0]?.id).toBeTruthy();
+    game.answer(game.pending[0]!.id,true,true);
+    await work;
+    work=game.dispatch({type:'enterNight'},host);
+    await brew(5);
+    await expect.poll(()=>game.pending[0]?.ownerSeat).toBe(1);
+    answer(1,{kind:'choosePlayers',seats:[5]});
+    await work;
+    expect(game.state.players.filter(p=>!p.alive).map(p=>p.seat)).toEqual([4]);
+  } finally {game.close();await work.catch(()=>{});}
+});

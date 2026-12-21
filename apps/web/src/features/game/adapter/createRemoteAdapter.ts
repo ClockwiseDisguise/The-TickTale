@@ -288,7 +288,8 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
       case 'slayerClaim': case 'moonchildClaim': case 'publicClaim': case 'privateVisit':
       case 'customClaim': case 'alsaahirClaim': case 'damselGuess': case 'klutzClaim': case 'jugglerClaim':
         return gameCommand(dayCommand(command, backendRole));
-      case 'judgeMadness': requireStoryteller(); return gameCommand({ type: 'judgeMadness', target: numberSeat(command.id), evidence: command.text?.trim() ?? '', intentId: command.intentId! });
+      case 'judgeMadness': requireStoryteller(); return gameCommand({ type: 'judgeMadness', target: numberSeat(command.id), evidence: command.text?.trim() ?? '', intentId: command.intentId!,
+        ...(command.speech ? { speech: command.speech } : {}) });
       case 'recordPhraseTrigger': {
         requireStoryteller();
         const phraseKey = command.phraseKey?.trim();

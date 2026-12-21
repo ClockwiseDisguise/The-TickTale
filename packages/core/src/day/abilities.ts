@@ -64,6 +64,8 @@ export function declarationQuota(def: DayDeclarationDefinition, claim: PublicCla
 }
 
 export function projectKnownDayAbilities(registry: CharacterRegistry, input: DayAbilityKnowledgeInput): KnownDayAbilityProjection {
+  if (input.entries.some(({event}) => event.type === 'information.received' && event.recipientSeat === input.seat
+    && event.actualMessage.type === 'abilityState' && event.actualMessage.permanent)) return {abilities:[],remaining:0};
   const project = (request: DayAbilityKnowledgeInput, ancestors: ReadonlySet<string>): KnownDayAbilityProjection => {
     if (!request.role || ancestors.has(request.role)) return { abilities: [] };
     const implementation = registry.get(request.role)?.dayAbilities?.project;

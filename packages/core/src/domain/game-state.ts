@@ -136,12 +136,12 @@ export interface GameState {
   /** Accepted nominations, including those whose ballot is interrupted or has yet to open. */
   nominationUsage?: Record<number, { day: number; today: number; total: number }>;
   nightWakeSuppressions?: Record<number, number>;
-  silencedAbilities?: { readonly sourceSeat: number; readonly sourceInstance: string; readonly sourceRootInstance?: string; readonly sourceRole?: string; readonly targetSeat: number; readonly teams?: readonly import('./alignment.js').Team[] }[];
+  silencedAbilities?: { readonly untilDeparture?: boolean; readonly permanent?: boolean; readonly sourceSeat: number; readonly sourceInstance: string; readonly sourceRootInstance?: string; readonly sourceRole?: string; readonly targetSeat: number; readonly teams?: readonly import('./alignment.js').Team[] }[];
   grantedAbilities?: import('../plugin/granted-ability.js').GrantedAbility[];
   systemRequests?: import('../system/recognition.js').SystemRequest[];
   systemDeliveries?: string[];
   ruleState?: Record<string, import('./json.js').JsonValue>;
-  retainedAbilities?: { source: number; sourceRole: string; sourceInstance: string; target: number; teams: readonly import('./alignment.js').Team[]; persistAfterSourceDeath?: boolean }[];
+  retainedAbilities?: { untilDusk?: boolean; source: number; sourceRole: string; sourceInstance: string; target: number; teams: readonly import('./alignment.js').Team[]; persistAfterSourceDeath?: boolean }[];
   arbitraryDeathNight?: number;
   /** The extra deaths are chosen once. Individual Demon attacks remain subject to review all night. */
   arbitraryDeathSource?: { seat: number; role: string; instanceId: string; presentation?: import('../action/presentation.js').ActionPresentationRef; extraDeathsResolved?: true };

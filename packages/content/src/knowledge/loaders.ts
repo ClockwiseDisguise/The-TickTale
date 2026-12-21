@@ -175,6 +175,15 @@ export const roleLoaders: Record<string, () => Promise<{ default: unknown }>> = 
   Yishi: () => import('../../knowledge/roles/Yishi.json', { with: { type: 'json' } }),
   Gudiao: () => import('../../knowledge/roles/Gudiao.json', { with: { type: 'json' } }),
   Jianning: () => import('../../knowledge/roles/Jianning.json', { with: { type: 'json' } }),
+  Wudaozhe: () => import('../../knowledge/roles/Wudaozhe.json', { with: { type: 'json' } }),
+  Xizi: () => import('../../knowledge/roles/Xizi.json', { with: { type: 'json' } }),
+  Xionghaizi: () => import('../../knowledge/roles/Xionghaizi.json', { with: { type: 'json' } }),
+  Jinweijun: () => import('../../knowledge/roles/Jinweijun.json', { with: { type: 'json' } }),
+  Taowu: () => import('../../knowledge/roles/Taowu.json', { with: { type: 'json' } }),
+  Limao: () => import('../../knowledge/roles/Limao.json', { with: { type: 'json' } }),
+  Mengpo: () => import('../../knowledge/roles/Mengpo.json', { with: { type: 'json' } }),
+  Niangjiushi: () => import('../../knowledge/roles/Niangjiushi.json', { with: { type: 'json' } }),
+  Guhuoniao: () => import('../../knowledge/roles/Guhuoniao.json', { with: { type: 'json' } }),
 };
 
 export async function roleDocument(id: string): Promise<RoleWikiDocument> {

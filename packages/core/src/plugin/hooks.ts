@@ -197,6 +197,7 @@ export interface DeathEvent {
   readonly player: PlayerRef;
   readonly tags: readonly DeathTag[];
   readonly sourceSeat: number | null;
+  readonly sourceRole?: RoleId;
   readonly phase: Phase;
 }
 
@@ -275,6 +276,7 @@ export type NightAction = (ctx: NightContext) => Promise<void>;
  * 补插行动仍归排期者；酒鬼以显式 simulated 模式转发伪装角色。
  */
 export interface NightScheduleView {
+  readonly scriptRoles?: PluginContext['scriptRoles'];
   readonly character?: (role: RoleId) => import('./character-plugin.js').CharacterPlugin | undefined;
   readonly revived?: boolean;
   readonly self: SelfPlayerRef;
@@ -428,6 +430,7 @@ export interface PassiveModifier {
   /** Observe another seat waking, without access to the action or its result. */
   observesNightWakes?(ctx: PluginContext): boolean;
   expectedNightWake?(ctx: PluginContext): boolean;
+  abilitySpent?(ctx: PluginContext): boolean;
   informationPolicy?(ctx: PluginContext): { readonly falseTownsfolk: boolean } | undefined;
   dayPolicy?(ctx: PluginContext, target: PlayerRef): import('../day/policy.js').DayPolicy | undefined;
   /** Synchronous, side-effect-free protection against non-death harmful effects. */
@@ -473,6 +476,8 @@ export interface PassiveModifier {
 }
 
 export interface CharacterHooks {
+  /** Called on each final target before an evil player's choice or effect takes hold. */
+  readonly onEvilInfluence?: (ctx: PluginContext, event: { actor: number; kind: 'choice' | 'effect' }) => Promise<void>;
   /** Offered by a source ability at night, after the actor has committed a legal choice. */
   readonly onBeforeNightInfluence?: (ctx: PluginContext, event: {
     actor: number; targets: readonly PlayerRef[]; kind: 'choice' | 'effect';
@@ -500,6 +505,12 @@ export interface CharacterHooks {
   readonly onAlignmentChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: Alignment; readonly after: Alignment }) => Promise<void>;
   readonly onRoleChanged?: (ctx: PluginContext, event: RoleChangeEvent) => Promise<void>;
   readonly onMadness?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly evidence: string; /** False once today's execution or day has finished; direct ability consequences remain available. */ readonly executionAllowed?: boolean }) => Promise<NominationResponse | void>;
+  /** A witnessed statement, rechecked after any wait for the storyteller. Never dispatched for ordinary madness reviews. */
+  readonly onImmediateMadness?: (ctx: PluginContext, event: {
+    readonly player: PlayerRef; readonly evidence: string; readonly current: () => boolean;
+  }) => Promise<NominationResponse | void>;
+  /** Shortlist unverified public speech for AI review, never for automatic punishment. */
+  readonly suggestMadnessReview?: (text: string) => boolean;
   readonly onPrivateVisit?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly request: import('../day/ability-types.js').DayPrivateVisitRequest }) => Promise<void>;
   readonly onChosen?: (ctx: PluginContext, event: { readonly chooser: PlayerRef; readonly role: RoleId; readonly mode: 'actual' | 'simulated'; readonly targets: readonly PlayerRef[]; readonly nightNumber: number; readonly phase: Phase }) => Promise<void>;
   /** 有条件的说书人免死裁定，仅实际非穿透死亡运行；只读预览不调用。 */
@@ -547,6 +558,8 @@ export interface CharacterHooks {
    */
   readonly onAbilityLost?: AbilityLostTrigger;
   readonly onOtherDeath?: DeathListener;
+  /** Runs after the deceased and all ordinary death listeners. */
+  readonly onAfterDeathReactions?: DeathListener;
   /** Snapshot an accepted nomination before another ability can interrupt it. */
   readonly onNominationAccepted?: DayListener<NominationEvent>;
   /**

@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-21.2",
+  "version": "jinx-2026-12-21.3",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -2071,6 +2071,678 @@
         "checkedAt": "2026-12-21"
       },
       "publicText": "利维坦提名并处决巡察上夜实际保护的一名玩家，善良阵营获胜。",
+      "support": "automatic"
+    },
+    {
+      "id": "wudaozhe-villageidiot",
+      "participants": [
+        "wudaozhe",
+        "villageidiot"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "悟道者可以变成第 2 或第 3 名村夫。村夫超过一名时，其中一人醉酒。",
+      "support": "automatic"
+    },
+    {
+      "id": "wudaozhe-mathematician",
+      "participants": [
+        "wudaozhe",
+        "mathematician"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "数学家的统计包括悟道者获得错误信息或能力未正常生效的情形。",
+      "support": "automatic"
+    },
+    {
+      "id": "boffin-wudaozhe",
+      "participants": [
+        "boffin",
+        "wudaozhe"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "科学怪人不能将悟道者能力授予恶魔。",
+      "support": "automatic"
+    },
+    {
+      "id": "limao-professor",
+      "participants": [
+        "limao",
+        "professor"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "狸猫换得已用过能力的教授时，教授能力仍视为已用。",
+      "support": "automatic"
+    },
+    {
+      "id": "limao-banshee",
+      "participants": [
+        "limao",
+        "banshee"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "狸猫和报丧女妖交换时，报丧女妖的死后能力不触发。",
+      "support": "automatic"
+    },
+    {
+      "id": "limao-boffin",
+      "participants": [
+        "limao",
+        "boffin"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "恶魔以科学怪人授予的狸猫能力交换时，太子变为狸猫，恶魔改获太子原角色的能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "riot-limao",
+      "participants": [
+        "riot",
+        "limao"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "除首夜外，暴乱每夜另选一名未曾这样选过的存活善良玩家。选中太子时，太子与狸猫交换角色，太子不死。",
+      "support": "automatic"
+    },
+    {
+      "id": "leviathan-limao",
+      "participants": [
+        "leviathan",
+        "limao"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "除首夜外，利维坦每夜另选一名未曾这样选过的存活善良玩家。选中太子时，太子与狸猫交换角色，太子不死。",
+      "support": "automatic"
+    },
+    {
+      "id": "mengpo-poppygrower",
+      "participants": [
+        "mengpo",
+        "poppygrower"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "罂粟种植者被孟婆选中时会得知此事并死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "mengpo-scarlet-woman",
+      "participants": [
+        "mengpo",
+        "scarlet-woman"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "恶魔选择死亡且红唇女郎即将接替时，两人先交换角色，原恶魔玩家再死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "guhuoniao-exorcist",
+      "participants": [
+        "guhuoniao",
+        "exorcist"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "即使驱魔人选中姑获鸟，爪牙能力仍可以唤醒它。",
+      "support": "automatic"
+    },
+    {
+      "id": "guhuoniao-mastermind",
+      "participants": [
+        "guhuoniao",
+        "mastermind"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "姑获鸟死亡时仍保留取得的主谋能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "guhuoniao-eviltwin",
+      "participants": [
+        "guhuoniao",
+        "eviltwin"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "姑获鸟获得镜像双子能力时，对立双子仅得知姑获鸟在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "guhuoniao-goblin",
+      "participants": [
+        "guhuoniao",
+        "goblin"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "姑获鸟不能获得哥布林的能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "guhuoniao-marionette",
+      "participants": [
+        "guhuoniao",
+        "marionette"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "姑获鸟不能获得提线木偶的能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "guhuoniao-vizier",
+      "participants": [
+        "guhuoniao",
+        "vizier"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "姑获鸟不能获得维齐尔的能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "guhuoniao-psychopath",
+      "participants": [
+        "guhuoniao",
+        "psychopath"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "精神病患者的能力不能让姑获鸟免于处决死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "guhuoniao-summoner",
+      "participants": [
+        "guhuoniao",
+        "summoner"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "成功召来姑获鸟的召唤师变为一个未在场的爪牙。",
+      "support": "automatic"
+    },
+    {
+      "id": "guhuoniao-wraith",
+      "participants": [
+        "guhuoniao",
+        "wraith"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "姑获鸟本应获得亡魂能力时，改由亡魂自己保留该能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-scarlet-woman",
+      "participants": [
+        "taowu",
+        "scarlet-woman"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "判断梼杌能否免死时，红唇女郎视为没有能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-eviltwin",
+      "participants": [
+        "taowu",
+        "eviltwin"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "判断梼杌能否免死时，镜像双子视为没有能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-mastermind",
+      "participants": [
+        "taowu",
+        "mastermind"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "判断梼杌能否免死时，主谋视为没有能力。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-organgrinder",
+      "participants": [
+        "taowu",
+        "organgrinder"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "梼杌被处决且街头风琴手仍有能力时，公开宣布无人被处决。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-marionette",
+      "participants": [
+        "taowu",
+        "marionette"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "梼杌使提线木偶失能后才得知其座位，提线木偶仍以为自己是善良角色。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-hatter",
+      "participants": [
+        "taowu",
+        "hatter"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "帽匠使梼杌变为其他角色时，被该梼杌夺去能力的爪牙立即死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-pithag",
+      "participants": [
+        "taowu",
+        "pithag"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "麻脸巫婆使梼杌变为其他角色时，被该梼杌夺去能力的爪牙立即死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-engineer",
+      "participants": [
+        "taowu",
+        "engineer"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "工程师使梼杌变为其他角色时，被该梼杌夺去能力的爪牙立即死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-snakecharmer",
+      "participants": [
+        "taowu",
+        "snakecharmer"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "舞蛇人使梼杌交换角色时，已被梼杌夺去能力的爪牙继续失能。",
+      "support": "automatic"
+    },
+    {
+      "id": "taowu-barber",
+      "participants": [
+        "taowu",
+        "barber"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "理发师使梼杌交换角色时，已被梼杌夺去能力的爪牙继续失能。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-spy",
+      "participants": [
+        "xizi",
+        "spy"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子和间谍不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-godfather",
+      "participants": [
+        "xizi",
+        "godfather"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子和教父不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-eviltwin",
+      "participants": [
+        "xizi",
+        "eviltwin"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子和镜像双子不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-pithag",
+      "participants": [
+        "xizi",
+        "pithag"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子和麻脸巫婆不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-widow",
+      "participants": [
+        "xizi",
+        "widow"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子和寡妇不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-marionette",
+      "participants": [
+        "xizi",
+        "marionette"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子和提线木偶不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-wraith",
+      "participants": [
+        "xizi",
+        "wraith"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子和亡魂不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-summoner",
+      "participants": [
+        "xizi",
+        "summoner"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子和召唤师不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "gudiao-xizi",
+      "participants": [
+        "gudiao",
+        "xizi"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "蛊雕和戏子不能同时在场。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-lordoftyphon",
+      "participants": [
+        "xizi",
+        "lordoftyphon"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子与堤丰之首不能同时起始在场。首夜转化戏子前，先通知堤丰之首两侧玩家其邪恶爪牙身份。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-kazali",
+      "participants": [
+        "xizi",
+        "kazali"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "戏子与卡扎力不能同时起始在场。首夜转化戏子前，先让卡扎力完成爪牙转化。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-riot",
+      "participants": [
+        "xizi",
+        "riot"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "只要剧本包含戏子，暴乱就可以随时私下请求死亡，说书人会在当晚杀死该玩家。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-leviathan",
+      "participants": [
+        "xizi",
+        "leviathan"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "只要剧本包含戏子，利维坦就可以随时私下请求死亡，说书人会在当晚杀死该玩家。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-pukka",
+      "participants": [
+        "xizi",
+        "pukka"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "只要剧本包含戏子，普卡就可以随时私下请求死亡，说书人会在当晚杀死该玩家。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-legion",
+      "participants": [
+        "xizi",
+        "legion"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "剧本包含戏子时，任一军团可随时私下请求死亡。当晚说书人一起唤醒所有军团，询问是否共同死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-zombuul",
+      "participants": [
+        "xizi",
+        "zombuul"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "剧本包含戏子时，僵怖可随时私下请求死亡，无论是否已假死，当晚都将真正死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-yaggababble",
+      "participants": [
+        "xizi",
+        "yaggababble"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "剧本包含戏子时，牙噶巴卜可随时私下请求死亡，当晚即使没说秘密短语也会死亡。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-goblin",
+      "participants": [
+        "xizi",
+        "goblin"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "由哥布林能力直接决定的胜负不受戏子反转。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-fearmonger",
+      "participants": [
+        "xizi",
+        "fearmonger"
+      ],
+      "revision": "gstone-6584",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584",
+        "checkedAt": "2026-12-21"
+      },
+      "publicText": "由恐惧之灵能力直接决定的胜负不受戏子反转。",
       "support": "automatic"
     }
   ]

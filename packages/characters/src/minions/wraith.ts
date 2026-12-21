@@ -5,7 +5,7 @@ export const wraith = defineCharacter('wraith', '幽魂', {
   team: 'minion',
   hooks: {
     passive: {
-      observesNightWakes: ctx => ctx.self.alive && ctx.ability.active && ctx.ability.mode === 'actual' && !impaired(ctx),
+      observesNightWakes: ctx => ctx.ability.active && ctx.ability.mode === 'actual' && !impaired(ctx),
     },
     onStatusChanged: async (ctx, event) => {
       if (event.player.seat !== ctx.self.seat || !ctx.self.alive || ctx.ability.mode !== 'actual') return;

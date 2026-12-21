@@ -1,3 +1,4 @@
+import { pendingBrew } from '../ability/role-information.js';
 import type { GameInformation, NightContext } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { forcedFalseInformation, impaired } from '../ability/ability.js';
@@ -23,7 +24,7 @@ async function calculate(ctx: NightContext): Promise<void> {
     const references: GameInformation[] = Array.from({ length: ctx.players.length }, (_, count) => ({ type: 'abilityMalfunctionCount', count }));
     // A resolved jinx cannot settle an unrelated failed action or a protected attack.
     const resolved = new Set(records.flatMap(row => row.actionIds));
-    const hasJinx = records.some(row => row.ruleId === 'mathematician-lunatic' || row.ruleId === 'mathematician-drunk');
+    const hasJinx = records.some(row => row.ruleId === 'mathematician-lunatic' || row.ruleId === 'mathematician-drunk' || row.ruleId === 'wudaozhe-mathematician');
     const outside = resolutions.filter(event => hasJinx && !candidates.includes(event.actor)
       && !(event.referenceMessage && event.actualMessage)
       && (event.outcome === 'noChange' || event.outcome === 'ineffective')
@@ -36,7 +37,7 @@ async function calculate(ctx: NightContext): Promise<void> {
       evidence: JSON.parse(JSON.stringify([...evidence, ...pending])),
       uncertainty: JSON.parse(JSON.stringify([...uncertainty, ...pending])) };
     const determined = hasJinx && !uncertainty.length && !pending.length;
-    if (determined && ctx.ability.mode === 'actual' && !impaired(ctx) && !forcedFalseInformation(ctx)) {
+    if (!pendingBrew(ctx) && determined && ctx.ability.mode === 'actual' && !impaired(ctx) && !forcedFalseInformation(ctx)) {
       await ctx.inform(truth);
       ctx.action.rule({ type: 'information.rulingRecorded', policy: 'truthful',
         reference: { ...referenceContext, reference: truth, message: truth } });

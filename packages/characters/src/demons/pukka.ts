@@ -1,3 +1,4 @@
+import { withDeathRequest } from '../ability/xizi-request.js';
 import { confirmAction } from '../ability/ability.js';
 import type { EffectId, NightContext, PluginContext, StatusChangedEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
@@ -143,7 +144,7 @@ async function endPoison(ctx: PluginContext): Promise<void> {
       draft.effects.end(poisoning.effectId);
   });
 }
-export const pukka = defineCharacter('pukka', '普卡', {
+export const pukka = defineCharacter('pukka', '普卡',withDeathRequest({
   team: 'demon',
   firstNightOrder: 112,
   order: 158,
@@ -154,4 +155,4 @@ export const pukka = defineCharacter('pukka', '普卡', {
     onStatusChanged: synchronizePoison,
     onAbilityLost: endPoison,
   },
-});
+}));

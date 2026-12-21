@@ -63,6 +63,15 @@ export const organGrinderChoice = { off: '保持清醒', on: '醉至黄昏' };
 
 /** Display copy only: this table never creates actions, candidates, defaults or results. */
 export const rolePresentation: Record<string, RolePresentation> = {
+  wudaozhe: setup('悟道者','为悟道者选择一个未在场的外来者身份。','认知角色或最终身份已私下告知。'),
+  xionghaizi: active('熊孩子','捣蛋',undefined,{rolePrompt:'请选择一个镇民角色。其能力将产生错误信息，直到下个黄昏。'}),
+  niangjiushi: active('酿酒师','指定信息',undefined,{rolePrompt:'请选择一个镇民角色，再指定其下次获得的信息。'}),
+  limao: active('狸猫','选择太子','请选择一名玩家。若他是善良角色且当夜被邪恶角色杀死，你们交换角色。'),
+  mengpo: active('孟婆','选择玩家','可选择一名存活玩家。对方将私下决定失能或死亡。',{passLabel:'今晚不选'}),
+  guhuoniao: kill('姑获鸟'),
+  taowu: kill('梼杌'),
+  jinweijun: passive('禁卫军','由说书人根据当前言论裁定。'),
+  xizi: passive('戏子','私下与其他戏子互认。'),
   hundun: kill('混沌'),
   gudiao: active('蛊雕', '方向', undefined, { playerPrompt: '是否改变蛊毒的移动方向？全局限一次。', information: information('蛊雕', '本夜移动到的角色', '蛊毒标记移至') }),
   heshang: passive('和尚', '得知能力触发。'),

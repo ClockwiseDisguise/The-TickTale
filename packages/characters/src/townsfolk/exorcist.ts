@@ -36,7 +36,8 @@ async function exorcise(ctx: NightContext): Promise<void> {
     }
     await ctx.informPlayer(target, { type: 'playerRole', player: { seat: ctx.self.seat }, role: 'exorcist' });
     // 只压制主动夜醒，保留普卡旧毒等独立延迟结算。
-    ctx.night.suppressWake(target);
+    if (identity.role === 'guhuoniao' && ctx.interactions.informationPrerequisite('guhuoniao.exorcist')) ctx.night.suppressWake(target,'guhuoniao');
+    else ctx.night.suppressWake(target);
     ctx.action.resolve({ outcome: 'effective', targetSeat: target.seat });
   });
 }

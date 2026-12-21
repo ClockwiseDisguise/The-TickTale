@@ -1,3 +1,4 @@
+import { withDeathRequest } from '../ability/xizi-request.js';
 import type { NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { impaired } from '../ability/ability.js';
@@ -16,7 +17,7 @@ async function initialize(ctx: NightContext): Promise<void> {
     await ctx.inform({type:'secretPhrase',phrase}); ctx.action.resolve({outcome:'effective'});
   });
 }
-export const yaggababble = defineCharacter('yaggababble','牙噶巴卜',{team:'demon',firstNightOrder:114,order:182,
+export const yaggababble = defineCharacter('yaggababble','牙噶巴卜',withDeathRequest({team:'demon',firstNightOrder:114,order:182,
   hooks:{
     onFirstNight:initialize,
     onNightSchedule:view=>view.state.yaggababble||view.nightNumber===1&&!view.revived?[]:[{order:114,onRevival:'immediate',action:initialize}],
@@ -52,4 +53,4 @@ export const yaggababble = defineCharacter('yaggababble','牙噶巴卜',{team:'d
     onAbilityLost:async(ctx,event)=>{await ctx.update(d=>{if(event.reason==='roleChange')delete d.state.yaggababble;else if(d.state.yaggababble)(d.state.yaggababble as YaggababbleRecord).deathAllowance=0;});},
     onRevived:async ctx=>{await ctx.update(d=>{delete d.state.yaggababble;});},
   },
-});
+}));

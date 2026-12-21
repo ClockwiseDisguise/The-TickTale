@@ -1,3 +1,4 @@
+import { mischief, takeBrew } from './role-information.js';
 import type { CharacterHooks, GameInformation, InformationForm, NightAction, NightContext } from '@ticktale/core';
 import { informationEqual, informationSchema } from '../validation/fake-info.js';
 import { decideSubjectiveInformation, deliverSubjectiveInformation } from './subjective-information.js';
@@ -32,14 +33,15 @@ export async function deliverExperimentalInformation(ctx: NightContext, options:
   const forced = forcedFalseInformation(ctx) && !options.arbitrary;
   const truthful = (message: GameInformation) => options.truthful.some(candidate => informationEqual(candidate, message));
   const choices = forced ? options.all.filter(message => !truthful(message)) : malady || options.arbitrary ? options.all : options.truthful;
-  const message = options.selectedReference && !malady && !forced ? options.selectedReference
-    : await selectInformation(ctx, `${options.label}：选择本次告知的信息`, choices, options.selectedReference ?? options.truthful[0]);
+  const brew = await takeBrew(ctx,options.all,options.arbitrary ? [] : options.truthful);
+  const message = brew ?? (options.selectedReference && !malady && !forced ? options.selectedReference
+    : await selectInformation(ctx, `${options.label}：选择本次告知的信息`, choices, options.selectedReference ?? options.truthful[0]));
   const reference = truthful(message) ? message : options.selectedReference ?? options.truthful[0];
   await ctx.inform(message);
-  ctx.action.resolve({ outcome: malady || forced ? 'ineffective' : 'effective',
+  ctx.action.resolve({ outcome: brew ? truthful(message) ? 'effective' : 'ineffective' : malady || forced ? 'ineffective' : 'effective',
     ...(reference ? { referenceMessage: reference } : {}),
     ...(options.consideredSeats ? { consideredSeats: options.consideredSeats } : {}),
-    ...(forced ? { reason: 'vortox' } : malady ? { reason: 'impaired' } : {}) });
+    ...(brew ? { reason: 'niangjiushi' } : forced ? { reason: mischief(ctx) ? 'xionghaizi' : 'vortox' } : malady ? { reason: 'impaired' } : {}) });
 }
 
 /** General / High Priestess first establish a private, fresh judgement of truth. */

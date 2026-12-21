@@ -17,6 +17,15 @@ import { xuncha } from './townsfolk/xuncha.js';
 import { jinyiwei } from './townsfolk/jinyiwei.js';
 import { dagengren } from './townsfolk/dagengren.js';
 import { qiongqi } from './demons/qiongqi.js';
+import { xionghaizi } from './townsfolk/xionghaizi.js';
+import { niangjiushi } from './minions/niangjiushi.js';
+import { wudaozhe } from './townsfolk/wudaozhe.js';
+import { jinweijun } from './minions/jinweijun.js';
+import { limao } from './townsfolk/limao.js';
+import { mengpo } from './minions/mengpo.js';
+import { guhuoniao } from './demons/guhuoniao.js';
+import { taowu } from './demons/taowu.js';
+import { xizi } from './townsfolk/xizi.js';
 import { zhifu } from './townsfolk/zhifu.js';
 import { bingbi } from './townsfolk/bingbi.js';
 import { dianxiaoer } from './townsfolk/dianxiaoer.js';
@@ -206,6 +215,11 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   ganshiren, jianning, geling, chongfei,
   qintianjian, yinyangshi, nichen, yishi,
   hundun, gudiao, heshang,
+  xionghaizi, niangjiushi,
+  wudaozhe, jinweijun,
+  limao, mengpo, guhuoniao,
+  taowu,
+  xizi,
   shusheng,
   banxian, qianke, shijie,
   langzhong, jiubao, taotie, dianyuzhang,

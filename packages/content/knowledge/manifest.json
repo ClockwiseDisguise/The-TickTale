@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-21.1",
+  "version": "wiki-2026-12-21.2",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -1759,13 +1759,67 @@
       "revisionId": 6473,
       "checkedAt": "2026-12-21",
       "sections": {}
+    },
+    "Wudaozhe": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%82%9F%E9%81%93%E8%80%85&oldid=6443",
+      "revisionId": 6443,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    },
+    "Xizi": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%88%8F%E5%AD%90&oldid=6435",
+      "revisionId": 6435,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    },
+    "Xionghaizi": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%86%8A%E5%AD%A9%E5%AD%90&oldid=5250",
+      "revisionId": 5250,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    },
+    "Jinweijun": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%A6%81%E5%8D%AB%E5%86%9B&oldid=4242",
+      "revisionId": 4242,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    },
+    "Taowu": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%A2%BC%E6%9D%8C&oldid=5872",
+      "revisionId": 5872,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    },
+    "Limao": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E7%8B%B8%E7%8C%AB&oldid=6322",
+      "revisionId": 6322,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    },
+    "Mengpo": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%AD%9F%E5%A9%86&oldid=6418",
+      "revisionId": 6418,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    },
+    "Niangjiushi": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%85%BF%E9%85%92%E5%B8%88&oldid=6282",
+      "revisionId": 6282,
+      "checkedAt": "2026-12-21",
+      "sections": {}
+    },
+    "Guhuoniao": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%A7%91%E8%8E%B7%E9%B8%9F&oldid=6345",
+      "revisionId": 6345,
+      "checkedAt": "2026-12-21",
+      "sections": {}
     }
   },
   "coverage": {
-    "roles": 173,
+    "roles": 182,
     "articles": 2,
-    "flavors": 173,
-    "examples": 173,
+    "flavors": 182,
+    "examples": 182,
     "plays": 132,
     "bluffs": 89,
     "counters": 43
@@ -1944,11 +1998,20 @@
     "roles/Yishi.json": "9e6c38cbcf3fad4ab82954fe194ae6ae8a0438c646e78002fddc049184363d34",
     "roles/Gudiao.json": "07e1534b36b9c8e49d8d666d8eb6c60ab3374783cd63e4e10e844bf00194248b",
     "roles/Jianning.json": "2c178677d00b2e8530f94bd04adfe4516dd6f5707df56f25e3afc588b1973cca",
+    "roles/Wudaozhe.json": "9d6787ff387647f599667400d8ee68bca05a50de019286007106ccc0ceb24d5d",
+    "roles/Xizi.json": "8f59b1c8c847746c6910f3fc55bb21f0883bc030c2f8acff084a1393c74ce06b",
+    "roles/Xionghaizi.json": "aafcb46a14515f9a640fce4ef9b80519bfe93f45a7f734b20138f51236c9d3da",
+    "roles/Jinweijun.json": "08502ca4034d696b2f9a92499e85b99f264d55ecacdcb816f7c90a48333bae3e",
+    "roles/Taowu.json": "618bf8b0644c58ea8e5e49966a130ec4ce9c25cf3bf88da0ebdb6cbf9fbbdd3a",
+    "roles/Limao.json": "0c17ecc7360254f27aedae0c375545f66e1804680c7e96cd84049c606335d2f9",
+    "roles/Mengpo.json": "a0f6268d0e83d9f751b68d3549d20029cd028bb40c0f50fdbb7e3bded794d67a",
+    "roles/Niangjiushi.json": "0a475efcde3cc93c6899a4a05a052faa3ada741d61a82a4b1003d7546cc047bb",
+    "roles/Guhuoniao.json": "f9ce4bf5f890e1d0d87916260842ba87ced8f2f34aeaaaf35c829deb67e6433e",
     "articles/rules.json": "46888f65ab2008df9cacb6decbdd4408b5f56c1f63add80322f6b3395b343f19",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
-    "roles-index.json": "3c2424637a3a7430429bbda3eac5b0f4bec0b96c0f7e0964a7d0b6cff3dbcb25",
-    "role-catalogue": "15e44df77a9f21256660e3d70bd1463275facc51aa4f7d3b60e62c3824f003ce",
+    "roles-index.json": "067bad6e9171d37ae75352358e0bc6096d4788d5e392dbea9def9d10d4672e65",
+    "role-catalogue": "07bf78c8134636e359b7170a1b35a496cec5127936afafd65b43e7bf8a531f06",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "704328101fc4a8486715895f77c6ca9863ae6b3c46e8bb5ce3f56ced8c861202"
+  "sha256": "2e00cd29c58157b3b8af54a1427064ef3c67958a51133015887b2274b591e8d7"
 }

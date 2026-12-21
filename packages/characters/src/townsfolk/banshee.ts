@@ -1,3 +1,4 @@
+import { exchangeOnDeath } from '../ability/limao.js';
 import { defineCharacter } from '../define-character.js';
 import { impaired } from '../ability/ability.js';
 
@@ -17,6 +18,7 @@ export const banshee = defineCharacter('banshee', '报丧女妖', {
   hooks: {
     onDeath: async (ctx, event) => {
       if (!ctx.ability.active || impaired(ctx) || !event.tags.includes('demon-ability') || ctx.state.bansheeActive === true) return;
+      if (exchangeOnDeath(ctx,event) && ctx.interactions.informationPrerequisite('limao.banshee')) return;
       await ctx.update(draft => { draft.state.bansheeActive = true; });
       await ctx.announceLife(ctx.self);
       await ctx.announce(announcement(ctx.self.seat), {key: activation, seat: ctx.self.seat, value: true});

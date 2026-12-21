@@ -343,11 +343,11 @@ export function createNightScheduler(
       if (i !== -1) { report(queue[i]!, 'skipped'); queue.splice(i, 1); }
     },
 
-    suppressWake(target: PlayerRef): void {
+    suppressWake(target: PlayerRef, onlyRole?: string): void {
       if (closed) return;
       (state.nightWakeSuppressions ??= {})[target.seat] = state.dayNumber + 1;
       const index = queue.findIndex(
-        (candidate) => candidate.action.kind === 'role' && candidate.action.owner.seat === target.seat,
+        (candidate) => candidate.action.kind === 'role' && candidate.action.owner.seat === target.seat && (!onlyRole || candidate.action.role === onlyRole),
       );
       const entry = queue[index];
       if (!entry?.action.run) return;

@@ -1,3 +1,4 @@
+import { takeBrew } from '../ability/role-information.js';
 import type { GameInformation, NightContext } from '@ticktale/core';
 import { confirmAction, forcedFalseInformation, impaired, informationRef, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
@@ -19,8 +20,9 @@ async function reveal(ctx: NightContext): Promise<void> {
     const recipient = ctx.players.find(player => player.seat === chosen.seat);
     if (!recipient) throw new Error('守夜人：所选玩家不存在');
     const truth: GameInformation = { type: 'nightwatchmanKnown', player: informationRef(ctx.self) };
-    const forced = forcedFalseInformation(ctx);
-    let message = truth;
+    const brew = recipient.seat === ctx.self.seat ? await takeBrew(ctx,ctx.players.map(p => ({type:'nightwatchmanKnown',player:informationRef(p)})),[truth]) : undefined;
+    const forced = !brew && forcedFalseInformation(ctx);
+    let message = brew ?? truth;
     if (forced) {
       const [falseSource] = await ctx.storyteller.decide({ type: 'choosePlayer', prompt: `请选择向${chosen.seat}号玩家告知的错误守夜人身份；不能选择真正的守夜人：`,
         candidates: ctx.players.filter(player => player.seat !== ctx.self.seat).map(playerRef), count: { min: 1, max: 1 } });

@@ -1,3 +1,4 @@
+import { withDeathRequest } from '../ability/xizi-request.js';
 import type { NightContext, PlayerRef, PluginContext } from '@ticktale/core';
 import { impaired, playerRef } from '../ability/ability.js';
 import { informChangedRoles } from '../ability/role-mutation.js';
@@ -52,7 +53,7 @@ async function nominate(ctx: PluginContext, first?: PlayerRef) {
   }
 }
 
-export const riot = defineCharacter('riot', '暴乱', {
+export const riot = defineCharacter('riot', '暴乱',withDeathRequest({
   team: 'demon',
   hooks: {
     onExecutionCommitted: (ctx, event) => ctx.interactions.emit({ type: 'executionCommitted', event }),
@@ -71,4 +72,4 @@ export const riot = defineCharacter('riot', '暴乱', {
     onNomination: async (ctx, event) => { await nominate(ctx, event.nominee); },
     onDusk: ctx => nominate(ctx),
   },
-});
+}));

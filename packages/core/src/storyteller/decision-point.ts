@@ -144,6 +144,8 @@ export interface MadnessForm {
   readonly type: 'madness';
   readonly player: PlayerRef;
   readonly role?: RoleId;
+  /** Only the attached live utterance is evidence for this decision. */
+  readonly immediate?: true;
   readonly evidence: string;
 }
 export interface GrimoireSeat {

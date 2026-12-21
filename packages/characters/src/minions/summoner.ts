@@ -87,6 +87,16 @@ async function summon(ctx: NightContext): Promise<void> {
     await ctx.gameFlags.set(`summoner.created.${owner}`, true);
     if (ctx.ability.active) await ctx.update(draft => {draft.state.summonerCreated = true;});
     await informChangedRoles(ctx, known);
+    if (selected.id === 'guhuoniao' && ctx.ability.active && ctx.self.role === 'summoner'
+      && ctx.players.some(p => p.seat === target.seat && p.role === selected.id)
+      && ctx.interactions.informationPrerequisite('guhuoniao.summoner')) {
+      const candidates = ctx.scriptRoles.filter(r => r.team === 'minion' && !ctx.players.some(p => p.role === r.id)
+        && ctx.interactions.allowsRoleChange(ctx.self,r.id)).map(r => ({...r,name:characterName(r.id) ?? r.id}));
+      if (candidates.length) {
+        const role = await ctx.storyteller.decide({type:'chooseRole',prompt:'召唤姑获鸟成功：为召唤师选择一个不在场爪牙。',candidates});
+        await informChangedRoles(ctx,await ctx.changeRoles([{seat:ctx.self.seat,nextRole:role.id}]));
+      }
+    }
     if (arbitrary && ctx.demons().filter(player => player.alive).length > 1) await ctx.nightDeathPolicy.activate();
     await ctx.gameFlags.set(`summoner.target.${ctx.ability.instanceId}`, target.seat);
     await ctx.interactions.emit({type: 'reconcile'});
@@ -101,6 +111,7 @@ function registration(ctx:PluginContext,event:IdentityRegistrationEvent):Registe
 }
 export const summoner=defineCharacter('summoner','召唤师',{team:'minion',firstNightOrder:8,order:15,winConditionWhileInactive:true,registrationTeams:['demon'],setup:{noStartingDemon:true,deferDemonNeighbor:true},hooks:{
   onFirstNight:async ctx=>{await bluffs(ctx);if(ctx.nightNumber>=2)await summon(ctx);},onNight:summon,
+  passive: { abilitySpent: ctx => summonSpent(ctx) || ctx.state.summonerAttempted === true },
   onIdentityRegistration:registration,onIdentityRegistrationOptions:(ctx,event)=>[registration(ctx,event)],
   winCondition:async(ctx,event)=>{
     if(ctx.ability.mode!=='actual'||ctx.self.seat===0&&!ctx.ability.active)return null;

@@ -135,12 +135,17 @@ export interface ForceEndCommand {
   readonly reason: string;
 }
 
+/** Public statements must match the room log. A human can also attest to a live utterance. */
+export type MadnessSpeech =
+  | { readonly kind: 'public'; readonly seq: number }
+  | { readonly kind: 'witness'; readonly phase: 'day' | 'night'; readonly round: number; readonly at: number };
+
 /** 首批命令面的完整联合；`type` 是判别符。 */
 export type Command =
   | { readonly type: 'recordPhraseTrigger'; readonly actor: StorytellerActor; readonly seat: number; readonly phraseKey: string; readonly channel: 'public' | 'private'; readonly count?: number; readonly intentId: string }
   | { readonly type: 'useStorytellerAbility'; readonly actor: StorytellerActor; readonly seat: number; readonly abilityId: string; readonly targets: readonly number[]; readonly instanceId?: string; readonly intentId: string }
   | { readonly type: 'privateVisit'; readonly actor: PlayerActor; readonly request: PrivateVisitRequest; readonly intentId: string }
-  | { readonly type: 'judgeMadness'; readonly actor: StorytellerActor; readonly target: number; readonly evidence: string; readonly intentId: string }
+  | { readonly type: 'judgeMadness'; readonly actor: StorytellerActor; readonly target: number; readonly evidence: string; readonly intentId: string; readonly speech?: MadnessSpeech }
   | { readonly type: 'startVote'; readonly actor: StorytellerActor; readonly token: string }
   | EnterDayCommand
   | EndDayCommand
@@ -265,6 +270,13 @@ export function assertCommand(state: GameState, command: Command, registry?: Cha
     case 'judgeMadness':
       assertSeat(state, command.target, 'target');
       if (typeof command.evidence !== 'string' || command.evidence.length > 4096 || typeof command.intentId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(command.intentId)) throw new CommandError('invalid madness judgment');
+      if (command.speech !== undefined) {
+        const speech = command.speech;
+        if (!speech || !command.evidence.trim() || (speech.kind === 'public'
+          ? !Number.isSafeInteger(speech.seq) || speech.seq <= 0
+          : speech.kind !== 'witness' || !['day', 'night'].includes(speech.phase) || !Number.isSafeInteger(speech.round)
+            || speech.round < 1 || !Number.isSafeInteger(speech.at) || speech.at < 0)) throw new CommandError('invalid immediate speech evidence');
+      }
       return;
     case 'nominate':
       assertSeat(state, command.nominee, 'nominee');

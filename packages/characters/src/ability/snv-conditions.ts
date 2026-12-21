@@ -18,13 +18,14 @@ export async function snvDemonKill(ctx: NightContext, name: string): Promise<voi
   });
 }
 
-export async function adjudicateMadness(ctx: PluginContext, player: PlayerRef, evidence: string, role?: string): Promise<NominationResponse | void> {
+export async function adjudicateMadness(ctx: PluginContext, player: PlayerRef, evidence: string, role?: string,
+  immediate?: { prompt: string; current: () => boolean }): Promise<NominationResponse | void> {
   if (!sourceActive(ctx) || impaired(ctx)) return;
   return ctx.action.run('madness', async () => {
     const ruling = await ctx.storyteller.decide({
       type: 'freeform',
-      prompt: role ? `洗脑师：裁定 ${player.seat} 号是否未尽力证明自己是指定角色，并决定是否处决` : '畸形秀演员：裁定其是否正在证明自己是外来者，并决定是否处决',
-      form: { type: 'madness', player: playerRef(player), evidence, ...(role ? { role } : {}) },
+      prompt: immediate?.prompt ?? (role ? `洗脑师：裁定 ${player.seat} 号是否未尽力证明自己是指定角色，并决定是否处决` : '畸形秀演员：裁定其是否正在证明自己是外来者，并决定是否处决'),
+      form: { type: 'madness', player: playerRef(player), evidence, ...(role ? { role } : {}), ...(immediate ? { immediate: true as const } : {}) },
       reference: { action: 'madness', targets: [player.seat], evidence, ...(role ? { role } : {}) },
       schema: { parse(value: unknown): { execute: boolean } {
         if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 1 || typeof (value as { execute?: unknown }).execute !== 'boolean') throw new Error('madness ruling requires { execute: boolean }');
@@ -32,8 +33,9 @@ export async function adjudicateMadness(ctx: PluginContext, player: PlayerRef, e
       } },
     });
     if (!sourceActive(ctx) || impaired(ctx)) return;
-    ctx.action.resolve({ outcome: ruling.execute ? 'scheduled' : 'noChange', targetSeat: player.seat });
-    if (ruling.execute) return { immediateExecution: playerRef(player) };
+    const execute = ruling.execute && (!immediate || immediate.current());
+    ctx.action.resolve({ outcome: execute ? 'scheduled' : 'noChange', targetSeat: player.seat });
+    if (execute) return { immediateExecution: playerRef(player) };
   });
 }
 

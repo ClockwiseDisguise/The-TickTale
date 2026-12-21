@@ -1,3 +1,4 @@
+import { withDeathRequest } from '../ability/xizi-request.js';
 import type {IdentityRegistrationEvent,NightContext,PluginContext,RegisteredIdentity} from '@ticktale/core';
 import {defineCharacter} from '../define-character.js';
 import {impaired,playerRef} from '../ability/ability.js';
@@ -40,7 +41,7 @@ async function recognize(ctx:NightContext):Promise<void> {
     }
   });
 }
-export const legion=defineCharacter('legion','军团',{team:'demon',firstNightOrder:4,order:171,registrationTeams:['minion'],setup:{rules:['majority-self']},recognition:{bluffs:false,project:(ctx,plan)=>ctx.interactions.informationPrerequisite('legion.magician')===true?undefined:plan},hooks:{
+export const legion=defineCharacter('legion','军团',withDeathRequest({team:'demon',firstNightOrder:4,order:171,registrationTeams:['minion'],setup:{rules:['majority-self']},recognition:{bluffs:false,project:(ctx,plan)=>ctx.interactions.informationPrerequisite('legion.magician')===true?undefined:plan},hooks:{
   onSetup:async ctx=>{
     if(ctx.clock.nightNumber!==1 || ctx.players.filter(player=>player.role==='legion').length<=ctx.players.length/2) return;
     for(const player of ctx.players.filter(player=>['engineer','hatter'].includes(player.role))) {
@@ -78,4 +79,4 @@ export const legion=defineCharacter('legion','军团',{team:'demon',firstNightOr
       return !await hasGoodVoter(ctx, ballots);
     },
   },
-}});
+}}));

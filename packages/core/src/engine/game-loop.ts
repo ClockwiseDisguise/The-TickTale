@@ -27,7 +27,7 @@ import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import { baseWinVerdict, evaluateWinCondition } from '../rules/win-condition.js';
 import type { ContextFactory } from './context.js';
-import type { Command, PrivateVisitRequest } from './command.js';
+import type { Command, MadnessSpeech, PrivateVisitRequest } from './command.js';
 import { activeAbilityBindings } from '../plugin/ability-presence.js';
 import type { DeclarationRegistrationAnswer } from '../day/ability-types.js';
 import type { DeclarationRegistration } from '../day/declaration-review.js';
@@ -94,6 +94,7 @@ export interface NominationCommandResult {
 }
 
 export interface GameLoopDeps {
+  readonly isSpeechCurrent?: (target: number, evidence: string, speech: MadnessSpeech) => boolean;
   /** Stateful hosts can supply each seat's actual delivery order for public permissions. */
   readonly publicDayPolicy?: (seat: number) => ResolvedDayPolicy;
   readonly beforeFirstNight?: () => Promise<void>;
@@ -145,7 +146,9 @@ export interface GameLoop {
   /** 开局入口：初始化完成后跑首夜（只在第 0 天夜晚调用）。 */
   readonly canInterruptDay: boolean;
   interruptPublicClaim(request: PublicClaimRequest): Promise<GameLoopResult>;
-  interruptMadness(target: number, evidence: string, intentId: string): Promise<GameLoopResult>;
+  readonly immediateMadnessSource: { role: string; seat: number; instanceId: string } | undefined;
+  readonly canInterruptNight: boolean;
+  interruptMadness(target: number, evidence: string, intentId: string, speech?: MadnessSpeech, publish?: () => Promise<void>): Promise<GameLoopResult>;
   start(): Promise<GameLoopResult>;
   acceptNomination(request: NominationRequest): Promise<GameLoopResult>;
   startVote(token: string): Promise<NominationCommandResult>;
@@ -160,7 +163,7 @@ export interface GameLoop {
   endNominations(): Promise<GameLoopResult>;
   publicClaim(request: PublicClaimRequest): Promise<GameLoopResult>;
   privateVisit(seat: number, request: PrivateVisitRequest, intentId: string): Promise<GameLoopResult>;
-  judgeMadness(target: number, evidence: string, intentId: string): Promise<GameLoopResult>;
+  judgeMadness(target: number, evidence: string, intentId: string, speech?: MadnessSpeech): Promise<GameLoopResult>;
   storytellerKill(target: number): Promise<GameLoopResult>;
   forceEnd(verdict: GameVerdict): GameLoopResult;
 }
@@ -189,6 +192,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   const isDemon = (request: NightContextRequest): boolean =>
     registry.get(request.role)?.team === 'demon';
 
+  let nightOpen = false;
+  let nightJudgment: { run: () => Promise<void>; reject: (reason: unknown) => void } | undefined;
   const runNightInternal = async (): Promise<void> => {
     // 自己建调度器再交给管线：宿主要在夜晚期间拿它做换角补排。
     const scheduler = createNightScheduler(state, registry, deps.onNightProgress);
@@ -205,8 +210,11 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       }
     };
     try {
+      await contexts.flushIdentities?.();
       refreshSystems();
+      nightOpen = true;
       await runNight(state, {
+        interrupt: () => nightJudgment?.run(),
         refreshSystems,
         registry,
         scheduler,
@@ -216,6 +224,9 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
             : contexts.buildNightContext(request),
       });
     } finally {
+      nightOpen = false;
+      nightJudgment?.reject(new GameLoopError('night closed before the pending judgment'));
+      nightJudgment = undefined;
       if (!scheduler.closed) scheduler.close();
       onNightScheduler?.(null);
     }
@@ -336,6 +347,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     }
 
     await bus.emit({ type: 'dusk' });
+    await contexts.expireRetentions?.();
     checkpoints.push(await checkpoint('dusk'));
     if (state.status === 'ended') {
       return result(checkpoints);
@@ -575,6 +587,15 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     const signature = JSON.stringify({ day: state.dayNumber, request });
     if (completedIntent(key, signature)) return result();
     let bindings;
+    if (definition.scriptRequest) {
+      const {role,actors} = definition.scriptRequest;
+      if (!deps.scriptRoles?.includes(role) || !actors.includes(actor.role) || !actor.alive)
+        throw new GameLoopError('private request is unavailable');
+      recordGameEvent(state,{audience:{kind:'seat',seat},actorSeat:seat,event:{
+        type:'choice.made',chooserSeat:seat,displayRole:actor.role,choiceKind:'role',
+        grantedByOther:true,selection:{role},
+      }});
+    }
     if (definition.invitedBy) {
       const target = findPlayer(state, Number(request.question));
       const { team, role } = definition.invitedBy;
@@ -653,18 +674,47 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     return result(checkpoints);
   };
 
-  const judgeMadness = async (target: number, evidence: string, intentId: string): Promise<GameLoopResult> => {
+  const executionAvailable = () => state.phase !== 'day' || (!state.dayState.executedToday && !state.dayState.dayEnded);
+  const immediateMadnessBinding = () => {
+    if (state.status === 'ended' || !executionAvailable()) return;
+    for (const entry of activeAbilityBindings(state, registry, contexts)) {
+      const hook = entry.plugin.hooks.onImmediateMadness;
+      if (!hook) continue;
+      const ctx = entry.buildContext();
+      if (ctx.ability.active && !ctx.ability.impaired) return { ctx, hook, role: entry.role, seat: entry.seat };
+    }
+  };
+  const judgeMadness = async (target: number, evidence: string, intentId: string, speech?: MadnessSpeech): Promise<GameLoopResult> => {
     const player = findPlayer(state, target);
     if (!player) throw new GameLoopError('unknown madness target');
     const key = `judgeMadness:${intentId}`;
-    const signature = JSON.stringify({ day: state.dayNumber, phase: state.phase, target, evidence });
+    const signature = JSON.stringify({ day: state.dayNumber, phase: state.phase, target, evidence, speech });
     if (completedIntent(key, signature)) return result();
     assertRunning('judgeMadness');
-    const executionAllowed = state.phase !== 'day' || (!state.dayState.executedToday && !state.dayState.dayEnded);
-    for (const entry of activeAbilityBindings(state, registry, contexts)) {
-      const response = await entry.plugin.hooks.onMadness?.(entry.buildContext(), { player: { seat: target, alive: player.alive }, evidence, executionAllowed });
-      if (!response?.immediateExecution || !executionAllowed) continue;
-      await executeSeat(state, response.immediateExecution.seat, { bus, registry, deathResolver });
+    const executionAllowed = executionAvailable();
+    const event = { player: { seat: target, alive: player.alive }, evidence, executionAllowed };
+    let execution: number | undefined;
+    if (speech) {
+      // The host can retry a submission, but cannot put the same utterance on trial twice.
+      const speechKey = speech.kind === 'public' ? `speech:public:${speech.seq}` : `speech:witness:${target}:${speech.at}`;
+      const current = () => player.alive && executionAvailable() && deps.isSpeechCurrent?.(target, evidence, speech) === true;
+      const source = immediateMadnessBinding();
+      if (!source || state.ruleState?.[speechKey] || !current()) return result();
+      const response = await source.hook(source.ctx, { ...event, current });
+      if (response?.immediateExecution?.seat === target && current()) execution = target;
+      completeIntent(speechKey, intentId);
+      if (execution === undefined) {
+        completeIntent(key, signature);
+        return result();
+      }
+    } else {
+      for (const entry of activeAbilityBindings(state, registry, contexts)) {
+        const response = await entry.plugin.hooks.onMadness?.(entry.buildContext(), event);
+        if (response?.immediateExecution && executionAllowed) { execution = response.immediateExecution.seat; break; }
+      }
+    }
+    if (execution !== undefined) {
+      await executeSeat(state, execution, { bus, registry, deathResolver, announceAtNight: !!speech });
       if (state.phase === 'day') {
         state.dayState.pendingExecution = null;
         delete state.dayState.acceptedNomination;
@@ -757,7 +807,25 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       if (!declarationCanInterrupt(resolveDayDeclaration(registry, request.claim), 'vote')) throw new GameLoopError('declaration cannot interrupt voting');
       return interruption.enqueue(() => publicClaim(request));
     },
-    interruptMadness: (target, evidence, intentId) => interruption.enqueue(() => judgeMadness(target, evidence, intentId)),
+    get immediateMadnessSource() {
+      const binding = immediateMadnessBinding();
+      if (binding) return { role: binding.role, seat: binding.seat, instanceId: binding.ctx.ability.instanceId };
+    },
+    get canInterruptNight() { return nightOpen && !nightJudgment && state.status !== 'ended'; },
+    interruptMadness(target, evidence, intentId, speech, publish) {
+      if (state.phase === 'day') return interruption.enqueue(() => judgeMadness(target, evidence, intentId, speech));
+      if (!speech || !nightOpen || nightJudgment) throw new GameLoopError('night judgment unavailable');
+      return new Promise((resolve, reject) => {
+        nightJudgment = { reject, run: async () => {
+          try {
+            const outcome = await judgeMadness(target, evidence, intentId, speech);
+            await publish?.();
+            resolve(outcome);
+          } catch (error) { reject(error); throw error; }
+          finally { nightJudgment = undefined; }
+        } };
+      });
+    },
     start,
     enterDay,
     execute,

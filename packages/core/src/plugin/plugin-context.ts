@@ -132,13 +132,14 @@ export interface ActionContext {
 }
 export interface PluginContext<S extends PluginState = PluginState> {
     character(role: RoleId): import('./character-plugin.js').CharacterPlugin | undefined;
-    silenceAbility(target: PlayerRef, options?: { readonly teams?: readonly Team[] }): Promise<void>;
+    silenceAbility(target: PlayerRef, options?: { readonly untilDeparture?: boolean; readonly permanent?: boolean; readonly teams?: readonly Team[] }): Promise<void>;
     releaseSilencedAbilities(): Promise<void>;
     readonly interactions: import('../interactions/types.js').InteractionContext;
     abilityInstanceIdFor(target: PlayerRef): string;
+    abilitySpent?(target: PlayerRef): boolean;
     readonly attack: { record(declaration: import('../interactions/types.js').AttackDeclaration): void };
     chooseFor(target: PlayerRef): ChooseContext;
-    retainAbility(target: PlayerRef, allowedTeams?: readonly Team[], options?: {persistAfterSourceDeath?:boolean}): Promise<void>;
+    retainAbility(target: PlayerRef, allowedTeams?: readonly Team[], options?: {untilDusk?:boolean; persistAfterSourceDeath?:boolean}): Promise<void>;
     releaseRetainedAbility(target: PlayerRef): Promise<void>;
     /** Read-only snapshot of active and persisted granted abilities in this game. */
     readonly grantedAbilities?: readonly import('./granted-ability.js').GrantedAbility[];

@@ -33,6 +33,7 @@ export const psychopath = defineCharacter('psychopath', '精神病患者', {
       });
     },
     onBeforeExecutionDeath: async (ctx, event) => {
+      if (ctx.self.role === 'guhuoniao' && ctx.interactions.informationPrerequisite('guhuoniao.psychopath')) return;
       if (event.player.seat !== ctx.self.seat || !ctx.ability.active || impaired(ctx)
         || ctx.demonHolder()?.seat === ctx.self.seat) return;
       const opponent = event.nominator?.seat === ctx.self.seat ? 0 : event.nominator?.seat ?? 0;

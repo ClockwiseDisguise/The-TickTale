@@ -13,7 +13,7 @@ const TEAMS: readonly Team[] = [
 ];
 
 const FUNCTION_HOOKS: readonly string[] = ['planRoleMutation', 'onAbilityTriggered', 'winTransform', 'onFinalVerdict', 'onPhraseTriggered', 'onStorytellerAction',
-  'onRoleChanged', 'onAlignmentChanged', 'onRevived', 'onMadness', 'onPrivateVisit',
+  'onRoleChanged', 'onAlignmentChanged', 'onRevived', 'onMadness', 'onImmediateMadness', 'suggestMadnessReview', 'onPrivateVisit',
   'onSetup', 'onDealIdentity', 'onPreSetup',
   'onFirstNight',
   'onNight',
@@ -24,11 +24,12 @@ const FUNCTION_HOOKS: readonly string[] = ['planRoleMutation', 'onAbilityTrigger
   'onPreventDeath',
   'onFirstLethal', 'onSubstituteDeath', 'onConcealDeath', 'onDeathRevealed',
   'onRedirectChoice',
-  'onBeforeNightInfluence', 'onBeforeStatus', 'onExternalIdentityOption',
+  'onBeforeNightInfluence', 'onEvilInfluence', 'onBeforeStatus', 'onExternalIdentityOption',
   'onChosen',
   'onDeath',
   'onAbilityLost',
   'onOtherDeath',
+  'onAfterDeathReactions',
   'onNominationAccepted',
   'onNomination',
   'onExecution',
@@ -48,7 +49,7 @@ const FUNCTION_HOOKS: readonly string[] = ['planRoleMutation', 'onAbilityTrigger
 
 const HOOKS: readonly string[] = [...FUNCTION_HOOKS, 'passive'];
 
-const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'persistentDeathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteVisibility', 'voteSettlement', 'voteInvalidation', 'informationPolicy', 'expectedNightWake', 'observesNightWakes', 'dayPolicy'];
+const PASSIVE_HOOKS: readonly string[] = ['externalIdentityRegistration', 'deathImmunity', 'persistentDeathImmunity', 'deathPreview', 'suppressDeath', 'effectImmunity', 'voteVisibility', 'voteSettlement', 'voteInvalidation', 'abilitySpent', 'informationPolicy', 'expectedNightWake', 'observesNightWakes', 'dayPolicy'];
 
 const CHARACTER_FIELDS: readonly string[] = [
   'winConditionWhileInactive',
@@ -366,11 +367,14 @@ function validateDayAbilities(value: unknown, path: string, issues: CharacterCon
       if (!isRecord(definition)) { invalid(at, 'must be an object'); return; }
       const allowed = kind === 'declarations'
         ? ['id', 'matches', 'allowDead', 'stages', 'interrupts', 'quota', 'validate', 'confirm', 'perform', 'statementRuling', 'reviewEffect', 'registrationReview', 'presentation', 'resultText', 'logResolution', 'nomination']
-        : ['id', 'matches', 'allowDead', 'stages', 'validate', 'invitedBy'];
+        : ['id', 'matches', 'allowDead', 'stages', 'validate', 'invitedBy', 'scriptRequest'];
       for (const field of Object.keys(definition)) if (!allowed.includes(field)) invalid(`${at}.${field}`, 'unknown day action field');
       if (!isValidIdentifier(definition.id) || ids.has(definition.id)) invalid(`${at}.id`, 'must be a unique non-empty action id');
       else ids.add(definition.id);
       if (typeof definition.matches !== 'function') invalid(`${at}.matches`, 'must be a function');
+      if (definition.scriptRequest !== undefined && (!isRecord(definition.scriptRequest)
+        || !isValidIdentifier(definition.scriptRequest.role) || !Array.isArray(definition.scriptRequest.actors)
+        || !definition.scriptRequest.actors.every(isValidIdentifier))) invalid(at+'.scriptRequest','invalid private request');
       if (definition.invitedBy !== undefined && (!isRecord(definition.invitedBy)
         || !isValidIdentifier(definition.invitedBy.role) || !TEAMS.includes(definition.invitedBy.team as Team))) {
         invalid(`${at}.invitedBy`, 'must specify the role and invited team');
@@ -522,7 +526,7 @@ function validatePassive(
   if (value.voteVisibility !== undefined && typeof value.voteVisibility !== 'function') {
     add(issues, `${path}.voteVisibility`, 'invalid-passive', 'passive.voteVisibility must be a function');
   }
-  for (const hook of ['voteSettlement', 'voteInvalidation']) {
+  for (const hook of ['abilitySpent','voteSettlement', 'voteInvalidation']) {
     if (value[hook] !== undefined && typeof value[hook] !== 'function') {
       add(issues, `${path}.${hook}`, 'invalid-passive', `passive.${hook} must be a function`);
     }

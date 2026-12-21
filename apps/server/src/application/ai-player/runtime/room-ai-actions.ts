@@ -114,6 +114,10 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
         options.push({id,description:'公开猜测'+id+'号是蛊雕',targetSeats:[player.seat]});
         commands[id] = {type:'publicClaim',claim:{type:'custom',tag:'alchemist-gudiao',text:id}};
       }
+    } else if (ability.role === 'xiziDeath' && game.phase === 'day') {
+      prompt = '剧本包含戏子，无法由此判断戏子是否在场。可私下请求今晚死亡，或跳过。多名同角色玩家需共同同意。';
+      options.push({id:'request',description:'私下请求今晚死亡'});
+      commands.request = {type:'privateVisit',request:{type:'xiziDeath'}};
     } else if (ability.role === 'shusheng' && ability.guessRole === 'shusheng' && alive
       && ['chat', 'nominations', 'execution', 'complete'].includes(game.dayStage ?? '')) {
       prompt = '你得知书生在场。所有恶魔共用一次私下猜测机会，可猜已死亡玩家，也可以保留。猜对后当晚可额外选择一名玩家使其死亡。';

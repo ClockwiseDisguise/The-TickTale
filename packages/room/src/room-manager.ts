@@ -1504,7 +1504,12 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
       if (disposed) return;
       for (const [id, session] of sessions) {
         const command = session.tick();
-        if (command && !writers.has(id)) {
+        const review = session.automaticMadness();
+        if (review && session.supportsMadnessInterrupt()) {
+          void session.interruptMadness(review, { kind: 'storyteller' }).catch(() => session.pauseAutomation());
+          continue;
+        }
+        if ((command || review) && !writers.has(id)) {
           // The storyteller identity is reloaded, then admission and authorization
           // are rechecked through the same public writer as an HTTP command.
           void find(id).then(async room => {
@@ -1513,15 +1518,17 @@ export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readon
               const operation = operate(id, async accept => {
                 const latest = await find(id);
                 if (latest.storyteller.kind !== 'ai' || sessions.get(id) !== session) throw new RoomError('invalid-game', 'session changed before automatic command');
-                session.validate({ type: command }, { kind: 'storyteller' });
+                const action = review ? session.automaticMadness() : command && { type: command };
+                if (!action) { accept(session.gameId); return; } // Already superseded or expired.
+                session.validate(action, { kind: 'storyteller' });
                 accept(session.gameId);
-                await session.dispatch({ type: command }, { kind: 'storyteller' });
+                await session.dispatch(action, { kind: 'storyteller' });
                 if (session.state.status === 'ended') await finishRoom(id, session);
               });
               await operation.completed;
               return;
             }
-            if (room.storyteller.kind === 'human') await manager.dispatch(id, room.storyteller.accountId, { type: command }).completed;
+            if (command && room.storyteller.kind === 'human') await manager.dispatch(id, room.storyteller.accountId, { type: command }).completed;
           }).catch(() => { session.pauseAutomation(); });
         }
       }

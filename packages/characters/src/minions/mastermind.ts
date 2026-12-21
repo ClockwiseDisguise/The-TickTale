@@ -67,6 +67,9 @@ async function mastermindVerdict(ctx: PluginContext, event: WinCheckEvent): Prom
 export const mastermind = defineCharacter('mastermind', '主谋', {
   team: 'minion',
   hooks: {
+    onDeath: async (ctx,event) => {
+      if (ctx.self.role === 'guhuoniao' && ctx.interactions.informationPrerequisite('guhuoniao.mastermind')) await noticeDemonExecution(ctx,event);
+    },
     onOtherDeath: noticeDemonExecution,
     onExecution: noticeExtraExecution,
     onAbilityLost: clear,

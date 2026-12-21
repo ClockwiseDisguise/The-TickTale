@@ -84,7 +84,7 @@ export function evaluateSetupRules(ctx: SetupRuleContext): SetupDistribution[] {
     if (count > (character.setup?.maxInstances ?? 1) && !repeatedRoles.has(player.role)) ctx.report('duplicate-role', `${path}.role`, 'role exceeds its declared capacity');
     seen.set(player.role, count);
     const expectedAlignment = noEvil ? 'good' : character.team === 'demon' || character.team === 'minion' ? 'evil' : 'good';
-    const exempt = !noEvil && (character.team === 'traveler' || (character.team === 'townsfolk' && evilTownsfolk));
+    const exempt = !noEvil && (character.team === 'traveler' || (character.team === 'townsfolk' && evilTownsfolk && !hasRule({player,character},'replace-good-with-self')));
     if (ctx.checkAlignments !== false && ((!exempt && player.alignment !== expectedAlignment) || !['good', 'evil'].includes(player.alignment))) {
       ctx.report('invalid-starting-alignment', `${path}.alignment`, 'alignment does not match the starting role and active setup rules');
     }
@@ -185,6 +185,13 @@ export function setupDistributions(ctx: SetupCompositionContext): SetupDistribut
   } else {
     minion = Math.max(minion, minimum.minion);
     demon = Math.max(demon, minimum.demon);
+  }
+  // A completed bag may already contain the replacement tokens for all good seats.
+  if (ctx.active.some(owner => hasRule(owner,'replace-good-with-self'))
+    && ctx.participants?.every(owner => !isBasePlayer(owner) || owner.player.alignment === 'evil'
+      || hasRule(owner,'replace-good-with-self'))) {
+    const normal = anyOutsiders ? Array.from({length:count+1},(_,i)=>i) : outsiderDeltas.map(d => Math.max(0,ctx.base!.outsider+d,minimum.outsider));
+    if (!normal.includes(0)) outsiderDeltas.push(-ctx.base.outsider);
   }
   const outsiders = anyOutsiders
     ? Array.from({ length: count + 1 }, (_, index) => index)

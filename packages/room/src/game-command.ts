@@ -16,7 +16,7 @@ export type RoomGameCommand =
   | Omit<Extract<Command, { type: 'recordPhraseTrigger' }>, 'actor'>
   | Omit<Extract<Command, { type: 'useStorytellerAbility' }>, 'actor'>
   | { readonly type: 'privateVisit'; readonly request: DayPrivateVisitRequest; readonly intentId: string }
-  | { readonly type: 'judgeMadness'; readonly target: number; readonly evidence: string; readonly intentId: string }
+  | Omit<Extract<Command, { type: 'judgeMadness' }>, 'actor'>
   | { readonly type: 'execute' }
   | { readonly type: 'nominations' | 'startVote' | 'lastCall' | 'extend' }
   | { readonly type: 'enterDay' }

@@ -98,7 +98,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
   const specialAction = action.roleId.startsWith('__');
   const copyViewer = snapshot.viewer === 'storyteller' ? 'storyteller' : 'player';
   const noticeLabel = info && (['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '邪恶互认' : info.messageType === 'demonBluffs' ? '伪装角色' : info.messageType === 'alignment' && action.decisionType !== 'chooseAlignment' ? '阵营变更' : ['lunaticChoice', 'madness', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType) ? '收到的信息' : undefined);
-  const hiddenSource = snapshot.viewer !== 'storyteller' && (!!noticeLabel || info && ['drunk', 'lunatic', 'marionette'].includes(info.sourceRoleId.toLowerCase()));
+  const hiddenSource = snapshot.viewer !== 'storyteller' && (!!noticeLabel || info && ['drunk', 'lunatic', 'marionette', 'wudaozhe'].includes(info.sourceRoleId.toLowerCase()));
   const displayInformation = info && hiddenSource ? { ...info, sourceRoleId: '', sourceLabel: noticeLabel ?? '收到的信息' } : info;
   const abilityOwnership = resolveAbilityOwnership(action, snapshot);
   const displayRole = hiddenSource || info?.sourceLabel ? undefined : roleById(abilityOwnership.usingAbilityRoleId || abilityOwnership.perceivedRoleId ? abilityOwnership.headerRoleId : (info ? info.sourceRoleId : action.roleId));

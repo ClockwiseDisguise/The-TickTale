@@ -31,7 +31,7 @@ const identity = z.strictObject({
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('nightWake'), seat }),
-    z.strictObject({ type: z.literal('abilityState'), active: z.boolean() }),
+    z.strictObject({ type: z.literal('abilityState'), active: z.boolean(), permanent:z.literal(true).optional() }),
     z.strictObject({ type: z.literal('abilityChoice'), role, players: boundedArray(ref) }),
     z.strictObject({ type: z.literal('alignment'), alignment }),
     z.strictObject({ type: z.literal('preacherChosen') }),
@@ -123,7 +123,7 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
         type: z.literal('teamRecognition'), groupRole: z.literal('legion').optional(), audience:z.enum(['demon','minions']), demons:boundedArray(ref), minions:boundedArray(ref), marionetteSeats:boundedArray(seat).optional()
     }), z.strictObject({
         type: z.literal('alignmentPlayers'), alignment, players: boundedArray(ref)
-    }), z.strictObject({type:z.literal('roleInPlay'),role}), z.strictObject({
+    }), z.strictObject({type:z.literal('roleInPlay'),role,selected:z.literal(true).optional()}), z.strictObject({
         type: z.literal('abilityGrant'), role, direction: z.enum(['given', 'received'])
     }), z.strictObject({
         type: z.literal('evilRecognition'), demon: ref, minions: boundedArray(ref)
@@ -215,7 +215,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
         ])
     }),
     z.strictObject({
-        type: z.literal('execution.resolved'), seat, died: z.boolean()
+        type: z.literal('execution.resolved'), seat, died: z.boolean(), concealed: z.literal(true).optional()
     }),
     z.strictObject({
         type: z.literal('choice.made'), ...choicePresentation, chooserSeat: seat, displayRole: role, grantedByOther: z.literal(true).optional(), choiceKind: z.enum([
@@ -369,7 +369,7 @@ export const journalEntrySchema = z.strictObject({
     if ((event.type === 'vote.cast' || event.type === 'vote.settled') && (event.tallyConcealed || event.visibility === 'blind' || event.type === 'vote.cast' && event.privateDebits)) {
         if (entry.audience.kind !== 'truth') ctx.addIssue({code: 'custom', message: 'concealed ballot requires truth audience'});
     } else if (publicTypes.has(event.type)) {
-        if (entry.audience.kind !== 'public' && !(event.type === 'execution.resolved' && entry.phase === 'night' && entry.audience.kind === 'truth'))
+        if (entry.audience.kind !== 'public' && !(event.type === 'execution.resolved' && (entry.phase === 'night' || event.concealed) && entry.audience.kind === 'truth'))
             ctx.addIssue({
                 code: 'custom', message: 'public fact requires public audience'
             });

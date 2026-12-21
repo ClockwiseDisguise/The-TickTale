@@ -44,7 +44,7 @@ export const canonicalRoleIds: readonly string[] = Object.freeze(allRoleDescript
 
 export { editionRoles } from './edition-roles.js';
 export { baseScriptIds, builtInScripts, type BuiltInScript } from './built-in-scripts.js';
-export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-21.1';
+export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-21.2';
 
 /** Keep English script IDs such as mr_misfortune searchable as “Mr. Misfortune”. */
 export const normalizeRoleSearch = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s._·・-]/g, '');

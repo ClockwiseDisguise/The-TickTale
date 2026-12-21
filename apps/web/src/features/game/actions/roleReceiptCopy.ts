@@ -121,6 +121,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'identity': return viewer === 'storyteller' ? `${prefix}告知${actor}角色为${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）。` : `你现在的角色是${role(info.roleId)}（${info.alignment === 'evil' ? '邪恶' : '善良'}阵营）：`;
     case 'alignment': return info.alignment ? viewer === 'storyteller' ? `${prefix}告知${actor}阵营变更为${info.alignment === 'evil' ? '邪恶' : '善良'}阵营。` : '你的阵营变更为：' : undefined;
     case 'roleInPlay':
+      if (message?.type === 'roleInPlay' && message.selected) return viewer === 'storyteller' ? `${prefix}告知${actor}被${role(info.roleId)}选中。` : info.text;
       if (normalized(info.sourceRoleId) !== 'alchemist') {
         return viewer === 'storyteller' ? `${prefix}告知${actor}以下角色在场：` : '你得知以下角色在场：';
       }
@@ -132,7 +133,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
       ? `${prefix}告知${actor}被传教士选中并失去了能力。`
       : '你被传教士选中，失去了能力。';
     case 'abilityState': return viewer === 'storyteller' && message?.type === 'abilityState'
-      ? `${prefix}告知${actor}能力已${message.active ? '恢复' : '失效'}。`
+      ? `${prefix}告知${actor}能力已${message.permanent ? '永久失效' : message.active ? '恢复' : '失效'}。`
       : info.text;
     case 'abilityChoice': return `${viewer === 'storyteller' ? `${prefix}告知${actor}，` : '你得知'}${role(message?.type === 'abilityChoice' ? message.role : undefined)}选择了以下玩家：`;
     case 'alignmentPlayers': return viewer === 'storyteller'

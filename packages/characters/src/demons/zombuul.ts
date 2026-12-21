@@ -1,8 +1,10 @@
+import { withDeathRequest } from '../ability/xizi-request.js';
 import type { DeathEvent, NightContext, PluginContext } from '@ticktale/core';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 
 async function surviveFirstDeath(ctx: PluginContext, _event: DeathEvent): Promise<void> {
+  if (ctx.gameFlags.get('xizi.trueDeath') === ctx.self.seat) return;
   if (impaired(ctx) || ctx.self.role !== ctx.ability.role || (ctx.state.usesRemaining?.zombuul ?? 1) <= 0) return;
   return ctx.action.run('surviveFirstDeath', async () => {
     // 死亡已经发生，因此穿透也触发。宿主复活会重置限次能力，必须随后记为已用。
@@ -44,7 +46,7 @@ async function killWhenNoDayDeath(ctx: NightContext): Promise<void> {
   });
 }
 
-export const zombuul = defineCharacter('zombuul', '僵怖', {
+export const zombuul = defineCharacter('zombuul', '僵怖',withDeathRequest({
   team: 'demon',
   order: 156,
   hooks: {
@@ -57,4 +59,4 @@ export const zombuul = defineCharacter('zombuul', '僵怖', {
     onNight: killWhenNoDayDeath,
     onDeath: surviveFirstDeath,
   },
-});
+}));

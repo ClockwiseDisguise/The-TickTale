@@ -1,3 +1,4 @@
+import { taowu } from '../demons/taowu.js';
 import { ojo } from '../demons/ojo.js';
 import type {
   AttackDeclaration, CharacterPlugin, NightContext,
@@ -12,7 +13,7 @@ import { shabaloth } from '../demons/shabaloth.js';
 import { po } from '../demons/po.js';
 import { zombuul } from '../demons/zombuul.js';
 
-const DEMONS: readonly CharacterPlugin[] = [imp, pukka, zombuul, shabaloth, po, ojo];
+const DEMONS: readonly CharacterPlugin[] = [imp, pukka, zombuul, shabaloth, po, ojo, taowu];
 const DISGUISE_PROMPT = '疯子：选择他自以为是的恶魔角色';
 
 interface LunaticRecord {
@@ -140,7 +141,7 @@ export const lunatic = defineCharacter('lunatic', '疯子', {
     onFirstNight: async ctx => {
       if (!ctx.self.alive || ctx.ability.role !== 'lunatic') return;
       await ensureDisguise(ctx);
-      if (ctx.players.filter(player => player.team !== 'traveler').length >= 7) await learnFalseSetup(ctx);
+      if (record(ctx)?.disguise !== 'taowu' && ctx.players.filter(player => player.team !== 'traveler').length >= 7) await learnFalseSetup(ctx);
       await simulateChoice(ctx, true);
     },
     onNight: ctx => simulateChoice(ctx, false),

@@ -34,6 +34,7 @@ async function convert(ctx: NightContext): Promise<void> {
 }
 export const mezepheles = defineCharacter('mezepheles', '灵言师', { team: 'minion', firstNightOrder: 108, order: 108,
   hooks: {
+    passive: { abilitySpent:ctx => record(ctx)?.spent === true },
     onFirstNight: initialize, onNight: convert,
     onNightSchedule: view => view.state.mezepheles || view.nightNumber === 1 && !view.revived ? [] : [{ order: 108, onRevival: 'immediate', action: initialize }],
     onPhraseTriggered: async (ctx, event) => {

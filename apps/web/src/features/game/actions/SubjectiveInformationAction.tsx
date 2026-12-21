@@ -100,7 +100,8 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   }
   const actor = snapshot.secretSeats.find(seat => seat.id === action.actorId);
   const impairment = evidence.impairment ?? (actor?.poisoned ? 'poisoned' : actor?.drunk ? 'drunk' : undefined);
-  const note = direct && form?.policy === 'false' ? '涡流在场，请给出错误信息。' : informationConstraint(fisherman?.truthPolicy ?? form?.policy, form?.references[0], journalRoleName(action.roleId), impairment, fisherman?.alignment);
+  const policy = evidence.reason === 'xionghaizi' || evidence.reason === 'niangjiushi' ? evidence.reason : fisherman?.truthPolicy ?? form?.policy;
+  const note = direct && policy === 'false' ? '涡流在场，请给出错误信息。' : informationConstraint(policy, form?.references[0], journalRoleName(action.roleId), impairment, fisherman?.alignment);
   const specialEffects = note ? <p><GameText text={note} seats={snapshot.seats} /></p> : undefined;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} description={description} specialEffects={specialEffects} contentMode={fisherman ? 'editor' : 'standard'} footer={<button className="button button--primary" disabled={submission.blocked || !ready} data-selection-submit onClick={submit}><DeliveryLabel /></button>}>
     {fisherman ? <>

@@ -752,6 +752,9 @@ function actionSummary(entries: JournalEntry[], history: readonly JournalEntry[]
   }
   if (start?.abilityKey === 'madness' && !choiceEvents.length && result && reader.selfSeat === undefined) {
     const targetName = result?.targetSeat !== undefined ? seatName(result.targetSeat, reader) : actorWho;
+    if (start.role === 'jinweijun') return result.outcome === 'scheduled'
+      ? `说书人认定${targetName}刚向他人表达求死意愿，裁定立即处决。`
+      : `说书人核对了${targetName}当时的言论，未处决该玩家。`;
     return result?.outcome === 'scheduled'
       ? `说书人裁定${targetName}违背${journalRoleName(start.role)}的疯狂约束，立即执行处决。`
       : `说书人审核了${targetName}的疯狂表现，裁定不予处决。`;

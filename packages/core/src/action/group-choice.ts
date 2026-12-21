@@ -14,6 +14,8 @@ export interface GroupChoiceRequest {
   readonly mode: 'parallel' | 'sequential';
   readonly visibility: 'sealed' | 'public';
   readonly prompt: string;
+  /** Alternative for a participant who must not learn the source ability. */
+  readonly concealedPrompt?: string;
   readonly questionFor: (seat: number) => GroupChoiceQuestion;
   readonly timeoutMs?: number;
   readonly shareDrafts?: boolean;
@@ -44,6 +46,7 @@ export interface GroupChoiceView {
 }
 /** No clock or voting mutations: the host owns timeout and freezing. */
 export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
+  readonly concealSeat?: number;
   readonly nextPresentation?: () => ActionPresentationRef;
   readonly gateway: DecisionGateway;
   readonly nextId: () => DecisionId;
@@ -64,15 +67,18 @@ export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
     if (request.beforeEach) await request.beforeEach(seat);
     if (deps.gateway.isGroupAbandoned?.(group.id)) { choices.set(seat, undefined); return; }
     const question = request.questionFor(seat);
+    const concealed = seat === deps.concealSeat;
+    const prompt = concealed ? request.concealedPrompt ?? '请按提示选择一项。' : request.prompt;
+    const choiceContext = concealed ? '额外行动' : request.choiceContext;
     const wire = question.type === 'option'
-      ? { type: 'chooseOption', prompt: request.prompt, options: question.options.map(option => ({ ...option })) }
-      : { type: 'choosePlayer', prompt: request.prompt, candidates: question.candidates.map(player => ({ seat: player.seat, alive: player.alive })), count: { min: 1, max: 1 } };
+      ? { type: 'chooseOption', prompt, options: question.options.map(option => ({ ...option })) }
+      : { type: 'choosePlayer', prompt, candidates: question.candidates.map(player => ({ seat: player.seat, alive: player.alive })), count: { min: 1, max: 1 } };
     let value: JsonValue | undefined;
     try {
       const id = deps.nextId();
       value = await deps.gateway.open({ id, kind: 'choose', ownerSeat: seat, group,
         question: { ...wire, ...(seat > 0 ? { actorSeat: seat } : {}),
-          ...(request.choiceContext ? { choiceContext: request.choiceContext } : {}),
+          ...(choiceContext ? { choiceContext } : {}),
           presentation: deps.nextPresentation?.() ?? { actionId: `${id}:action`, groupId: group.id, stepIndex: 0 } },
         parse: raw => {
           const candidate = question.type === 'player' && Array.isArray(raw) && raw.length === 1 ? raw[0] : raw;
