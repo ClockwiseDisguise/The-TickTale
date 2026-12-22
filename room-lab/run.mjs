@@ -11,6 +11,7 @@ catch { console.error('缺少仓库依赖。请先在仓库根目录运行 pnpm 
 const mode = process.argv[2];
 const args = mode === 'test' ? ['--test', path.join(here, 'test/runtime.test.mjs')]
   : mode === 'browser-test' ? ['--test', path.join(here, 'test/browser.test.mjs')]
+  : mode === 'assets-test' ? ['--test', path.join(here, 'test/assets.test.mjs')]
   : mode === 'voice-test' ? ['--test', path.join(here, 'test/voice.test.mjs')]
   : mode === 'performance-test' ? ['--test', path.join(here, 'test/performance.test.mjs')]
   : [path.join(here, 'src/main.mjs'), ...process.argv.slice(2)];
