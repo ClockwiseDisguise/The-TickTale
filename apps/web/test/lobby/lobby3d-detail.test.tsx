@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { LobbyPage3D } from '../../src/features/lobby3d/LobbyPage3D';
+import type { WheelSceneOptions } from '../../src/features/lobby3d/scene';
 import { profile } from '../fixtures/snapshots';
 
 const scene = vi.hoisted(() => ({
@@ -10,10 +11,37 @@ const scene = vi.hoisted(() => ({
   reset: vi.fn(),
   destroy: vi.fn(),
 }));
-vi.mock('../../src/features/lobby3d/iconTextures', () => ({ loadIconCanvases: async () => new Map() }));
-vi.mock('../../src/features/lobby3d/scene', () => ({ createWheelScene: () => scene }));
+const createScene = vi.hoisted(() => vi.fn((_host: HTMLElement, options: WheelSceneOptions) => {
+  options.onReady?.();
+  return scene;
+}));
+vi.mock('../../src/features/lobby3d/iconTextures', () => ({
+  loadIconCanvases: async (ids: string[]) => new Map(ids.map(id => [id, document.createElement('canvas')])),
+}));
+vi.mock('../../src/features/lobby3d/scene', () => ({ createWheelScene: createScene }));
 vi.mock('../../src/features/lobby3d/inscription', () => ({ createInscription: () => undefined }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+
+it.each(['error', 'timeout'])('keeps every lobby entry reachable after a texture %s', async failure => {
+  vi.useFakeTimers();
+  createScene.mockReturnValueOnce(scene);
+  const { container, unmount } = render(<LobbyPage3D profile={{ ...profile, role: 'user' }} activeRoom={null}
+    onNavigate={vi.fn()} onResume={vi.fn()} onLogout={vi.fn()} />);
+  await act(async () => {});
+  const options = createScene.mock.calls[0]![1];
+  act(() => {
+    if (failure === 'error') options.onError();
+    else vi.advanceTimersByTime(12_000);
+  });
+  expect(container.querySelector('main.is-fallback')).toBeTruthy();
+  expect(scene.destroy).toHaveBeenCalledOnce();
+  act(() => options.onReady());
+  expect(container.querySelector('main.is-fallback')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '剧本工坊' }));
+  expect(screen.getByRole('dialog', { name: '剧本工坊' })).toBeTruthy();
+  unmount();
+  expect(scene.destroy).toHaveBeenCalledOnce();
+});
 
 async function openDetail() {
   const navigate = vi.fn();

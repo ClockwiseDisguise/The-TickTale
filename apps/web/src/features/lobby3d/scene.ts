@@ -42,6 +42,8 @@ export interface WheelSceneOptions {
   drawInscription?: ((elapsed: number, inDetail: boolean) => void) | undefined;
   onHover(id: Lobby3DEntryId | null): void;
   onPick(id: Lobby3DEntryId): void;
+  onReady(): void;
+  onError(): void;
 }
 
 export interface WheelScene {
@@ -587,9 +589,15 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
   }
 
   // Start the clock only after all the linework can be drawn.
+  assets.onError = () => {
+    // LoadingManager still signals completion after a failed request.
+    assets.onLoad = () => {};
+    options.onError();
+  };
   assets.onLoad = () => {
     last = start = performance.now() / 1000;
     renderer.setAnimationLoop(tick);
+    options.onReady();
   };
 
   function activate(id: Lobby3DEntryId) {
@@ -625,6 +633,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
 
   function destroy() {
     assets.onLoad = () => {};
+    assets.onError = () => {};
     renderer.setAnimationLoop(null);
     observer.disconnect();
     if (hoverTimer !== null) window.clearTimeout(hoverTimer);
