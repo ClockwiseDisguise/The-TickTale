@@ -69,10 +69,8 @@ export function ModeUsage({ username, onRooms, onGame, onDenied }: {
     return adminUsageResponseSchema.parse(await http('/admin/usage' + queryString(input)));
   }, [query, status, offset]);
   const { data, loading, error, refresh } = useArchiveRead(load, false, onDenied);
-  const [overview, setOverview] = useState<AdminUsageResponse>();
-  useEffect(() => { if (data) setOverview(data); }, [data]);
   const saves = data?.saves;
-  const siteUsage = overview && <Summary data={overview} onRooms={onRooms} />;
+  const siteUsage = data && <Summary data={data} onRooms={onRooms} />;
   useEffect(() => {
     if (saves && offset && offset >= saves.total) setFilters(current => ({ ...current, offset: 0 }));
   }, [saves, offset, setFilters]);
