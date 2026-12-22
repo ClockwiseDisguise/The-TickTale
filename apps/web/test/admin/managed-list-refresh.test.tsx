@@ -6,6 +6,7 @@ import type { AdminAiPresetDto, InvitationCodeDto } from '@ticktale/protocol';
 import { AiPresets } from '../../src/features/admin/AiPresets';
 import { InvitationCodes } from '../../src/features/admin/InvitationCodes';
 import { deferredResponse } from '../fixtures/deferredResponse';
+import { mockDialogMethods } from '../fixtures/dialog';
 
 const preset: AdminAiPresetDto = {
   id: 'preset_one', name: '公共模型', baseUrl: 'https://api.example.com/v1', revision: 1,
@@ -17,10 +18,7 @@ const invitation: InvitationCodeDto = {
 };
 
 
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
-});
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it('keeps the preset list mounted while refreshing and locks stale row actions', async () => {
@@ -285,7 +283,7 @@ it.each(['success', 'failure'] as const)('ignores a late invitation creation %s 
   expect((screen.getByRole('button', { name: '生成邀请码' }) as HTMLButtonElement).disabled).toBe(false);
 });
 
-it('ignores a late preset creation after a concurrent list request revokes access', async () => {
+it.each(['refresh', 'creation'])('ignores late preset responses after a concurrent %s revokes access', async forbidden => {
   const refresh = deferredResponse();
   const creation = deferredResponse();
   const unexpectedReload = deferredResponse();
@@ -303,9 +301,16 @@ it('ignores a late preset creation after a concurrent list request revokes acces
   fireEvent.change(screen.getByLabelText(/^预设名称/), { target: { value: '迟到的模型' } });
   fireEvent.change(screen.getByLabelText(/^接口地址/), { target: { value: 'https://api.example.com/v1' } });
   fireEvent.click(screen.getByRole('button', { name: '保存预设' }));
-  await act(async () => { refresh.resolve(Response.json({ error: { code: 'forbidden', message: 'denied' } }, { status: 403 })); });
+  await act(async () => {
+    const denied = forbidden === 'refresh' ? refresh : creation;
+    denied.resolve(Response.json({ error: { code: 'forbidden', message: 'denied' } }, { status: 403 }));
+  });
   expect(screen.queryByRole('dialog')).toBeNull();
-  await act(async () => { creation.resolve(Response.json({ preset: { ...preset, name: '迟到的模型' } })); });
+  await act(async () => {
+    if (forbidden === 'refresh') creation.resolve(Response.json({ preset: { ...preset, name: '迟到的模型' } }));
+    else refresh.resolve(Response.json({ presets: [preset] }));
+  });
+  expect(screen.queryByText('公共模型')).toBeNull();
   expect(screen.queryByText(/迟到的模型/)).toBeNull();
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByRole('alert').textContent).toContain('管理权限已失效');

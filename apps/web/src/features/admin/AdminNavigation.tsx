@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Modal } from '../../shared/ui/Modal';
-import { SelectionRail } from '../../shared/ui/SelectionRail';
+import { VerticalTabList } from '../../shared/ui/SelectionRail';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { BookUser, ChartNoAxesColumn, Check, CircleUserRound, Cpu, DoorOpen, FileClock, Headphones, Layers, LayoutGrid, MessageCircleHeart, ScrollText, Server, Sparkles, UserRoundCog } from 'lucide-react';
 
@@ -45,22 +45,13 @@ export function AdminNavigation({ tab, onChange }: NavigationProps) {
   const compact = useViewportMatch(compactViewportQuery);
   if (compact) return <nav className="admin-navigation" aria-label="后台管理导航"><ModulePicker tab={tab} onChange={onChange} /></nav>;
   return <nav className="admin-navigation" aria-label="后台管理导航">
-    <div className="admin-navigation__groups" role="tablist" aria-label="后台管理模块" aria-orientation="vertical" onKeyDown={event => {
-      if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
-      const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-      const index = buttons.indexOf(event.target as HTMLButtonElement);
-      if (index < 0) return;
-      event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
-      buttons[next]?.focus(); buttons[next]?.click();
-    }}>
-      <SelectionRail activeKey={tab} selector={'[role="tab"][aria-selected="true"]'} className="admin-navigation__indicator" />
+    <VerticalTabList activeKey={tab} label="后台管理模块" className="admin-navigation__groups" indicatorClassName="admin-navigation__indicator">
       {groups.map(group => <div key={group.label} className="admin-navigation__group" role="presentation"><p>{group.label}</p>
         {group.items.map(({ id, label, Icon }) => <button key={id} type="button" role="tab" id={`admin-tab-${id}`}
           tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={`admin-panel-${id}`} onClick={() => onChange(id)}>
           <Icon size={17} aria-hidden="true" /><span>{label}</span>
         </button>)}
       </div>)}
-    </div>
+    </VerticalTabList>
   </nav>;
 }

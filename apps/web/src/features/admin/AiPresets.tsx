@@ -1,6 +1,6 @@
 import { CompactMenu } from '../../shared/ui/CompactControls';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_BASE_URL_LENGTH, MAX_AI_DOCS_URL_LENGTH, MAX_AI_OUTPUT_TOKENS, MAX_AI_PRESET_NAME_LENGTH } from '@ticktale/protocol';
@@ -11,6 +11,7 @@ import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
 import { HttpFailure } from '../../shared/network';
 import { createAiPreset, deleteAiPreset, disableAiPreset, enableAiPreset, listAiPresets, updateAiPreset } from './remoteTransport';
+import { useAdminList } from './useAdminList';
 
 type Editor = { kind: 'create' } | { kind: 'edit'; preset: AdminAiPresetDto };
 type PendingAction = { kind: 'delete' | 'disable'; preset: AdminAiPresetDto };
@@ -70,10 +71,8 @@ function validateDocsUrl(value: string) {
   return undefined;
 }
 
-function loadErrorMessage(error: unknown) {
-  return error instanceof HttpFailure && error.status === 403
-    ? '管理权限已失效，请重新登录管理员账号。'
-    : '暂时无法读取 AI 预设，请重试。';
+async function loadPresets() {
+  return (await listAiPresets()).presets;
 }
 
 function saveErrorMessage(error: unknown) {
@@ -81,24 +80,18 @@ function saveErrorMessage(error: unknown) {
   if (error.code === 'invalid-ai-preset') return '预设名称或接口地址不符合要求（公网地址须使用 HTTPS，本机或内网可使用 HTTP）。';
   if (error.code === 'ai-preset-limit-reached') return '可用 AI 预设数量已达上限。';
   if (error.code === 'ai-preset-not-found') return '该预设已不存在，请关闭弹窗并刷新列表。';
-  if (error.status === 403) return '管理权限已失效，请重新登录管理员账号。';
   return '预设未能保存，请重试。';
 }
 
 function actionErrorMessage(error: unknown) {
   if (!(error instanceof HttpFailure)) return '操作未完成，请检查网络后重试。';
   if (error.code === 'ai-preset-not-found') return '该预设已不存在，请关闭弹窗并刷新列表。';
-  if (error.status === 403) return '管理权限已失效，请重新登录管理员账号。';
   return '操作未完成，请重试。';
 }
 
 export function AiPresets() {
   const formId = useId();
-  const [presets, setPresets] = useState<AdminAiPresetDto[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [revision, setRevision] = useState(0);
   const compact = useViewportMatch(compactViewportQuery);
-  const [loadError, setLoadError] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
   const [name, setName] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
@@ -112,41 +105,14 @@ export function AiPresets() {
   const [maxOutputTokensError, setMaxOutputTokensError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [pending, setPending] = useState<PendingAction | null>(null);
-  const [busy, setBusy] = useState(false);
-  const writing = useRef(false);
-  const loadSequence = useRef(0);
-  const permissionEpoch = useRef(0);
-
-  function clearForbiddenData(error: unknown) {
-    if (!(error instanceof HttpFailure) || error.status !== 403) return false;
-    loadSequence.current++;
-    permissionEpoch.current++;
-    setPresets(null);
+  const closeDialogs = useCallback(() => {
     setEditor(null);
     setPending(null);
     setSaveError('');
-    setLoadError(loadErrorMessage(error));
-    setLoading(false);
-    return true;
-  }
-
-  useEffect(() => {
-    let active = true;
-    const sequence = ++loadSequence.current;
-    setLoading(true);
-    setLoadError('');
-    void listAiPresets().then(data => {
-      if (!active || sequence !== loadSequence.current) return;
-      setPresets(data.presets);
-      setLoading(false);
-    }, error => {
-      if (!active || sequence !== loadSequence.current) return;
-      if (clearForbiddenData(error)) return;
-      setLoadError(loadErrorMessage(error));
-      setLoading(false);
-    });
-    return () => { active = false; };
-  }, [revision]);
+  }, []);
+  const { items: presets, busy, loading, loadError, refresh, write } =
+    useAdminList(loadPresets, '暂时无法读取 AI 预设，请重试。', closeDialogs);
+  const actionsDisabled = busy || loading || !!loadError;
 
   function openEditor(next: Editor) {
     setEditor(next);
@@ -164,57 +130,32 @@ export function AiPresets() {
     setSaveError('');
   }
 
-  function openAction(next: PendingAction) {
-    setPending(next);
+  function reportActionError(error: unknown) {
+    notify(actionErrorMessage(error), 'error');
   }
 
-  async function runAction() {
-    if (!pending || writing.current) return;
-    const epoch = permissionEpoch.current;
-    writing.current = true;
-    setBusy(true);
-    try {
-      if (pending.kind === 'delete') {
-        await deleteAiPreset(pending.preset.id);
-        if (epoch !== permissionEpoch.current) return;
+  function runAction() {
+    if (!pending) return;
+    if (pending.kind === 'delete') {
+      return write(() => deleteAiPreset(pending.preset.id), () => {
         notify(`AI 预设「${pending.preset.name}」已删除，使用该预设的账号配置已失效。`, 'success');
-      } else {
-        const { preset } = await disableAiPreset(pending.preset.id);
-        if (epoch !== permissionEpoch.current) return;
-        notify(`AI 预设「${preset.name}」已禁用，未修改地址前重新启用可恢复原有配置。`, 'success');
-      }
+        setPending(null);
+      }, reportActionError);
+    }
+    return write(() => disableAiPreset(pending.preset.id), ({ preset }) => {
+      notify(`AI 预设「${preset.name}」已禁用，未修改地址前重新启用可恢复原有配置。`, 'success');
       setPending(null);
-      setRevision(value => value + 1);
-    } catch (error) {
-      if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
+    }, reportActionError);
   }
 
-  async function enablePreset(preset: AdminAiPresetDto) {
-    if (writing.current) return;
-    const epoch = permissionEpoch.current;
-    writing.current = true;
-    setBusy(true);
-    try {
-      const updated = await enableAiPreset(preset.id);
-      if (epoch !== permissionEpoch.current) return;
-      notify(`AI 预设「${updated.preset.name}」已启用；未变更地址的配置已恢复，变更过地址的需重新填写密钥。`, 'success');
-      setRevision(value => value + 1);
-    } catch (error) {
-      if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
+  function enablePreset(preset: AdminAiPresetDto) {
+    return write(() => enableAiPreset(preset.id), ({ preset: updated }) => {
+      notify(`AI 预设「${updated.name}」已启用；未变更地址的配置已恢复，变更过地址的需重新填写密钥。`, 'success');
+    }, reportActionError);
   }
 
-  async function save() {
-    if (!editor || writing.current) return;
+  function save() {
+    if (!editor || busy) return;
     const nextNameError = validateName(name);
     const nextBaseUrlError = validateBaseUrl(baseUrl);
     const nextDocsUrlError = validateDocsUrl(docsUrl);
@@ -236,40 +177,27 @@ export function AiPresets() {
         ...(rawMaxOutputTokens ? { maxOutputTokens: outputLimit } : {}),
       },
     };
-    const epoch = permissionEpoch.current;
-    writing.current = true;
-    setBusy(true);
-    try {
-      const { preset } = editor.kind === 'create'
-        ? await createAiPreset(input)
-        : await updateAiPreset(editor.preset.id, input);
-      if (epoch !== permissionEpoch.current) return;
+    const request = () => editor.kind === 'create' ? createAiPreset(input) : updateAiPreset(editor.preset.id, input);
+    return write(request, ({ preset }) => {
       setEditor(null);
       notify(`AI 预设「${preset.name}」已${editor.kind === 'create' ? '创建' : '更新'}。`, 'success');
-      setRevision(value => value + 1);
-    } catch (error) {
-      if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) {
-        const message = saveErrorMessage(error);
-        if (error instanceof HttpFailure && ['invalid-ai-preset', 'ai-preset-limit-reached'].includes(error.code ?? '')) setSaveError(message);
-        else notify(message, 'error');
-      }
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
+    }, error => {
+      const message = saveErrorMessage(error);
+      if (error instanceof HttpFailure && ['invalid-ai-preset', 'ai-preset-limit-reached'].includes(error.code ?? '')) setSaveError(message);
+      else notify(message, 'error');
+    });
   }
 
   return <>
     <div className="invitation-toolbar">
       <div><h2>AI 服务预设</h2><p className="muted">配置模型服务的名称与接口地址，供账号配置 AI 模型时选用。</p></div>
       <div className="admin-row-actions">
-        <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
+        <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
         <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增预设</button>
       </div>
     </div>
     {!presets && !loadError && <LoadingDots label="正在读取 AI 预设…" />}
-    {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
+    {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
     {presets && (presets.length === 0
       ? <EmptyState title="还没有 AI 预设" description="新增一条服务预设，供账号配置 AI 模型时选用。" />
       : <div className="admin-table-wrap preset-rows" role="region" aria-label={compact ? "AI 预设列表" : "AI 预设列表，支持横向滚动"} tabIndex={0}>
@@ -282,11 +210,11 @@ export function AiPresets() {
         <td className="admin-table__nowrap admin-table__muted">v{preset.revision}</td>
         <td className="admin-table__nowrap"><span className={`admin-badge ${preset.disabledAt === null ? 'admin-badge--ok' : 'admin-badge--muted'}`}>{presetStatus(preset)}</span></td>
         <td className="admin-table__actions"><PresetActions title={preset.name}>
-          <button type="button" className="button button--ghost" disabled={busy || loading || !!loadError} onClick={() => openEditor({ kind: 'edit', preset })}>编辑配置</button>
+          <button type="button" className="button button--ghost" disabled={actionsDisabled} onClick={() => openEditor({ kind: 'edit', preset })}>编辑配置</button>
           {preset.disabledAt === null
-            ? <button type="button" className="button button--secondary" disabled={busy || loading || !!loadError} onClick={() => openAction({ kind: 'disable', preset })}>禁用预设</button>
-            : <button type="button" className="button button--secondary" disabled={busy || loading || !!loadError} onClick={() => void enablePreset(preset)}>启用预设</button>}
-          <button type="button" className="button button--danger" disabled={busy || loading || !!loadError} onClick={() => openAction({ kind: 'delete', preset })}>删除预设</button>
+            ? <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => setPending({ kind: 'disable', preset })}>禁用预设</button>
+            : <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => void enablePreset(preset)}>启用预设</button>}
+          <button type="button" className="button button--danger" disabled={actionsDisabled} onClick={() => setPending({ kind: 'delete', preset })}>删除预设</button>
         </PresetActions></td>
       </tr>)}</tbody></table></div>)}
     {editor && <Modal

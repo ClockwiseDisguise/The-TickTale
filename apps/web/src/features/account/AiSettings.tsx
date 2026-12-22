@@ -5,9 +5,10 @@ import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ChevronDown, Cog, ExternalLink, Gift, KeyRound, LoaderCircle, PlugZap, Plus, Trash2, WandSparkles } from 'lucide-react';
 import {
   DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
-  type AccountAiTrialViewDto, type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsTestFailure,
+  type AccountAiTrialViewDto, type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort,
 } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
+import { aiConnectionResult } from '../../shared/ui/aiConnectionResult';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
@@ -110,20 +111,6 @@ function saveErrorMessage(error: unknown) {
   if (error.code === 'ai-settings-unreadable') return '已保存的密钥无法读取，请重新填写 API Key 或清空后重新配置。';
   if (error.status === 429) return '操作过于频繁，请稍后重试。';
   return 'AI 设置未能保存，请重试。';
-}
-
-function testFailureMessage(reason: AiSettingsTestFailure, status?: number) {
-  if (reason === 'timeout') return '连接超时，请检查服务地址或稍后重试。';
-  if (reason === 'network') return '无法连接到模型服务，请检查地址与网络。';
-  if (reason === 'invalid-response') return '模型服务已响应，但返回内容不符合预期。';
-  if (reason === 'http') {
-    if (status === 401 || status === 403) return 'API Key 无效或无权访问该模型。';
-    if (status === 402) return '模型账户余额不足或额度已用完（HTTP 402），请先充值或更换 API Key。';
-    if (status === 404) return '请求地址或模型不存在（HTTP 404），请检查服务预设与模型 ID。';
-    if (status === 429) return '模型服务限流，请稍后重试。';
-    return `模型服务返回 HTTP ${status ?? '错误'}。`;
-  }
-  return '配置不完整，请检查模型名与 API Key。';
 }
 
 function testErrorMessage(error: unknown) {
@@ -279,9 +266,7 @@ export function AiSettings() {
         maxTokens: entry.maxTokens.trim() ? Number(entry.maxTokens.trim()) : null,
       });
       if (token !== testSequence.current) return;
-      result(response.ok
-        ? { ok: true, message: `连接成功，耗时 ${response.latencyMs} ms。` }
-        : { ok: false, message: testFailureMessage(response.reason, response.status) });
+      result(aiConnectionResult(response, 'account'));
     } catch (error) {
       if (token !== testSequence.current) return;
       result({ ok: false, message: testErrorMessage(error) });

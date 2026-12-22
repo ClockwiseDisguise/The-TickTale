@@ -3,9 +3,10 @@ import { LoaderCircle, PlugZap, RefreshCw, Search, Sparkles } from 'lucide-react
 import {
   MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
   type AdminAccountDto, type AdminAiPresetDto, type AdminAiTrialAccountDto, type AdminAiTrialOverviewDto,
-  type AiReasoningEffort, type AiSettingsTestFailure,
+  type AiReasoningEffort,
 } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
+import { aiConnectionResult } from '../../shared/ui/aiConnectionResult';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -26,20 +27,6 @@ function formatResetTime(ts: number) {
   return new Intl.DateTimeFormat('zh-CN', {
     month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(ts);
-}
-
-function testFailureMessage(reason: AiSettingsTestFailure, status?: number) {
-  if (reason === 'timeout') return '连接超时，请检查服务地址或稍后重试。';
-  if (reason === 'network') return '无法连接到模型服务，请检查地址与网络。';
-  if (reason === 'invalid-response') return '模型服务已响应，但返回内容不符合预期。';
-  if (reason === 'http') {
-    if (status === 401 || status === 403) return 'API Key 无效或无权访问该模型。';
-    if (status === 402) return '模型账户余额不足或额度已用完（HTTP 402）。';
-    if (status === 404) return '请求地址或模型不存在（HTTP 404）。';
-    if (status === 429) return '模型服务限流，请稍后重试。';
-    return `模型服务返回 HTTP ${status ?? '错误'}。`;
-  }
-  return '配置不完整，请检查服务预设、模型 ID 与 API Key。';
 }
 
 export function AiTrial() {
@@ -135,9 +122,7 @@ export function AiTrial() {
         reasoningEffort,
         maxTokens: maxTokens.trim() ? Number(maxTokens.trim()) : null,
       });
-      setTestResult(response.ok
-        ? { ok: true, message: `连接成功，耗时 ${response.latencyMs} ms。` }
-        : { ok: false, message: testFailureMessage(response.reason, response.status) });
+      setTestResult(aiConnectionResult(response, 'trial'));
     } catch (error) {
       setTestResult({ ok: false, message: error instanceof HttpFailure ? error.message : '测试连接失败，请重试。' });
     } finally {

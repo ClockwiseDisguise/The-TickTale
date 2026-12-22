@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import type { AdmissionPluginStatus } from '@ticktale/protocol';
@@ -8,11 +8,10 @@ import { notify } from '../../shared/ui/useToast';
 import { HttpFailure } from '../../shared/network';
 import { listAdmissionPlugins, updateAdmissionPlugin } from './remoteTransport';
 import { InvitationTimestamp as Timestamp, invitationPerson } from './InvitationDetails';
+import { useAdminList } from './useAdminList';
 
-function loadErrorMessage(error: unknown) {
-  return error instanceof HttpFailure && error.status === 403
-    ? '管理权限已失效，请重新登录管理员账号。'
-    : '暂时无法读取准入插件，请重试。';
+async function loadPlugins() {
+  return (await listAdmissionPlugins()).plugins;
 }
 
 function actionErrorMessage(error: unknown) {
@@ -36,67 +35,20 @@ function linkSummary(plugin: AdmissionPluginStatus) {
 
 /** manage 决定哪些插件行给出管理入口；只有登记了管理页的插件才出现在 ids 里。 */
 export function AdmissionPlugins({ manage }: { manage?: { ids: readonly string[]; onOpen(pluginId: string): void } } = {}) {
-  const [plugins, setPlugins] = useState<AdmissionPluginStatus[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [revision, setRevision] = useState(0);
-  const [loadError, setLoadError] = useState('');
   const [pending, setPending] = useState<AdmissionPluginStatus | null>(null);
-  const [busy, setBusy] = useState(false);
-  const writing = useRef(false);
-  const loadSequence = useRef(0);
-  const permissionEpoch = useRef(0);
+  const closeConfirmation = useCallback(() => setPending(null), []);
+  const { items: plugins, setItems: setPlugins, busy, loading, loadError, refresh, write } =
+    useAdminList(loadPlugins, '暂时无法读取准入插件，请重试。', closeConfirmation);
 
-  function clearForbiddenData(error: unknown) {
-    if (!(error instanceof HttpFailure) || error.status !== 403) return false;
-    loadSequence.current++;
-    permissionEpoch.current++;
-    setPlugins(null);
-    setPending(null);
-    setLoadError(loadErrorMessage(error));
-    setLoading(false);
-    return true;
-  }
-
-  useEffect(() => {
-    let active = true;
-    const sequence = ++loadSequence.current;
-    setLoading(true);
-    setLoadError('');
-    void listAdmissionPlugins().then(data => {
-      if (!active || sequence !== loadSequence.current) return;
-      setPlugins(data.plugins);
-      setLoading(false);
-    }, error => {
-      if (!active || sequence !== loadSequence.current) return;
-      if (clearForbiddenData(error)) return;
-      setLoadError(loadErrorMessage(error));
-      setLoading(false);
-    });
-    return () => { active = false; };
-  }, [revision]);
-
-  async function toggle(plugin: AdmissionPluginStatus, enabled: boolean) {
-    if (writing.current) return;
-    const epoch = permissionEpoch.current;
-    writing.current = true;
-    setBusy(true);
-    try {
-      const { plugin: updated } = await updateAdmissionPlugin(plugin.id, enabled);
-      if (epoch !== permissionEpoch.current) return;
+  function toggle(plugin: AdmissionPluginStatus, enabled: boolean) {
+    return write(() => updateAdmissionPlugin(plugin.id, enabled), ({ plugin: updated }) => {
       // 先按 PATCH 结果就地更新：随后的整表重取若失败，列表显示的也已是新状态，不会与成功提示矛盾。
       setPlugins(current => current?.map(item => item.id === updated.id ? updated : item) ?? current);
-      setPending(null);
+      closeConfirmation();
       notify(enabled
         ? `准入插件「${updated.title}」已启用，注册页立即提供该通道。`
         : `准入插件「${updated.title}」已停用，注册页不再提供该通道。`, 'success');
-      setRevision(value => value + 1);
-    } catch (error) {
-      if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
+    }, error => notify(actionErrorMessage(error), 'error'));
   }
 
   const actionsDisabled = busy || loading || !!loadError;
@@ -106,11 +58,11 @@ export function AdmissionPlugins({ manage }: { manage?: { ids: readonly string[]
     <div className="invitation-toolbar">
       <div><h2>注册准入</h2><p className="muted">只能在白名单之内启停准入插件，修改环境变量以管理白名单</p></div>
       <div className="admin-row-actions">
-        <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
+        <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={refresh}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
       </div>
     </div>
     {!plugins && !loadError && <LoadingDots label="正在读取准入插件…" />}
-    {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
+    {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={refresh}>重新加载</button></div>}
     {plugins && (plugins.length === 0
       ? <EmptyState title="未配置准入插件（TICKTALE_REGISTRATION_PLUGINS 为空），当前注册关闭" description="白名单由环境变量决定，修改后需要重启服务；后台只能在已装配的插件之间切换开关。" />
       : <div className="admin-table-wrap" role="region" aria-label="准入插件列表，支持横向滚动" tabIndex={0}>

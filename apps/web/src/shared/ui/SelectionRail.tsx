@@ -1,5 +1,26 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import './selection-rail.css';
+
+function navigateTabs(event: KeyboardEvent<HTMLDivElement>) {
+  if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+  const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const index = tabs.indexOf(event.target as HTMLButtonElement);
+  if (index < 0) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+    : (index + (event.key === 'ArrowDown' ? 1 : -1) + tabs.length) % tabs.length;
+  tabs[next]?.focus();
+  tabs[next]?.click();
+}
+
+export function VerticalTabList({ label, className, indicatorClassName, activeKey, children }: {
+  label: string; className: string; indicatorClassName: string; activeKey: string; children: ReactNode;
+}) {
+  return <div className={className} role="tablist" aria-label={label} aria-orientation="vertical" onKeyDown={navigateTabs}>
+    <SelectionRail activeKey={activeKey} selector={'[role="tab"][aria-selected="true"]'} className={indicatorClassName} />
+    {children}
+  </div>;
+}
 
 /** Mount directly inside the positioned, optionally scrollable selection list. */
 export function SelectionRail({ activeKey, selector, className = '' }: {

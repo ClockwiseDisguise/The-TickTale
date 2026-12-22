@@ -1,6 +1,6 @@
 import { KeyRound, MonitorCog, ShieldCheck, Shirt, WandSparkles } from 'lucide-react';
 import { MotionTabs } from '../../shared/motion';
-import { SelectionRail } from '../../shared/ui/SelectionRail';
+import { VerticalTabList } from '../../shared/ui/SelectionRail';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 
 export const SETTINGS_TABS = [
@@ -27,17 +27,8 @@ export function SettingsNavigation({ tab, onChange }: { tab: SettingsTab; onChan
   </button>);
   return <nav className="settings-navigation" aria-label="设置导航">
     {compact ? <MotionTabs activeKey={tab} label="设置分类" className="profile-tabs settings-tabs">{tabs}</MotionTabs> :
-    <div className="settings-navigation__list" role="tablist" aria-label="设置分类" aria-orientation="vertical" onKeyDown={event => {
-      if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
-      const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-      const index = buttons.indexOf(event.target as HTMLButtonElement);
-      if (index < 0) return;
-      event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
-      buttons[next]?.focus(); buttons[next]?.click();
-    }}>
-      <SelectionRail activeKey={tab} selector={'[role="tab"][aria-selected="true"]'} className="settings-navigation__indicator" />
+    <VerticalTabList activeKey={tab} label="设置分类" className="settings-navigation__list" indicatorClassName="settings-navigation__indicator">
       {tabs}
-    </div>}
+    </VerticalTabList>}
   </nav>;
 }
