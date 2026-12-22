@@ -43,11 +43,12 @@ it('enforces live voice policies for admins, hosts, spectators and competing joi
     title: '试用房', seatCount: 5, roomKey: ROOM_KEY,
   })).json()) as { id: string; createdAt: number };
   const sockets: WebSocket[] = [];
-  async function enter(cookie: string, roomId: string) {
+  async function enter(cookie: string, roomId: string, action: 'join' | 'watch' = 'join') {
     const ws = new WebSocket(base.replace('http:', 'ws:') + '/ws/voice', { origin: base, headers: { cookie } });
     sockets.push(ws);
     await once(ws, 'open');
-    ws.send(JSON.stringify({ id: 1, action: 'join', roomId }));
+    ws.send(JSON.stringify({ id: 1, action, roomId }));
+    if (action === 'watch') expect(JSON.parse((await once(ws, 'message'))[0].toString())).toMatchObject({ type: 'conversations' });
     return ws;
   }
   await start();
@@ -87,10 +88,14 @@ it('enforces live voice policies for admins, hosts, spectators and competing joi
     expect((await toggle(owner, false)).ok).toBe(true);
     const audience = await enter(spectator, a.id);
     await vi.waitFor(() => expect(peers.size).toBe(2));
+    const audienceWatch = await enter(spectator, a.id, 'watch');
+    const ownerWatch = await enter(owner, a.id, 'watch');
     data = await get();
     expect((await update(data.revision, { ...all, allowSpectators: false, allowHostControl: false,
       scope: 'selected', roomIds: [a.id] })).ok).toBe(true);
     await vi.waitFor(() => expect(audience.readyState).toBe(WebSocket.CLOSED));
+    await vi.waitFor(() => expect(audienceWatch.readyState).toBe(WebSocket.CLOSED));
+    expect(ownerWatch.readyState).toBe(WebSocket.OPEN);
     expect((await toggle(owner, true)).status).toBe(403);
     expect((await once(await enter(spectator, a.id), 'close'))[0]).toBe(4003);
     expect((await once(await enter(other, b.id), 'close'))[0]).toBe(4003);
