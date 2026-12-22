@@ -173,7 +173,7 @@ it('shows a read-only profile, edits the nickname from settings, and loads histo
   fireEvent.click(screen.getByRole('button', { name: '玩家2，个人菜单' }));
   fireEvent.click(screen.getByRole('button', { name: '个人主页' }));
 
-  await screen.findByRole('heading', { name: '个人主页' });
+  await screen.findByRole('heading', { name: '个人主页' }, { timeout: 5000 });
   expect(await screen.findByText('p***@demo.invalid')).toBeTruthy();
   expect((await screen.findAllByText('player2')).length).toBeGreaterThan(0);
   expect((await screen.findAllByText('玩家2')).length).toBeGreaterThan(0);

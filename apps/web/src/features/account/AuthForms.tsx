@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenText, LoaderCircle, RefreshCw, VenetianMask } from 'lucide-react';
-import type { PublicConfigDto } from '@ticktale/protocol';
+import type { AdmissionPluginDescriptorDto, PublicConfigDto } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
 import { allowPageAutoFocus } from '../../shared/mobileInput';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
@@ -23,13 +23,13 @@ function useAuthOptions(notify: Notify) {
   }
   useEffect(() => { const message = takeAuthNotice(); if (message) notify(message, 'info'); }, [notify]);
   useEffect(() => { void loadConfig(); }, []);
-  const invitation = config?.admissionPlugins.find(plugin => plugin.id === 'invitation-code');
-  return { config, configError, loadConfig, invitation };
+  const plugins = config?.admissionPlugins ?? null;
+  return { config, configError, loadConfig, plugins };
 }
 
 export function AuthForm({ registration, invitationParams = null, onLogin, onNavigate, onBackToInvite, onAbout, notify }: {
   registration: boolean; onLogin: (profile: UserProfile) => void;
-  /** 邀请链接的参数名由邀请码插件声明。 */
+  /** 注册深链上的查询参数；由各插件 descriptor 的 linkParam 认领，参数名不写死。 */
   invitationParams?: Record<string, string> | null;
   onBackToInvite?(): void;
   onAbout?(): void;
@@ -37,12 +37,13 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
 }) {
   const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', captcha: '' });
   const [credentials, setCredentials] = useState<Record<string, string>>({});
+  const [selectedPluginId, setSelectedPluginId] = useState('');
   const [created, setCreated] = useState(false);
   const [guest, setGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [challenge, setChallenge] = useState<Captcha | null>(null);
-  const { config, configError, loadConfig, invitation } = useAuthOptions(notify);
+  const { config, configError, loadConfig, plugins } = useAuthOptions(notify);
   async function refreshCaptcha(announceFailure = false) {
     try { setChallenge(await getCaptcha()); setValues(v => ({ ...v, captcha: '' })); }
     catch (failure) {
@@ -52,17 +53,40 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
   }
   useEffect(() => { setError(''); setGuest(false); if (registration) setCreated(false); }, [registration]);
   useEffect(() => { void refreshCaptcha(); }, []);
-  const link = invitation?.linkParam;
-  const filled = link ? { [link.field]: invitationParams?.[link.param], ...credentials } : credentials;
-  const admissionReady = invitation?.fields.every(field => !field.required || (filled[field.name] ?? '').trim().length > 0);
+  const params: Record<string, string> = invitationParams ?? {};
+  // 多个插件声明同名参数时，取 descriptor 顺序里的第一个。
+  const linkedPlugin = plugins?.find(plugin => plugin.linkParam !== undefined && params[plugin.linkParam.param] !== undefined) ?? null;
+  const linkedField = linkedPlugin?.linkParam?.field;
+  const linkedValue = linkedPlugin?.linkParam === undefined ? undefined : params[linkedPlugin.linkParam.param];
+  const selected = plugins?.find(plugin => plugin.id === selectedPluginId) ?? linkedPlugin ?? plugins?.[0] ?? null;
+  // 链接预填在渲染期派生：等 config 到达后再写 state 会让输入框先空一帧。
+  const filled = selected !== null && selected.id === linkedPlugin?.id && linkedField !== undefined && linkedValue !== undefined && credentials[linkedField] === undefined
+    ? { ...credentials, [linkedField]: linkedValue }
+    : credentials;
+  const admissionReady = selected !== null
+    && selected.fields.every(field => !field.required || (filled[field.name] ?? '').trim().length > 0);
   const valid = !!challenge && !!values.captcha.trim() && !!values.username.trim() && !!values.password
-    && (!registration || (admissionReady && !!values.email.trim() && !!values.displayName.trim()
+    && (!registration || (!!selected && admissionReady && !!values.email.trim() && !!values.displayName.trim()
       && [...values.password].length >= 8 && values.password === values.confirmation));
   const change = (field: keyof typeof values, value: string) => { setValues(current => ({ ...current, [field]: value })); setError(''); };
   const changeCredential = (field: string, value: string) => { setCredentials(current => ({ ...current, [field]: value })); setError(''); };
+  function selectPlugin(plugin: AdmissionPluginDescriptorDto) {
+    if (plugin.id === selected?.id) return;
+    setSelectedPluginId(plugin.id);
+    // 只保留新插件仍然声明的同名字段，链接预填的邀请码不会因为切换方式而丢失。
+    setCredentials(current => {
+      const kept: Record<string, string> = {};
+      for (const field of plugin.fields) {
+        const value = current[field.name];
+        if (value !== undefined) kept[field.name] = value;
+      }
+      return kept;
+    });
+    setError('');
+  }
   function submittedCredentials(): Record<string, string> {
     const result: Record<string, string> = {};
-    for (const field of invitation?.fields ?? []) {
+    for (const field of selected?.fields ?? []) {
       const value = filled[field.name]?.trim();
       if (value) result[field.name] = value;
     }
@@ -75,7 +99,7 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
       const profile = registering
         ? await remoteRegister({
           username: username.trim(), email: values.email.trim(), displayName: values.displayName.trim(), password,
-          admission: { pluginId: invitation!.id, credentials: submittedCredentials() },
+          admission: { pluginId: selected!.id, credentials: submittedCredentials() },
           captchaId: challenge!.id, captcha: values.captcha,
         })
         : await remoteLogin(username, password, challenge!.id, values.captcha);
@@ -117,8 +141,8 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
         {registration && (configError
           ? <p className="inline-error" role="alert">{configError} <button type="button" className="text-button" onClick={() => void loadConfig()}>重试</button></p>
           : config === null
-            ? <p className="auth-privacy" role="status">正在加载…</p>
-            : !invitation && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>)}
+            ? <p className="auth-privacy" role="status">正在加载注册配置…</p>
+            : plugins !== null && plugins.length === 0 && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>)}
         <form onSubmit={submit} className="form-grid auth-form" aria-labelledby="auth-form-title" noValidate>
           <div className="auth-form-pair">
             <Field label="用户名" hint={registration ? '注册后不可修改' : undefined}><input name="username" autoFocus={!registration && !created && !onBackToInvite && allowPageAutoFocus()} autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
@@ -129,7 +153,10 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
             <Field label="密码" hint={registration ? '8–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
             {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
           </div>
-          {registration && invitation?.fields.map(field => <Field key={field.name} label={field.label} hint={field.hint}>
+          {registration && plugins !== null && plugins.length > 1 && <div className="auth-admission-tabs" role="radiogroup" aria-label="注册方式">
+            {plugins.map(plugin => <button key={plugin.id} type="button" role="radio" aria-checked={selected?.id === plugin.id} className={'button button--ghost' + (selected?.id === plugin.id ? ' is-active' : '')} onClick={() => selectPlugin(plugin)}>{plugin.title}</button>)}
+          </div>}
+          {registration && selected?.fields.map(field => <Field key={field.name} label={field.label} hint={field.hint}>
             <input aria-label={field.label} name={field.name} autoComplete="off" inputMode={field.inputMode} maxLength={field.maxLength} value={filled[field.name] ?? ''} placeholder={`输入${field.label}`} onChange={event => changeCredential(field.name, event.target.value)} />
           </Field>)}
           <div className="auth-captcha">
@@ -141,7 +168,7 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
           <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
         </form>
         {!registration && !onBackToInvite && <p className="auth-switch">
-          {(configError !== '' || invitation) && <>
+          {(configError !== '' || (plugins?.length ?? 0) > 0) && <>
             <span>没有账号？</span><button type="button" className="text-button" disabled={busy} onClick={() => onNavigate('register')}>立即注册</button>
             {onAbout && <span aria-hidden="true"> · </span>}
           </>}
