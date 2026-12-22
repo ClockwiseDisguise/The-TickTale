@@ -8,7 +8,7 @@ import { identifierSchema, visibleTextSchema } from '../schemas/common.js';
 export const simulationActorSchema = z.strictObject({
   id: identifierSchema, name: visibleTextSchema(24), seat: seatSchema.nullable(), storyteller: z.boolean(),
 });
-export const simulationModeSchema = z.enum(['manual', 'ai-storyteller', 'live-storytelling']);
+export const simulationModeSchema = z.enum(['manual', 'live-storytelling']);
 export type SimulationMode = z.infer<typeof simulationModeSchema>;
 export const simulationCreateSchema = z.strictObject({ mode: simulationModeSchema.default('manual') });
 export const liveDraftSchema = startConfigurationSchema.extend({

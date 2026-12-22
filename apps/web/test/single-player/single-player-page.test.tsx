@@ -461,24 +461,6 @@ it('creates only a manual game when the storyteller assistant has no saved game'
   expect(screen.queryByRole('button', { name: '配置 AI 模型' })).toBeNull();
 });
 
-it.each(['#simulation-modes', '#single-player/ai-storyteller'])('opens the manual assistant from former bookmark %s', async hash => {
-  history.replaceState({}, '', hash);
-  render(<App />);
-  await act(async () => { await vi.dynamicImportSettled(); });
-  await screen.findByRole('button', { name: '切换到说书人' });
-  await waitFor(() => expect(location.hash).toBe('#single-player/simulation-one'));
-  expect(document.title).toBe('单人模拟 · The TickTale');
-  expect(reads).not.toContain('/api/single-player?mode=ai-storyteller');
-});
-
-it('returns a removed nested AI bookmark to the lobby without opening an AI game', async () => {
-  history.replaceState({}, '', '#single-player/ai-storyteller/old-game');
-  render(<App />);
-  await act(async () => { await vi.dynamicImportSettled(); });
-  await screen.findByRole('tab', { name: '线下说书' });
-  expect(reads.some(read => read.includes('/single-player'))).toBe(false);
-});
-
 it('opens mobile controls and closes them after changing identity while preserving room drafts', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
   render(<SinglePlayerPage onLeave={() => {}} />);

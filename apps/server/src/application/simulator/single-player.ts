@@ -192,12 +192,7 @@ export function createSinglePlayerService(options: {
     const label = (id: string, text: string) => `${sim.names.get(id) ?? actor(sim, id).displayName} · ${text}`.slice(0, 200);
     const live = sim.mode === 'live-storytelling';
     const liveDay = live ? await liveActions.day(sim, view) : undefined;
-    // An AI room's manager has no storyteller privileges. Collect user-controlled
-    // interactions through each player's authorized projection instead.
-    const interactionViews = sim.mode === 'ai-storyteller' && hostView.game
-      ? await Promise.all(hostView.room.members.filter(member => member.seat !== null).map(member => read(sim, member.accountId)))
-      : [hostView];
-    const decisions = [...new Map(interactionViews.flatMap(view => view.game?.decisions ?? []).map(decision => [decision.id, decision])).values()];
+    const decisions = hostView.game?.decisions ?? [];
     const tasks: SimulationState['tasks'] = decisions.map(decision => {
       const actorSeat = decision.actorSeat ?? decision.ownerSeat;
       const role = hostView.game?.players.find(player => player.seat === actorSeat)?.role;
@@ -228,7 +223,7 @@ export function createSinglePlayerService(options: {
       label: label(voter.accountId, '确认本次投票选择'),
       panel: 'vote',
     });
-    const grimoire = interactionViews.map(view => view.game?.grimoire).find(grimoire => grimoire?.id);
+    const grimoire = hostView.game?.grimoire;
     const grimoireOwner = grimoire?.id ? memberAt(grimoire.actorSeat) : undefined;
     if (grimoire?.id && grimoireOwner) tasks.push({
       id: `grimoire-${grimoire.id}`,
@@ -288,14 +283,12 @@ export function createSinglePlayerService(options: {
       sim.unsubscribeFailure = sim.runtime.application.subscribeFailures(failure => {
         if (!disposed && failure.roomId === sim.roomId && sim.profiles.has(failure.actorId)) sim.failure = failure;
       });
-      // Bind AI hosting to the authenticated account's saved credentials. This
-      // member manages the isolated room and cannot read storyteller truth.
-      const host = { ...owner, displayName: mode === 'ai-storyteller' ? '房主管理' : '说书人' };
+      const host = { ...owner, displayName: '说书人' };
       sim.profiles.set(host.id, host);
       sim.hostId = host.id;
-      const room = await send(sim, host, 'room.create', { title: mode === 'live-storytelling' ? '线下说书' : mode === 'ai-storyteller' ? 'AI说书 · 单人模拟' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
+      const room = await send(sim, host, 'room.create', { title: mode === 'live-storytelling' ? '线下说书' : '单人模拟', roomKey: sim.roomKey, seatCount: 5, memberLimit: 64 }) as SnapshotDto['room'];
       sim.roomId = room.id;
-      await send(sim, host, 'room.chooseStoryteller', { roomId: room.id, kind: mode === 'ai-storyteller' ? 'ai' : 'human' });
+      await send(sim, host, 'room.chooseStoryteller', { roomId: room.id, kind: 'human' });
       if (mode === 'live-storytelling') await send(sim, host, 'room.setRoutineConfirmation', { roomId: room.id, confirmRoutineActions: false });
       await fillNewSeats(sim);
       return sim;

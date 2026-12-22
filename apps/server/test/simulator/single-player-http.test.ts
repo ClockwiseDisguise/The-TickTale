@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import type { AccountId } from '@ticktale/core';
 import { expect, it } from 'vitest';
 import { PROTOCOL_VERSION, currentAccountResponseSchema, publicAccountProfileResponseSchema, simulationResponseSchema } from '@ticktale/protocol';
 import { captchaInput, createTestServer, PASSWORD } from '../support/server-fixture.js';
@@ -27,6 +26,8 @@ it('mounts authenticated simulation routes without creating public rooms or virt
     expect((await fetch(`${origin}/api/single-player`)).status).toBe(401);
     const cookie = await login('traveler');
     const other = await login('player1');
+    expect((await fetch(`${origin}/api/single-player?mode=unknown`, { headers: { Cookie: cookie } })).status).toBe(400);
+    expect((await post('', cookie, { mode: 'unknown' })).status).toBe(400);
     const empty = simulationResponseSchema.parse(await fetch(`${origin}/api/single-player`, { headers: { Cookie: cookie } }).then(res => res.json()));
     expect(empty.state).toBeNull();
     const created = await post('', cookie, {});
@@ -80,42 +81,6 @@ it('mounts authenticated simulation routes without creating public rooms or virt
     for (let i = 0; i < 4; i++) expect((await post(path, cookie, { type: 'unlock', pin: '0000' })).status).toBe(403);
     expect((await post(path, cookie, { type: 'unlock', pin: '0000' })).status).toBe(429);
     expect((await post(path, cookie, { type: 'unlock', pin: '0071' })).status).toBe(429);
-  } finally { await server.shutdown(); }
-}, 30_000);
-
-it('creates and restores AI mode through authenticated HTTP with the owners saved model settings', async () => {
-  const server = await createTestServer();
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  try {
-    const login = await fetch(`${origin}/api/auth/login`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'traveler', password: PASSWORD, ...captchaInput(server) }),
-    });
-    expect(login.status).toBe(200);
-    const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
-    const headers = { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' };
-    const create = (mode: string) => fetch(`${origin}/api/single-player`, { method: 'POST', headers, body: JSON.stringify({ mode }) });
-    const read = (mode: string) => fetch(`${origin}/api/single-player?mode=${mode}`, { headers });
-    const manual = simulationResponseSchema.parse(await (await create('manual')).json()).state!;
-    const unavailable = await create('ai-storyteller');
-    expect(unavailable.ok).toBe(false);
-    expect(await unavailable.json()).toMatchObject({ error: { code: 'ai-model-unavailable' } });
-    const account = currentAccountResponseSchema.parse(await fetch(`${origin}/api/auth/me`, { headers }).then(res => res.json()));
-    const preset = await server.services.aiPresets.create({ name: '本地测试', baseUrl: 'https://model.example.com/chat/completions' });
-    await server.services.aiSettings.update(account.id as AccountId, [{ id: 'main', presetId: preset.id, model: 'test', apiKey: 'test-key' }]);
-    const created = await create('ai-storyteller');
-    expect(created.status).toBe(200);
-    const ai = simulationResponseSchema.parse(await created.json()).state!;
-    expect(ai.mode).toBe('ai-storyteller');
-    expect(ai.snapshot.room.storyteller).toEqual({ kind: 'ai' });
-    expect(ai.snapshot.configuration).toBeUndefined();
-    expect(ai.actors.filter(actor => actor.seat !== null)).toHaveLength(5);
-    expect(simulationResponseSchema.parse(await (await read('manual')).json()).state?.id).toBe(manual.id);
-    expect(simulationResponseSchema.parse(await (await read('ai-storyteller')).json()).state?.id).toBe(ai.id);
-    expect((await read('unknown')).status).toBe(400);
-    expect((await create('unknown')).status).toBe(400);
-    expect(await fetch(`${origin}/api/rooms`, { headers }).then(res => res.json())).toEqual([]);
   } finally { await server.shutdown(); }
 }, 30_000);
 
