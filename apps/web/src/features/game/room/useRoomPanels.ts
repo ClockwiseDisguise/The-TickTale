@@ -64,11 +64,11 @@ export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport
   const dynamicContent = useRef<HTMLDivElement>(null);
   // 选人、复盘和夜间消息都可能请求焦点，只执行最后一次导航。
   const navigationFrame = useRef<number | undefined>(undefined);
-  function cancelFocus() {
+  const cancelFocus = useCallback(() => {
     if (navigationFrame.current === undefined) return;
     cancelAnimationFrame(navigationFrame.current);
     navigationFrame.current = undefined;
-  }
+  }, []);
   function scheduleFocus(focus: () => void) {
     cancelFocus();
     navigationFrame.current = requestAnimationFrame(() => {
@@ -76,7 +76,7 @@ export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport
       focus();
     });
   }
-  useEffect(() => cancelFocus, []);
+  useEffect(() => cancelFocus, [cancelFocus]);
 
   function showDynamic(tab: RoomTab) {
     setLiveSettingsOpen(false);

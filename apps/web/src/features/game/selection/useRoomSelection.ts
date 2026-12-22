@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CATEGORY_NAMES } from '../../../shared/roles/catalog';
 import { notify } from '../../../shared/ui/useToast';
 import type { RoomTab } from '../mobile/MobileRoomNav';
@@ -40,12 +40,12 @@ export function useRoomSelection({ snapshot, adapter, panels, publicDeclarationO
     setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category]);
   }
 
-  function resetSelection() {
+  const resetSelection = useCallback(() => {
     selectionOrigin.current = null;
     setSelection(null);
     setClosingSelection(null);
     cancelFocus();
-  }
+  }, [cancelFocus]);
 
   function begin(request: Omit<Selection, 'selected'>, source: SelectionSource = {}) {
     setClosingSelection(null);

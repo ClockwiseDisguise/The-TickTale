@@ -6,6 +6,7 @@ import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 import { clearToasts } from '../../src/shared/ui/useToast';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { hostSnapshot, playerSnapshot, room, snapshotStore, targetAction } from '../fixtures/snapshots';
 
 describe('room notices and toasts', () => {
@@ -69,6 +70,41 @@ describe('room notices and toasts', () => {
     expect(document.querySelector('.remote-game-notice')).toBeNull();
     expect(screen.getAllByText('本次选择发送失败')).toHaveLength(1);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: '确认选择' }).disabled).toBe(false);
+  });
+
+  it('ignores a second save before the busy snapshot arrives and allows retry after rejection', async () => {
+    mockDialogMethods();
+    const store = snapshotStore(hostSnapshot({ isRoomHost: true }));
+    let reject!: (error: Error) => void;
+    const pending = new Promise<void>((_, fail) => { reject = fail; });
+    const rename = vi.fn().mockReturnValueOnce(pending);
+    store.adapter.dispatch = command => { if (command.type === 'renameRoom') return rename(command.text); };
+    render(<><ToastViewport /><GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} /></>);
+    fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+    fireEvent.click(screen.getByRole('button', { name: '房间名称' }));
+    const input = screen.getByRole('textbox', { name: '房间名称' });
+    fireEvent.change(input, { target: { value: '新房间名称' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(rename).toHaveBeenCalledExactlyOnceWith('新房间名称');
+    await act(async () => { reject(new Error('房间名称保存失败')); });
+    expect(screen.getByText('房间名称保存失败')).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(rename).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('checks the current connection when confirming an earlier room action', () => {
+    mockDialogMethods();
+    const snapshot = hostSnapshot({ phase: 'setup' });
+    const store = snapshotStore(snapshot);
+    render(<><ToastViewport /><GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} /></>);
+    fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
+    fireEvent.click(screen.getByRole('button', { name: '将玩家2移出座位' }));
+    act(() => store.replace({ ...snapshot, network: { ...snapshot.network, connection: 'disconnected' } }));
+    fireEvent.click(screen.getByRole('button', { name: '确认' }));
+    expect(store.commands.some(command => command.type === 'removePlayer')).toBe(false);
+    expect(screen.getByText('请等待连接恢复或上一项操作完成。')).toBeTruthy();
   });
 
   it('announces a discarded draft once and does not replay it for unchanged snapshots', async () => {

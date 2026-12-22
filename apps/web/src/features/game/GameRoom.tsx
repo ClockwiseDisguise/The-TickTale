@@ -3,6 +3,8 @@ import { playerName } from './text/playerName';
 import { selectionReady } from './selection/types';
 import { useRoomSelection } from './selection/useRoomSelection';
 import { useRoomPanels, type StaticTab } from './room/useRoomPanels';
+import { useRoomCommands, type DepartureState } from './room/useRoomCommands';
+import { useRoomDialogs } from './room/useRoomDialogs';
 import { GameSky, useSkyPhase } from './room/GameSky';
 import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/GrimoirePanel';
 import { NightInformationNotice } from './night/NightInformation';
@@ -28,11 +30,11 @@ import { MotionTabs, usePanelMotion } from '../../shared/motion';
 import { compactViewportQuery, phoneViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { createRemoteAdapter } from './adapter/createRemoteAdapter';
 import { roleById } from '../../shared/roles/catalog';
-import type { Command, GameAdapter, RoomMember, RoomSnapshot, Seat } from './model';
+import type { GameAdapter, RoomMember, RoomSnapshot, Seat } from './model';
 import { isPreparing, guestAiRestricted, isStoryteller, remoteWriteBlocked } from './model';
 import { DawnDialog, useDawnNotice } from './room/DawnNotice';
 import { RoomMembersPanel } from './room/RoomMembersPanel';
-import { RoomEndDialog, type RoomEndAction } from './room/RoomEndDialog';
+import { RoomEndDialog } from './room/RoomEndDialog';
 import { RoomConfirmDialog } from './room/RoomConfirmDialog';
 import { AiConfigPromptDialog } from './room/AiConfigPromptDialog';
 import { DistributionDialog } from './room/DistributionDialog';
@@ -51,7 +53,7 @@ import { StaticSummary } from './room/StaticSummary';
 import type { SeatView } from './seats/seatView';
 import { ChatPanel } from './panels/ChatPanel';
 import { PrivateVoicePanel, VoiceBar, VoiceRoom } from './voice/VoiceRoom';
-import { PublicClaimModal, canOpenPublicClaim } from './day/PublicClaimModal';
+import { PublicClaimModal } from './day/PublicClaimModal';
 import { PublicDeclarationDialog } from './day/PublicDeclarationDialog';
 import { usePublicDeclaration } from './day/usePublicDeclaration';
 import { DeclarationFlowDialog } from './day/DeclarationFlowDialog';
@@ -77,18 +79,6 @@ import { liveRoomTabs, MobileRoomNav, type RoomTab } from './mobile/MobileRoomNa
 import { MobileSelectionDock } from './mobile/MobileSelectionDock';
 import { MobilePhaseTransition } from './mobile/MobilePhaseTransition';
 
-type RoomDialog =
-  | { kind: 'confirm'; title: string; body: string; action(): void }
-  | { kind: 'end'; action: RoomEndAction }
-  | { kind: 'rename' }
-  | { kind: 'roomKey' }
-  | { kind: 'invite'; panel: 'share' | 'settings' }
-  | { kind: 'distribution' }
-  | { kind: 'publicClaim' }
-  | { kind: 'seat'; seatId: string }
-  | { kind: 'member'; member: RoomMember }
-  | { kind: 'aiPrompt'; issue: AiConfigIssue }
-  | { kind: 'seatNote'; seatId: string };
 const tableTabs = {
   status: { name: '对局状态', compactName: '座位', icon: Users },
   script: { name: '剧本信息', compactName: '剧本', icon: BookOpen },
@@ -136,7 +126,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const panelId = useId();
   const isCompactViewport = useViewportMatch(compactViewportQuery);
   const isPhone = useViewportMatch(phoneViewportQuery);
-  const departure = useRef<'idle' | 'pending' | 'done'>('idle');
+  const departure = useRef<DepartureState>('idle');
   function finishDeparture() {
     if (departure.current === 'done') return;
     departure.current = 'done';
@@ -161,14 +151,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const canShowTutorial = simulation && active && snapshot.phase !== 'finished' && !live?.isShielded();
   const tour = canShowTutorial && tourIndex !== undefined ? tutorialStep(tourIndex, snapshot, tutorialMode) : undefined;
   const displayed = tour?.snapshot ?? snapshot;
-  const announcedDraftNotices = useRef(new Map<string, number>());
-  useEffect(() => {
-    for (const notice of snapshot.draftNotices ?? []) {
-      if (announcedDraftNotices.current.get(notice.actionId) === notice.version) continue;
-      announcedDraftNotices.current.set(notice.actionId, notice.version);
-      if (active) notify(notice.message, 'info');
-    }
-  }, [snapshot.draftNotices, active]);
   const roomTitle = exitGuest ? '线下说书 · 游客' : live ? '线下说书' : snapshot.roomTitle ?? room.title;
   useEffect(() => {
     if (!hideHeader && active && snapshot.roomTitle) document.title = `${snapshot.roomTitle} · The TickTale`;
@@ -220,22 +202,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const [avatarPreference, setAvatars] = useState<boolean>();
   const avatars = avatarPreference ?? (!simulation && snapshot.viewer !== 'storyteller' && snapshot.phase !== 'finished');
   const [seatView, setSeatView] = useState<SeatView | null>(null);
-  const [dialog, setDialog] = useState<RoomDialog | null>(null);
-  const closeDialog = (...kinds: RoomDialog['kind'][]) => setDialog(current => current && kinds.includes(current.kind) ? null : current);
-  const confirmation = dialog?.kind === 'confirm' ? dialog : undefined;
-  const pendingEnd = dialog?.kind === 'end' ? dialog.action : undefined;
-  const renameOpen = dialog?.kind === 'rename';
-  const setKeyOpen = dialog?.kind === 'roomKey';
-  const invitePanel = dialog?.kind === 'invite' ? dialog.panel : undefined;
-  const distributionOpen = dialog?.kind === 'distribution';
-  const publicClaimOpen = dialog?.kind === 'publicClaim';
-  const managedSeat = dialog?.kind === 'seat' ? snapshot.seats.find(seat => seat.id === dialog.seatId) : undefined;
-  const viewedMember = dialog?.kind === 'member' ? dialog.member : undefined;
-  const aiConfigPrompt = dialog?.kind === 'aiPrompt' ? dialog.issue : undefined;
-  const noteSeat = dialog?.kind === 'seatNote' ? snapshot.seats.find(seat => seat.id === dialog.seatId) : undefined;
-  const seatNotesActive = !isStoryteller(snapshot) && (snapshot.phase === 'night' || snapshot.phase === 'day');
-  const seatNotes = useSeatNotes(room.id, snapshot.startedAt, seatNotesActive);
-  useEffect(() => { if (!seatNotesActive) closeDialog('seatNote'); }, [seatNotesActive]);
   const activeMobileView = tour ? tour.table ? 'table' : 'dynamic'
     : liveSettingsOpen ? 'dynamic' : selection && !publicDeclarationOpen ? 'table' : mobileView;
   const staticHidden = isCompactViewport && activeMobileView !== 'table';
@@ -267,16 +233,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     ? snapshot.queue.find(action => action.decision && ['active', 'delegated'].includes(action.status)) : undefined;
   const [hostAiSettings, setHostAiSettings] = useState<AiSettingsResponseDto | null>(null);
   const [hostAiError, setHostAiError] = useState<'unavailable' | null>(null);
-  useEffect(() => {
-    if (!publicDeclarationOpen) return;
-    resetSelection();
-    closeDialog('confirm', 'aiPrompt', 'distribution', 'publicClaim', 'seat', 'member', 'rename', 'roomKey');
-  }, [publicDeclarationOpen]);
-  const showPublicClaimEntry = canOpenPublicClaim(snapshot);
-  useEffect(() => { if (!showPublicClaimEntry) closeDialog('publicClaim'); }, [showPublicClaimEntry]);
-  const blockingDialog = publicClaimOpen || !!confirmation || !!pendingEnd || !!aiConfigPrompt || distributionOpen || !!managedSeat;
-  const dawnNotice = useDawnNotice(snapshot, `${room.id}:${room.profile.id}`, active,
-    storytellerDeclarationInline || !!selection || publicDeclarationOpen || blockingDialog || !!viewedMember);
   const preparing = isPreparing(snapshot);
   const roomHost = snapshot.roomMembers.some(member => member.self && member.host);
   const managesRoom = roomManagement && roomHost;
@@ -285,15 +241,11 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     : managesRoom && (preparing || snapshot.phase === 'finished') ? 'close'
     : managesGame && (snapshot.phase === 'day' || snapshot.phase === 'night') ? 'forceFinish'
     : undefined;
-  useEffect(() => { closeDialog('end'); }, [endAction, snapshot.gameId]);
   const isHostAccount = snapshot.isRoomHost ?? roomHost;
   const canManageAccess = active && roomManagement && isHostAccount && preparing && !live && !simulation;
-  useEffect(() => {
-    if (!canManageAccess) closeDialog('invite', 'roomKey');
-  }, [canManageAccess]);
   const shouldCheckHostAi = canManageAccess && !onlineGuest;
   useEffect(() => {
-    if (!shouldCheckHostAi) { setHostAiSettings(null); setHostAiError(null); closeDialog('aiPrompt'); return; }
+    if (!shouldCheckHostAi) { setHostAiSettings(null); setHostAiError(null); return; }
     let mounted = true;
     const check = () => {
       void getAiSettings().then(settings => {
@@ -337,9 +289,18 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     if (!ready) return { aiConfigIssue: 'unconfigured' };
     return trial?.enabled ? { aiSourceSummary: '当前 AI 来源：我的模型配置' } : {};
   }, [hostAiError, hostAiSettings, aiSeatCount, isCompactViewport]);
-  useEffect(() => {
-    if (!aiConfigIssue) closeDialog('aiPrompt');
-  }, [aiConfigIssue]);
+  const {
+    dialog, setDialog, closeDialog, confirm, managedSeat, noteSeat, seatNotesActive, showPublicClaimEntry, blockingDialog,
+  } = useRoomDialogs({
+    snapshot, publicDeclarationOpen, endAction, canManageAccess, shouldCheckHostAi, profileId: room.profile.id, aiConfigIssue, resetSelection,
+  });
+  const seatNotes = useSeatNotes(room.id, snapshot.startedAt, seatNotesActive);
+  const dawnNotice = useDawnNotice(snapshot, `${room.id}:${room.profile.id}`, active,
+    storytellerDeclarationInline || !!selection || publicDeclarationOpen || blockingDialog || dialog?.kind === 'member');
+  const { send, leaveRoom } = useRoomCommands({
+    adapter, active, draftNotices: snapshot.draftNotices, departure, finishDeparture, finishSelection,
+    onDistributed: () => closeDialog('distribution'),
+  });
   const openAiSettings = onlineGuest ? undefined : onAiSettings ?? onSettings;
   function requireHostAiConfig(action: () => void, additionalAiSeats = 0) {
     if (aiConfigIssue) { setDialog({ kind: 'aiPrompt', issue: aiConfigIssue }); return; }
@@ -371,27 +332,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const canTakeStoryteller = preparing && roomHost && !host;
   // 房主兼任说书人时也要保留成员面板入口。
   const canUseAiStoryteller = !onlineGuest && preparing && roomHost && snapshot.storytellerKind !== 'ai';
-  const pendingWrite = useRef(false);
-  const localCommands = new Set(['selectInformation', 'tick', 'loadHistory']);
-  function send(command: Command, onSuccess?: () => void) { try {
-    if (!localCommands.has(command.type) && (remoteWriteBlocked(snapshot) || pendingWrite.current)) throw new Error('请等待连接恢复或上一项操作完成。');
-    const active = isStoryteller(snapshot) ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : snapshot.myAction;
-    const bounded = { ...command, ...(['selectInformation', 'submitAction', 'resolve'].includes(command.type) ? { actionId: command.actionId ?? active?.id } : {}), ...(['vote'].includes(command.type) ? { voterId: command.voterId ?? (snapshot.selfSeatId), voteTargetId: command.voteTargetId ?? snapshot.nomination?.targetId } : {}) };
-    const result = adapter.dispatch(bounded);
-    // Day abilities and declarations share the same picker lifecycle as night decisions.
-    if (selection && (command.intentId || [
-      'submitAction', 'answer', 'resolve', 'nominate', 'judgeMadness', 'storytellerKill', 'roleChoice', 'assignSeat',
-      'slayerClaim', 'moonchildClaim', 'jugglerClaim', 'klutzClaim',
-    ].includes(command.type))) finishSelection();
-    if (result && typeof result.then === 'function') {
-      pendingWrite.current = true;
-      void result.then(() => { onSuccess?.(); if (command.type === 'distribute') closeDialog('distribution'); })
-        .catch(error => { notify(error instanceof Error ? error.message : '操作失败，请重试', 'error'); })
-        .finally(() => { pendingWrite.current = false; });
-    } else { onSuccess?.(); }
-    return true;
-  } catch (error) { notify(error instanceof Error ? error.message : '操作失败，请重试', 'error'); return false; } }
-  function confirm(title: string, body: string, action: () => void) { setDialog({ kind: 'confirm', title, body, action }); }
   function leave() {
     if (exitGuest) return exitGuest();
     if (live) {
@@ -463,17 +403,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     });
   }
   function leaveMembership() {
-    confirm('离开房间', '离开后将退出本房间，不影响其他成员继续游戏。', () => {
-      if (remoteWriteBlocked(snapshot) || pendingWrite.current) { notify('请等待连接恢复或上一项操作完成。', 'info'); return; }
-      departure.current = 'pending';
-      const fail = (error: unknown) => {
-        departure.current = 'idle';
-        const text = error instanceof Error ? error.message : '离开房间失败，请重试';
-        notify(text, 'error');
-      };
-      try { void Promise.resolve(adapter.dispatch({ type: 'leave' })).then(finishDeparture).catch(fail); }
-      catch (error) { fail(error); }
-    });
+    confirm('离开房间', '离开后将退出本房间，不影响其他成员继续游戏。', leaveRoom);
   }
   function choosePerceivedRole(seat: Seat) {
     if (!host || !isPreparing(snapshot)) return;
@@ -546,11 +476,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     resetSelection();
     showDynamic(focus.tab);
   }, [active, live?.focusRequest?.key, focusPanel?.key, snapshot.network.connection]);
-  useEffect(() => {
-    if (!snapshot.rolesDealt) return;
-    closeDialog('seat', 'distribution', 'confirm', 'aiPrompt');
-    resetSelection();
-  }, [snapshot.rolesDealt]);
   // 发牌时先把圆桌放回视野，动画才能测量到座位坐标。
   useLayoutEffect(() => {
     if (!dealing) return;
@@ -799,7 +724,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
         current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
-    {pendingEnd && pendingEnd === endAction && <RoomEndDialog action={pendingEnd} disabled={endBlocked}
+    {dialog?.kind === 'end' && dialog.action === endAction && <RoomEndDialog action={dialog.action} disabled={endBlocked}
       send={send} onClose={() => closeDialog('end')} />}
     {active && isPhone && !tour && snapshot.network.connection === 'connected' &&
       <MobilePhaseTransition phase={snapshot.phase} />}
@@ -823,8 +748,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     {dealing && dealtRole && <DealCards key={snapshot.gameId} role={dealtRole} faction={snapshot.myRole?.faction} guest={onlineGuest}
       selfSeatId={snapshot.selfSeatId} seats={snapshot.seats}
       onDone={() => setRevealedGameId(snapshot.gameId)} />}
-    {active && !publicDeclarationOpen && publicClaimOpen && showPublicClaimEntry && <PublicClaimModal snapshot={snapshot} send={send} onClose={() => closeDialog('publicClaim')} />}
-    {active && !publicDeclarationOpen && renameOpen && <RenameRoomDialog title={roomTitle} busy={remoteWriteBlocked(snapshot)}
+    {active && !publicDeclarationOpen && dialog?.kind === 'publicClaim' && showPublicClaimEntry && <PublicClaimModal snapshot={snapshot} send={send} onClose={() => closeDialog('publicClaim')} />}
+    {active && !publicDeclarationOpen && dialog?.kind === 'rename' && <RenameRoomDialog title={roomTitle} busy={remoteWriteBlocked(snapshot)}
       onClose={() => closeDialog('rename')} onSubmit={title => send({ type: 'renameRoom', text: title }, () => closeDialog('rename'))} />}
     {active && !publicDeclarationOpen && seatNotesActive && noteSeat && <SeatNoteDialog seat={noteSeat} note={seatNotes.notes[noteSeat.id]}
       onPickRole={slotIndex => pickSeatNoteRole(noteSeat, slotIndex)}
@@ -834,18 +759,18 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       onChangeText={text => seatNotes.setText(noteSeat.id, text)}
       onClear={() => seatNotes.clearSeat(noteSeat.id)}
       onClose={() => closeDialog('seatNote')} />}
-    {canManageAccess && !publicDeclarationOpen && invitePanel && <RoomInviteDialog roomId={room.id}
-      showSettings={invitePanel === 'settings'} onClose={() => closeDialog('invite')} />}
-    {canManageAccess && !publicDeclarationOpen && setKeyOpen && <SetRoomKeyDialog busy={remoteWriteBlocked(snapshot)} hasKey={snapshot.hasKey}
+    {canManageAccess && !publicDeclarationOpen && dialog?.kind === 'invite' && <RoomInviteDialog roomId={room.id}
+      showSettings={dialog.panel === 'settings'} onClose={() => closeDialog('invite')} />}
+    {canManageAccess && !publicDeclarationOpen && dialog?.kind === 'roomKey' && <SetRoomKeyDialog busy={remoteWriteBlocked(snapshot)} hasKey={snapshot.hasKey}
       onClose={() => closeDialog('roomKey')} onSubmit={roomKey => send(roomKey === null
         ? { type: 'setRoomKey', removeKey: true } : { type: 'setRoomKey', text: roomKey }, () => closeDialog('roomKey'))} />}
-    {active && !publicDeclarationOpen && confirmation && <RoomConfirmDialog confirmation={confirmation} onClose={() => closeDialog('confirm')} />}
-    {active && !publicDeclarationOpen && aiConfigPrompt && <AiConfigPromptDialog issue={aiConfigPrompt} trialMaxSeats={aiTrialMaxSeats}
+    {active && !publicDeclarationOpen && dialog?.kind === 'confirm' && <RoomConfirmDialog confirmation={dialog} onClose={() => closeDialog('confirm')} />}
+    {active && !publicDeclarationOpen && dialog?.kind === 'aiPrompt' && <AiConfigPromptDialog issue={dialog.issue} trialMaxSeats={aiTrialMaxSeats}
       onClose={() => closeDialog('aiPrompt')} onOpenSettings={openAiSettings} />}
-    {active && !publicDeclarationOpen && distributionOpen && host && preparing && <DistributionDialog snapshot={snapshot} live={!!live}
+    {active && !publicDeclarationOpen && dialog?.kind === 'distribution' && host && preparing && <DistributionDialog snapshot={snapshot} live={!!live}
       aiConfigIssue={aiConfigIssue} onClose={() => closeDialog('distribution')}
       onConfigureAi={issue => setDialog({ kind: 'aiPrompt', issue })} onDistribute={() => send({ type: 'distribute' })} />}
-    {active && !publicDeclarationOpen && viewedMember && <PlayerProfileModal accountId={viewedMember.id} fallbackName={viewedMember.name} onClose={() => closeDialog('member')} />}
+    {active && !publicDeclarationOpen && dialog?.kind === 'member' && <PlayerProfileModal accountId={dialog.member.id} fallbackName={dialog.member.name} onClose={() => closeDialog('member')} />}
     {active && !publicDeclarationOpen && managedSeat && <SeatManageDialog snapshot={snapshot} seat={managedSeat} member={managedMember}
       host={host} live={!!live} canManageAiSeats={canManageAiSeats} canRemoveAiSeats={canRemoveAiSeats}
       onClose={() => closeDialog('seat')} onChooseAiSeat={id => chooseAiSeat(id)} onKickAi={member => kickMember(member)}

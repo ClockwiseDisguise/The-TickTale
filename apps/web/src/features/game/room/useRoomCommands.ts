@@ -1,0 +1,101 @@
+import { useEffect, useRef, type RefObject } from 'react';
+import { notify } from '../../../shared/ui/useToast';
+import { isStoryteller, remoteWriteBlocked, type Command, type GameAdapter, type RoomSnapshot } from '../model';
+
+const localCommands = new Set<Command['type']>(['selectInformation', 'tick', 'loadHistory']);
+const completingCommands = new Set<Command['type']>([
+  'submitAction', 'answer', 'resolve', 'nominate', 'judgeMadness', 'storytellerKill', 'roleChoice', 'assignSeat',
+  'slayerClaim', 'moonchildClaim', 'jugglerClaim', 'klutzClaim',
+]);
+const waitMessage = '请等待连接恢复或上一项操作完成。';
+
+function bindCommand(command: Command, snapshot: RoomSnapshot): Command {
+  switch (command.type) {
+    case 'selectInformation':
+    case 'submitAction':
+    case 'resolve': {
+      const active = isStoryteller(snapshot)
+        ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status))
+        : snapshot.myAction;
+      return { ...command, actionId: command.actionId ?? active?.id };
+    }
+    case 'vote':
+      return {
+        ...command,
+        voterId: command.voterId ?? snapshot.selfSeatId,
+        voteTargetId: command.voteTargetId ?? snapshot.nomination?.targetId,
+      };
+    default:
+      return command;
+  }
+}
+
+function reportError(error: unknown) {
+  notify(error instanceof Error ? error.message : '操作失败，请重试', 'error');
+}
+
+export type DepartureState = 'idle' | 'pending' | 'done';
+
+interface Options {
+  adapter: GameAdapter;
+  active: boolean;
+  draftNotices: RoomSnapshot['draftNotices'];
+  departure: RefObject<DepartureState>;
+  finishDeparture(): void;
+  finishSelection(): void;
+  onDistributed(): void;
+}
+
+export function useRoomCommands({ adapter, active, draftNotices, departure, finishDeparture, finishSelection, onDistributed }: Options) {
+  const announcedDraftNotices = useRef(new Map<string, number>());
+  useEffect(() => {
+    for (const notice of draftNotices ?? []) {
+      if (announcedDraftNotices.current.get(notice.actionId) === notice.version) continue;
+      announcedDraftNotices.current.set(notice.actionId, notice.version);
+      if (active) notify(notice.message, 'info');
+    }
+  }, [draftNotices, active]);
+
+  const pendingWrite = useRef(false);
+  function writeBlocked(snapshot: RoomSnapshot) {
+    return remoteWriteBlocked(snapshot) || pendingWrite.current || departure.current !== 'idle';
+  }
+
+  function send(command: Command, onSuccess?: () => void) {
+    try {
+      // 确认弹窗和选择器可能跨越多次快照更新，提交时重新检查连接与占用状态。
+      const snapshot = adapter.getSnapshot();
+      const local = localCommands.has(command.type);
+      if (!local && writeBlocked(snapshot)) throw new Error(waitMessage);
+      const result = adapter.dispatch(bindCommand(command, snapshot));
+      if (command.intentId || completingCommands.has(command.type)) finishSelection();
+      if (result && typeof result.then === 'function') {
+        if (!local) pendingWrite.current = true;
+        void result.then(() => {
+          onSuccess?.();
+          if (command.type === 'distribute') onDistributed();
+        }).catch(reportError).finally(() => { if (!local) pendingWrite.current = false; });
+      } else {
+        onSuccess?.();
+      }
+      return true;
+    } catch (error) {
+      reportError(error);
+      return false;
+    }
+  }
+
+  async function leaveRoom() {
+    if (writeBlocked(adapter.getSnapshot())) { notify(waitMessage, 'info'); return; }
+    departure.current = 'pending';
+    try {
+      await adapter.dispatch({ type: 'leave' });
+      finishDeparture();
+    } catch (error) {
+      departure.current = 'idle';
+      notify(error instanceof Error ? error.message : '离开房间失败，请重试', 'error');
+    }
+  }
+
+  return { send, leaveRoom };
+}
