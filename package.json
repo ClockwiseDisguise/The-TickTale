@@ -28,6 +28,9 @@
     "test:scripts": "node --test scripts/ai-release.test.mjs scripts/validate-five-seat.test.mjs scripts/summarize-full-game.test.mjs scripts/live2d/validate-models.test.mjs",
     "test:lab": "node room-lab/run.mjs test",
     "test:browser": "node room-lab/run.mjs browser-test",
+    "test:assets": "node room-lab/run.mjs assets-test",
+    "test:resources": "node room-lab/run.mjs resources-test",
+    "test:performance": "node room-lab/run.mjs performance-test",
     "test:voice": "node room-lab/run.mjs voice-test",
     "test:deploy": "bash scripts/ai-release-remote.test.sh"
   }

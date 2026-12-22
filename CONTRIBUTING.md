@@ -31,9 +31,12 @@ merge. 合并角色交互分支
 | `pnpm test` | 工作区全部测试；覆盖 `test:fast` 与 `test:slow`，不包含独立脚本和 room-lab。 |
 | `pnpm test:scripts` | 发布配对、五座采样工具、对局摘要与 Live2D 校验器的离线 Node 测试。 |
 | `pnpm test:lab` / `pnpm test:browser` | 独立 room-lab runtime / 无头浏览器；后者需要 Chrome/Edge 或 `LAB_BROWSER_EXECUTABLE`。 |
+| `pnpm test:assets` / `pnpm test:resources` | 在无头浏览器里检查工坊与百科图标加载、页面切换和渲染资源释放。 |
+| `pnpm test:voice` | 使用浏览器模拟麦克风，验证语音隔离、断线恢复和音频播放，需要本机支持 mediasoup。 |
+| `pnpm test:performance` | 运行剧本分析、多房间长局和内存测试。比较耗时时先结束其他高负载任务。 |
 | `pnpm test:deploy` | Linux/WSL 的离线部署恢复测试，需要 Bash、Node、rsync、flock 与 tar。 |
 
-Web、server、persistence 的快慢文件分组定义在各自 `vitest.layers.config.ts`；其他规则包全部归快层，content 全部归慢层。分组不移动文件，保持 `isolate: true`。真实 Redis 仍仅在显式提供 `TICKTALE_TEST_REDIS_URL` 时执行。全仓治理或广泛跨模块变更收尾时运行 `pnpm test` 和相关独立套件，并分别报告未完成或跳过的环境依赖。
+Web、server、persistence 的快慢文件分组定义在各自 `vitest.layers.config.ts`。其他规则包全部归快层，content 全部归慢层。分组不移动文件，保持 `isolate: true`。服务端最多并行运行 3 个测试文件，排查时序或资源问题时可用 `pnpm --filter @ticktale/server exec vitest run --fileParallelism=false` 加测试路径串行复现。真实 Redis 仍仅在显式提供 `TICKTALE_TEST_REDIS_URL` 时执行。全仓治理或广泛跨模块变更收尾时运行 `pnpm test` 和相关独立套件，并分别报告未完成或跳过的环境依赖。
 
 1. 测可观察行为与失败边界；不锁定普通文案、class、DOM 层级或静态枚举副本。权限、隐私、兼容性、竞态与结算规则属于必要保护。
 2. 同主题的少量用例优先放入已有文件；合并前核对 mock、计时器、registry 和清理钩子的作用域。

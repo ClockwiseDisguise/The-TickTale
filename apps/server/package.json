@@ -7,7 +7,7 @@
     "dev": "node --env-file-if-exists=.env ../../scripts/dev.mjs --server-only",
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --fileParallelism=false",
+    "test": "vitest run --maxWorkers=3 --minWorkers=1",
     "account:create": "tsx src/interfaces/cli/account-create.ts",
     "account:disable": "tsx src/interfaces/cli/account-disable.ts",
     "account:role": "tsx src/interfaces/cli/account-role.ts",

@@ -14,7 +14,8 @@ const slowFiles = [
 
 export default defineConfig({
   test: {
-    fileParallelism: false,
+    maxWorkers: 3,
+    minWorkers: 1,
     isolate: true,
     projects: [
       { test: { name: 'fast', include: configDefaults.include, exclude: [...configDefaults.exclude, ...slowFiles] } },
