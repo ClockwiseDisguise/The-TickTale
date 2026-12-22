@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Command, RoomSnapshot } from '../../src/features/game/model';
 import { DeclarationReviewCard } from '../../src/features/game/day/DeclarationReviewCard';
 import { hostSnapshot, targetAction } from '../fixtures/snapshots';
@@ -23,13 +23,17 @@ function mount(state: RoomSnapshot) {
   return send;
 }
 
+function footerButtons() {
+  return within(document.querySelector('.action-shell__footer') as HTMLElement).getAllByRole('button').map(button => button.textContent);
+}
+
 it.each(['射杀成功', '射杀失败', '驳回'])('only sends the legal identity selected by %s, never a death command', label => {
   const send = mount(hostSnapshot({ pendingDeclarationReview: review, declarationReviewDetails: { ...details, registrationPlan: plan } }));
   const content = document.querySelector('.action-shell__choice')!;
   expect(content.textContent).toBe('2号 玩家2');
   expect(content.querySelector('.game-callout, fieldset, button')).toBeNull();
   expect(screen.getByLabelText('特殊提示').textContent).toContain('陌客');
-  expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['驳回', '射杀成功', '射杀失败']);
+  expect(footerButtons()).toEqual(['驳回', '射杀成功', '射杀失败']);
   fireEvent.click(screen.getByRole('button', { name: label }));
   expect(send).toHaveBeenCalledExactlyOnceWith({
     type: 'reviewDeclaration', id: 'shot', actorId: '1', value: 1, yes: label !== '驳回',
@@ -55,7 +59,7 @@ it.each([
 ])('only warns about an actual impediment: $text', ({ state, text }) => {
   mount(hostSnapshot({ pendingDeclarationReview: review, declarationReviewDetails: { ...details, ...state } }));
   expect(screen.getByLabelText('特殊提示').textContent).toContain(text);
-  expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['驳回', '确认射击']);
+  expect(footerButtons()).toEqual(['驳回', '确认射击']);
 });
 
 it.each(['klutz', 'moonchild'])('lets the host resolve %s by alignment, not by final outcome', role => {
@@ -66,7 +70,7 @@ it.each(['klutz', 'moonchild'])('lets the host resolve %s by alignment, not by f
     scope: { ...query.scope, reading: 'alignment' as const }, candidates: [actual, evil] }] };
   const send = mount(hostSnapshot({ pendingDeclarationReview: { ...review, claim },
     declarationReviewDetails: { ...details, actualRole: role, alive: false, registrationPlan } }));
-  expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['驳回', '视为善良', '视为邪恶']);
+  expect(footerButtons()).toEqual(['驳回', '视为善良', '视为邪恶']);
   fireEvent.click(screen.getByRole('button', { name: '视为邪恶' }));
   const command = send.mock.calls[0]?.[0];
   expect(command?.type === 'reviewDeclaration' ? command.registration?.choices : undefined).toEqual([{ queryId: 'read', identity: evil }]);
