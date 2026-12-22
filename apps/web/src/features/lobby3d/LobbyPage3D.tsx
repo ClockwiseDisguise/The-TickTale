@@ -167,7 +167,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
       case 'resume': onResume(); break;
       case 'friends': onNavigate('friends'); break;
       case 'profile': onNavigate('profile'); break;
-      case 'welcome': onNavigate('welcome'); break;
+      case 'scripts': onNavigate('scripts'); break;
       case 'settings': onNavigate('settings'); break;
       case 'admin': onNavigate('admin'); break;
       case 'about': onNavigate('about'); break;

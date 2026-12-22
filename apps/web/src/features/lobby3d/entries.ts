@@ -1,4 +1,4 @@
-export type Lobby3DEntryId = 'play' | 'storyteller' | 'simulation' | 'wiki' | 'resume' | 'friends' | 'profile' | 'welcome' | 'settings' | 'admin' | 'about' | 'classic';
+export type Lobby3DEntryId = 'play' | 'storyteller' | 'simulation' | 'wiki' | 'resume' | 'friends' | 'profile' | 'scripts' | 'settings' | 'admin' | 'about' | 'classic';
 export type Lobby3DRing = 'inner' | 'outer';
 
 export interface Lobby3DEntry {
@@ -16,7 +16,7 @@ export interface Lobby3DVisibility {
 }
 
 export const INNER_SLOTS: readonly Lobby3DEntryId[] = ['play', 'storyteller', 'simulation', 'wiki'];
-export const OUTER_SLOTS: readonly Lobby3DEntryId[] = ['resume', 'friends', 'profile', 'welcome', 'settings', 'admin', 'about', 'classic'];
+export const OUTER_SLOTS: readonly Lobby3DEntryId[] = ['resume', 'friends', 'profile', 'scripts', 'settings', 'admin', 'about', 'classic'];
 
 const COPY: Record<Lobby3DEntryId, Omit<Lobby3DEntry, 'ring'>> = {
   play: { id: 'play', title: '联机对局', description: '创建或加入房间，与真人或 AI 同桌。', cta: '选择入座方式' },
@@ -26,7 +26,7 @@ const COPY: Record<Lobby3DEntryId, Omit<Lobby3DEntry, 'ring'>> = {
   resume: { id: 'resume', title: '返回房间', description: '你的故事还没有结束，回到正在进行的对局。', cta: '返回房间' },
   friends: { id: 'friends', title: '好友', description: '查看好友、邀请与待处理的请求。', cta: '查看好友' },
   profile: { id: 'profile', title: '个人主页', description: '查看你的对局记录、胜率与成就。', cta: '打开主页' },
-  welcome: { id: 'welcome', title: '新手向导', description: '重温入座、夜晚与投票的基本流程。', cta: '打开向导' },
+  scripts: { id: 'scripts', title: '剧本工坊', description: '挑选角色与规则，编排并分享自定义剧本。', cta: '进入工坊' },
   settings: { id: 'settings', title: '设置', description: '调整界面、音效、卡背与模型偏好。', cta: '打开设置' },
   admin: { id: 'admin', title: '后台管理', description: '管理账号、房间与站点数据。', cta: '进入后台' },
   about: { id: 'about', title: '关于本站', description: '了解 The TickTale 与这座钟楼。', cta: '了解本站' },
