@@ -1,32 +1,32 @@
-import type { ActionPresentationRef } from '../../action/presentation.js';
 import { findPlayer, type GameState } from '../../domain/game-state.js';
 import { isAliveForRules } from '../../domain/player.js';
+import { statusOf } from '../../domain/status.js';
 import type { PlayerRef } from '../../domain/player-ref.js';
-import type { RoleId } from '../../domain/role.js';
 import {
   announcementFactSchema,
   gameInformationSchema,
   recordGameEvent,
   type GameInformation,
-  type JournalEvent,
 } from '../../journal/index.js';
-import type { CharacterPlugin } from '../../plugin/character-plugin.js';
+import { activeAbilityBindings, activeGrantedAbilities } from '../../plugin/ability-presence.js';
 import { STORYTELLER_SEAT } from '../../plugin/granted-ability.js';
+import type { StatusChangedEvent } from '../../plugin/hooks.js';
+import type { CharacterRegistry } from '../../plugin/plugin-registry.js';
 import type { PluginContext, SelfPlayerRef } from '../../plugin/plugin-context.js';
 import type { ContextFactoryDeps } from '../context.js';
-import { EngineContextError } from './errors.js';
-import type { ContextRuntime } from './runtime.js';
+import type { BoundAbility, PlayerViews } from './ability.js';
+import type { ActionScope } from './actions.js';
+import {
+  EngineContextError, type ContextBuilders, type ContextRuntime, type InternalContextOptions,
+} from './runtime.js';
 
 export interface DeliverySite {
   readonly state: GameState;
-  readonly self: SelfPlayerRef;
-  readonly plugin: CharacterPlugin | undefined;
-  readonly presentationRole: RoleId;
-  readonly ability: PluginContext['ability'];
+  readonly bound: Pick<BoundAbility, 'plugin' | 'ability'>;
+  readonly views: Pick<PlayerViews, 'self' | 'presentationRole'>;
+  readonly actions: Pick<ActionScope, 'emitTruth' | 'nextPresentation'>;
   readonly runtime: ContextRuntime;
   readonly deps: Pick<ContextFactoryDeps, 'beforeInformation' | 'onPublicAnnouncement'>;
-  readonly emitTruth: (event: JournalEvent, presentation?: ActionPresentationRef) => void;
-  readonly nextPresentation: () => ActionPresentationRef;
   readonly allowsInformation: (seat: number, message: GameInformation) => boolean;
   readonly markWake: () => void;
   readonly isIdentityPending: (seat: number) => boolean;
@@ -42,7 +42,10 @@ export interface DeliverySection {
 }
 
 export function buildDeliverySection(site: DeliverySite): DeliverySection {
-  const { state, self, plugin, presentationRole, ability, runtime, deps, emitTruth, nextPresentation, allowsInformation, markWake, isIdentityPending } = site;
+  const { state, runtime, deps, allowsInformation, markWake, isIdentityPending } = site;
+  const { plugin, ability } = site.bound;
+  const { self, presentationRole } = site.views;
+  const { emitTruth, nextPresentation } = site.actions;
 
   async function deliver(recipientSeat: number, info: GameInformation, channel: 'ability' | 'setup', revealSource = false): Promise<void> {
     const actualMessage = gameInformationSchema.parse(info);
@@ -112,4 +115,86 @@ export function buildDeliverySection(site: DeliverySite): DeliverySection {
   const informPlayer: PluginContext['informPlayer'] = async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'setup');
 
   return { deliver, inform, informAbilityPlayer, informPlayer, announce, announceLife };
+}
+
+interface NotificationRuntimeDeps {
+  readonly state: GameState;
+  readonly registry: CharacterRegistry;
+  readonly contextBuilders: (options?: InternalContextOptions) => ContextBuilders;
+}
+
+export interface NotificationRuntime {
+  notifyStatus(event: StatusChangedEvent, options?: InternalContextOptions): Promise<void>;
+  scopedStatus(options?: InternalContextOptions): ((event: StatusChangedEvent) => Promise<void>) | undefined;
+  markWake(self: SelfPlayerRef): void;
+  expectedNightWakes(): readonly number[];
+  informationPolicy(): PluginContext['informationPolicy'];
+  allowsInformation(seat: number, message: GameInformation): boolean;
+}
+
+export function createNotificationRuntime(deps: NotificationRuntimeDeps): NotificationRuntime {
+  const { state, registry, contextBuilders } = deps;
+  const defaults = contextBuilders();
+  const { buildContext, buildGrantedContext } = defaults;
+
+  const notifyStatus = async (event: StatusChangedEvent, options?: InternalContextOptions) => {
+    for (const entry of activeAbilityBindings(state, registry, contextBuilders(options), { includePlayer: () => true })) {
+      const hook = entry.plugin.hooks.onStatusChanged;
+      if (!hook) continue;
+      const target = findPlayer(state, event.player.seat)!;
+      await hook(entry.buildContext(), Object.freeze({
+        ...event,
+        player: Object.freeze({ seat: target.seat, alive: target.alive }),
+        after: Object.freeze(statusOf(target)),
+      }));
+    }
+  };
+  const scopedStatus = (options?: InternalContextOptions) => options?.setupDependencies?.size
+    ? (event: StatusChangedEvent) => notifyStatus(event, options) : undefined;
+
+  function allowsInformation(seat: number, message: GameInformation): boolean {
+    const player = findPlayer(state, seat);
+    if (!player) return false;
+    if (registry.get(player.role)?.informationReception?.(buildContext(player), message) === false) return false;
+    return activeGrantedAbilities(state, registry, { seat }).every(grant => grant.mode !== 'actual'
+      || registry.get(grant.role)?.informationReception?.(buildGrantedContext(grant), message) !== false);
+  }
+
+  const markWake = (self: SelfPlayerRef) => {
+    if (self.seat === STORYTELLER_SEAT || state.phase !== 'night') return;
+    const awakened = state.nightAwakened ??= [];
+    if (awakened.includes(self.seat)) return;
+    awakened.push(self.seat);
+    const informed = new Set<number>();
+    for (const entry of activeAbilityBindings(state, registry, defaults)) {
+      const observer = entry.seat;
+      if (observer <= 0 || observer === self.seat || informed.has(observer)
+        || !entry.plugin.hooks.passive?.observesNightWakes?.(entry.buildContext())) continue;
+      informed.add(observer);
+      if (self.alignment === 'evil' && !awakened.includes(observer)) awakened.push(observer);
+      recordGameEvent(state, {
+        audience: { kind: 'seat', seat: observer }, actorSeat: observer,
+        event: { type: 'information.received', recipientSeat: observer, displayRole: entry.plugin.id,
+          channel: 'ability', actualMessage: { type: 'nightWake', seat: self.seat } },
+      });
+    }
+  };
+
+  function informationPolicy(): PluginContext['informationPolicy'] {
+    let falseTownsfolk = false;
+    for (const entry of activeAbilityBindings(state, registry, defaults)) {
+      if (entry.plugin.hooks.passive?.informationPolicy?.(entry.buildContext())?.falseTownsfolk) falseTownsfolk = true;
+    }
+    return Object.freeze({ falseTownsfolk });
+  }
+
+  function expectedNightWakes(): readonly number[] {
+    return Object.freeze([...new Set(
+      activeAbilityBindings(state, registry, defaults)
+        .filter(entry => entry.seat > 0 && entry.plugin.hooks.passive?.expectedNightWake?.(entry.buildContext()))
+        .map(entry => entry.seat),
+    )]);
+  }
+
+  return { notifyStatus, scopedStatus, allowsInformation, markWake, informationPolicy, expectedNightWakes };
 }

@@ -31,9 +31,9 @@ import {
 import { abilityIdentityFor, type EffectRuntime } from '../../status/effect-runtime.js';
 import type { AbilityIdentity, AbilityInstanceId } from '../../status/status-effects.js';
 import type { ContextFactoryDeps } from '../context.js';
-import { EngineContextError } from './errors.js';
-import type { ContextRuntime } from './runtime.js';
-import type { InternalContextOptions } from './types.js';
+import {
+  EngineContextError, type ContextBuilders, type ContextRuntime, type InternalContextOptions,
+} from './runtime.js';
 
 export interface PreviewRuntime {
   projectRelease(source: AbilityIdentity): void;
@@ -46,16 +46,13 @@ export interface RoleLifecycleDeps {
   readonly state: GameState;
   readonly registry: CharacterRegistry;
   readonly pluginStates: ReadonlyMap<number, PluginState>;
-  readonly deps: ContextFactoryDeps;
+  readonly deps: Pick<ContextFactoryDeps, 'inPreSetup' | 'onIdentityKnown' | 'beforeInformation' | 'activeNightControl'>;
   readonly onRoleChanged?: (seat: number, known: PlayerKnownIdentity) => void;
   readonly runtime: ContextRuntime;
   readonly effects: Pick<EffectRuntime, 'release'>;
   readonly scopedStatus: (options?: InternalContextOptions) => ((event: StatusChangedEvent) => Promise<void>) | undefined;
   readonly buildContext: (player: Player, options?: InternalContextOptions) => PluginContext;
-  readonly contextBuilders: (options?: InternalContextOptions) => {
-    buildContext: (player: Player) => PluginContext;
-    buildGrantedContext: (grant: GrantedAbility) => PluginContext;
-  };
+  readonly contextBuilders: (options?: InternalContextOptions) => ContextBuilders;
   readonly revokeGrantedAbility: (id: AbilityInstanceId, reason?: AbilityLostReason, options?: InternalContextOptions) => Promise<void>;
   readonly createPreviewRuntime: (overrides: { state: GameState; pluginStates: ReadonlyMap<number, PluginState> }) => PreviewRuntime;
 }

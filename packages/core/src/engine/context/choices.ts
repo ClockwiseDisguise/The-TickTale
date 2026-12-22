@@ -1,14 +1,13 @@
 import { collectGroupChoices } from '../../action/group-choice.js';
-import type { ActionPresentationRef } from '../../action/presentation.js';
 import type { GameState } from '../../domain/game-state.js';
 import { findPlayer } from '../../domain/game-state.js';
 import type { Player } from '../../domain/player.js';
 import type { PlayerRef } from '../../domain/player-ref.js';
-import type { Role, RoleId } from '../../domain/role.js';
-import { journalEventSchema, recordGameEvent, type JournalEvent } from '../../journal/index.js';
-import { activeAbilityBindings, isAbilitySilenced } from '../../plugin/ability-presence.js';
-import type { CharacterPlugin } from '../../plugin/character-plugin.js';
+import type { Role } from '../../domain/role.js';
+import { journalEventSchema, recordGameEvent } from '../../journal/index.js';
+import { abilityPresent, activeAbilityBindings, isAbilitySilenced } from '../../plugin/ability-presence.js';
 import { STORYTELLER_SEAT, type GrantedAbility } from '../../plugin/granted-ability.js';
+import { grimoirePerceptions, parseGrimoireAnswer } from '../../plugin/grimoire.js';
 import type { CharacterRegistry } from '../../plugin/plugin-registry.js';
 import type {
   ChooseContext,
@@ -16,23 +15,24 @@ import type {
   ChoosePlayersOptions,
   ChooseRoleOptions,
   PluginContext,
-  SelfPlayerRef,
 } from '../../plugin/plugin-context.js';
 import type { DecisionGateway } from '../../ports/decision-gateway.js';
 import type { Storyteller } from '../../ports/storyteller.js';
 import type {
   FreeformQuestion,
+  GrimoireForm,
+  GrimoireSeat,
   StorytellerAnswer,
   StorytellerQuestion,
 } from '../../storyteller/decision-point.js';
 import type { ContextFactoryDeps } from '../context.js';
 import { redirectChoice } from '../choice-redirect.js';
-import { createChooseContext } from './choose-context.js';
-import { EngineContextError } from './errors.js';
-import { openGrimoireDecision } from './grimoire.js';
+import type { BoundAbility, PlayerViews } from './ability.js';
+import type { ActionScope } from './actions.js';
+import { createChooseContext } from './player-choice.js';
 import { observePlayerChoice } from './parsing.js';
 import type { RoleLifecycle } from './role-lifecycle.js';
-import type { ContextRuntime } from './runtime.js';
+import { EngineContextError, type ContextBuilders, type ContextRuntime } from './runtime.js';
 
 export interface ChoiceSite {
   readonly state: GameState;
@@ -40,27 +40,14 @@ export interface ChoiceSite {
   readonly gateway: DecisionGateway;
   readonly deps: Pick<ContextFactoryDeps, 'onPublicAnnouncement'>;
   readonly runtime: ContextRuntime;
-  readonly roleLifecycle: RoleLifecycle;
-  readonly plugin: CharacterPlugin | undefined;
-  readonly seat: number;
-  readonly self: SelfPlayerRef;
-  readonly current: Player | undefined;
-  readonly isStoryteller: boolean;
-  readonly ability: PluginContext['ability'];
+  readonly roleLifecycle: Pick<RoleLifecycle, 'hasPendingIdentities' | 'flushIdentities'>;
+  readonly bound: Pick<BoundAbility, 'plugin' | 'current' | 'isStoryteller' | 'ability' | 'interruption'>;
+  readonly views: Pick<PlayerViews, 'self' | 'snapshot' | 'presentationRole' | 'extraChoice'>;
+  readonly actions: Pick<ActionScope, 'nextPresentation' | 'emitTruth'>;
   readonly granted: GrantedAbility | undefined;
-  readonly mode: 'actual' | 'simulated';
-  readonly presentationRole: RoleId;
-  readonly extraChoice: { readonly grantedByOther?: true };
-  readonly interruption: { value: boolean };
-  readonly nextPresentation: () => ActionPresentationRef;
   readonly markWake: () => void;
-  readonly emitTruth: (event: JournalEvent, presentation?: ActionPresentationRef) => void;
   readonly decide: Storyteller['decide'];
-  readonly snapshot: (present: Player) => SelfPlayerRef;
-  readonly reactionContexts: {
-    readonly buildContext: (target: Player) => PluginContext;
-    readonly buildGrantedContext: (grant: GrantedAbility) => PluginContext;
-  };
+  readonly reactionContexts: ContextBuilders;
   readonly buildContext: (player: Player) => PluginContext;
   readonly getContext: () => PluginContext;
 }
@@ -78,10 +65,13 @@ export interface ChoiceSection {
 
 export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
   const {
-    state, registry, gateway, deps, runtime, roleLifecycle, plugin, seat, self, current,
-    isStoryteller, ability, granted, mode, presentationRole, extraChoice, interruption,
-    nextPresentation, markWake, emitTruth, decide, snapshot, reactionContexts, buildContext, getContext,
+    state, registry, gateway, deps, runtime, roleLifecycle, granted, markWake, decide,
+    reactionContexts, getContext,
   } = site;
+  const { current, isStoryteller, ability, interruption } = site.bound;
+  const { self, presentationRole, extraChoice, snapshot } = site.views;
+  const { nextPresentation, emitTruth } = site.actions;
+  const { seat } = self;
 
   let approvedChoice: { actionId: string; targets?: readonly number[]; role?: string; playerApproved?: true } | undefined;
   function decideFor<TResult>(question: FreeformQuestion<TResult>): Promise<TResult>;
@@ -108,10 +98,7 @@ export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
     const { actorSeat: _requestedActor, ...content } = question;
     const attributed = { ...content, presentation, ...(isStoryteller ? {} : { actorSeat: self.seat }), roleId: ability.role };
     if (question.type === 'freeform' && question.form?.type === 'grimoire') {
-      return openGrimoireDecision({
-        form: question.form, attributed, gateway, registry, state, plugin, ability, mode, self, runtime, buildContext,
-        getContext,
-      });
+      return openGrimoireDecision(site, question.form, attributed);
     }
     const answer = await decide(attributed);
     if (granted?.allowStorytellerOverrideChoice && question.type === 'choosePlayer') approvedChoice = {
@@ -297,4 +284,32 @@ export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
   const observeSelection = (targets: readonly PlayerRef[]) => notifyChosen(targets);
 
   return { decideFor, storyteller, choose, collectChoices, chooseFor, interceptInfluence, observeSelection, intercept };
+}
+
+function openGrimoireDecision(
+  site: ChoiceSite, requestedForm: GrimoireForm, attributed: object,
+): Promise<unknown> {
+  const { gateway, registry, state, runtime, buildContext, getContext } = site;
+  const { plugin, ability } = site.bound;
+  const { self } = site.views;
+  const perceptionRoles = grimoirePerceptions(registry, requestedForm.roles);
+  const form = { ...requestedForm, perceptionRoles, perceivedRoles: [...new Set(Object.values(perceptionRoles).flat())] };
+  const valid = () => plugin.grimoire?.access === true && ability.active && ability.mode === 'actual';
+  return gateway.open({ kind: 'storyteller', id: runtime.nextDecisionId(),
+    question: { ...attributed, form },
+    parse: answer => parseGrimoireAnswer(form, answer),
+    grimoireCapability: { valid, project: rows => {
+      if (!valid()) return undefined;
+      let projected: readonly GrimoireSeat[] = structuredClone(rows);
+      for (const owner of state.players) {
+        const project = registry.get(owner.role)?.grimoire?.project;
+        if (!project || !abilityPresent(state, registry, owner)) continue;
+        const context = buildContext(owner);
+        const next = project({ self: context.self, players: context.players, state: context.state, ability: context.ability }, { observer: self.seat, players: projected });
+        if (!next) return undefined;
+        projected = structuredClone(next);
+      }
+      return getContext().interactions.projectGrimoire({ observer: self.seat, abilityRole: ability.role, players: projected });
+    }},
+  });
 }
