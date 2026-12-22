@@ -18,7 +18,9 @@ async function roleRegistry() {
 async function harness(players: Player[], answers: readonly unknown[] = []) {
   const state = testState('day', 1, players);
   const registry = await roleRegistry();
-  const host = createTestHost(state, registry, createStubDecisionGateway(answers, { autoConfirm: true }));
+  // 白天可以从小恶魔换成僵怖，剧本不包含戏子的额外夜间请求。
+  const scriptRoles = [...new Set([...players.map(player => player.role), 'zombuul'])];
+  const host = createTestHost(state, registry, createStubDecisionGateway(answers, { autoConfirm: true }), scriptRoles);
   const playerAt = (seat: number) => state.players.find(player => player.seat === seat)!;
   const context = (seat: number) => host.factory.buildContext(playerAt(seat));
   const bus = createDayBus(state, { registry, buildContext: player => host.factory.buildContext(player) });

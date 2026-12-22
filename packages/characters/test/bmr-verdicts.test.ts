@@ -54,7 +54,9 @@ describe('和平主义者的实际处决裁定', () => {
   it('死亡预览不打开裁定、不消耗真正处决的免死选择', async () => {
     const h = await harness(table('pacifist'), [[3]]);
     for (let index = 0; index < 2; index++) {
-      expect(await h.context(4).preview.death({ seat: 3, alive: true }, { tags: ['execution'] })).toEqual({ protected: false });
+      expect(await h.context(4).preview.death({ seat: 3, alive: true }, { tags: ['execution'] })).toEqual({
+        state: 'needsRuling', protected: false, reasons: [],
+      });
     }
     expect(h.state.journal.entries).toEqual([]);
     await h.execute(3);

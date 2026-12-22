@@ -55,14 +55,21 @@ it.each(['fool', 'tealady'])('酒鬼可按新镇民 %s 发牌而不获得真实�
 });
 
 describe('茶艺师的动态邻座保护', () => {
-  it('真实间谍邻座的预览只返回待裁量，实际下刀才登记并保护', async () => {
+  it('间谍邻座的保护待裁量，弄臣的确定免死不受影响，实际下刀才登记并保护', async () => {
     const players = teaTable(); players[4]!.role = 'spy'; players[4]!.alignment = 'evil';
     const h = harness(players, [{ alignment: 'good' }]);
     const before = h.state.journal.entries.length;
-    await expect(h.context(4).preview.death({ seat: 2, alive: true })).resolves.toMatchObject({ state: 'needsRuling', protected: false });
+    await expect(h.context(4).preview.death({ seat: 5, alive: true })).resolves.toEqual({
+      state: 'needsRuling', protected: false, reasons: [],
+    });
+    await expect(h.context(4).preview.death({ seat: 2, alive: true })).resolves.toEqual({
+      state: 'knownProtected', protected: true, reasons: [{ sourceSeat: 2, roleId: 'fool' }],
+    });
     expect(h.state.journal.entries).toHaveLength(before);
     expect(h.context(2).state.usesRemaining?.fool).toBeUndefined();
-    await h.attack(2);
+    const result = await h.attack(2);
+    expect(result.preventedBy).toContainEqual({ player: { seat: 1, alive: true }, plugin: 'tealady' });
+    expect(h.context(2).state.usesRemaining?.fool).toBeUndefined();
     expect(h.playerAt(2).alive).toBe(true);
     expect(h.state.journal.entries.find(entry => entry.event.type === 'registration.resolved' && entry.event.seat === 5)).toMatchObject({
       audience: { kind: 'truth' }, event: { after: { alignment: 'good' } },

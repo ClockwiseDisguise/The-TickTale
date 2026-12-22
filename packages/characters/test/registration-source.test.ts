@@ -26,26 +26,34 @@ function harness(answers: readonly unknown[]) {
   return {state, questions, factory};
 }
 
-it('carries the querying ability and purpose while a Recluse remains the question actor', async () => {
-  const {state, questions, factory} = harness([[3, 5], {role: 'recluse'}, {role: 'imp'}]);
+it('keeps the source of a planned Fortune Teller reading and a separate Recluse ruling for the Slayer', async () => {
+  // Neither seat is a real Demon or the red herring, so a positive reading requires a registration.
+  const {state, questions, factory} = harness([
+    [3, 4], {type: 'demonAmongTwo', players: [{seat: 3}, {seat: 4}], yes: true}, {team: 'demon'},
+  ]);
   const night = factory.buildNightContext({owner: state.players[1]!, role: 'fortuneteller', nightNumber: 2,
     night: {insert() {}, suppress() {}, suppressWake() {}, awaken() {}}});
   await fortuneTeller.hooks.onNight!(night);
   await slayer.hooks.onPublicClaim!(factory.buildContext(state.players[3]!), {
     player: {seat: 4, alive: true}, claim: {type: 'slayer', target: 3, intentId: 'shot-1'},
   });
+  const plans = questions.flatMap(question => question.type === 'freeform' && question.form?.type === 'informationPlan'
+    ? [{actorSeat: question.actorSeat, roleId: question.roleId, plan: question.form.plan}] : []);
+  expect(plans).toMatchObject([{actorSeat: 2, roleId: 'fortuneteller', plan: {actionId: expect.any(String)}}]);
   const registrations = questions.filter(question => question.type === 'registerPlayer');
-  expect(registrations).toHaveLength(2);
-  expect(registrations[0]).toMatchObject({actorSeat: 3, roleId: 'recluse', registrationQuery: {
-    askerSeat: 2, abilityRole: 'fortuneteller', actionKey: 'divination', purpose: 'demonAmongTwo', targetSeat: 3, reading: 'role',
-  }});
-  expect(registrations[1]).toMatchObject({actorSeat: 3, roleId: 'recluse', registrationQuery: {
-    askerSeat: 4, abilityRole: 'slayer', actionKey: 'shot', purpose: 'slayerShot', targetSeat: 3, reading: 'role',
-  }});
-  expect(registrations[0]?.registrationQuery?.actionId).not.toBe(registrations[1]?.registrationQuery?.actionId);
+  expect(registrations).toMatchObject([{actorSeat: 3, roleId: 'recluse', registrationQuery: {
+    askerSeat: 4, abilityRole: 'slayer', actionKey: 'shot', purpose: 'slayerShot', targetSeat: 3, reading: 'team', actionId: expect.any(String),
+  }}]);
+  const divinationId = plans[0]!.plan.actionId;
+  expect(divinationId).not.toBe(registrations[0]!.registrationQuery!.actionId);
   expect(state.players[2]?.alive).toBe(false);
   const truth = state.journal.entries.filter(entry => entry.event.type === 'registration.resolved');
-  expect(truth[0]?.event).toMatchObject({query: registrations[0]?.registrationQuery});
+  expect(truth.map(entry => entry.event)).toMatchObject([
+    {seat: 3, after: {team: 'demon'}, query: {
+      askerSeat: 2, abilityRole: 'fortuneteller', actionKey: 'divination', purpose: 'demonAmongTwo', targetSeat: 3, reading: 'role', actionId: divinationId,
+    }},
+    {seat: 3, after: {role: 'recluse', team: 'demon'}, query: registrations[0]!.registrationQuery},
+  ]);
   expect(journalEntriesFor(state.journal, {kind: 'player', seat: 2}).some(entry => entry.event.type === 'registration.resolved')).toBe(false);
 });
 

@@ -13,7 +13,7 @@ import { fangGu } from '../src/demons/fang-gu.js';
 
 const plugins: readonly CharacterPlugin[] = [snakeCharmer, barber, pitHag, fangGu];
 
-function harness(roles: readonly string[], answers: readonly unknown[] = []) {
+function harness(roles: readonly string[], answers: readonly unknown[] = [], scriptRoles?: readonly string[]) {
   const registry = createCharacterRegistry([...officialCharacters, ...plugins,
     { id: 'villager', team: 'townsfolk', hooks: {} },
     { id: 'second-outsider', team: 'outsider', hooks: {} },
@@ -36,7 +36,7 @@ function harness(roles: readonly string[], answers: readonly unknown[] = []) {
   let scheduler: NightScheduler | undefined;
   const deathResolver = createDeathResolver(state, { registry, buildContext: player => contexts.buildContext(player) });
   contexts = createContextFactory({
-    state, registry, pluginStates, deathResolver,
+    state, registry, pluginStates, deathResolver, scriptRoles,
     gateway: createStubDecisionGateway(answers, { autoConfirm: true }),
     random: { next: () => 0, int: min => min, pick: values => values[0]!, shuffle: values => values },
     onRoleChanged: seat => scheduler?.rescheduleAfterRoleChange(seat),
@@ -213,9 +213,10 @@ describe('麻脸巫婆角色变化', () => {
   });
 
   it('真实夜序的任意死亡规则不阻止普卡施加中毒等非死亡能力', async () => {
-    const h = harness(['pithag', 'fanggu', 'villager', 'barber', 'villager'], [
+    const roles = ['pithag', 'fanggu', 'villager', 'barber', 'villager'];
+    const h = harness(roles, [
       [3], 'pukka', [], [4], [5], false,
-    ]);
+    ], [...roles, 'pukka']);
     await h.night();
     expect(h.player(3)).toMatchObject({ role: 'pukka', alignment: 'good' });
     expect(h.ctx(4).self.status.poisoned).toBe(true);

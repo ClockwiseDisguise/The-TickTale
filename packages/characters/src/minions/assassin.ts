@@ -1,4 +1,4 @@
-import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { confirmAction, impaired, impairmentCause, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 
 /** 刺客：除首夜外，每局一次选择任意玩家，穿透所有死亡保护。 */
@@ -10,6 +10,8 @@ export const assassin = defineCharacter('assassin', '刺客', {
       if (!ctx.ability.active || (ctx.state.usesRemaining?.assassin ?? 1) <= 0) return;
       return ctx.action.run('assassinate', async () => {
         const impairedBeforeChoice = impaired(ctx);
+        // 莽夫在选人后施加的醉酒不能覆盖本次刺杀原有的失效原因。
+        const priorCause = impairedBeforeChoice ? impairmentCause(ctx) : undefined;
         const target = await ctx.choose.player({
           bypassRedirect: true,
           prompt: '刺客：选择一名玩家发动本局唯一一次刺杀，或留空保留能力',
@@ -29,7 +31,7 @@ export const assassin = defineCharacter('assassin', '刺客', {
         await confirmAction(ctx, {
           action: 'assassinate', targets: [target.seat], impaired: blocked(),
           ...await ctx.preview.death(target, { tags: ['pierce'] }),
-        });
+        }, { impairment: priorCause });
         await ctx.update(draft => {
           draft.state.usesRemaining = { ...draft.state.usesRemaining, assassin: 0 };
         });

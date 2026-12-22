@@ -599,6 +599,7 @@ describe('actual death journal privacy', () => {
 describe('canonical role histories through the real host', () => {
   it('Ravenkeeper death information inherits the actual attack cause and keeps hidden life private', async () => {
     const h = harness('ravenkeeper', [[2]]);
+    const publicCandidates = h.players.map(({ seat, alive }) => ({ seat, alive }));
     let attackId: string | undefined;
     await h.controller().action.run('attack', async () => {
       attackId = h.controller().action.id;
@@ -608,8 +609,9 @@ describe('canonical role histories through the real host', () => {
         tags: ['demon-ability']
       });
     });
+    expect(h.players[0]!.alive).toBe(false);
     expect(h.questions).toContainEqual(expect.objectContaining({
-      type: 'choosePlayer', candidates: h.players.map(({ seat, alive }) => ({ seat, alive })),
+      type: 'choosePlayer', actorSeat: 1, roleId: 'ravenkeeper', candidates: publicCandidates,
     }));
     const started = h.state.journal.entries.find(e => e.event.type === 'action.started' && e.event.role === 'ravenkeeper');
     expect(started?.event).toMatchObject({

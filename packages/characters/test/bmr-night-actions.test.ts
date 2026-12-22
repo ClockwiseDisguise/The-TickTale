@@ -17,7 +17,8 @@ async function registryWithNightRoles() {
 async function harness(players: Player[], answers: readonly unknown[] = []) {
   const state = testState('night', 1, players);
   const registry = await registryWithNightRoles();
-  const host = createTestHost(state, registry, createStubDecisionGateway(answers, { autoConfirm: true }));
+  const scriptRoles = players.map(player => player.role);
+  const host = createTestHost(state, registry, createStubDecisionGateway(answers, { autoConfirm: true }), scriptRoles);
   const playerAt = (seat: number) => state.players.find(player => player.seat === seat)!;
   const context = (seat: number) => host.factory.buildContext(playerAt(seat));
   const act = async (seat: number, firstNight = false) => {
@@ -107,7 +108,7 @@ describe('驱魔人的夜醒压制', () => {
   it('陌客按恶魔登记时，也会被通知且不会导致真实恶魔失去行动', async () => {
     const players = table('exorcist');
     players[3]!.role = 'recluse';
-    const h = await harness(players, [[4], { role: 'imp' }, [3]]);
+    const h = await harness(players, [[4], { team: 'demon' }, [3]]);
     await h.night(2);
     expect(h.state.journal.entries.some(entry => entry.event.type === 'information.received' && entry.event.recipientSeat === 4)).toBe(true);
     expect(h.state.journal.entries.some(entry => entry.event.type === 'choice.made' && entry.event.chooserSeat === 2)).toBe(true);
@@ -302,11 +303,22 @@ describe('魔鬼代言人的处决保护', () => {
     await expect(h.act(1)).rejects.toThrow('validation');
   });
 
+  it.each(['drunk', 'poisoned', 'retarget'] as const)('已建立保护后发生 %s，处决原目标会真实死亡', async cause => {
+    const h = await harness(table('devilsadvocate'), cause === 'retarget' ? [[4], [3]] : [[4]]);
+    await h.act(1);
+    if (cause === 'retarget') await h.act(1);
+    else await h.afflict(1, cause);
+    h.state.phase = 'day';
+    await h.attack(4, ['execution']);
+    expect(h.playerAt(4).alive).toBe(false);
+  });
+
   it.each(['drunk', 'poisoned'] as const)('健康建立的保护在 %s 时暂停，恢复后仍有效', async kind => {
     const h = await harness(table('devilsadvocate'), [[4]]);
     await h.act(1);
     const recover = await h.afflict(1, kind);
-    expect(await h.context(3).preview.death({ seat: 4, alive: true }, { tags: ['execution'] })).toEqual({ protected: false });
+    expect(await h.context(3).preview.death({ seat: 4, alive: true }, { tags: ['execution'] }))
+      .toEqual({ state: 'needsRuling', reasons: [], protected: false });
     await recover();
     await h.attack(4, ['execution']);
     expect(h.playerAt(4).alive).toBe(true);
@@ -326,7 +338,8 @@ describe('魔鬼代言人的处决保护', () => {
     const h = await harness(table('devilsadvocate'), [[4], [3], [4]]);
     await h.act(1);
     await h.act(1);
-    expect(await h.context(3).preview.death({ seat: 4, alive: true }, { tags: ['execution'] })).toEqual({ protected: false });
+    expect(await h.context(3).preview.death({ seat: 4, alive: true }, { tags: ['execution'] }))
+      .toEqual({ state: 'needsRuling', reasons: [], protected: false });
     await h.act(1);
     await h.attack(4, ['execution']);
     expect(h.playerAt(4).alive).toBe(true);
