@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { bigint, check, integer, pgTable, text, varchar } from 'drizzle-orm/pg-core';
+import { assetTableChecks } from './asset-constraints.js';
 
 /** 管理员维护的聊天气泡主题素材；账号与房间成员只引用 id。 */
 export const bubbleThemes = pgTable('bubble_themes', {
@@ -25,11 +26,7 @@ export const bubbleThemes = pgTable('bubble_themes', {
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
   /** 非空表示停用：不再可新选，已冻结的成员仍可渲染。 */
   disabledAt: bigint('disabled_at', { mode: 'number' }),
-}, (table) => [
-  check('bubble_themes_id_format', sql`${table.id} ~ '^[A-Za-z0-9_-]{1,128}$'`),
-  check('bubble_themes_name_length', sql`char_length(${table.name}) between 1 and 24`),
-  check('bubble_themes_image_format', sql`${table.image} ~ ('^data:image/(png|webp)' || chr(59) || 'base64,[A-Za-z0-9+/]+={0,2}$') and char_length(${table.image}) <= 2800000`),
-  check('bubble_themes_version_format', sql`${table.version} ~ '^[0-9a-f]{16}$'`),
+}, (table) => assetTableChecks('bubble_themes', table, ['png', 'webp'], [
   check('bubble_themes_dimensions_positive', sql`${table.width} > 0 and ${table.height} > 0`),
   check(
     'bubble_themes_slice_bounds',
@@ -39,10 +36,4 @@ export const bubbleThemes = pgTable('bubble_themes', {
   ),
   check('bubble_themes_scale_positive', sql`${table.scaleBp} > 0`),
   check('bubble_themes_text_color_format', sql`${table.textColor} ~ '^#[0-9a-f]{6}$'`),
-  check('bubble_themes_created_at_safe', sql`${table.createdAt} between 0 and 9007199254740991`),
-  check('bubble_themes_updated_at_safe', sql`${table.updatedAt} between ${table.createdAt} and 9007199254740991`),
-  check(
-    'bubble_themes_disabled_at_safe',
-    sql`${table.disabledAt} is null or ${table.disabledAt} between ${table.createdAt} and 9007199254740991`,
-  ),
-]);
+]));

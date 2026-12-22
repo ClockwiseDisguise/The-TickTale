@@ -56,12 +56,18 @@ export const loginRequestSchema = z.strictObject({
 });
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
 export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlSchema });
+
+/** 素材选择只引用管理员素材 id，null 表示回退；存在性与启用状态由 accounts 裁定。 */
+function assetSelectionRequestSchema<TKey extends string>(key: TKey) {
+  return z.strictObject({ [key]: identifierSchema.nullable() } as { [K in TKey]: z.ZodNullable<typeof identifierSchema> });
+}
+
 /** 头像框只引用管理员素材；存在性与启用状态由 accounts 裁定。 */
-export const updateMyAvatarFrameRequestSchema = z.strictObject({ avatarFrameId: identifierSchema.nullable() });
+export const updateMyAvatarFrameRequestSchema = assetSelectionRequestSchema('avatarFrameId');
 /** 气泡主题同理；null 表示回到原生气泡。 */
-export const updateMyBubbleThemeRequestSchema = z.strictObject({ bubbleThemeId: identifierSchema.nullable() });
+export const updateMyBubbleThemeRequestSchema = assetSelectionRequestSchema('bubbleThemeId');
 /** 牌背只引用管理员素材；null 表示使用内置牌背。 */
-export const updateMyCardBackRequestSchema = z.strictObject({ cardBackId: identifierSchema.nullable() });
+export const updateMyCardBackRequestSchema = assetSelectionRequestSchema('cardBackId');
 export const updateRecordsVisibilityRequestSchema = z.strictObject({ recordsVisibility: recordsVisibilitySchema });
 
 /** 控制符与格式符（零宽、方向标记等）会导致出站请求头或模型名不可见地变形。 */

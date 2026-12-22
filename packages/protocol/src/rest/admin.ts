@@ -109,48 +109,69 @@ export const aiPresetResponseSchema = z.strictObject({
 export const deleteAiPresetResponseSchema = z.strictObject({ ok: z.literal(true) });
 
 /** 管理端素材投影：包含停用条目与时间戳；名称规范化由 accounts 裁定。 */
-export const adminAvatarFrameSchema = avatarFrameSchema.extend({
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
-  /** 非空表示停用：不再可新选，已入房冻结的 id 仍可渲染。 */
-  disabledAt: timestampSchema.nullable(),
-});
+function adminAssetSchema<T extends z.ZodObject>(schema: T) {
+  return schema.extend({
+    createdAt: timestampSchema,
+    updatedAt: timestampSchema,
+    /** 非空表示停用：不再可新选，已入房冻结的 id 仍可渲染。 */
+    disabledAt: timestampSchema.nullable(),
+  });
+}
 
-export const adminAvatarFrameListResponseSchema = z.strictObject({
-  frames: z.array(adminAvatarFrameSchema),
-});
+function adminAssetListResponseSchema<K extends string, T extends z.ZodType>(key: K, schema: T) {
+  return z.strictObject({ [key]: z.array(schema) } as { [P in K]: z.ZodArray<T> });
+}
 
-const avatarFrameNameInput = z.string().min(1).max(MAX_AVATAR_FRAME_NAME_LENGTH * 2);
+function adminAssetResponseSchema<K extends string, T extends z.ZodType>(key: K, schema: T) {
+  return z.strictObject({ [key]: schema } as { [P in K]: T });
+}
 
-export const createAvatarFrameRequestSchema = z.strictObject({
-  name: avatarFrameNameInput,
-  image: avatarDataUrlSchema,
-});
+function deleteAssetResponseSchema() {
+  return z.strictObject({ ok: z.literal(true) });
+}
 
-export const updateAvatarFrameRequestSchema = z.strictObject({
-  name: avatarFrameNameInput.optional(),
-  disabled: z.boolean().optional(),
-}).refine((input) => input.name !== undefined || input.disabled !== undefined, 'at least one field is required');
+function assetNameInputSchema(maxLength: number) {
+  return z.string().min(1).max(maxLength * 2);
+}
 
-export const replaceAvatarFrameImageRequestSchema = z.strictObject({ image: avatarDataUrlSchema });
+function createAssetRequestSchema<TName extends z.ZodType, TImage extends z.ZodType>(name: TName, image: TImage) {
+  return z.strictObject({ name, image });
+}
 
-export const avatarFrameResponseSchema = z.strictObject({ frame: adminAvatarFrameSchema });
+function updateAssetRequestSchema<TName extends z.ZodType>(name: TName) {
+  return z.strictObject({
+    name: name.optional(),
+    disabled: z.boolean().optional(),
+  }).refine((input) => input.name !== undefined || input.disabled !== undefined, 'at least one field is required');
+}
 
-export const deleteAvatarFrameResponseSchema = z.strictObject({ ok: z.literal(true) });
+function replaceAssetImageRequestSchema<TImage extends z.ZodType>(image: TImage) {
+  return z.strictObject({ image });
+}
+
+/** 管理端头像框投影：包含停用条目与时间戳。 */
+export const adminAvatarFrameSchema = adminAssetSchema(avatarFrameSchema);
+
+export const adminAvatarFrameListResponseSchema = adminAssetListResponseSchema('frames', adminAvatarFrameSchema);
+
+const avatarFrameNameInput = assetNameInputSchema(MAX_AVATAR_FRAME_NAME_LENGTH);
+
+export const createAvatarFrameRequestSchema = createAssetRequestSchema(avatarFrameNameInput, avatarDataUrlSchema);
+
+export const updateAvatarFrameRequestSchema = updateAssetRequestSchema(avatarFrameNameInput);
+
+export const replaceAvatarFrameImageRequestSchema = replaceAssetImageRequestSchema(avatarDataUrlSchema);
+
+export const avatarFrameResponseSchema = adminAssetResponseSchema('frame', adminAvatarFrameSchema);
+
+export const deleteAvatarFrameResponseSchema = deleteAssetResponseSchema();
 
 /** 管理端气泡主题投影：几何参数与停用状态都在目录基础上补齐。 */
-export const adminBubbleThemeSchema = bubbleThemeSchema.extend({
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
-  /** 非空表示停用：不再可新选，已入房冻结的 id 仍可渲染。 */
-  disabledAt: timestampSchema.nullable(),
-});
+export const adminBubbleThemeSchema = adminAssetSchema(bubbleThemeSchema);
 
-export const adminBubbleThemeListResponseSchema = z.strictObject({
-  themes: z.array(adminBubbleThemeSchema),
-});
+export const adminBubbleThemeListResponseSchema = adminAssetListResponseSchema('themes', adminBubbleThemeSchema);
 
-const bubbleThemeNameInput = z.string().min(1).max(MAX_BUBBLE_THEME_NAME_LENGTH * 2);
+const bubbleThemeNameInput = assetNameInputSchema(MAX_BUBBLE_THEME_NAME_LENGTH);
 const bubbleThemeScaleInput = z.number().int().min(1).max(BUBBLE_THEME_INT4_MAX);
 const bubbleThemeColorInput = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
@@ -179,39 +200,26 @@ export const replaceBubbleThemeImageRequestSchema = z.strictObject({
   textColor: bubbleThemeColorInput.optional(),
 });
 
-export const bubbleThemeResponseSchema = z.strictObject({ theme: adminBubbleThemeSchema });
+export const bubbleThemeResponseSchema = adminAssetResponseSchema('theme', adminBubbleThemeSchema);
 
-export const deleteBubbleThemeResponseSchema = z.strictObject({ ok: z.literal(true) });
+export const deleteBubbleThemeResponseSchema = deleteAssetResponseSchema();
 
 /** 管理端牌背投影：尺寸与停用状态都在目录基础上补齐。 */
-export const adminCardBackSchema = cardBackSchema.extend({
-  createdAt: timestampSchema,
-  updatedAt: timestampSchema,
-  /** 非空表示停用：不再可新选，已入房冻结的 id 仍可渲染。 */
-  disabledAt: timestampSchema.nullable(),
-});
+export const adminCardBackSchema = adminAssetSchema(cardBackSchema);
 
-export const adminCardBackListResponseSchema = z.strictObject({
-  cardBacks: z.array(adminCardBackSchema),
-});
+export const adminCardBackListResponseSchema = adminAssetListResponseSchema('cardBacks', adminCardBackSchema);
 
-const cardBackNameInput = z.string().min(1).max(MAX_CARD_BACK_NAME_LENGTH * 2);
+const cardBackNameInput = assetNameInputSchema(MAX_CARD_BACK_NAME_LENGTH);
 
-export const createCardBackRequestSchema = z.strictObject({
-  name: cardBackNameInput,
-  image: cardBackDataUrlSchema,
-});
+export const createCardBackRequestSchema = createAssetRequestSchema(cardBackNameInput, cardBackDataUrlSchema);
 
-export const updateCardBackRequestSchema = z.strictObject({
-  name: cardBackNameInput.optional(),
-  disabled: z.boolean().optional(),
-}).refine((input) => input.name !== undefined || input.disabled !== undefined, 'at least one field is required');
+export const updateCardBackRequestSchema = updateAssetRequestSchema(cardBackNameInput);
 
-export const replaceCardBackImageRequestSchema = z.strictObject({ image: cardBackDataUrlSchema });
+export const replaceCardBackImageRequestSchema = replaceAssetImageRequestSchema(cardBackDataUrlSchema);
 
-export const cardBackResponseSchema = z.strictObject({ cardBack: adminCardBackSchema });
+export const cardBackResponseSchema = adminAssetResponseSchema('cardBack', adminCardBackSchema);
 
-export const deleteCardBackResponseSchema = z.strictObject({ ok: z.literal(true) });
+export const deleteCardBackResponseSchema = deleteAssetResponseSchema();
 
 const invitationAccountSchema = publicAccountProfileSchema.pick({ username: true, displayName: true });
 
