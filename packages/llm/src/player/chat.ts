@@ -1,16 +1,17 @@
+import { CHAT_MESSAGE_MAX_CODE_POINTS as maxSpeechCodePoints, isVisibleText } from '@ticktale/core';
 import type { SpeechAnswer, StateScope } from './types.js';
 import { array, integer, keys, member, object, text, unique } from './validation.js';
 
 export const maxSpeechBubbles = 2;
-export const maxSpeechCodePoints = 300;
-export const visibleSpeechPattern = /^(?!\s)(?![\s\S]*\s$)[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u;
+export { maxSpeechCodePoints };
+export { VISIBLE_TEXT_PATTERN as visibleSpeechPattern } from '@ticktale/core';
 
 type SpeechAnswerOptions = Pick<StateScope, 'maxBubbles'> & { readonly mentionSeats?: readonly number[] };
 
 function parseBubble(value: unknown): string {
   const bubble = text(value);
-  if (bubble !== bubble.normalize('NFC') || !visibleSpeechPattern.test(bubble) || [...bubble].length > maxSpeechCodePoints) {
-    throw new Error('发言必须是 1–300 个码点的单行 NFC 可见文本');
+  if (!isVisibleText(bubble, maxSpeechCodePoints)) {
+    throw new Error(`发言必须是 1–${maxSpeechCodePoints} 个码点的单行 NFC 可见文本`);
   }
   return bubble;
 }

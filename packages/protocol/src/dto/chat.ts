@@ -1,8 +1,8 @@
+import { CHAT_MESSAGE_MAX_CODE_POINTS } from '@ticktale/core';
 import { z } from 'zod';
 import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
-/** 单条聊天正文上限；与房间成员名一样走可见文本规则（单行、NFC、禁控制符）。 */
-export const CHAT_MESSAGE_MAX_CODE_POINTS = 300;
+export { CHAT_MESSAGE_MAX_CODE_POINTS };
 /** 服务端固定页大小；客户端只能通过 `afterOffset` 翻页。 */
 export const CHAT_PAGE_SIZE = 100;
 

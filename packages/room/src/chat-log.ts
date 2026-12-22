@@ -1,7 +1,7 @@
-import type { AccountId, GameId } from '@ticktale/core';
+import { CHAT_MESSAGE_MAX_CODE_POINTS, isVisibleText, type AccountId, type GameId } from '@ticktale/core';
 import { RoomError } from './errors.js';
 
-export const CHAT_MESSAGE_MAX_CODE_POINTS = 300;
+export { CHAT_MESSAGE_MAX_CODE_POINTS };
 export const CHAT_DEFAULT_PAGE_SIZE = 100;
 /** 每账号 60s 内的消息上限；跨连接生效，弥补传输层的 per-connection 限流。 */
 export const CHAT_ACCOUNT_BURST = 30;
@@ -73,10 +73,7 @@ export function chatEntryId(gameId: GameId, entry: ChatEntry): string {
 }
 
 function validateBody(value: string): string {
-  const length = [...value].length;
-  if (length === 0 || length > CHAT_MESSAGE_MAX_CODE_POINTS
-    || value !== value.trim() || value !== value.normalize('NFC')
-    || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) {
+  if (!isVisibleText(value, CHAT_MESSAGE_MAX_CODE_POINTS)) {
     throw new RoomError('invalid-request', 'invalid chat text');
   }
   return value;

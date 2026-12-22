@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROOM_CODE_PATTERN, ROOM_KEY_PATTERN, normalizeRoomTitle } from '@ticktale/core';
+import { ROOM_CODE_PATTERN, ROOM_KEY_PATTERN, isVisibleText, normalizeRoomTitle } from '@ticktale/core';
 
 /** id 的完整字符规则；路径型 DTO 需要内嵌 id 时复用同一份，避免规则漂移。 */
 export const identifierSource = '[A-Za-z0-9_-]{1,128}';
@@ -20,8 +20,7 @@ export const sequenceSchema = timestampSchema;
 /** 公开文本不接受控制符；按码点设上限，不把补充平面字符拆成两个字。 */
 export function visibleTextSchema(maxCodePoints: number) {
   return z.string().min(1).max(maxCodePoints * 2).refine(
-    (value) => value === value.trim() && value === value.normalize('NFC')
-      && [...value].length <= maxCodePoints && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value),
+    value => isVisibleText(value, maxCodePoints),
     'invalid display text',
   );
 }

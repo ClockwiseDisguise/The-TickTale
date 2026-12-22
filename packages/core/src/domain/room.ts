@@ -1,8 +1,18 @@
 /**
- * 房间标题、密钥与房号的唯一规则来源。协议层、房间域与前端校验都从这里引用，
+ * 房间文本、密钥与房号的唯一规则来源。协议层、房间域与前端校验都从这里引用，
  * 避免各层各写一份正则或长度上限而逐渐漂移。
  */
 export const ROOM_TITLE_MAX_CODE_POINTS = 64;
+export const CHAT_MESSAGE_MAX_CODE_POINTS = 300;
+/** 同时用于模型输出的 JSON Schema。NFC 和码点长度由 isVisibleText 校验。 */
+export const VISIBLE_TEXT_PATTERN = /^(?!\s)(?![\s\S]*\s$)[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u;
+
+/** 只校验原文，不替发送者修剪或改写。先按 UTF-16 长度排除超长输入。 */
+export function isVisibleText(value: string, maxCodePoints: number): boolean {
+  return value.length <= maxCodePoints * 2 && VISIBLE_TEXT_PATTERN.test(value)
+    && value === value.normalize('NFC')
+    && (value.length <= maxCodePoints || [...value].length <= maxCodePoints);
+}
 
 /** 标题规范化：去首尾空白并做 NFC；控制符按原始输入判定，纯空白视为无效。 */
 export function normalizeRoomTitle(value: unknown): string | null {
