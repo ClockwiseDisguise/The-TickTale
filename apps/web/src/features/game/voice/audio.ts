@@ -5,12 +5,11 @@ export class VoiceAudio {
     source: MediaStreamAudioSourceNode; meter: AnalyserNode; gain: GainNode; sink?: HTMLAudioElement;
     samples: Float32Array<ArrayBuffer>; last: number;
   }>();
-  private readonly interval: number;
+  private interval?: number;
   private active = '';
 
   constructor(private update: (speaking: string[]) => void, blocked: (value: boolean) => void) {
     this.ctx.onstatechange = () => blocked(this.ctx.state !== 'running');
-    this.interval = window.setInterval(() => this.sample(), 100);
     this.resume();
   }
   resume() { void this.ctx.resume().catch(() => {}); }
@@ -34,6 +33,7 @@ export class VoiceAudio {
     gain.gain.value = local ? 0 : volume;
     source.connect(meter).connect(gain).connect(this.ctx.destination);
     this.tracks.set(peer, { source, meter, gain, sink, samples: new Float32Array(meter.fftSize), last: -1000 });
+    this.interval ??= window.setInterval(() => this.sample(), 100);
   }
 
   setVolume(peer: string, value: number) {
@@ -50,6 +50,14 @@ export class VoiceAudio {
     if (audio.sink) {
       audio.sink.pause();
       audio.sink.srcObject = null;
+    }
+    if (!this.tracks.size) {
+      clearInterval(this.interval);
+      this.interval = undefined;
+      if (this.active) {
+        this.active = '';
+        this.update([]);
+      }
     }
   }
 
@@ -68,7 +76,6 @@ export class VoiceAudio {
   }
 
   close() {
-    clearInterval(this.interval);
     this.ctx.onstatechange = null;
     for (const peer of this.tracks.keys()) this.remove(peer);
     void this.ctx.close().catch(() => {});
