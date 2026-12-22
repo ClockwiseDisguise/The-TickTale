@@ -1507,6 +1507,23 @@ it.each(['story', 'guest', 'human'] as const)('binds a private reply to the actu
   f.delivery.dispose();
 });
 
+it.each(['current', 'expired', 'left', 'not addressed'] as const)('rechecks a whisper sent before the seat refreshes at dawn (%s)', async state => {
+  const f = fixture('nominations');
+  f.setWindowFlags({ executionResolved: true });
+  f.setSnapshotDay('a', 1);
+  f.nextDay();
+  const whisper = f.event('刚天亮。', 'human', 'a');
+  f.emit(state === 'not addressed' ? { ...whisper, recipients: ['human'] } : whisper);
+  if (state === 'expired') f.nextDay();
+  if (state === 'left') f.leave('human');
+  f.setSnapshotDay('a', state === 'expired' ? 3 : 2);
+  await f.at(0);
+  await f.at(2000);
+  expect(f.scheduled.filter(item => item.task.channel === 'direct').map(item => item.playerId))
+    .toEqual(state === 'current' ? ['a'] : []);
+  await f.delivery.dispose();
+});
+
 it('replaces an unsent reply to the same private conversation when a newer message arrives', async () => {
   const f = fixture('nominations');
   f.setWindowFlags({ executionResolved: true });

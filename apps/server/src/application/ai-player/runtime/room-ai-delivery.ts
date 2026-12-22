@@ -10,7 +10,10 @@ import type { SpeechCompletion, SpeechScheduled } from './speech-types.js';
 
 export type { RoomSpeechSeat } from './room-ai-channels.js';
 
-type DirectEvent = { seq: number; senderId: string; recipientId: string; from: PlayerChatSpeaker; ai: boolean; phase: string; at: number };
+type DirectEvent = {
+  seq: number; senderId: string; recipientId: string; displayName: string; at: number;
+  window: string | NonNullable<ChatEvent['position']>;
+};
 
 export function createRoomAiDelivery(options: {
   application: Pick<Application, 'bindSeatChat' | 'subscribeChatEvents'>;
@@ -78,6 +81,21 @@ export function createRoomAiDelivery(options: {
     if (event.channel === 'public' && !event.receipt && event.position?.phase === 'day' &&
       event.recipients.some(id => seats.has(id))) scheduler.notePublicTurn(event.position.day, seq, sender.accountId);
     const recipientId = recipient?.accountId;
+    if (event.channel === 'direct') {
+      if (!recipientId || !event.recipients.includes(recipientId)) return;
+      const view = active(seats.get(recipientId))?.snapshot;
+      const member = view?.room.members.find(row => row.accountId === sender.accountId);
+      if (!view || !member) return;
+      const key = JSON.stringify([sender.accountId, recipientId]);
+      if (seq <= (newestDirectSeq.get(key) ?? 0)) return;
+      newestDirectSeq.set(key, seq);
+      // 切日时消息可能先于座位刷新。只保留投递位置，下一次轮询后再核对，不缓存私聊正文。
+      const window = event.position && (view.game.dayNumber !== event.position.day || view.game.phase !== event.position.phase)
+        ? event.position : phaseKey(view.game);
+      if (!member.ai && typeof window === 'string') queue.noteHumanMessage(sender.accountId, recipientId);
+      directEvents.push({ seq, senderId: sender.accountId, displayName: sender.displayName, recipientId, window, at: now() });
+      return;
+    }
     const listeners = event.recipients.flatMap(id => {
       const entry = active(seats.get(id));
       const game = entry?.snapshot.game;
@@ -96,14 +114,6 @@ export function createRoomAiDelivery(options: {
       evilEvent = { seq, phase: phaseKey(view.game), at: now(),
         listeners: listeners.filter(row => row.seat.actor.id !== sender.accountId).map(row => row.seat.actor.id) };
       queue.noteEvilMessage();
-    } else if (event.channel === 'direct') {
-      if (!recipientId || !listeners.some(row => row.seat.actor.id === recipientId)) return;
-      const key = JSON.stringify([sender.accountId, recipientId]);
-      if (seq <= (newestDirectSeq.get(key) ?? 0)) return;
-      newestDirectSeq.set(key, seq);
-      if (!senderMember.ai) queue.noteHumanMessage(sender.accountId, recipientId);
-      directEvents.push({ seq, senderId: sender.accountId, recipientId, ai: !!senderMember.ai,
-        from: speaker(view, sender.accountId, sender.displayName), phase: phaseKey(view.game), at: now() });
     } else if (publicWindow(view.game)) {
       const phase = phaseKey(view.game);
       const wake = { seq, phase, senderId: sender.accountId, senderSeat: senderMember.seat ?? undefined,
@@ -138,14 +148,22 @@ export function createRoomAiDelivery(options: {
   function scheduleDirect(events: readonly DirectEvent[]) {
     for (const event of events) {
       const entry = active(seats.get(event.recipientId));
-      if (!entry || phaseKey(entry.snapshot.game) !== event.phase ||
-          !entry.snapshot.room.members.some(member => member.accountId === event.senderId) ||
-          now() >= event.at + timing.optionalTurnDeadlineMs) continue;
+      if (!entry || now() >= event.at + timing.optionalTurnDeadlineMs) continue;
+      const { game, room } = entry.snapshot;
+      const sender = room.members.find(member => member.accountId === event.senderId);
+      if (!sender) continue;
+      if (typeof event.window === 'string') {
+        if (phaseKey(game) !== event.window) continue;
+      } else {
+        if (game.dayNumber !== event.window.day || game.phase !== event.window.phase) continue;
+        if (!sender.ai) queue.noteHumanMessage(event.senderId, event.recipientId);
+      }
       const opportunityId = JSON.stringify(['direct', event.senderId, event.recipientId, event.seq]);
       const id = requestId(event.recipientId, opportunityId);
-      if (event.ai && !budget.replyWhisper(entry.snapshot.game.dayNumber, event.recipientId, event.senderId, id)) continue;
-      if (schedule(entry, opportunityId, { kind: 'speech', channel: 'direct', trigger: 'reply', to: event.from },
-        { channel: 'direct', peerAccountId: event.senderId }, event.ai ? 'ai-private-chat' : 'human-private-chat')) {
+      if (sender.ai && !budget.replyWhisper(game.dayNumber, event.recipientId, event.senderId, id)) continue;
+      const to = speaker(entry.snapshot, event.senderId, event.displayName);
+      if (schedule(entry, opportunityId, { kind: 'speech', channel: 'direct', trigger: 'reply', to },
+        { channel: 'direct', peerAccountId: event.senderId }, sender.ai ? 'ai-private-chat' : 'human-private-chat')) {
         const key = JSON.stringify([event.senderId, event.recipientId]);
         const previous = directTurns.get(key);
         if (previous) queue.cancel(previous);
