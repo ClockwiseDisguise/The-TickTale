@@ -27,17 +27,15 @@ import {
   updateCardBackRequestSchema,
 } from '@ticktale/protocol';
 import type {
-  AdminAccountListRequest, AdminRoomListRequest, AdminUsageQuery, AdminUsageResponse, CreateAiPresetRequest, CreateAvatarFrameRequest,
-  CreateBubbleThemeRequest, CreateCardBackRequest, CreateInvitationCodeRequest, InvitationCodeListRequest,
-  ReplaceAvatarFrameImageRequest, ReplaceBubbleThemeImageRequest, ReplaceCardBackImageRequest,
-  ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
+  AdminAccountListRequest, AdminRoomListRequest, AdminUsageQuery, AdminUsageResponse, CreateAiPresetRequest, CreateInvitationCodeRequest,
+  InvitationCodeListRequest, ResetAccountPasswordRequest, UpdateAccountEmailRequest, UpdateAccountStatusRequest,
   UpdateAdmissionPluginRequest,
-  UpdateAiPresetRequest, UpdateAvatarFrameRequest, UpdateBubbleThemeRequest, UpdateCardBackRequest,
+  UpdateAiPresetRequest,
 } from '@ticktale/protocol';
 import { consoleLogger, type Logger } from '../../../infrastructure/logger.js';
 import { readJsonBody } from '../body.js';
 import { guardRateLimitKey, parseBody, pathIdentifier, requireAdmin, sendJson } from '../context.js';
-import type { RouteRequest, SessionAuthDeps } from '../context.js';
+import type { RequestSchema, RouteRequest, SessionAuthDeps } from '../context.js';
 import { HttpError } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { readServerStatus } from '../../../infrastructure/server-status.js';
@@ -68,13 +66,195 @@ const AI_PRESET_ACTIONS = /^\/api\/admin\/ai-presets\/([^/]+)$/;
 const AI_PRESET_DISABLE = /^\/api\/admin\/ai-presets\/([^/]+)\/disable$/;
 const AI_PRESET_ENABLE = /^\/api\/admin\/ai-presets\/([^/]+)\/enable$/;
 const AI_PRESET_CLEANUP = /^\/api\/admin\/ai-presets\/([^/]+)\/cleanup$/;
-const AVATAR_FRAME_IMAGE = /^\/api\/admin\/avatar-frames\/([^/]+)\/image$/;
-const AVATAR_FRAME_ACTION = /^\/api\/admin\/avatar-frames\/([^/]+)$/;
-const BUBBLE_THEME_IMAGE = /^\/api\/admin\/bubble-themes\/([^/]+)\/image$/;
-const BUBBLE_THEME_ACTION = /^\/api\/admin\/bubble-themes\/([^/]+)$/;
-const CARD_BACK_IMAGE = /^\/api\/admin\/card-backs\/([^/]+)\/image$/;
-const CARD_BACK_ACTION = /^\/api\/admin\/card-backs\/([^/]+)$/;
 const ADMISSION_PLUGIN_ACTION = /^\/api\/admin\/admission-plugins\/([^/]+)$/;
+
+/** 响应 schema 只需 parse；校验失败与成功分支都由各自协议 schema 决定。 */
+interface ParseSchema {
+  parse(value: unknown): unknown;
+}
+
+interface AdminAssetRouteDefinition<TCreateInput, TReplaceInput, TUpdateInput> {
+  readonly basePath: string;
+  readonly action: string;
+  readonly listKey: string;
+  readonly itemKey: string;
+  readonly itemPattern: RegExp;
+  readonly imagePattern: RegExp;
+  readonly listSchema: ParseSchema;
+  readonly itemSchema: ParseSchema;
+  readonly deleteSchema: ParseSchema;
+  readonly createSchema: RequestSchema<TCreateInput>;
+  readonly replaceImageSchema: RequestSchema<TReplaceInput>;
+  readonly updateSchema: RequestSchema<TUpdateInput>;
+}
+
+interface AdminAssetRouteConfig<TCreateInput, TReplaceInput, TUpdateInput>
+  extends Omit<AdminAssetRouteDefinition<TCreateInput, TReplaceInput, TUpdateInput>, 'basePath' | 'itemPattern' | 'imagePattern'> {
+  readonly segment: string;
+}
+
+function adminAssetRouteDefinition<TCreateInput, TReplaceInput, TUpdateInput>(
+  config: AdminAssetRouteConfig<TCreateInput, TReplaceInput, TUpdateInput>,
+): AdminAssetRouteDefinition<TCreateInput, TReplaceInput, TUpdateInput> {
+  const basePath = `/api/admin/${config.segment}`;
+  return {
+    ...config,
+    basePath,
+    // 与原先逐条书写的正则等价：id 段不跨斜杠，换图路径只在末尾多 /image。
+    itemPattern: new RegExp(`^${basePath}/([^/]+)$`),
+    imagePattern: new RegExp(`^${basePath}/([^/]+)/image$`),
+  };
+}
+
+/** 素材服务返回的实体都带 id 用于审计；换图入参差异由各配置适配。 */
+interface AdminAssetRouteOperations<TCreateInput, TReplaceInput, TUpdateInput> {
+  readonly listAdmin: () => Promise<readonly unknown[]>;
+  readonly create: (input: TCreateInput) => Promise<{ readonly id: string }>;
+  readonly replaceImage: (id: string, input: TReplaceInput) => Promise<{ readonly id: string }>;
+  readonly update: (id: string, input: TUpdateInput) => Promise<{ readonly id: string }>;
+  readonly delete: (id: string) => Promise<{ readonly id: string }>;
+}
+
+const AVATAR_FRAME_ADMIN_ROUTE = adminAssetRouteDefinition({
+  segment: 'avatar-frames',
+  action: 'avatar-frame',
+  listKey: 'frames',
+  itemKey: 'frame',
+  listSchema: adminAvatarFrameListResponseSchema,
+  itemSchema: avatarFrameResponseSchema,
+  deleteSchema: deleteAvatarFrameResponseSchema,
+  createSchema: createAvatarFrameRequestSchema,
+  replaceImageSchema: replaceAvatarFrameImageRequestSchema,
+  updateSchema: updateAvatarFrameRequestSchema,
+});
+
+const BUBBLE_THEME_ADMIN_ROUTE = adminAssetRouteDefinition({
+  segment: 'bubble-themes',
+  action: 'bubble-theme',
+  listKey: 'themes',
+  itemKey: 'theme',
+  listSchema: adminBubbleThemeListResponseSchema,
+  itemSchema: bubbleThemeResponseSchema,
+  deleteSchema: deleteBubbleThemeResponseSchema,
+  createSchema: createBubbleThemeRequestSchema,
+  replaceImageSchema: replaceBubbleThemeImageRequestSchema,
+  updateSchema: updateBubbleThemeRequestSchema,
+});
+
+const CARD_BACK_ADMIN_ROUTE = adminAssetRouteDefinition({
+  segment: 'card-backs',
+  action: 'card-back',
+  listKey: 'cardBacks',
+  itemKey: 'cardBack',
+  listSchema: adminCardBackListResponseSchema,
+  itemSchema: cardBackResponseSchema,
+  deleteSchema: deleteCardBackResponseSchema,
+  createSchema: createCardBackRequestSchema,
+  replaceImageSchema: replaceCardBackImageRequestSchema,
+  updateSchema: updateCardBackRequestSchema,
+});
+
+/** 三种装扮素材共享的管理端路由；路径匹配顺序为列表、创建、换图、单条更新与删除。 */
+async function handleAdminAssetRoutes(
+  request: RouteRequest,
+  deps: AdminHttpDeps,
+  limiter: RateLimiter,
+): Promise<boolean> {
+  const handlers = [
+    createAdminAssetRouteHandler(AVATAR_FRAME_ADMIN_ROUTE, {
+      listAdmin: () => deps.avatarFrames.listAdmin(),
+      create: (input) => deps.avatarFrames.create(input),
+      replaceImage: (id, input) => deps.avatarFrames.replaceImage(id, input.image),
+      update: (id, input) => deps.avatarFrames.update(id, input),
+      delete: (id) => deps.avatarFrames.delete(id),
+    }, deps),
+    createAdminAssetRouteHandler(BUBBLE_THEME_ADMIN_ROUTE, {
+      listAdmin: () => deps.bubbleThemes.listAdmin(),
+      create: (input) => deps.bubbleThemes.create(input),
+      replaceImage: (id, input) => deps.bubbleThemes.replaceImage(id, input),
+      update: (id, input) => deps.bubbleThemes.update(id, input),
+      delete: (id) => deps.bubbleThemes.delete(id),
+    }, deps),
+    createAdminAssetRouteHandler(CARD_BACK_ADMIN_ROUTE, {
+      listAdmin: () => deps.cardBacks.listAdmin(),
+      create: (input) => deps.cardBacks.create(input),
+      replaceImage: (id, input) => deps.cardBacks.replaceImage(id, input),
+      update: (id, input) => deps.cardBacks.update(id, input),
+      delete: (id) => deps.cardBacks.delete(id),
+    }, deps),
+  ];
+  for (const handle of handlers) {
+    if (await handle(request, limiter)) return true;
+  }
+  return false;
+}
+
+function createAdminAssetRouteHandler<TCreateInput, TReplaceInput, TUpdateInput>(
+  definition: AdminAssetRouteDefinition<TCreateInput, TReplaceInput, TUpdateInput>,
+  operations: AdminAssetRouteOperations<TCreateInput, TReplaceInput, TUpdateInput>,
+  deps: AdminHttpDeps,
+): (request: RouteRequest, limiter: RateLimiter) => Promise<boolean> {
+  return async ({ req, res, method, path }, limiter) => {
+    if (method === 'GET' && path === definition.basePath) {
+      const actor = await requireAdmin(req, deps);
+      guardRateLimitKey(limiter, `admin:${actor.id}`);
+      sendJson(res, 200, definition.listSchema.parse({ [definition.listKey]: await operations.listAdmin() }));
+      return true;
+    }
+
+    if (method === 'POST' && path === definition.basePath) {
+      const actor = await requireAdmin(req, deps);
+      guardRateLimitKey(limiter, `admin:${actor.id}`);
+      const input = parseBody<TCreateInput>(
+        definition.createSchema,
+        await readJsonBody(req, deps.avatarBodyLimitBytes),
+      );
+      const created = await operations.create(input);
+      logAction(deps.logger, actor.id, `${definition.action}.create`, created.id);
+      sendJson(res, 201, definition.itemSchema.parse({ [definition.itemKey]: created }));
+      return true;
+    }
+
+    const imageMatch = definition.imagePattern.exec(path);
+    if (imageMatch && method === 'PUT') {
+      const actor = await requireAdmin(req, deps);
+      guardRateLimitKey(limiter, `admin:${actor.id}`);
+      const input = parseBody<TReplaceInput>(
+        definition.replaceImageSchema,
+        await readJsonBody(req, deps.avatarBodyLimitBytes),
+      );
+      const updated = await operations.replaceImage(pathIdentifier(imageMatch[1]!), input);
+      logAction(deps.logger, actor.id, `${definition.action}.image`, updated.id);
+      sendJson(res, 200, definition.itemSchema.parse({ [definition.itemKey]: updated }));
+      return true;
+    }
+
+    const itemMatch = definition.itemPattern.exec(path);
+    if (itemMatch && method === 'PATCH') {
+      const actor = await requireAdmin(req, deps);
+      guardRateLimitKey(limiter, `admin:${actor.id}`);
+      const input = parseBody<TUpdateInput>(
+        definition.updateSchema,
+        await readJsonBody(req, deps.bodyLimitBytes),
+      );
+      const updated = await operations.update(pathIdentifier(itemMatch[1]!), input);
+      logAction(deps.logger, actor.id, `${definition.action}.update`, updated.id);
+      sendJson(res, 200, definition.itemSchema.parse({ [definition.itemKey]: updated }));
+      return true;
+    }
+
+    if (itemMatch && method === 'DELETE') {
+      const actor = await requireAdmin(req, deps);
+      guardRateLimitKey(limiter, `admin:${actor.id}`);
+      const deleted = await operations.delete(pathIdentifier(itemMatch[1]!));
+      logAction(deps.logger, actor.id, `${definition.action}.delete`, deleted.id);
+      sendJson(res, 200, definition.deleteSchema.parse({ ok: true }));
+      return true;
+    }
+
+    return false;
+  };
+}
 
 /** 返回 true 表示已处理；false 交给宿主继续匹配并最终 404。 */
 export async function handleAdminRoutes(
@@ -251,176 +431,7 @@ export async function handleAdminRoutes(
     return true;
   }
 
-  if (method === 'GET' && path === '/api/admin/avatar-frames') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    sendJson(res, 200, adminAvatarFrameListResponseSchema.parse({ frames: await deps.avatarFrames.listAdmin() }));
-    return true;
-  }
-
-  if (method === 'POST' && path === '/api/admin/avatar-frames') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const input = parseBody<CreateAvatarFrameRequest>(
-      createAvatarFrameRequestSchema,
-      await readJsonBody(req, deps.avatarBodyLimitBytes),
-    );
-    const frame = await deps.avatarFrames.create(input);
-    logAction(deps.logger, actor.id, 'avatar-frame.create', frame.id);
-    sendJson(res, 201, avatarFrameResponseSchema.parse({ frame }));
-    return true;
-  }
-
-  const avatarFrameImageMatch = AVATAR_FRAME_IMAGE.exec(path);
-  if (avatarFrameImageMatch && method === 'PUT') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const input = parseBody<ReplaceAvatarFrameImageRequest>(
-      replaceAvatarFrameImageRequestSchema,
-      await readJsonBody(req, deps.avatarBodyLimitBytes),
-    );
-    const frame = await deps.avatarFrames.replaceImage(pathIdentifier(avatarFrameImageMatch[1]!), input.image);
-    logAction(deps.logger, actor.id, 'avatar-frame.image', frame.id);
-    sendJson(res, 200, avatarFrameResponseSchema.parse({ frame }));
-    return true;
-  }
-
-  const avatarFrameMatch = AVATAR_FRAME_ACTION.exec(path);
-  if (avatarFrameMatch && method === 'PATCH') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const input = parseBody<UpdateAvatarFrameRequest>(
-      updateAvatarFrameRequestSchema,
-      await readJsonBody(req, deps.bodyLimitBytes),
-    );
-    const frame = await deps.avatarFrames.update(pathIdentifier(avatarFrameMatch[1]!), input);
-    logAction(deps.logger, actor.id, 'avatar-frame.update', frame.id);
-    sendJson(res, 200, avatarFrameResponseSchema.parse({ frame }));
-    return true;
-  }
-
-  if (avatarFrameMatch && method === 'DELETE') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const frame = await deps.avatarFrames.delete(pathIdentifier(avatarFrameMatch[1]!));
-    logAction(deps.logger, actor.id, 'avatar-frame.delete', frame.id);
-    sendJson(res, 200, deleteAvatarFrameResponseSchema.parse({ ok: true }));
-    return true;
-  }
-
-  if (method === 'GET' && path === '/api/admin/bubble-themes') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    sendJson(res, 200, adminBubbleThemeListResponseSchema.parse({ themes: await deps.bubbleThemes.listAdmin() }));
-    return true;
-  }
-
-  if (method === 'POST' && path === '/api/admin/bubble-themes') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const input = parseBody<CreateBubbleThemeRequest>(
-      createBubbleThemeRequestSchema,
-      await readJsonBody(req, deps.avatarBodyLimitBytes),
-    );
-    const theme = await deps.bubbleThemes.create(input);
-    logAction(deps.logger, actor.id, 'bubble-theme.create', theme.id);
-    sendJson(res, 201, bubbleThemeResponseSchema.parse({ theme }));
-    return true;
-  }
-
-  const bubbleThemeImageMatch = BUBBLE_THEME_IMAGE.exec(path);
-  if (bubbleThemeImageMatch && method === 'PUT') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const input = parseBody<ReplaceBubbleThemeImageRequest>(
-      replaceBubbleThemeImageRequestSchema,
-      await readJsonBody(req, deps.avatarBodyLimitBytes),
-    );
-    const theme = await deps.bubbleThemes.replaceImage(pathIdentifier(bubbleThemeImageMatch[1]!), input);
-    logAction(deps.logger, actor.id, 'bubble-theme.image', theme.id);
-    sendJson(res, 200, bubbleThemeResponseSchema.parse({ theme }));
-    return true;
-  }
-
-  const bubbleThemeMatch = BUBBLE_THEME_ACTION.exec(path);
-  if (bubbleThemeMatch && method === 'PATCH') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const input = parseBody<UpdateBubbleThemeRequest>(
-      updateBubbleThemeRequestSchema,
-      await readJsonBody(req, deps.bodyLimitBytes),
-    );
-    const theme = await deps.bubbleThemes.update(pathIdentifier(bubbleThemeMatch[1]!), input);
-    logAction(deps.logger, actor.id, 'bubble-theme.update', theme.id);
-    sendJson(res, 200, bubbleThemeResponseSchema.parse({ theme }));
-    return true;
-  }
-
-  if (bubbleThemeMatch && method === 'DELETE') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const theme = await deps.bubbleThemes.delete(pathIdentifier(bubbleThemeMatch[1]!));
-    logAction(deps.logger, actor.id, 'bubble-theme.delete', theme.id);
-    sendJson(res, 200, deleteBubbleThemeResponseSchema.parse({ ok: true }));
-    return true;
-  }
-
-  if (method === 'GET' && path === '/api/admin/card-backs') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    sendJson(res, 200, adminCardBackListResponseSchema.parse({ cardBacks: await deps.cardBacks.listAdmin() }));
-    return true;
-  }
-
-  if (method === 'POST' && path === '/api/admin/card-backs') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const input = parseBody<CreateCardBackRequest>(
-      createCardBackRequestSchema,
-      await readJsonBody(req, deps.avatarBodyLimitBytes),
-    );
-    const cardBack = await deps.cardBacks.create(input);
-    logAction(deps.logger, actor.id, 'card-back.create', cardBack.id);
-    sendJson(res, 201, cardBackResponseSchema.parse({ cardBack }));
-    return true;
-  }
-
-  const cardBackImageMatch = CARD_BACK_IMAGE.exec(path);
-  if (cardBackImageMatch && method === 'PUT') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const input = parseBody<ReplaceCardBackImageRequest>(
-      replaceCardBackImageRequestSchema,
-      await readJsonBody(req, deps.avatarBodyLimitBytes),
-    );
-    const cardBack = await deps.cardBacks.replaceImage(pathIdentifier(cardBackImageMatch[1]!), input);
-    logAction(deps.logger, actor.id, 'card-back.image', cardBack.id);
-    sendJson(res, 200, cardBackResponseSchema.parse({ cardBack }));
-    return true;
-  }
-
-  const cardBackMatch = CARD_BACK_ACTION.exec(path);
-  if (cardBackMatch && method === 'PATCH') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const input = parseBody<UpdateCardBackRequest>(
-      updateCardBackRequestSchema,
-      await readJsonBody(req, deps.bodyLimitBytes),
-    );
-    const cardBack = await deps.cardBacks.update(pathIdentifier(cardBackMatch[1]!), input);
-    logAction(deps.logger, actor.id, 'card-back.update', cardBack.id);
-    sendJson(res, 200, cardBackResponseSchema.parse({ cardBack }));
-    return true;
-  }
-
-  if (cardBackMatch && method === 'DELETE') {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    const cardBack = await deps.cardBacks.delete(pathIdentifier(cardBackMatch[1]!));
-    logAction(deps.logger, actor.id, 'card-back.delete', cardBack.id);
-    sendJson(res, 200, deleteCardBackResponseSchema.parse({ ok: true }));
-    return true;
-  }
+  if (await handleAdminAssetRoutes({ req, res, method, path, url }, deps, limiter)) return true;
 
   if (method === 'GET' && path === '/api/admin/rooms') {
     const actor = await requireAdmin(req, deps);

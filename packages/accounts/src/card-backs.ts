@@ -1,9 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import { CARD_BACK_ID_PATTERN } from '@ticktale/core';
-import { avatarImage, avatarVersion, cardBackUrl } from './avatar-url.js';
+import { createAssetService } from './asset-service.js';
+import { avatarVersion, cardBackUrl } from './avatar-url.js';
 import type { AvatarImage } from './avatar-url.js';
 import { AccountError } from './errors.js';
 import { normalizeCardBackImage, normalizeCardBackName } from './policies/card-back.js';
+import type { NormalizedCardBackImage } from './policies/card-back.js';
 import type { AccountRepository, CardBackRecord, CardBackRepository } from './ports.js';
 
 /** 目录条目：停用素材仍然输出，交给选择器按 disabled 过滤。 */
@@ -68,94 +69,45 @@ export interface CardBackService {
 }
 
 export function createCardBackService(deps: CardBackServiceDeps): CardBackService {
-  const cardBackId = deps.cardBackId ?? (() => randomUUID());
-
-  async function requireCardBack(id: string): Promise<CardBackRecord> {
-    const cardBack = await deps.repository.find(id);
-    if (!cardBack) throw new AccountError('card-back-not-found', 'card back not found');
-    return cardBack;
-  }
-
-  return {
-    async list() {
-      const cardBacks = await deps.repository.list(true);
-      return sorted(cardBacks).map(cardBackView);
-    },
-
-    async listAdmin() {
-      const cardBacks = await deps.repository.list(true);
-      return sorted(cardBacks).map(adminCardBackView);
-    },
-
-    async find(id) {
-      const cardBack = await deps.repository.find(id);
-      return cardBack ? cardBackView(cardBack) : undefined;
-    },
-
-    async create(input) {
-      const id = cardBackId();
-      if (!CARD_BACK_ID_PATTERN.test(id)) throw new Error('card back id generator returned an invalid id');
+  return createAssetService<
+    CardBackRecord,
+    CardBack,
+    CardBackInput,
+    CardBackUpdateInput,
+    CardBackImageInput,
+    NormalizedCardBackImage
+  >({
+    repository: deps.repository,
+    now: deps.now,
+    idPattern: CARD_BACK_ID_PATTERN,
+    invalidIdMessage: 'card back id generator returned an invalid id',
+    idGenerator: deps.cardBackId,
+    notFound: () => new AccountError('card-back-not-found', 'card back not found'),
+    clearReferences: (id) => deps.accounts.clearCardBackReferences(id),
+    view: cardBackView,
+    isEmptyUpdate: (input) => input.name === undefined && input.disabled === undefined,
+    emptyUpdateError: () => new AccountError('invalid-card-back', 'card back update is empty'),
+    prepareCreate: (input) => normalizeCardBackImage(input.image),
+    buildCreate: (input, image) => ({
+      name: normalizeCardBackName(input.name),
+      image: image.image,
+      version: avatarVersion(image.image),
+      width: image.width,
+      height: image.height,
+    }),
+    updateFields: (current, input) => ({
+      name: input.name === undefined ? current.name : normalizeCardBackName(input.name),
+    }),
+    replaceImageFields: (_current, input) => {
       const image = normalizeCardBackImage(input.image);
-      const now = deps.now();
-      const record: CardBackRecord = {
-        id,
-        name: normalizeCardBackName(input.name),
+      return {
         image: image.image,
         version: avatarVersion(image.image),
         width: image.width,
         height: image.height,
-        createdAt: now,
-        updatedAt: now,
-        disabledAt: null,
       };
-      await deps.repository.insert(record);
-      return adminCardBackView(record);
     },
-
-    async update(id, input) {
-      if (input.name === undefined && input.disabled === undefined) {
-        throw invalidCardBack('card back update is empty');
-      }
-      const current = await requireCardBack(id);
-      const record: CardBackRecord = {
-        ...current,
-        name: input.name === undefined ? current.name : normalizeCardBackName(input.name),
-        disabledAt: input.disabled === undefined
-          ? current.disabledAt
-          : input.disabled ? current.disabledAt ?? deps.now() : null,
-        updatedAt: deps.now(),
-      };
-      await deps.repository.update(record);
-      return adminCardBackView(record);
-    },
-
-    async replaceImage(id, input) {
-      const current = await requireCardBack(id);
-      const image = normalizeCardBackImage(input.image);
-      const record: CardBackRecord = {
-        ...current,
-        image: image.image,
-        version: avatarVersion(image.image),
-        width: image.width,
-        height: image.height,
-        updatedAt: deps.now(),
-      };
-      await deps.repository.update(record);
-      return adminCardBackView(record);
-    },
-
-    async delete(id) {
-      const current = await requireCardBack(id);
-      await deps.repository.delete(id);
-      await deps.accounts.clearCardBackReferences(id);
-      return adminCardBackView(current);
-    },
-
-    async getImage(id) {
-      const cardBack = await deps.repository.find(id);
-      return cardBack ? avatarImage(cardBack.image, cardBack.version) : undefined;
-    },
-  };
+  });
 }
 
 function cardBackView(record: CardBackRecord): CardBack {
@@ -167,21 +119,4 @@ function cardBackView(record: CardBackRecord): CardBack {
     height: record.height,
     disabled: record.disabledAt !== null,
   };
-}
-
-function adminCardBackView(record: CardBackRecord): AdminCardBack {
-  return {
-    ...cardBackView(record),
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
-    disabledAt: record.disabledAt,
-  };
-}
-
-function sorted(cardBacks: readonly CardBackRecord[]): readonly CardBackRecord[] {
-  return [...cardBacks].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
-
-function invalidCardBack(message: string): AccountError {
-  return new AccountError('invalid-card-back', message);
 }

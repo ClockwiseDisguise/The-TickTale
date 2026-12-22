@@ -1,4 +1,5 @@
 import type { AccountRepository } from '@ticktale/accounts';
+import type { AccountId } from '@ticktale/core';
 import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
@@ -12,6 +13,29 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
   database: PgDatabase<TResult, typeof schema>,
 ): AccountRepository {
   const table = schema.accounts;
+
+  type AssetReferenceField = 'avatarFrameId' | 'bubbleThemeId' | 'cardBackId';
+
+  async function updateAssetReference(field: AssetReferenceField, id: AccountId, value: string | null) {
+    try {
+      const rows = await database.update(table)
+        .set({ [field]: value } as Partial<typeof table.$inferInsert>)
+        .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
+      return rows[0];
+    } catch (error) {
+      // 素材在用例层裁定后、写入前被并发删除：外键冲突等同该素材已不存在。
+      if (isForeignKeyViolation(error)) return undefined;
+      throw error;
+    }
+  }
+
+  async function clearAssetReferences(field: AssetReferenceField, assetId: string) {
+    // 显式清理保证存储行为一致；外键 ON DELETE SET NULL 只作兜底。
+    await database.update(table)
+      .set({ [field]: null } as Partial<typeof table.$inferInsert>)
+      .where(eq(table[field], assetId));
+  }
+
   return {
     async findById(id) {
       const rows = await database.select().from(table).where(eq(table.id, id)).limit(1);
@@ -83,50 +107,22 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
       return rows[0];
     },
     async updateAvatarFrame(id, avatarFrameId) {
-      try {
-        const rows = await database.update(table).set({ avatarFrameId })
-          .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
-        return rows[0];
-      } catch (error) {
-        // 素材在用例层裁定后、写入前被并发删除：外键冲突等同该素材已不存在。
-        if (isForeignKeyViolation(error)) return undefined;
-        throw error;
-      }
+      return updateAssetReference('avatarFrameId', id, avatarFrameId);
     },
     async clearAvatarFrameReferences(avatarFrameId) {
-      // 显式清理保证存储行为一致；外键 ON DELETE SET NULL 只作兜底。
-      await database.update(table).set({ avatarFrameId: null })
-        .where(eq(table.avatarFrameId, avatarFrameId));
+      await clearAssetReferences('avatarFrameId', avatarFrameId);
     },
     async updateBubbleTheme(id, bubbleThemeId) {
-      try {
-        const rows = await database.update(table).set({ bubbleThemeId })
-          .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
-        return rows[0];
-      } catch (error) {
-        // 素材在用例层裁定后、写入前被并发删除：外键冲突等同该素材已不存在。
-        if (isForeignKeyViolation(error)) return undefined;
-        throw error;
-      }
+      return updateAssetReference('bubbleThemeId', id, bubbleThemeId);
     },
     async clearBubbleThemeReferences(bubbleThemeId) {
-      await database.update(table).set({ bubbleThemeId: null })
-        .where(eq(table.bubbleThemeId, bubbleThemeId));
+      await clearAssetReferences('bubbleThemeId', bubbleThemeId);
     },
     async updateCardBack(id, cardBackId) {
-      try {
-        const rows = await database.update(table).set({ cardBackId })
-          .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
-        return rows[0];
-      } catch (error) {
-        // 素材在用例层裁定后、写入前被并发删除：外键冲突等同该素材已不存在。
-        if (isForeignKeyViolation(error)) return undefined;
-        throw error;
-      }
+      return updateAssetReference('cardBackId', id, cardBackId);
     },
     async clearCardBackReferences(cardBackId) {
-      await database.update(table).set({ cardBackId: null })
-        .where(eq(table.cardBackId, cardBackId));
+      await clearAssetReferences('cardBackId', cardBackId);
     },
     async updateRecordsVisibility(id, recordsVisibility) {
       const rows = await database.update(table).set({ recordsVisibility })

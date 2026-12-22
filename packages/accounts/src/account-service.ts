@@ -101,6 +101,22 @@ export interface AccountService {
  * 不依赖房间/对局，不接收 HTTP 对象；宿主负责入站限流、身份与授权边界。
  */
 export function createAccountService(deps: AccountServiceDeps): AccountService {
+  const frameSelection: AssetSelectionAdapter = {
+    find: (assetId) => deps.frames.find(assetId),
+    notFound: () => new AccountError('avatar-frame-not-found', 'avatar frame not found'),
+    disabled: () => new AccountError('avatar-frame-disabled', 'avatar frame is disabled'),
+  };
+  const themeSelection: AssetSelectionAdapter = {
+    find: (assetId) => deps.themes.find(assetId),
+    notFound: () => new AccountError('bubble-theme-not-found', 'bubble theme not found'),
+    disabled: () => new AccountError('bubble-theme-disabled', 'bubble theme is disabled'),
+  };
+  const cardBackSelection: AssetSelectionAdapter = {
+    find: (assetId) => deps.cardBacks.find(assetId),
+    notFound: () => new AccountError('card-back-not-found', 'card back not found'),
+    disabled: () => new AccountError('card-back-disabled', 'card back is disabled'),
+  };
+
   return {
     async register(input) {
       const username = normalizeUsername(input.username);
@@ -227,54 +243,24 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     },
 
     async updateAvatarFrame(id, avatarFrameId) {
-      if (avatarFrameId !== null) {
-        const frame = await deps.frames.find(avatarFrameId);
-        if (!frame) throw new AccountError('avatar-frame-not-found', 'avatar frame not found');
-        if (frame.disabled) throw new AccountError('avatar-frame-disabled', 'avatar frame is disabled');
-      }
-      const account = await deps.repository.updateAvatarFrame(id, avatarFrameId);
-      if (!account) {
-        // 账号停用与素材被并发删除在存储层同形（都返回 undefined）；回查区分。
-        if (avatarFrameId !== null && !(await deps.frames.find(avatarFrameId))) {
-          throw new AccountError('avatar-frame-not-found', 'avatar frame not found');
-        }
-        throw new AccountError('account-unavailable', 'account is unavailable');
-      }
-      return accountProfile(account);
+      return updateAssetSelection(
+        id, avatarFrameId, frameSelection,
+        (accountId, selection) => deps.repository.updateAvatarFrame(accountId, selection),
+      );
     },
 
     async updateBubbleTheme(id, bubbleThemeId) {
-      if (bubbleThemeId !== null) {
-        const theme = await deps.themes.find(bubbleThemeId);
-        if (!theme) throw new AccountError('bubble-theme-not-found', 'bubble theme not found');
-        if (theme.disabled) throw new AccountError('bubble-theme-disabled', 'bubble theme is disabled');
-      }
-      const account = await deps.repository.updateBubbleTheme(id, bubbleThemeId);
-      if (!account) {
-        // 账号停用与素材被并发删除在存储层同形（都返回 undefined）；回查区分。
-        if (bubbleThemeId !== null && !(await deps.themes.find(bubbleThemeId))) {
-          throw new AccountError('bubble-theme-not-found', 'bubble theme not found');
-        }
-        throw new AccountError('account-unavailable', 'account is unavailable');
-      }
-      return accountProfile(account);
+      return updateAssetSelection(
+        id, bubbleThemeId, themeSelection,
+        (accountId, selection) => deps.repository.updateBubbleTheme(accountId, selection),
+      );
     },
 
     async updateCardBack(id, cardBackId) {
-      if (cardBackId !== null) {
-        const cardBack = await deps.cardBacks.find(cardBackId);
-        if (!cardBack) throw new AccountError('card-back-not-found', 'card back not found');
-        if (cardBack.disabled) throw new AccountError('card-back-disabled', 'card back is disabled');
-      }
-      const account = await deps.repository.updateCardBack(id, cardBackId);
-      if (!account) {
-        // 账号停用与素材被并发删除在存储层同形（都返回 undefined）；回查区分。
-        if (cardBackId !== null && !(await deps.cardBacks.find(cardBackId))) {
-          throw new AccountError('card-back-not-found', 'card back not found');
-        }
-        throw new AccountError('account-unavailable', 'account is unavailable');
-      }
-      return accountProfile(account);
+      return updateAssetSelection(
+        id, cardBackId, cardBackSelection,
+        (accountId, selection) => deps.repository.updateCardBack(accountId, selection),
+      );
     },
 
     async updateRecordsVisibility(id, visibility) {
@@ -297,6 +283,35 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 
 function invalidCredentials(): AccountError {
   return new AccountError('invalid-credentials', 'invalid credentials');
+}
+
+interface AssetSelectionAdapter {
+  find(id: string): Promise<{ readonly disabled: boolean } | undefined>;
+  notFound(): AccountError;
+  disabled(): AccountError;
+}
+
+/** 三种装扮选材共用：校验所选素材存在且启用、原子写入、并发删除时回查区分。 */
+async function updateAssetSelection(
+  id: AccountId,
+  assetId: string | null,
+  selection: AssetSelectionAdapter,
+  write: (id: AccountId, assetId: string | null) => Promise<Account | undefined>,
+): Promise<AccountProfile> {
+  if (assetId !== null) {
+    const asset = await selection.find(assetId);
+    if (!asset) throw selection.notFound();
+    if (asset.disabled) throw selection.disabled();
+  }
+  const account = await write(id, assetId);
+  if (!account) {
+    // 账号停用与素材被并发删除在存储层同形（都返回 undefined）；回查区分。
+    if (assetId !== null && !(await selection.find(assetId))) {
+      throw selection.notFound();
+    }
+    throw new AccountError('account-unavailable', 'account is unavailable');
+  }
+  return accountProfile(account);
 }
 
 /** 注册失败时尽量退回已占资源；回滚失败不能让原本的重名/存储错误变成新错误。 */

@@ -10,6 +10,22 @@ export function createInMemoryAccountRepository(): AccountRepository {
   const idByUsername = new Map<string, AccountId>();
   const idByEmail = new Map<string, AccountId>();
 
+  type AssetReferenceField = 'avatarFrameId' | 'bubbleThemeId' | 'cardBackId';
+
+  function updateAssetReference(field: AssetReferenceField, id: AccountId, value: string | null): Account | undefined {
+    const account = byId.get(id);
+    if (!account || account.status !== 'active') return undefined;
+    const updated = { ...account, [field]: value } as Account;
+    byId.set(id, updated);
+    return { ...updated };
+  }
+
+  function clearAssetReferences(field: AssetReferenceField, assetId: string): void {
+    for (const [id, account] of byId) {
+      if (account[field] === assetId) byId.set(id, { ...account, [field]: null });
+    }
+  }
+
   return {
     async findById(id) {
       const account = byId.get(id);
@@ -71,41 +87,23 @@ export function createInMemoryAccountRepository(): AccountRepository {
       return { ...updated };
     },
     async updateAvatarFrame(id, avatarFrameId) {
-      const account = byId.get(id);
-      if (!account || account.status !== 'active') return undefined;
-      const updated: Account = { ...account, avatarFrameId };
-      byId.set(id, updated);
-      return { ...updated };
+      return updateAssetReference('avatarFrameId', id, avatarFrameId);
     },
     async clearAvatarFrameReferences(avatarFrameId) {
       // 删除素材时清空所有账号引用；停用账号也一并清理，避免残留悬空 id。
-      for (const [id, account] of byId) {
-        if (account.avatarFrameId === avatarFrameId) byId.set(id, { ...account, avatarFrameId: null });
-      }
+      clearAssetReferences('avatarFrameId', avatarFrameId);
     },
     async updateBubbleTheme(id, bubbleThemeId) {
-      const account = byId.get(id);
-      if (!account || account.status !== 'active') return undefined;
-      const updated: Account = { ...account, bubbleThemeId };
-      byId.set(id, updated);
-      return { ...updated };
+      return updateAssetReference('bubbleThemeId', id, bubbleThemeId);
     },
     async clearBubbleThemeReferences(bubbleThemeId) {
-      for (const [id, account] of byId) {
-        if (account.bubbleThemeId === bubbleThemeId) byId.set(id, { ...account, bubbleThemeId: null });
-      }
+      clearAssetReferences('bubbleThemeId', bubbleThemeId);
     },
     async updateCardBack(id, cardBackId) {
-      const account = byId.get(id);
-      if (!account || account.status !== 'active') return undefined;
-      const updated: Account = { ...account, cardBackId };
-      byId.set(id, updated);
-      return { ...updated };
+      return updateAssetReference('cardBackId', id, cardBackId);
     },
     async clearCardBackReferences(cardBackId) {
-      for (const [id, account] of byId) {
-        if (account.cardBackId === cardBackId) byId.set(id, { ...account, cardBackId: null });
-      }
+      clearAssetReferences('cardBackId', cardBackId);
     },
     async updateRecordsVisibility(id, recordsVisibility) {
       const account = byId.get(id);

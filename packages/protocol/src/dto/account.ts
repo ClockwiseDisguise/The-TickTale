@@ -6,15 +6,14 @@ import {
 } from '@ticktale/core';
 import { z } from 'zod';
 import { identifierSchema, identifierSource, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { ASSET_DATA_URL_MAX_LENGTH, assetCatalogEntrySchema, assetDataUrlSchema, assetUrlSchema } from './asset.js';
 
 /** 解码上限 2MB 的 base64 再加前缀后的长度；只做网络层体积兜底，格式与文件头由 accounts 裁定。 */
-export const AVATAR_DATA_URL_MAX_LENGTH = 2_800_000;
-export const avatarDataUrlSchema = z.string().max(AVATAR_DATA_URL_MAX_LENGTH)
-  .regex(/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
+export const AVATAR_DATA_URL_MAX_LENGTH = ASSET_DATA_URL_MAX_LENGTH;
+export const avatarDataUrlSchema = assetDataUrlSchema(['png', 'jpeg', 'gif', 'webp']);
 
 /** 气泡主题只收带透明的 PNG / WebP；动画素材不会播放，由 accounts 拒绝。 */
-export const bubbleThemeDataUrlSchema = z.string().max(AVATAR_DATA_URL_MAX_LENGTH)
-  .regex(/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
+export const bubbleThemeDataUrlSchema = assetDataUrlSchema(['png', 'webp']);
 
 /**
  * 头像只以独立 HTTP 资源出现：路径带内容版本，客户端可长期缓存；
@@ -24,24 +23,17 @@ export const avatarUrlSchema = z.string().max(192)
   .regex(new RegExp(`^/api/avatars/${identifierSource}/[0-9a-f]{16}\\.(?:png|jpg|gif|webp)$`));
 
 /** 头像框素材与头像同构：独立资源 URL，版本即内容摘要。 */
-export const avatarFrameUrlSchema = z.string().max(192)
-  .regex(new RegExp(`^/api/avatar-frames/${identifierSource}/[0-9a-f]{16}\\.(?:png|jpg|gif|webp)$`));
+export const avatarFrameUrlSchema = assetUrlSchema('avatar-frames', ['png', 'jpg', 'gif', 'webp']);
 
 /** 目录条目：停用素材仍返回，供已入房成员继续按冻结 id 渲染。 */
-export const avatarFrameSchema = z.strictObject({
-  id: identifierSchema,
-  name: visibleTextSchema(MAX_AVATAR_FRAME_NAME_LENGTH),
-  url: avatarFrameUrlSchema,
-  disabled: z.boolean(),
-});
+export const avatarFrameSchema = assetCatalogEntrySchema(avatarFrameUrlSchema, MAX_AVATAR_FRAME_NAME_LENGTH);
 
 export const avatarFrameListResponseSchema = z.strictObject({
   frames: z.array(avatarFrameSchema),
 });
 
 /** 气泡主题素材：目录只引用版本化图片，几何参数随条目下发。 */
-export const bubbleThemeUrlSchema = z.string().max(192)
-  .regex(new RegExp(`^/api/bubble-themes/${identifierSource}/[0-9a-f]{16}\\.(?:png|webp)$`));
+export const bubbleThemeUrlSchema = assetUrlSchema('bubble-themes', ['png', 'webp']);
 
 /** `border-image-slice` 四条切线，源图坐标；受存储列 int4 约束。 */
 export const bubbleThemeSliceSchema = z.strictObject({
@@ -51,10 +43,7 @@ export const bubbleThemeSliceSchema = z.strictObject({
   left: z.number().int().nonnegative().max(BUBBLE_THEME_INT4_MAX),
 });
 
-export const bubbleThemeSchema = z.strictObject({
-  id: identifierSchema,
-  name: visibleTextSchema(MAX_BUBBLE_THEME_NAME_LENGTH),
-  url: bubbleThemeUrlSchema,
+export const bubbleThemeSchema = assetCatalogEntrySchema(bubbleThemeUrlSchema, MAX_BUBBLE_THEME_NAME_LENGTH).extend({
   /** 源图像素尺寸；渲染端据此保证极短消息也不会塌陷。 */
   width: z.number().int().positive().max(BUBBLE_THEME_INT4_MAX),
   height: z.number().int().positive().max(BUBBLE_THEME_INT4_MAX),
@@ -63,7 +52,6 @@ export const bubbleThemeSchema = z.strictObject({
   scaleBp: z.number().int().positive().max(BUBBLE_THEME_INT4_MAX),
   /** 文字色，规范化为小写 #rrggbb。 */
   textColor: z.string().regex(/^#[0-9a-f]{6}$/),
-  disabled: z.boolean(),
 });
 
 export const bubbleThemeListResponseSchema = z.strictObject({
@@ -74,17 +62,12 @@ export const bubbleThemeListResponseSchema = z.strictObject({
 export const cardBackDataUrlSchema = bubbleThemeDataUrlSchema;
 
 /** 牌背素材：目录只引用版本化图片，宽高供客户端等比自适应。 */
-export const cardBackUrlSchema = z.string().max(192)
-  .regex(new RegExp(`^/api/card-backs/${identifierSource}/[0-9a-f]{16}\\.(?:png|webp)$`));
+export const cardBackUrlSchema = assetUrlSchema('card-backs', ['png', 'webp']);
 
-export const cardBackSchema = z.strictObject({
-  id: identifierSchema,
-  name: visibleTextSchema(MAX_CARD_BACK_NAME_LENGTH),
-  url: cardBackUrlSchema,
+export const cardBackSchema = assetCatalogEntrySchema(cardBackUrlSchema, MAX_CARD_BACK_NAME_LENGTH).extend({
   /** 源图像素尺寸；发牌动画据此等比显示。 */
   width: z.number().int().positive().max(CARD_BACK_INT4_MAX),
   height: z.number().int().positive().max(CARD_BACK_INT4_MAX),
-  disabled: z.boolean(),
 });
 
 export const cardBackListResponseSchema = z.strictObject({

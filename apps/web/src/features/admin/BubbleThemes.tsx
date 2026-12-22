@@ -1,23 +1,16 @@
-import { AdminResource } from './AdminResource';
-import { useEffect, useId, useRef, useState } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
-import { LoadingDots } from '../../shared/ui/LoadingDots';
+import { useId, useState } from 'react';
 import { BUBBLE_THEME_INT4_MAX, MAX_BUBBLE_THEME_NAME_LENGTH } from '@ticktale/protocol';
 import type { AdminBubbleThemeDto } from '@ticktale/protocol';
 import { bubbleThemeGeometry, bubbleThemePreviewStyle } from '../../shared/bubbleThemeStyle';
-import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
-import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
-import { HttpFailure } from '../../shared/network';
 import { BUBBLE_THEME_MAX_BYTES, measureBubbleThemeImage, readBubbleThemeFile, validateBubbleThemeFile } from './bubbleThemeImage';
 import { createBubbleTheme, deleteBubbleTheme, listBubbleThemes, replaceBubbleThemeImage, updateBubbleTheme } from './remoteTransport';
+import { AssetAdminCollection, AssetAdminEditorModal, AssetAdminToolbar, AssetConfirmModal, AssetImageField, AssetNameField, AssetThumb, AssetTimeRange } from './AssetAdminShared';
+import { createAssetErrorMessages, useAssetAdmin, validateAssetName } from './useAssetAdmin';
+import type { AssetEditor } from './useAssetAdmin';
 
-type Editor =
-  | { kind: 'create' }
-  | { kind: 'layout'; theme: AdminBubbleThemeDto }
-  | { kind: 'image'; theme: AdminBubbleThemeDto };
-type PendingAction = { kind: 'delete' | 'disable'; theme: AdminBubbleThemeDto };
+type Editor = AssetEditor<AdminBubbleThemeDto, 'layout'>;
 
 interface Dims { width: number; height: number }
 interface SliceValues { top: number; right: number; bottom: number; left: number }
@@ -37,10 +30,12 @@ const PREVIEW_SAMPLES = [
   { id: 'long', label: '长段落', text: '我在钟楼下面等了你很久。风从河面吹过来，把告示牌上的纸角掀起又放下。有人说是洗衣妇昨夜看见了什么，也有人说那只是路灯的影子。无论真相如何，天亮之前我们都得把话说清楚。' },
 ];
 const SLICE_LABELS = { top: '上', right: '右', bottom: '下', left: '左' } as const;
-
-function themeStatus(theme: AdminBubbleThemeDto) {
-  return theme.disabledAt !== null ? '已停用' : '可选用';
-}
+const messages = createAssetErrorMessages({
+  label: '气泡主题',
+  invalidCode: 'invalid-bubble-theme',
+  invalidMessage: '名称、图片或切片不符合要求，请检查后重试。',
+  notFoundCode: 'bubble-theme-not-found',
+});
 
 function formatScale(scaleBp: number) {
   return String(scaleBp / 1000);
@@ -70,11 +65,7 @@ function emptyForm(theme: AdminBubbleThemeDto | null): FormState {
 }
 
 function validateName(value: string) {
-  const name = value.trim().normalize('NFC');
-  if (!name) return '请输入主题名称';
-  if ([...name].length > MAX_BUBBLE_THEME_NAME_LENGTH) return `名称不能超过 ${MAX_BUBBLE_THEME_NAME_LENGTH} 个字符`;
-  if (/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) return '名称不能包含控制字符';
-  return undefined;
+  return validateAssetName(value, '请输入主题名称', MAX_BUBBLE_THEME_NAME_LENGTH);
 }
 
 function parseSliceNumber(value: string): number | undefined {
@@ -116,31 +107,6 @@ function roundOne(value: number) {
   return Math.round(value * 10) / 10;
 }
 
-function loadErrorMessage(error: unknown) {
-  return error instanceof HttpFailure && error.status === 403
-    ? '管理权限已失效，请重新登录管理员账号。'
-    : '暂时无法读取气泡主题素材，请重试。';
-}
-
-function saveErrorMessage(error: unknown) {
-  if (!(error instanceof HttpFailure)) return '气泡主题未能保存，请检查网络后重试。';
-  if (error.code === 'invalid-bubble-theme') return '名称、图片或切片不符合要求，请检查后重试。';
-  if (error.code === 'bubble-theme-not-found') return '该气泡主题已不存在，请关闭弹窗并刷新列表。';
-  if (error.status === 403) return '管理权限已失效，请重新登录管理员账号。';
-  return '气泡主题未能保存，请重试。';
-}
-
-function actionErrorMessage(error: unknown) {
-  if (!(error instanceof HttpFailure)) return '操作未完成，请检查网络后重试。';
-  if (error.code === 'bubble-theme-not-found') return '该气泡主题已不存在，请关闭弹窗并刷新列表。';
-  if (error.status === 403) return '管理权限已失效，请重新登录管理员账号。';
-  return '操作未完成，请重试。';
-}
-
-function Timestamp({ value }: { value: number }) {
-  return <time dateTime={new Date(value).toISOString()}>{new Date(value).toLocaleString('zh-CN')}</time>;
-}
-
 function SliceMap({ source, dims, slice }: { source: string; dims: Dims; slice: SliceValues | undefined }) {
   return <div className="bubble-theme-slice-map">
     <img src={source} alt="气泡素材与切片位置" />
@@ -169,120 +135,64 @@ function BubbleSample({ label, text, source, slice, scaleBp, textColor, dims }: 
 
 export function BubbleThemes() {
   const formId = useId();
-  const [themes, setThemes] = useState<AdminBubbleThemeDto[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [revision, setRevision] = useState(0);
-  const [loadError, setLoadError] = useState('');
-  const [editor, setEditor] = useState<Editor | null>(null);
   const [form, setForm] = useState<FormState>(() => emptyForm(null));
-  const [nameError, setNameError] = useState('');
-  const [imageError, setImageError] = useState('');
   const [sliceError, setSliceError] = useState('');
   const [scaleError, setScaleError] = useState('');
   const [colorError, setColorError] = useState('');
-  const [saveError, setSaveError] = useState('');
-  const [pending, setPending] = useState<PendingAction | null>(null);
-  const [busy, setBusy] = useState(false);
-  const readingImage = useRef(false);
-  const imageSequence = useRef(0);
-  const writing = useRef(false);
-  const loadSequence = useRef(0);
-  const permissionEpoch = useRef(0);
-
-  function clearForbiddenData(error: unknown) {
-    if (!(error instanceof HttpFailure) || error.status !== 403) return false;
-    loadSequence.current++;
-    permissionEpoch.current++;
-    imageSequence.current++;
-    readingImage.current = false;
-    setThemes(null);
-    setEditor(null);
-    setPending(null);
-    setSaveError('');
-    setLoadError(loadErrorMessage(error));
-    setLoading(false);
-    return true;
-  }
-
-  useEffect(() => {
-    let active = true;
-    const sequence = ++loadSequence.current;
-    setLoading(true);
-    setLoadError('');
-    void listBubbleThemes().then(data => {
-      if (!active || sequence !== loadSequence.current) return;
-      setThemes(data.themes);
-      setLoading(false);
-    }, error => {
-      if (!active || sequence !== loadSequence.current) return;
-      if (clearForbiddenData(error)) return;
-      setLoadError(loadErrorMessage(error));
-      setLoading(false);
-    });
-    return () => { active = false; };
-  }, [revision]);
+  const {
+    items: themes, loading, loadError, refresh,
+    editor, setEditor, pending, setPending, busy,
+    nameError, imageError, saveError, setNameError, setImageError, setSaveError,
+    writing, readingImage, permissionEpoch,
+    openEditor: beginEditor, openAction, pickImage, saveWrite, runAction, enable,
+  } = useAssetAdmin<AdminBubbleThemeDto, 'layout'>({
+    ...messages,
+    invalidErrorCode: 'invalid-bubble-theme',
+    load: async () => (await listBubbleThemes()).themes,
+    deleteResource: theme => deleteBubbleTheme(theme.id),
+    disableResource: async theme => (await updateBubbleTheme(theme.id, { disabled: true })).theme,
+    enableResource: async theme => (await updateBubbleTheme(theme.id, { disabled: false })).theme,
+    deletedMessage: theme => `气泡主题「${theme.name}」已删除，正在使用它的账号已切回默认气泡。`,
+    disabledMessage: theme => `气泡主题「${theme.name}」已停用，玩家端将不再展示该选项。`,
+    enabledMessage: theme => `气泡主题「${theme.name}」已启用，玩家可以重新选择。`,
+  });
 
   function openEditor(next: Editor) {
-    imageSequence.current++;
-    readingImage.current = false;
-    setEditor(next);
-    setForm(emptyForm(next.kind === 'create' ? null : next.theme));
-    setNameError('');
-    setImageError('');
-    setSliceError('');
-    setScaleError('');
-    setColorError('');
-    setSaveError('');
-  }
-
-  function openAction(next: PendingAction) {
-    setPending(next);
+    beginEditor(next, opened => {
+      setForm(emptyForm(opened.kind === 'create' ? null : opened.resource));
+      setSliceError('');
+      setScaleError('');
+      setColorError('');
+    });
   }
 
   function patchForm(patch: Partial<FormState>) {
     setForm(current => ({ ...current, ...patch }));
   }
 
-  async function chooseImage(file: File | undefined) {
-    if (!file) return;
-    const sequence = ++imageSequence.current;
-    readingImage.current = false;
-    const invalid = validateBubbleThemeFile(file);
-    if (invalid) { patchForm({ image: '', imageDims: null }); setImageError(invalid); return; }
-    readingImage.current = true;
-    setImageError('');
-    try {
-      const dataUrl = await readBubbleThemeFile(file);
-      if (sequence !== imageSequence.current) return;
-      const dims = measureBubbleThemeImage(dataUrl);
-      if (!dims) {
-        patchForm({ image: '', imageDims: null });
-        setImageError('无法读取素材尺寸，请确认是静态 PNG 或 WebP');
-        return;
-      }
-      patchForm({ image: dataUrl, imageDims: dims });
-      setSliceError('');
-    } catch (error) {
-      if (sequence === imageSequence.current) {
-        patchForm({ image: '', imageDims: null });
-        setImageError(error instanceof Error ? error.message : '无法读取这张图片，请重新选择');
-      }
-    } finally {
-      if (sequence === imageSequence.current) readingImage.current = false;
-    }
+  function chooseImage(file: File | undefined) {
+    return pickImage(file, {
+      validate: validateBubbleThemeFile,
+      read: readBubbleThemeFile,
+      measure: measureBubbleThemeImage,
+      measureErrorMessage: '无法读取素材尺寸，请确认是静态 PNG 或 WebP',
+      resetBeforeValidate: true,
+      clearImage: () => patchForm({ image: '', imageDims: null }),
+      onSelected: (dataUrl, dims) => { patchForm({ image: dataUrl, imageDims: dims! }); setSliceError(''); },
+    });
   }
 
   function currentDims(): Dims | null {
     if (!editor) return null;
-    if (editor.kind === 'layout') return editor.theme;
+    if (editor.kind === 'layout') return editor.resource;
     if (form.imageDims) return form.imageDims;
-    return editor.kind === 'image' ? editor.theme : null;
+    return editor.kind === 'image' ? editor.resource : null;
   }
 
   function currentSource() {
     if (!editor) return '';
     if (form.image) return form.image;
-    return editor.kind === 'layout' || editor.kind === 'image' ? editor.theme.url : '';
+    return editor.kind === 'layout' || editor.kind === 'image' ? editor.resource.url : '';
   }
 
   async function save() {
@@ -307,15 +217,12 @@ export function BubbleThemes() {
     if (nextNameError || nextImageError || nextSliceError || nextScaleError || nextColorError) return;
 
     const layout = { slice: slice!, scaleBp: scaleBp!, textColor: textColor! };
-    const epoch = permissionEpoch.current;
-    writing.current = true;
-    setBusy(true);
-    try {
+    await saveWrite(async epoch => {
       const { theme } = editor.kind === 'create'
         ? await createBubbleTheme({ name: form.name.trim().normalize('NFC'), image: form.image, ...layout })
         : editor.kind === 'layout'
-          ? await updateBubbleTheme(editor.theme.id, { name: form.name.trim().normalize('NFC'), ...layout })
-          : await replaceBubbleThemeImage(editor.theme.id, { image: form.image, ...layout });
+          ? await updateBubbleTheme(editor.resource.id, { name: form.name.trim().normalize('NFC'), ...layout })
+          : await replaceBubbleThemeImage(editor.resource.id, { image: form.image, ...layout });
       if (epoch !== permissionEpoch.current) return;
       setEditor(null);
       notify(editor.kind === 'create'
@@ -323,63 +230,8 @@ export function BubbleThemes() {
         : editor.kind === 'layout'
           ? `气泡主题「${theme.name}」的布局已更新。`
           : `气泡主题「${theme.name}」的图片已更新，新尺寸 ${theme.width} × ${theme.height}px。`, 'success');
-      setRevision(value => value + 1);
-    } catch (error) {
-      if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) {
-        const message = saveErrorMessage(error);
-        if (error instanceof HttpFailure && error.code === 'invalid-bubble-theme') setSaveError(message);
-        else notify(message, 'error');
-      }
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function runAction() {
-    if (!pending || writing.current) return;
-    const epoch = permissionEpoch.current;
-    writing.current = true;
-    setBusy(true);
-    try {
-      if (pending.kind === 'delete') {
-        await deleteBubbleTheme(pending.theme.id);
-        if (epoch !== permissionEpoch.current) return;
-        notify(`气泡主题「${pending.theme.name}」已删除，正在使用它的账号已切回默认气泡。`, 'success');
-      } else {
-        const { theme } = await updateBubbleTheme(pending.theme.id, { disabled: true });
-        if (epoch !== permissionEpoch.current) return;
-        notify(`气泡主题「${theme.name}」已停用，玩家端将不再展示该选项。`, 'success');
-      }
-      setPending(null);
-      setRevision(value => value + 1);
-    } catch (error) {
-      if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function enableTheme(theme: AdminBubbleThemeDto) {
-    if (writing.current) return;
-    const epoch = permissionEpoch.current;
-    writing.current = true;
-    setBusy(true);
-    try {
-      const { theme: updated } = await updateBubbleTheme(theme.id, { disabled: false });
-      if (epoch !== permissionEpoch.current) return;
-      notify(`气泡主题「${updated.name}」已启用，玩家可以重新选择。`, 'success');
-      setRevision(value => value + 1);
-    } catch (error) {
-      if (epoch !== permissionEpoch.current) return;
-      if (!clearForbiddenData(error)) notify(actionErrorMessage(error), 'error');
-    } finally {
-      writing.current = false;
-      setBusy(false);
-    }
+      refresh();
+    });
   }
 
   const dims = currentDims();
@@ -392,102 +244,89 @@ export function BubbleThemes() {
   const showPreview = !!source && !!dims;
   const actionsDisabled = busy || loading || !!loadError;
   const modalTitle = !editor ? '' : editor.kind === 'create' ? '新增气泡主题'
-    : editor.kind === 'layout' ? `编辑「${editor.theme.name}」的布局`
-    : `更换「${editor.theme.name}」的图片`;
+    : editor.kind === 'layout' ? `编辑「${editor.resource.name}」的布局`
+    : `更换「${editor.resource.name}」的图片`;
   const saveLabel = !editor ? '' : editor.kind === 'create' ? '创建气泡主题'
     : editor.kind === 'layout' ? '保存布局' : '更新图片';
 
   return <>
-    <div className="invitation-toolbar">
-      <div><h2>气泡主题素材</h2><p className="muted">上传并维护玩家可选的聊天气泡。</p></div>
-      <div className="admin-row-actions">
-        <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} aria-busy={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw className={loading ? 'spin' : undefined} size={16} />刷新列表</button>
-        <button type="button" className="button button--primary" disabled={busy} onClick={() => openEditor({ kind: 'create' })}><Plus size={17} />新增气泡主题</button>
-      </div>
-    </div>
-    {!themes && !loadError && <LoadingDots label="正在读取气泡主题素材…" />}
-    {loadError && <div className="records-message" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => setRevision(value => value + 1)}>重新加载</button></div>}
-    {themes && (themes.length === 0
-      ? <EmptyState title="还没有气泡主题" description="上传一张 PNG 或 WebP 素材，作为玩家可选择的聊天气泡。" />
-      : <ul className="admin-list admin-resources" aria-label="气泡主题素材列表" aria-busy={loading}>{themes.map(theme => <AdminResource key={theme.id}
-        name={theme.name} status={themeStatus(theme)} image={<span className="bubble-theme-thumb" aria-hidden="true"><img src={theme.url} alt="" loading="lazy" /></span>}
-        details={<>
-          <span>源图 {theme.width} × {theme.height}px · 缩放 {formatScale(theme.scaleBp)} · 文字色 {theme.textColor}</span>
-          <small>切片 上 {theme.slice.top} / 右 {theme.slice.right} / 下 {theme.slice.bottom} / 左 {theme.slice.left} · 素材 {theme.id}</small>
-          <small>创建于 <Timestamp value={theme.createdAt} /> · 更新于 <Timestamp value={theme.updatedAt} /></small>
-        </>}>
-          <button type="button" className="button button--ghost" disabled={actionsDisabled} onClick={() => openEditor({ kind: 'layout', theme })}>编辑布局</button>
-          <button type="button" className="button button--ghost" disabled={actionsDisabled} onClick={() => openEditor({ kind: 'image', theme })}>更换图片</button>
-          {theme.disabledAt === null
-            ? <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => openAction({ kind: 'disable', theme })}>停用</button>
-            : <button type="button" className="button button--secondary" disabled={actionsDisabled} onClick={() => void enableTheme(theme)}>启用</button>}
-          <button type="button" className="button button--danger" disabled={actionsDisabled} onClick={() => openAction({ kind: 'delete', theme })}>删除</button>
-      </AdminResource>)}</ul>)}
-    {editor && <Modal
+    <AssetAdminToolbar title="气泡主题素材" description="上传并维护玩家可选的聊天气泡。" createLabel="新增气泡主题"
+      loading={loading} busy={busy} onRefresh={refresh} onCreate={() => openEditor({ kind: 'create' })} />
+    <AssetAdminCollection<AdminBubbleThemeDto, 'layout'>
+      items={themes} loading={loading} loadError={loadError} actionsDisabled={actionsDisabled} refresh={refresh}
+      loadingLabel="正在读取气泡主题素材…" ariaLabel="气泡主题素材列表"
+      emptyTitle="还没有气泡主题" emptyDescription="上传一张 PNG 或 WebP 素材，作为玩家可选择的聊天气泡。"
+      editKind="layout" editLabel="编辑布局" openEditor={openEditor} openAction={openAction} enable={enable}
+      renderImage={theme => <AssetThumb className="bubble-theme-thumb" src={theme.url} />}
+      renderDetails={theme => <>
+        <span>源图 {theme.width} × {theme.height}px · 缩放 {formatScale(theme.scaleBp)} · 文字色 {theme.textColor}</span>
+        <small>切片 上 {theme.slice.top} / 右 {theme.slice.right} / 下 {theme.slice.bottom} / 左 {theme.slice.left} · 素材 {theme.id}</small>
+        <AssetTimeRange createdAt={theme.createdAt} updatedAt={theme.updatedAt} />
+      </>}
+    />
+    {editor && <AssetAdminEditorModal
       title={modalTitle}
-      dismissible={!busy}
+      saveLabel={saveLabel}
+      busy={busy}
+      formId={formId}
+      saveError={saveError}
       onClose={() => setEditor(null)}
-      footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setEditor(null)}>取消</button><button type="submit" form={formId} className="button button--primary" disabled={busy}>{busy ? '正在保存…' : saveLabel}</button></>}
+      onSubmit={() => save()}
     >
-      <form id={formId} noValidate onSubmit={event => { event.preventDefault(); void save(); }}>
-        {editor.kind === 'create' && <p>气泡素材会显示在发送者的每条消息上；建议使用带透明背景的 PNG 或 WebP，并让中间区域只有纯色或直线。</p>}
-        {editor.kind === 'layout' && <p>只修改名称、切片、缩放与文字色；换图请使用列表中的「更换图片」。</p>}
-        {editor.kind === 'image' && <p>替换后素材地址会更新，已选用它的账号下次加载时显示新图片；可同时修正切片与缩放。</p>}
-        {editor.kind !== 'image' && <Field label="主题名称" error={nameError} hint={`最多 ${MAX_BUBBLE_THEME_NAME_LENGTH} 个字符，用于玩家选择时展示。`}>
-          <input autoFocus maxLength={MAX_BUBBLE_THEME_NAME_LENGTH * 2} value={form.name} disabled={busy} onChange={event => { patchForm({ name: event.target.value }); setNameError(''); setSaveError(''); }} />
-        </Field>}
-        {editor.kind !== 'layout' && <>
-          <Field label="素材图片" error={imageError} hint={`PNG / WebP（静态、建议透明）；最大 ${MAX_MEGABYTES}MB。`}>
-            <input type="file" accept="image/png,image/webp" aria-label="素材图片" disabled={busy} onChange={event => { const file = event.target.files?.[0]; void chooseImage(file); event.target.value = ''; }} />
-          </Field>
-          {source && dims && <p className="bubble-theme-dims">源图尺寸 {dims.width} × {dims.height}px{form.imageDims ? '（本地预览，保存后以实际尺寸为准）' : ''}</p>}
-        </>}
-        <div className="bubble-theme-slices">
-          {(['top', 'right', 'bottom', 'left'] as const).map(key => <Field key={key} label={`切片·${SLICE_LABELS[key]}`}>
-            <input type="number" min="0" step="1" inputMode="numeric" disabled={busy} value={form.slice[key]}
-              onChange={event => { patchForm({ slice: { ...form.slice, [key]: event.target.value } }); setSliceError(''); setSaveError(''); }} />
-          </Field>)}
+      {editor.kind === 'create' && <p>气泡素材会显示在发送者的每条消息上；建议使用带透明背景的 PNG 或 WebP，并让中间区域只有纯色或直线。</p>}
+      {editor.kind === 'layout' && <p>只修改名称、切片、缩放与文字色；换图请使用列表中的「更换图片」。</p>}
+      {editor.kind === 'image' && <p>替换后素材地址会更新，已选用它的账号下次加载时显示新图片；可同时修正切片与缩放。</p>}
+      {editor.kind !== 'image' && <AssetNameField label="主题名称" maxLength={MAX_BUBBLE_THEME_NAME_LENGTH}
+        value={form.name} busy={busy} error={nameError}
+        onChange={value => { patchForm({ name: value }); setNameError(''); setSaveError(''); }} />}
+      {editor.kind !== 'layout' && <>
+        <AssetImageField
+          error={imageError} busy={busy}
+          hint={`PNG / WebP（静态、建议透明）；最大 ${MAX_MEGABYTES}MB。`}
+          accept="image/png,image/webp"
+          onChoose={file => chooseImage(file)} />
+        {source && dims && <p className="bubble-theme-dims">源图尺寸 {dims.width} × {dims.height}px{form.imageDims ? '（本地预览，保存后以实际尺寸为准）' : ''}</p>}
+      </>}
+      <div className="bubble-theme-slices">
+        {(['top', 'right', 'bottom', 'left'] as const).map(key => <Field key={key} label={`切片·${SLICE_LABELS[key]}`}>
+          <input type="number" min="0" step="1" inputMode="numeric" disabled={busy} value={form.slice[key]}
+            onChange={event => { patchForm({ slice: { ...form.slice, [key]: event.target.value } }); setSliceError(''); setSaveError(''); }} />
+        </Field>)}
+      </div>
+      {sliceError && <p className="form-error" role="alert">{sliceError}</p>}
+      {!sliceError && geometryError && <p className="form-error" role="alert">{geometryError}</p>}
+      <Field label="缩放" error={scaleError} hint="按素材原始像素的缩放倍率渲染。数字越大，装饰越宽。">
+        <input type="number" min="0.001" step="0.001" inputMode="decimal" disabled={busy} value={form.scale}
+          onChange={event => { patchForm({ scale: event.target.value }); setScaleError(''); setSaveError(''); }} />
+      </Field>
+      <Field label="文字色" error={colorError} hint="请根据气泡底色选择对比度清晰的文字颜色。">
+        <input type="color" disabled={busy} value={/^#[0-9a-f]{6}$/i.test(form.textColor) ? form.textColor : '#000000'}
+          onChange={event => { patchForm({ textColor: event.target.value }); setColorError(''); setSaveError(''); }} />
+      </Field>
+      {showPreview
+        ? <div className="bubble-theme-preview">
+          <div className="bubble-theme-preview__head"><strong>九宫格预览</strong><span>按当前参数实时渲染</span></div>
+          <SliceMap source={source} dims={dims!} slice={slice && !geometryError ? slice : undefined} />
+          {geometry && slice && scaleBp !== undefined && textColor
+            ? <>
+              <div className="bubble-theme-preview__stage">
+                {PREVIEW_SAMPLES.map(sample => <BubbleSample key={sample.id} label={sample.label} text={sample.text}
+                  source={source} dims={dims!} slice={slice} scaleBp={scaleBp} textColor={textColor} />)}
+              </div>
+              <p className="bubble-theme-metrics">
+                左装饰 {roundOne(geometry.visual.left)}px · 右装饰 {roundOne(geometry.visual.right)}px · 可拉伸区 {roundOne(geometry.stretchWidth)}px
+                <br />最小气泡 {geometry.minWidth} × {geometry.minHeight}px（极短消息也不会塌陷）
+              </p>
+            </>
+            : <p className="bubble-theme-preview__empty">填好切片、缩放与文字色后，此处将预览长短消息的渲染效果。</p>}
         </div>
-        {sliceError && <p className="form-error" role="alert">{sliceError}</p>}
-        {!sliceError && geometryError && <p className="form-error" role="alert">{geometryError}</p>}
-        <Field label="缩放" error={scaleError} hint="按素材原始像素的缩放倍率渲染。数字越大，装饰越宽。">
-          <input type="number" min="0.001" step="0.001" inputMode="decimal" disabled={busy} value={form.scale}
-            onChange={event => { patchForm({ scale: event.target.value }); setScaleError(''); setSaveError(''); }} />
-        </Field>
-        <Field label="文字色" error={colorError} hint="请根据气泡底色选择对比度清晰的文字颜色。">
-          <input type="color" disabled={busy} value={/^#[0-9a-f]{6}$/i.test(form.textColor) ? form.textColor : '#000000'}
-            onChange={event => { patchForm({ textColor: event.target.value }); setColorError(''); setSaveError(''); }} />
-        </Field>
-        {showPreview
-          ? <div className="bubble-theme-preview">
-            <div className="bubble-theme-preview__head"><strong>九宫格预览</strong><span>按当前参数实时渲染</span></div>
-            <SliceMap source={source} dims={dims!} slice={slice && !geometryError ? slice : undefined} />
-            {geometry && slice && scaleBp !== undefined && textColor
-              ? <>
-                <div className="bubble-theme-preview__stage">
-                  {PREVIEW_SAMPLES.map(sample => <BubbleSample key={sample.id} label={sample.label} text={sample.text}
-                    source={source} dims={dims!} slice={slice} scaleBp={scaleBp} textColor={textColor} />)}
-                </div>
-                <p className="bubble-theme-metrics">
-                  左装饰 {roundOne(geometry.visual.left)}px · 右装饰 {roundOne(geometry.visual.right)}px · 可拉伸区 {roundOne(geometry.stretchWidth)}px
-                  <br />最小气泡 {geometry.minWidth} × {geometry.minHeight}px（极短消息也不会塌陷）
-                </p>
-              </>
-              : <p className="bubble-theme-preview__empty">填好切片、缩放与文字色后，此处将预览长短消息的渲染效果。</p>}
-          </div>
-          : <p className="bubble-theme-preview__empty">上传素材后显示九宫格预览与切线位置。</p>}
-        {saveError && <p className="form-error" role="alert">{saveError}</p>}
-      </form>
-    </Modal>}
-    {pending && <Modal
-      title={pending.kind === 'delete' ? '确认删除气泡主题？' : '确认停用气泡主题？'}
-      dismissible={!busy}
-      onClose={() => { if (!busy) setPending(null); }}
-      footer={<><button type="button" className="button button--ghost" disabled={busy} onClick={() => setPending(null)}>取消</button><button type="button" className="button button--danger" disabled={busy} onClick={() => void runAction()}>{busy ? '正在处理…' : pending.kind === 'delete' ? '确认删除' : '确认停用'}</button></>}
-    >
+        : <p className="bubble-theme-preview__empty">上传素材后显示九宫格预览与切线位置。</p>}
+    </AssetAdminEditorModal>}
+    {pending && <AssetConfirmModal kind={pending.kind} resourceLabel="气泡主题" busy={busy}
+      onClose={() => setPending(null)} onConfirm={() => void runAction()}>
       <p>{pending.kind === 'delete'
-        ? `删除「${pending.theme.name}」后，仍选用它的账号会自动切回默认气泡，图片也不能恢复。`
-        : `停用「${pending.theme.name}」后，玩家不会再看到这个选择；已经选用它的账号暂时保留显示，重新启用即可恢复。`}</p>
-    </Modal>}
+        ? `删除「${pending.resource.name}」后，仍选用它的账号会自动切回默认气泡，图片也不能恢复。`
+        : `停用「${pending.resource.name}」后，玩家不会再看到这个选择；已经选用它的账号暂时保留显示，重新启用即可恢复。`}</p>
+    </AssetConfirmModal>}
   </>;
 }

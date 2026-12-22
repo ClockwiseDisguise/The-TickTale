@@ -1,12 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import { BUBBLE_THEME_ID_PATTERN } from '@ticktale/core';
-import { avatarImage, avatarVersion, bubbleThemeUrl } from './avatar-url.js';
+import { createAssetService } from './asset-service.js';
+import { avatarVersion, bubbleThemeUrl } from './avatar-url.js';
 import type { AvatarImage } from './avatar-url.js';
 import { AccountError } from './errors.js';
 import {
   normalizeBubbleThemeImage, normalizeBubbleThemeLayout, normalizeBubbleThemeName,
 } from './policies/bubble-theme.js';
-import type { BubbleThemeSlice } from './policies/bubble-theme.js';
+import type {
+  BubbleThemeLayout, BubbleThemeSlice, NormalizedBubbleThemeImage,
+} from './policies/bubble-theme.js';
 import type { AccountRepository, BubbleThemeRecord, BubbleThemeRepository } from './ports.js';
 
 /** 目录条目：停用素材仍然输出，交给选择器按 disabled 过滤。 */
@@ -84,71 +86,56 @@ export interface BubbleThemeService {
   getImage(id: string): Promise<AvatarImage | undefined>;
 }
 
+interface BubbleThemeCreatePrepared {
+  readonly image: NormalizedBubbleThemeImage;
+  readonly layout: BubbleThemeLayout;
+}
+
 export function createBubbleThemeService(deps: BubbleThemeServiceDeps): BubbleThemeService {
-  const themeId = deps.themeId ?? (() => randomUUID());
-
-  async function requireTheme(id: string): Promise<BubbleThemeRecord> {
-    const theme = await deps.repository.find(id);
-    if (!theme) throw new AccountError('bubble-theme-not-found', 'bubble theme not found');
-    return theme;
-  }
-
-  return {
-    async list() {
-      const themes = await deps.repository.list(true);
-      return sorted(themes).map(bubbleThemeView);
-    },
-
-    async listAdmin() {
-      const themes = await deps.repository.list(true);
-      return sorted(themes).map(adminBubbleThemeView);
-    },
-
-    async find(id) {
-      const theme = await deps.repository.find(id);
-      return theme ? bubbleThemeView(theme) : undefined;
-    },
-
-    async create(input) {
-      const id = themeId();
-      if (!BUBBLE_THEME_ID_PATTERN.test(id)) throw new Error('bubble theme id generator returned an invalid id');
+  return createAssetService<
+    BubbleThemeRecord,
+    BubbleTheme,
+    BubbleThemeInput,
+    BubbleThemeUpdateInput,
+    BubbleThemeImageInput,
+    BubbleThemeCreatePrepared
+  >({
+    repository: deps.repository,
+    now: deps.now,
+    idPattern: BUBBLE_THEME_ID_PATTERN,
+    invalidIdMessage: 'bubble theme id generator returned an invalid id',
+    idGenerator: deps.themeId,
+    notFound: () => new AccountError('bubble-theme-not-found', 'bubble theme not found'),
+    clearReferences: (id) => deps.accounts.clearBubbleThemeReferences(id),
+    view: bubbleThemeView,
+    isEmptyUpdate: (input) => input.name === undefined && input.slice === undefined && input.scaleBp === undefined
+      && input.textColor === undefined && input.disabled === undefined,
+    emptyUpdateError: () => new AccountError('invalid-bubble-theme', 'bubble theme update is empty'),
+    prepareCreate: (input) => {
       const image = normalizeBubbleThemeImage(input.image);
       const layout = normalizeBubbleThemeLayout(input, image.width, image.height);
-      const now = deps.now();
-      const record: BubbleThemeRecord = {
-        id,
-        name: normalizeBubbleThemeName(input.name),
-        image: image.image,
-        version: avatarVersion(image.image),
-        width: image.width,
-        height: image.height,
-        sliceTop: layout.slice.top,
-        sliceRight: layout.slice.right,
-        sliceBottom: layout.slice.bottom,
-        sliceLeft: layout.slice.left,
-        scaleBp: layout.scaleBp,
-        textColor: layout.textColor,
-        createdAt: now,
-        updatedAt: now,
-        disabledAt: null,
-      };
-      await deps.repository.insert(record);
-      return adminBubbleThemeView(record);
+      return { image, layout };
     },
-
-    async update(id, input) {
-      if (input.name === undefined && input.slice === undefined && input.scaleBp === undefined
-        && input.textColor === undefined && input.disabled === undefined) {
-        throw invalidTheme('bubble theme update is empty');
-      }
-      const current = await requireTheme(id);
+    buildCreate: (input, { image, layout }) => ({
+      name: normalizeBubbleThemeName(input.name),
+      image: image.image,
+      version: avatarVersion(image.image),
+      width: image.width,
+      height: image.height,
+      sliceTop: layout.slice.top,
+      sliceRight: layout.slice.right,
+      sliceBottom: layout.slice.bottom,
+      sliceLeft: layout.slice.left,
+      scaleBp: layout.scaleBp,
+      textColor: layout.textColor,
+    }),
+    updateFields: (current, input) => {
       const layout = normalizeBubbleThemeLayout({
         slice: input.slice ?? sliceOf(current),
         scaleBp: input.scaleBp ?? current.scaleBp,
         textColor: input.textColor ?? current.textColor,
       }, current.width, current.height);
-      const record: BubbleThemeRecord = {
-        ...current,
+      return {
         name: input.name === undefined ? current.name : normalizeBubbleThemeName(input.name),
         sliceTop: layout.slice.top,
         sliceRight: layout.slice.right,
@@ -156,25 +143,16 @@ export function createBubbleThemeService(deps: BubbleThemeServiceDeps): BubbleTh
         sliceLeft: layout.slice.left,
         scaleBp: layout.scaleBp,
         textColor: layout.textColor,
-        disabledAt: input.disabled === undefined
-          ? current.disabledAt
-          : input.disabled ? current.disabledAt ?? deps.now() : null,
-        updatedAt: deps.now(),
       };
-      await deps.repository.update(record);
-      return adminBubbleThemeView(record);
     },
-
-    async replaceImage(id, input) {
-      const current = await requireTheme(id);
+    replaceImageFields: (current, input) => {
       const image = normalizeBubbleThemeImage(input.image);
       const layout = normalizeBubbleThemeLayout({
         slice: input.slice ?? sliceOf(current),
         scaleBp: input.scaleBp ?? current.scaleBp,
         textColor: input.textColor ?? current.textColor,
       }, image.width, image.height);
-      const record: BubbleThemeRecord = {
-        ...current,
+      return {
         image: image.image,
         version: avatarVersion(image.image),
         width: image.width,
@@ -185,24 +163,9 @@ export function createBubbleThemeService(deps: BubbleThemeServiceDeps): BubbleTh
         sliceLeft: layout.slice.left,
         scaleBp: layout.scaleBp,
         textColor: layout.textColor,
-        updatedAt: deps.now(),
       };
-      await deps.repository.update(record);
-      return adminBubbleThemeView(record);
     },
-
-    async delete(id) {
-      const current = await requireTheme(id);
-      await deps.repository.delete(id);
-      await deps.accounts.clearBubbleThemeReferences(id);
-      return adminBubbleThemeView(current);
-    },
-
-    async getImage(id) {
-      const theme = await deps.repository.find(id);
-      return theme ? avatarImage(theme.image, theme.version) : undefined;
-    },
-  };
+  });
 }
 
 function sliceOf(record: BubbleThemeRecord): BubbleThemeSlice {
@@ -226,21 +189,4 @@ function bubbleThemeView(record: BubbleThemeRecord): BubbleTheme {
     textColor: record.textColor,
     disabled: record.disabledAt !== null,
   };
-}
-
-function adminBubbleThemeView(record: BubbleThemeRecord): AdminBubbleTheme {
-  return {
-    ...bubbleThemeView(record),
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
-    disabledAt: record.disabledAt,
-  };
-}
-
-function sorted(themes: readonly BubbleThemeRecord[]): readonly BubbleThemeRecord[] {
-  return [...themes].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
-
-function invalidTheme(message: string): AccountError {
-  return new AccountError('invalid-bubble-theme', message);
 }

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Camera, Frame, Layers, MessageCircleHeart, UserRound } from 'lucide-react';
 import { HttpFailure } from '../../shared/network';
 import type { Notify } from '../../shared/ui/useToast';
-import type { UserProfile } from '../../shared/types';
+import type { ProfilePatch, UserProfile } from '../../shared/types';
 import { AvatarCrop } from './AvatarCrop';
 import { AvatarFrameOptions, avatarFrameSaveError } from './AvatarFrameOptions';
 import { BubbleThemeOptions, bubbleThemeSaveError } from './BubbleThemeOptions';
@@ -24,6 +24,34 @@ const FRAME_LIMIT = 8;
 const THEME_LIMIT = 4;
 const CARD_BACK_LIMIT = 8;
 
+/** 三套装扮共享的选择流程：忙碌/未加载/重复选择直接返回，保存失败时提示文案并按错误码刷新目录。 */
+function useAppearanceChoice({ patch, current, loaded, saveError, retryCodes, reload, profile, transport, onUpdate, notify }: {
+  patch(next: string | null): ProfilePatch;
+  current: string | null;
+  loaded: boolean;
+  saveError(error: unknown): string;
+  retryCodes: readonly string[];
+  reload(): void;
+  profile: UserProfile;
+  transport: ProfileTransport;
+  onUpdate(profile: UserProfile): void;
+  notify: Notify;
+}) {
+  const [busy, setBusy] = useState(false);
+  async function choose(next: string | null) {
+    if (busy || !loaded) return;
+    if (next === current) return;
+    setBusy(true);
+    try {
+      onUpdate(await transport.updateProfile(profile, patch(next)));
+    } catch (failure) {
+      notify(saveError(failure), 'error');
+      if (failure instanceof HttpFailure && failure.code !== undefined && retryCodes.includes(failure.code)) reload();
+    } finally { setBusy(false); }
+  }
+  return { busy, choose };
+}
+
 export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate(profile: UserProfile): void; notify: Notify;
 }) {
@@ -32,10 +60,6 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   const themes = useLiveCatalog(loadThemes, '暂时无法读取气泡主题列表，请重试。');
   const cardBacks = useLiveCatalog(loadCardBacks, '暂时无法读取卡背列表，请重试。');
   const [cropFile, setCropFile] = useState<File | null>(null);
-  const [frameBusy, setFrameBusy] = useState(false);
-  const [themeBusy, setThemeBusy] = useState(false);
-  const [cardBackBusy, setCardBackBusy] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const equippedFrame = profile.avatarFrameId ? frames.items?.find(frame => frame.id === profile.avatarFrameId) : undefined;
   // 缓存的资料可能引用已被管理员删除的素材，按无框处理。
@@ -45,41 +69,34 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   // 卡背同理，目录里不存在时回落到内置卡背。
   const cardBackSelected = cardBacks.items?.some(cardBack => cardBack.id === profile.cardBackId) ? profile.cardBackId ?? null : null;
 
-  async function chooseFrame(next: string | null) {
-    if (frameBusy || !frames.items) return;
-    if (next === frameSelected) return;
-    setFrameBusy(true);
-    try {
-      onUpdate(await transport.updateProfile(profile, { avatarFrameId: next }));
-    } catch (failure) {
-      notify(avatarFrameSaveError(failure), 'error');
-      if (failure instanceof HttpFailure && (failure.code === 'avatar-frame-disabled' || failure.code === 'avatar-frame-not-found')) frames.reload();
-    } finally { setFrameBusy(false); }
-  }
-
-  async function chooseTheme(next: string | null) {
-    if (themeBusy || !themes.items) return;
-    if (next === themeSelected) return;
-    setThemeBusy(true);
-    try {
-      onUpdate(await transport.updateProfile(profile, { bubbleThemeId: next }));
-    } catch (failure) {
-      notify(bubbleThemeSaveError(failure), 'error');
-      if (failure instanceof HttpFailure && (failure.code === 'bubble-theme-disabled' || failure.code === 'bubble-theme-not-found')) themes.reload();
-    } finally { setThemeBusy(false); }
-  }
-
-  async function chooseCardBack(next: string | null) {
-    if (cardBackBusy || !cardBacks.items) return;
-    if (next === cardBackSelected) return;
-    setCardBackBusy(true);
-    try {
-      onUpdate(await transport.updateProfile(profile, { cardBackId: next }));
-    } catch (failure) {
-      notify(cardBackSaveError(failure), 'error');
-      if (failure instanceof HttpFailure && (failure.code === 'card-back-disabled' || failure.code === 'card-back-not-found')) cardBacks.reload();
-    } finally { setCardBackBusy(false); }
-  }
+  const { busy: frameBusy, choose: chooseFrame } = useAppearanceChoice({
+    patch: next => ({ avatarFrameId: next }),
+    current: frameSelected,
+    loaded: frames.items !== null,
+    saveError: avatarFrameSaveError,
+    retryCodes: ['avatar-frame-disabled', 'avatar-frame-not-found'],
+    reload: frames.reload,
+    profile, transport, onUpdate, notify,
+  });
+  const { busy: themeBusy, choose: chooseTheme } = useAppearanceChoice({
+    patch: next => ({ bubbleThemeId: next }),
+    current: themeSelected,
+    loaded: themes.items !== null,
+    saveError: bubbleThemeSaveError,
+    retryCodes: ['bubble-theme-disabled', 'bubble-theme-not-found'],
+    reload: themes.reload,
+    profile, transport, onUpdate, notify,
+  });
+  const { busy: cardBackBusy, choose: chooseCardBack } = useAppearanceChoice({
+    patch: next => ({ cardBackId: next }),
+    current: cardBackSelected,
+    loaded: cardBacks.items !== null,
+    saveError: cardBackSaveError,
+    retryCodes: ['card-back-disabled', 'card-back-not-found'],
+    reload: cardBacks.reload,
+    profile, transport, onUpdate, notify,
+  });
+  const fileInput = useRef<HTMLInputElement>(null);
 
   return <div className="settings-appearance">
     <div className="settings-panel-header">

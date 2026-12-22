@@ -1,4 +1,6 @@
-import { avatarExtension, type AvatarImage, type FriendsService, type PublicProfileView } from '@ticktale/accounts';
+import {
+  avatarExtension, type AccountProfile, type AccountService, type AvatarImage, type FriendsService, type PublicProfileView,
+} from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
 import {
   accountProfileSchema, accountStatsSchema, avatarFrameListResponseSchema,
@@ -13,18 +15,100 @@ import {
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
 import {
-  authenticate, guardRateLimit, guardRateLimitKey, parseBody, pathIdentifier, sendJson, type RouteRequest,
+  authenticate, guardRateLimit, guardRateLimitKey, parseBody, pathIdentifier, sendJson,
+  type RequestSchema, type RouteRequest,
 } from '../context.js';
 import { HttpError } from '../errors.js';
 import type { HttpDependencies } from '../dependencies.js';
 import type { RateLimiter } from '../rate-limit.js';
 
+/** 响应 schema 只需 parse；校验失败与成功分支都由各自协议 schema 决定。 */
+interface ParseSchema {
+  parse(value: unknown): unknown;
+}
+
+interface AccountAssetRoute {
+  readonly imagePattern: RegExp;
+  readonly listPath: string;
+  readonly listKey: string;
+  readonly listSchema: ParseSchema;
+  readonly getImage: (deps: HttpDependencies, id: string) => Promise<AvatarImage | undefined>;
+  readonly list: (deps: HttpDependencies) => Promise<readonly unknown[]>;
+  readonly imageNotFound: () => HttpError;
+}
+
+const ACCOUNT_ASSET_ROUTES: readonly AccountAssetRoute[] = [
+  {
+    imagePattern: /^\/api\/avatar-frames\/([^/]+)\/([0-9a-f]{16})\.(png|jpg|gif|webp)$/,
+    listPath: '/api/avatar-frames',
+    listKey: 'frames',
+    listSchema: avatarFrameListResponseSchema,
+    getImage: (deps, id) => deps.avatarFrames.getImage(id),
+    list: (deps) => deps.avatarFrames.list(),
+    imageNotFound: () => new HttpError(404, 'avatar-frame-not-found', 'avatar frame not found'),
+  },
+  {
+    imagePattern: /^\/api\/bubble-themes\/([^/]+)\/([0-9a-f]{16})\.(png|webp)$/,
+    listPath: '/api/bubble-themes',
+    listKey: 'themes',
+    listSchema: bubbleThemeListResponseSchema,
+    getImage: (deps, id) => deps.bubbleThemes.getImage(id),
+    list: (deps) => deps.bubbleThemes.list(),
+    imageNotFound: () => new HttpError(404, 'bubble-theme-not-found', 'bubble theme not found'),
+  },
+  {
+    imagePattern: /^\/api\/card-backs\/([^/]+)\/([0-9a-f]{16})\.(png|webp)$/,
+    listPath: '/api/card-backs',
+    listKey: 'cardBacks',
+    listSchema: cardBackListResponseSchema,
+    getImage: (deps, id) => deps.cardBacks.getImage(id),
+    list: (deps) => deps.cardBacks.list(),
+    imageNotFound: () => new HttpError(404, 'card-back-not-found', 'card back not found'),
+  },
+];
+
+/** 选材 PATCH 共享流程：鉴权 → 限流 → 读体解析 → 更新素材 id → 返回账号投影。 */
+function createAssetSelectionRoute<TInput>(
+  path: string,
+  schema: RequestSchema<TInput>,
+  update: (accounts: AccountService, profileId: AccountId, input: TInput) => Promise<AccountProfile>,
+): (request: RouteRequest, deps: HttpDependencies, limiter: RateLimiter) => Promise<boolean> {
+  return async ({ req, res, method, path: requestPath }, deps, limiter) => {
+    if (method !== 'PATCH' || requestPath !== path) return false;
+    const profile = await authenticate(req, deps);
+    guardRateLimit(limiter, req, requestPath);
+    const input = parseBody<TInput>(schema, await readJsonBody(req, deps.bodyLimitBytes));
+    const updated = await update(deps.accounts, profile.id, input);
+    sendJson(res, 200, accountProfileSchema.parse(updated));
+    return true;
+  };
+}
+
+const ASSET_SELECTION_ROUTES = [
+  createAssetSelectionRoute<UpdateMyAvatarFrameRequest>(
+    '/api/accounts/me/avatar-frame',
+    updateMyAvatarFrameRequestSchema,
+    (accounts, profileId, input) => accounts.updateAvatarFrame(profileId, input.avatarFrameId),
+  ),
+  createAssetSelectionRoute<UpdateMyBubbleThemeRequest>(
+    '/api/accounts/me/bubble-theme',
+    updateMyBubbleThemeRequestSchema,
+    (accounts, profileId, input) => accounts.updateBubbleTheme(profileId, input.bubbleThemeId),
+  ),
+  createAssetSelectionRoute<UpdateMyCardBackRequest>(
+    '/api/accounts/me/card-back',
+    updateMyCardBackRequestSchema,
+    (accounts, profileId, input) => accounts.updateCardBack(profileId, input.cardBackId),
+  ),
+];
+
 export async function handleAccountsRoutes(
-  { req, res, method, path }: RouteRequest,
+  request: RouteRequest,
   deps: HttpDependencies,
   limiter: RateLimiter,
   recordsLimiter: RateLimiter,
 ): Promise<boolean> {
+  const { req, res, method, path } = request;
   // 头像走独立资源：URL 内含内容版本，命中时长期缓存；换图后旧 URL 仍输出当前图，
   // 避免房间里缓存的旧成员投影变成破图。头像只对已登录账号开放，缓存也仅限私有。
   const avatarMatch = /^\/api\/avatars\/([^/]+)\/([0-9a-f]{16})\.(png|jpg|gif|webp)$/.exec(path);
@@ -36,48 +120,20 @@ export async function handleAccountsRoutes(
     return true;
   }
 
-  const frameMatch = /^\/api\/avatar-frames\/([^/]+)\/([0-9a-f]{16})\.(png|jpg|gif|webp)$/.exec(path);
-  if (method === 'GET' && frameMatch) {
-    await authenticate(req, deps);
-    const image = await deps.avatarFrames.getImage(pathIdentifier(frameMatch[1]!));
-    sendVersionedImage(req, res, image, frameMatch[2]!, frameMatch[3]!, new HttpError(404, 'avatar-frame-not-found', 'avatar frame not found'));
-    return true;
-  }
+  for (const asset of ACCOUNT_ASSET_ROUTES) {
+    const imageMatch = asset.imagePattern.exec(path);
+    if (method === 'GET' && imageMatch) {
+      await authenticate(req, deps);
+      const image = await asset.getImage(deps, pathIdentifier(imageMatch[1]!));
+      sendVersionedImage(req, res, image, imageMatch[2]!, imageMatch[3]!, asset.imageNotFound());
+      return true;
+    }
 
-  if (method === 'GET' && path === '/api/avatar-frames') {
-    await authenticate(req, deps);
-    sendJson(res, 200, avatarFrameListResponseSchema.parse({ frames: await deps.avatarFrames.list() }));
-    return true;
-  }
-
-  const bubbleThemeImageMatch = /^\/api\/bubble-themes\/([^/]+)\/([0-9a-f]{16})\.(png|webp)$/.exec(path);
-  if (method === 'GET' && bubbleThemeImageMatch) {
-    await authenticate(req, deps);
-    const image = await deps.bubbleThemes.getImage(pathIdentifier(bubbleThemeImageMatch[1]!));
-    sendVersionedImage(req, res, image, bubbleThemeImageMatch[2]!, bubbleThemeImageMatch[3]!,
-      new HttpError(404, 'bubble-theme-not-found', 'bubble theme not found'));
-    return true;
-  }
-
-  if (method === 'GET' && path === '/api/bubble-themes') {
-    await authenticate(req, deps);
-    sendJson(res, 200, bubbleThemeListResponseSchema.parse({ themes: await deps.bubbleThemes.list() }));
-    return true;
-  }
-
-  const cardBackImageMatch = /^\/api\/card-backs\/([^/]+)\/([0-9a-f]{16})\.(png|webp)$/.exec(path);
-  if (method === 'GET' && cardBackImageMatch) {
-    await authenticate(req, deps);
-    const image = await deps.cardBacks.getImage(pathIdentifier(cardBackImageMatch[1]!));
-    sendVersionedImage(req, res, image, cardBackImageMatch[2]!, cardBackImageMatch[3]!,
-      new HttpError(404, 'card-back-not-found', 'card back not found'));
-    return true;
-  }
-
-  if (method === 'GET' && path === '/api/card-backs') {
-    await authenticate(req, deps);
-    sendJson(res, 200, cardBackListResponseSchema.parse({ cardBacks: await deps.cardBacks.list() }));
-    return true;
+    if (method === 'GET' && path === asset.listPath) {
+      await authenticate(req, deps);
+      sendJson(res, 200, asset.listSchema.parse({ [asset.listKey]: await asset.list(deps) }));
+      return true;
+    }
   }
 
   const statsMatch = /^\/api\/accounts\/([^/]+)\/stats$/.exec(path);
@@ -131,40 +187,8 @@ export async function handleAccountsRoutes(
     return true;
   }
 
-  if (method === 'PATCH' && path === '/api/accounts/me/avatar-frame') {
-    const profile = await authenticate(req, deps);
-    guardRateLimit(limiter, req, path);
-    const input = parseBody<UpdateMyAvatarFrameRequest>(
-      updateMyAvatarFrameRequestSchema,
-      await readJsonBody(req, deps.bodyLimitBytes),
-    );
-    const updated = await deps.accounts.updateAvatarFrame(profile.id, input.avatarFrameId);
-    sendJson(res, 200, accountProfileSchema.parse(updated));
-    return true;
-  }
-
-  if (method === 'PATCH' && path === '/api/accounts/me/bubble-theme') {
-    const profile = await authenticate(req, deps);
-    guardRateLimit(limiter, req, path);
-    const input = parseBody<UpdateMyBubbleThemeRequest>(
-      updateMyBubbleThemeRequestSchema,
-      await readJsonBody(req, deps.bodyLimitBytes),
-    );
-    const updated = await deps.accounts.updateBubbleTheme(profile.id, input.bubbleThemeId);
-    sendJson(res, 200, accountProfileSchema.parse(updated));
-    return true;
-  }
-
-  if (method === 'PATCH' && path === '/api/accounts/me/card-back') {
-    const profile = await authenticate(req, deps);
-    guardRateLimit(limiter, req, path);
-    const input = parseBody<UpdateMyCardBackRequest>(
-      updateMyCardBackRequestSchema,
-      await readJsonBody(req, deps.bodyLimitBytes),
-    );
-    const updated = await deps.accounts.updateCardBack(profile.id, input.cardBackId);
-    sendJson(res, 200, accountProfileSchema.parse(updated));
-    return true;
+  for (const handleSelection of ASSET_SELECTION_ROUTES) {
+    if (await handleSelection(request, deps, limiter)) return true;
   }
 
   if (method === 'PATCH' && path === '/api/accounts/me/records-visibility') {

@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { AVATAR_FRAME_ID_PATTERN } from '@ticktale/core';
-import { avatarFrameUrl, avatarImage, avatarVersion } from './avatar-url.js';
+import { createAssetService } from './asset-service.js';
+import { avatarFrameUrl, avatarVersion } from './avatar-url.js';
 import type { AvatarImage } from './avatar-url.js';
 import { AccountError } from './errors.js';
 import { normalizeAvatarFrameImage } from './policies/avatar.js';
@@ -66,88 +66,31 @@ export interface AvatarFrameService {
 }
 
 export function createAvatarFrameService(deps: AvatarFrameServiceDeps): AvatarFrameService {
-  const frameId = deps.frameId ?? (() => randomUUID());
-
-  async function requireFrame(id: string): Promise<AvatarFrameRecord> {
-    const frame = await deps.repository.find(id);
-    if (!frame) throw new AccountError('avatar-frame-not-found', 'avatar frame not found');
-    return frame;
-  }
-
-  return {
-    async list() {
-      const frames = await deps.repository.list(true);
-      return sorted(frames).map(avatarFrameView);
-    },
-
-    async listAdmin() {
-      const frames = await deps.repository.list(true);
-      return sorted(frames).map(adminAvatarFrameView);
-    },
-
-    async find(id) {
-      const frame = await deps.repository.find(id);
-      return frame ? avatarFrameView(frame) : undefined;
-    },
-
-    async create(input) {
-      const id = frameId();
-      if (!AVATAR_FRAME_ID_PATTERN.test(id)) throw new Error('avatar frame id generator returned an invalid id');
-      const image = normalizeAvatarFrameImage(input.image);
-      const now = deps.now();
-      const record: AvatarFrameRecord = {
-        id,
-        name: normalizeAvatarFrameName(input.name),
-        image,
-        version: avatarVersion(image),
-        createdAt: now,
-        updatedAt: now,
-        disabledAt: null,
-      };
-      await deps.repository.insert(record);
-      return adminAvatarFrameView(record);
-    },
-
-    async update(id, input) {
-      if (input.name === undefined && input.disabled === undefined) throw invalidFrame();
-      const current = await requireFrame(id);
-      const record: AvatarFrameRecord = {
-        ...current,
-        name: input.name === undefined ? current.name : normalizeAvatarFrameName(input.name),
-        disabledAt: input.disabled === undefined
-          ? current.disabledAt
-          : input.disabled ? current.disabledAt ?? deps.now() : null,
-        updatedAt: deps.now(),
-      };
-      await deps.repository.update(record);
-      return adminAvatarFrameView(record);
-    },
-
-    async replaceImage(id, image) {
-      const current = await requireFrame(id);
+  return createAssetService<AvatarFrameRecord, AvatarFrame, AvatarFrameInput, AvatarFrameUpdateInput, string, string>({
+    repository: deps.repository,
+    now: deps.now,
+    idPattern: AVATAR_FRAME_ID_PATTERN,
+    invalidIdMessage: 'avatar frame id generator returned an invalid id',
+    idGenerator: deps.frameId,
+    notFound: () => new AccountError('avatar-frame-not-found', 'avatar frame not found'),
+    clearReferences: (id) => deps.accounts.clearAvatarFrameReferences(id),
+    view: avatarFrameView,
+    isEmptyUpdate: (input) => input.name === undefined && input.disabled === undefined,
+    emptyUpdateError: () => new AccountError('invalid-avatar-frame', 'avatar frame update is empty'),
+    prepareCreate: (input) => normalizeAvatarFrameImage(input.image),
+    buildCreate: (input, image) => ({
+      name: normalizeAvatarFrameName(input.name),
+      image,
+      version: avatarVersion(image),
+    }),
+    updateFields: (current, input) => ({
+      name: input.name === undefined ? current.name : normalizeAvatarFrameName(input.name),
+    }),
+    replaceImageFields: (_current, image) => {
       const normalized = normalizeAvatarFrameImage(image);
-      const record: AvatarFrameRecord = {
-        ...current,
-        image: normalized,
-        version: avatarVersion(normalized),
-        updatedAt: deps.now(),
-      };
-      await deps.repository.update(record);
-      return adminAvatarFrameView(record);
+      return { image: normalized, version: avatarVersion(normalized) };
     },
-
-    async delete(id) {
-      const current = await requireFrame(id);
-      await deps.repository.delete(id);
-      await deps.accounts.clearAvatarFrameReferences(id);
-      return adminAvatarFrameView(current);
-    },
-
-    async getImage(id) {
-      const frame = await deps.repository.find(id);
-      return frame ? avatarImage(frame.image, frame.version) : undefined;
-    },
-  };
+  });
 }
 
 function avatarFrameView(record: AvatarFrameRecord): AvatarFrame {
@@ -157,21 +100,4 @@ function avatarFrameView(record: AvatarFrameRecord): AvatarFrame {
     url: avatarFrameUrl(record.id, record.image, record.version),
     disabled: record.disabledAt !== null,
   };
-}
-
-function adminAvatarFrameView(record: AvatarFrameRecord): AdminAvatarFrame {
-  return {
-    ...avatarFrameView(record),
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
-    disabledAt: record.disabledAt,
-  };
-}
-
-function sorted(frames: readonly AvatarFrameRecord[]): readonly AvatarFrameRecord[] {
-  return [...frames].sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
-
-function invalidFrame(): AccountError {
-  return new AccountError('invalid-avatar-frame', 'avatar frame update is empty');
 }

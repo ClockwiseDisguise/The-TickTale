@@ -30,24 +30,29 @@ export function avatarExtension(mime: AvatarMime): string {
   return extensionByMime[mime];
 }
 
+/** 资源相对路径的统一形状：路径前缀 + 资源 id + 版本化文件名。 */
+export function assetUrl(prefix: string, id: string, dataUrl: string, version: string): string {
+  return `/api/${prefix}/${id}/${version}.${avatarExtension(readMime(dataUrl))}`;
+}
+
 /** 资料投影里只放这个相对路径；版本来自账号存储，不再对内容重新摘要。 */
 export function avatarUrl(id: AccountId, dataUrl: string, version: string): string {
-  return `/api/avatars/${id}/${version}.${avatarExtension(readMime(dataUrl))}`;
+  return assetUrl('avatars', id, dataUrl, version);
 }
 
 /** 头像框素材与头像同构：版本化 URL，换图换 URL。 */
 export function avatarFrameUrl(id: string, dataUrl: string, version: string): string {
-  return `/api/avatar-frames/${id}/${version}.${avatarExtension(readMime(dataUrl))}`;
+  return assetUrl('avatar-frames', id, dataUrl, version);
 }
 
 /** 气泡主题素材同理：目录只引用版本化图片，换图即换地址。 */
 export function bubbleThemeUrl(id: string, dataUrl: string, version: string): string {
-  return `/api/bubble-themes/${id}/${version}.${avatarExtension(readMime(dataUrl))}`;
+  return assetUrl('bubble-themes', id, dataUrl, version);
 }
 
 /** 牌背素材同理：目录只引用版本化图片，换图即换地址。 */
 export function cardBackUrl(id: string, dataUrl: string, version: string): string {
-  return `/api/card-backs/${id}/${version}.${avatarExtension(readMime(dataUrl))}`;
+  return assetUrl('card-backs', id, dataUrl, version);
 }
 
 /** 读取图片本体：版本直接取存储值，只有 MIME 与字节需要从 Data URL 解出。 */
