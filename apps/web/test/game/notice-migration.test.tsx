@@ -138,6 +138,21 @@ describe('room notices and toasts', () => {
     expect(screen.getByText(notice.message).closest('.toast')).toBeTruthy();
   });
 
+  it('keeps background notices quiet and forgets versions when their decisions leave the snapshot', () => {
+    const notice = { actionId: 'reused-id', version: 1, message: '草稿候选已更新' };
+    const snapshot = hostSnapshot({ draftNotices: [notice] });
+    const store = snapshotStore(snapshot);
+    const adapterFactory = () => store.adapter;
+    const workspace = (active: boolean) => <><ToastViewport /><GameRoom room={room} adapterFactory={adapterFactory}
+      active={active} onLeave={() => {}} onProfile={() => {}} /></>;
+    const view = render(workspace(false));
+    view.rerender(workspace(true));
+    expect(screen.queryByText(notice.message)).toBeNull();
+    act(() => store.replace({ ...snapshot, draftNotices: [] }));
+    act(() => store.replace(snapshot));
+    expect(screen.getByText(notice.message)).toBeTruthy();
+  });
+
   it('keeps a failed chat draft and reports the send failure outside the composer', async () => {
     const chat = { history: async () => ({ channel: 'public' as const, entries: [], head: 0, hasMore: false }),
       send: async () => { throw new Error('消息未发送，请重试'); }, subscribe: () => () => {} };

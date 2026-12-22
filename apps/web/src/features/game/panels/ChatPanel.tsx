@@ -218,7 +218,7 @@ function Conversation({ room, snapshot, chat, now, active, visible, peer, title,
     } finally { sendingRef.current = false; setSending(false); }
   }
   const direct = peer !== null && !evil;
-  const showClock = snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression;
+  const showClock = visible && snapshot.phase === 'day' && snapshot.dayStage === 'chat' && !snapshot.manualProgression;
   const heading = <>
     {direct ? <div className="chat-heading-peer">
       <h3><LockKeyhole size={16} /><span title={title}>{title}</span></h3>

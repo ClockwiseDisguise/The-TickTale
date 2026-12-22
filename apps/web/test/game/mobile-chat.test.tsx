@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
+import { Profiler, useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ChatEntryDto, ChatMessagePayloadDto, ChatViewDto } from '@ticktale/protocol';
 import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
+import { createRoomTime } from '../../src/features/game/roomTime';
 import { hostSnapshot, room } from '../fixtures/snapshots';
 
 const snapshot = hostSnapshot({ gameId: 'mobile-chat' });
@@ -33,6 +34,35 @@ function fixture(pages = new Map<string | null, ChatEntryDto[]>()) {
 function list() { return within(screen.getByRole('navigation', { name: '对话列表' })); }
 function enter(name = '大群聊') { fireEvent.click(list().getByRole('button', { name: '进入对话：' + name })); }
 function back() { fireEvent.click(screen.getByRole('button', { name: '返回对话列表' })); }
+
+it('stops hidden and paused chat countdowns and catches up when a conversation reopens', async () => {
+  const { chat } = fixture();
+  const now = createRoomTime(1_000);
+  const commits = vi.fn();
+  const panel = (paused: boolean) => <Profiler id="conversations" onRender={commits}>
+    <ChatPanel room={room} snapshot={hostSnapshot({ phase: 'day', dayStage: 'chat', deadline: 21_000, paused })} chat={chat} now={now} />
+  </Profiler>;
+  const view = render(panel(false));
+  enter();
+  await screen.findByRole('textbox', { name: '发给大群聊' });
+  expect(screen.getByText('00:20')).toBeTruthy();
+  back();
+  enter('玩家1');
+  await screen.findByRole('textbox', { name: '发给玩家1' });
+  back();
+  commits.mockClear();
+  act(() => now.update(2_000));
+  expect(commits).not.toHaveBeenCalled();
+  enter('玩家1');
+  expect(screen.getByText('00:19')).toBeTruthy();
+  view.rerender(panel(true));
+  expect(screen.getByText('暂停')).toBeTruthy();
+  commits.mockClear();
+  act(() => now.update(3_000));
+  expect(commits).not.toHaveBeenCalled();
+  view.rerender(panel(false));
+  expect(screen.getByText('00:18')).toBeTruthy();
+});
 
 it('opens the swiped row and returns without marking the list, ignoring scrolls and the composer', async () => {
   const { chat } = fixture();

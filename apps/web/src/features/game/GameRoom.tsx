@@ -262,7 +262,6 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
 
   const goToFriends = !onlineGuest && onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '当前对局仍会保留，可随时从好友页返回房间。', onFriends); } : undefined;
   const goToSettings = !onlineGuest && onSettings ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onSettings(); else confirm('前往设置', '当前对局仍会保留，可随时从大厅返回房间。', onSettings); } : undefined;
-  const common = { room: viewRoom, snapshot, send, begin, now };
   if (snapshot.storytellerKind === undefined) return <div className="account-shell">
     {!hideHeader && <AppHeader profile={room.profile} onHome={onLeave} onProfile={onProfile} onSettings={goToSettings} onLogout={logout} />}
     <main className="account-main loading-page"><div className="room-connection">
@@ -289,6 +288,9 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   } : undefined;
 
   function renderDynamicTab(tab: RoomTab, visible: boolean) {
+    // 隐藏面板保留表单草稿，恢复可见时再订阅实时倒计时。
+    const tabTime = visible && !tour ? now : now.read();
+    const common = { room: viewRoom, snapshot, send, begin, now: tabTime };
     switch (tab) {
       case 'settlement':
         return <SettlementPanel key={`${snapshot.gameId}:${reviewSeatId ?? 'all'}`} snapshot={snapshot} send={send} confirm={confirm}
@@ -318,12 +320,12 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       case 'logs':
         return <LogsPanel snapshot={snapshot} onLoadEarlier={() => send({ type: 'loadHistory' })} />;
       case 'chat':
-        return <ChatPanel room={viewRoom} snapshot={snapshot} chat={adapter.chat} now={now}
+        return <ChatPanel room={viewRoom} snapshot={snapshot} chat={adapter.chat} now={tabTime}
           active={active} visible={visible} onUnreadChange={setChatUnread} />;
       case 'declaration':
         return null;
       case 'vote':
-        return <VotingPanel {...common} confirm={confirm} decisionCard={!host && snapshot.phase === 'day' && snapshot.myAction?.decision && snapshot.myAction.canAnswer ? <ActionCard action={snapshot.myAction} snapshot={snapshot} begin={begin} send={send} host={false} now={now} /> : undefined} />;
+        return <VotingPanel {...common} confirm={confirm} decisionCard={!host && snapshot.phase === 'day' && snapshot.myAction?.decision && snapshot.myAction.canAnswer ? <ActionCard action={snapshot.myAction} snapshot={snapshot} begin={begin} send={send} host={false} now={tabTime} /> : undefined} />;
       case 'role':
         return dealing
           ? <div className="game-panel-body"><EmptyState title="身份牌已送达" description="请在桌面中央翻开你的身份牌。" icon={<Moon size={38} />} /></div>
