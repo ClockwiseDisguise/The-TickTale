@@ -1,5 +1,5 @@
 import { JOURNAL_CATEGORIES, type GameInformation, type JournalCategory, type JournalEntry, type JournalEvent } from '@ticktale/core';
-import { alchemistReceipt, renderInformation } from '@ticktale/characters/reference';
+import { alchemistReceipt, renderInformation, unhandledInformation } from '@ticktale/characters/reference';
 import { journalPhase, journalRoleId } from '@ticktale/characters/journal-text';
 import type { NightInformation } from '../night/types';
 
@@ -27,7 +27,7 @@ export const JOURNAL_EVENT_NAMES: Record<JournalEvent['type'], string> = {
   'registration.resolved': '身份判定', 'setup.applied': '设置调整', 'rule.applied': '规则触发',
 };
 const defaultName = (seat: number) => `${seat}号`;
-const unreachable = (value: never): never => { throw new Error(`未覆盖的信息：${JSON.stringify(value)}`); };
+const playerIds = (players: readonly { seat: number }[]) => players.map(player => String(player.seat));
 
 export function personalJournalEntries(entries: readonly JournalEntry[], selfSeat: number | undefined): JournalEntry[] {
   return entries.filter(entry => entry.audience.kind === 'seat' && entry.audience.seat === selfSeat);
@@ -44,17 +44,16 @@ export function informationContent(message: GameInformation, base: NightInformat
   switch (message.type) {
     case 'nightWake': return { ...base, playerIds: [String(message.seat)] };
     case 'abilityState': return base;
-    case 'abilityChoice': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
     case 'alignment': return { ...base, alignment: message.alignment };
     case 'langzhongWord': case 'secretWord': return { ...base, text: message.word };
     case 'secretPhrase': return { ...base, text: message.phrase };
     case 'permanentCaretaker': case 'preacherChosen': return base;
-    case 'puzzlemasterDemon': case 'bountyHunterPlayer': return { ...base, playerIds: [String(message.player.seat)] };
     case 'villageIdiotAlignment': return { ...base, playerIds: [String(message.player.seat)], alignment: message.alignment };
-    case 'madnessAlignment': return { ...base, playerIds: [String(message.player.seat)] };
-    case 'balloonistPlayer': return { ...base, playerIds: [String(message.player.seat)] };
-    case 'noblePlayers': case 'dianxiaoerGuests': case 'knightPlayers': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
-    case 'bingbiPlayer': case 'stewardPlayer': case 'highPriestessPlayer': case 'choirboyDemon': return { ...base, playerIds: [String(message.player.seat)] };
+    case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'madnessAlignment': case 'balloonistPlayer':
+    case 'bingbiPlayer': case 'stewardPlayer': case 'highPriestessPlayer': case 'choirboyDemon':
+      return { ...base, playerIds: [String(message.player.seat)] };
+    case 'abilityChoice': case 'demonKillerAmongTwo': case 'noblePlayers': case 'dianxiaoerGuests': case 'knightPlayers':
+      return { ...base, playerIds: playerIds(message.players) };
     case 'kingKnown': case 'nightwatchmanKnown': return { ...base, sourceRoleId: '', sourceLabel: '收到的信息', playerIds: [String(message.player.seat)] };
     case 'heshangTriggered': case 'chongfeiException': return { ...base, text: renderInformation(message) };
     case 'yishiAnswer': return { ...base, roleId: journalRoleId(message.role), value: message.yes };
@@ -65,32 +64,30 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'dreamerRoles': return { ...base, playerIds: [String(message.player.seat)], roleIds: [message.goodRole, message.evilRole].map(journalRoleId) };
     case 'abilityMalfunctionCount': case 'jugglerCount': return { ...base, value: message.count };
     case 'demonVoted': case 'yinlurenHit': case 'zhifuDeath': case 'minionNominated': return { ...base, value: message.yes };
-    case 'sameAlignment': return { ...base, playerIds: message.players.map(player => String(player.seat)), value: message.yes };
-    case 'demonKillerAmongTwo': return { ...base, playerIds: message.players.map(player => String(player.seat)) };
+    case 'sameAlignment': case 'demonAmongTwo': return { ...base, playerIds: playerIds(message.players), value: message.yes };
     case 'artistAnswer': return { ...base, ...(message.answer === 'unknown' ? { text: '我不知道' } : {}), value: message.answer === 'unknown' ? undefined : message.answer === 'yes' };
     case 'savantStatements': return base;
     case 'madness': return { ...base, roleId: journalRoleId(message.role) };
     case 'identity': return { ...base, sourceRoleId: journalRoleId(message.role), roleId: journalRoleId(message.role), alignment: message.alignment };
     case 'wokeCount': case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount': return { ...base, value: message.count };
     case 'yinyangshiRoles': case 'fangshiRoles': case 'outsiderRoles': return { ...base, roleIds: message.roles.map(journalRoleId) };
-    case 'lunaticChoice': return { ...base, playerIds: [String(message.player.seat), ...message.targets.map(player => String(player.seat))], ...(message.roles?.length ? { roleIds: message.roles.map(journalRoleId) } : {}) };
-    case 'twoPlayersOneRole': return { ...base, playerIds: message.players.map(p => String(p.seat)), roleId: journalRoleId(message.role) };
-    case 'demonAmongTwo': return { ...base, playerIds: message.players.map(p => String(p.seat)), value: message.yes };
+    case 'lunaticChoice': return { ...base, playerIds: [String(message.player.seat), ...playerIds(message.targets)], ...(message.roles?.length ? { roleIds: message.roles.map(journalRoleId) } : {}) };
+    case 'twoPlayersOneRole': return { ...base, playerIds: playerIds(message.players), roleId: journalRoleId(message.role) };
     case 'playerRole': case 'executedRole': return { ...base, playerIds: [String(message.player.seat)], roleId: journalRoleId(message.role) };
     case 'noTownsfolk': case 'noOutsiders': case 'noMinions': case 'noExecutionToday': return { ...base, empty: true };
     case 'roleInPlay': return { ...base, roleId: journalRoleId(message.role),
       ...(base.sourceRoleId.toLowerCase() === 'alchemist' ? { text: `${alchemistReceipt(message.role)}。` } : {}) };
     case 'abilityGrant': return { ...base, roleId: journalRoleId(message.role), grantDirection: message.direction };
-    case 'alignmentPlayers': return {...base, alignment: message.alignment, playerIds: message.players.map(player => String(player.seat))};
+    case 'alignmentPlayers': return { ...base, alignment: message.alignment, playerIds: playerIds(message.players) };
     case 'teamRecognition': {
-      const demonIds = message.demons.map(player => String(player.seat));
+      const demonIds = playerIds(message.demons);
       if (message.audience === 'demon' && (message.groupRole === 'legion' || base.sourceRoleId.toLowerCase() === 'legion')) {
         return { ...base, sourceRoleId: 'Legion', sourceLabel: '邪恶互认', text: '同组军团玩家', playerIds: demonIds };
       }
-      return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds, audience: message.audience, ...(message.audience === 'demon' && message.marionetteSeats ? { marionetteIds: message.marionetteSeats.map(String) } : {}), minionIds: message.minions.map(player => String(player.seat)) } };
+      return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: '', demonIds, audience: message.audience, ...(message.audience === 'demon' && message.marionetteSeats ? { marionetteIds: message.marionetteSeats.map(String) } : {}), minionIds: playerIds(message.minions) } };
     }
-    case 'evilRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: String(message.demon.seat), minionIds: message.minions.map(p => String(p.seat)) } };
+    case 'evilRecognition': return { ...base, sourceLabel: '邪恶互认', recognition: { demonId: String(message.demon.seat), minionIds: playerIds(message.minions) } };
     case 'demonBluffs': return { ...base, sourceLabel: '恶魔伪装', roleIds: message.bluffs.map(journalRoleId) };
-    default: return unreachable(message);
+    default: return unhandledInformation(message);
   }
 }

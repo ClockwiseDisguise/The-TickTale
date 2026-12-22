@@ -2,7 +2,7 @@ import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core
 import { journalRoleId, journalRoleName, renderInformation, renderJournalEntry } from './journalRendering';
 import { playerName } from '../text/playerName';
 import { organGrinderChoice, rolePresentation } from '../actions/roleCopy';
-import { alchemistReceipt } from '@ticktale/characters/reference';
+import { alchemistReceipt, informationPlayerNames, unhandledInformation } from '@ticktale/characters/reference';
 import { verdictReasonText } from '@ticktale/characters/journal-text';
 
 export interface JournalReader {
@@ -80,47 +80,51 @@ export function artistAnswerLabel(answer: 'yes' | 'no' | 'unknown'): string {
 /** This describes the delivered message, without substituting current roles or mechanical truth. */
 export function informationText(message: GameInformation, recipient?: number, reader: JournalReader = {}, displayRole?: string): string {
   const name = (seat: number) => seatName(seat, reader);
-  const names = (seats: readonly number[]) => joinNames(seats, reader);
+  const names = (players: readonly { seat: number }[]) => joinList(informationPlayerNames(players, name));
+  const receipt = () => renderInformation(message, name).replace(/[。]+$/u, '');
   const isSelf = recipient === undefined || recipient === reader.selfSeat;
   switch (message.type) {
     case 'secretWord': return `秘密词是「${message.word}」`;
     case 'langzhongWord': return `能力提示词为「${message.word}」`;
     case 'secretPhrase': return `秘密短语是「${message.phrase}」`;
     case 'permanentCaretaker': return '已接手小怪宝，将一直照看到游戏结束';
-    case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment': return renderInformation(message, name).replace(/[。]+$/u, '');
     case 'madnessAlignment': return `你需疯狂地证明${name(message.player.seat)}属于${factionName(message.alignment)}阵营`;
     case 'highPriestessPlayer': return `说书人建议${isSelf ? '你' : ''}与${name(message.player.seat)}交谈`;
     case 'shugenjaDirection': return `距离${isSelf ? '你' : '自己'}最近的邪恶玩家在${message.direction === 'clockwise' ? '顺时针' : '逆时针'}方向`;
     case 'kingRole': return `${journalRoleName(message.role)}仍然存活`;
+    case 'preacherChosen': case 'puzzlemasterDemon': case 'bountyHunterPlayer': case 'villageIdiotAlignment':
     case 'gudiaoRole': case 'tixingguanRole': case 'heshangTriggered': case 'chongfeiException':
     case 'yishiAnswer': case 'yinyangshiRoles': case 'qintianjianDirection':
-    case 'yinlurenHit': case 'fangshiRoles': case 'zhifuDeath': case 'noblePlayers': case 'bingbiPlayer': case 'stewardPlayer': case 'dianxiaoerGuests': case 'knightPlayers': case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingKnown': case 'choirboyDemon': return renderInformation(message, name).replace(/[。]+$/u, '');
+    case 'yinlurenHit': case 'fangshiRoles': case 'zhifuDeath': case 'noblePlayers':
+    case 'bingbiPlayer': case 'stewardPlayer': case 'dianxiaoerGuests': case 'knightPlayers':
+    case 'generalAdvantage': case 'nightwatchmanKnown': case 'fishermanAdvice': case 'kingKnown': case 'choirboyDemon':
+    case 'alignmentPlayers': return receipt();
     case 'dreamerRoles': return `${name(message.player.seat)}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`;
     case 'abilityMalfunctionCount': return message.count ? `自上个黎明到现在有${message.count}名玩家的能力因其他角色而产生异常` : '自上个黎明到现在没有玩家的能力受其他角色干扰';
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票`;
     case 'minionNominated': return `今天白天${message.yes ? '有' : '没有'}爪牙发起过提名`;
-    case 'sameAlignment': return `${names(message.players.map(player => player.seat))}${message.yes ? '属于同一阵营' : '属于不同阵营'}`;
+    case 'sameAlignment': return `${names(message.players)}${message.yes ? '属于同一阵营' : '属于不同阵营'}`;
     case 'artistAnswer': return `问题「${message.question}」的答案是「${artistAnswerLabel(message.answer)}」`;
     case 'savantStatements': return `第一条「${message.statements[0]}」，第二条「${message.statements[1]}」`;
     case 'jugglerCount': return `公开猜测中有${message.count}次正确`;
-    case 'demonKillerAmongTwo': return `${names(message.players.map(player => player.seat))}中有一人是${message.trigger === 'selection' ? '选中' : '杀死'}${isSelf ? '你' : '自己'}的恶魔`;
+    case 'demonKillerAmongTwo': return `${names(message.players)}中有一人是${message.trigger === 'selection' ? '选中' : '杀死'}${isSelf ? '你' : '自己'}的恶魔`;
     case 'madness': return isSelf
       ? `洗脑师要求你疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`
       : `需疯狂地证明自己是${journalRoleName(message.role)}，直到第${message.untilDawn}天黎明，否则可能被处决`;
     case 'identity': return `${isSelf ? '你的角色' : '角色'}是${journalRoleName(message.role)}，属于${factionName(message.alignment)}阵营`;
     case 'nightWake': return `看到${name(message.seat)}醒来`;
     case 'abilityState': return `能力已${message.permanent ? '永久失效' : message.active ? '恢复' : '失效'}`;
-    case 'abilityChoice': return `${journalRoleName(message.role)}选择了${names(message.players.map(player => player.seat))}`;
+    case 'abilityChoice': return `${journalRoleName(message.role)}选择了${names(message.players)}`;
     case 'alignment': return `${isSelf ? '你的' : ''}阵营变为${factionName(message.alignment)}`;
     case 'wokeCount': return message.count ? `所选玩家中有${message.count}人当晚因自身能力醒来` : '所选玩家当晚均未因自身能力醒来';
     case 'outsiderRoles': return message.roles.length ? `在场外来者是${message.roles.map(journalRoleName).join('、')}` : '场上没有外来者';
-    case 'lunaticChoice': return `${name(message.player.seat)}是疯子${message.roles?.length ? `，本次选择了${message.roles.map(journalRoleName).join('、')}` : message.targets.length ? `，本次选择了${names(message.targets.map(player => player.seat))}` : ''}`;
+    case 'lunaticChoice': return `${name(message.player.seat)}是疯子${message.roles?.length ? `，本次选择了${message.roles.map(journalRoleName).join('、')}` : message.targets.length ? `，本次选择了${names(message.targets)}` : ''}`;
     case 'evilNeighborPairs': return message.count ? `场上有 ${message.count} 对相邻的邪恶玩家` : '场上没有相邻的邪恶玩家';
     case 'evilNeighborCount': return message.count ? `邻座中有 ${message.count} 名邪恶玩家` : '邻座中没有邪恶玩家';
     case 'demonMinionDistance': return `恶魔与最近爪牙的距离为 ${message.count}`;
     case 'deadEvilCount': return message.count ? `已死亡玩家中有 ${message.count} 名邪恶玩家` : '已死亡玩家中没有邪恶玩家';
-    case 'twoPlayersOneRole': return `${names(message.players.map(player => player.seat))}中有一人是${journalRoleName(message.role)}`;
-    case 'demonAmongTwo': return `${names(message.players.map(player => player.seat))}中${message.yes ? '有' : '没有'}恶魔`;
+    case 'twoPlayersOneRole': return `${names(message.players)}中有一人是${journalRoleName(message.role)}`;
+    case 'demonAmongTwo': return `${names(message.players)}中${message.yes ? '有' : '没有'}恶魔`;
     case 'balloonistPlayer': return `${isSelf ? '你' : name(recipient)}得知的玩家是${name(message.player.seat)}`;
     case 'playerRole': return `${name(message.player.seat)}的角色是${journalRoleName(message.role)}`;
     case 'executedRole': return seatShowsRole(reader, message.player.seat, message.role)
@@ -131,15 +135,14 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'noExecutionToday': return '今天无人死于处决';
     case 'abilityGrant': return `${isSelf ? '你' : ''}${message.direction === 'given' ? '授予' : '获得'}了${journalRoleName(message.role)}的能力`;
     case 'roleInPlay': return displayRole?.toLowerCase() === 'alchemist'
-      ? alchemistReceipt(message.role, isSelf ? '你' : '自己') : renderInformation(message, name).replace(/[。]+$/u, '');
-    case 'alignmentPlayers': return renderInformation(message, name).replace(/[。]+$/u, '');
+      ? alchemistReceipt(message.role, isSelf ? '你' : '自己') : receipt();
     case 'teamRecognition': {
-      if (message.audience === 'demon' && (message.groupRole === 'legion' || displayRole?.toLowerCase() === 'legion')) return `同组军团玩家是${names(message.demons.map(player => player.seat))}`;
-      if (message.audience === 'demon') return `爪牙候选：${names(message.minions.map(player => player.seat)) || '无'}`;
-      return renderInformation(message, name).replace(/[。]+$/u, '');
+      if (message.audience === 'demon' && (message.groupRole === 'legion' || displayRole?.toLowerCase() === 'legion')) return `同组军团玩家是${names(message.demons)}`;
+      if (message.audience === 'demon') return `爪牙候选：${names(message.minions) || '无'}`;
+      return receipt();
     }
     case 'evilRecognition': {
-      const others = message.minions.filter(player => player.seat !== recipient).map(player => player.seat);
+      const others = message.minions.filter(player => player.seat !== recipient);
       if (recipient === message.demon.seat) {
         return others.length ? `${isSelf ? '你的' : ''}爪牙是${names(others)}` : '本局没有爪牙';
       }
@@ -149,6 +152,7 @@ export function informationText(message: GameInformation, recipient?: number, re
       return `${name(message.demon.seat)}是恶魔，${others.length ? `同伴爪牙是${names(others)}` : '场上没有其他爪牙'}`;
     }
     case 'demonBluffs': return message.bluffs.length ? `伪装角色是${message.bluffs.map(journalRoleName).join('、')}` : '未提供伪装角色';
+    default: return unhandledInformation(message);
   }
 }
 

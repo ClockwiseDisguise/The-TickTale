@@ -159,5 +159,10 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'noMinions': return viewer === 'storyteller' ? `${prefix}告知${actor}：场上没有爪牙。` : '你得知场上没有爪牙。';
     case 'noExecutionToday': return viewer === 'storyteller' ? `${prefix}告知${actor}：今天无人因处决死亡。` : '你得知今天无人因处决死亡。';
     case 'outsiderRoles': return viewer === 'storyteller' ? `${prefix}告知${actor}：在场外来者角色为${roles.join('、') || '无'}。` : roles.length ? '你得知在场的外来者角色有：' : '你得知场上没有外来者。';
+    // 解谜大师的结果由私访卡展示，普通回执沿用通用标题。
+    case 'puzzlemasterDemon': return undefined;
+    default:
+      info.messageType satisfies never;
+      return undefined;
   }
 }
