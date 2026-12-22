@@ -10,8 +10,8 @@
 <path d="M228 56L258 56" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M246 48.8L258 56L246 63.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="522" y="4" width="213" height="104" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
-<text x="628.5" y="48" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">逐席投票</text>
-<text x="628.5" y="81" text-anchor="middle" font-size="21" fill="#183a52">玩家举手</text>
+<text x="628.5" y="48" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">玩家举手</text>
+<text x="628.5" y="81" text-anchor="middle" font-size="21" fill="#183a52">系统逐席计票</text>
 <path d="M485 56L515 56" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M503 48.8L515 56L503 63.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="779" y="4" width="213" height="104" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>

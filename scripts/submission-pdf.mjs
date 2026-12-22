@@ -300,7 +300,7 @@ function buildHtml({ title, markdown, mdDir, number }) {
       .replace(/<h([34])>(\d+\.\d+) /g, '<h$1 class="topic"><span class="ordinal">$2</span>')
       .replace(/<p><strong>([^<]+)<\/strong><\/p>/g, '<p class="subtitle">$1</p>');
     return `<section class="sheet" id="page-${page}">
-      <header><span><b>THE TICKTALE</b> <em>/</em> ${escapeHtml(book)}</span><span>${escapeHtml(chapter)}</span></header>
+      <header><span><b>THE TICKTALE</b> <em>/</em> ${escapeHtml(book)}</span><span>${escapeHtml(chapter.replace('　', ' '))}</span></header>
       <main>${html}</main>
       <footer><a href="#contents">返回目录</a><span>${pad(page)} <em>/</em> ${pad(groups.length+1)}</span></footer>
     </section>`;

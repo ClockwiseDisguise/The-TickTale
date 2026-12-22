@@ -9,8 +9,6 @@
 }
 * { box-sizing: border-box; }
 body {
-  --chapter-width: 3em;
-  --topic-width: 1.8em;
   margin: 0;
   font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
   font-size: 11pt;
@@ -19,7 +17,6 @@ body {
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
-.manual { --chapter-width: 4em; --topic-width: 2.3em; }
 .sheet {
   position: relative;
   width: 210mm;
@@ -79,8 +76,8 @@ h1, .chapter, .nav-title { font-family: "Noto Serif SC", "Songti SC", SimSun, se
 h2, h3, h4 { clear: both; margin: var(--block) 0 var(--gap); line-height: 1.48; color: var(--ink); }
 .chapter, .topic, .division { display: flex; align-items: baseline; }
 .ordinal {
-  flex: 0 0 var(--chapter-width);
-  margin-right: .58em;
+  flex: none;
+  margin-right: .42em;
   font: inherit;
   font-variant-numeric: tabular-nums;
   text-align: left;
@@ -93,7 +90,7 @@ h2, h3, h4 { clear: both; margin: var(--block) 0 var(--gap); line-height: 1.48; 
 .division { color: var(--pine); font-size: 13pt; }
 .division + .chapter { margin-top: 4px; }
 .topic { font-size: 15.5pt; }
-.topic .ordinal { flex-basis: var(--topic-width); color: var(--pine); margin-right: .35em; }
+.topic .ordinal { color: var(--pine); margin-right: .46em; }
 .chapter + .topic { margin-top: 0; }
 p { margin: 0 0 var(--gap); text-wrap: pretty; }
 .subtitle { font-size: 11.8pt; color: var(--pine); font-weight: 700; margin: var(--block) 0 5px; }
@@ -101,6 +98,21 @@ p { margin: 0 0 var(--gap); text-wrap: pretty; }
 figure { margin: var(--block) 0; }
 .figure__svg svg, figure img { display: block; width: 100%; height: auto; }
 figure img { border-radius: 5px; margin: auto; }
+.figure-row--2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6mm;
+  margin: var(--block) 0;
+}
+.figure-row--2 figure { margin: 0; }
+/* The two 446 px cards have different heights. Keep their printed edges aligned. */
+.figure-row--2:has(img[src$="/manual-target.png"]) { grid-template-columns: 565fr 464fr; }
+figure:has(img[src$="/manual-accept.png"]) {
+  float: right;
+  width: 46%;
+  margin: 3px 0 var(--gap) 6mm;
+}
+figure:has(img[src$="/manual-nomination.png"]) { width: 49%; }
 figure img[src$="/manual-room-choice.jpg"] { width: 90%; }
 figure:has(img[src$="/manual-lobby.jpg"]), figure:has(img[src$="/manual-wiki.jpg"]) {
   width: 48%;
@@ -171,7 +183,7 @@ nav { margin: 0 18mm; }
 .nav-title { font-size: 16pt; font-weight: 700; color: var(--ink); padding-bottom: 3mm; border-bottom: 1.6px solid var(--ink); }
 .nav-title span { color: var(--muted); font: 9pt "Microsoft YaHei",sans-serif; }
 nav a { color: var(--ink); font-size: 12pt; padding: 4mm 0; border-bottom: 1px solid var(--hair); }
-nav .ordinal { font-weight: 700; margin-right: .7em; }
+nav .ordinal { font-weight: 700; margin-right: .52em; }
 nav i { flex: 1; }
 nav b { font: bold 12pt Arial, sans-serif; color: var(--pine); }
 .metadata { position: absolute; left: 18mm; bottom: 13mm; color: var(--muted); line-height: 1.9; font-size: 10pt; }
@@ -181,6 +193,7 @@ nav b { font: bold 12pt Arial, sans-serif; color: var(--pine); }
 .manual .summary { margin-top: 6mm; margin-bottom: 4mm; font-size: 11pt; }
 .manual nav a { padding: .9mm 0; font-size: 11pt; border-bottom: none; }
 .manual nav a.part { padding-top: 2.5mm; color: var(--pine); font-weight: 700; font-size: 11.5pt; }
-.manual nav a.entry { padding-left: 1.5em; }
+.manual nav a.entry { padding-left: .5em; }
+.manual nav a.entry .ordinal { flex-basis: 4em; text-align: right; }
 .manual nav i { border-bottom: 1px dotted var(--hair); flex: 1; margin: 0 1em .18em; }
 .manual nav b { font-size: 11pt; }
