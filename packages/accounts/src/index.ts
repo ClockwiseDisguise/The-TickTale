@@ -40,7 +40,8 @@ export type {
 export type {
   AccountAiTrialRecord, AccountEmailUpdateResult, AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository,
   AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository, AiTrialConfigRecord,
-  AiTrialDailyUsageRecord, AiTrialPreferenceMode, AiTrialRepository, AiTrialTotalsRecord, AvatarFrameRecord,
+  AiTrialDailyUsageRecord, AiTrialPreferenceMode, AiTrialRepository, AiTrialTotalsRecord, AssetRecordBase,
+  AssetRepository, AvatarFrameRecord,
   AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository, CardBackRecord, CardBackRepository,
   CreateCustomScriptResult, CredentialCipher, CustomScriptListOptions, CustomScriptRecord, CustomScriptRef,
   CustomScriptRepository, CustomScriptSummary, ImportCustomScriptResult, PasswordHasher,

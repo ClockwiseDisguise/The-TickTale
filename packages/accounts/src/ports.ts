@@ -119,8 +119,11 @@ export interface AccountRepository {
   findLastActive(ids: readonly AccountId[]): Promise<ReadonlyMap<AccountId, number>>;
 }
 
-/** 管理员维护的头像框素材；image 是规范化 Data URL，版本为内容摘要。 */
-export interface AvatarFrameRecord {
+/**
+ * 装扮素材记录的公共字段：image 是规范化 Data URL，版本为内容摘要，
+ * 时间戳与 disabledAt 支撑目录排序、管理端排查与启停。
+ */
+export interface AssetRecordBase {
   readonly id: string;
   readonly name: string;
   readonly image: string;
@@ -130,24 +133,25 @@ export interface AvatarFrameRecord {
   readonly disabledAt: number | null;
 }
 
-export interface AvatarFrameRepository {
-  list(includeDisabled: boolean): Promise<readonly AvatarFrameRecord[]>;
-  find(id: string): Promise<AvatarFrameRecord | undefined>;
-  insert(record: AvatarFrameRecord): Promise<void>;
-  update(record: AvatarFrameRecord): Promise<void>;
+/** 装扮素材仓库的公共读写契约；三种素材各自保留独立表与记录类型。 */
+export interface AssetRepository<T extends AssetRecordBase> {
+  list(includeDisabled: boolean): Promise<readonly T[]>;
+  find(id: string): Promise<T | undefined>;
+  insert(record: T): Promise<void>;
+  update(record: T): Promise<void>;
   /** 物理删除；删除不存在的条目是空操作。账号引用由用例层在删除后清理。 */
   delete(id: string): Promise<void>;
 }
 
+/** 管理员维护的头像框素材。 */
+export interface AvatarFrameRecord extends AssetRecordBase {}
+
+export type AvatarFrameRepository = AssetRepository<AvatarFrameRecord>;
+
 /**
- * 管理员维护的聊天气泡主题；image 是规范化 Data URL，版本为内容摘要。
- * 宽高由服务端解析文件头得到，切片为 border-image-slice 四条切线。
+ * 管理员维护的聊天气泡主题；宽高由服务端解析文件头得到，切片为 border-image-slice 四条切线。
  */
-export interface BubbleThemeRecord {
-  readonly id: string;
-  readonly name: string;
-  readonly image: string;
-  readonly version: string;
+export interface BubbleThemeRecord extends AssetRecordBase {
   readonly width: number;
   readonly height: number;
   readonly sliceTop: number;
@@ -157,41 +161,17 @@ export interface BubbleThemeRecord {
   /** 渲染缩放，整数千分比（620 = 0.62）。 */
   readonly scaleBp: number;
   readonly textColor: string;
-  readonly createdAt: number;
-  readonly updatedAt: number;
-  readonly disabledAt: number | null;
 }
 
-export interface BubbleThemeRepository {
-  list(includeDisabled: boolean): Promise<readonly BubbleThemeRecord[]>;
-  find(id: string): Promise<BubbleThemeRecord | undefined>;
-  insert(record: BubbleThemeRecord): Promise<void>;
-  update(record: BubbleThemeRecord): Promise<void>;
-  /** 物理删除；删除不存在的条目是空操作。账号引用由用例层在删除后清理。 */
-  delete(id: string): Promise<void>;
-}
+export type BubbleThemeRepository = AssetRepository<BubbleThemeRecord>;
 
 /** 管理员维护的牌背素材；宽高由服务端解析文件头得到，仅收 PNG / WebP。 */
-export interface CardBackRecord {
-  readonly id: string;
-  readonly name: string;
-  readonly image: string;
-  readonly version: string;
+export interface CardBackRecord extends AssetRecordBase {
   readonly width: number;
   readonly height: number;
-  readonly createdAt: number;
-  readonly updatedAt: number;
-  readonly disabledAt: number | null;
 }
 
-export interface CardBackRepository {
-  list(includeDisabled: boolean): Promise<readonly CardBackRecord[]>;
-  find(id: string): Promise<CardBackRecord | undefined>;
-  insert(record: CardBackRecord): Promise<void>;
-  update(record: CardBackRecord): Promise<void>;
-  /** 物理删除；删除不存在的条目是空操作。账号引用由用例层在删除后清理。 */
-  delete(id: string): Promise<void>;
-}
+export type CardBackRepository = AssetRepository<CardBackRecord>;
 
 /** 账号级 AI 模型配置的存储载荷；payload 是密文，仓库不解析内容。 */
 export interface AiSettingsRecord {
