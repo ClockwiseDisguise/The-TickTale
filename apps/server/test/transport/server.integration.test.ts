@@ -5,13 +5,23 @@ import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION, clientRequestSchema, serverMessageSchema, type ClientRequest, type DecisionDto, type JournalPageDto, type SnapshotDto, type ServerResponse } from '@ticktale/protocol';
 import { createTestServer, captchaInput, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
-import { type JournalEntry, createDecisionGateway } from '@ticktale/core';
-import { createOfficialRegistry, fortuneTeller } from '@ticktale/characters';
+import { type InformationPlan, type JournalEntry, createDecisionGateway } from '@ticktale/core';
+import { createOfficialRegistry, fortuneTeller, troubleBrewingCatalogue } from '@ticktale/characters';
 import { createScriptedStoryteller } from '../support/scripted-storyteller.js';
-import { standardScript } from '../../src/application/rooms/roles.js';
+
+// 使用固定的联机剧本，额外加入声明审核用的造谣者，避免全量注册表增长影响协议校验。
+const testScript = {
+  id: 'ws-integration', name: '联机验收', minPlayers: 5, maxPlayers: 15,
+  roles: [...troubleBrewingCatalogue.map(role => role.id), 'gossip'],
+};
+
+function answerInformationPlan(plan: InformationPlan) {
+  const option = plan.options.find(option => option.id === plan.defaultOptionId) ?? plan.options[0]!;
+  return { planId: plan.id, revision: plan.revision, optionId: option.id };
+}
 
 function testSetup(roles: readonly string[] = ['fortuneteller', 'soldier', 'empath', 'poisoner', 'imp']) {
-  return { seatCount: 5, script: standardScript(createOfficialRegistry()),
+  return { seatCount: 5, script: testScript,
     times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
     rolePresets: roles.map((role, i) => ({ seat: i + 1, role })) };
 }
@@ -83,7 +93,7 @@ const cleanup: (() => Promise<void>)[] = [];
 it('revalidates Spy capability on real WS replay, reconnect, finish and membership loss', async () => {
   const { peers, host, roomId, origin, cookies } = await preparedRoom();
   const roles = ['mayor', 'soldier', 'virgin', 'spy', 'imp'];
-  const configuration = { seatCount: 5, script: standardScript(createOfficialRegistry()),
+  const configuration = { seatCount: 5, script: testScript,
     times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 5 },
     rolePresets: roles.map((role,i)=>({seat:i+1,role})) };
   expect((await host.request('room.setVisibility',{roomId,visibility:'public'})).ok).toBe(true);
@@ -145,6 +155,7 @@ describe('minimal real HTTP + WebSocket game', () => {
         if (question.type !== 'freeform') throw new Error('Expected information question');
         if (question.form?.type === 'confirmation') return { confirmed: true };
         if (question.form?.type === 'information') return question.form.value;
+        if (question.form?.type === 'informationPlan') return answerInformationPlan(question.form.plan);
         if (question.form?.type === 'recognition') return true;
         if (question.form?.type === 'bluffs') return question.form.roles.slice(0, 3).map(role => role.id);
         if (question.form?.type === 'pairInformation') {
@@ -184,7 +195,7 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect(sharedSetup.configuration).toBeUndefined();
     expect(sharedSetup.setup).not.toHaveProperty('distribution');
     expect(sharedSetup.setup.script).toBeNull();
-    const configuration = { seatCount: 5, script: { ...standardScript(createOfficialRegistry()), id: 'local-tb' },
+    const configuration = { seatCount: 5, script: { ...testScript, id: 'local-tb' },
       times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 5 },
       rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({ seat: i + 1, role })),
     };
@@ -198,9 +209,7 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect(dealt.setup.times).toEqual(configuration.times);
     expect(dealt.game?.players.map(player => player.role)).toEqual(configuration.rolePresets.map(preset => preset.role));
     expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
-    await host.snapshot(snapshot => snapshot.game?.decisions[0]?.type === 'recognition');
-    expect((await peers[1]!.request('storyteller.control', { roomId, mode: 'automated' })).ok).toBe(false);
-    expect((await host.request('storyteller.control', { roomId, mode: 'automated' })).ok).toBe(true);
+    // 五人局没有邪恶互认，首个可移交的说书人裁决是投毒确认。
     await host.snapshot(snapshot => snapshot.game?.decisions[0]?.ownerSeat === 4);
     const player = await peers[4]!.snapshot(snapshot => snapshot.game?.decisions[0]?.ownerSeat === 4);
     expect(player.game!.decisions[0]!.deadline! - player.serverTime).toBeGreaterThan(25_000);
@@ -208,6 +217,9 @@ describe('minimal real HTTP + WebSocket game', () => {
     expect(player.game).not.toHaveProperty('storytellerControl');
     expect(player.game!.decisions[0]!.canAnswer).toBe(true);
     expect((await peers[4]!.request('decision.answer', { roomId, decisionId: player.game!.decisions[0]!.id, answer: [{ seat: 1 }] })).ok).toBe(true);
+    await host.snapshot(snapshot => snapshot.game?.decisions[0]?.type === 'confirmation');
+    expect((await peers[1]!.request('storyteller.control', { roomId, mode: 'automated' })).ok).toBe(false);
+    expect((await host.request('storyteller.control', { roomId, mode: 'automated' })).ok).toBe(true);
     const completed = await host.snapshot(snapshot => snapshot.game?.lifecycle === 'running' && !snapshot.game.busy, 'scripted first night');
     expect(completed.game!.decisions).toHaveLength(0);
     expect(completed.game!.storytellerControl?.status).toBe('idle');
@@ -328,7 +340,7 @@ describe('minimal real HTTP + WebSocket game', () => {
     };
     let host = await connect(0);
     expect((await host.request('room.chooseStoryteller', { roomId: room.id, kind: 'human' })).ok).toBe(true);
-    expect((await host.request('room.setScript', { roomId: room.id, script: standardScript(createOfficialRegistry()) })).ok).toBe(true);
+    expect((await host.request('room.setScript', { roomId: room.id, script: testScript })).ok).toBe(true);
     const players: BrowserPeer[] = [];
     for (let index = 1; index < 6; index++) {
       const peer = await connect(index); players.push(peer);
@@ -359,11 +371,7 @@ describe('minimal real HTTP + WebSocket game', () => {
       let answer: unknown;
       if (decision.type === 'confirmation') answer = { confirmed: true };
       else if (decision.type === 'information') answer = decision.information!.value;
-      else if (decision.type === 'informationPlan') {
-        const plan = decision.informationPlan!.plan;
-        const option = plan.options.find(option => option.id === plan.defaultOptionId) ?? plan.options[0]!;
-        answer = { planId: plan.id, revision: plan.revision, optionId: option.id };
-      }
+      else if (decision.type === 'informationPlan') answer = answerInformationPlan(decision.informationPlan!.plan);
       else if (decision.type === 'recognition') answer = true;
       else if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
       else if (decision.type === 'pairInformation') {
@@ -564,7 +572,7 @@ it('keeps an ended game finished when stats persistence fails', async () => {
   }
   const host = peers[0]!;
   const players = peers.slice(1);
-  expect((await host.request('room.setScript', { roomId, script: standardScript(createOfficialRegistry()) })).ok).toBe(true);
+  expect((await host.request('room.setScript', { roomId, script: testScript })).ok).toBe(true);
 
   expect((await host.request('game.start', { roomId, configuration: testSetup(['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp']) })).ok).toBe(true);
 
@@ -573,9 +581,10 @@ it('keeps an ended game finished when stats persistence fails', async () => {
   const answerDecision = async (decision: DecisionDto) => {
     let answer: unknown;
     if (decision.type === 'confirmation') answer = { confirmed: true };
-      else if (decision.type === 'information') answer = decision.information!.value;
-      else if (decision.type === 'recognition') answer = true;
-      else if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
+    else if (decision.type === 'information') answer = decision.information!.value;
+    else if (decision.type === 'informationPlan') answer = answerInformationPlan(decision.informationPlan!.plan);
+    else if (decision.type === 'recognition') answer = true;
+    else if (decision.type === 'bluffs') answer = decision.roles.slice(0, 3);
     else if (decision.type === 'pairInformation') {
       const pair = decision.pairs[0];
       answer = pair ? { type: 'twoPlayersOneRole', players: [{ seat: pair.first }, { seat: pair.second }], role: pair.roles[0] }
@@ -634,7 +643,7 @@ async function preparedRoom(options: Parameters<typeof createTestServer>[0] = {}
     if (peers.length > 1 && peers.length <= 6) expect((await peer.request('room.sit', { roomId, seat: peers.length - 1 })).ok).toBe(true);
   }
   const host = peers[0]!;
-  expect((await host.request('room.setScript', { roomId, script: standardScript(createOfficialRegistry()) })).ok).toBe(true);
+  expect((await host.request('room.setScript', { roomId, script: testScript })).ok).toBe(true);
 
   expect((await host.request('room.setVisibility', { roomId, visibility: 'storyteller' })).ok).toBe(true);
   return { server, origin, peers, host, roomId, cookies, stop };
@@ -685,11 +694,12 @@ it('waits after dealing and keeps red-herring selection directly before the play
   expect((await host.request('game.command', { roomId, command: { type: 'enterDay' } })).ok).toBe(false);
   expect((await host.request('game.command', { roomId, command: { type: 'enterNight' } })).ok).toBe(true);
   const seen: string[] = [];
-  for (let index = 0; index < 9; index++) {
+  for (let index = 0; index < 6; index++) {
     const current = await host.snapshot(s => !!s.game?.decisions.length);
     const decision = current.game!.decisions[0]!;
     seen.push(`${decision.type}:${decision.roleId}:${decision.ownerSeat ?? 'storyteller'}`);
     const answer = decision.type === 'confirmation' ? { confirmed: true } : decision.type === 'information' ? decision.information!.value : decision.type === 'recognition' ? true : decision.type === 'bluffs' ? decision.roles.slice(0, 3)
+      : decision.type === 'informationPlan' ? answerInformationPlan(decision.informationPlan!.plan)
       : decision.ownerSeat === 4 ? [4] : decision.ownerSeat === 1 ? [2, 5] : [2];
     const owner = decision.ownerSeat === undefined ? host : peers[decision.ownerSeat]!;
     if (decision.ownerSeat !== undefined) {
@@ -701,9 +711,8 @@ it('waits after dealing and keeps red-herring selection directly before the play
     await host.snapshot(s => !s.game?.decisions.some(item => item.id === decision.id));
   }
   expect(seen).toEqual([
-    'recognition:imp:storyteller', 'recognition:imp:storyteller', 'bluffs:imp:storyteller',
-    'choosePlayer:poisoner:4', 'confirmation:poisoner:storyteller', 'information:empath:storyteller',
-    'choosePlayer:fortuneteller:storyteller', 'choosePlayer:fortuneteller:1', 'information:fortuneteller:storyteller',
+    'choosePlayer:poisoner:4', 'confirmation:poisoner:storyteller', 'informationPlan:empath:storyteller',
+    'choosePlayer:fortuneteller:storyteller', 'choosePlayer:fortuneteller:1', 'informationPlan:fortuneteller:storyteller',
   ]);
   await host.snapshot(s => s.game?.lifecycle === 'running' && !s.game.busy);
 }, 30_000);

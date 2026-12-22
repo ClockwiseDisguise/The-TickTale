@@ -17,6 +17,13 @@ vi.mock('@ticktale/content/knowledge/full', { spy: true });
 const owner = 'owner' as AccountId;
 const question: StorytellerQuestion = { type: 'freeform', prompt: 'confirm', form: { type: 'confirmation' }, schema: { parse: value => value } };
 const credentials = [{ apiKey: 'test', baseUrl: 'https://test.invalid', model: 'test' }];
+function personalServices(loadCredentials: () => Promise<typeof credentials>): AccountServices {
+  return {
+    aiSettings: { credentials: loadCredentials },
+    aiTrial: { resolveTrialCredentialForAccount: async () => ({ source: 'personal' }) },
+  } as unknown as AccountServices;
+}
+
 const snapshot = (): StorytellerContextSnapshot => ({ gameId: 'g', phase: 'night', day: 1,
   players: [], scriptRoles: [], journal: [], releasedJournalSeqs: [] });
 
@@ -26,7 +33,7 @@ it('routes system bluff selection through the real host without loading a fictio
   const fetch = vi.fn(async () => ({ok:true,status:200,json:async()=>({choices:[{message:{content:JSON.stringify({answer:choices})}}]})}));
   const provider = createRoomLlmStoryteller({
     ownerId:owner, getSnapshot:snapshot,
-    services:{aiSettings:{credentials:async()=>credentials}} as unknown as AccountServices,
+    services: personalServices(async () => credentials),
     fetch,
   });
   const answer = await provider.decide({type:'freeform',prompt:'选择三个不在场的善良伪装角色',systemId,roleId:systemId,
@@ -39,7 +46,7 @@ it('routes system bluff selection through the real host without loading a fictio
 
 function recordPrompts(getSnapshot: (question: StorytellerQuestion) => StorytellerContextSnapshot) {
   const loadCredentials = vi.fn(async () => credentials);
-  const services = { aiSettings: { credentials: loadCredentials } } as unknown as AccountServices;
+  const services = personalServices(loadCredentials);
   const prompts: string[] = [];
   const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot,
     fetch: async (_url, init) => {
@@ -86,7 +93,7 @@ describe('room LLM storyteller context and routing', () => {
   it('attaches only both requested director cards in the user guide and records the asset digests for initial and repair', async () => {
     const cards = await loadStorytellerRoles(createOfficialRegistry().all().map(role => publicRoleAssetId(role.id)));
     const traces: { contentDigest?: string; promptDigest?: string; requestBody: string }[] = [];
-    const services = { aiSettings: { credentials: async () => credentials } } as unknown as AccountServices;
+    const services = personalServices(async () => credentials);
     let calls = 0;
     const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: snapshot,
       traceRequestId: () => 'q', onTrace: start => {
@@ -117,7 +124,7 @@ describe('room LLM storyteller context and routing', () => {
     const summaries: unknown[] = [];
     const usage = createRoomGameUsage('room', 'g', value => summaries.push(value));
     let requests = 0;
-    const services = { aiSettings: { credentials: () => new Promise(resolve => { release = resolve; started(); }) } } as unknown as AccountServices;
+    const services = personalServices(() => new Promise(resolve => { release = resolve; started(); }));
     const provider = createRoomLlmStoryteller({ services, ownerId: owner, signal: usage.signal, onRequest: usage.observe('storyteller', 0),
       getSnapshot: () => ({ gameId: 'g', phase: 'night', day: 0, players: [], scriptRoles: [], journal: [], releasedJournalSeqs: [] }),
       fetch: async () => { requests++; throw new Error('request should have been cancelled'); } });
@@ -133,7 +140,7 @@ describe('room LLM storyteller context and routing', () => {
     let current: StorytellerContextSnapshot = {gameId: 'g', phase: 'night', day: 0, players: [],
       scriptRoles: [{id: 'recluse'}, {id: 'fortuneteller'}], journal: [], releasedJournalSeqs: []};
     const bodies: {messages: {content: string}[]}[] = [];
-    const services = {aiSettings: {credentials: async () => [{apiKey: 'key', baseUrl: 'https://example.test/v1', model: 'test'}]}} as unknown as AccountServices;
+    const services = personalServices(async () => [{ apiKey: 'key', baseUrl: 'https://example.test/v1', model: 'test' }]);
     const provider = createRoomLlmStoryteller({services, ownerId: owner, getSnapshot: () => current,
       fetch: async (_url, init) => { bodies.push(JSON.parse(init.body)); return {ok: true, status: 200,
         json: async () => ({choices: [{message: {content: bodies.length === 1 ? '{"answer":{"role":"recluse"}}' : '{"answer":"good"}'}}]})}; }});
@@ -154,7 +161,7 @@ describe('room LLM storyteller context and routing', () => {
   it('resolves fixed forms without reading credentials, context or network', async () => {
     const metrics: LlmStorytellerCallMetrics[] = [];
     const forbidden = () => { throw new Error('fixed forms must not perform external reads'); };
-    const services = { aiSettings: { credentials: forbidden } } as unknown as AccountServices;
+    const services = personalServices(forbidden);
     const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: forbidden,
       fetch: forbidden, onCall: metric => metrics.push(metric), now: () => 10,
     });
@@ -164,13 +171,13 @@ describe('room LLM storyteller context and routing', () => {
     expect(metrics).toEqual([{ route: 'fixed', questionType: 'freeform', outcome: 'success', attempts: 0, requests: 0, durationMs: 0, inputChars: 0 }]);
   });
   it('fails a discretionary production question when its working snapshot is unavailable', async () => {
-    const services = { aiSettings: { credentials: async () => [] } } as unknown as AccountServices;
+    const services = personalServices(async () => []);
     const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: () => undefined });
     await expect(provider.decide({type: 'chooseAlignment', prompt: 'choose'})).rejects.toMatchObject({ reason: 'failed', requests: 0 });
   });
   it('rejects a pinned rules revision different from the director snapshot before requesting credentials', async () => {
     const loadCredentials = vi.fn(async () => credentials);
-    const services = { aiSettings: { credentials: loadCredentials } } as unknown as AccountServices;
+    const services = personalServices(loadCredentials);
     const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: snapshot, knowledgeVersion: 'other-version' });
     await expect(provider.decide({ type: 'chooseAlignment', prompt: 'choose' })).rejects.toMatchObject({
       reason: 'failed', message: expect.stringContaining('other-version'), requests: 0,
@@ -181,7 +188,7 @@ describe('room LLM storyteller context and routing', () => {
     const current: StorytellerContextSnapshot = { gameId: 'g', day: 1, phase: 'night', scriptRoles: [{ id: 'empath' }],
       players: [{ seat: 2, role: 'drunk', perceivedRole: 'empath', alive: false, publicAlive: true, alignment: 'good', drunk: true, poisoned: true, deadVoteAvailable: true }],
       journal: [], releasedJournalSeqs: [] };
-    const services = { aiSettings: { credentials: async () => [{ apiKey: 'key', baseUrl: 'https://example.test/v1', model: 'test' }] } } as unknown as AccountServices;
+    const services = personalServices(async () => [{ apiKey: 'key', baseUrl: 'https://example.test/v1', model: 'test' }]);
     const bodies: string[] = [];
     const provider = createRoomLlmStoryteller({ services, ownerId: owner, getSnapshot: () => current,
       fetch: async (_url, init) => { bodies.push(init.body); return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"answer":"good"}' } }] }) }; },
