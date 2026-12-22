@@ -26,32 +26,34 @@ it('projects a real storyteller-held Poisoner choice through the complete snapsh
       readiness: { scriptSelected: true, seatCountInRange: true, allSeatsOccupied: true, allSeatsPreset: true, assignmentValid: true, canStart: true } },
     roles: [], personas: [], game: mapGameSnapshot(game.snapshot(view)), serverTime: 1,
   });
+  const expectPrivateChoice = () => {
+    for (const viewer of spectators) {
+      const projected = snapshotSchema.parse(transport(viewer)).game!;
+      expect(projected.decisions).toEqual([]);
+      expect(projected.actions.some(action => action.actorSeat === STORYTELLER_SEAT || action.roleId === 'poisoner')).toBe(false);
+      expect((projected.actionCards ?? []).some(card => card.displayRoleId === 'poisoner')).toBe(false);
+    }
+  };
   let night: Promise<unknown> | undefined;
   try {
     await game.start({ gameId: game.gameId, script, seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' } });
     night = game.dispatch({ type: 'enterNight' }, host); void night.catch(() => {});
     await expect.poll(() => game.pending[0]?.kind).toBe('storyteller');
-    const mapped = snapshotSchema.safeParse(transport(host));
-    expect(mapped.success).toBe(true);
-    if (!mapped.success || !mapped.data.game) throw new Error('missing valid snapshot');
-    expect(mapped.data.game.decisions).toHaveLength(1);
-    expect(mapped.data.game.decisions[0]).toMatchObject({ kind: 'storyteller', type: 'choosePlayer', roleId: 'poisoner', candidates: [1, 2, 3, 4, 5] });
-    expect(mapped.data.game.decisions[0]).not.toHaveProperty('actorSeat');
-    expect(mapped.data.game.actions.every(action => action.actorSeat > 0)).toBe(true);
-    expect(mapped.data.game.players.map(player => player.seat)).toEqual([1, 2, 3, 4, 5]);
-    for (const viewer of spectators) {
-      const projected = snapshotSchema.parse(transport(viewer));
-      expect(projected.game!.decisions).toEqual([]);
-      expect((projected.game!.actionCards ?? []).some(card => card.displayRoleId === 'poisoner')).toBe(false);
-    }
+    const mapped = snapshotSchema.parse(transport(host)).game;
+    if (!mapped) throw new Error('missing valid snapshot');
+    expect(mapped.decisions).toHaveLength(1);
+    expect(mapped.decisions[0]).toMatchObject({ kind: 'storyteller', type: 'choosePlayer', roleId: 'poisoner', candidates: [1, 2, 3, 4, 5] });
+    expect(mapped.decisions[0]).not.toHaveProperty('actorSeat');
+    expect(mapped.actions.filter(action => action.actorSeat === STORYTELLER_SEAT)).toMatchObject([{ roleId: 'poisoner', state: 'running' }]);
+    expect(mapped.players.map(player => player.seat)).toEqual([1, 2, 3, 4, 5]);
+    expectPrivateChoice();
     game.answer(game.pending[0]!.id, [2], true);
-    await expect.poll(() => game.pending.length).toBe(1);
-    expect(snapshotSchema.safeParse(transport(host)).success).toBe(true);
-    game.answer(game.pending[0]!.id, { confirmed: true }, true);
     await night;
-    expect(snapshotSchema.safeParse(transport(host)).success).toBe(true);
+    expect(game.pending).toHaveLength(0);
+    const completed = snapshotSchema.parse(transport(host)).game!;
+    expect(completed.actions.filter(action => action.actorSeat === STORYTELLER_SEAT)).toMatchObject([{ roleId: 'poisoner', state: 'completed' }]);
     expect(game.state.players[1]!.status.effects.some(effect => effect.kind === 'poisoned' && effect.state === 'active')).toBe(true);
     expect(game.state.nightAwakened).not.toContain(0);
-    for (const viewer of spectators) expect(snapshotSchema.parse(transport(viewer)).game!.decisions).toEqual([]);
+    expectPrivateChoice();
   } finally { game.close(); await night?.catch(() => {}); }
 });

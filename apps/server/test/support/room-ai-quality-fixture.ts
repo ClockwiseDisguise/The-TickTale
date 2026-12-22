@@ -262,6 +262,10 @@ function answerDecision(decision: DecisionDto): unknown {
     }
     case 'recognition': return true;
     case 'information': return decision.information!.value;
+    case 'informationPlan': {
+      const { plan } = decision.informationPlan!;
+      return { planId: plan.id, revision: plan.revision, optionId: plan.defaultOptionId ?? plan.options[0]!.id };
+    }
     case 'confirmation': return { confirmed: true };
     case 'grimoire': return { confirmed: true, ...(decision.grimoire!.editable ? { players: decision.grimoire!.players } : {}) };
     case 'bluffs': return decision.roles.slice(0, decision.max);

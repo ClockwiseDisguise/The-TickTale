@@ -3,7 +3,10 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createCredentialCipher, createOpenAdmissionPlugin } from '@ticktale/accounts';
+import {
+  createCredentialCipher, createOpenAdmissionPlugin,
+  DEFAULT_TRIAL_ACCOUNT_QUOTA, DEFAULT_TRIAL_DAILY_SITE_LIMIT, DEFAULT_TRIAL_MAX_AI_SEATS,
+} from '@ticktale/accounts';
 import type { AccountId, AiModelCapabilities } from '@ticktale/core';
 import {
   createInMemoryAdmissionPluginStateRepository,
@@ -46,6 +49,21 @@ function request(base: string, cookie: string, method: string, body?: unknown, p
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+async function expectEmptySettings(base: string, cookie: string, explicitMode: 'auto' | 'personal') {
+  const response = await request(base, cookie, 'GET');
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    entries: [], updatedAt: null,
+    trial: {
+      enabled: false, available: false, unavailableReason: 'disabled', eligible: true,
+      mode: 'personal', explicitMode, modelLabel: null, maxAiSeats: DEFAULT_TRIAL_MAX_AI_SEATS,
+      accountQuota: DEFAULT_TRIAL_ACCOUNT_QUOTA, accountUsed: 0, accountRemaining: DEFAULT_TRIAL_ACCOUNT_QUOTA,
+      siteDailyLimit: DEFAULT_TRIAL_DAILY_SITE_LIMIT, siteDailyUsed: 0, siteDailyRemaining: DEFAULT_TRIAL_DAILY_SITE_LIMIT,
+      nextResetAt: expect.any(Number),
+    },
   });
 }
 
@@ -137,9 +155,7 @@ describe('account AI settings HTTP API', () => {
     const primary = await createPreset(server.services, 'Primary', 'https://api.example.com/v1');
     const backup = await createPreset(server.services, 'Backup', 'https://backup.example.com/v1/');
 
-    const empty = await request(base, cookie, 'GET');
-    expect(empty.status).toBe(200);
-    expect(await empty.json()).toEqual({ entries: [], updatedAt: null });
+    await expectEmptySettings(base, cookie, 'auto');
 
     const put = await request(base, cookie, 'PUT', {
       entries: [
@@ -204,7 +220,8 @@ describe('account AI settings HTTP API', () => {
     const deleted = await request(base, cookie, 'DELETE');
     expect(deleted.status).toBe(200);
     expect(await deleted.json()).toEqual({ ok: true });
-    expect(await (await request(base, cookie, 'GET')).json()).toEqual({ entries: [], updatedAt: null });
+    // 清空模型只删除个人凭据，保存时选择的个人模式仍然有效。
+    await expectEmptySettings(base, cookie, 'personal');
   });
 
   it('stores the per-entry thinking mode, inherits it when omitted, and resets only on explicit auto', async () => {
@@ -287,7 +304,7 @@ describe('account AI settings HTTP API', () => {
     });
     expect(missingKey.status).toBe(400);
     expect((await missingKey.json() as ErrorBody).error.code).toBe('invalid-ai-settings');
-    expect(await (await request(base, cookie, 'GET')).json()).toEqual({ entries: [], updatedAt: null });
+    await expectEmptySettings(base, cookie, 'auto');
   });
 
   it('requires an active session', async () => {
@@ -537,7 +554,7 @@ describe('account AI settings HTTP API', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true });
     expect(upstream.requests[0]!.authorization).toBe('Bearer sk-draft');
-    expect(await (await request(base, cookie, 'GET')).json()).toEqual({ entries: [], updatedAt: null });
+    await expectEmptySettings(base, cookie, 'auto');
   });
 
   it('reports upstream failures without leaking the response body', async () => {

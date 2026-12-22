@@ -195,16 +195,21 @@ it('projects a real Barber swap and the Imp attack as distinct choices for the s
     const night = manager.dispatch(rid, host, { type: 'enterNight' });
     const pending = async (viewer: AccountId) => {
       await expect.poll(async () => (await manager.getGameSnapshot(rid, viewer)).decisions.length).toBeGreaterThan(0);
-      return (await manager.getGameSnapshot(rid, viewer)).decisions[0]!.decision.id;
+      return (await manager.getGameSnapshot(rid, viewer)).decisions[0]!.decision;
+    };
+    const confirm = async (reference: object) => {
+      const ruling = await pending(host);
+      expect(ruling).toMatchObject({ kind: 'storyteller', question: { form: { type: 'confirmation' }, reference } });
+      await manager.answerDecision(rid, host, ruling.id, { confirmed: true });
     };
     const read = async () => ({ room: { status: 'playing' }, setup: {}, game: mapGameSnapshot(await manager.getGameSnapshot(rid, demon)) }) as SnapshotDto;
-    const ownId = await pending(demon);
+    const ownId = (await pending(demon)).id;
     const own = planPlayerActions(await read(), false, 1000)[0]!;
     expect(own.task).toMatchObject({ kind: 'choosePlayers', min: 1, max: 1 });
     expect(own.task).not.toHaveProperty('grantedByOther');
     await manager.answerDecision(rid, demon, ownId, [1]);
-    await manager.answerDecision(rid, host, await pending(host), { confirmed: true });
-    const giftId = await pending(demon);
+    await confirm({ action: 'kill', targets: [1] });
+    const giftId = (await pending(demon)).id;
     const snapshot = await read();
     const gift = planPlayerActions(snapshot, false, 1000)[0]!;
     expect(snapshot.game!.decisions[0]).toMatchObject({ roleId: 'imp', actorSeat: 5, ownerSeat: 5 });
@@ -213,6 +218,7 @@ it('projects a real Barber swap and the Imp attack as distinct choices for the s
     expect(gift.task).not.toHaveProperty('roleId');
     await expect(manager.answerDecision(rid, demon, giftId, [2])).rejects.toThrow();
     await manager.answerDecision(rid, demon, giftId, []);
+    await confirm({ action: 'exchange', outcome: 'passed', targets: [] });
     await night.completed;
   } finally { manager.dispose(); }
 });

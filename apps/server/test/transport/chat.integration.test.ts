@@ -7,8 +7,7 @@ import {
   PROTOCOL_VERSION, clientRequestSchema, serverMessageSchema, snapshotSchema,
   type AccountProfileDto, type ChatMessageEventDto, type ChatViewDto, type ClientRequest, type ServerMessage, type ServerResponse,
 } from '@ticktale/protocol';
-import { createOfficialRegistry } from '@ticktale/characters';
-import { standardScript } from '../../src/application/rooms/roles.js';
+import { troubleBrewingCatalogue } from '@ticktale/characters';
 import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
 
 const USERNAMES = ['traveler', 'player1', 'player2', 'player3', 'player4', 'player5', 'player6', 'player7', 'observer'] as const;
@@ -79,8 +78,9 @@ async function connect(origin: string, cookie: string) {
 
 const CONFIGURATION = {
   seatCount: 5,
-  script: { ...standardScript(createOfficialRegistry()), id: 'chat-integration',
-    roles: standardScript(createOfficialRegistry()).roles.filter(id => !createOfficialRegistry().get(id)?.recognition?.concealsTeam) },
+  // 暗流涌动不隐藏邪恶同伴，七人开局后仍有足够的善良角色供恶魔伪装。
+  script: { id: 'chat-integration', name: '暗流涌动', minPlayers: 5, maxPlayers: 15,
+    roles: troubleBrewingCatalogue.map(role => role.id) },
   times: { night: 30, chat: 120, nomination: 20, debate: 45, vote: 5 },
   rolePresets: ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, index) => ({ seat: index + 1, role })),
 };

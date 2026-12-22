@@ -27,7 +27,8 @@ it('独立审查：私访问题等待说书人时，重发同一intent可恢复�
     await expect(manager.dispatch(rid,'p2' as AccountId,command).accepted).rejects.toThrow();
     await expect(manager.dispatch(rid,host,command).accepted).rejects.toThrow();
     const pending=(await manager.pendingDecisions(rid,host))[0]!;
-    await manager.answerDecision(rid,host,pending.id,{type:'artistAnswer',question:command.request.question,answer:'yes'});
+    const answer = { type: 'artistAnswer', question: command.request.question, answer: 'yes' };
+    await manager.answerDecision(rid, host, pending.id, { reference: answer, message: answer });
     await Promise.all([original.completed,replay.completed]);
   } finally { manager.dispose(); }
 });

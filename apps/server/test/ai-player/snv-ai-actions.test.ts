@@ -19,6 +19,7 @@ function snapshot(role: string, ability?: DayAbility): SnapshotDto {
   } as unknown as SnapshotDto;
 }
 const find = (current: SnapshotDto, ability: string, death = false) => planPlayerActions(current, death, 1000).find(plan => plan.ability === ability);
+const artistAnswer = { type: 'artistAnswer', question: '2号玩家是善良阵营吗？', answer: 'yes' } as const;
 
 describe('Sects & Violets AI formal actions', () => {
   it('Fisherman offers one private advice visit and respects its delivered quota', () => {
@@ -129,7 +130,9 @@ it.each([artist, savant])('dispatches $id private visits through the real bound 
     await operation.accepted;
     const pending = async () => (await manager.pendingDecisions(rid, host)).find(decision => decision.kind === 'storyteller');
     await expect.poll(pending).toBeDefined();
-    await manager.answerDecision(rid, host, (await pending())!.id, plugin.id === 'artist' ? { type: 'artistAnswer', question: '2号玩家是善良阵营吗？', answer: 'yes' } : { type: 'savantStatements', statements: ['2号是善良的', '3号是邪恶的'], truths: [true, false] });
+    await manager.answerDecision(rid, host, (await pending())!.id, plugin.id === 'artist'
+      ? { reference: artistAnswer, message: artistAnswer }
+      : { type: 'savantStatements', statements: ['2号是善良的', '3号是邪恶的'], truths: [true, false] });
     await operation.completed;
     const own = await manager.getSeatHistory(rid, actor, gameId, 1);
     const other = await manager.getSeatHistory(rid, 'p2' as AccountId, gameId, 2);
@@ -200,6 +203,11 @@ it('offers and consumes a Philosopher Artist visit from its real delivered choic
     const pendingChoice = async () => (await manager.pendingDecisions(rid, actor)).find(decision => decision.kind === 'choose');
     await expect.poll(pendingChoice).toBeDefined();
     await manager.answerDecision(rid, actor, (await pendingChoice())!.id, 'artist');
+    const pendingRuling = async () => (await manager.pendingDecisions(rid, host)).find(decision => decision.kind === 'storyteller');
+    await expect.poll(pendingRuling).toMatchObject({ question: {
+      form: { type: 'confirmation' }, reference: { action: 'gainAbility', role: 'artist' },
+    } });
+    await manager.answerDecision(rid, host, (await pendingRuling())!.id, { confirmed: true });
     await night.completed;
     await manager.dispatch(rid, host, { type: 'enterDay' }).completed;
     const read = async () => ({ ...snapshot('philosopher'), game: mapGameSnapshot(await manager.getGameSnapshot(rid, actor)) });
@@ -210,9 +218,8 @@ it('offers and consumes a Philosopher Artist visit from its real delivered choic
     const bound = createSeatActionBindings(manager).bind(actor, rid, gameId, 1);
     const operation = bound.execute('philo-artist', actionCommand(plan!, { kind: 'ability', optionId: 'seat-2-good' }, 'philo-artist'), () => true);
     await operation.accepted;
-    const pendingRuling = async () => (await manager.pendingDecisions(rid, host)).find(decision => decision.kind === 'storyteller');
-    await expect.poll(pendingRuling).toBeDefined();
-    await manager.answerDecision(rid, host, (await pendingRuling())!.id, { type: 'artistAnswer', question: '2号玩家是善良阵营吗？', answer: 'yes' });
+    await expect.poll(pendingRuling).toMatchObject({ question: { form: { type: 'subjectiveInformation', policy: 'truthful' } } });
+    await manager.answerDecision(rid, host, (await pendingRuling())!.id, { reference: artistAnswer, message: artistAnswer });
     await operation.completed;
     expect((await read()).game!.self!.role).toBe('philosopher');
     expect(find(await read(), 'artist')).toBeUndefined();

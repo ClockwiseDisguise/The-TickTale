@@ -2,8 +2,7 @@ import { createMemoryRecordRepositories } from '../../src/infrastructure/record-
 import { AI_AVATAR_IDS } from '@ticktale/content/ai-avatars';
 import { AI_PLAYER_NICKNAMES } from '@ticktale/content/ai-nicknames';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createOfficialRegistry } from '@ticktale/characters';
-import { standardScript } from '../../src/application/rooms/roles.js';
+import { createOfficialRegistry, troubleBrewingCatalogue } from '@ticktale/characters';
 import { createCredentialCipher } from '@ticktale/accounts';
 import { fileURLToPath } from 'node:url';
 import { parsePlayerTiming, playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
@@ -63,6 +62,7 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   const onRoomUsage = vi.fn();
   const drivers = vi.spyOn(roomPlayers, 'createRoomAiPlayers');
   const runtime = createApplication(services, 'session', { manualClock: true, playerContent: content, createRoomPlayer, onRoomUsage,
+    storytellerFetch: async () => { throw Error('Unexpected storyteller request'); },
     playerTiming: { speechDelaysMs: { opening: [11, 12] } } });
   cleanup = runtime.dispose;
   const send = (type: ClientRequest['type'], payload: unknown) => runtime.application.request(host,
@@ -70,7 +70,9 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   const room = await send('room.create', { title: '混合房间', roomKey: 'test-key', seatCount: 5, memberLimit: 8 }) as RoomViewDto;
   const roomId = room.id;
   await send('room.chooseStoryteller', { roomId, kind: 'ai' });
-  await send('room.setScript', { roomId, script: standardScript(createOfficialRegistry()) });
+  await send('room.setScript', { roomId, script: {
+    id: 'trouble-brewing', name: '暗流涌动', roles: troubleBrewingCatalogue.map(role => role.id), minPlayers: 5, maxPlayers: 15,
+  } });
   await send('room.sit', { roomId, seat: 3 });
   await expect(send('game.start', { roomId })).rejects.toMatchObject({ code: 'unfilled-seats' });
   expect(onRoomUsage).not.toHaveBeenCalled();
@@ -82,7 +84,7 @@ it('drives only explicitly bound ordinary room seats with the starting host, and
   expect(new Set(bots.map(member => member.displayName)).size).toBe(4);
   for (const bot of bots) expect(AI_PLAYER_NICKNAMES).toContain(bot.displayName);
   const listed = await send('session.get', { roomId }) as { personas: { id: string; nickname: string }[] };
-  expect(listed.personas).toHaveLength(7);
+  expect(listed.personas).toEqual(Object.values(content.personas.cards).map(({ id, nickname }) => ({ id, nickname })));
   for (const bot of bots) expect(listed.personas.some(persona => persona.id === bot.personaId)).toBe(true);
   expect(createRoomPlayer).not.toHaveBeenCalled();
   await send('room.setAiSpeech', { roomId, preset: 'relaxed', publicGap: { minSeconds: 7, maxSeconds: 8 } });

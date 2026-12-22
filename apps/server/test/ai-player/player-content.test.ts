@@ -28,10 +28,12 @@ afterEach(() => { edits.digest = undefined; edits.rulesVersion = undefined; });
 const roleIds = createOfficialRegistry().all().map(role => role.id);
 
 it('passes cleared own, bluff and action cards to the model as empty while retaining operational prompts', async () => {
-  const content = await loadRoomPlayerContent(roleIds);
-  expect(content.strategies.cards['lil-monsta']).toBe('');
-  expect(content.strategies.cards).not.toHaveProperty('lilmonsta');
-  expect(content.roleActions.cards['lil-monsta']).toBe('');
+  const loaded = await loadRoomPlayerContent(roleIds);
+  const content = {
+    ...loaded,
+    strategies: { ...loaded.strategies, cards: { ...loaded.strategies.cards, engineer: '', golem: '' } },
+    roleActions: { ...loaded.roleActions, cards: { ...loaded.roleActions.cards, engineer: '' } },
+  };
   const scriptRoleIds = ['engineer', 'golem', 'imp'];
   const fixed = buildFixedPrompt(content, {perceivedRole: 'engineer', perceivedAlignment: 'good', bluffRoleId: 'golem',
     scriptRoleIds, scriptRoles: playerPublicRoleCards(scriptRoleIds), playerCount: 7});
@@ -44,7 +46,7 @@ it('passes cleared own, bluff and action cards to the model as empty while retai
   expect(action.roleAction).toEqual({roleId: 'engineer', text: ''});
   expect(action.task.prompt).toBe('选择一名玩家');
   expect(action.taskGuide).not.toBe('');
-  expect(content.strategies.cards.unknown).not.toBe('');
+  expect(loaded.strategies.cards.unknown).not.toBe('');
 });
 
 it('loads one frozen snapshot with exactly the registered role strategies and the formally unknown card', async () => {
@@ -63,6 +65,10 @@ it('loads one frozen snapshot with exactly the registered role strategies and th
   expect(content!.roleActions.digest).toBe(content!.strategies.digest);
   expect(content!.roleActions.cards).toHaveProperty('imp');
   expect(content!.roleActions.cards).not.toHaveProperty('soldier');
+  for (const { cards } of [content!.strategies, content!.roleActions]) {
+    expect(cards['lil-monsta']).toMatch(/\S/);
+    expect(cards).not.toHaveProperty('lilmonsta');
+  }
   expect(content!.rulesSource).toEqual(content!.strategies.rulesSource);
   expect(Object.keys(content!.personas.cards['pink-elf']!).sort()).toEqual(['avoid', 'id', 'maxBubbles', 'name', 'nickname', 'rewrites', 'stress', 'style', 'summary', 'traits']);
   for (const item of [content, content!.rulesSource, content!.strategies, content!.strategies.cards,

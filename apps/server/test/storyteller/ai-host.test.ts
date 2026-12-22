@@ -13,8 +13,6 @@ import { PROTOCOL_VERSION, clientRequestSchema, snapshotSchema, type ClientReque
 import { createAccountServices } from '../../src/application/accounts/services.js';
 import { createReleaseGate } from '../../src/infrastructure/release-gate.js';
 import { createApplication } from '../../src/application/create-application.js';
-import { createOfficialRegistry } from '@ticktale/characters';
-import { standardScript } from '../../src/application/rooms/roles.js';
 
 let dispose: (() => Promise<void>) | undefined;
 afterEach(async () => { await dispose?.(); dispose = undefined; vi.unstubAllGlobals(); });
@@ -53,7 +51,8 @@ it('connects an AI room to the saved model through the LLM package while the own
   const roomId = room.id;
   await request(owner, 'room.chooseStoryteller', { roomId, kind: 'ai' });
   await request(owner, 'room.sit', { roomId, seat: 1 });
-  await request(owner, 'room.setScript', { roomId, script: standardScript(createOfficialRegistry()) });
+  const roles = ['washerwoman', 'librarian', 'investigator', 'scarlet-woman', 'imp'];
+  await request(owner, 'room.setScript', { roomId, script: { id: 'ai-host', name: 'AI 对局', roles, minPlayers: 5, maxPlayers: 5 } });
   const players = [owner];
   for (let seat = 2; seat <= 5; seat++) {
     const player = { ...owner, id: `p${seat}`, username: `player${seat}`, displayName: `玩家${seat}` };

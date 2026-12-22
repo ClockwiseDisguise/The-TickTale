@@ -7,6 +7,7 @@ import { nominateInRoomForTest, reviewDeclarationInRoomForTest } from '../../../
 import { createHumanRoom, createTestGameIds, createTestRandom, createTestRegistry, createTestRoomKeyHasher, setTestPreset, startTestGame } from '../../../../packages/room/test/test-kit.js';
 import { actionCommand, createSeatActionBindings, defaultAnswer, planPlayerActions } from '../../src/application/ai-player/runtime/room-ai-actions.js';
 import { mapGameSnapshot } from '../../src/application/rooms/view-mapper.js';
+import { declarationClock } from '../support/declaration-clock.js';
 
 function snapshot(role: string | null = 'goblin', alive = true): SnapshotDto {
   return {
@@ -101,9 +102,10 @@ it.each([
 ] as const)('submits a %s claim with alive=%s through the real seat binding once and closes it at voting', async (role, alive) => {
   const registry = createTestRegistry(); registry.register(goblin);
   const rid = '123456' as RoomId, host = 'host' as AccountId, actor = 'p1' as AccountId;
+  const clock = declarationClock();
   const manager = createRoomManager({ registry, repository: createInMemoryRoomRepository(), joinThrottle: createInMemoryJoinThrottle(),
     random: createTestRandom(), keys: createTestRoomKeyHasher(), manualProgression: true, roomId: () => rid,
-    gameId: createTestGameIds(), now: () => 1000 });
+    gameId: createTestGameIds(), now: clock.now });
   try {
     await createHumanRoom(manager, { accountId: host, displayName: host }, { title: 'Goblin AI', roomKey: 'Night-26', seatCount: 5 });
     const seats = [role, 'librarian', 'investigator', role === 'goblin' ? 'washerwoman' : 'poisoner', 'imp'];
@@ -135,6 +137,7 @@ it.each([
     expect(find(await read())).toBeUndefined();
     const review = await reviewDeclarationInRoomForTest(manager, rid, host);
     expect(review.claim).toEqual({ type: 'custom', tag: 'goblin', text: '我是哥布林。' });
+    await clock.publish(manager, rid, host);
     await operation.completed;
     expect(bound.execute('goblin-op', command, () => false)).toBe(operation);
     expect(await bound.lookup('goblin-op')).toMatchObject({ accepted: true, operationId: 'goblin-op' });
