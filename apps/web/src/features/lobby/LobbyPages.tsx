@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ROOM_CODE_LENGTH, ROOM_KEY_MAX_LENGTH, ROOM_TITLE_MAX_CODE_POINTS, ROOM_KEY_MIN_LENGTH } from '@ticktale/core';
 import { ArrowLeft, ArrowRight, BookOpen, BookOpenText, Check, Copy, DoorOpen, KeyRound, LoaderCircle, Share2, ShieldCheck, VenetianMask } from 'lucide-react';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { EntryCard } from '../../shared/ui/EntryCard';
@@ -108,8 +109,8 @@ export function RoomForm({ creating, profile, onProfile, onLogin, onNavigate, on
         <form className="form-grid" onSubmit={submit} noValidate>
           {!profile && <GuestNameField value={name} onChange={setName} />}
           {creating ? <>
-            <Field label="房间名称" error={errors.title} hint="1–20 个字符">
-              <input name="title" value={values.title} maxLength={20} placeholder="例如：周五晚暗流局" onChange={event => change('title', event.target.value)} onBlur={() => setErrors(current => ({ ...current, title: getError('title', values.title) }))} autoFocus={allowPageAutoFocus()} />
+            <Field label="房间名称" error={errors.title} hint={`1–${ROOM_TITLE_MAX_CODE_POINTS} 个字符`}>
+              <input name="title" value={values.title} maxLength={ROOM_TITLE_MAX_CODE_POINTS} placeholder="例如：周五晚暗流局" onChange={event => change('title', event.target.value)} onBlur={() => setErrors(current => ({ ...current, title: getError('title', values.title) }))} autoFocus={allowPageAutoFocus()} />
             </Field>
             <div className="room-key-option">
               <label htmlFor="room-key-toggle">设置房间密钥</label>
@@ -120,10 +121,10 @@ export function RoomForm({ creating, profile, onProfile, onLogin, onNavigate, on
             </div>
             {!keyEnabled && <p className="muted">知道房号的人都可以加入。房间不会出现在公开列表中。</p>}
           </> : <Field label="房间 ID" error={errors.code} hint="同伴提供的 6 位数字">
-            <input id="room-code" name="code" value={values.code} maxLength={6} inputMode="numeric" autoComplete="off" placeholder="输入 6 位房间 ID" onChange={event => change('code', event.target.value)} onBlur={() => setErrors(current => ({ ...current, code: getError('code', values.code) }))} autoFocus={!!profile && allowPageAutoFocus()} />
+            <input id="room-code" name="code" value={values.code} maxLength={ROOM_CODE_LENGTH} inputMode="numeric" autoComplete="off" placeholder={`输入 ${ROOM_CODE_LENGTH} 位房间 ID`} onChange={event => change('code', event.target.value)} onBlur={() => setErrors(current => ({ ...current, code: getError('code', values.code) }))} autoFocus={!!profile && allowPageAutoFocus()} />
           </Field>}
-          {(!creating || keyEnabled) && <Field label="房间密钥" error={errors.key} hint={creating ? '4–16 位字母、数字或常用符号' : '房主未设置密钥时可留空'}>
-            <PasswordInput id="room-key" name="key" value={values.key} autoComplete="off" maxLength={16}
+          {(!creating || keyEnabled) && <Field label="房间密钥" error={errors.key} hint={creating ? `${ROOM_KEY_MIN_LENGTH}–${ROOM_KEY_MAX_LENGTH} 位字母、数字或常用符号` : '房主未设置密钥时可留空'}>
+            <PasswordInput id="room-key" name="key" value={values.key} autoComplete="off" maxLength={ROOM_KEY_MAX_LENGTH}
               placeholder={creating ? '设置房间密钥' : '输入房间密钥'} onChange={event => change('key', event.target.value)}
               onBlur={() => setErrors(current => ({ ...current, key: getError('key', values.key) }))} />
           </Field>}

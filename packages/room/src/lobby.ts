@@ -1,4 +1,5 @@
 import type { AccountId, GameId } from '@ticktale/core';
+import { ROOM_TITLE_MAX_CODE_POINTS, isGeneratedRoomCode, isRoomCode, isRoomKey, normalizeRoomTitle } from '@ticktale/core';
 import { RoomError } from './errors.js';
 import { transitionRoom } from './room-state.js';
 import type { Room, RoomActor, RoomMember } from './room.js';
@@ -161,15 +162,17 @@ export function assertIdentifier(value: string): void {
   }
 }
 
+export { isRoomKey };
+
 export function assertRoomCode(value: string): void {
-  if (typeof value !== 'string' || !/^\d{6}$/.test(value)) {
+  if (!isRoomCode(value)) {
     throw new RoomError('invalid-room', 'room code must be six digits');
   }
 }
 
 /** 房号生成器只能落在 100000–999999；越界视为宿主配置故障。 */
 export function assertGeneratedRoomCode(value: string): void {
-  if (typeof value !== 'string' || !/^[1-9]\d{5}$/.test(value)) {
+  if (!isGeneratedRoomCode(value)) {
     throw new RoomError('invalid-configuration', 'generated room code must be between 100000 and 999999');
   }
 }
@@ -189,14 +192,10 @@ export function normalizeRoomKey(value: string): string {
   return value;
 }
 
-export function isRoomKey(value: unknown): value is string {
-  return typeof value === 'string' && /^[\x21-\x7e]{4,16}$/.test(value);
-}
-
 export function normalizeTitle(value: string): string {
-  const title = typeof value === 'string' ? value.trim().normalize('NFC') : '';
-  if (!title || [...title].length > 64 || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) {
-    throw new RoomError('invalid-room', 'room title must contain 1-64 visible Unicode code points');
+  const title = normalizeRoomTitle(value);
+  if (!title) {
+    throw new RoomError('invalid-room', `room title must contain 1-${ROOM_TITLE_MAX_CODE_POINTS} visible Unicode code points`);
   }
   return title;
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ROOM_TITLE_MAX_CODE_POINTS } from '@ticktale/core';
 import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import { validateRoomTitle } from '../../lobby/validation';
@@ -18,8 +19,8 @@ export function RenameRoomDialog({ title, busy, onClose, onSubmit }: {
     <button type="button" className="button button--secondary" onClick={onClose}>取消</button>
     <button type="button" className="button button--primary" disabled={busy || !!invalid} onClick={commit}>保存</button>
   </>}>
-    <Field label="房间名称" hint="1–20 个字符，与创建房间时一致">
-      <input autoFocus aria-label="房间名称" value={draft} maxLength={20} disabled={busy}
+    <Field label="房间名称" hint={`1–${ROOM_TITLE_MAX_CODE_POINTS} 个字符，与创建房间时一致`}>
+      <input autoFocus aria-label="房间名称" value={draft} maxLength={ROOM_TITLE_MAX_CODE_POINTS} disabled={busy}
         onChange={event => setDraft(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
     </Field>

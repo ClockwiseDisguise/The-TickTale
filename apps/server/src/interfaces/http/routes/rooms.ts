@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AccountId, RoomId } from '@ticktale/core';
+import { ROOM_CODE_SOURCE } from '@ticktale/core';
 import {
   PROTOCOL_VERSION, accountProfileSchema, activeRoomResponseSchema, createRoomRequestSchema,
   joinRoomRequestSchema, listRoomsRequestSchema, listRoomsResponseSchema, roomRequestSchema, roomViewSchema,
@@ -28,7 +29,7 @@ export async function handleRoomsRoutes(
   }
   if (!deps.application || !path.startsWith('/api/rooms')) return false;
   const profile = accountProfileSchema.parse(await authenticateRoom(req, deps));
-  const action = /^\/api\/rooms\/(\d{6})\/(share|access)$/.exec(path);
+  const action = new RegExp(`^/api/rooms/(${ROOM_CODE_SOURCE})/(share|access)$`).exec(path);
   if (method === 'POST' && action && deps.roomInvites) {
     guardRateLimitKey(limiter, 'invite:' + profile.id);
     const id = action[1] as RoomId, actor = profile.id as AccountId;

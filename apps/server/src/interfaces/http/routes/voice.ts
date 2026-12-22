@@ -1,3 +1,4 @@
+import { isRoomCode } from '@ticktale/core';
 import { voiceDashboard, voiceRoomAction, voiceUpdate } from '@ticktale/protocol/voice';
 import { readJsonBody } from '../body.js';
 import { authenticateRoom, guardRateLimitKey, parseBody, requireAdmin, sendJson, type RouteRequest } from '../context.js';
@@ -9,7 +10,7 @@ export async function handleVoiceRoutes({ req, res, method, path, url }: RouteRe
   const voice = deps.voiceService;
   if (method === 'GET' && path === '/api/voice') {
     const id = url.searchParams.get('roomId') ?? '';
-    const access = voice && /^\d{6}$/.test(id) ? await voice.access(id, (await authenticateRoom(req, deps)).id) : { enabled: false };
+    const access = voice && isRoomCode(id) ? await voice.access(id, (await authenticateRoom(req, deps)).id) : { enabled: false };
     sendJson(res, 200, access);
     return true;
   }

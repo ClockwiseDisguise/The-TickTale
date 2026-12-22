@@ -3,6 +3,20 @@ export { AVATAR_FRAME_ID_PATTERN, MAX_AVATAR_FRAME_NAME_LENGTH } from './domain/
 export { BUBBLE_THEME_ID_PATTERN, BUBBLE_THEME_INT4_MAX, MAX_BUBBLE_THEME_NAME_LENGTH } from './domain/bubble-theme.js';
 export { CARD_BACK_ID_PATTERN, CARD_BACK_INT4_MAX, MAX_CARD_BACK_NAME_LENGTH } from './domain/card-back.js';
 export {
+  ROOM_CODE_LENGTH,
+  ROOM_CODE_PATTERN,
+  ROOM_CODE_SOURCE,
+  ROOM_KEY_MAX_LENGTH,
+  ROOM_KEY_MIN_LENGTH,
+  ROOM_KEY_PATTERN,
+  ROOM_KEY_SOURCE,
+  ROOM_TITLE_MAX_CODE_POINTS,
+  isGeneratedRoomCode,
+  isRoomCode,
+  isRoomKey,
+  normalizeRoomTitle,
+} from './domain/room.js';
+export {
   AI_ENTRY_ID_PATTERN,
   AI_PRESET_ID_PATTERN,
   AI_THINKING_MODES,

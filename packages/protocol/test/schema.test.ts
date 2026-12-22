@@ -190,6 +190,7 @@ describe('lobby contracts', () => {
     ['room.create', { title: '房间', roomKey: '密码1234' }],
     ['room.create', { title: '房间', roomKey: 'key with space' }],
     ['room.create', { title: '铃'.repeat(65), roomKey: 'Night-26' }],
+    ['room.create', { title: '房间\n', roomKey: 'Night-26' }],
     ['room.rename', { roomId: '123456', title: '' }],
     ['room.rename', { roomId: '123456', title: '铃'.repeat(65) }],
     ['room.rename', { roomId: '123456' }],

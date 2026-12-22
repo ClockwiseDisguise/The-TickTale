@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ROOM_KEY_MAX_LENGTH, ROOM_KEY_MIN_LENGTH } from '@ticktale/core';
 import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import { PasswordInput } from '../../../shared/ui/PasswordInput';
@@ -19,9 +20,9 @@ export function SetRoomKeyDialog({ hasKey, busy, onClose, onSubmit }: {
     <button type="button" className="button button--secondary" onClick={onClose}>取消</button>
     <button type="button" className="button button--primary" disabled={busy || !!invalid} onClick={commit}>保存</button>
   </>}>
-    {!removing && <Field label="房间密钥" hint="4–16 位字母、数字或常用符号" error={draft ? invalid : undefined}>
+    {!removing && <Field label="房间密钥" hint={`${ROOM_KEY_MIN_LENGTH}–${ROOM_KEY_MAX_LENGTH} 位字母、数字或常用符号`} error={draft ? invalid : undefined}>
       <PasswordInput autoFocus aria-label="房间密钥" placeholder="输入新的房间密钥"
-        autoComplete="off" spellCheck={false} maxLength={16} disabled={busy}
+        autoComplete="off" spellCheck={false} maxLength={ROOM_KEY_MAX_LENGTH} disabled={busy}
         value={draft}
         onChange={event => setDraft(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, LogIn, UsersRound } from 'lucide-react';
+import { ROOM_KEY_MAX_LENGTH } from '@ticktale/core';
 import { roomInviteResponseSchema, type RoomInvitePreviewDto } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
 import { readRoomInvite } from '../../shared/roomInviteLink';
@@ -101,7 +102,7 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
         {loginRequired ? <p className="inline-error" role="alert">房主已暂停接收新游客，请登录账号后加入。</p> : <>
           {!profile && <GuestNameField value={name} onChange={value => { setName(value); setError(''); }} />}
           {needsKey && <Field label="房间密钥" error={roomKey ? validateRoomKey(roomKey) : undefined}>
-            <PasswordInput id="invite-room-key" name="roomKey" autoComplete="off" value={roomKey} maxLength={16}
+            <PasswordInput id="invite-room-key" name="roomKey" autoComplete="off" value={roomKey} maxLength={ROOM_KEY_MAX_LENGTH}
               placeholder="填写房主提供的密钥" onChange={event => { setRoomKey(event.target.value); setError(''); }} />
           </Field>}
           {!profile && <p className="auth-privacy">游客对局不计入正式战绩。</p>}

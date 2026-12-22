@@ -1,3 +1,5 @@
+import { isRoomCode } from '@ticktale/core';
+
 export type RecordsVisibility = 'public' | 'friends' | 'private';
 export interface UserProfile { id: string; username: string; displayName: string; email: string; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; cardBackId?: string; createdAt: number; recordsVisibility?: RecordsVisibility; tutorialSeen?: boolean; role?: 'user' | 'admin'; guest?: true }
 /** 个人资料的可写字段；每个字段分别走各自的账户端点。 */
@@ -20,6 +22,6 @@ export function validProfile(value: unknown): value is UserProfile {
 export function readActiveRoom(): RoomEntry | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(ACTIVE_ROOM_KEY) ?? 'null');
-    return value && Object.keys(value).every(key => ['id','title','viewer','profile','mode'].includes(key)) && /^\d{6}$/.test(value.id) && typeof value.title === 'string' && ['player','storyteller','spectator'].includes(value.viewer) && ['created','joined'].includes(value.mode) && validProfile(value.profile) ? value : null;
+    return value && Object.keys(value).every(key => ['id','title','viewer','profile','mode'].includes(key)) && isRoomCode(value.id) && typeof value.title === 'string' && ['player','storyteller','spectator'].includes(value.viewer) && ['created','joined'].includes(value.mode) && validProfile(value.profile) ? value : null;
   } catch { return null; }
 }

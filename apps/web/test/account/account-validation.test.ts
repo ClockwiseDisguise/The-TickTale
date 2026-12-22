@@ -13,9 +13,12 @@ describe('account requirement validation', () => {
 });
 
 describe('lobby requirement validation', () => {
-  it('requires a visible room title of at most twenty characters', () => {
+  it('requires a visible room title within the shared limit', () => {
     expect(validateRoomTitle('今夜，钟声响起')).toBeUndefined();
-    for (const input of ['', '   ', 'a'.repeat(21)]) expect(validateRoomTitle(input)).toBeTruthy();
+    expect(validateRoomTitle('a'.repeat(64))).toBeUndefined();
+    expect(validateRoomTitle('a'.repeat(20) + '。')).toBeUndefined();
+    expect(validateRoomTitle('<script>')).toBeUndefined();
+    for (const input of ['', '   ', 'a'.repeat(65), '坏\n名字', '\u200b暗号']) expect(validateRoomTitle(input)).toBeTruthy();
   });
   it('distinguishes create-key constraints from a six-digit room code', () => {
     expect(validateRoomKey('Night-26')).toBeUndefined();

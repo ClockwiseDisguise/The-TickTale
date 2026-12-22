@@ -12,7 +12,7 @@ import {
 import {
   memberLimitSchema, roomStateSchema, seatSchema, spectatorVisibilitySchema,
 } from '../dto/room.js';
-import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { identifierSchema, roomCodeSchema, roomTitleSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 import { admissionPluginDescriptorSchema } from './auth.js';
 
 /** 管理端账号投影：自资料加状态；密码摘要不在任何协议 schema 内。 */
@@ -284,7 +284,7 @@ export type AdminUsageResponse = z.infer<typeof adminUsageResponseSchema>;
 /** 后台房间投影：不含加入密钥摘要、黑名单、角色预设或成员明细。 */
 export const adminRoomSchema = z.strictObject({
   id: roomCodeSchema,
-  title: visibleTextSchema(64),
+  title: roomTitleSchema,
   status: roomStateSchema,
   hostId: identifierSchema,
   hostDisplayName: visibleTextSchema(24).nullable(),

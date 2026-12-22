@@ -1,15 +1,11 @@
 import { z } from 'zod';
 import { aiSpeechConfigSchema, deliveryDelaySchema, scriptSchema, TIME_FIELDS, timeKeySchema } from '../dto/preparation.js';
 import { memberLimitSchema, roomStateSchema, roomSummarySchema, roomViewSchema, seatSchema, spectatorVisibilitySchema } from '../dto/room.js';
-import { identifierSchema, roomCodeSchema, roomKeySchema } from '../schemas/common.js';
-
-/** 标题规范化与空白校验由房间域负责；网络层只按 64 码点限长，与公开快照一致。 */
-const roomTitleInput = z.string().min(1).max(256)
-  .refine((title) => [...title].length <= 64, 'room title is too long');
+import { identifierSchema, roomCodeSchema, roomKeySchema, roomTitleInputSchema } from '../schemas/common.js';
 
 /** actor 始终来自已认证会话；targetId 是操作目标，不能替代操作者身份。 */
 export const createRoomRequestSchema = z.strictObject({
-  title: roomTitleInput,
+  title: roomTitleInputSchema,
   roomKey: roomKeySchema.optional(),
   seatCount: seatSchema.optional(),
   memberLimit: memberLimitSchema.optional(),
@@ -35,7 +31,7 @@ export const joinRoomRequestSchema = z.strictObject({
   inviteToken: inviteToken.optional(),
 });
 export const roomRequestSchema = z.strictObject({ roomId: roomCodeSchema });
-export const renameRoomRequestSchema = z.strictObject({ roomId: roomCodeSchema, title: roomTitleInput });
+export const renameRoomRequestSchema = z.strictObject({ roomId: roomCodeSchema, title: roomTitleInputSchema });
 /** 房主轮换房间密钥；仅准备期由房间域校验。 */
 export const setRoomKeyRequestSchema = z.strictObject({ roomId: roomCodeSchema, roomKey: roomKeySchema.nullable() });
 export const chooseStorytellerRequestSchema = z.strictObject({ roomId: roomCodeSchema, kind: z.enum(['human', 'ai']) });

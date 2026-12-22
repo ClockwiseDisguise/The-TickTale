@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isRoomCode } from '@ticktale/core';
 import { Activity, AlertTriangle, AudioLines, Gauge, Headphones, Power, RefreshCw, Save, SlidersHorizontal } from 'lucide-react';
 import { voiceDashboard, voiceSettings, type VoiceDashboard, type VoiceSettings } from '@ticktale/protocol/voice';
 import { http, HttpFailure } from '../../shared/network';
@@ -64,7 +65,7 @@ function Editor({ data, draft, edit, save, busy }: {
   const conflict = form.revision !== data.revision;
   const selected = fields.scope === 'selected';
   const codes = fields.roomIds;
-  const badIds = codes.length > 500 || codes.some(code => !/^\d{6}$/.test(code)) || (selected && fields.enabled && !codes.length);
+  const badIds = codes.length > 500 || codes.some(code => !isRoomCode(code)) || (selected && fields.enabled && !codes.length);
   const valid = voiceSettings.safeParse(fields).success;
   return <form className="va-editor" onSubmit={e => { e.preventDefault(); if (draft && valid && !conflict && !busy) save(); }}>
     <fieldset disabled={busy} className="va-columns">

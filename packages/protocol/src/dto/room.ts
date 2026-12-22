@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { avatarUrlSchema } from './account.js';
-import { identifierSchema, roomCodeSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { identifierSchema, roomCodeSchema, roomTitleSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const spectatorVisibilitySchema = z.enum(['public', 'storyteller']);
 export const roomStateSchema = z.enum(['lobby', 'playing', 'finished', 'closed']);
@@ -41,7 +41,7 @@ export const roomViewSchema = z.strictObject({
   hasKey: z.boolean().optional(),
   allowGuests: z.boolean().optional(),
   linksEnabled: z.boolean().optional(),
-  title: visibleTextSchema(64),
+  title: roomTitleSchema,
   status: roomStateSchema,
   hostId: identifierSchema,
   storyteller: storytellerSchema,
@@ -74,7 +74,7 @@ export const roomViewSchema = z.strictObject({
 
 export const roomSummarySchema = z.strictObject({
   id: roomCodeSchema,
-  title: visibleTextSchema(64),
+  title: roomTitleSchema,
   memberCount: z.number().int().min(1).max(64),
   memberLimit: memberLimitSchema,
   occupiedSeats: z.number().int().nonnegative().max(20),
