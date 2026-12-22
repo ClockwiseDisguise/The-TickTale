@@ -11,7 +11,7 @@ const ustc = { id: 'ustc-qq-proof', title: 'USTC 学号验证', fields: [{ name:
 const invitation = { id: 'invitation-code', title: '邀请码', fields: [{ name: 'code', label: '邀请码', required: true, maxLength: 64 }],
   linkParam: { param: 'code', field: 'code' } };
 
-it('goes straight to invitation registration even when USTC comes first, then returns to login', async () => {
+it('lets the user pick an admission method when several are enabled, then returns to login', async () => {
   const navigate = vi.fn();
   const onLogin = vi.fn();
   const register = vi.fn();
@@ -22,10 +22,14 @@ it('goes straight to invitation registration even when USTC comes first, then re
     throw new Error(path);
   }));
   render(<AuthForm registration onLogin={onLogin} onNavigate={navigate} notify={() => {}} />);
-  await screen.findByLabelText('邀请码');
-  expect(screen.queryByRole('radiogroup')).toBeNull();
-  expect(screen.queryByText(/USTC/)).toBeNull();
+  const switcher = await screen.findByRole('radiogroup', { name: '注册方式' });
+  expect(screen.getByRole('radio', { name: 'USTC 学号验证' }).getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByLabelText('证明码')).toBeTruthy();
+  expect(screen.queryByLabelText('邀请码')).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: '邀请码' }));
+  expect(screen.getByRole('radio', { name: '邀请码' }).getAttribute('aria-checked')).toBe('true');
   expect(screen.queryByLabelText('证明码')).toBeNull();
+  expect(switcher).toBeTruthy();
   for (const [name, value] of [['输入用户名', 'traveler'], ['输入常用邮箱', 'traveler@example.com'], ['希望大家如何称呼你', '旅人'],
     ['设置登录密码', 'A long password 123'], ['再次输入密码', 'A long password 123'], ['输入邀请码', 'ABCDEFGHJK']]) {
     fireEvent.change(screen.getByPlaceholderText(name!), { target: { value } });
@@ -42,7 +46,7 @@ it('goes straight to invitation registration even when USTC comes first, then re
   }));
 });
 
-it('does not fall back to USTC if invitations are disabled', async () => {
+it('registers with the only enabled plugin without showing a method switcher', async () => {
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
     if (path === '/api/config') return response({ admissionPlugins: [ustc] });
     if (path === '/api/auth/captcha') return response({ id: 'captcha', image: 'data:image/svg+xml;base64,PHN2Zy8+', expiresAt: Date.now() + 60000 });
@@ -50,12 +54,11 @@ it('does not fall back to USTC if invitations are disabled', async () => {
   }));
   const props = { onLogin: vi.fn(), onNavigate: vi.fn(), notify: vi.fn() };
   const view = render(<AuthForm {...props} registration={false} />);
-  await screen.findByAltText('登录验证码');
-  expect(screen.queryByText(/注册暂未开放/)).toBeNull();
-  expect(screen.queryByText('立即注册')).toBeNull();
+  expect(await screen.findByRole('button', { name: '立即注册' })).toBeTruthy();
   view.rerender(<AuthForm {...props} registration />);
-  await screen.findByText(/注册暂未开放/);
-  expect(screen.queryByLabelText('证明码')).toBeNull();
+  expect(await screen.findByLabelText('证明码')).toBeTruthy();
+  expect(screen.queryByRole('radiogroup')).toBeNull();
+  expect(screen.queryByText(/注册暂未开放/)).toBeNull();
   expect(screen.getByRole('button', { name: '创建账号' })).toHaveProperty('disabled', true);
 });
 it('requires an invitation code before registering in invite-only mode and submits it verbatim',async()=>{const register=vi.fn();vi.stubGlobal('fetch',vi.fn(async(path:string,init?:RequestInit)=>{if(path==='/api/config')return response({admissionPlugins:[{id:'invitation-code',title:'邀请码',fields:[{name:'code',label:'邀请码',required:true,maxLength:64}],linkParam:{param:'code',field:'code'}}]});if(path==='/api/auth/captcha')return response({id:'invite-captcha',image:'data:image/svg+xml;base64,PHN2Zy8+',expiresAt:Date.now()+60000});if(path==='/api/auth/register'){register(JSON.parse(String(init?.body)));return response({...profile,avatar:null});}throw new Error(path);}));render(<AuthForm registration onLogin={()=>{}} onNavigate={()=>{}} notify={()=>{}}/>);await screen.findByRole('img',{name:'登录验证码'});const invitation=screen.getByPlaceholderText('输入邀请码');for(const [name,value] of [['输入用户名','traveler'],['输入常用邮箱','traveler@example.com'],['希望大家如何称呼你','旅人'],['设置登录密码','A long password 123'],['再次输入密码','A long password 123']])fireEvent.change(screen.getByPlaceholderText(name!),{target:{value}});fireEvent.change(screen.getByLabelText('验证码'),{target:{value:'ABCD'}});await waitFor(()=>expect((screen.getByRole('button',{name:'创建账号'}) as HTMLButtonElement).disabled).toBe(true));fireEvent.change(invitation,{target:{value:'ABC2 3456-789'}});await waitFor(()=>expect((screen.getByRole('button',{name:'创建账号'}) as HTMLButtonElement).disabled).toBe(false));fireEvent.click(screen.getByRole('button',{name:'创建账号'}));await waitFor(()=>expect(register).toHaveBeenCalledWith(expect.objectContaining({admission:{pluginId:'invitation-code',credentials:{code:'ABC2 3456-789'}}})));});
