@@ -35,7 +35,9 @@ describe('local preparation boundary', () => {
 
   it('offers three Village Idiot tokens and validates the resulting assignment', () => {
     const snapshot = lobby(8);
-    snapshot.setup.script!.roles = ['villageidiot', 'investigator', 'empath', 'washerwoman', 'butler', 'poisoner', 'imp'];
+    // 预设三枚村夫标记，剧本仍须为不重复的随机分配预留三个恶魔伪装。
+    snapshot.setup.script!.roles = ['villageidiot', 'investigator', 'empath', 'washerwoman', 'butler', 'poisoner', 'imp',
+      'monk', 'chef', 'librarian', 'soldier'];
     const draft = createPreparationDraft(snapshot);
     ['villageidiot', 'villageidiot', 'villageidiot', 'investigator', 'empath', 'butler', 'poisoner', 'imp']
       .forEach((role, i) => draft.preset(i + 1, role));

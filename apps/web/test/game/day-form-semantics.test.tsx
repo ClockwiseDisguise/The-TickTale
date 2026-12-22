@@ -32,7 +32,12 @@ it('requests Fisherman advice without targets and reads remaining uses only from
   fireEvent.click(screen.getByRole('button', {name:'请求建议'}));
   expect(send).toHaveBeenCalledExactlyOnceWith({type:'privateVisit', key:'fisherman', intentId:expect.any(String)});
   expect(screen.getByRole('status').textContent).toBe('等说书人回复');
-  expect(screen.queryByRole('button')).toBeNull();
+  const help = screen.getByRole('button', {name:'技能说明', expanded:false});
+  expect(screen.getAllByRole('button')).toEqual([help]);
+  fireEvent.click(help);
+  expect(screen.getByRole('region', {name:'渔夫技能说明'})).toBeTruthy();
+  expect(send).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', {name:'关闭技能说明'}));
   view.rerender(<PrivateVisit snapshot={{...snapshot, dayAbilities:[{role:'fisherman', epoch:'fisherman-1', remaining:0}]}} send={send} />);
   expect(screen.getByRole('status').textContent).toBe('本局已使用这项能力');
   expect(screen.queryByRole('button', {name:'请求建议'})).toBeNull();

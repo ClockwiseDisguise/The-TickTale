@@ -8,13 +8,16 @@ import { networkSnapshot, room, setup } from '../fixtures/snapshots';
 
 const draft: LiveDraft = {
   seatCount: 7, seatIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
-  script: { ...setup.script, name: '已保存的剧本' },
+  script: { ...setup.script, name: '已保存的剧本', maxPlayers: 7, roles: [...setup.script.roles, 'monk'] },
   times: { night: 45, chat: 180, nomination: 30, debate: 60, vote: 5 },
   rolePresets: [{ seat: 2, role: 'imp' }],
 };
 function live(version: number, liveDraft = draft): SimulationState {
+  const snapshot = networkSnapshot();
+  // 角色目录与保存的七人剧本一致，确保恶魔有三个场外善良角色可选。
+  snapshot.roles = [...snapshot.roles, { id: 'monk', name: '僧侣', icon: 'Monk', team: 'townsfolk', enabled: true }];
   return {
-    id: 'sim', mode: 'live-storytelling', hostId: 'host', actors: [], tasks: [], clockNow: 1, snapshot: networkSnapshot(),
+    id: 'sim', mode: 'live-storytelling', hostId: 'host', actors: [], tasks: [], clockNow: 1, snapshot,
     liveDraft, liveSave: { id: 'slot', version, name: '周三', scriptName: '已保存的剧本', seatCount: 7, phase: '准备中', finished: false, createdAt: 1, updatedAt: 1 },
   };
 }

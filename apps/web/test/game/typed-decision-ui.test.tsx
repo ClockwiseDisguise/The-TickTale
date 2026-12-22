@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { DecisionDto } from '@ticktale/protocol';
 import type { GameInformation } from '@ticktale/core';
+import { mockResizeObserver } from '../fixtures/browser';
 import { ScriptInfo } from '../../src/features/game/room/ScriptInfo';
 import { SeatRing } from '../../src/features/game/seats/SeatRing';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
@@ -81,7 +82,7 @@ it('marks the real role in the script picker and on the selected token', () => {
 });
 
 it('marks the unique Choirboy killer on the seat ring, excluding ambiguous candidates', () => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   const readings: GameInformation[] = [2, 3].map(seat => ({ type: 'choirboyDemon', player: { seat } }));
   for (const total of [1, 2]) {
     const { selection } = openPlan('Choirboy', readings, readings[1]!, total);

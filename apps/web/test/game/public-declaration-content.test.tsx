@@ -29,15 +29,18 @@ it('uses the public target nickname in the announced death result', () => {
   expect(screen.getByRole('button',{name:'继续'})).toBeTruthy();
 });
 
-it('announces a Moonchild public choice with its own role and wording', () => {
+it('announces the Moonchild target once and lets the player continue after resolution', () => {
   const choice = { ...declaration, ability: 'moonchild' as const, intentId: 'moon-choice' };
+  const onContinue = vi.fn();
   render(<PublicDeclarationDialog snapshot={playerSnapshot()} declaration={choice}
-    result={{ ...choice, text: '已公开选择座位 3' }} send={() => true} begin={() => {}} now={0} onContinue={() => {}} />);
+    result={{ ...choice, text: '已公开选择座位 3' }} send={() => true} begin={() => {}} now={0} onContinue={onContinue} />);
   const dialog = screen.getByRole('dialog', { name: '公开声明' });
-  expect(dialog.textContent).toMatch(/公开选择/);
+  expect(within(dialog).getByText('3号 玩家3').closest('p')?.textContent).toBe('公开选择 3号 玩家3。');
   expect(dialog.querySelector('.game-seat img[src$="/Moonchild.webp"]')).toBeTruthy();
   expect(dialog.textContent).not.toMatch(/猎手/);
-  expect(screen.getByRole('status').textContent).toBe('已公开选择3号 玩家3。');
+  expect(within(dialog).queryByRole('status')).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: '继续' }));
+  expect(onContinue).toHaveBeenCalledOnce();
 });
 
 it('omits private picker and ruling content for all non-storytellers and recognizes an interrupted declaration', () => {

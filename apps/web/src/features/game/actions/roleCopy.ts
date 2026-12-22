@@ -457,6 +457,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
   lordoftyphon: kill('堤丰之首'),
   heretic: passive('异端分子', '异端分子使胜负结果反转：'),
   politician: passive('政客', '政客触发了终局责任裁决：'),
+  zealot: passive('狂热者', '狂热者的投票要求已触发：'),
   engineer: active('工程师', '更换角色', undefined, {
     ...preserve,
     rolePrompt: '请选择一个爪牙或恶魔角色，或保留能力。',
