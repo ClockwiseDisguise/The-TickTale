@@ -17,6 +17,14 @@ interface ResizeState {
   origin: Live2DLayout;
 }
 
+function releaseModel(instance: L2D) {
+  try {
+    instance.destroy();
+  } catch (error) {
+    console.warn('Live2D mascot failed to clean up', error);
+  }
+}
+
 export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
   const model = getLive2DModelOption(modelId);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -35,9 +43,18 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
     let loaded = false;
     let instance: L2D | null = null;
     // l2d 的 load() 对部分失败只打日志不 reject，甚至可能永不结算，用超时兜底收掉加载态
-    const watchdog = window.setTimeout(() => {
-      if (!disposed) setFailed(true);
-    }, 15000);
+    const watchdog = window.setTimeout(fail, 15000);
+    function dispose() {
+      disposed = true;
+      window.clearTimeout(watchdog);
+      if (instance) releaseModel(instance);
+      instance = null;
+    }
+    function fail() {
+      if (disposed) return;
+      dispose();
+      setFailed(true);
+    }
 
     void (async () => {
       try {
@@ -46,9 +63,13 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
         const live2d = init(canvas);
         instance = live2d;
         live2d.on('loaded', () => {
+          // l2d 可能在网络请求结束后才创建渲染器，此时原组件可能已经退出。
+          if (disposed) {
+            releaseModel(live2d);
+            return;
+          }
           loaded = true;
           window.clearTimeout(watchdog);
-          if (disposed) return;
           setReady(true);
           const motions = live2d.getMotions();
           const group = Object.keys(motions).find(name => name === 'AllMotions' && motions[name]?.length)
@@ -57,35 +78,27 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
           if (group && files?.length) live2d.playMotion(group, Math.floor(Math.random() * files.length));
         });
         await live2d.load({ path: model.path, scale: model.scale });
-        if (!disposed && !loaded) {
-          window.clearTimeout(watchdog);
-          setFailed(true);
-        }
+        if (!loaded) fail();
       } catch (error) {
+        if (disposed) return;
         console.warn('Live2D mascot failed to load', error);
-        window.clearTimeout(watchdog);
-        if (!disposed) setFailed(true);
+        fail();
       }
     })();
 
-    return () => {
-      disposed = true;
-      window.clearTimeout(watchdog);
-      try {
-        instance?.destroy();
-      } catch (error) {
-        console.warn('Live2D mascot failed to clean up', error);
-      }
-    };
+    return dispose;
   }, [model]);
 
   useEffect(() => {
+    if (failed) return;
     const handleResize = () => {
       setLayout(current => current ? clampLayout(current, window.innerWidth, window.innerHeight, model.aspect) : current);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [model.aspect]);
+  }, [model.aspect, failed]);
+
+  if (failed) return null;
 
   const materialize = (): Live2DLayout => {
     if (layout) return layout;
@@ -181,7 +194,7 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
     onPointerUp={handlePointerEnd}
     onPointerCancel={handlePointerEnd}
   >
-    {!ready && !failed ? <span className="live2d-dock__loading" /> : null}
+    {!ready && <span className="live2d-dock__loading" />}
     <canvas ref={canvasRef} className="live2d-dock__canvas" />
     <span className="live2d-dock__resize" onPointerDown={handleResizeStart} />
   </div>;
