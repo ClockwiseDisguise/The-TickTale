@@ -7,7 +7,7 @@ export type RuleBlock =
   | { kind: 'p'; text: string; indent?: boolean }
   | { kind: 'list'; ordered: boolean; items: { text: string; depth: number; details?: string[] }[] };
 export interface RuleArticle {
-  id: 'rules' | 'details'; title: string; origin: 'project' | 'wiki'; summary: string; updated: string; blocks: RuleBlock[];
+  id: 'rules' | 'details' | 'guide'; title: string; origin: 'project' | 'wiki' | 'guide'; summary: string; updated: string; tocDepth?: 2 | 3; blocks: RuleBlock[];
 }
 export interface Paragraph { id: string; text: string }
 export interface RoleWikiSource {

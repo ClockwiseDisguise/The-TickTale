@@ -120,6 +120,9 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
       <button type="button" role="tab" id="wiki-tab-details" aria-controls="wiki-panel" aria-selected={tab === 'details'} tabIndex={tab === 'details' ? 0 : -1} onClick={() => openTab('details')}>
         重要细节
       </button>
+      <button type="button" role="tab" id="wiki-tab-guide" aria-controls="wiki-panel" aria-selected={tab === 'guide'} tabIndex={tab === 'guide' ? 0 : -1} onClick={() => openTab('guide')}>
+        用户手册
+      </button>
     </MotionTabs>
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
       {tab === 'scripts' ? <ScriptWikiIndex favorites={favorites} onOpenScript={openScript} />

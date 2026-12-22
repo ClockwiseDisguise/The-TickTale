@@ -33,7 +33,8 @@ export async function buildManifest(version: string, assetRoot = knowledgeDirect
     if (doc.sections.counter?.length) counters++;
   }
 
-  for (const id of ['rules', 'details']) {
+  const articleIds = ['rules', 'details', 'guide'] as const;
+  for (const id of articleIds) {
     const path = 'articles/' + id + '.json';
     const article: RuleArticle = await json(path);
     if (article.id !== id || !article.title.trim() || !article.blocks.length) throw Error('Invalid article: ' + path);
@@ -48,7 +49,7 @@ export async function buildManifest(version: string, assetRoot = knowledgeDirect
     version,
     origin: WIKI_ORIGIN,
     roles,
-    coverage: { roles: allRoleIndexEntries.length, articles: 2, flavors, examples, plays, bluffs, counters },
+    coverage: { roles: allRoleIndexEntries.length, articles: articleIds.length, flavors, examples, plays, bluffs, counters },
     files,
     sha256: fingerprint(files),
   };

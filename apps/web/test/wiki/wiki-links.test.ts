@@ -27,13 +27,16 @@ describe('wiki links', () => {
   it('reserves tab hashes while keeping role deep links', () => {
     expect(wikiTabFromHash('#wiki/rules')).toBe('rules');
     expect(wikiTabFromHash('#wiki/details')).toBe('details');
+    expect(wikiTabFromHash('#wiki/guide')).toBe('guide');
     expect(wikiTabFromHash('#wiki/Washerwoman')).toBeNull();
     expect(wikiRoleIdFromHash('#wiki/rules')).toBeNull();
     expect(wikiRoleIdFromHash('#wiki/details')).toBeNull();
+    expect(wikiRoleIdFromHash('#wiki/guide')).toBeNull();
     expect(wikiRoleIdFromHash('#wiki/Washerwoman')).toBe('Washerwoman');
     expect(wikiTabHash('roles')).toBe('#wiki');
     expect(wikiTabHash('rules')).toBe('#wiki/rules');
     expect(wikiTabHash('details')).toBe('#wiki/details');
+    expect(wikiTabHash('guide')).toBe('#wiki/guide');
     expect(wikiRoleHash('Washerwoman')).toBe('#wiki/Washerwoman');
   });
 

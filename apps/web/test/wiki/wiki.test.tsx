@@ -129,6 +129,13 @@ it('switches between role index, rule summary and important details tabs', async
   expect(await screen.findByRole('heading', { name: '重要细节' })).toBeTruthy();
   expect(await screen.findByText(/规则书中没有提及/)).toBeTruthy();
   expect(location.hash).toBe('#wiki/details');
+  fireEvent.click(screen.getByRole('tab', { name: '用户手册' }));
+  expect(await screen.findByRole('heading', { name: '用户手册' })).toBeTruthy();
+  expect(await screen.findByText(/本文可能不是最新，请以当前网页为准/)).toBeTruthy();
+  expect(screen.getByRole('navigation', { name: '本页目录' }).textContent).toContain('1. 进入本站');
+  expect(screen.getByRole('navigation', { name: '本页目录' }).textContent).not.toContain('1.1 账号登录');
+  expect(screen.queryByRole('link', { name: /社区 Wiki/ })).toBeNull();
+  expect(location.hash).toBe('#wiki/guide');
   fireEvent.click(screen.getByRole('tab', { name: /角色索引/ }));
   expect(screen.getByRole('heading', { name: '钟楼百科' })).toBeTruthy();
   expect(screen.getAllByRole('button', { name: cardName })).toHaveLength(ROLES.length);
@@ -140,6 +147,14 @@ it('restores a rule tab from a url hash', async () => {
   openWiki();
   expect(await screen.findByRole('heading', { name: '重要细节' })).toBeTruthy();
   expect(location.hash).toBe('#wiki/details');
+});
+
+it('restores the user guide tab from a url hash', async () => {
+  history.replaceState({}, '', '#wiki/guide');
+  openWiki();
+  expect(await screen.findByRole('heading', { name: '用户手册' })).toBeTruthy();
+  expect(await screen.findByText(/本文可能不是最新，请以当前网页为准/)).toBeTruthy();
+  expect(location.hash).toBe('#wiki/guide');
 });
 
 it('reads a script and follows role links back to the script and index offline', async () => {

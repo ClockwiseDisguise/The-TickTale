@@ -34,7 +34,7 @@ export async function readRoleDocument(version: string, subject: string): Promis
 export async function readFull(version: string, subject: string, section: RoleSectionKey | 'ability' | 'article'): Promise<FullSection | undefined> {
   if (version !== KNOWLEDGE_VERSION) return;
   if (section === 'article') {
-    if (subject !== 'rules' && subject !== 'details') return;
+    if (subject !== 'rules' && subject !== 'details' && subject !== 'guide') return;
     const article: RuleArticle = await articleDocument(subject);
     const paragraphs = article.blocks
       .flatMap(block => block.kind === 'list' ? block.items.flatMap(item => [item.text, ...(item.details ?? [])]) : [block.text])

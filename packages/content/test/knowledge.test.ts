@@ -56,12 +56,16 @@ describe('unified versioned role knowledge', () => {
     const details = await readFull(WIKI_VERSION, 'details', 'article');
     expect(details?.article?.title).toBe('重要细节');
     expect(details?.paragraphRefs).toContain('details.article.242faf51');
+    const guide = await readFull(WIKI_VERSION, 'guide', 'article');
+    expect(guide?.article?.title).toBe('用户手册');
+    expect(guide?.article?.origin).toBe('guide');
+    expect(guide?.paragraphs.some(paragraph => paragraph.text.includes('为什么看不到其他房间或房间列表'))).toBe(true);
     expect(await readFull('unknown-edition', 'Saint', 'rules')).toBeUndefined();
     expect(await readFull(WIKI_VERSION, 'unknown-role', 'rules')).toBeUndefined();
   });
 
   it('rebuilds the same content hashes and coverage using only local inputs', async () => {
     const published = await verifyKnowledge();
-    expect(published.coverage).toMatchObject({ roles: 182, articles: 2, flavors: 182, examples: 182 });
+    expect(published.coverage).toMatchObject({ roles: 182, articles: 3, flavors: 182, examples: 182 });
   });
 });

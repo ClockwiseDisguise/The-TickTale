@@ -192,7 +192,9 @@ export async function roleDocument(id: string): Promise<RoleWikiDocument> {
   return (await load()).default as RoleWikiDocument;
 }
 
-export async function articleDocument(id: 'rules' | 'details'): Promise<RuleArticle> {
-  const file = id === 'rules' ? await import('../../knowledge/articles/rules.json', { with: { type: 'json' } }) : await import('../../knowledge/articles/details.json', { with: { type: 'json' } });
+export async function articleDocument(id: 'rules' | 'details' | 'guide'): Promise<RuleArticle> {
+  const file = id === 'rules' ? await import('../../knowledge/articles/rules.json', { with: { type: 'json' } })
+    : id === 'details' ? await import('../../knowledge/articles/details.json', { with: { type: 'json' } })
+    : await import('../../knowledge/articles/guide.json', { with: { type: 'json' } });
   return file.default as RuleArticle;
 }

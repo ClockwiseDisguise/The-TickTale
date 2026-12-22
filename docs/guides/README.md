@@ -2,6 +2,7 @@
 
 | 要完成的操作 | 步骤 |
 | --- | --- |
+| 了解如何游玩、主持、管理账号与好友（玩家与说书人） | [用户手册](user-guide.md) |
 | 启动服务、管理账号、配置模型或部署 | [运行指南](operations/Runtime.md) |
 | 启用或关闭注册、配置邀请码与中国科大学号验证 | [注册准入插件操作指南](operations/RegistrationAdmission.md) |
 | 创建或加入房间，变更说书人 | [大厅与房间入口](gameplay/room-entry.md) |

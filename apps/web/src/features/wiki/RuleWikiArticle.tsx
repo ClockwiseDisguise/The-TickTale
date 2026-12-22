@@ -19,12 +19,14 @@ export function RuleWikiArticle({ article, onOpenRole }: { article: RuleArticle;
   const headings = article.blocks.flatMap((block, index) => block.kind === 'heading'
     ? [{ id: headingId(article.id, index), level: block.level, text: block.text }]
     : []);
-  const fromProject = article.origin === 'project';
+  const tocHeadings = article.tocDepth === 2 ? headings.filter(heading => heading.level === 2) : headings;
+  const fromGuide = article.origin === 'guide';
+  const fromWiki = article.origin === 'wiki';
 
   return <article className="wiki-article">
     <header className="wiki-article__header">
       <h2>{article.title}</h2>
-      <p className="muted">{fromProject ? '本站线上对局流程' : '整理自社区钟楼百科'} · 更新于 {article.updated}</p>
+      <p className="muted">{fromWiki ? '整理自社区钟楼百科' : fromGuide ? '本站玩家与说书人使用手册' : '本站线上对局流程'} · 更新于 {article.updated}</p>
     </header>
     <div className="wiki-article__layout">
       <div className="wiki-article__body">
@@ -37,19 +39,21 @@ export function RuleWikiArticle({ article, onOpenRole }: { article: RuleArticle;
           return <p key={index} className={block.indent ? 'wiki-article__note' : undefined}><WikiText text={block.text} onOpenRole={onOpenRole} /></p>;
         })}
       </div>
-      {headings.length > 0 && <nav className="wiki-toc" aria-label="本页目录">
+      {tocHeadings.length > 0 && <nav className="wiki-toc" aria-label="本页目录">
         <span className="wiki-toc__title">本页目录</span>
-        {headings.map(heading => <button key={heading.id} type="button" data-level={heading.level}
+        {tocHeadings.map(heading => <button key={heading.id} type="button" data-level={heading.level}
           onClick={() => document.getElementById(heading.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
           {heading.text}
         </button>)}
       </nav>}
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>{fromProject
-        ? '本页依据本站线上对局流程整理，角色判例请参阅「重要细节」及各角色页；实际结算以对局规则与说书人当场裁定为准。'
-        : '规则内容整理自社区钟楼百科，版权归原作者所有，本站与其无隶属关系；实际对局以说书人现场裁定为准。'}</p>
-      {!fromProject && <a className="button button--secondary" href={`${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(article.title)}`} target="_blank" rel="noopener noreferrer">
+      <p>{fromWiki
+        ? '规则内容整理自社区钟楼百科，版权归原作者所有，本站与其无隶属关系；实际对局以说书人现场裁定为准。'
+        : fromGuide
+          ? '本页介绍本站网页的使用方式，界面名称以当前网页为准；对局规则请参阅「规则概要」「重要细节」及各角色页。'
+          : '本页依据本站线上对局流程整理，角色判例请参阅「重要细节」及各角色页；实际结算以对局规则与说书人当场裁定为准。'}</p>
+      {fromWiki && <a className="button button--secondary" href={`${WIKI_ORIGIN}/index.php?title=${encodeURIComponent(article.title)}`} target="_blank" rel="noopener noreferrer">
         查看社区 Wiki 原文<ExternalLink size={16} aria-hidden="true" />
       </a>}
     </footer>

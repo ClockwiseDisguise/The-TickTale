@@ -1,6 +1,6 @@
 import type { Role } from '../../shared/roles/catalog';
 
-export type WikiTab = 'roles' | 'scripts' | 'rules' | 'details';
+export type WikiTab = 'roles' | 'scripts' | 'rules' | 'details' | 'guide';
 export type WikiRoleSection = 'overview' | 'examples' | 'rules' | 'play' | 'bluff' | 'counter';
 const roleSections: readonly string[] = ['overview', 'examples', 'rules', 'play', 'bluff', 'counter'];
 
@@ -24,7 +24,7 @@ export function wikiTabFromHash(hash = location.hash): WikiTab | null {
   if (!match?.[1]) return null;
   try {
     const id = decodeURIComponent(match[1]);
-    return id === 'rules' || id === 'details' ? id : null;
+    return id === 'rules' || id === 'details' || id === 'guide' ? id : null;
   } catch { return null; }
 }
 

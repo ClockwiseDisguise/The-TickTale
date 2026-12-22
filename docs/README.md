@@ -1,6 +1,6 @@
 # The TickTale 文档
 
-第一次运行项目，从[安装、创建账号和启动](guides/operations/Runtime.md#首次启动)开始。已经进入大厅，可以查[创建房间、加入房间与转交说书人](guides/gameplay/room-entry.md)。
+第一次运行项目，从[安装、创建账号和启动](guides/operations/Runtime.md#首次启动)开始。已经进入大厅，可以查[创建房间、加入房间与转交说书人](guides/gameplay/room-entry.md)。作为玩家或说书人想了解完整玩法，请看[用户手册](guides/user-guide.md)。
 
 ## 按用途查找
 

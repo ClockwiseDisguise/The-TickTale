@@ -375,7 +375,7 @@ html[data-theme=dark]:root body{
  & .script-card .button.button--ghost:enabled{border-color:var(--stroke)}
  & .button:focus-visible{outline-color:var(--metal)}
  & .empty-state p{color:var(--ink1)}
- & :is(.about-hero__version,.about-credits>span,.clock-story__caption,.clock-story__availability,.clock-story__top){color:var(--hot)}
+ & :is(.about-hero__version,.about-credits>span,.clock-story__caption,.clock-story__top){color:var(--hot)}
  & :is(.game-app,.archive-workspace){--phone-copy:var(--ink2)}
  & .role-group__roles .script-role__text{color:var(--ink2)}
  & :is(.game-app .field,.modal .field) :is(input,textarea,select):disabled{opacity:1;color:var(--inactive-text)}
