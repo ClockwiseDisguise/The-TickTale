@@ -115,7 +115,7 @@ async function managerRoom(marks = [2, 3], extra: readonly CharacterPlugin[] = [
     await manager.join(room.id, { accountId, displayName: accountId }, 'Night-26');
     room = await manager.sit(room.id, accountId, seat);
   }
-  await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...ROLES], minPlayers: 7, maxPlayers: 7 });
+  await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...ROLES, 'gossip', 'artist', 'fisherman'], minPlayers: 7, maxPlayers: 7 });
   for (const [index, role] of ROLES.entries()) await setTestPreset(manager, room.id, index + 1, role);
   await startTestGame(manager, room.id, HOST).completed;
   const night = manager.dispatch(room.id, HOST, { type: 'enterNight' });

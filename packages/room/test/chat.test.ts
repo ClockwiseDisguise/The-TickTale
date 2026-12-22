@@ -54,7 +54,9 @@ async function setup(options: { finishedRoomTtlMs?: number; playerAvatar?: strin
     await manager.join(room.id, { accountId, displayName: accountId, ...(seat === 1 && options.playerAvatar ? { avatar: options.playerAvatar } : {}) }, 'Night-26');
     room = await manager.sit(room.id, accountId, seat);
   }
-  await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...new Set([...roles, ...(options.privacyRole ? [options.privacyRole] : [])])], minPlayers: seatCount, maxPlayers: seatCount });
+  const bluffs = seatCount === 7 ? ['gossip', 'artist', 'fisherman'] : [];
+  const scriptRoles = new Set([...roles, ...bluffs, ...(options.privacyRole ? [options.privacyRole] : [])]);
+  await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...scriptRoles], minPlayers: seatCount, maxPlayers: seatCount });
   for (const [index, role] of roles.entries()) await setTestPreset(manager, room.id, index + 1, role);
   return { manager, repository, roomId: room.id, events, onChange, clock };
 }

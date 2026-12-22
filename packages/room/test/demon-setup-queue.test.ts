@@ -106,7 +106,7 @@ async function setup(demon: CharacterPlugin, options: { secondDemon?: boolean; n
   registry.register({ id: 'chef', team: 'townsfolk', hooks: {} });
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'demon-queue' as GameId, registry, random: createTestRandom(), deliveryDelay: {minSeconds: 0, maxSeconds: 0} });
   await game.start({ gameId: game.gameId, script: { roles: registry.all().map(role => role.id), minPlayers: 5, maxPlayers: 15 },
-    seats: ['washerwoman', 'librarian', demon.id === 'fanggu' ? 'butler' : 'investigator', demon.setup?.deferredMinionSetup ? 'monk' : 'poisoner', demon.id, demon.id === 'lordoftyphon' ? 'test-minion' : 'test-town-a', 'test-town-b'].map((role, index) => ({ seat: index + 1, role })),
+    seats: ['washerwoman', 'librarian', demon.setup?.outsiderDelta === 1 ? 'butler' : 'investigator', demon.setup?.deferredMinionSetup ? 'monk' : 'poisoner', demon.id, demon.id === 'lordoftyphon' ? 'test-minion' : 'test-town-a', 'test-town-b'].map((role, index) => ({ seat: index + 1, role })),
     options: { spectatorVisibility: 'public' } });
   // Exercise multi-Demon and no-Minion states independently of setup-distribution rules.
   if (options.secondDemon) game.state.players[2]!.role = demon.id;
@@ -126,13 +126,15 @@ async function setup(demon: CharacterPlugin, options: { secondDemon?: boolean; n
   return { game, night };
 }
 
-it.each(demons)('queues separate recognition and bluff steps for $id before answering', async demon => {
+it.each(demons)('queues the expected recognition and bluff steps for $id before answering', async demon => {
   const { game, night } = await setup(demon);
   try {
     expect(game.snapshot(host).actions.filter(action => action.setup)).toMatchObject([
       { actorSeat: 4, state: 'running', setup: { kind: 'minionRecognition', recipientSeats: demon.id === 'lordoftyphon' ? [4, 6] : [4] } },
-      { actorSeat: 5, state: 'queued', setup: { kind: 'demonRecognition', recipientSeats: [5] } },
-      { actorSeat: 5, state: 'queued', setup: { kind: 'demonBluffs', recipientSeats: [5] } },
+      ...(demon.id === 'taowu' ? [] : [
+        { actorSeat: 5, state: 'queued', setup: { kind: 'demonRecognition', recipientSeats: [5] } },
+        { actorSeat: 5, state: 'queued', setup: { kind: 'demonBluffs', recipientSeats: [5] } },
+      ]),
     ]);
     for (const action of game.snapshot(host).actions) {
       expect(roleActionSchema.parse(JSON.parse(JSON.stringify(action)))).toEqual(action);
@@ -143,6 +145,13 @@ it.each(demons)('queues separate recognition and bluff steps for $id before answ
     else expect(own).toEqual([]);
     expect(game.snapshot({kind: 'player', seat: 2}).actions).toEqual([]);
     expect(game.snapshot({ kind: 'spectator' }).actions).toEqual([]);
+    if (demon.id === 'taowu') {
+      const before = game.state.journal.entries.length;
+      game.answer(game.pending[0]!.id, true, true);
+      await night;
+      expect(game.state.journal.entries.slice(before).flatMap(({ event }) => event.type === 'information.received' ? [event] : []))
+        .toMatchObject([{ recipientSeat: 4, channel: 'setup', actualMessage: { type: 'teamRecognition', audience: 'minions' } }]);
+    }
   } finally { game.close(); await night.catch(() => {}); }
 });
 

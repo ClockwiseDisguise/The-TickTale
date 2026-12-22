@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { GameId, PendingDecision, RoomId } from '@ticktale/core';
+import type { GameId, PendingDecision, QuestionForm, RoomId } from '@ticktale/core';
 import { createOfficialRegistry, officialCharacters } from '../../characters/src/registry.js';
 import { createGameSession, type GameSession } from '../src/game-session.js';
 import { createTestRandom } from './test-kit.js';
@@ -10,13 +10,15 @@ async function pending(game: GameSession) {
   return game.pending[0]!;
 }
 function answer(game: GameSession, decision: PendingDecision, override?: unknown) {
-  const question = decision.question as { type: string; form?: { type: string; value?: unknown; roles?: { id: string }[]; count?: number } };
+  const question = decision.question as { type: string; form?: QuestionForm };
   const form = question.form;
   const value = override ?? (question.type === 'choosePlayer' ? [4]
     : form?.type === 'confirmation' ? { confirmed: true }
     : form?.type === 'information' ? form.value
+    : form?.type === 'informationPlan' && form.plan.defaultOptionId
+      ? { planId: form.plan.id, revision: form.plan.revision, optionId: form.plan.defaultOptionId }
     : form?.type === 'recognition' ? true
-    : form?.type === 'bluffs' ? form.roles!.slice(0, form.count).map(role => role.id) : undefined);
+    : form?.type === 'bluffs' ? form.roles.slice(0, form.count).map(role => role.id) : undefined);
   if (value === undefined) throw new Error(`Unhandled decision ${JSON.stringify(question)}`);
   game.answer(decision.id, value, decision.kind === 'storyteller');
 }

@@ -10,19 +10,28 @@ async function setup(roles = ['slayer', 'virgin', 'monk', 'scarlet-woman', 'imp'
   for (const role of [slayer, virgin, scarletWoman, recluse, spy, drunk, mayor]) registry.register(role);
   registry.register({ ...spy, hooks: { onIdentityRegistration: spy.hooks.onIdentityRegistration } });
   if (poisoned) registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: { onFirstNight: ctx => ctx.update(draft => { draft.effects.create({ target: poisoned, kind: 'poisoned' }); }) } });
-  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'roles' as GameId, registry, random: createTestRandom() });
+  let now = 0;
+  const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'roles' as GameId, registry, random: createTestRandom(), now: () => now });
   await game.start({ gameId: game.gameId, script: { roles: [...new Set([...roles, ...(disguise ? [disguise] : [])])], minPlayers: roles.length, maxPlayers: roles.length },
     seats: roles.map((role, i) => ({ seat: i + 1, role })), options: { spectatorVisibility: 'public' }, ...(disguise ? { setupChoices: new Map([[1, { disguise }]]) } : {}) });
   await game.dispatch({ type: 'enterNight' }, st);
   await game.dispatch({ type: 'enterDay' }, st);
-  return game;
+  async function revealDeclaration() {
+    await expect.poll(() => game.snapshot(st).declarationPresentation?.stage).toBe('revealing');
+    now = game.snapshot(st).declarationPresentation!.revealAt;
+    game.tick();
+  }
+  return Object.assign(game, { revealDeclaration });
+}
+async function approveDeclaration(game: Awaited<ReturnType<typeof setup>>, work: Promise<unknown>) {
+  const review = await reviewDeclarationForTest(game);
+  await game.revealDeclaration();
+  await work;
+  expect(game.snapshot(st).declarationReviewResult).toMatchObject({ id: review.id, allowed: true });
 }
 async function shot(game: Awaited<ReturnType<typeof setup>>, target: number, id: string, actor = 1) {
   const work = game.dispatch({ type: 'publicClaim', claim: { type: 'slayer', target, intentId: id } }, { kind: 'player', seat: actor });
-  await reviewDeclarationForTest(game);
-  await expect.poll(() => game.pending[0]?.kind).toBe('storyteller');
-  game.answer(game.pending[0]!.id, { confirmed: true }, true);
-  await work;
+  await approveDeclaration(game, work);
 }
 it('resolves real Slayer death through Scarlet Woman succession before checking victory and spent bluffs remain identical', async () => {
   const game = await setup();
@@ -150,11 +159,17 @@ it.each(['slayer', 'virgin'] as const)('keeps Drunk perceived %s day interaction
 it('allows Recluse demon registration to die without triggering Scarlet Woman succession', async () => {
   const game = await setup(['slayer', 'virgin', 'monk', 'recluse', 'scarlet-woman', 'imp']);
   const work = game.dispatch({ type: 'publicClaim', claim: { type: 'slayer', target: 4, intentId: 'registered-hit' } }, { kind: 'player', seat: 1 });
-  await reviewDeclarationForTest(game);
-  await expect.poll(() => game.pending.length).toBe(1);
-  game.answer(game.pending[0]!.id, { confirmed: true }, true);
-  await expect.poll(() => (game.pending[0]?.question as { type?: string })?.type).toBe('registerPlayer');
-  game.answer(game.pending[0]!.id, { role: 'imp', team: 'demon' }, true);
+  await expect.poll(() => game.snapshot(st).declarationReviewDetails?.registrationPlan?.queries)
+    .toMatchObject([{ targetSeat: 4, reading: 'team', purpose: 'slayerShot' }]);
+  const { pendingDeclarationReview: review, declarationReviewDetails } = game.snapshot(st);
+  const plan = declarationReviewDetails!.registrationPlan!;
+  const query = plan.queries[0]!;
+  const identity = query.candidates.find(candidate => candidate.team === 'demon')!;
+  expect(identity).toMatchObject({ seat: 4, role: 'recluse', team: 'demon' });
+  await game.dispatch({ type: 'reviewDeclaration', id: review!.id, actor: review!.actor, day: review!.day, allow: true,
+    registration: { planId: plan.id, revision: plan.revision, authorityRevision: plan.authorityRevision,
+      choices: [{ queryId: query.id, identity }] } }, st);
+  await game.revealDeclaration();
   await work;
   expect(game.state.players[3]!.alive).toBe(false);
   expect(game.state.players[4]!.role).toBe('scarlet-woman');
@@ -199,10 +214,8 @@ it('terminates an interrupted vote cleanly when Slayer ends the game without wri
   const ballot = game.dispatch({ type: 'startVote' }, st);
   await expect.poll(() => game.snapshot(st).voting?.order.length).toBe(5);
   const hit = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'winning-shot' } }, { kind: 'player', seat: 1 });
-  await reviewDeclarationForTest(game);
-  await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
-  game.answer(game.pending.find(p => p.kind === 'storyteller')!.id, { confirmed: true }, true);
-  await hit; await ballot;
+  await approveDeclaration(game, hit);
+  await ballot;
   expect(game.state.status).toBe('ended'); expect(game.pending).toEqual([]);
   expect(game.snapshot(st).voting).toBeNull();
   expect(game.state.dayState.nominations).toEqual([]);
@@ -221,8 +234,10 @@ it('uses Spy registration as townsfolk at Virgin acceptance without granting Spy
   await game.dispatch({ type: 'nominations' }, st);
   const work = game.dispatch({ type: 'nominate', nominee: 2 }, { kind: 'player', seat: 4 });
   await confirmNominationForTest(game);
-  await expect.poll(() => (game.pending[0]?.question as { type?: string })?.type).toBe('registerPlayer');
-  game.answer(game.pending[0]!.id, { role: 'monk', team: 'townsfolk' }, true);
+  await expect.poll(() => game.pending[0]?.question).toMatchObject({
+    type: 'registerPlayer', player: { seat: 4 }, registrationQuery: { reading: 'team', purpose: 'nominationTrigger' },
+  });
+  game.answer(game.pending[0]!.id, { team: 'townsfolk' }, true);
   await expect.poll(() => (game.pending[0]?.question as { form?: { type?: string } })?.form?.type).toBe('confirmation');
   game.answer(game.pending[0]!.id, { confirmed: true }, true); await work;
   expect(game.state.players[3]!.alive).toBe(false); expect(game.state.players[3]!.role).toBe('spy'); game.close();
@@ -237,9 +252,7 @@ it('freezes the vote-start threshold across a real Slayer death and keeps alread
   game.setVote(4, id, true, false); game.advanceVote(id);
   game.setVote(1, id, true, false);
   const hit = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'threshold' } }, { kind: 'player', seat: 1 });
-  await reviewDeclarationForTest(game);
-  await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
-  game.answer(game.pending.find(p => p.kind === 'storyteller')!.id, { confirmed: true }, true); await hit;
+  await approveDeclaration(game, hit);
   expect(game.snapshot(st).voting).toMatchObject({ cursor: 1, threshold: 3 });
   for (let i = 1; i < 5; i++) game.advanceVote(id);
   const result = await ballot;
@@ -249,8 +262,7 @@ it('freezes the vote-start threshold across a real Slayer death and keeps alread
 it('generic role guesses do not fire or spend Slayer', async () => {
   const game = await setup();
   const guess = game.dispatch({ type: 'publicClaim', claim: { type: 'roleGuess', guesses: [{ target: { seat: 5, alive: true }, role: 'imp' }] } }, { kind: 'player', seat: 1 });
-  await reviewDeclarationForTest(game);
-  await guess;
+  await approveDeclaration(game, guess);
   expect(game.state.players[4]!.alive).toBe(true);
   expect(game.snapshot({ kind: 'player', seat: 1 }).knownAbilityRemaining).toBe(1);
   expect(game.snapshot({ kind: 'player', seat: 1 }).usedDeclarationsToday).toEqual(['roleGuess']);
@@ -270,10 +282,7 @@ it('preserves a newly dead voter ghost vote when its living ballot was sealed ju
   game.setVote(5, id, true, false); game.advanceVote(id);
   // No await: queue the death before the original writer accounts this sealed ballot.
   const hit = game.interruptDeclaration({ type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'sealed-living-voter' } }, { kind: 'player', seat: 1 });
-  await reviewDeclarationForTest(game);
-  await expect.poll(() => game.pending.some(p => p.kind === 'storyteller')).toBe(true);
-  game.answer(game.pending.find(p => p.kind === 'storyteller')!.id, { confirmed: true }, true);
-  await hit;
+  await approveDeclaration(game, hit);
   for (let i = 1; i < 5; i++) game.advanceVote(id);
   expect(await ballot).toMatchObject({ nomination: { votes: 1, threshold: 3 } });
   expect(game.state.players[4]!.alive).toBe(false);
