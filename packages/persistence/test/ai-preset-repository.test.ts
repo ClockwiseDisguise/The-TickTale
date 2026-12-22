@@ -24,7 +24,7 @@ const capablePreset = () => ({
 describe('PostgreSQL AI preset repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30_000);
-  beforeEach(async () => { await database.client.exec('TRUNCATE TABLE ai_presets'); });
+  beforeEach(async () => { await database.client.exec('TRUNCATE TABLE ai_presets CASCADE'); });
   afterAll(async () => { await database?.client.close(); });
 
   it('inserts, reads, lists and physically deletes presets in creation order', async () => {

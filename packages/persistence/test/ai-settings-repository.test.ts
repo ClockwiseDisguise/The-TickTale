@@ -15,7 +15,7 @@ const alice: Account = {
 describe('PostgreSQL AI settings repository', () => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   beforeAll(async () => { database = await createPgliteTestDatabase(); }, 30_000);
-  beforeEach(async () => { await database.client.exec('TRUNCATE TABLE account_ai_settings, account_script_preferences, story_saves, accounts'); });
+  beforeEach(async () => { await database.client.exec('TRUNCATE TABLE accounts CASCADE'); });
   afterAll(async () => { await database?.client.close(); });
 
   it('upserts, reads detached snapshots and deletes a single account row', async () => {
