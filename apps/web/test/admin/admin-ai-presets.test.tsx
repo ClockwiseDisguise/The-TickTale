@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from './renderWithToast';
+import { mockDialogMethods } from '../fixtures/dialog';
 import type { AdminAiPresetDto } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { clearToasts } from '../../src/shared/ui/useToast';
@@ -12,10 +13,7 @@ const preset: AdminAiPresetDto = {
   createdAt: 1000, updatedAt: 1000, disabledAt: null,
 };
 
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
-});
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 async function open(fetcher: ReturnType<typeof vi.fn>) {

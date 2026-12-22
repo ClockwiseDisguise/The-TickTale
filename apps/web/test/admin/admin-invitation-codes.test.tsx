@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from './renderWithToast';
+import { mockDialogMethods } from '../fixtures/dialog';
 import type { AdmissionPluginStatus } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { InvitationCodes } from '../../src/features/admin/InvitationCodes';
@@ -16,10 +17,7 @@ const plugin: AdmissionPluginStatus = {
   linkParam: { param: 'code', field: 'code' },
   enabled: true, updatedAt: null, updatedBy: null,
 };
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
-});
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sessionStorage.clear(); localStorage.clear(); history.replaceState({}, '', '/'); });
 // 邀请码管理没有独立标签页：进「注册准入」标签，再从插件行点「管理」在同一个面板内打开。
 async function open(fetcher: ReturnType<typeof vi.fn>) {

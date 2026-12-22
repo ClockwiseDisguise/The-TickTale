@@ -3,9 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { hostSnapshot, profile, room, snapshotStore } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
 
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });

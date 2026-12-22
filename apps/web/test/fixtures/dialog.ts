@@ -1,4 +1,6 @@
+import { mockPrototypeMethod } from './browser';
+
 export function mockDialogMethods() {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  mockPrototypeMethod(HTMLDialogElement.prototype, 'showModal', function (this: HTMLDialogElement) { this.open = true; });
+  mockPrototypeMethod(HTMLDialogElement.prototype, 'close', function (this: HTMLDialogElement) { this.open = false; });
 }

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { CustomScriptDto } from '@ticktale/protocol';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { ScriptWorkshopPage } from '../../src/features/scripts/ScriptWorkshopPage';
 import { unavailableRoles, workshopRole } from '../../src/features/scripts/roles';
 import { clearRemarks, setRemarkInStore } from '../../src/features/friends/remarkStore';
@@ -18,8 +19,7 @@ let scripts: CustomScriptDto[];
 let calls: { path: string; method: string; body: unknown }[];
 beforeEach(() => {
   scripts = []; calls = [];
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  mockDialogMethods();
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;

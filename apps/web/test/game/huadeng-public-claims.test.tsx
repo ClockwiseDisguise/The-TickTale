@@ -13,6 +13,7 @@ import { journalRoleId } from '../../src/features/game/journal/journalRendering'
 import type { Command } from '../../src/features/game/model';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { mockDialogMethods } from '../fixtures/dialog';
+import { mockResizeObserver } from '../fixtures/browser';
 import { networkSnapshot, playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
 import { host, session } from './jinx-room-fixture';
 
@@ -22,7 +23,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 
 beforeEach(() => {
   sessionStorage.clear();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   mockDialogMethods();
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

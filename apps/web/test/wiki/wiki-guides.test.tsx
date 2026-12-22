@@ -2,13 +2,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { WikiPage } from '../../src/features/wiki/WikiPage';
+import { mockScrollIntoView } from '../fixtures/browser';
 import { wikiSectionUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash, wikiRoleSectionFromHash } from '../../src/features/wiki/wikiLinks';
 
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('Offline navigation fixture'); }));
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  mockScrollIntoView();
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); history.replaceState({}, '', '/'); });
 

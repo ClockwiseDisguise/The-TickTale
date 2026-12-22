@@ -6,8 +6,9 @@ import { NominationDisplay } from '../../src/features/game/day/NominationDisplay
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
 import { hostSnapshot, playerSnapshot, voteSnapshot, room } from '../fixtures/snapshots';
 import { journalEntry } from '../fixtures/journal';
+import { mockResizeObserver } from '../fixtures/browser';
 import type { BeginSelection } from '../../src/features/game/selection/types';
-beforeEach(()=>vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){}}));
+beforeEach(mockResizeObserver);
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 const ringProps={selection:null,onChoose(){},onSeat(){},onManage(){},now:1000};
 it('allows a fourth eligible nomination with five living players after three completed votes',()=>{

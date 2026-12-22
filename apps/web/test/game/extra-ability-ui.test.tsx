@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { mockResizeObserver } from '../fixtures/browser';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
@@ -14,7 +15,7 @@ const stRoom = { ...fixtureRoom, viewer: 'storyteller' as const };
 
 beforeEach(() => {
   sessionStorage.clear();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

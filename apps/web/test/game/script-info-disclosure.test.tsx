@@ -4,19 +4,17 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ScriptInfo } from '../../src/features/game/room/ScriptInfo';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { hostSnapshot, playerSnapshot, snapshotStore } from '../fixtures/snapshots';
+import { mockResizeObserver, mockScrollIntoView } from '../fixtures/browser';
 import * as network from '../../src/features/game/adapter/createRemoteAdapter';
 import type { Selection } from '../../src/features/game/selection/types';
 import type { RoomEntry } from '../../src/shared/types';
 
 const room: RoomEntry = { id: 'script-disclosure', title: '剧本栏目', viewer: 'player', mode: 'joined', profile: { id: 'script-player', username: 'script', displayName: '玩家', email: '', createdAt: 1 } };
-const scrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  if (scrollIntoView) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrollIntoView);
-  else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
 });
 
 it('shows only the empty state before a script is selected', () => {
@@ -44,8 +42,8 @@ it('keeps role content mounted for the exit transition while removing it from na
 });
 
 it('applies the drunk disguise immediately and keeps manually expanded groups until it is picked or cancelled', () => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  mockResizeObserver();
+  mockScrollIntoView();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   const store = snapshotStore(hostSnapshot({phase:'setup',secretSeats:[{id:'s1',presetRole:'Drunk',trueFaction:'good',drunk:false,poisoned:false}],setupChoices:[{seat:1,id:'disguise',prompt:'选择认知角色',candidates:['Washerwoman','Librarian']}]}));
   vi.spyOn(network,'createRemoteAdapter').mockReturnValue(store.adapter);

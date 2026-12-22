@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { Profiler } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanupGameRoom, mockGameRoomBrowser } from '../fixtures/gameRoom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import type { RoomSnapshot } from '../../src/features/game/model';
@@ -20,14 +21,10 @@ beforeEach(() => {
     addEventListener(_type: string, listener: () => void) { mediaListeners.add(listener); },
     removeEventListener(_type: string, listener: () => void) { mediaListeners.delete(listener); },
   }));
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  mockGameRoomBrowser();
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}));
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(cleanupGameRoom);
 
 function mount(snapshot: RoomSnapshot = playerSnapshot({ deadline: 43_000 }), clock = now) {
   const store = snapshotStore(snapshot);

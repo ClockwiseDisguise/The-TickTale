@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { CustomScriptDto, ScriptPreferences } from '@ticktale/protocol';
 import { publicRoleAssetId } from '@ticktale/content/roles';
@@ -16,7 +16,7 @@ const script = (over: Partial<CustomScriptDto> = {}): CustomScriptDto => ({
   minPlayers: 5, maxPlayers: 15, creatorId: 'p1', creatorDisplayName: '夜行客', refCount: 1, derivedFromId: null,
   createdAt: 1, updatedAt: 1, held: true, ...over,
 });
-beforeAll(mockDialogMethods);
+beforeEach(mockDialogMethods);
 function library(items: CustomScriptDto[], prefs?: ScriptPreferences) {
   const ids = ['tb', 'bmr', 'snv', ...items.map(item => item.id)];
   let saved = prefs ?? { favorites: ids, pinned: ids.slice(0, 6) };

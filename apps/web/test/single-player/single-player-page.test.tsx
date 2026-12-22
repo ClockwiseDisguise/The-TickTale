@@ -3,6 +3,8 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { networkSnapshot, profile } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
+import { mockDialogMethods } from '../fixtures/dialog';
 import type { DecisionDto, GameDto, LiveSaveCommand, LiveSaveSummary, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { SinglePlayerPage } from '../../src/features/single-player/SinglePlayerPage';
 import { GuestStorytellerPage } from '../../src/features/single-player/GuestStorytellerPage';
@@ -33,10 +35,9 @@ beforeEach(() => {
     if (operation.type === 'restart') state = { ...state, id: 'simulation-two', clockNow: 1_000 };
     return json({ state, result: { accepted: true } });
   });
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+  mockDialogMethods();
 });
 afterEach(() => { cleanup(); clearToasts(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -229,8 +230,8 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   expect(switcher.closest('.table-config__popover')).toBeTruthy();
   const light = within(switcher).getByRole('radio', { name: '浅色' });
   const dark = within(switcher).getByRole('radio', { name: '深色' });
-  const follow = within(switcher).getByRole('radio', { name: '跟随' });
-  expect(within(switcher).getByRole('radio', { checked: true })).toBe(follow);
+  const system = within(switcher).getByRole('radio', { name: '系统' });
+  expect(within(switcher).getByRole('radio', { checked: true })).toBe(system);
   fireEvent.click(dark);
   expect(within(switcher).getByRole('radio', { checked: true })).toBe(dark);
   expect(localStorage.getItem('ticktale.theme')).toBe('dark');

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanupGameRoom, mockGameRoomBrowser } from '../fixtures/gameRoom';
 import { snapshotSchema, type SnapshotDto } from '@ticktale/protocol';
 import type { GameInformation } from '@ticktale/core';
 import { journalEntry } from '../fixtures/journal';
@@ -16,13 +17,9 @@ vi.mock('../../src/shared/network', () => ({ Connection: class {
 
 beforeEach(() => {
   sessionStorage.clear();
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  mockGameRoomBrowser();
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(cleanupGameRoom);
 
 function projected(sourceRole: 'undertaker' | 'ravenkeeper', actualMessage: GameInformation): SnapshotDto {
   const { configuration: _privateSetup, ...base } = networkSnapshot();

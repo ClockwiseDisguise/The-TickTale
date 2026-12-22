@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { ProfilePage } from '../../src/features/account/ProfilePage';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { profile } from '../fixtures/snapshots';
@@ -23,10 +24,7 @@ const body = { ...trace, requestBody: '{"prompt":"私有提示"}', responseBody:
 const page = (items: unknown[], nextCursor: unknown = null) => ({ items, nextCursor });
 const chat = (order: number, text: string) => ({ id: 'chat-' + order, order, payload: { kind: 'chat', entry: {
   seq: order, at: 120, body: text, sender: { accountId: 'other', displayName: '村民' } } } });
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
-});
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); clearToasts(); clearRemarks(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 function own() {
   render(<><ProfilePage profile={profile} onHome={vi.fn()} onSettings={vi.fn()} activeRoom={null} onResume={vi.fn()} /><ToastViewport /></>);

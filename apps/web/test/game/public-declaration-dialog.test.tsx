@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { mockDialogMethods } from '../fixtures/dialog';
+import { mockResizeObserver } from '../fixtures/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
@@ -20,7 +21,7 @@ describe('declaration review and publication', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    mockResizeObserver();
     mockDialogMethods();
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });

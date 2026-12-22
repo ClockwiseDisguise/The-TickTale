@@ -2,13 +2,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { InvitationCodes } from '../../src/features/admin/InvitationCodes';
+import { mockDialogMethods } from '../fixtures/dialog';
 
 const creator = { username: 'keeper', displayName: '钟楼管理员' };
 const row = { id: 'long-invitation-id', code: 'ABCDEFGHJK', kind: 'usage', maxUses: 3, usedCount: 1, expiresAt: null, createdBy: 'long-account-id', createdAt: 1000, revokedAt: null, createdByProfile: creator };
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
-});
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup() {
   const requests: unknown[] = [];

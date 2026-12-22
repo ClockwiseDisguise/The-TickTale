@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { WikiPage } from '../../src/features/wiki/WikiPage';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { App } from '../../src/app/App';
 import { profile } from '../fixtures/snapshots';
 import { ROLES, roleById, WIKI_SCRIPTS } from '../../src/shared/roles/catalog';
@@ -12,8 +13,7 @@ const cardName = /^查看.+的百科详情$/;
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('Offline wiki fixture'); }));
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  mockDialogMethods();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('BroadcastChannel', undefined);
 });

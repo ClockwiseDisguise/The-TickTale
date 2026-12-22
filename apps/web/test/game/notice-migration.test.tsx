@@ -7,13 +7,14 @@ import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 import { clearToasts } from '../../src/shared/ui/useToast';
 import { mockDialogMethods } from '../fixtures/dialog';
+import { mockResizeObserver } from '../fixtures/browser';
 import { hostSnapshot, playerSnapshot, room, snapshotStore, targetAction } from '../fixtures/snapshots';
 
 describe('room notices and toasts', () => {
   const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
   beforeEach(() => {
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    mockResizeObserver();
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ frames: [], themes: [], cardBacks: [] })));
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   });
@@ -171,7 +172,7 @@ describe('room notices and toasts', () => {
 describe('network request feedback', () => {
   beforeEach(() => {
     sessionStorage.clear();
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    mockResizeObserver();
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 

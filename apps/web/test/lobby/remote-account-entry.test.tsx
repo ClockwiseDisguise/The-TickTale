@@ -6,6 +6,7 @@ import { ACTIVE_ROOM_KEY } from '../../src/shared/types';
 import { SESSION_KEY } from '../../src/shared/session';
 import { App } from '../../src/app/App';
 import { clearToasts } from '../../src/shared/ui/useToast';
+import { mockDialogMethods } from '../fixtures/dialog';
 
 vi.mock('../../src/features/game/GameRoom', () => ({ GameRoom: ({ room, onLeave, onRemoved }: { room: RoomEntry; onLeave: () => void; onRemoved: (reason: 'kicked' | 'closed') => void }) => <main><h1>原对局页面 · {room.viewer}</h1><button onClick={onLeave}>返回大厅</button><button onClick={() => onRemoved('kicked')}>成员移除事件</button><button onClick={() => onRemoved('closed')}>房间解散事件</button></main> }));
 const profile = { id: 'demo-player2', username: 'player2', email: 'player2@demo.invalid', displayName: '玩家2', avatar: null, createdAt: 1, recordsVisibility: 'public', role: 'user', tutorialSeen: true };
@@ -18,8 +19,7 @@ beforeEach(() => {
   sessionStorage.clear(); history.replaceState({}, '', '#login');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('BroadcastChannel', undefined);
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  mockDialogMethods();
 });
 afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 

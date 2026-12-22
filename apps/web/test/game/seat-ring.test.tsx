@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { hostSnapshot, playerSnapshot } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
 import { SeatDisplaySettings } from '../../src/features/game/seats/SeatDisplaySettings';
 import { SeatRing } from '../../src/features/game/seats/SeatRing';
 import { circularSeatLayout } from '../../src/features/game/seats/seatLayout';
@@ -238,7 +239,7 @@ describe('seat ring', () => {
 describe('death and revival', () => {
   beforeEach(() => {
     sessionStorage.clear();
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    mockResizeObserver();
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 

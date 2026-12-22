@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanupGameRoom, mockGameRoomBrowser } from '../fixtures/gameRoom';
 import { snapshotSchema, type SnapshotDto } from '@ticktale/protocol';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { GrimoirePreparation, GrimoireControls, grimoireTable } from '../../src/features/game/panels/GrimoirePanel';
@@ -9,11 +10,12 @@ import { type BeginSelection } from '../../src/features/game/selection/types';
 import { networkSnapshot, room, hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshots';
 const transport=vi.hoisted(()=>({receive:(_snapshot:SnapshotDto)=>{},status:(_status:'connected'|'disconnected')=>{},request:vi.fn()}));
 vi.mock('../../src/shared/network',()=>({Connection:class {constructor(_room:string,receive:typeof transport.receive,status:typeof transport.status){transport.receive=receive;transport.status=status;} request=transport.request;dispose=vi.fn();}}));
-beforeEach(()=>{
- Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
- Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
- sessionStorage.clear();vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});vi.spyOn(window,'scrollTo').mockImplementation(()=>{});Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:vi.fn()});transport.request.mockResolvedValue({accepted:true});});
-afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
+beforeEach(() => {
+  sessionStorage.clear();
+  mockGameRoomBrowser();
+  transport.request.mockResolvedValue({ accepted: true });
+});
+afterEach(cleanupGameRoom);
 it.each(['drunk','test-mask'])('renders authorized perception and consumed vote independently of role %s, then clears both',role=>{
  const snapshot=playerSnapshot({grimoire:{state:'viewing',id:'grant-one',actorSeat:1,players:[{seat:2,role,perceivedRole:'washerwoman',alignment:'good',alive:false,drunk:true,poisoned:false,deadVoteAvailable:false}]}});
  const table=grimoireTable(snapshot);

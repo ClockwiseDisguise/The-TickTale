@@ -8,8 +8,9 @@ import { createRoomTime } from '../../src/features/game/roomTime';
 import { SectsDecisionAction } from '../../src/features/game/night/SectsDecisionAction';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import { hostSnapshot, playerSnapshot, room, targetAction } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
 
-beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }));
+beforeEach(mockResizeObserver);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const tool = { seat: 6, role: 'Jinweijun', queued: false, windowMs: 30_000,

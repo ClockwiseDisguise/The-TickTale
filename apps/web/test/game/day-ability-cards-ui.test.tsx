@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { mockResizeObserver } from '../fixtures/browser';
 import { ownDayAbilityKinds } from '../../src/features/game/day/DayAbilityCard';
 import { dayCommand } from '../../src/features/game/day/dayCommand';
 import { MyRolePanel } from '../../src/features/game/panels/MyRolePanel';
@@ -12,7 +13,7 @@ const playerRoom = { ...fixtureRoom, viewer: 'player' as const, profile: { ...fi
 
 beforeEach(() => {
   sessionStorage.clear();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

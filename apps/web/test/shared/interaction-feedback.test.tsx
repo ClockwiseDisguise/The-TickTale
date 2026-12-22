@@ -4,10 +4,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { MotionTabs, usePanelMotion } from '../../src/shared/motion';
 import { haptic } from '../../src/shared/feedback';
+import { mockResizeObserver } from '../fixtures/browser';
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === '(pointer: coarse)' })));
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vi.fn() });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });

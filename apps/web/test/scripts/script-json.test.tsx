@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { exportScriptJson, parseScriptJson } from '../../src/features/scripts/scriptJson';
 import { ScriptWorkshopPage } from '../../src/features/scripts/ScriptWorkshopPage';
 import { GuestScriptButton } from '../../src/features/single-player/GuestScriptEditor';
@@ -8,7 +8,7 @@ import { clearToasts } from '../../src/shared/ui/useToast';
 import { mockDialogMethods } from '../fixtures/dialog';
 import { hostSnapshot } from '../fixtures/snapshots';
 
-beforeAll(mockDialogMethods);
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
 it('按集石的拼写与顺序往返多词角色、连字符角色和华灯角色，只导出 id', () => {

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DealCards } from '../../src/features/game/deal/DealCards';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { roleById } from '../../src/shared/roles/catalog';
 import type { Seat } from '../../src/features/game/model';
 
@@ -15,8 +16,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('prefers-reduced-motion'), addEventListener() {}, removeEventListener() {},
   }));
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+  mockDialogMethods();
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

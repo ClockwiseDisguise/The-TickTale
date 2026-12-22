@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
 import { hostSnapshot, room, targetAction } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
 import { SectsDecisionAction } from '../../src/features/game/night/SectsDecisionAction';
 
 beforeEach(() => {
   sessionStorage.clear();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
 });
 afterEach(() => {
   cleanup();

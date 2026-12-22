@@ -6,6 +6,7 @@ import { TourStage } from '../../src/features/welcome/TourStage';
 import type { ProfileTransport } from '../../src/features/account/profileTransport';
 import type { UserProfile } from '../../src/shared/types';
 import { profile as fixture } from '../fixtures/snapshots';
+import { mockResizeObserver, mockScrollIntoView } from '../fixtures/browser';
 import { clearToasts, notify as showToast } from '../../src/shared/ui/useToast';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 
@@ -37,9 +38,8 @@ let scrollIntoView: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   localStorage.clear();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  scrollIntoView = vi.fn();
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  scrollIntoView = mockScrollIntoView();
+  mockResizeObserver();
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
     if (path === '/api/bubble-themes') return Response.json({ themes });
     if (path === '/api/avatar-frames') return Response.json({ frames });

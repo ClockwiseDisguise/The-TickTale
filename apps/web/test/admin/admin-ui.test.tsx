@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from './renderWithToast';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { AppHeader } from '../../src/app/shell/AppHeader';
 import { AccountLobby } from '../../src/app/shell/AccountLobby';
@@ -12,8 +13,7 @@ const admin = { ...profile, role: 'admin' as const };
 const account = { ...profile, id: 'target', username: 'alice', displayName: '爱丽丝', avatar: null, status: 'active' };
 beforeEach(() => {
   clearRemarks();
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+  mockDialogMethods();
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 it('restores the admin route after validating the actual session', async () => {

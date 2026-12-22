@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanupGameRoom, mockGameRoomBrowser } from '../fixtures/gameRoom';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import * as network from '../../src/features/game/adapter/createRemoteAdapter';
@@ -12,13 +13,9 @@ import type { RoomEntry } from '../../src/shared/types';
 const room: RoomEntry = { id: 'washerwoman-ui', title: '洗衣妇流程', viewer: 'player', mode: 'joined', profile: { id: 'player', username: 'player', displayName: '旅人', email: '', createdAt: 1 } };
 beforeEach(() => {
   sessionStorage.clear();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  mockGameRoomBrowser();
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(cleanupGameRoom);
 
 it('selects both players from one authorized pair and sends the information after a role is chosen', () => {
   const snapshot = playerSnapshot();

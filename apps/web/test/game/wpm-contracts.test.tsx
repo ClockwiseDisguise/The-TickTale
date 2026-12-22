@@ -14,8 +14,9 @@ import { SeatRing } from '../../src/features/game/seats/SeatRing';
 import { visibleSeatRole } from '../../src/features/game/seats/visibleSeatRole';
 import { hostSnapshot, playerSnapshot, targetAction } from '../fixtures/snapshots';
 import { journalEntry } from '../fixtures/journal';
+import { mockResizeObserver } from '../fixtures/browser';
 
-beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }); });
+beforeEach(mockResizeObserver);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const message = { type: 'teamRecognition', audience: 'minions', demons: [{ seat: 1 }, { seat: 3 }], minions: [{ seat: 2 }] } as const satisfies GameInformation;
 function receipt(value: GameInformation = message) {

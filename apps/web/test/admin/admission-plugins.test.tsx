@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from './renderWithToast';
+import { mockDialogMethods } from '../fixtures/dialog';
 import type { AdmissionPluginStatus } from '@ticktale/protocol';
 import { AdminPage } from '../../src/features/admin/AdminPage';
 import { profile } from '../fixtures/snapshots';
@@ -19,10 +20,7 @@ const openPlugin: AdmissionPluginStatus = {
   updatedByProfile: { username: 'admin', displayName: '管理员' },
 };
 
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
-});
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sessionStorage.clear(); localStorage.clear(); });
 
 function fetcher(handle: (path: string, init?: RequestInit) => Promise<Response>) {

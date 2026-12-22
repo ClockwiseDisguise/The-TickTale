@@ -4,11 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { MobileSelectionDock } from '../../src/features/game/mobile/MobileSelectionDock';
 import { mockDialogMethods } from '../fixtures/dialog';
+import { mockResizeObserver } from '../fixtures/browser';
 import { playerSnapshot, room, snapshotStore, targetAction } from '../fixtures/snapshots';
 
 beforeEach(() => {
   mockDialogMethods();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });

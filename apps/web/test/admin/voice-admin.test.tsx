@@ -4,11 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { VoiceDashboard } from '@ticktale/protocol/voice';
 import { VoiceAdmin } from '../../src/features/admin/VoiceAdmin';
 import { adminTabFromHash } from '../../src/features/admin/AdminNavigation';
+import { mockDialogMethods } from '../fixtures/dialog';
 
-beforeEach(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
-});
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function start() {
   const initial: VoiceDashboard = {

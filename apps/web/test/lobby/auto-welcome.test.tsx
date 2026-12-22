@@ -3,14 +3,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SESSION_KEY } from '../../src/shared/session';
 import { App } from '../../src/app/App';
+import { mockResizeObserver, mockScrollIntoView } from '../fixtures/browser';
 
 const profile = { id: 'demo-player2', username: 'player2', email: 'player2@demo.invalid', displayName: '玩家2', avatar: null, createdAt: 1, recordsVisibility: 'public', role: 'user', tutorialSeen: false };
 
 beforeEach(() => {
   sessionStorage.clear();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  mockScrollIntoView();
+  mockResizeObserver();
   vi.stubGlobal('BroadcastChannel', undefined);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });

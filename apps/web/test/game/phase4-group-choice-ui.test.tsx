@@ -5,10 +5,9 @@ import { ActionCard } from '../../src/features/game/night/ActionCard';
 import type { NightAction } from '../../src/features/game/model';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import { hostSnapshot, playerSnapshot } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
 
-beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-});
+beforeEach(mockResizeObserver);
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('renders Cult Leader parallel option choice with live public drafts and submits chosen option', () => {

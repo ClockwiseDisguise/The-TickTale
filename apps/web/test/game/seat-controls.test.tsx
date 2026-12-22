@@ -3,11 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
+import { mockDialogMethods } from '../fixtures/dialog';
 
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+  mockResizeObserver();
+  mockDialogMethods();
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 

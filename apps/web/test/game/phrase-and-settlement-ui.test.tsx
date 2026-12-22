@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { mockDialogMethods } from '../fixtures/dialog';
+import { mockResizeObserver } from '../fixtures/browser';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
@@ -11,7 +12,7 @@ const stRoom = { ...fixtureRoom, viewer: 'storyteller' as const };
 
 beforeEach(() => {
   sessionStorage.clear();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   mockDialogMethods();
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });

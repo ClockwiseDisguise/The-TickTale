@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { playerSnapshot, snapshotStore } from '../fixtures/snapshots';
+import { mockGameRoomBrowser } from '../fixtures/gameRoom';
 import * as network from '../../src/features/game/adapter/createRemoteAdapter';
 import type { RoomEntry } from '../../src/shared/types';
 
@@ -15,12 +16,7 @@ const room: RoomEntry = {
 };
 
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  // jsdom does not implement HTMLDialogElement.showModal / close natively
-  HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute('open', ''); };
-  HTMLDialogElement.prototype.close = function close() { this.removeAttribute('open'); };
+  mockGameRoomBrowser();
   localStorage.clear();
 });
 

@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { CHAT_MESSAGE_MAX_CODE_POINTS, type ChatEntryDto, type ChatMessagePayloadDto, type ChatViewDto } from '@ticktale/protocol';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { snapshotStore } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
 import { ChatPanel } from '../../src/features/game/panels/ChatPanel';
 import { hostSnapshot, room } from '../fixtures/snapshots';
 import { clearRemarks, setRemarkInStore } from '../../src/features/friends/remarkStore';
@@ -320,7 +321,7 @@ it('keeps multiplayer public editing local without an optional typing callback',
     traffic.push(args);
     return Promise.reject(new Error('unexpected traffic'));
   });
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   try {
     render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
     fireEvent.click(screen.getByRole('tab', { name: '聊天室' }));

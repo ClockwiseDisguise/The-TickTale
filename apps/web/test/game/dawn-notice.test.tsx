@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { GameRoom } from '../../src/features/game/GameRoom';
 import * as network from '../../src/features/game/adapter/createRemoteAdapter';
 import { journalEntry } from '../fixtures/journal';
+import { mockGameRoomBrowser } from '../fixtures/gameRoom';
 import { hostSnapshot, snapshotStore } from '../fixtures/snapshots';
 import type { RoomEntry } from '../../src/shared/types';
 
@@ -11,12 +12,8 @@ const room: RoomEntry = { id: 'dawn-notice', title: '黎明公告', viewer: 'sto
 const dawn = () => hostSnapshot({ phase: 'day', dawn: { day: 1, deathIds: [] } });
 beforeEach(() => {
   sessionStorage.clear(); vi.useFakeTimers();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockGameRoomBrowser();
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function open(snapshot = dawn(), active = true) {

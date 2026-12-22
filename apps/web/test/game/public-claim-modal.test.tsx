@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { mockDialogMethods } from '../fixtures/dialog';
+import { mockResizeObserver } from '../fixtures/browser';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
@@ -9,7 +10,7 @@ import { hostSnapshot, playerSnapshot, room, snapshotStore } from '../fixtures/s
 
 beforeEach(() => {
   sessionStorage.clear();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   mockDialogMethods();
 });
 

@@ -7,13 +7,14 @@ import * as journalImage from '../../src/features/game/journal/journalImage';
 import { layoutJournal } from '../../src/features/game/journal/journalImageLayout';
 import { journalSeats } from '../../src/features/game/journal/journalSeats';
 import { journalEntry, journalSummaryTexts } from '../fixtures/journal';
+import { mockResizeObserver } from '../fixtures/browser';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
 
 beforeEach(() => {
   sessionStorage.clear();
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+  mockResizeObserver();
+  mockDialogMethods();
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../src/app/App';
 import { profile, room, networkSnapshot } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
 import { ACTIVE_ROOM_KEY } from '../../src/shared/types';
 import { SESSION_KEY } from '../../src/shared/session';
 
@@ -22,11 +23,13 @@ beforeAll(async () => {
     vi.importActual('../../src/features/game/GameRoom'),
   ]);
 });
+beforeEach(() => {
+  mockResizeObserver();
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+});
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(document, 'startViewTransition'); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
 it('keeps the lobby visible until the actual room module is ready, then enters without a loading-screen flash', async () => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: profile }));
   sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify(room));
   vi.stubGlobal('fetch',vi.fn(async(path:string)=>new Response(JSON.stringify(path==='/api/auth/me'?{...profile,avatar:null}:networkSnapshot().room))));
@@ -45,8 +48,6 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
 });
 
 it.each(['browser', 'lobby'] as const)('does not pull the user into a room after %s navigation during a pending visual transition', async navigation => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   let commit!: () => void;
   let signalReady!: () => void;
   const ready = new Promise<void>(resolve => { signalReady = resolve; });

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import * as network from '../../src/features/game/adapter/createRemoteAdapter';
+import { mockResizeObserver, mockScrollIntoView } from '../fixtures/browser';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { hostSnapshot, playerSnapshot, snapshotStore, targetAction } from '../fixtures/snapshots';
 import type { RoomEntry } from '../../src/shared/types';
 import type { RoomSnapshot } from '../../src/features/game/model';
@@ -16,8 +18,8 @@ const room: RoomEntry = {
 beforeEach(() => {
   sessionStorage.clear();
   vi.spyOn(network,'createRemoteAdapter').mockImplementation(entry=>snapshotStore(entry.viewer==='storyteller'?hostSnapshot({phase:'setup',secretSeats:[]}):playerSnapshot({myRole:{roleId:'Fortuneteller',faction:'good'},myAction:targetAction()})).adapter);
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
+  mockResizeObserver();
+  mockScrollIntoView();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -30,6 +32,18 @@ function mountCompact(snapshot: RoomSnapshot) {
   const nav = within(screen.getByRole('navigation', { name: '房间主导航' }));
   return { ...store, ...view, nav };
 }
+
+it('leaves the settings tab after losing storyteller authority instead of rendering a blank panel', () => {
+  const store = snapshotStore(hostSnapshot({ phase: 'setup', storytellerKind: 'human', isRoomHost: true }));
+  render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
+  expect(screen.getByRole('tab', { name: '对局设置' }).getAttribute('aria-selected')).toBe('true');
+
+  act(() => store.replace(playerSnapshot({ phase: 'setup', storytellerKind: 'human', isRoomHost: false })));
+
+  expect(screen.queryByRole('tab', { name: '对局设置' })).toBeNull();
+  expect(screen.getByRole('tab', { name: '我的角色' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('heading', { name: '洗衣妇', level: 2 })).toBeTruthy();
+});
 
 it('drops a compact preset picker when the storyteller authority is revoked', () => {
   const store = mountCompact(hostSnapshot({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Washerwoman'] }] }));
@@ -122,8 +136,7 @@ it('restores the pre-edit local draft when cancellation happens while disconnect
 });
 
 it('confirms a Tinker death ruling directly from the daytime Tinker card', () => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  mockDialogMethods();
   const base = hostSnapshot({ phase: 'day', dayStage: 'chat' });
   const withTinker = { ...base, secretSeats: base.secretSeats.map((s, i) => i === 2 ? { ...s, trueRole: 'Tinker' } : s) };
   const store = snapshotStore(withTinker);

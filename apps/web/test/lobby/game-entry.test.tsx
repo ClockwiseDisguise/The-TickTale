@@ -2,13 +2,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AccountLobby } from '../../src/app/shell/AccountLobby';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { networkSnapshot, profile } from '../fixtures/snapshots';
 
 beforeEach(() => {
   history.replaceState({}, '', '#lobby');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.open = true; } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; } });
+  mockDialogMethods();
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sessionStorage.clear(); });
 

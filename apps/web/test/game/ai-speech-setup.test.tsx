@@ -5,6 +5,7 @@ import { GameRoom } from '../../src/features/game/GameRoom';
 import { PublicSetupPanel } from '../../src/features/game/preparation/PublicSetupPanel';
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
 import { hostSnapshot, playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -162,7 +163,7 @@ it.each([
   { snapshot: playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, canStartGame: true }), tabName: 'AI 主持', startName: '开始对局' },
 ])('retains the desktop $snapshot.viewer draft in $tabName while visiting logs', ({ snapshot, tabName, startName }) => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}));
   const store = snapshotStore(snapshot);
   render(<GameRoom room={{ ...room, viewer: snapshot.viewer }} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />);
@@ -192,7 +193,7 @@ it('opens speech-only settings from the room host’s mobile navigation and remo
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === '(max-width: 900px)', addEventListener() {}, removeEventListener() {},
   }));
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  mockResizeObserver();
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}));
   const snapshot = playerSnapshot({ phase: 'setup', isRoomHost: true });
   const store = snapshotStore(snapshot);

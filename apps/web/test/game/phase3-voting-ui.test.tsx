@@ -4,13 +4,12 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
 import { SeatRing } from '../../src/features/game/seats/SeatRing';
 import { hostSnapshot, playerSnapshot, room as fixtureRoom } from '../fixtures/snapshots';
+import { mockResizeObserver } from '../fixtures/browser';
 
 const playerRoom = { ...fixtureRoom, viewer: 'player' as const, profile: { ...fixtureRoom.profile, id: 'p1' } };
 const stRoom = { ...fixtureRoom, viewer: 'storyteller' as const };
 
-beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-});
+beforeEach(mockResizeObserver);
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('hides vote counts and other seats hands during Organ Grinder blind voting for players, while storyteller sees real counts', () => {

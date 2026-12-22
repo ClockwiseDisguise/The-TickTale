@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { GameId, RoomId } from '@ticktale/core';
 import type { SnapshotDto } from '@ticktale/protocol';
+import { mockResizeObserver } from '../fixtures/browser';
 import { createGameSession } from '../../../../packages/room/src/game-session';
 import { createTestRandom, createTestRegistry } from '../../../../packages/room/test/test-kit';
 import { nominateForTest } from '../../../../packages/room/test/day-test-helpers';
@@ -14,7 +15,7 @@ import { SeatRing } from '../../src/features/game/seats/SeatRing';
 import { networkSnapshot, room, hostSnapshot } from '../fixtures/snapshots';
 const transport = vi.hoisted(() => ({receive: (_s: SnapshotDto) => {}, status: (_s: 'connected'|'disconnected') => {}, request: vi.fn()}));
 vi.mock('../../src/shared/network', () => ({Connection: class { constructor(_r: string, receive: typeof transport.receive, status: typeof transport.status) { transport.receive=receive; transport.status=status; } request=transport.request; dispose() {} }}));
-beforeEach(()=>{vi.stubGlobal('ResizeObserver',class {observe(){}disconnect(){}});});
+beforeEach(mockResizeObserver);
 afterEach(() => {cleanup(); vi.restoreAllMocks();vi.unstubAllGlobals();});
 it.each([false,true])('requires explicit ghost consent after real Slayer death and reconnect (recover=%s)', async recover => {
  const registry=createTestRegistry(); for(const role of [slayer,virgin,scarletWoman]) registry.register(role);

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 import { clearToasts } from '../../src/shared/ui/useToast';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { FriendsPage } from '../../src/features/friends/FriendsPage';
 import { clearRemarks } from '../../src/features/friends/remarkStore';
@@ -24,8 +25,7 @@ let calls: { path: string; method: string; body: unknown }[];
 beforeEach(() => {
   friends = []; incoming = []; outgoing = []; invitations = []; calls = []; routes = () => undefined;
   clearRemarks();
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  mockDialogMethods();
   vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
     calls.push({ path, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const custom = routes(path, init); if (custom) return custom;
@@ -422,17 +422,21 @@ it('blocks an overlong remark locally and keeps the dialog open when the save fa
   expect(screen.queryByText('夜猫子')).toBeNull();
 });
 
-it('marks a friend online only within the ten minute window since its last activity', async () => {
+it('shows recent activity through the ten-minute boundary and treats older or missing activity as offline', async ({ onTestFinished }) => {
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
+  const cutoff = now - 10 * 60_000;
   const recent = { ...other, id: 'p2', username: 'owl', displayName: '近客' };
   const stale = { ...other, id: 'p3', username: 'ghost', displayName: '远客' };
   friends = [
-    { profile: other, friendsSince: 3, remark: null, lastActiveAt: Date.now() - 5 * 60_000 },
-    { profile: recent, friendsSince: 2, remark: null, lastActiveAt: Date.now() - 9 * 60_000 },
-    { profile: stale, friendsSince: 1, remark: null, lastActiveAt: Date.now() - 11 * 60_000 },
+    { profile: other, friendsSince: 3, remark: null, lastActiveAt: cutoff + 1 },
+    { profile: recent, friendsSince: 2, remark: null, lastActiveAt: cutoff },
+    { profile: stale, friendsSince: 1, remark: null, lastActiveAt: cutoff - 1 },
     { profile: { ...other, id: 'p4', username: 'never', displayName: '新客' }, friendsSince: 0, remark: null, lastActiveAt: null },
   ];
   const view = open();
   await screen.findByText('@nightowl');
   const statuses = [...view.container.querySelectorAll('.friend-status')];
-  expect(statuses.map(node => node.textContent)).toEqual(['在线', '在线', '离线', '离线']);
+  expect(statuses.map(node => node.textContent)).toEqual(['10 分钟内活跃', '10 分钟内活跃', '离线', '离线']);
 });
