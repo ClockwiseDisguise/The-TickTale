@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { CustomScriptDto } from '@ticktale/protocol';
 import { ScriptWorkshopPage } from '../../src/features/scripts/ScriptWorkshopPage';
 import { unavailableRoles, workshopRole } from '../../src/features/scripts/roles';
@@ -60,6 +60,66 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clearToasts(); clearRemarks(); vi.unstubAllGlobals(); });
 const open = () => render(<ScriptWorkshopPage onHome={() => {}} />);
 const cards = () => document.querySelectorAll('.script-card');
+
+it('loads only nearby workshop icons, including after a search and in the preview', async () => {
+  const targets = new Map<Element, (visible: boolean) => void>();
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(private callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {}
+    observe(target: Element) {
+      targets.set(target, isIntersecting => this.callback([{ target, isIntersecting }]));
+    }
+    unobserve(target: Element) { targets.delete(target); }
+    disconnect() { targets.clear(); }
+  });
+  function reveal(container: Element) {
+    act(() => {
+      for (const [target, update] of targets) update(container.contains(target));
+    });
+  }
+
+  scripts = [script({ roles: ['imp'] })];
+  const view = open();
+  fireEvent.click(await screen.findByRole('button', { name: '编辑' }));
+  const soldier = screen.getByRole('button', { name: '士兵' });
+  const preview = screen.getByRole('region', { name: '剧本预览' });
+  reveal(soldier);
+  expect(soldier.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Soldier.webp');
+  expect(document.querySelectorAll('.script-role-option img')).toHaveLength(1);
+  expect(preview.querySelector('img')).toBeNull();
+
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '小恶魔' } });
+  const imp = screen.getByRole('button', { name: '小恶魔' });
+  reveal(imp);
+  expect(imp.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Imp.webp');
+  reveal(preview);
+  expect(preview.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Imp.webp');
+  fireEvent.click(screen.getByRole('button', { name: '清除搜索' }));
+  expect(screen.getByRole('button', { name: '士兵' }).querySelector('img')).toBeNull();
+  view.unmount();
+  expect(targets.size).toBe(0);
+});
+
+it('retries a failed icon with fresh URLs, then keeps a readable fallback', async () => {
+  open();
+  await screen.findByText('剧本库还是空的');
+  fireEvent.click(screen.getAllByRole('button', { name: '新建剧本' })[0]!);
+  const icon = screen.getByRole('button', { name: '士兵' }).querySelector('.role-icon')!;
+  vi.useFakeTimers();
+  try {
+    const urls = new Set<string>();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const image = icon.querySelector('img')!;
+      expect(new URL(image.src).pathname).toBe('/char-avatar/Soldier.webp');
+      urls.add(image.src);
+      fireEvent.error(image);
+      expect(icon.textContent).toBe('士');
+      act(() => { vi.runOnlyPendingTimers(); });
+    }
+    expect(urls.size).toBe(3);
+    expect(icon.querySelector('img')).toBeNull();
+    expect(icon.textContent).toBe('士');
+  } finally { vi.useRealTimers(); }
+});
 
 it('resolves role names and availability from the current build registry', () => {
   expect(workshopRole('scarlet-woman')).toMatchObject({ name: '红唇女郎', category: 'minion', available: true });
