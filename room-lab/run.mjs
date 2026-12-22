@@ -9,11 +9,13 @@ let loader;
 try { loader = pathToFileURL(requireServer.resolve('tsx/esm')).href; }
 catch { console.error('缺少仓库依赖。请先在仓库根目录运行 pnpm install。'); process.exit(1); }
 const mode = process.argv[2];
-const args = mode === 'test' ? ['--test', path.join(here, 'test/runtime.test.mjs')]
-  : mode === 'browser-test' ? ['--test', path.join(here, 'test/browser.test.mjs')]
-  : mode === 'assets-test' ? ['--test', path.join(here, 'test/assets.test.mjs')]
-  : mode === 'voice-test' ? ['--test', path.join(here, 'test/voice.test.mjs')]
-  : mode === 'performance-test' ? ['--test', path.join(here, 'test/performance.test.mjs')]
+const suites = new Map([
+  ['test', 'runtime'], ['browser-test', 'browser'], ['assets-test', 'assets'],
+  ['resources-test', 'resources'], ['voice-test', 'voice'], ['performance-test', 'performance'],
+]);
+const suite = suites.get(mode);
+const args = suite
+  ? [...(suite === 'performance' ? ['--expose-gc'] : []), '--test', path.join(here, 'test', `${suite}.test.mjs`)]
   : [path.join(here, 'src/main.mjs'), ...process.argv.slice(2)];
 const child = spawn(process.execPath, ['--import', loader, ...args], {
   cwd: path.join(here, '..'), stdio: 'inherit', windowsHide: true,
