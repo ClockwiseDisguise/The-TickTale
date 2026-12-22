@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
 import { DirectTargetAction } from '../../src/features/game/night/DirectTargetAction';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { hostSnapshot as fixtureHost, pairAction, snapshotStore } from '../fixtures/snapshots';
 import type { GameAdapter, NightAction, RoomMember, StorytellerSnapshot } from '../../src/features/game/model';
 import type { RoomEntry } from '../../src/shared/types';
@@ -24,8 +25,7 @@ beforeEach(() => {
   sessionStorage.clear(); mocks.network.mockReset();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value() { this.setAttribute('open', ''); } });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.removeAttribute('open'); } });
+  mockDialogMethods();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -234,12 +234,16 @@ it('lets a member leave the room without reporting it as a removal', () => {
   expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).toBeNull();
 });
 
-it('lets the backend determine execution without exposing a manual no-death override', () => {
+it.each([
+  { candidateId: 's2', status: '待处决 · 2号 玩家2', button: '确认处决' },
+  { candidateId: null, status: '暂无人待处决', button: '确认无人被处决' },
+])('lets the backend determine execution for $status without a manual no-death override', ({ candidateId, status, button }) => {
   const send = vi.fn(() => true);
-  render(<VotingPanel room={room} snapshot={{ ...hostSnapshot(), phase: 'day', dayStage: 'execution' }} send={send} begin={vi.fn()} now={1} />);
+  render(<VotingPanel room={room} snapshot={{ ...hostSnapshot(), phase: 'day', dayStage: 'execution', candidateId }} send={send} begin={vi.fn()} now={1} />);
+  expect(screen.getByRole('status', { name: '当前处决候选' }).textContent).toBe(status);
   expect(screen.queryByRole('button', { name: '处决，但未死亡' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '确认处决' }));
-  expect(send).toHaveBeenCalledWith({ type: 'execute' });
+  fireEvent.click(screen.getByRole('button', { name: button }));
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'execute' });
 });
 
 it('keeps player-owned target decisions waiting on the storyteller and allows explicit storyteller-owned successors', () => {

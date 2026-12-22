@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { mockDialogMethods } from '../fixtures/dialog';
 import { cleanupGameRoom } from '../fixtures/gameRoom';
-import { hostSnapshot, room, snapshotStore } from '../fixtures/snapshots';
+import { hostSnapshot, networkSnapshot, room, snapshotStore } from '../fixtures/snapshots';
 
 beforeEach(mockDialogMethods);
 afterEach(cleanupGameRoom);
@@ -12,7 +12,9 @@ afterEach(cleanupGameRoom);
 it('lets an online guest host use temporary scripts, room controls and chat without account requests', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  const request = vi.fn(async () => Response.json({}));
+  const request = vi.fn(async (path: string) => Response.json(
+    path.endsWith('/share') ? { token: 'guest123' } : networkSnapshot().room,
+  ));
   vi.stubGlobal('fetch', request);
   const profile = { ...room.profile, guest: true as const };
   const store = snapshotStore(hostSnapshot({
@@ -31,7 +33,6 @@ it('lets an online guest host use temporary scripts, room controls and chat with
   render(<GameRoom room={{ ...room, profile }} adapterFactory={() => store.adapter}
     onLeave={() => {}} onProfile={() => {}} onFriends={() => {}} onSettings={() => {}} />);
   expect(screen.queryByText(/本局不计正式战绩/)).toBeNull();
-  expect(screen.getByRole('button', { name: '邀请' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '暗流涌动' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /管理常用|配置 AI 玩家|交给 AI/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /自定义剧本/ }));
@@ -43,4 +44,11 @@ it('lets an online guest host use temporary scripts, room controls and chat with
   fireEvent.click(screen.getByRole('tab', { name: '聊天室' }));
   await screen.findByText('消息记录');
   expect(request).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '邀请与准入' }));
+  const invite = within(screen.getByRole('dialog', { name: `邀请同伴 · ${room.id}` }));
+  await invite.findByRole('img', { name: '邀请二维码' });
+  expect(invite.getByRole('checkbox', { name: '允许新游客加入' })).toBeTruthy();
+  expect(request.mock.calls.map(([path]) => path)).toEqual([`/api/rooms/${room.id}`, `/api/rooms/${room.id}/share`]);
 });
