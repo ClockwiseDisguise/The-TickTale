@@ -14,6 +14,7 @@ import { pluginHistory } from './plugin-history.js';
 import { EngineContextError } from './context/errors.js';
 export { EngineContextError } from './context/errors.js';
 import { createChooseContext } from './context/choose-context.js';
+import { createContextRuntime, type ActiveAction } from './context/runtime.js';
 import {
   findCandidates,
   nestedState,
@@ -27,7 +28,6 @@ import type { DeathResolver } from '../death/death-resolver.js';
 import type { Alignment } from '../domain/alignment.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
-import type { DecisionId } from '../domain/ids.js';
 import type { Player } from '../domain/player.js';
 import { isAliveForRules } from '../domain/player.js';
 import type { Role, RoleId } from '../domain/role.js';
@@ -212,31 +212,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       throw new EngineContextError('Interaction rule revision or description differs from the saved game: ' + frozen.id);
     }
   }
-  let decisionSeq = 0;
-  let registrationPlanSeq = 0;
-  let grantSeq = state.grantedAbilities?.length ?? 0;
-  let storytellerPluginState: PluginState | undefined;
-  const pluginStateFor = (seat: number): PluginState => {
-    const existing = pluginStates.get(seat);
-    if (existing) return existing;
-    if (seat === STORYTELLER_SEAT) return storytellerPluginState ??= {};
-    throw new EngineContextError(`no plugin state for seat ${seat}`);
-  };
-  let actionSeq = state.journal.entries.length;
-  type ActiveAction = { id: string; key: string; groupId: string; parentActionId?: string; nextStep: number };
-  let activeAction: ActiveAction | undefined;
-  const actions = new Map<string, ActiveAction>();
-  const allocatePresentation = (action: ActiveAction): ActionPresentationRef => Object.freeze({
-    actionId: action.id, groupId: action.groupId, stepIndex: action.nextStep++,
-    ...(action.parentActionId ? { parentActionId: action.parentActionId } : {}),
-  });
-  const nextDecisionId = (): DecisionId => `${state.gameId}:d${++decisionSeq}` as DecisionId;
-  const playerChoiceSeq = new Map<number, number>();
-  const nextPlayerChoiceId = (seat: number): DecisionId => {
-    const sequence = (playerChoiceSeq.get(seat) ?? 0) + 1;
-    playerChoiceSeq.set(seat, sequence);
-    return `${state.gameId}:choice:${seat}:${sequence}` as DecisionId;
-  };
+  const runtime = createContextRuntime(state, pluginStates);
 
   const contextBuilders = (options?: InternalContextOptions) => ({
     buildContext: (player: Player) => buildContext(player, options),
@@ -254,7 +230,6 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     return false;
   }
 
-  const getActionId = () => activeAction?.id;
   const notifyStatus = async (event: import('../plugin/hooks.js').StatusChangedEvent, options?: InternalContextOptions) => {
     for (const entry of activeAbilityBindings(state, registry, contextBuilders(options), { includePlayer: () => true })) {
       const hook = entry.plugin.hooks.onStatusChanged;
@@ -269,7 +244,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
   };
   const scopedStatus = (options?: InternalContextOptions) => options?.setupDependencies?.size
     ? (event: import('../plugin/hooks.js').StatusChangedEvent) => notifyStatus(event, options) : undefined;
-  const effects = createEffectRuntime(state, notifyStatus, getActionId, {
+  const effects = createEffectRuntime(state, notifyStatus, runtime.getActionId, {
     tagsFor: source => registry.get(source.role)?.team === 'demon' ? ['demon-ability'] : [],
     scopeFor: (source, target) => state.grantedAbilities?.find(grant => grant.id === source.instanceId
       && grant.seat === target && grant.impairmentMode === 'granter')?.id,
@@ -285,7 +260,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
   });
   const statusResolver = createStatusRegistrationResolver(state, {
     registry,
-    getActionId,
+    getActionId: runtime.getActionId,
     buildContext: (player) => buildContext(player),
     buildGrantedContext: (grant) => buildGrantedContext(grant),
   });
@@ -298,7 +273,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     return gateway.open<StorytellerQuestion, unknown>({
       kind: 'storyteller',
       question,
-      id: nextDecisionId(),
+      id: runtime.nextDecisionId(),
       parse: (answer) => parseStorytellerAnswer(question, answer, registry),
     });
   }
@@ -451,7 +426,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     // Reuse production provider, impairment and incarnation queries against isolated player records.
     // Only read capabilities escape this factory, including the view offered to providedAbilities.
     const previewStates = structuredClone(new Map(pluginStates));
-    if (storytellerPluginState) previewStates.set(STORYTELLER_SEAT, structuredClone(storytellerPluginState));
+    if (runtime.storytellerPluginState) previewStates.set(STORYTELLER_SEAT, structuredClone(runtime.storytellerPluginState));
     const preview = createRuntimeContexts({ ...deps, state: projected, pluginStates: previewStates });
     projectRoleState(projected, registry, plan, preview.projectRelease, preview.finishRoleCleanup);
     const owner = findPlayer(projected, context.self.seat);
@@ -495,9 +470,9 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     const isCurrent = (change: PlannedMutation) => versions.get(change.seat) === abilityIdentityFor(change.player).instanceId;
     committingRoles = true;
     try {
-      await applyRoleChanges(state, { registry, buildContext }, plan, { getActionId }, change => cleanupPreviousRole(change, { setupDependencies }),
+      await applyRoleChanges(state, { registry, buildContext }, plan, { getActionId: runtime.getActionId }, change => cleanupPreviousRole(change, { setupDependencies }),
         change => !preSetup && assignedIdentities.get(change.seat)?.setup?.started !== false);
-      for (const entry of carriedUses) pluginStateFor(entry.seat).usesRemaining = entry.uses;
+      for (const entry of carriedUses) runtime.pluginStateFor(entry.seat).usesRemaining = entry.uses;
       for (const previous of plan) {
         const records = oldSilences.get(previous.seat);
         const moved = plan.find(p => p.nextRole === previous.before && p.seat !== previous.seat);
@@ -562,7 +537,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         const known = assignedIdentities.get(seat)?.known;
         if (deliverOverride && known && !pendingIdentities.has(seat)) {
           const message: GameInformation = { type: 'identity', ...known };
-          const actionId = getActionId();
+          const actionId = runtime.getActionId();
           await deps.beforeInformation?.(seat, message, actionId);
           if (!isCurrent(change)) continue;
           recordGameEvent(state, { audience: { kind: 'seat', seat }, ...(actionId ? { actionId } : {}), event: {
@@ -667,7 +642,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         `role ${role} of seat ${seat} is not registered`,
       );
     }
-    const pluginState = pluginStateFor(seat);
+    const pluginState = runtime.pluginStateFor(seat);
     const reactionOptions = { setupDependencies: options.setupDependencies };
     const reactionContexts = {
       buildContext: (target: Player) => buildContext(target, reactionOptions),
@@ -770,14 +745,14 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     let reservedActionUsed = false;
     const reservation = options.declarationRegistration;
     const nextPresentation = (): ActionPresentationRef => {
-      if (activeAction) return allocatePresentation(activeAction);
+      if (runtime.activeAction) return runtime.allocatePresentation(runtime.activeAction);
       if (!implicitAction) {
-        const id = reservation && !reservation.actionKey && !reservedActionUsed ? reservation.actionId : `${state.gameId}:a${++actionSeq}`;
+        const id = reservation && !reservation.actionKey && !reservedActionUsed ? reservation.actionId : runtime.nextActionId();
         if (id === reservation?.actionId) reservedActionUsed = true;
         implicitAction = { id, key: 'passive', groupId: options.groupId ?? id, nextStep: 0 };
-        actions.set(id, implicitAction);
+        runtime.registerAction(implicitAction);
       }
-      return allocatePresentation(implicitAction);
+      return runtime.allocatePresentation(implicitAction);
     };
     const markWake = () => {
       if (isStoryteller || state.phase !== 'night') return;
@@ -827,7 +802,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         const perceptionRoles = grimoirePerceptions(registry, question.form.roles);
         const form = { ...question.form, perceptionRoles, perceivedRoles: [...new Set(Object.values(perceptionRoles).flat())] };
         const valid = () => plugin?.grimoire?.access === true && ability.active && mode === 'actual';
-        return gateway.open({ kind: 'storyteller', id: nextDecisionId(),
+        return gateway.open({ kind: 'storyteller', id: runtime.nextDecisionId(),
           question: { ...attributed, form },
           parse: answer => parseGrimoireAnswer(form, answer),
           grimoireCapability: { valid, project: rows => {
@@ -858,7 +833,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
             ? (answer as readonly PlayerRef[]).map(player => player.seat)
             : question.type === 'chooseRole' ? (answer as Role).id : answer;
       emitTruth(journalEventSchema.parse({
-        type: 'ruling.made', abilityKey: activeAction?.key ?? 'decision',
+        type: 'ruling.made', abilityKey: runtime.activeAction?.key ?? 'decision',
         role: ability.role, rule: question.type, answer: recorded,
       }), presentation);
       return answer;
@@ -871,14 +846,14 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
 
     const identityResolver = createIdentityRegistrationResolver(state, {
       registry,
-      getActionId,
+      getActionId: runtime.getActionId,
       ...reactionContexts,
       cacheRevision: () => effects.revision,
     });
 
     const readIdentity = async (target: PlayerRef, reading: IdentityReading, purpose?: RegistrationPurpose, queryOptions?: { readonly queryId: string; readonly comparedRole?: string }) => {
-      if (!activeAction && !implicitAction) nextPresentation();
-      const originatingAction = activeAction ?? implicitAction!;
+      if (!runtime.activeAction && !implicitAction) nextPresentation();
+      const originatingAction = runtime.activeAction ?? implicitAction!;
       const query: RegistrationQuery = Object.freeze({
         askerSeat: self.seat, abilityRole: ability.role, abilityInstanceId: ability.instanceId,
         abilityMode: ability.mode, targetSeat: target.seat, reading,
@@ -889,30 +864,30 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       });
       const selected = await reservation?.consume(query);
       if (selected) return selected;
-      const parent = activeAction;
-      activeAction = originatingAction;
+      const parent = runtime.activeAction;
+      runtime.activeAction = originatingAction;
       try {
         return await identityResolver(target, reading, self.seat, query);
       } finally {
-        activeAction = parent;
+        runtime.activeAction = parent;
       }
     };
     const registrationPlans = createRegistrationPlanner(state, {
       registry, ...reactionContexts,
-      nextPlanId: () => `${state.gameId}:information-query:${++registrationPlanSeq}`,
+      nextPlanId: () => runtime.nextInformationQueryId(),
       authority: () => JSON.stringify([effects.revision, state.phase, state.dayNumber, state.players,
           [...pluginStates], state.ruleState, state.retainedAbilities, state.arbitraryDeathNight,
           state.grantedAbilities, state.silencedAbilities, state.demonHolderSeat]),
       source: () => {
-        const presentation = activeAction ?? implicitAction;
+        const presentation = runtime.activeAction ?? implicitAction;
         if (!presentation) nextPresentation();
-        const action = activeAction ?? implicitAction!;
+        const action = runtime.activeAction ?? implicitAction!;
         return { actionId: action.id, actionKey: action.key, askerSeat: self.seat,
           abilityRole: ability.role, abilityInstanceId: ability.instanceId, abilityMode: ability.mode };
       },
     });
     const scopedStatusResolver = options.setupDependencies?.size
-      ? createStatusRegistrationResolver(state, { registry, getActionId, ...reactionContexts }) : statusResolver;
+      ? createStatusRegistrationResolver(state, { registry, getActionId: runtime.getActionId, ...reactionContexts }) : statusResolver;
     const registration: RegistrationContext = {
       ...registrationPlans,
       identity: readIdentity,
@@ -928,20 +903,21 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       event,
     });
     const action: ActionContext = {
-      get id() { return activeAction?.id; },
+      get id() { return runtime.getActionId(); },
       async run(key, operation, runOptions) {
-        const parent = activeAction;
+        const parent = runtime.activeAction;
         const parentInterrupted = interrupted;
         interrupted = false;
         const parentActionId = runOptions?.parentActionId ?? parent?.id;
-        const id = reservation?.actionKey === key && !reservedActionUsed ? reservation.actionId : `${state.gameId}:a${++actionSeq}`;
+        const id = reservation?.actionKey === key && !reservedActionUsed ? reservation.actionId : runtime.nextActionId();
         if (id === reservation?.actionId) reservedActionUsed = true;
         // Only an opted-in timeline combines a hook's initial question and its named actions.
         const implicitGroup = deps.groupImplicitActions ? implicitAction?.groupId : undefined;
-        activeAction = { id, key, ...(parentActionId ? { parentActionId } : {}),
-          groupId: (parentActionId ? actions.get(parentActionId)?.groupId : undefined) ?? parent?.groupId
+        const created: ActiveAction = { id, key, ...(parentActionId ? { parentActionId } : {}),
+          groupId: (parentActionId ? runtime.findAction(parentActionId)?.groupId : undefined) ?? parent?.groupId
             ?? options.groupId ?? implicitGroup ?? id, nextStep: 0 };
-        actions.set(id, activeAction);
+        runtime.activeAction = created;
+        runtime.registerAction(created);
         try {
           emitTruth({
             type: 'action.started',
@@ -957,14 +933,14 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           if (!parent && pendingIdentities.size) await flushIdentities();
           return result;
         } finally {
-          activeAction = parent;
+          runtime.activeAction = parent;
           interrupted = parentInterrupted;
         }
       },
       resolve(result) {
         emitTruth({
           type: 'action.resolved',
-          abilityKey: activeAction?.key ?? 'passive',
+          abilityKey: runtime.activeAction?.key ?? 'passive',
           role: ability.role,
           ...result,
         });
@@ -979,7 +955,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         });
       },
       rule(rule) {
-        emitTruth({...rule, abilityKey: activeAction?.key ?? 'passive', role: ability.role,
+        emitTruth({...rule, abilityKey: runtime.activeAction?.key ?? 'passive', role: ability.role,
           ...(rule.type === 'information.rulingRecorded' ? { abilityInstanceId: ability.instanceId } : {})});
       },
     };
@@ -988,7 +964,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       if (recipientSeat === STORYTELLER_SEAT) {
         emitTruth({
           type: 'ruling.made',
-          abilityKey: activeAction?.key ?? 'information',
+          abilityKey: runtime.activeAction?.key ?? 'information',
           role: ability.role,
           rule: 'storytellerInformation',
           answer: actualMessage,
@@ -1058,7 +1034,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           if (binding.plugin.hooks.onEvilInfluence) await binding.plugin.hooks.onEvilInfluence(binding.buildContext(), { actor, kind });
         }
       }
-      if (!activeAction && pendingIdentities.size) await flushIdentities();
+      if (!runtime.activeAction && pendingIdentities.size) await flushIdentities();
       return false;
     };
     const resolveChoice = async (targets: readonly PlayerRef[], choice: ChoosePlayerOptions,
@@ -1112,7 +1088,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           }) as ChooseContext['role'],
         }
       : createChooseContext(
-          { ...self, role: presentationRole }, gateway, () => nextPlayerChoiceId(self.seat),
+          { ...self, role: presentationRole }, gateway, () => runtime.nextPlayerChoiceId(self.seat),
           (choiceKind, selection, presentation, choicePresentation) => {
             markWake();
             const choice = { chooserSeat: self.seat, displayRole: presentationRole, choiceKind, ...extraChoice, ...choicePresentation };
@@ -1156,7 +1132,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           () => context.publiclyAlive,
         );
     const revival = createRevivalActions(state, {
-      getActionId,
+      getActionId: runtime.getActionId,
       onRevived: async (seat) => {
         const memory = pluginStates.get(seat);
         const restoreUses = (value: unknown): void => {
@@ -1212,10 +1188,10 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           rule: 'choosePlayer', answer: chosen.map(target => target.seat) },
       });
       // The death has its own journal entry, but remains a step of the originating action.
-      const origin = policy.presentation && actions.get(policy.presentation.actionId);
+      const origin = policy.presentation && runtime.findAction(policy.presentation.actionId);
       for (const target of chosen) {
         await submitDeath({ target, source: policy.instanceId as AbilityRef, sourceSeat, tags: [],
-          presentation: origin ? allocatePresentation(origin) : policy.presentation });
+          presentation: origin ? runtime.allocatePresentation(origin) : policy.presentation });
       }
     }
 
@@ -1225,7 +1201,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       demonHolder: () => { const player = state.demonHolderSeat === undefined ? undefined : findPlayer(state, state.demonHolderSeat);
         return player ? Object.freeze({ seat: player.seat, alive: player.alive }) : undefined; },
       setDemonHolder: seat => { if (mode === 'actual') setDemonHolder(state, seat); },
-      collectChoices: request => collectGroupChoices(request, { gateway, nextId: nextDecisionId, nextPresentation,
+      collectChoices: request => collectGroupChoices(request, { gateway, nextId: () => runtime.nextDecisionId(), nextPresentation,
         ...(extraChoice.grantedByOther ? { concealSeat: seat } : {}),
         validSeat: seat => seat === STORYTELLER_SEAT || !!findPlayer(state, seat),
         resolved: (seat, value, groupId) => {
@@ -1233,7 +1209,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
             ...(value !== undefined ? { value } : {}) };
           // Associate private answers with their invocation, preserving each seat's audience.
           const entry = recordGameEvent(state, {
-            ...(request.visibility === 'sealed' && activeAction ? { actionId: activeAction.id } : {}),
+            ...(request.visibility === 'sealed' && runtime.activeAction ? { actionId: runtime.activeAction.id } : {}),
             audience: request.visibility === 'public' ? { kind: 'public' }
             : seat === 0 ? { kind: 'truth' } : { kind: 'seat', seat }, event: journalEventSchema.parse(event) });
           if (request.visibility === 'public') deps.onPublicAnnouncement?.(entry);
@@ -1257,13 +1233,14 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           || registry.get(player.role)?.hooks.passive?.abilitySpent?.(buildContext(player)) === true;
       },
       attack: { record: declaration => {
-        if (!activeAction || state.phase !== 'night') throw new EngineContextError('Attacks require an active night action');
+        const currentAction = runtime.activeAction;
+        if (!currentAction || state.phase !== 'night') throw new EngineContextError('Attacks require an active night action');
         if (new Set(declaration.targets).size !== declaration.targets.length
           || declaration.targets.some(seat => !findPlayer(state, seat))) throw new EngineContextError('Invalid attack targets');
-        emitTruth({ type: 'attack.declared', abilityKey: activeAction.key, role: ability.role, abilityInstanceId: ability.instanceId,
+        emitTruth({ type: 'attack.declared', abilityKey: currentAction.key, role: ability.role, abilityInstanceId: ability.instanceId,
           sourceRole: current?.role ?? ability.role, mode: ability.mode,
           abilityLineage: [...abilityLineage], livingDemonSeats: state.players.filter(player => player.alive && registry.get(player.role)?.team === 'demon').map(player => player.seat),
-          batchId: activeAction.id, night: state.dayNumber + 1, kind: declaration.kind, targets: [...declaration.targets],
+          batchId: currentAction.id, night: state.dayNumber + 1, kind: declaration.kind, targets: [...declaration.targets],
           ...(declaration.selectedRole ? { selectedRole: declaration.selectedRole } : {}) });
       } },
       chooseFor: target => {
@@ -1274,7 +1251,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           && entry.event.recipientSeat === player.seat && entry.event.actualMessage.type === 'identity');
         const displayRole = player.seat === self.seat ? presentationRole : identityReceipt?.event.type === 'information.received' && identityReceipt.event.actualMessage.type === 'identity'
           ? identityReceipt.event.actualMessage.role : 'unknown';
-        return createChooseContext({ ...snapshot(player), role: displayRole }, gateway, () => nextPlayerChoiceId(player.seat), (choiceKind, selection, presentation, choicePresentation) => {
+        return createChooseContext({ ...snapshot(player), role: displayRole }, gateway, () => runtime.nextPlayerChoiceId(player.seat), (choiceKind, selection, presentation, choicePresentation) => {
           recordGameEvent(state, { audience: { kind: 'seat', seat: player.seat }, actorSeat: player.seat,
             ...(presentation ? { actionId: presentation.actionId, presentation } : {}), event: selection
             ? { type: 'choice.made', chooserSeat: player.seat, displayRole, choiceKind, selection, ...choicePresentation, ...(player.seat !== self.seat ? { grantedByOther: true } : {}) }
@@ -1343,7 +1320,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
             || !context.interactions.allowsRoleChange(recipient, input.role)) throw new RoleChangeError('ineligible collective role recipient');
         }
         if (context.interactions.informationPrerequisite('grantForbidden.' + input.role)) throw new RoleChangeError('forbidden ability grant');
-        const id = `${state.gameId}:grant:${++grantSeq}` as AbilityInstanceId;
+        const id = runtime.nextGrantId();
         const path = input.statePath ?? ['__granted', id];
         if (path.some(segment => !segment || ['__proto__', 'constructor', 'prototype'].includes(segment))) {
           throw new EngineContextError('invalid granted ability state path');
@@ -1475,7 +1452,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         if (!current) return;
         current.registeredDead = true;
         current.votes = 1;
-        emitTruth({ type: 'rule.applied', abilityKey: activeAction?.key ?? 'appearance', role: ability.role, rule: 'appearedDead', targetSeat: self.seat });
+        emitTruth({ type: 'rule.applied', abilityKey: runtime.activeAction?.key ?? 'appearance', role: ability.role, rule: 'appearedDead', targetSeat: self.seat });
       },
       ability,
       simulate: (simulatedRole, relativePath) => {
@@ -1561,7 +1538,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       scriptRoles: Object.freeze(registry.all().filter(role => !deps.scriptRoles || deps.scriptRoles.includes(role.id)).map(role => Object.freeze({ id: role.id, team: role.team }))),
       update: edit => effects.update({
         ...identity,
-        ...(activeAction ? { originActionId: activeAction.id } : {}),
+        ...(runtime.activeAction ? { originActionId: runtime.activeAction.id } : {}),
       }, pluginState, draft => {
         const boundState = nestedState(draft.state, statePath, true);
         const result = edit({ state: boundState, effects: draft.effects });
@@ -1634,12 +1611,12 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
 
   const systems = createSystemRuntime({
     state, registry, buildContext, buildGrantedContext, decide, random, allowsInformation, beforeInformation: deps.beforeInformation,
-    nextActionId: () => `${state.gameId}:system:${++actionSeq}`,
+    nextActionId: () => runtime.nextSystemActionId(),
   });
   return { projectRelease: effects.projectRelease, finishRoleCleanup, flushIdentities, expireRetentions, buildContext, buildGrantedContext, buildNightContext, systemView: systems.view, runSystemAction: systems.run,
     prepareDeclarationRegistration: (player, review) => prepareDeclarationRegistration(state, review, {
-      registry, buildContext, context: buildContext(player), actionId: `${state.gameId}:a${++actionSeq}`,
-      queryId: `${state.gameId}:declaration-query:${++registrationPlanSeq}`,
+      registry, buildContext, context: buildContext(player), actionId: runtime.nextActionId(),
+      queryId: runtime.nextDeclarationQueryId(),
       snapshot: () => {
         const { journal: _journal, ...game } = state;
         return { revision: effects.revision, game, memories: [...pluginStates] };
