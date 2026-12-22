@@ -4,7 +4,7 @@ import type {
   AccountId, DecisionGateway, DecisionId, PendingDecision, RoleId, RoomId, StorytellerContextSnapshot,
 } from '@ticktale/core';
 import { createDecisionGateway } from '@ticktale/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager,
 } from '../src/index.js';
@@ -52,7 +52,9 @@ function kit(overrides: Partial<RoomManagerDeps> = {}) {
     gameId: createTestGameIds(),
     ...overrides,
   };
-  return { manager: createRoomManager(deps), clock };
+  const manager = createRoomManager(deps);
+  onTestFinished(() => manager.dispose());
+  return { manager, clock };
 }
 
 interface PrepareOptions {
@@ -84,6 +86,26 @@ async function prepare(options: PrepareOptions = {}) {
     await setTestPreset(manager, room.id, index + 1, role);
   }
   return { manager, roomId: room.id };
+}
+
+/** 只推进已完成的阶段；涉及开局失败或首夜挂起的操作由用例自己发起。 */
+async function startFiveSeatGame(stage: 'dealt' | 'night' | 'day', deps: Partial<RoomManagerDeps> = {}) {
+  const { manager, roomId } = await prepare({ presets: START_ROLES, deps });
+  const started = await startTestGame(manager, roomId, host.accountId).completed;
+  if (stage !== 'dealt') await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
+  if (stage === 'day') await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
+  return { manager, roomId, started };
+}
+
+async function finishedRoomWithTtl() {
+  const clock = { time: 1000 };
+  const deps = { repository: createInMemoryRoomRepository(), now: () => clock.time, finishedRoomTtlMs: 60_000 };
+  const { manager, roomId } = await startFiveSeatGame('dealt', deps);
+  clock.time = 2000;
+  await manager.dispatch(roomId, host.accountId, {
+    type: 'forceEnd', winner: 'good', reason: '测试终局',
+  }).completed;
+  return { manager, roomId, clock, deps, expiresAt: clock.time + deps.finishedRoomTtlMs };
 }
 
 async function waitForPendingDecision(
@@ -124,15 +146,14 @@ describe('room preparation and game start', () => {
     let observed: StorytellerContextSnapshot | undefined;
     let release!: () => void;
     const answer = new Promise<void>(resolve => { release = resolve; });
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: {
+    const { manager, roomId } = await startFiveSeatGame('dealt', {
       registry,
       decideStoryteller: (_id, _owner, getSnapshot) => async () => {
         observed = getSnapshot();
         await answer;
         return 'good';
       },
-    } });
-    await startTestGame(manager, roomId, host.accountId).completed;
+    });
     await manager.setStorytellerMode(roomId, host.accountId, 'automated');
     const night = manager.dispatch(roomId, host.accountId, { type: 'enterNight' });
     try {
@@ -147,7 +168,6 @@ describe('room preparation and game start', () => {
     } finally {
       release();
       await night.completed;
-      manager.dispose();
     }
   });
 
@@ -158,7 +178,6 @@ describe('room preparation and game start', () => {
     expect(await manager.get(roomId, host.accountId)).toEqual(before);
     expect((await manager.getConfiguration(roomId, host.accountId)).rolePresets).toEqual([]);
     await expect(startTestGame(manager, roomId, host.accountId).completed).resolves.toHaveProperty('gameId');
-    manager.dispose();
   });
 
   it('exposes an accepted manager snapshot while first night waits and only authorized answers complete it', async () => {
@@ -166,8 +185,7 @@ describe('room preparation and game start', () => {
     registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: {
       onFirstNight: async ctx => { await ctx.storyteller.decide({ type: 'freeform', prompt: 'Continue?', schema: { parse: String } }); },
     } });
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
-    const dealt = await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId, started: dealt } = await startFiveSeatGame('dealt', { registry });
     expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({ lifecycle: 'ready', busy: false, decisions: [] });
     const operation = manager.dispatch(roomId, host.accountId, { type: 'enterNight' });
     expect(operation.accepted).toBeInstanceOf(Promise);
@@ -179,20 +197,16 @@ describe('room preparation and game start', () => {
     await expect(operation.completed).resolves.toMatchObject({ type: 'enterNight', ended: false });
     expect((await manager.get(roomId, host.accountId)).status).toBe('playing');
     expect(await manager.getGameSnapshot(roomId, bob.accountId)).toMatchObject({ lifecycle: 'running', busy: false });
-    manager.dispose();
   });
 
   it('reserves writer admission before the first asynchronous lookup', async () => {
-    const { manager, roomId } = await prepare({ presets: START_ROLES });
-    await startTestGame(manager, roomId, host.accountId).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
+    const { manager, roomId } = await startFiveSeatGame('night');
     const first = manager.dispatch(roomId, host.accountId, { type: 'enterDay' });
     const competing = manager.dispatch(roomId, host.accountId, { type: 'enterDay' });
     await expect(competing.accepted).rejects.toMatchObject({ code: 'game-busy' });
     await expect(competing.completed).rejects.toMatchObject({ code: 'game-busy' });
     await first.completed;
     expect(await manager.getGameSnapshot(roomId, bob.accountId)).toMatchObject({ view: { phase: 'day' } });
-    manager.dispose();
   });
 
   it('keeps first-night truth withheld while delivering explicit private information', async () => {
@@ -224,7 +238,6 @@ describe('room preparation and game start', () => {
     expect(await manager.getGameView(roomId, host.accountId)).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ seat: 2, alive: false })]) });
     await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
     expect(await manager.getGameView(roomId, bob.accountId)).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ seat: 2, alive: false })]) });
-    manager.dispose();
   });
 
   it('uses the selected six-player setup in the sole runtime', async () => {
@@ -233,7 +246,6 @@ describe('room preparation and game start', () => {
     const snapshot = await manager.getGameSnapshot(roomId, host.accountId);
     expect(snapshot.view?.players).toHaveLength(6);
     expect(snapshot.view).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ seat: 4, role: 'butler' })]) });
-    manager.dispose();
   });
 
   it('exposes safe pre-deal snapshots and invalidates delayed automation after mode changes and disposal', async () => {
@@ -296,7 +308,6 @@ describe('room preparation and game start', () => {
     await expect(accepted.completed).rejects.toThrow('persist-open failed');
     expect(injected.closed).toBe(true);
     expect((await other.manager.get(other.roomId, host.accountId)).status).toBe('lobby');
-    other.manager.dispose();
   });
 
   it('seals mutated failed commands and retains the last committed snapshot', async () => {
@@ -304,24 +315,17 @@ describe('room preparation and game start', () => {
     registry.register({ id: 'washerwoman', team: 'townsfolk', hooks: {
       onDusk: async ctx => { await ctx.kill({ seat: 2, alive: true }); throw new Error('dusk exploded'); },
     } });
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
-    await startTestGame(manager, roomId, host.accountId).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
+    const { manager, roomId } = await startFiveSeatGame('day', { registry });
     const ending = manager.dispatch(roomId, host.accountId, { type: 'endDay' });
     await ending.accepted;
     await expect(ending.completed).rejects.toThrow('dusk exploded');
     expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({ lifecycle: 'failed', error: expect.any(String), view: { players: expect.arrayContaining([expect.objectContaining({ seat: 2, alive: true })]) } });
     expect((await manager.close(roomId, host.accountId)).status).toBe('closed');
-    manager.dispose();
   });
 
   it('seals real-time ballots at the pointer, requires dead-vote consent and permits controlled storyteller abstention', async () => {
     const clock = { now: 1000 };
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { now: () => clock.now } });
-    await startTestGame(manager, roomId, host.accountId).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
+    const { manager, roomId } = await startFiveSeatGame('day', { now: () => clock.now });
     await manager.dispatch(roomId, host.accountId, { type: 'storytellerKill', target: 3 }).completed;
     await manager.dispatch(roomId, host.accountId, { type: 'nominations' }).completed;
     await expect(nominateInRoomForTest(manager, roomId, host.accountId, bob.accountId, 2)).resolves.toMatchObject({ type: 'nominate', ended: false });
@@ -352,15 +356,11 @@ describe('room preparation and game start', () => {
     expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({ busy: false, voting: null, dayStage: 'nominations' });
     expect(await manager.getGameSnapshot(roomId, dave.accountId)).toMatchObject({ deadVoteAvailable: false });
     await expect(manager.advanceVote(roomId, host.accountId, voting.id)).rejects.toMatchObject({ code: 'stale-vote' });
-    manager.dispose();
   });
 
   it('schedules debate expiry through the manager writer and lets the vote clock finish it', async () => {
     const clock = { now: 1000 };
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { now: () => clock.now } });
-    await startTestGame(manager, roomId, host.accountId).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
+    const { manager, roomId } = await startFiveSeatGame('day', { now: () => clock.now });
     clock.now += 300_000; manager.tick();
     expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({ dayStage: 'nominations' });
     await nominateInRoomForTest(manager, roomId, host.accountId, bob.accountId, 2);
@@ -370,7 +370,6 @@ describe('room preparation and game start', () => {
     for (let seat = 0; seat < 5; seat++) { clock.now += 5000; manager.tick(); }
     await expect.poll(async () => (await manager.getGameSnapshot(roomId, host.accountId)).busy).toBe(false);
     expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({ dayStage: 'nominations', voting: null });
-    manager.dispose();
   });
 
   it('returns the day to debate when opening the vote fails', async () => {
@@ -379,10 +378,7 @@ describe('room preparation and game start', () => {
     const gateway = createDecisionGateway({
       onOpened: (decision) => { if (decision.kind === 'vote') throw new Error('vote open failed'); },
     });
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { createGateway: () => gateway } });
-    await startTestGame(manager, roomId, host.accountId).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterDay' }).completed;
+    const { manager, roomId } = await startFiveSeatGame('day', { createGateway: () => gateway });
     await manager.dispatch(roomId, host.accountId, { type: 'nominations' }).completed;
     await nominateInRoomForTest(manager, roomId, host.accountId, bob.accountId, 2);
     expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({ dayStage: 'debate' });
@@ -395,7 +391,6 @@ describe('room preparation and game start', () => {
     expect(await manager.getGameSnapshot(roomId, host.accountId)).toMatchObject({
       dayStage: 'debate', voting: null, pendingNomination: { nominator: 1, nominee: 2 },
     });
-    manager.dispose();
   });
 
   it('keeps the original start error and rollback when injected cleanup also fails', async () => {
@@ -410,7 +405,6 @@ describe('room preparation and game start', () => {
     await operation.accepted;
     await expect(operation.completed).rejects.toThrow('original start failure');
     expect((await manager.get(roomId, host.accountId)).status).toBe('lobby');
-    manager.dispose();
   });
 
   it('disposes every owned room and invalidates delayed automation when the first gateway close throws', async () => {
@@ -497,8 +491,7 @@ describe('room preparation and game start', () => {
     registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: {
       onFirstNight: async ctx => { await ctx.storyteller.decide({ type: 'freeform', prompt: 'Continue?', schema: { parse: String } }); },
     } });
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
-    await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId } = await startFiveSeatGame('dealt', { registry });
     const firstNight = manager.dispatch(roomId, host.accountId, { type: 'enterNight' });
     await firstNight.accepted;
     const pending = await waitForPendingDecision(manager, roomId, host.accountId);
@@ -516,7 +509,6 @@ describe('room preparation and game start', () => {
     } finally {
       await manager.answerDecision(roomId, host.accountId, pending[0]!.id, 'yes');
       await firstNight.completed;
-      manager.dispose();
     }
   });
 
@@ -547,7 +539,6 @@ describe('room preparation and game start', () => {
     } finally {
       releaseSave();
       await start.completed;
-      manager.dispose();
     }
   });
 
@@ -703,8 +694,7 @@ describe('room preparation and game start', () => {
   });
 
   it('locks the room into playing, projects by viewer and finishes when the game ends', async () => {
-    const { manager, roomId } = await prepare({ presets: START_ROLES });
-    const started = await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId, started } = await startFiveSeatGame('dealt');
     expect(started.room.status).toBe('playing');
     expect(started.gameId).toBe('game-1');
 
@@ -768,11 +758,9 @@ describe('room preparation and game start', () => {
   it('reports each seated account with its true role, alignment and result when the game ends', async () => {
     const finished: FinishedGame[] = [];
     const repository = createInMemoryRoomRepository();
-    const { manager, roomId } = await prepare({
-      presets: START_ROLES,
-      deps: { repository, onGameFinished: result => { finished.push(result); } },
+    const { manager, roomId, started } = await startFiveSeatGame('dealt', {
+      repository, onGameFinished: result => { finished.push(result); },
     });
-    const started = await startTestGame(manager, roomId, host.accountId).completed;
     // Emulate a repository membership change after admission; the fixed seat remains in the result.
     const room = (await repository.find(roomId))!;
     expect(await repository.save({ ...room, members: room.members.filter(m => m.accountId !== frank.accountId), version: room.version + 1 }, room.version)).toBe(true);
@@ -805,16 +793,12 @@ describe('room preparation and game start', () => {
   it('keeps the room finished and does not retry when the completion callback rejects', async () => {
     const failure = new Error('stats store unavailable');
     const attempts: FinishedGame[] = [];
-    const { manager, roomId } = await prepare({
-      presets: START_ROLES,
-      deps: {
-        onGameFinished: async result => {
-          attempts.push(result);
-          throw failure;
-        },
+    const { manager, roomId } = await startFiveSeatGame('dealt', {
+      onGameFinished: async result => {
+        attempts.push(result);
+        throw failure;
       },
     });
-    await startTestGame(manager, roomId, host.accountId).completed;
 
     await expect(manager.dispatch(roomId, host.accountId, {
       type: 'forceEnd', winner: 'good', reason: '测试终局',
@@ -853,11 +837,7 @@ describe('room preparation and game start', () => {
 
   it('routes pending decisions to the storyteller or the owning seat only', async () => {
     const gateway: DecisionGateway = createDecisionGateway();
-    const { manager, roomId } = await prepare({
-      presets: START_ROLES,
-      deps: { createGateway: () => gateway },
-    });
-    await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId } = await startFiveSeatGame('dealt', { createGateway: () => gateway });
 
     const storytellerDecision = gateway.open({
       kind: 'storyteller',
@@ -898,12 +878,7 @@ describe('room preparation and game start', () => {
 
   it('rejects other write commands while a decision is pending', async () => {
     const gateway = createDecisionGateway();
-    const { manager, roomId } = await prepare({
-      presets: START_ROLES,
-      deps: { createGateway: () => gateway },
-    });
-    await startTestGame(manager, roomId, host.accountId).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
+    const { manager, roomId } = await startFiveSeatGame('night', { createGateway: () => gateway });
 
     const decision = gateway.open({
       kind: 'storyteller',
@@ -940,9 +915,7 @@ describe('room preparation and game start', () => {
         },
       },
     });
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry } });
-
-    await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId } = await startFiveSeatGame('dealt', { registry });
     const firstNight = manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
     const pending = await waitForPendingDecision(manager, roomId, host.accountId);
     expect(pending).toHaveLength(1);
@@ -1008,8 +981,7 @@ describe('room preparation and game start', () => {
         if (cleanupThrows && !wasClosed) throw new Error('gateway cleanup failed');
       },
     };
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { registry, createGateway: () => gateway } });
-    const dealt = await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId, started: dealt } = await startFiveSeatGame('dealt', { registry, createGateway: () => gateway });
     const ready = await manager.getGameSnapshot(roomId, bob.accountId);
     expect(ready).toMatchObject({
       gameId: dealt.gameId, lifecycle: 'ready', busy: false,
@@ -1030,7 +1002,6 @@ describe('room preparation and game start', () => {
     await expect(startTestGame(manager, roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'room-started' });
     expect((await manager.close(roomId, host.accountId)).status).toBe('closed');
-    manager.dispose();
   });
 
   it('lets the host reclaim a playing room whose session was discarded', async () => {
@@ -1083,8 +1054,7 @@ describe('room preparation and game start', () => {
         return repository.save(room, expectedVersion);
       },
     };
-    const { manager, roomId } = await prepare({ presets: START_ROLES, deps: { repository: failing } });
-    await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId } = await startFiveSeatGame('dealt', { repository: failing });
 
     savesUntilFailure = 1; // 终局提交失败：引擎已结束，房间停在 playing，会话仍在进程内
     await expect(manager.dispatch(roomId, host.accountId, {
@@ -1102,9 +1072,7 @@ describe('room preparation and game start', () => {
   });
 
   it('maps core command failures onto protocol room codes', async () => {
-    const { manager, roomId } = await prepare({ presets: START_ROLES });
-    await startTestGame(manager, roomId, host.accountId).completed;
-    await manager.dispatch(roomId, host.accountId, { type: 'enterNight' }).completed;
+    const { manager, roomId } = await startFiveSeatGame('night');
 
     await expect(manager.dispatch(roomId, host.accountId, { type: 'endDay' }).completed)
       .rejects.toMatchObject({ code: 'wrong-phase' });
@@ -1133,11 +1101,7 @@ describe('room preparation and game start', () => {
 
   it('answers and abandons decisions by protocol code', async () => {
     const gateway = createDecisionGateway();
-    const { manager, roomId } = await prepare({
-      presets: START_ROLES,
-      deps: { createGateway: () => gateway },
-    });
-    await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId } = await startFiveSeatGame('dealt', { createGateway: () => gateway });
 
     const storytellerDecision = gateway.open({
       kind: 'storyteller',
@@ -1188,11 +1152,7 @@ describe('room preparation and game start', () => {
 
   it('keeps a player choice with its owner until a timeout is established', async () => {
     const gateway = createDecisionGateway();
-    const { manager, roomId } = await prepare({
-      presets: START_ROLES,
-      deps: { createGateway: () => gateway },
-    });
-    await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId } = await startFiveSeatGame('dealt', { createGateway: () => gateway });
 
     const nightChoice = gateway.open({
       kind: 'choose',
@@ -1223,8 +1183,7 @@ describe('room preparation and game start', () => {
   });
 
   it('closes a finished room and reclaims its in-process session', async () => {
-    const { manager, roomId } = await prepare({ presets: START_ROLES });
-    await startTestGame(manager, roomId, host.accountId).completed;
+    const { manager, roomId } = await startFiveSeatGame('dealt');
 
     await expect(manager.close(roomId, host.accountId))
       .rejects.toMatchObject({ code: 'room-started' });
@@ -1245,24 +1204,14 @@ describe('room preparation and game start', () => {
   });
 
   it('reclaims a finished room once its ttl elapses without any client leave', async () => {
-    const clock = { time: 1000 };
-    const ttl = 60_000;
-    const { manager, roomId } = await prepare({
-      presets: START_ROLES,
-      deps: { now: () => clock.time, finishedRoomTtlMs: ttl },
-    });
-    await startTestGame(manager, roomId, host.accountId).completed;
-    clock.time = 2000;
-    await manager.dispatch(roomId, host.accountId, {
-      type: 'forceEnd', winner: 'good', reason: '测试终局',
-    }).completed;
+    const { manager, roomId, clock, expiresAt } = await finishedRoomWithTtl();
     expect((await manager.get(roomId, host.accountId)).status).toBe('finished');
 
-    clock.time = 2000 + ttl - 1;
+    clock.time = expiresAt - 1;
     await manager.reclaimFinishedRooms();
     expect((await manager.get(roomId, host.accountId)).status).toBe('finished');
 
-    clock.time = 2000 + ttl;
+    clock.time = expiresAt;
     await manager.reclaimFinishedRooms();
     await expect(manager.get(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
     await expect(manager.getGameView(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
@@ -1270,20 +1219,10 @@ describe('room preparation and game start', () => {
   });
 
   it('leaves lobby rooms untouched while reclaiming finished rooms', async () => {
-    const clock = { time: 1000 };
-    const ttl = 60_000;
-    const { manager, roomId } = await prepare({
-      presets: START_ROLES,
-      deps: { now: () => clock.time, finishedRoomTtlMs: ttl },
-    });
-    await startTestGame(manager, roomId, host.accountId).completed;
-    clock.time = 2000;
-    await manager.dispatch(roomId, host.accountId, {
-      type: 'forceEnd', winner: 'good', reason: '测试终局',
-    }).completed;
+    const { manager, roomId, clock, expiresAt } = await finishedRoomWithTtl();
     const lobby = await createHumanRoom(manager, secondHost, { title: '大厅', roomKey: KEY });
 
-    clock.time = 2000 + ttl;
+    clock.time = expiresAt;
     await manager.reclaimFinishedRooms();
     await expect(manager.get(roomId, host.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
     expect((await manager.get(lobby.id, secondHost.accountId)).status).toBe('lobby');
@@ -1301,28 +1240,17 @@ describe('room preparation and game start', () => {
   });
 
   it('aligns the next reclaim time with rooms persisted before this process started', async () => {
-    const clock = { time: 1000 };
-    const ttl = 60_000;
-    const repository = createInMemoryRoomRepository();
-    const first = await prepare({
-      presets: START_ROLES,
-      deps: { repository, now: () => clock.time, finishedRoomTtlMs: ttl },
-    });
-    await startTestGame(first.manager, first.roomId, host.accountId).completed;
-    clock.time = 2000;
-    await first.manager.dispatch(first.roomId, host.accountId, {
-      type: 'forceEnd', winner: 'good', reason: '测试终局',
-    }).completed;
+    const first = await finishedRoomWithTtl();
     first.manager.dispose();
 
-    const { manager } = kit({ repository, now: () => clock.time, finishedRoomTtlMs: ttl });
-    clock.time = 2000 + ttl - 1;
+    const { manager } = kit(first.deps);
+    const { repository } = first.deps;
+    first.clock.time = first.expiresAt - 1;
     await manager.reclaimFinishedRooms();
     expect((await repository.find(first.roomId))?.status).toBe('finished');
 
-    clock.time = 2000 + ttl;
+    first.clock.time = first.expiresAt;
     await manager.reclaimFinishedRooms();
     expect(await repository.find(first.roomId)).toBeUndefined();
-    manager.dispose();
   });
 });

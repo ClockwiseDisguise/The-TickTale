@@ -1,19 +1,8 @@
 import { expect, it } from 'vitest';
-import { createDayBus, validateSetup, evaluateWinCondition } from '@ticktale/core';
-import { executeSeat } from '../../core/src/day/execution.js';
+import { validateSetup, evaluateWinCondition } from '@ticktale/core';
 import { officialInteractions } from '../src/interactions/index.js';
-import { table } from './huadeng-host.js';
+import { day, table } from './huadeng-host.js';
 
-function day(h: ReturnType<typeof table>, number=2) {
-  h.state.dayNumber = number;
-  h.state.phase = 'day';
-  const deps = {registry:h.registry,...h.factory};
-  const bus = createDayBus(h.state,deps);
-  return {
-    execute:(seat:number,nominator?:number) => executeSeat(h.state,seat,{registry:h.registry,bus,deathResolver:h.deathResolver},nominator),
-    verdict:() => evaluateWinCondition(h.state,deps,{trigger:'execution'}),
-  };
-}
 it('梼杌仅能消耗有能力的爪牙，排除相克和用尽次数者',async () => {
   const h = table(['taowu','mastermind','assassin','witch','chef'],[[4]]);
   await h.context(3).update(d=>{d.state.usesRemaining={assassin:0};});

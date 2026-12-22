@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createDayBus, nominate, runNight, settleExecution,
-  type CharacterPlugin, type DeathTag, type EffectId, type Phase, type Player,
+  type CharacterPlugin, type DeathTag, type Phase,
 } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { executeSeat } from '../../core/src/day/execution.js';
@@ -13,6 +13,7 @@ import { pukka } from '../src/demons/pukka.js';
 import { mayor } from '../src/townsfolk/mayor.js';
 import { philosopher } from '../src/townsfolk/philosopher.js';
 import { princess } from '../src/townsfolk/princess.js';
+import { createSeatHelpers } from './effect-fixture.js';
 
 async function harness(options: {
   roles?: readonly string[]; phase?: Phase; day?: number;
@@ -29,8 +30,7 @@ async function harness(options: {
     (options.roles ?? ['princess', 'test-demon', 'villager', 'villager', 'villager'])
       .map((role, index) => testPlayer(index + 1, { role, alignment: registry.get(role)?.team === 'demon' ? 'evil' : 'good' })));
   const host = createTestHost(state, registry, createStubDecisionGateway(options.answers ?? [], { autoConfirm: true }));
-  const player = (seat: number): Player => state.players.find(value => value.seat === seat)!;
-  const ctx = (seat = 1) => host.factory.buildContext(player(seat));
+  const { player, ctx, afflict } = createSeatHelpers(state, host.factory, 2);
   const bus = createDayBus(state, { registry, buildContext: value => host.factory.buildContext(value),
     buildGrantedContext: grant => host.factory.buildGrantedContext!(grant) });
   const voteGateway = createStubDecisionGateway(Array.from({ length: 100 }, () => 'inFavor'), { autoConfirm: true });
@@ -47,11 +47,6 @@ async function harness(options: {
       { tags: registry.get(request.role)?.team === 'demon' ? ['demon-ability'] : [] }) });
   };
   const attack = (seat = 4, tags: readonly DeathTag[] = ['demon-ability']) => ctx(2).kill(player(seat), { tags });
-  const afflict = async (seat = 1, kind: 'drunk' | 'poisoned' = 'poisoned') => {
-    let id!: EffectId;
-    await ctx(2).update(draft => { id = draft.effects.create({ target: seat, kind }); });
-    return () => ctx(2).update(draft => draft.effects.end(id));
-  };
   for (const current of state.players) await registry.get(current.role)?.hooks.onSetup?.(ctx(current.seat));
   return { ...host, state, registry, player, ctx, bus, nominate: nomination, execute, day, night, attack, afflict };
 }

@@ -2,7 +2,7 @@ import { createContextFactory, createDeathResolver } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { createCharacterRegistry } from '../src/registry.js';
 import { informationEqual } from '../src/validation/fake-info.js';
-import type { PlayerRef, RegisteredIdentity, RegistrationContext, StorytellerQuestion } from '@ticktale/core';
+import type { ContextFactory, EffectId, PlayerRef, RegisteredIdentity, RegistrationContext, StorytellerQuestion } from '@ticktale/core';
 
 /** Isolated calculation fixtures expose their one scripted identity through the new pure-plan contract. */
 export function fixtureRegistration(identity: (target: PlayerRef) => Promise<RegisteredIdentity>): Pick<RegistrationContext, 'identity' | 'prepare' | 'commit'> {
@@ -27,6 +27,18 @@ export function fixtureInformationPlanAnswer(question: StorytellerQuestion, desi
   return { planId: plan.id, revision: plan.revision, optionId: option.id };
 }
 import { createEffectRuntime, abilityIdentityFor, statusOf, type GameState, type Player, type PluginState, type RoleId, type AbilityInstanceId, type DeepReadonly, type PluginAbility, type PluginPlayer } from '@ticktale/core';
+
+export function createSeatHelpers(state: GameState, factory: ContextFactory, effectSource: number) {
+  const player = (seat: number) => state.players.find(value => value.seat === seat)!;
+  const ctx = (seat = 1) => factory.buildContext(player(seat));
+  const afflict = async (seat = 1, kind: 'drunk' | 'poisoned' = 'poisoned') => {
+    let id!: EffectId;
+    await ctx(effectSource).update(draft => { id = draft.effects.create({ target: seat, kind }); });
+    return () => ctx(effectSource).update(draft => draft.effects.end(id));
+  };
+  return { player, ctx, afflict };
+}
+
 /** Real effect bookkeeping for isolated hook tests; notification behavior is covered through context factories. */
 export function effectFixture(seats: readonly {
   seat: number;

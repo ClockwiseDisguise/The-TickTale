@@ -1,19 +1,7 @@
 import { expect, it } from 'vitest';
-import { createDayBus, evaluateWinCondition, statusOf, type NightAction } from '@ticktale/core';
-import { executeSeat } from '../../core/src/day/execution.js';
+import { statusOf, type NightAction } from '@ticktale/core';
 import { officialInteractions } from '../src/interactions/index.js';
-import { table } from './huadeng-host.js';
-
-function day(h: ReturnType<typeof table>, number=2) {
-  h.state.dayNumber = number;
-  h.state.phase = 'day';
-  const deps = {registry:h.registry,...h.factory};
-  const bus = createDayBus(h.state,deps);
-  return {
-    execute:(seat:number,nominator?:number) => executeSeat(h.state,seat,{registry:h.registry,bus,deathResolver:h.deathResolver},nominator),
-    verdict:() => evaluateWinCondition(h.state,deps,{trigger:'execution'}),
-  };
-}
+import { day, table } from './huadeng-host.js';
 
 it('巡察两者同时存活才保护，锁座不受换角影响，次夜两个旧角色均不能再选', async () => {
   for (const dead of [false,true]) {

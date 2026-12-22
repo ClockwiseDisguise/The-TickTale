@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createDayBus, declarationCanInterrupt, declarationQuota, declarationStages, evaluateWinCondition,
   projectKnownDayAbilities, resolveDayDeclaration, submitPublicClaim,
-  type CharacterPlugin, type EffectId, type JournalEntry, type NightContext, type Player, type PublicClaim, type WinCheckTrigger,
+  type CharacterPlugin, type JournalEntry, type NightContext, type PublicClaim, type WinCheckTrigger,
 } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { createTestHost } from '../../core/test/production-test-host.js';
@@ -11,6 +11,7 @@ import { createCharacterRegistry } from '../src/registry.js';
 import { alsaahir } from '../src/townsfolk/alsaahir.js';
 import { philosopher } from '../src/townsfolk/philosopher.js';
 import { drunk } from '../src/outsiders/drunk.js';
+import { createSeatHelpers } from './effect-fixture.js';
 
 type Guess = { seat: number; team: 'minion' | 'demon' };
 const correct: readonly Guess[] = [{ seat: 2, team: 'demon' }, { seat: 3, team: 'minion' }];
@@ -26,19 +27,13 @@ function harness(extra: readonly CharacterPlugin[] = [], ownerRole = 'alsaahir',
     testPlayer(5, { role: 'villager' }), testPlayer(6, { role: 'villager' }),
   ]);
   const host = createTestHost(state, registry, createStubDecisionGateway(answers, { autoConfirm: true }));
-  const player = (seat: number): Player => state.players.find(value => value.seat === seat)!;
-  const ctx = (seat = 1) => host.factory.buildContext(player(seat));
+  const { player, ctx, afflict } = createSeatHelpers(state, host.factory, 2);
   const bus = createDayBus(state, { registry, buildContext: value => host.factory.buildContext(value), buildGrantedContext: grant => host.factory.buildGrantedContext!(grant) });
   const claim = (guesses: readonly Guess[] = correct, speaker = 1) => submitPublicClaim(state, {
     player: speaker, claim: { type: 'teamGuess', guesses: guesses.map(guess => ({ target: { seat: guess.seat, alive: player(guess.seat).alive }, team: guess.team })) },
   }, { bus, registry });
   const verdict = async (trigger: WinCheckTrigger = 'publicClaim') =>
     (await evaluateWinCondition(state, { registry, buildContext: value => host.factory.buildContext(value), buildGrantedContext: grant => host.factory.buildGrantedContext!(grant) }, { trigger, base: null })).verdict;
-  const afflict = async (kind: 'drunk' | 'poisoned', seat = 1) => {
-    let id!: EffectId;
-    await ctx(2).update(draft => { id = draft.effects.create({ target: seat, kind }); });
-    return () => ctx(2).update(draft => draft.effects.end(id));
-  };
   const nextDay = async () => { state.dayNumber++; await bus.emit({ type: 'dawn' }); };
   const status = () => alsaahir.dayAbilities!.actual!(ctx(), 'alsaahir');
   return { ...host, state, registry, player, ctx, bus, claim, verdict, afflict, nextDay, status };
@@ -123,7 +118,7 @@ describe('Alsaahir 每日使用和有效能力', () => {
   });
 
   it.each(['drunk', 'poisoned'] as const)('%s时猜中也消耗当日机会，恢复不会补发胜利', async kind => {
-    const h = harness(); const recover = await h.afflict(kind);
+    const h = harness(); const recover = await h.afflict(1, kind);
     await h.claim(); expect(await h.verdict()).toBeNull();
     await recover(); expect(await h.verdict()).toBeNull();
     await h.claim(); expect(await h.verdict()).toBeNull();
@@ -160,7 +155,7 @@ describe('Alsaahir 每日使用和有效能力', () => {
   });
 
   it('成功时冻结资格，随后醉毒或目标换角不能撤销同次声明的胜利', async () => {
-    const h = harness(); await h.claim(); await h.afflict('poisoned');
+    const h = harness(); await h.claim(); await h.afflict(1, 'poisoned');
     await h.ctx(6).changeRole(h.player(2), 'villager');
     expect(await h.verdict()).toEqual({ winner: 'good', reason: 'alsaahir-correct-guess' });
   });

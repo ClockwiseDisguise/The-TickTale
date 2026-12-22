@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDayBus, evaluateWinCondition, journalEntriesFor, nominate, runNight, settleExecution, type CharacterPlugin, type EffectId, type Player } from '@ticktale/core';
+import { createDayBus, evaluateWinCondition, journalEntriesFor, nominate, runNight, settleExecution, type CharacterPlugin } from '@ticktale/core';
 import { createStubDecisionGateway } from '@ticktale/core/testing';
 import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
@@ -12,6 +12,7 @@ import { ojo } from '../src/demons/ojo.js';
 import { goon } from '../src/outsiders/goon.js';
 import { spy } from '../src/minions/spy.js';
 import { soldier } from '../src/townsfolk/soldier.js';
+import { createSeatHelpers } from './effect-fixture.js';
 
 function harness(roles: readonly string[], answers: readonly unknown[] = [], extra: readonly CharacterPlugin[] = [], initialOutsiderCount = 0) {
   const registry = createCharacterRegistry([acrobat, farmer, fearmonger, xaan, ojo, soldier, ...extra,
@@ -20,17 +21,11 @@ function harness(roles: readonly string[], answers: readonly unknown[] = [], ext
   const players = roles.map((role, index) => testPlayer(index + 1, { role, alignment: ['demon', 'minion'].includes(registry.get(role)?.team ?? '') ? 'evil' : 'good' }));
   const state = { ...testState('night', 1, players), setup: { spectatorVisibility: 'public' as const, initialOutsiderCount } };
   const host = createTestHost(state, registry, createStubDecisionGateway(answers, { autoConfirm: true }));
-  const player = (seat: number): Player => state.players.find(p => p.seat === seat)!;
-  const ctx = (seat: number) => host.factory.buildContext(player(seat));
+  const { player, ctx, afflict } = createSeatHelpers(state, host.factory, 2);
   const act = async (seat: number, first = false) => {
     const hook = registry.get(player(seat).role)!.hooks[first ? 'onFirstNight' : 'onNight'];
     await hook?.(host.factory.buildNightContext({ owner: player(seat), role: player(seat).role, nightNumber: state.dayNumber + 1,
       night: { insert() {}, suppress() {}, suppressWake() {}, awaken() {} } }));
-  };
-  const afflict = async (seat: number, kind: 'drunk' | 'poisoned' = 'poisoned') => {
-    let id!: EffectId;
-    await ctx(2).update(draft => { id = draft.effects.create({ target: seat, kind }); });
-    return () => ctx(2).update(draft => draft.effects.end(id));
   };
   const attack = (seat: number) => host.deathResolver.submit({ target: { seat, alive: player(seat).alive }, source: 'test:death' as never, sourceSeat: null, tags: [] });
   const night = async (number: number) => { state.phase = 'night'; state.dayNumber = number - 1; await runNight(state, { registry, buildContext: request => host.factory.buildNightContext(request) }); };

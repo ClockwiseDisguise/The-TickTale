@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createDayBus, declarationCanInterrupt, declarationQuota, declarationStages,
   evaluateWinCondition, recordGameEvent, resolveDayDeclaration, submitPublicClaim,
-  type CharacterPlugin, type EffectId, type Player, type PublicClaim, type WinCheckTrigger,
+  type CharacterPlugin, type PublicClaim, type WinCheckTrigger,
 } from '@ticktale/core';
 import { acceptNomination, voteAcceptedNomination } from '../../core/src/day/nomination.js';
 import { executeSeat } from '../../core/src/day/execution.js';
@@ -13,6 +13,7 @@ import { renderJournalEntry } from '../src/journal-text.js';
 import { createCharacterRegistry } from '../src/registry.js';
 import { goblin } from '../src/minions/goblin.js';
 import { minstrel } from '../src/townsfolk/minstrel.js';
+import { createSeatHelpers } from './effect-fixture.js';
 
 function harness(extra: readonly CharacterPlugin[] = [], ownerRole = 'goblin') {
   const registry = createCharacterRegistry([
@@ -25,8 +26,7 @@ function harness(extra: readonly CharacterPlugin[] = [], ownerRole = 'goblin') {
     testPlayer(3, { role: 'villager' }), testPlayer(4, { role: 'villager' }),
   ]);
   const host = createTestHost(state, registry, createStubDecisionGateway(Array.from({ length: 40 }, () => 'inFavor'), { autoConfirm: true }));
-  const player = (seat: number): Player => state.players.find(value => value.seat === seat)!;
-  const ctx = (seat = 1) => host.factory.buildContext(player(seat));
+  const { player, ctx, afflict } = createSeatHelpers(state, host.factory, 2);
   const bus = createDayBus(state, { registry, buildContext: value => host.factory.buildContext(value) });
   const finishNomination = async () => {
     if (state.dayState.acceptedNomination) await voteAcceptedNomination(state, state.dayState.acceptedNomination.token, { bus, gateway: host.gateway });
@@ -43,11 +43,6 @@ function harness(extra: readonly CharacterPlugin[] = [], ownerRole = 'goblin') {
   };
   const verdict = async (trigger: WinCheckTrigger = 'execution') =>
     (await evaluateWinCondition(state, { registry, buildContext: value => host.factory.buildContext(value) }, { trigger, base: null })).verdict;
-  const afflict = async (seat = 1, kind: 'drunk' | 'poisoned' = 'poisoned') => {
-    let id!: EffectId;
-    await ctx(2).update(draft => { id = draft.effects.create({ target: seat, kind }); });
-    return () => ctx(2).update(draft => draft.effects.end(id));
-  };
   return { ...host, state, registry, player, ctx, bus, nominate, claim, execute, verdict, afflict };
 }
 
