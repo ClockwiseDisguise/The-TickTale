@@ -15,6 +15,7 @@ export { EngineContextError } from './context/errors.js';
 import { createChooseContext } from './context/choose-context.js';
 import { createRoleLifecycle } from './context/role-lifecycle.js';
 import { createGrantRuntime } from './context/grants.js';
+import { createNotificationRuntime } from './context/notifications.js';
 import { createContextRuntime, type ActiveAction } from './context/runtime.js';
 import { NO_NIGHT, type InternalContextOptions } from './context/types.js';
 import {
@@ -217,21 +218,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     return false;
   }
 
-  const notifyStatus = async (event: import('../plugin/hooks.js').StatusChangedEvent, options?: InternalContextOptions) => {
-    for (const entry of activeAbilityBindings(state, registry, contextBuilders(options), { includePlayer: () => true })) {
-      const hook = entry.plugin.hooks.onStatusChanged;
-      if (!hook) continue;
-      const target = findPlayer(state, event.player.seat)!;
-      await hook(entry.buildContext(), Object.freeze({
-        ...event,
-        player: Object.freeze({ seat: target.seat, alive: target.alive }),
-        after: Object.freeze(statusOf(target)),
-      }));
-    }
-  };
-  const scopedStatus = (options?: InternalContextOptions) => options?.setupDependencies?.size
-    ? (event: import('../plugin/hooks.js').StatusChangedEvent) => notifyStatus(event, options) : undefined;
-  const effects = createEffectRuntime(state, notifyStatus, runtime.getActionId, {
+  const notifications = createNotificationRuntime({ state, registry, buildContext, buildGrantedContext });
+  const effects = createEffectRuntime(state, notifications.notifyStatus, runtime.getActionId, {
     tagsFor: source => registry.get(source.role)?.team === 'demon' ? ['demon-ability'] : [],
     scopeFor: (source, target) => state.grantedAbilities?.find(grant => grant.id === source.instanceId
       && grant.seat === target && grant.impairmentMode === 'granter')?.id,
@@ -246,13 +234,13 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     },
   });
   const grantRuntime = createGrantRuntime({
-    state, registry, runtime, effects, scopedStatus, buildContext, buildGrantedContext,
+    state, registry, runtime, effects, scopedStatus: notifications.scopedStatus, buildContext, buildGrantedContext,
     onAbilityRevoked: deps.onAbilityRevoked,
     onAbilityGranted: deps.onAbilityGranted,
     activeNightControl: deps.activeNightControl,
   });
   const roleLifecycle = createRoleLifecycle({
-    state, registry, pluginStates, deps, onRoleChanged, runtime, effects, scopedStatus,
+    state, registry, pluginStates, deps, onRoleChanged, runtime, effects, scopedStatus: notifications.scopedStatus,
     buildContext, contextBuilders, revokeGrantedAbility: grantRuntime.revokeGrantedAbility,
     createPreviewRuntime: overrides => createRuntimeContexts({ ...deps, ...overrides }),
   });
@@ -274,14 +262,6 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       id: runtime.nextDecisionId(),
       parse: (answer) => parseStorytellerAnswer(question, answer, registry),
     });
-  }
-
-  function allowsInformation(seat: number, message: GameInformation): boolean {
-    const player = findPlayer(state, seat);
-    if (!player) return false;
-    if (registry.get(player.role)?.informationReception?.(buildContext(player), message) === false) return false;
-    return activeGrantedAbilities(state, registry, { seat }).every(grant => grant.mode !== 'actual'
-      || registry.get(grant.role)?.informationReception?.(buildGrantedContext(grant), message) !== false);
   }
 
   function buildContext(player: Player, options: InternalContextOptions = {}): PluginContext {
@@ -671,7 +651,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         throw new EngineContextError(`no player occupies seat ${recipientSeat}`);
       }
       if (actualMessage.type === 'identity' && roleLifecycle.isIdentityPending(recipientSeat)) return;
-      if (!allowsInformation(recipientSeat, actualMessage)) return;
+      if (!notifications.allowsInformation(recipientSeat, actualMessage)) return;
       const presentation = nextPresentation();
       const actionId = presentation.actionId;
       const concealedIdentity = plugin?.concealedInformationSource === true;
@@ -1141,7 +1121,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
         const result = edit({ state: boundState, effects: draft.effects });
         assertPluginState(boundState);
         return result;
-      }, scopedStatus(reactionOptions)),
+      }, notifications.scopedStatus(reactionOptions)),
       registration,
       interceptInfluence: (targets, deathTrigger) => intercept(targets, self.seat, 'effect', deathTrigger),
       observeSelection: targets => notifyChosen(targets),
@@ -1207,7 +1187,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
   }
 
   const systems = createSystemRuntime({
-    state, registry, buildContext, buildGrantedContext, decide, random, allowsInformation, beforeInformation: deps.beforeInformation,
+    state, registry, buildContext, buildGrantedContext, decide, random, allowsInformation: notifications.allowsInformation, beforeInformation: deps.beforeInformation,
     nextActionId: () => runtime.nextSystemActionId(),
   });
   return { projectRelease: effects.projectRelease, finishRoleCleanup: roleLifecycle.finishRoleCleanup, flushIdentities: roleLifecycle.flushIdentities, expireRetentions: roleLifecycle.expireRetentions, buildContext, buildGrantedContext, buildNightContext, systemView: systems.view, runSystemAction: systems.run,
