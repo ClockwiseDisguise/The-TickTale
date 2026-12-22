@@ -32,6 +32,10 @@ const SECOND_FIVE: readonly RoomActor[] = ['bob2', 'charlie2', 'dave2', 'eve2', 
   .map((accountId, index) => ({ accountId: accountId as AccountId, displayName: `替补${index + 1}` }));
 const START_ROLES: readonly RoleId[] = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
 const SIX_ROLES: readonly RoleId[] = ['washerwoman', 'librarian', 'investigator', 'butler', 'poisoner', 'imp'];
+// 七人起恶魔需要三个场外善良角色。小剧本只有五个善良角色，最高支持六人。
+const SEVEN_PLAYER_SCRIPT: RoomScript = {
+  ...TEST_SCRIPT, roles: [...TEST_SCRIPT.roles, 'slayer', 'gossip', 'artist'], maxPlayers: 7,
+};
 
 function kit(overrides: Partial<RoomManagerDeps> = {}) {
   const repository = createInMemoryRoomRepository();
@@ -554,7 +558,7 @@ describe('room preparation and game start', () => {
       times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
       deliveryDelay: { minSeconds: 0, maxSeconds: 0 },
       aiSpeech: { preset: 'balanced' },
-      script: TEST_SCRIPT,
+      script: { ...TEST_SCRIPT, maxPlayers: 6 },
       seatCount: 5,
       readiness: {
         scriptSelected: true,
@@ -582,6 +586,7 @@ describe('room preparation and game start', () => {
 
   it('adds and removes seats without persisting a client draft', async () => {
     const { manager, roomId } = await prepare({
+      script: SEVEN_PLAYER_SCRIPT,
       seatCount: 6,
       players: [...FIVE, grace],
       presets: SIX_ROLES,
@@ -622,6 +627,7 @@ describe('room preparation and game start', () => {
 
   it('sets the seat count while protecting occupied seats', async () => {
     const { manager, roomId } = await prepare({
+      script: SEVEN_PLAYER_SCRIPT,
       seatCount: 7,
       players: [...FIVE, grace],
       presets: SIX_ROLES,
@@ -657,7 +663,7 @@ describe('room preparation and game start', () => {
     await expect(startTestGame(noScript.manager, noScript.roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'invalid-game-setup' });
 
-    const tooFew = await prepare({ script: { ...TEST_SCRIPT, minPlayers: 7 }, presets: START_ROLES });
+    const tooFew = await prepare({ script: { ...SEVEN_PLAYER_SCRIPT, minPlayers: 7 }, presets: START_ROLES });
     await expect(startTestGame(tooFew.manager, tooFew.roomId, host.accountId).completed)
       .rejects.toMatchObject({ code: 'invalid-player-count' });
 
@@ -1171,7 +1177,12 @@ describe('room preparation and game start', () => {
       type: 'forceEnd', winner: 'good', reason: '测试终局',
     }).completed;
     expect(gateway.closed).toBe(true);
+    // 已接收的同一答案可重放，换答案或提交未完成的决策仍需拒绝。
     await expect(manager.answerDecision(roomId, host.accountId, 'dec1' as DecisionId, 'ok'))
+      .resolves.toBeUndefined();
+    await expect(manager.answerDecision(roomId, host.accountId, 'dec1' as DecisionId, 'changed'))
+      .rejects.toMatchObject({ code: 'invalid-game' });
+    await expect(manager.answerDecision(roomId, bob.accountId, 'dec2' as DecisionId, 'ok'))
       .rejects.toMatchObject({ code: 'decision-closed' });
   });
 
