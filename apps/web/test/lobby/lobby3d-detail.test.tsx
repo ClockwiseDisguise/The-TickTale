@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { LobbyPage3D } from '../../src/features/lobby3d/LobbyPage3D';
+import { loadIconCanvases } from '../../src/features/lobby3d/iconTextures';
 import type { WheelSceneOptions } from '../../src/features/lobby3d/scene';
 import { profile } from '../fixtures/snapshots';
 
@@ -16,18 +17,42 @@ const createScene = vi.hoisted(() => vi.fn((_host: HTMLElement, options: WheelSc
   return scene;
 }));
 vi.mock('../../src/features/lobby3d/iconTextures', () => ({
-  loadIconCanvases: async (ids: string[]) => new Map(ids.map(id => [id, document.createElement('canvas')])),
+  loadIconCanvases: vi.fn(async (ids: string[]) => new Map(ids.map(id => [id, document.createElement('canvas')]))),
 }));
 vi.mock('../../src/features/lobby3d/scene', () => ({ createWheelScene: createScene }));
 vi.mock('../../src/features/lobby3d/inscription', () => ({ createInscription: () => undefined }));
+beforeEach(() => { vi.stubGlobal('WebGL2RenderingContext', class {}); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+
+it('goes straight to the list without preparing the scene on devices without WebGL 2', () => {
+  vi.stubGlobal('WebGL2RenderingContext', undefined);
+  const { container } = render(<LobbyPage3D profile={profile} activeRoom={null}
+    onNavigate={vi.fn()} onResume={vi.fn()} onLogout={vi.fn()} />);
+  expect(container.querySelector('main.is-fallback')).toBeTruthy();
+  expect(loadIconCanvases).not.toHaveBeenCalled();
+  expect(createScene).not.toHaveBeenCalled();
+});
+
+it('expires the entire loading attempt if scene preparation stalls', async () => {
+  vi.useFakeTimers();
+  let release!: () => void;
+  vi.mocked(loadIconCanvases).mockImplementationOnce(ids => new Promise(resolve => {
+    release = () => resolve(new Map(ids.map(id => [id, document.createElement('canvas')])));
+  }));
+  const { container } = render(<LobbyPage3D profile={profile} activeRoom={null}
+    onNavigate={vi.fn()} onResume={vi.fn()} onLogout={vi.fn()} />);
+  act(() => vi.advanceTimersByTime(12_000));
+  expect(container.querySelector('main.is-fallback')).toBeTruthy();
+  await act(async () => { release(); await vi.dynamicImportSettled(); });
+  expect(createScene).not.toHaveBeenCalled();
+});
 
 it.each(['error', 'timeout'])('keeps every lobby entry reachable after a texture %s', async failure => {
   vi.useFakeTimers();
   createScene.mockReturnValueOnce(scene);
   const { container, unmount } = render(<LobbyPage3D profile={{ ...profile, role: 'user' }} activeRoom={null}
     onNavigate={vi.fn()} onResume={vi.fn()} onLogout={vi.fn()} />);
-  await act(async () => {});
+  await act(async () => { await vi.dynamicImportSettled(); });
   const options = createScene.mock.calls[0]![1];
   act(() => {
     if (failure === 'error') options.onError();
