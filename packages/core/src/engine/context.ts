@@ -14,8 +14,9 @@ import { EngineContextError } from './context/errors.js';
 export { EngineContextError } from './context/errors.js';
 import { createChooseContext } from './context/choose-context.js';
 import { createRoleLifecycle } from './context/role-lifecycle.js';
+import { createGrantRuntime } from './context/grants.js';
 import { createContextRuntime, type ActiveAction } from './context/runtime.js';
-import type { InternalContextOptions } from './context/types.js';
+import { NO_NIGHT, type InternalContextOptions } from './context/types.js';
 import {
   findCandidates,
   nestedState,
@@ -47,10 +48,8 @@ import {
 } from '../plugin/ability-presence.js';
 import {
   STORYTELLER_SEAT,
-  type GrantAbilityInput,
   type GrantedAbility,
 } from '../plugin/granted-ability.js';
-import type { AbilityLostReason } from '../plugin/hooks.js';
 import type { GameInformation, JournalEvent } from '../journal/index.js';
 import type { NightContext } from '../night/night-context.js';
 import type { NightControl } from '../night/night-control.js';
@@ -85,7 +84,7 @@ import type { RandomSource } from '../ports/random-source.js';
 import type { Storyteller } from '../ports/storyteller.js';
 import { createRevivalActions } from '../revival/revival-actions.js';
 import type { PlayerKnownIdentity } from '../view/player-view.js';
-import { RoleChangeError, type PlannedMutation } from '../rules/role-change.js';
+import type { PlannedMutation } from '../rules/role-change.js';
 import { abilityIdentityFor, createEffectRuntime, frozenEffect } from '../status/effect-runtime.js';
 import {
   createStatusRegistrationResolver,
@@ -167,13 +166,6 @@ export interface ContextFactory {
   expireRetentions?(): Promise<void>;
 }
 
-const NO_NIGHT: NightControl = {
-  insert: () => {},
-  suppress: () => {},
-  suppressWake: () => {},
-  awaken: () => {},
-};
-
 /**
  * 一局一份的生产版 `PluginContext` 工厂（Architecture.md §9「引擎接线」）。
  *
@@ -253,9 +245,15 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       return false;
     },
   });
+  const grantRuntime = createGrantRuntime({
+    state, registry, runtime, effects, scopedStatus, buildContext, buildGrantedContext,
+    onAbilityRevoked: deps.onAbilityRevoked,
+    onAbilityGranted: deps.onAbilityGranted,
+    activeNightControl: deps.activeNightControl,
+  });
   const roleLifecycle = createRoleLifecycle({
     state, registry, pluginStates, deps, onRoleChanged, runtime, effects, scopedStatus,
-    buildContext, contextBuilders, revokeGrantedAbility,
+    buildContext, contextBuilders, revokeGrantedAbility: grantRuntime.revokeGrantedAbility,
     createPreviewRuntime: overrides => createRuntimeContexts({ ...deps, ...overrides }),
   });
   const statusResolver = createStatusRegistrationResolver(state, {
@@ -299,32 +297,6 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     if (!declaration) return false;
     const { character, state, players, self, ability } = owner();
     return declaration(Object.freeze({ character, state, players, self, ability })).includes(requested);
-  }
-
-  async function revokeGrantedAbility(id: AbilityInstanceId, reason: AbilityLostReason = 'roleChange', options?: InternalContextOptions): Promise<void> {
-    const list = state.grantedAbilities;
-    if (!list?.length) return;
-    const index = list.findIndex(grant => grant.id === id);
-    if (index < 0) return;
-    const grant = list[index]!;
-    // Remove the parent first so no queued reaction can continue to use its subtree.
-    list.splice(index, 1);
-    for (const child of [...list].filter(item => item.granter?.instanceId === id)) {
-      if (reason === 'death' && child.persistAfterGranterDeath) {
-        const { granter: _source, ...persisted } = child;
-        const childIndex = list.findIndex(item => item.id === child.id);
-        if (childIndex >= 0) list[childIndex] = Object.freeze(persisted);
-      } else await revokeGrantedAbility(child.id, reason, options);
-    }
-    const lost = registry.get(grant.role)?.hooks.onAbilityLost;
-    if (lost) {
-      await lost(buildGrantedContext(grant, options), { reason });
-    }
-    const currentIndex = list.findIndex(item => item.id === id);
-    if (currentIndex >= 0) list.splice(currentIndex, 1);
-    await effects.release({ instanceId: id, seat: grant.seat, role: grant.role }, scopedStatus(options));
-    state.silencedAbilities = state.silencedAbilities?.filter(record => record.permanent || record.sourceInstance !== id);
-    deps.onAbilityRevoked?.(id);
   }
 
   function buildNightContext(
@@ -919,6 +891,12 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       }
     }
 
+    const grantSection = grantRuntime.buildGrantSection({
+      self, current, seat, role, mode, identity, rootInstance, pluginState, granted, ability, night,
+      reactionOptions, reactionContexts, setupDependencies: options.setupDependencies,
+      getContext: () => context,
+    });
+
     const context: PluginContext = {
       knownIdentityFor: target => { const known = roleLifecycle.lastKnownIdentity(target.seat); return known ? Object.freeze({ ...known }) : undefined; },
       demons: () => Object.freeze(demonPlayers(state, registry).map(player => snapshot(player))),
@@ -994,118 +972,13 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           state.ruleState![key] = structuredClone(value);
         },
       },
-      retainAbility: async (target, allowedTeams, retainedOptions) => {
-        if (!current) throw new EngineContextError('storyteller cannot retain abilities directly');
-        const player = findPlayer(state, target.seat);
-        if (!player) throw new EngineContextError('unknown retained ability owner');
-        const records = state.retainedAbilities ??= [];
-        if (!records.some(record => record.sourceInstance === abilityIdentityFor(current).instanceId && record.target === target.seat)) records.push({
-          source: self.seat, ...(retainedOptions?.untilDusk ? { untilDusk: true } : {}), sourceRole: current.role,
-          sourceInstance: abilityIdentityFor(current).instanceId, target: target.seat,
-          teams: [...(allowedTeams ?? [registry.get(player.role)!.team])],
-          ...(retainedOptions?.persistAfterSourceDeath ? { persistAfterSourceDeath: true } : {}) });
-      },
-      releaseRetainedAbility: async target => {
-        if (!state.retainedAbilities?.some(record => record.target === target.seat && record.source === self.seat)) return;
-        state.retainedAbilities = state.retainedAbilities?.filter(record => record.target !== target.seat || record.source !== self.seat);
-        const player = findPlayer(state, target.seat);
-        if (player && !player.alive && !abilityPresent(state, registry, player))
-          await registry.get(player.role)?.hooks.onAbilityLost?.(reactionContexts.buildContext(player), { reason: 'death' });
-      },
-      get grantedAbilities() {
-        return Object.freeze([...(state.grantedAbilities ?? [])]);
-      },
-      silenceAbility: async (target, options) => {
-        if (mode !== 'actual' || !ability.active) return;
-        if (!findPlayer(state, target.seat)) throw new EngineContextError('unknown silence target');
-        const records = state.silencedAbilities ??= [];
-        if (!records.some(record => record.sourceInstance === identity.instanceId && record.targetSeat === target.seat)) {
-          records.push({ sourceSeat: self.seat, sourceInstance: identity.instanceId, sourceRootInstance: rootInstance, sourceRole: role, targetSeat: target.seat,
-            ...(options?.untilDeparture ? { untilDeparture: true } : {}), ...(options?.permanent ? { permanent: true } : {}),
-            ...(options?.teams ? { teams: [...options.teams] } : {}) });
-        }
-        await effects.update(identity, pluginState, () => {}, scopedStatus(reactionOptions));
-      },
-      releaseSilencedAbilities: async () => {
-        state.silencedAbilities = state.silencedAbilities?.filter(record => record.sourceInstance !== identity.instanceId);
-        await effects.update(identity, pluginState, () => {}, scopedStatus(reactionOptions));
-      },
-      grantAbility: async (input: GrantAbilityInput): Promise<GrantedAbility> => {
-        const targetSeat = input.seat ?? self.seat;
-        if (targetSeat !== STORYTELLER_SEAT && !findPlayer(state, targetSeat)) {
-          throw new EngineContextError(`no player occupies seat ${targetSeat}`);
-        }
-        if (!registry.has(input.role)) {
-          throw new EngineContextError(`role ${input.role} is not registered`);
-        }
-        if (registry.get(input.role)?.setup?.rules?.includes('replace-good-with-self') && input.mode !== 'simulated') {
-          const recipient = findPlayer(state, targetSeat);
-          if (!recipient || recipient.alignment !== 'good' || registry.get(recipient.role)?.team === 'traveler'
-            || !context.interactions.allowsRoleChange(recipient, input.role)) throw new RoleChangeError('ineligible collective role recipient');
-        }
-        if (context.interactions.informationPrerequisite('grantForbidden.' + input.role)) throw new RoleChangeError('forbidden ability grant');
-        const id = runtime.nextGrantId();
-        const path = input.statePath ?? ['__granted', id];
-        if (path.some(segment => !segment || ['__proto__', 'constructor', 'prototype'].includes(segment))) {
-          throw new EngineContextError('invalid granted ability state path');
-        }
-        const granter = input.granter === null
-          ? undefined
-          : input.granter ?? (granted ? { seat: granted.seat, role: granted.role, instanceId: granted.id }
-            : current ? abilityIdentityFor(current) : { seat, role: ability.role, instanceId: identity.instanceId });
-        let ancestor = granter;
-        const ancestors = new Set<string>();
-        while (ancestor) {
-          if (ancestor.role === input.role || ancestors.has(ancestor.instanceId)) throw new EngineContextError('recursive ability grant');
-          ancestors.add(ancestor.instanceId);
-          ancestor = state.grantedAbilities?.find(item => item.id === ancestor!.instanceId)?.granter;
-        }
-        const grant: GrantedAbility = Object.freeze({
-          id,
-          seat: targetSeat,
-          role: input.role,
-          sourceRole: ability.role,
-          mode: input.mode ?? ability.mode,
-          statePath: Object.freeze([...path]),
-          impairmentMode: input.impairmentMode ?? (targetSeat === STORYTELLER_SEAT ? 'none' : 'owner'),
-          ...(granter ? { granter: Object.freeze({ ...granter }) } : {}),
-          ...(input.persistAfterGranterDeath ? { persistAfterGranterDeath: true } : {}),
-          ...(input.persistAfterOwnerDeath ? { persistAfterOwnerDeath: true } : {}),
-          ...(input.hiddenFromOwner ? { hiddenFromOwner: true } : {}),
-          ...(input.allowStorytellerOverrideChoice ? { allowStorytellerOverrideChoice: true } : {}),
-        });
-        (state.grantedAbilities ??= []).push(grant);
-        const grantedPlugin = registry.get(grant.role);
-        // The scheduler enqueues a newly granted first-night ability, even when its
-        // usual order has already passed. Do not prompt inside the granter as well.
-        const scheduled = state.phase === 'night' && deps.onAbilityGranted && grantedPlugin?.setup?.initialization === 'firstNight';
-        const setupIdentity = scheduled ? undefined
-          : await grantedPlugin?.hooks.onSetup?.(buildGrantedContext(grant, { setupDependencies: options.setupDependencies }));
-        if (!state.grantedAbilities?.some(g => g.id === grant.id)) return grant;
-        if (setupIdentity && !grant.hiddenFromOwner && grant.seat !== STORYTELLER_SEAT) {
-          const targetOwner = findPlayer(state, grant.seat);
-          if (targetOwner) await buildContext(targetOwner).informPlayer({ seat: targetOwner.seat, alive: targetOwner.alive }, { type: 'identity', ...setupIdentity });
-        }
-        await buildGrantedContext(grant, { setupDependencies: options.setupDependencies }).interactions.onAbilityAcquired();
-        if (state.phase === 'night') {
-          const planner = grantedPlugin?.hooks.onNightSchedule;
-          const grantControl = deps.activeNightControl?.(grant.seat, grant.role, grant) ?? (night !== NO_NIGHT ? night : undefined);
-          if (planner && grantControl) {
-            const grantCtx = buildGrantedContext(grant);
-            const plans = planner({
-              character: grantCtx.character, self: grantCtx.self, players: grantCtx.players,
-              state: grantCtx.state, ability: grantCtx.ability, nightNumber: state.dayNumber + 1,
-            });
-            const minOrder = (registry.get(ability.role)?.order ?? 0) + 0.1;
-            for (const plan of plans ?? []) {
-              grantControl.insert(plan.action, { ...plan, order: Math.max(minOrder, plan.order) });
-            }
-          }
-        }
-        deps.onAbilityGranted?.(grant);
-        return grant;
-      },
-      revokeAbility: async (id, reason = 'roleChange') => revokeGrantedAbility(id, reason, reactionOptions),
+      retainAbility: grantSection.retainAbility,
+      releaseRetainedAbility: grantSection.releaseRetainedAbility,
+      get grantedAbilities() { return grantSection.grantedAbilities(); },
+      silenceAbility: grantSection.silenceAbility,
+      releaseSilencedAbilities: grantSection.releaseSilencedAbilities,
+      grantAbility: grantSection.grantAbility,
+      revokeAbility: grantSection.revokeAbility,
       nightDeathPolicy: {
         activate: async () => {
           const nightNumber = state.dayNumber + 1;
