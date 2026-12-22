@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="212" viewBox="0 0 1000 212" role="img" aria-label="根据参与方式选择入口">
+<title>根据参与方式选择入口</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="9" y="12" width="238" height="174" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="128" y="91" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">参与方式</text>
+<text x="128" y="124" text-anchor="middle" font-size="21" fill="#183a52">从大厅选入口</text>
+<path d="M251 99 H285 V36 H309" stroke="#465f70" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M309 36L334 36" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M322 28.8L334 36L322 43.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="341" y="6" width="651" height="60" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="363" y="44" text-anchor="start" font-size="23" fill="#325981" font-weight="700">联机对局</text>
+<text x="535" y="44" text-anchor="start" font-size="21" fill="#183a52">真人或 AI 各自扮演玩家</text>
+<path d="M251 99 H285 V105 H309" stroke="#465f70" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M309 105L334 105" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M322 97.8L334 105L322 112.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="341" y="75" width="651" height="60" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="363" y="113" text-anchor="start" font-size="23" fill="#955413" font-weight="700">线下说书</text>
+<text x="535" y="113" text-anchor="start" font-size="21" fill="#183a52">一台设备由主持人传阅</text>
+<path d="M251 99 H285 V174 H309" stroke="#465f70" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M309 174L334 174" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M322 166.8L334 174L322 181.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="341" y="144" width="651" height="60" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="363" y="182" text-anchor="start" font-size="23" fill="#09685f" font-weight="700">单人模拟</text>
+<text x="535" y="182" text-anchor="start" font-size="21" fill="#183a52">自己扮演多个座位，练习规则</text>
+</g>
+</svg>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="336" viewBox="0 0 1000 336" role="img" aria-label="占卜师夜间查验的可见范围">
+<title>占卜师夜间查验的可见范围</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<text x="30" y="30" text-anchor="start" font-size="22" fill="#183a52" font-weight="700">这次查验留下的记录</text>
+<text x="715" y="30" text-anchor="middle" font-size="22" fill="#183a52" font-weight="700">2 号</text>
+<text x="900" y="30" text-anchor="middle" font-size="22" fill="#183a52" font-weight="700">说书人</text>
+<g transform="translate(0 36)">
+<rect x="8" y="6" width="627" height="74" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="30" y="52" text-anchor="start" font-size="24" fill="#325981" font-weight="700">选择</text>
+<text x="137" y="52" text-anchor="start" font-size="22" fill="#183a52" font-weight="700">4 号和 6 号</text>
+<text x="389" y="52" text-anchor="start" font-size="20" fill="#465f70">玩家提交的目标</text>
+<rect x="8" y="91" width="627" height="74" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="30" y="137" text-anchor="start" font-size="24" fill="#09685f" font-weight="700">收件</text>
+<text x="137" y="137" text-anchor="start" font-size="22" fill="#183a52" font-weight="700">“有恶魔”</text>
+<text x="389" y="137" text-anchor="start" font-size="20" fill="#465f70">玩家实际收到的答案</text>
+<rect x="8" y="176" width="627" height="74" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="30" y="222" text-anchor="start" font-size="24" fill="#955413" font-weight="700">裁决</text>
+<text x="137" y="222" text-anchor="start" font-size="22" fill="#183a52" font-weight="700">中毒，参考答案为否</text>
+<text x="389" y="222" text-anchor="start" font-size="20" fill="#465f70">说书人知道的原因</text>
+<rect x="650" y="6" width="338" height="74" rx="8" fill="#e9eff7"/>
+<text x="715" y="52" text-anchor="middle" font-size="21" fill="#09685f" font-weight="700">可见</text>
+<text x="900" y="52" text-anchor="middle" font-size="21" fill="#09685f" font-weight="700">可见</text>
+<rect x="650" y="91" width="338" height="74" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="715" y="137" text-anchor="middle" font-size="21" fill="#09685f" font-weight="700">可见</text>
+<text x="900" y="137" text-anchor="middle" font-size="21" fill="#09685f" font-weight="700">可见</text>
+<rect x="650" y="176" width="338" height="74" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="715" y="222" text-anchor="middle" font-size="21" fill="#955413" font-weight="700">不可见</text>
+<text x="900" y="222" text-anchor="middle" font-size="21" fill="#09685f" font-weight="700">可见</text>
+</g>
+<text x="500" y="322" text-anchor="middle" font-size="22" fill="#465f70">其他普通席位和观众看不到这次夜间查验。</text>
+</g>
+</svg>

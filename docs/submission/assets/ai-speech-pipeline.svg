@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="277" viewBox="0 0 1000 277" role="img" aria-label="发言调度与计时边界">
+<title>发言调度与计时边界</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="4" width="213" height="133" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="114.5" y="46.5" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">识别发言机会</text>
+<text x="114.5" y="79.5" text-anchor="middle" font-size="21" fill="#183a52">合并点名线索</text>
+<text x="114.5" y="110.5" text-anchor="middle" font-size="21" fill="#183a52">核对可见范围</text>
+<rect x="265" y="4" width="213" height="133" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="371.5" y="46.5" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">安排顺序</text>
+<text x="371.5" y="79.5" text-anchor="middle" font-size="21" fill="#183a52">预留公聊容量</text>
+<text x="371.5" y="110.5" text-anchor="middle" font-size="21" fill="#183a52">检查消息时效</text>
+<path d="M228 70.5L258 70.5" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M246 63.3L258 70.5L246 77.7" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="522" y="4" width="213" height="133" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="628.5" y="46.5" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">生成答复</text>
+<text x="628.5" y="79.5" text-anchor="middle" font-size="21" fill="#183a52">独立计时</text>
+<text x="628.5" y="110.5" text-anchor="middle" font-size="21" fill="#183a52">解析模型输出</text>
+<path d="M485 70.5L515 70.5" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M503 63.3L515 70.5L503 77.7" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="779" y="4" width="213" height="133" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="885.5" y="46.5" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">投递与确认</text>
+<text x="885.5" y="79.5" text-anchor="middle" font-size="21" fill="#183a52">复核阶段与对象</text>
+<text x="885.5" y="110.5" text-anchor="middle" font-size="21" fill="#183a52">等待房间回执</text>
+<path d="M742 70.5L772 70.5" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M760 63.3L772 70.5L760 77.7" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="198" text-anchor="start" font-size="23" fill="#325981" font-weight="700">排队等待</text>
+<text x="558" y="198" text-anchor="start" font-size="23" fill="#09685f" font-weight="700">模型推理</text>
+<path d="M28 221 H476" stroke="#325981" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M519 221 H973" stroke="#09685f" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="497" cy="221" r="10" fill="#955413" stroke="none" stroke-width="2"/>
+<text x="496" y="199" text-anchor="middle" font-size="20" fill="#955413" font-weight="700">启动</text>
+<text x="30" y="260" text-anchor="start" font-size="21" fill="#465f70">过时则跳过，不再发起调用</text>
+<text x="558" y="260" text-anchor="start" font-size="21" fill="#465f70">从启动时计时，仍受阶段截止约束</text>
+</g>
+</svg>

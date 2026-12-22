@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="320" viewBox="0 0 1000 320" role="img" aria-label="好友申请与对局邀请的不同用途">
+<title>好友申请与对局邀请的不同用途</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="6" width="199" height="112" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="107.5" y="70" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">添加好友</text>
+<path d="M220 60L271 60" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M259 52.8L271 60L259 67.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="281" y="6" width="280" height="112" rx="8" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="421" y="70" text-anchor="middle" font-size="24" fill="#152f47" font-weight="700">搜索用户名并申请</text>
+<path d="M573 60L621 60" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M609 52.8L621 60L609 67.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="633" y="6" width="359" height="112" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="812.5" y="70" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">对方在好友申请中同意</text>
+<rect x="8" y="136" width="199" height="112" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="107.5" y="200" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">邀请入房</text>
+<path d="M220 190L271 190" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M259 182.8L271 190L259 197.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="281" y="136" width="280" height="112" rx="8" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="421" y="200" text-anchor="middle" font-size="24" fill="#152f47" font-weight="700">选择这位好友</text>
+<path d="M573 190L621 190" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M609 182.8L621 190L609 197.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="633" y="136" width="359" height="112" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="812.5" y="200" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">对方在对局邀请中加入</text>
+<text x="500" y="298" text-anchor="middle" font-size="23" fill="#465f70">好友关系长期保留，本次对局邀请的有效期为 10 分钟。</text>
+</g>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="178" viewBox="0 0 1000 178" role="img" aria-label="提名与投票中的玩家和说书人职责">
+<title>提名与投票中的玩家和说书人职责</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="4" width="213" height="104" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="114.5" y="48" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">提出提名</text>
+<text x="114.5" y="81" text-anchor="middle" font-size="21" fill="#183a52">玩家选目标</text>
+<rect x="265" y="4" width="213" height="104" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="371.5" y="48" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">确认与辩论</text>
+<text x="371.5" y="81" text-anchor="middle" font-size="21" fill="#183a52">说书人推进</text>
+<path d="M228 56L258 56" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M246 48.8L258 56L246 63.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="522" y="4" width="213" height="104" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="628.5" y="48" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">逐席投票</text>
+<text x="628.5" y="81" text-anchor="middle" font-size="21" fill="#183a52">玩家举手</text>
+<path d="M485 56L515 56" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M503 48.8L515 56L503 63.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="779" y="4" width="213" height="104" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="885.5" y="48" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">确认计票</text>
+<text x="885.5" y="81" text-anchor="middle" font-size="21" fill="#183a52">说书人核对</text>
+<path d="M742 56L772 56" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M760 48.8L772 56L760 63.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M881 118 V151 H127 V140" stroke="#09685f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M127 140L127 119" stroke="#09685f" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M119.8 131L127 119L134.2 131" stroke="#09685f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="306" y="128" width="391" height="45" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="502" y="158" text-anchor="middle" font-size="22" fill="#09685f" font-weight="700">仍可提名时，继续下一轮</text>
+</g>
+</svg>

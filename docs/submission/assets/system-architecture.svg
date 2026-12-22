@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="293" viewBox="0 0 1000 293" role="img" aria-label="业务服务与语音、存储的连接">
+<title>业务服务与语音、存储的连接</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="15" width="242" height="112" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="129" y="47" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">浏览器工作台</text>
+<text x="129" y="80" text-anchor="middle" font-size="21" fill="#183a52">查看本席信息</text>
+<text x="129" y="111" text-anchor="middle" font-size="21" fill="#183a52">提交操作</text>
+<rect x="375" y="15" width="250" height="112" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="500" y="47" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">业务服务</text>
+<text x="500" y="80" text-anchor="middle" font-size="21" fill="#183a52">验证身份与阶段</text>
+<text x="500" y="111" text-anchor="middle" font-size="21" fill="#183a52">生成每个席位的视图</text>
+<rect x="750" y="15" width="242" height="112" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="871" y="47" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">规则引擎</text>
+<text x="871" y="80" text-anchor="middle" font-size="21" fill="#183a52">角色插件与状态机</text>
+<text x="871" y="111" text-anchor="middle" font-size="21" fill="#183a52">写入对局事件</text>
+<path d="M260 74L365 74" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M353 66.8L365 74L353 81.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M272 81.2L260 74L272 66.8" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="312" y="58" text-anchor="middle" font-size="20" fill="#465f70">命令</text>
+<text x="312" y="107" text-anchor="middle" font-size="20" fill="#465f70">视图</text>
+<path d="M635 74L740 74" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M728 66.8L740 74L728 81.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M647 81.2L635 74L647 66.8" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="687" y="58" text-anchor="middle" font-size="20" fill="#465f70">执行</text>
+<text x="687" y="107" text-anchor="middle" font-size="20" fill="#465f70">结果</text>
+<path d="M130 136L130 190" stroke="#325981" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M137.2 178L130 190L122.8 178" stroke="#325981" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M122.8 148L130 136L137.2 148" stroke="#325981" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="150" y="168" text-anchor="start" font-size="20" fill="#325981">音频</text>
+<rect x="8" y="200" width="242" height="80" rx="8" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="129" y="232" text-anchor="middle" font-size="24" fill="#152f47" font-weight="700">独立语音服务</text>
+<text x="129" y="265" text-anchor="middle" font-size="21" fill="#183a52">WebRTC SFU</text>
+<path d="M500 132 V240 H308" stroke="#09685f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M308 240L261 240" stroke="#09685f" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M273 247.2L261 240L273 232.8" stroke="#09685f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="383" y="226" text-anchor="middle" font-size="20" fill="#09685f">通话授权</text>
+<path d="M579 132 V240 H664" stroke="#09685f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M664 240L722 240" stroke="#09685f" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M710 232.8L722 240L710 247.2" stroke="#09685f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="654" y="226" text-anchor="middle" font-size="20" fill="#09685f">业务数据</text>
+<rect x="732" y="200" width="260" height="80" rx="8" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="862" y="232" text-anchor="middle" font-size="24" fill="#152f47" font-weight="700">持久化存储</text>
+<text x="862" y="265" text-anchor="middle" font-size="21" fill="#183a52">账号、剧本与档案</text>
+</g>
+</svg>

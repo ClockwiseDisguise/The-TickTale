@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="280" viewBox="0 0 1000 280" role="img" aria-label="不同主持方式下的开局准备">
+<title>不同主持方式下的开局准备</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="4" width="298.6666666666667" height="110" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="157.33333333333334" y="51" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">确定人数</text>
+<text x="157.33333333333334" y="84" text-anchor="middle" font-size="21" fill="#183a52">核对座位与剧本</text>
+<rect x="350.6666666666667" y="4" width="298.6666666666667" height="110" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="500" y="51" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">安排角色</text>
+<text x="500" y="84" text-anchor="middle" font-size="21" fill="#183a52">按提示调整配置</text>
+<path d="M313.6666666666667 59L343.6666666666667 59" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M331.6666666666667 51.8L343.6666666666667 59L331.6666666666667 66.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="693.3333333333334" y="4" width="298.6666666666667" height="110" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="842.6666666666667" y="51" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">核对并分发</text>
+<text x="842.6666666666667" y="84" text-anchor="middle" font-size="21" fill="#183a52">各自查看身份</text>
+<path d="M656.3333333333334 59L686.3333333333334 59" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M674.3333333333334 51.8L686.3333333333334 59L674.3333333333334 66.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="8" y="132" width="984" height="64" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<rect x="8" y="132" width="208" height="64" rx="8" fill="#955413" stroke="none" stroke-width="1.5"/>
+<text x="112" y="172" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">真人主持</text>
+<text x="238" y="172" text-anchor="start" font-size="22" fill="#183a52">处理准备期设置题，检查角色组合后再分发。</text>
+<rect x="8" y="205" width="984" height="64" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<rect x="8" y="205" width="208" height="64" rx="8" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="112" y="245" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">AI 主持</text>
+<text x="238" y="245" text-anchor="start" font-size="22" fill="#183a52">选择剧本与人数，开场检查通过后由系统配角。</text>
+</g>
+</svg>

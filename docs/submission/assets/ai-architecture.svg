@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="318" viewBox="0 0 1000 318" role="img" aria-label="AI 玩家与主持人的请求分工">
+<title>AI 玩家与主持人的请求分工</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="5" width="236" height="106" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="126" y="50" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">本席可见记录</text>
+<text x="126" y="83" text-anchor="middle" font-size="21" fill="#183a52">公开讨论与个人线索</text>
+<path d="M253 58L307 58" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M295 50.8L307 58L295 65.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="316" y="5" width="195" height="106" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="413.5" y="50" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">AI 玩家</text>
+<text x="413.5" y="83" text-anchor="middle" font-size="21" fill="#183a52">独立维护记忆</text>
+<path d="M520 58L724 58" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M712 50.8L724 58L712 65.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="624" y="42" text-anchor="middle" font-size="21" fill="#465f70" font-weight="700">发言或行动</text>
+<rect x="8" y="128" width="236" height="106" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="126" y="173" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">本次裁决依据</text>
+<text x="126" y="206" text-anchor="middle" font-size="21" fill="#183a52">真实状态与合法候选</text>
+<path d="M253 181L307 181" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M295 173.8L307 181L295 188.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="316" y="128" width="195" height="106" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="413.5" y="173" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">AI 说书人</text>
+<text x="413.5" y="206" text-anchor="middle" font-size="21" fill="#183a52">回答当前问题</text>
+<path d="M520 181L724 181" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M712 173.8L724 181L712 188.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="624" y="165" text-anchor="middle" font-size="21" fill="#465f70" font-weight="700">候选答案</text>
+<rect x="734" y="5" width="258" height="229" rx="8" fill="#152f47" stroke="none" stroke-width="1.5"/>
+<text x="863" y="78" text-anchor="middle" font-size="25" fill="#ffffff" font-weight="700">房间与规则引擎</text>
+<text x="863" y="123" text-anchor="middle" font-size="22" fill="#ffffff">检查阶段和资格</text>
+<text x="863" y="160" text-anchor="middle" font-size="22" fill="#ffffff">核对候选与版本</text>
+<text x="863" y="197" text-anchor="middle" font-size="22" fill="#ffffff">记录实际结果</text>
+<path d="M864 234 V289 H160 V271" stroke="#09685f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M160 271L160 245" stroke="#09685f" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M152.8 257L160 245L167.2 257" stroke="#09685f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="304" y="269" width="400" height="40" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="504" y="297" text-anchor="middle" font-size="22" fill="#09685f" font-weight="700">按权限返回事件，进入下一回合</text>
+</g>
+</svg>

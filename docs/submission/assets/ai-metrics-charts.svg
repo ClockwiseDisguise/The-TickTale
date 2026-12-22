@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="342" viewBox="0 0 1000 342" role="img" aria-label="离线前缀重合率与线上缓存命中率">
+<title>离线前缀重合率与线上缓存命中率</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<text x="13" y="30" text-anchor="start" font-size="23" fill="#325981" font-weight="700">字符前缀重合率    /    同一批 155 条玩家请求</text>
+<text x="17" y="77" text-anchor="start" font-size="20" fill="#183a52">调整前</text>
+<rect x="269" y="56" width="590" height="25" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<rect x="269" y="56" width="328.04" height="25" rx="4" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="879" y="77" text-anchor="start" font-size="22" fill="#325981" font-weight="700">55.6%</text>
+<text x="17" y="121" text-anchor="start" font-size="20" fill="#183a52">调整后</text>
+<rect x="269" y="100" width="590" height="25" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<rect x="269" y="100" width="360.49" height="25" rx="4" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="879" y="121" text-anchor="start" font-size="22" fill="#325981" font-weight="700">61.1%</text>
+<text x="13" y="189" text-anchor="start" font-size="23" fill="#09685f" font-weight="700">实际缓存命中率    /    不同场次的观测值</text>
+<text x="17" y="236" text-anchor="start" font-size="20" fill="#183a52">早期 100 条请求</text>
+<rect x="269" y="215" width="590" height="25" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<rect x="269" y="215" width="206.5" height="25" rx="4" fill="#09685f" stroke="none" stroke-width="1.5"/>
+<text x="879" y="236" text-anchor="start" font-size="22" fill="#09685f" font-weight="700">35.0%</text>
+<text x="17" y="280" text-anchor="start" font-size="20" fill="#183a52">后续对局一</text>
+<rect x="269" y="259" width="590" height="25" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<rect x="269" y="259" width="400.02" height="25" rx="4" fill="#09685f" stroke="none" stroke-width="1.5"/>
+<text x="879" y="280" text-anchor="start" font-size="22" fill="#09685f" font-weight="700">67.8%</text>
+<text x="17" y="324" text-anchor="start" font-size="20" fill="#183a52">后续对局二</text>
+<rect x="269" y="303" width="590" height="25" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<rect x="269" y="303" width="437.19" height="25" rx="4" fill="#09685f" stroke="none" stroke-width="1.5"/>
+<text x="879" y="324" text-anchor="start" font-size="22" fill="#09685f" font-weight="700">74.1%</text>
+</g>
+</svg>

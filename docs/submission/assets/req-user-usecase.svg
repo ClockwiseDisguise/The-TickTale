@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="226" viewBox="0 0 1000 226" role="img" aria-label="房主身份与主持权可以分开">
+<title>房主身份与主持权可以分开</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="56" width="228" height="112" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="122" y="104" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">房主</text>
+<text x="122" y="137" text-anchor="middle" font-size="21" fill="#183a52">管理邀请与成员</text>
+<path d="M236 112 H300 V56 H343" stroke="#465f70" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M343 56L368 56" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M356 48.8L368 56L356 63.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M236 112 H300 V168 H343" stroke="#465f70" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M343 168L368 168" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M356 160.8L368 168L356 175.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="380" y="9" width="240" height="94" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="500" y="48" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">本人主持</text>
+<text x="500" y="81" text-anchor="middle" font-size="21" fill="#183a52">掌握全局信息</text>
+<rect x="380" y="121" width="240" height="94" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="500" y="160" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">交给 AI 主持</text>
+<text x="500" y="193" text-anchor="middle" font-size="21" fill="#183a52">本人保留房主权限</text>
+<path d="M627 56L697 56" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M685 48.8L697 56L685 63.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M627 168L697 168" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M685 160.8L697 168L685 175.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="706" y="9" width="286" height="94" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="849" y="48" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">说书人视角</text>
+<text x="849" y="81" text-anchor="middle" font-size="21" fill="#183a52">核对身份并作出裁决</text>
+<rect x="706" y="121" width="286" height="94" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="849" y="160" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">入座后使用玩家视角</text>
+<text x="849" y="193" text-anchor="middle" font-size="21" fill="#183a52">只接收本席可见信息</text>
+</g>
+</svg>

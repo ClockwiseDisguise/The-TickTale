@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="226" viewBox="0 0 1000 226" role="img" aria-label="本人先入座的五人房示意">
+<title>本人先入座的五人房示意</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="4" width="213" height="100" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="114.5" y="46" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">选用 AI 模型</text>
+<text x="114.5" y="79" text-anchor="middle" font-size="21" fill="#183a52">头像 → 设置</text>
+<rect x="265" y="4" width="213" height="100" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="371.5" y="46" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">创建联机房</text>
+<text x="371.5" y="79" text-anchor="middle" font-size="21" fill="#183a52">交给 AI 主持</text>
+<path d="M228 54L258 54" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M246 46.8L258 54L246 61.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="522" y="4" width="213" height="100" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="628.5" y="46" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">自己先入座</text>
+<text x="628.5" y="79" text-anchor="middle" font-size="21" fill="#183a52">再补齐空位</text>
+<path d="M485 54L515 54" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M503 46.8L515 54L503 61.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="779" y="4" width="213" height="100" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="885.5" y="46" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">开始对局</text>
+<text x="885.5" y="79" text-anchor="middle" font-size="21" fill="#183a52">翻开身份牌</text>
+<path d="M742 54L772 54" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M760 46.8L772 54L760 61.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="8" y="125" width="984" height="91" rx="8" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="33" y="181" text-anchor="start" font-size="23" fill="#152f47" font-weight="700">五人局示例</text>
+<circle cx="232" cy="170" r="27" fill="#955413" stroke="none" stroke-width="2"/>
+<text x="232" y="178" text-anchor="middle" font-size="24" fill="#ffffff" font-weight="700">1</text>
+<circle cx="335" cy="170" r="27" fill="#325981" stroke="none" stroke-width="2"/>
+<text x="335" y="178" text-anchor="middle" font-size="24" fill="#ffffff" font-weight="700">2</text>
+<circle cx="438" cy="170" r="27" fill="#325981" stroke="none" stroke-width="2"/>
+<text x="438" y="178" text-anchor="middle" font-size="24" fill="#ffffff" font-weight="700">3</text>
+<circle cx="541" cy="170" r="27" fill="#325981" stroke="none" stroke-width="2"/>
+<text x="541" y="178" text-anchor="middle" font-size="24" fill="#ffffff" font-weight="700">4</text>
+<circle cx="644" cy="170" r="27" fill="#325981" stroke="none" stroke-width="2"/>
+<text x="644" y="178" text-anchor="middle" font-size="24" fill="#ffffff" font-weight="700">5</text>
+<text x="706" y="163" text-anchor="start" font-size="21" fill="#955413" font-weight="700">1 号     你的位置</text>
+<text x="706" y="194" text-anchor="start" font-size="21" fill="#325981" font-weight="700">2～5 号     AI 玩家</text>
+</g>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="379" viewBox="0 0 1000 379" role="img" aria-label="玩家和说书人的行动卡区块与导航">
+<title>玩家和说书人的行动卡区块与导航</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="10" y="7" width="477" height="57" rx="8" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="248.5" y="44" text-anchor="middle" font-size="24" fill="#ffffff" font-weight="700">2 号玩家视角</text>
+<rect x="10" y="73" width="477" height="44" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="248.5" y="103" text-anchor="middle" font-size="22" fill="#183a52">占卜师 · 第二夜</text>
+<rect x="10" y="122" width="477" height="44" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="248.5" y="152" text-anchor="middle" font-size="22" fill="#183a52">请选择两名玩家</text>
+<rect x="10" y="171" width="477" height="44" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="248.5" y="201" text-anchor="middle" font-size="22" fill="#183a52">已选择    4 号  +  6 号</text>
+<rect x="10" y="220" width="477" height="44" rx="4" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="248.5" y="250" text-anchor="middle" font-size="22" fill="#183a52" font-weight="700">选择已提交</text>
+<rect x="513" y="7" width="477" height="57" rx="8" fill="#09685f" stroke="none" stroke-width="1.5"/>
+<text x="751.5" y="44" text-anchor="middle" font-size="24" fill="#ffffff" font-weight="700">说书人视角</text>
+<rect x="513" y="73" width="477" height="44" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="751.5" y="103" text-anchor="middle" font-size="22" fill="#183a52">占卜师 · 2 号</text>
+<rect x="513" y="122" width="477" height="44" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="751.5" y="152" text-anchor="middle" font-size="22" fill="#183a52">核对本次查验</text>
+<rect x="513" y="171" width="477" height="44" rx="4" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="751.5" y="201" text-anchor="middle" font-size="22" fill="#183a52">可选答案    是  /  否</text>
+<rect x="513" y="220" width="477" height="44" rx="4" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="751.5" y="250" text-anchor="middle" font-size="22" fill="#955413">中毒  ·  参考答案为否</text>
+<rect x="513" y="269" width="477" height="44" rx="4" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="751.5" y="299" text-anchor="middle" font-size="22" fill="#183a52" font-weight="700">确认发送</text>
+<text x="246" y="300" text-anchor="middle" font-size="20" fill="#465f70">玩家端省去特殊提示区</text>
+<text x="500" y="361" text-anchor="middle" font-size="22" fill="#09685f" font-weight="700">横向切换行动或昼夜       ·       同一项中的多条记录用翻页栏切换</text>
+</g>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="315" viewBox="0 0 1000 315" role="img" aria-label="相同日志条数下两种状态标记方法的耗时">
+<title>相同日志条数下两种状态标记方法的耗时</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<text x="14" y="33" text-anchor="start" font-size="23" fill="#183a52" font-weight="700">命令前的状态标记耗时</text>
+<text x="411" y="32" text-anchor="start" font-size="20" fill="#465f70">中位数，毫秒</text>
+<rect x="629" y="15" width="22" height="22" rx="4" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="663" y="34" text-anchor="start" font-size="20" fill="#183a52">原方法</text>
+<rect x="808" y="15" width="22" height="22" rx="4" fill="#09685f" stroke="none" stroke-width="1.5"/>
+<text x="844" y="34" text-anchor="start" font-size="20" fill="#183a52">新方法</text>
+<text x="14" y="93" text-anchor="start" font-size="22" fill="#183a52">100 条日志</text>
+<rect x="176" y="70" width="494" height="24" rx="3" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<rect x="176" y="70" width="7.412180052956753" height="24" rx="3" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="765" y="93" text-anchor="middle" font-size="23" fill="#325981" font-weight="700">0.034</text>
+<text x="919" y="93" text-anchor="middle" font-size="23" fill="#09685f" font-weight="700">0.003</text>
+<text x="14" y="166" text-anchor="start" font-size="22" fill="#183a52">1000 条日志</text>
+<rect x="176" y="143" width="494" height="24" rx="3" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<rect x="176" y="143" width="79.57193292144748" height="24" rx="3" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="765" y="166" text-anchor="middle" font-size="23" fill="#325981" font-weight="700">0.365</text>
+<text x="919" y="166" text-anchor="middle" font-size="23" fill="#09685f" font-weight="700">0.004</text>
+<text x="14" y="239" text-anchor="start" font-size="22" fill="#183a52">5000 条日志</text>
+<rect x="176" y="216" width="494" height="24" rx="3" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<rect x="176" y="216" width="494" height="24" rx="3" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="765" y="239" text-anchor="middle" font-size="23" fill="#325981" font-weight="700">2.266</text>
+<text x="919" y="239" text-anchor="middle" font-size="23" fill="#09685f" font-weight="700">0.004</text>
+<text x="14" y="301" text-anchor="start" font-size="20" fill="#465f70">条形按原方法耗时等比例绘制。新方法低于 0.005 毫秒，在右侧单列数值。</text>
+</g>
+</svg>

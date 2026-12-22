@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="380" viewBox="0 0 1000 380" role="img" aria-label="答复在等待期间直达对局会话">
+<title>答复在等待期间直达对局会话</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="11" y="5" width="238" height="57" rx="8" fill="#152f47" stroke="none" stroke-width="1.5"/>
+<text x="130" y="42" text-anchor="middle" font-size="23" fill="#ffffff" font-weight="700">房间队列</text>
+<path d="M130 62 V372" stroke="#b7c8cf" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<rect x="381" y="5" width="238" height="57" rx="8" fill="#09685f" stroke="none" stroke-width="1.5"/>
+<text x="500" y="42" text-anchor="middle" font-size="23" fill="#ffffff" font-weight="700">对局会话</text>
+<path d="M500 62 V372" stroke="#b7c8cf" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<rect x="751" y="5" width="238" height="57" rx="8" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="870" y="42" text-anchor="middle" font-size="23" fill="#ffffff" font-weight="700">2 号玩家</text>
+<path d="M870 62 V372" stroke="#b7c8cf" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<path d="M130 113L500 113" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M488 105.8L500 113L488 120.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="315" y="101" text-anchor="middle" font-size="22" fill="#183a52">推进夜晚</text>
+<path d="M500 171L870 171" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M858 163.8L870 171L858 178.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="685" y="159" text-anchor="middle" font-size="22" fill="#183a52">发出选人问题</text>
+<path d="M870 245L500 245" stroke="#09685f" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M512 252.2L500 245L512 237.8" stroke="#09685f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="685" y="233" text-anchor="middle" font-size="22" fill="#09685f" font-weight="700">答复直达当前问题</text>
+<path d="M500 306L870 306" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M858 298.8L870 306L858 313.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="685" y="294" text-anchor="middle" font-size="22" fill="#183a52">发送本席结果</text>
+<path d="M500 360L130 360" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M142 367.2L130 360L142 352.8" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="315" y="348" text-anchor="middle" font-size="22" fill="#183a52">完成后处理下一条命令</text>
+<rect x="48" y="156" width="303" height="101" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="200" y="197" text-anchor="middle" font-size="23" fill="#955413" font-weight="700">主命令等待答复</text>
+<text x="200" y="232" text-anchor="middle" font-size="21" fill="#183a52">后续普通命令继续排队</text>
+</g>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="324" viewBox="0 0 1000 324" role="img" aria-label="两条消息中的公共前缀与席位信息">
+<title>两条消息中的公共前缀与席位信息</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="6" width="984" height="65" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<rect x="8" y="6" width="208" height="65" rx="8" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="112" y="46.5" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">system</text>
+<text x="238" y="46.5" text-anchor="start" font-size="22" fill="#183a52">规则与认知边界     ·     公开剧本     ·     输出结构</text>
+<rect x="8" y="80" width="984" height="65" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<rect x="8" y="80" width="208" height="65" rx="8" fill="#09685f" stroke="none" stroke-width="1.5"/>
+<text x="112" y="120.5" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">user  公共部分</text>
+<text x="238" y="120.5" text-anchor="start" font-size="22" fill="#183a52">初始配比     ·     同类任务要求     ·     公开记录</text>
+<path d="M22 161 H976" stroke="#465f70" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 8"/>
+<rect x="8" y="177" width="984" height="65" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<rect x="8" y="177" width="208" height="65" rx="8" fill="#955413" stroke="none" stroke-width="1.5"/>
+<text x="112" y="217.5" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">user  个人部分</text>
+<text x="238" y="217.5" text-anchor="start" font-size="22" fill="#183a52">阵营与人设    ·    角色资料    ·    私有记录    ·    记忆与策略</text>
+<rect x="8" y="251" width="984" height="65" rx="8" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<rect x="8" y="251" width="208" height="65" rx="8" fill="#152f47" stroke="none" stroke-width="1.5"/>
+<text x="112" y="291.5" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">user  本次任务</text>
+<text x="238" y="291.5" text-anchor="start" font-size="22" fill="#183a52">当前待答问题     ·     合法选项     ·     本轮回答要求</text>
+</g>
+</svg>

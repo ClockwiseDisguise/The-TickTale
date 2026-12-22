@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="317" viewBox="0 0 1000 317" role="img" aria-label="按提交月份整理项目进展">
+<title>按提交月份整理项目进展</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<path d="M165 95h335" stroke="#b7c8cf" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="165" y="53" text-anchor="middle" font-size="28" fill="#325981" font-weight="700">10 月</text>
+<circle cx="165" cy="95" r="12" fill="#325981" stroke="none" stroke-width="2"/>
+<text x="165" y="161" text-anchor="middle" font-size="26" fill="#325981" font-weight="700">81 次提交</text>
+<text x="165" y="212" text-anchor="middle" font-size="22" fill="#183a52">联机框架与角色契约</text>
+<path d="M500 95h335" stroke="#b7c8cf" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="500" y="53" text-anchor="middle" font-size="28" fill="#09685f" font-weight="700">11 月</text>
+<circle cx="500" cy="95" r="12" fill="#09685f" stroke="none" stroke-width="2"/>
+<text x="500" y="161" text-anchor="middle" font-size="26" fill="#09685f" font-weight="700">352 次提交</text>
+<text x="500" y="212" text-anchor="middle" font-size="22" fill="#183a52">对局日志与 AI 主持</text>
+<text x="835" y="53" text-anchor="middle" font-size="28" fill="#955413" font-weight="700">12 月</text>
+<circle cx="835" cy="95" r="12" fill="#955413" stroke="none" stroke-width="2"/>
+<text x="835" y="161" text-anchor="middle" font-size="26" fill="#955413" font-weight="700">421 次提交</text>
+<text x="835" y="212" text-anchor="middle" font-size="22" fill="#183a52">语音、线下主持与回归</text>
+<rect x="8" y="252" width="984" height="55" rx="8" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="500" y="288" text-anchor="middle" font-size="22" fill="#465f70">统计至验证基线     ·     2026 年 10 月 19 日至 12 月 22 日     ·     共 854 次</text>
+</g>
+</svg>

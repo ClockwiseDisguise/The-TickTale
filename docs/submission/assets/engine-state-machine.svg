@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="334" viewBox="0 0 1000 334" role="img" aria-label="引擎实例状态与对局阶段">
+<title>引擎实例状态与对局阶段</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="4" width="213" height="92" rx="8" fill="#f3f7f8" stroke="none" stroke-width="1.5"/>
+<text x="114.5" y="42" text-anchor="middle" font-size="24" fill="#152f47" font-weight="700">待启动</text>
+<text x="114.5" y="75" text-anchor="middle" font-size="21" fill="#183a52">idle</text>
+<rect x="265" y="4" width="213" height="92" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="371.5" y="42" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">正在启动</text>
+<text x="371.5" y="75" text-anchor="middle" font-size="21" fill="#183a52">starting</text>
+<path d="M228 50L258 50" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M246 42.8L258 50L246 57.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="522" y="4" width="213" height="92" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="628.5" y="42" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">运行中</text>
+<text x="628.5" y="75" text-anchor="middle" font-size="21" fill="#183a52">running</text>
+<path d="M485 50L515 50" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M503 42.8L515 50L503 57.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="779" y="4" width="213" height="92" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="885.5" y="42" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">已结束</text>
+<text x="885.5" y="75" text-anchor="middle" font-size="21" fill="#183a52">ended</text>
+<path d="M742 50L772 50" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M760 42.8L772 50L760 57.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M373 103L373 144" stroke="#a53f37" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M380.2 132L373 144L365.8 132" stroke="#a53f37" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="261" y="153" width="224" height="72" rx="8" fill="#fbeae5" stroke="none" stroke-width="1.5"/>
+<text x="373" y="181" text-anchor="middle" font-size="24" fill="#a53f37" font-weight="700">启动失败</text>
+<text x="373" y="214" text-anchor="middle" font-size="21" fill="#183a52">failed</text>
+<text x="26" y="191" text-anchor="start" font-size="22" fill="#a53f37" font-weight="700">配置或发牌出错</text>
+<path d="M629 100 V130 H861 V145" stroke="#09685f" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M861 145L861 163" stroke="#09685f" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M868.2 151L861 163L853.8 151" stroke="#09685f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="719" y="194" text-anchor="middle" font-size="23" fill="#09685f" font-weight="700">夜晚   →   黎明   →   白天</text>
+<text x="719" y="230" text-anchor="middle" font-size="20" fill="#465f70">完成处决结算后才可进入下一夜</text>
+<rect x="8" y="265" width="984" height="58" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<rect x="8" y="265" width="208" height="58" rx="8" fill="#325981" stroke="none" stroke-width="1.5"/>
+<text x="112" y="302" text-anchor="middle" font-size="22" fill="#ffffff" font-weight="700">胜负检查点</text>
+<text x="238" y="302" text-anchor="start" font-size="22" fill="#183a52">先汇总胜利主张，再应用延长对局或反转胜负的规则。</text>
+</g>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="116" viewBox="0 0 1000 116" role="img" aria-label="线下说书的传阅顺序">
+<title>线下说书的传阅顺序</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="4" width="298.6666666666667" height="104" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="157.33333333333334" y="48" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">核对座位</text>
+<text x="157.33333333333334" y="81" text-anchor="middle" font-size="21" fill="#183a52">仅主持人可看</text>
+<rect x="350.6666666666667" y="4" width="298.6666666666667" height="104" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="500" y="48" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">按住展示</text>
+<text x="500" y="81" text-anchor="middle" font-size="21" fill="#183a52">朝向指定玩家</text>
+<path d="M313.6666666666667 56L343.6666666666667 56" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M331.6666666666667 48.8L343.6666666666667 56L331.6666666666667 63.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="693.3333333333334" y="4" width="298.6666666666667" height="104" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="842.6666666666667" y="48" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">松手遮屏</text>
+<text x="842.6666666666667" y="81" text-anchor="middle" font-size="21" fill="#183a52">收回设备再继续</text>
+<path d="M656.3333333333334 56L686.3333333333334 56" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M674.3333333333334 48.8L686.3333333333334 56L674.3333333333334 63.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

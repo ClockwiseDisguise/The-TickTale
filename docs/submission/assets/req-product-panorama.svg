@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="266" viewBox="0 0 1000 266" role="img" aria-label="三种模式共享规则与角色资料">
+<title>三种模式共享规则与角色资料</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="5" width="316" height="95" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="166" y="44.5" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">联机对局</text>
+<text x="166" y="77.5" text-anchor="middle" font-size="21" fill="#183a52">每人一台设备</text>
+<rect x="342" y="5" width="316" height="95" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="500" y="44.5" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">线下说书</text>
+<text x="500" y="77.5" text-anchor="middle" font-size="21" fill="#183a52">主持人传阅设备</text>
+<path d="M331 52.5L335 52.5" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M323 45.3L335 52.5L323 59.7" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="676" y="5" width="316" height="95" rx="8" fill="#e5f3ef" stroke="none" stroke-width="1.5"/>
+<text x="834" y="44.5" text-anchor="middle" font-size="24" fill="#09685f" font-weight="700">单人模拟</text>
+<text x="834" y="77.5" text-anchor="middle" font-size="21" fill="#183a52">一人切换视角</text>
+<path d="M665 52.5L669 52.5" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M657 45.3L669 52.5L657 59.7" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M166 105L166 136" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M173.2 124L166 136L158.8 124" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M500 105L500 136" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M507.2 124L500 136L492.8 124" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M834 105L834 136" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M841.2 124L834 136L826.8 124" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="8" y="142" width="984" height="68" rx="8" fill="#152f47" stroke="none" stroke-width="1.5"/>
+<text x="500" y="185" text-anchor="middle" font-size="25" fill="#ffffff" font-weight="700">规则引擎      ·      角色能力      ·      行动与裁决      ·      对局记录</text>
+<text x="500" y="251" text-anchor="middle" font-size="22" fill="#465f70">共用资料          剧本工坊     /     角色图鉴     /     规则说明</text>
+</g>
+</svg>

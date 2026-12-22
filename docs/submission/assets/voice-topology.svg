@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="320" viewBox="0 0 1000 320" role="img" aria-label="语音媒体与通话授权分开传输">
+<title>语音媒体与通话授权分开传输</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<rect x="8" y="8" width="245" height="104" rx="8" fill="#e9eff7" stroke="none" stroke-width="1.5"/>
+<text x="130.5" y="52" text-anchor="middle" font-size="24" fill="#325981" font-weight="700">玩家浏览器</text>
+<text x="130.5" y="85" text-anchor="middle" font-size="21" fill="#183a52">提交加入请求</text>
+<rect x="754" y="8" width="238" height="104" rx="8" fill="#fdf2dc" stroke="none" stroke-width="1.5"/>
+<text x="873" y="52" text-anchor="middle" font-size="24" fill="#955413" font-weight="700">主服务</text>
+<text x="873" y="85" text-anchor="middle" font-size="21" fill="#183a52">核对成员与阶段</text>
+<path d="M265 58L742 58" stroke="#465f70" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M730 50.8L742 58L730 65.2" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M277 65.2L265 58L277 50.8" stroke="#465f70" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="500" y="38" text-anchor="middle" font-size="23" fill="#465f70" font-weight="700">HTTPS 与 WebSocket</text>
+<text x="500" y="97" text-anchor="middle" font-size="21" fill="#183a52">房间状态和通话资格</text>
+<path d="M130 120L130 210" stroke="#325981" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M137.2 198L130 210L122.8 198" stroke="#325981" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M122.8 132L130 120L137.2 132" stroke="#325981" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="154" y="158" text-anchor="start" font-size="21" fill="#325981" font-weight="700">WebRTC</text>
+<text x="154" y="190" text-anchor="start" font-size="20" fill="#465f70">Opus 音频</text>
+<path d="M874 120L874 210" stroke="#09685f" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M881.2 198L874 210L866.8 198" stroke="#09685f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M866.8 132L874 120L881.2 132" stroke="#09685f" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="740" y="157" text-anchor="middle" font-size="21" fill="#09685f" font-weight="700">双向 TLS</text>
+<text x="740" y="188" text-anchor="middle" font-size="20" fill="#465f70">授权与撤销</text>
+<rect x="8" y="220" width="984" height="94" rx="8" fill="#152f47" stroke="none" stroke-width="1.5"/>
+<text x="37" y="275" text-anchor="start" font-size="25" fill="#ffffff" font-weight="700">独立 SFU</text>
+<rect x="238" y="240" width="226" height="54" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="351" y="275" text-anchor="middle" font-size="22" fill="#183a52" font-weight="700">A 房公聊</text>
+<rect x="487" y="240" width="226" height="54" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="600" y="275" text-anchor="middle" font-size="22" fill="#183a52" font-weight="700">A 房两人私聊</text>
+<rect x="736" y="240" width="226" height="54" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="849" y="275" text-anchor="middle" font-size="22" fill="#183a52" font-weight="700">B 房公聊</text>
+</g>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="168" viewBox="0 0 1000 168" role="img" aria-label="验证范围从代码和模块延伸至端到端运行">
+<title>验证范围从代码和模块延伸至端到端运行</title>
+<g font-family="Microsoft YaHei, Noto Sans SC, sans-serif">
+<circle cx="103" cy="43" r="32" fill="#325981" stroke="none" stroke-width="2"/>
+<text x="103" y="51" text-anchor="middle" font-size="21" fill="#ffffff" font-weight="700">01</text>
+<path d="M141 43h122" stroke="#b7c8cf" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="103" y="116" text-anchor="middle" font-size="23" fill="#325981" font-weight="700">静态与构建</text>
+<text x="103" y="151" text-anchor="middle" font-size="20" fill="#183a52">类型、百科、打包</text>
+<circle cx="301" cy="43" r="32" fill="#325981" stroke="none" stroke-width="2"/>
+<text x="301" y="51" text-anchor="middle" font-size="21" fill="#ffffff" font-weight="700">02</text>
+<path d="M339 43h122" stroke="#b7c8cf" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="301" y="116" text-anchor="middle" font-size="23" fill="#325981" font-weight="700">单元测试</text>
+<text x="301" y="151" text-anchor="middle" font-size="20" fill="#183a52">角色与组件</text>
+<circle cx="499" cy="43" r="32" fill="#09685f" stroke="none" stroke-width="2"/>
+<text x="499" y="51" text-anchor="middle" font-size="21" fill="#ffffff" font-weight="700">03</text>
+<path d="M537 43h122" stroke="#b7c8cf" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="499" y="116" text-anchor="middle" font-size="23" fill="#09685f" font-weight="700">集成测试</text>
+<text x="499" y="151" text-anchor="middle" font-size="20" fill="#183a52">会话与存储</text>
+<circle cx="697" cy="43" r="32" fill="#09685f" stroke="none" stroke-width="2"/>
+<text x="697" y="51" text-anchor="middle" font-size="21" fill="#ffffff" font-weight="700">04</text>
+<path d="M735 43h122" stroke="#b7c8cf" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="697" y="116" text-anchor="middle" font-size="23" fill="#09685f" font-weight="700">端到端</text>
+<text x="697" y="151" text-anchor="middle" font-size="20" fill="#183a52">浏览器与音频</text>
+<circle cx="895" cy="43" r="32" fill="#955413" stroke="none" stroke-width="2"/>
+<text x="895" y="51" text-anchor="middle" font-size="21" fill="#ffffff" font-weight="700">05</text>
+<text x="895" y="116" text-anchor="middle" font-size="23" fill="#955413" font-weight="700">专项测量</text>
+<text x="895" y="151" text-anchor="middle" font-size="20" fill="#183a52">耗时与资源</text>
+</g>
+</svg>
