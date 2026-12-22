@@ -1,7 +1,8 @@
 import type { StorySaveRepository } from '@ticktale/persistence';
 import {
-  simulationOperationSchema, type AccountProfileDto, type LiveSaveCommand,
+  simulationReplayOperationSchema, type AccountProfileDto, type LiveSaveCommand,
   type SimulationMode, type SimulationOperation, type SimulationResponse, type SimulationState, type SnapshotDto,
+  type StoredSimulationOperation,
 } from '@ticktale/protocol';
 import type { Simulation } from './single-player.js';
 import { SinglePlayerError } from './error.js';
@@ -18,6 +19,15 @@ type Slot = { simulations: Map<SimulationMode, Simulation> };
 const mode = 'live-storytelling';
 const conflict = () => new SinglePlayerError(409, 'version-conflict');
 
+/** 存档步骤不携带线上信封版本；回放 schema 校验结构并补上当前版本。 */
+function parseReplayOperation(operation: StoredSimulationOperation): SimulationOperation {
+  try {
+    return simulationReplayOperationSchema.parse(operation);
+  } catch {
+    throw new SinglePlayerError(409, 'invalid-game');
+  }
+}
+
 /** 调用方按账号排队。先恢复目标并确认写入，再替换原来的运行实例。 */
 export function createStoryLibrary(repository: StorySaveRepository, runtime: Runtime, now: () => number) {
   async function retire(slot: Slot, sim: Simulation) {
@@ -32,7 +42,7 @@ export function createStoryLibrary(repository: StorySaveRepository, runtime: Run
     try {
       for (const step of story.data.steps) {
         story.replayAt = step.at;
-        const operation = simulationOperationSchema.parse(step.operation);
+        const operation = parseReplayOperation(step.operation);
         if (!requiresSave(operation) || ['lock', 'unlock', 'prepare', 'restart'].includes(operation.type)) {
           throw new SinglePlayerError(409, 'invalid-game');
         }

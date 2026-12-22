@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { gameSchema, snapshotSchema } from '../dto/game.js';
 import { startConfigurationSchema } from '../dto/preparation.js';
 import { seatSchema } from '../dto/room.js';
-import { clientRequestSchema } from '../envelope.js';
+import { clientRequestSchema, storedClientRequestSchema } from '../envelope.js';
 import { identifierSchema, visibleTextSchema } from '../schemas/common.js';
 
 export const simulationActorSchema = z.strictObject({
@@ -52,14 +52,15 @@ export const simulationStateSchema = z.strictObject({
 });
 const pinSchema = z.string().regex(/^\d{4}$/);
 const version = { expectedVersion: z.number().int().positive().optional() };
-export const simulationOperationSchema = z.discriminatedUnion('type', [
+function createSimulationOperationSchema(requestSchema: typeof clientRequestSchema | typeof storedClientRequestSchema) {
+  return z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('prepare'), draft: liveDraftSchema, ...version }),
   z.strictObject({ type: z.literal('lock'), pin: pinSchema.optional() }),
   z.strictObject({ type: z.literal('unlock'), pin: pinSchema.optional(), password: z.string().min(1).max(256).optional() })
     .refine(input => (input.pin === undefined) !== (input.password === undefined)),
   z.strictObject({ type: z.literal('snapshot'), actorId: identifierSchema.optional() }),
-  z.strictObject({ type: z.literal('request'), actorId: identifierSchema, request: clientRequestSchema, expectedCursor: z.number().int().min(0).max(19).optional(), ...version }),
-  z.strictObject({ type: z.literal('act'), seat: seatSchema, request: clientRequestSchema, ...version,
+  z.strictObject({ type: z.literal('request'), actorId: identifierSchema, request: requestSchema, expectedCursor: z.number().int().min(0).max(19).optional(), ...version }),
+  z.strictObject({ type: z.literal('act'), seat: seatSchema, request: requestSchema, ...version,
     expectedStage: z.strictObject({
       day: z.number().int().positive(), stage: gameSchema.shape.dayStage.unwrap(),
       voteId: z.string().min(1).max(200).optional(), cursor: z.number().int().min(0).max(20).optional(),
@@ -75,7 +76,12 @@ export const simulationOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('advance'), ...version, seconds: z.number().int().min(1).max(600), actorId: identifierSchema.optional() }),
   z.strictObject({ type: z.literal('progress'), ...version, taskId: z.string().min(1).max(200), actorId: identifierSchema.optional() }),
   z.strictObject({ type: z.literal('restart'), ...version }),
-]);
+  ]);
+}
+export const simulationOperationSchema = createSimulationOperationSchema(clientRequestSchema);
+/** 存档回放不校验线上信封版本：旧档的版本号被归一化，新档直接把版本字段去掉。 */
+export const simulationReplayOperationSchema = createSimulationOperationSchema(storedClientRequestSchema);
+export type StoredSimulationOperation = z.input<typeof simulationReplayOperationSchema>;
 export const simulationResponseSchema = z.strictObject({ state: simulationStateSchema.nullable(), result: z.unknown().optional() });
 export type SimulationState = z.infer<typeof simulationStateSchema>;
 export type SimulationOperation = z.infer<typeof simulationOperationSchema>;

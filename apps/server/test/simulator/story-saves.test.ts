@@ -163,3 +163,39 @@ it('serves authenticated save summaries without private data and switches throug
   const stale = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ type: 'delete', ...key(created), version: 99 }) });
   expect(stale.status).toBe(409);
 });
+
+it('stores operations without the wire protocol version and replays them after restart', async () => {
+  const repository = createPostgresStorySaveRepository(database.db);
+  let service = start();
+  try {
+    let game = state(await service.manageSave(owner, { type: 'new' }));
+    game = state(await service.operate(owner, game.id, request(game, 'game.start', { configuration: config })));
+    await service.dispose();
+    const row = (await repository.list(owner.id)).find(item => item.id === game.liveSave!.id)!;
+    const stored = structuredClone(row.data) as { format: number; steps: { operation: { request?: { version?: number } } }[] };
+    expect(stored.format).toBe(2);
+    expect(stored.steps.some(step => step.operation.request)).toBe(true);
+    expect(stored.steps.every(step => step.operation.request?.version === undefined)).toBe(true);
+    service = start();
+    const reopened = state(await service.manageSave(owner, { type: 'open', id: row.id, version: row.version }));
+    expect(reopened.snapshot.game?.phase).toBe(game.snapshot.game?.phase);
+    expect(reopened.snapshot.game?.players).toEqual(game.snapshot.game?.players);
+  } finally { await service.dispose(); }
+}, 20000);
+
+it('rejects a save whose replayed operation no longer matches the schema as invalid-game', async () => {
+  const repository = createPostgresStorySaveRepository(database.db);
+  let service = start();
+  try {
+    let game = state(await service.manageSave(owner, { type: 'new' }));
+    game = state(await service.operate(owner, game.id, request(game, 'game.start', { configuration: config })));
+    await service.dispose();
+    const row = (await repository.list(owner.id)).find(item => item.id === game.liveSave!.id)!;
+    const data = structuredClone(row.data) as { steps: { operation: unknown }[] };
+    data.steps[0]!.operation = { type: 'request' };
+    expect(await repository.put(owner.id, { ...row, data, version: row.version + 1, updatedAt: row.updatedAt + 1 }, row.version)).toBe('saved');
+    service = start();
+    await expect(service.manageSave(owner, { type: 'open', id: row.id, version: row.version + 1 }))
+      .rejects.toMatchObject({ status: 409, code: 'invalid-game' });
+  } finally { await service.dispose(); }
+}, 20000);

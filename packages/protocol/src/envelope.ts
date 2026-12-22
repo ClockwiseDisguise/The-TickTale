@@ -16,13 +16,16 @@ import { acceptedSchema, journalPageSchema, requestPayloadSchemas, snapshotSchem
 import { chatHistoryRequestSchema, chatMessagePayloadSchema, chatSendRequestSchema, chatViewSchema } from './dto/chat.js';
 
 const base = { version: z.literal(PROTOCOL_VERSION) };
-const request = { ...base, kind: z.literal('request'), requestId: identifierSchema };
 
-function roomCommand<TType extends string, TPayload extends z.ZodType>(type: TType, payload: TPayload) {
-  return z.strictObject({ ...request, type: z.literal(type), payload });
-}
+/** 线上请求校验协议版本；存档回放允许省略版本（兼容旧档的历史版本号）并归一化为当前版本。 */
+function createClientRequestSchema(version: z.ZodType<number>) {
+  const request = { version, kind: z.literal('request'), requestId: identifierSchema };
 
-export const clientRequestSchema = z.discriminatedUnion('type', [
+  function roomCommand<TType extends string, TPayload extends z.ZodType>(type: TType, payload: TPayload) {
+    return z.strictObject({ ...request, type: z.literal(type), payload });
+  }
+
+  return z.discriminatedUnion('type', [
   roomCommand('room.chooseStoryteller', chooseStorytellerRequestSchema),
   roomCommand('storyteller.retry', roomRequestSchema),
   roomCommand('grimoire.open', requestPayloadSchemas['grimoire.open']),
@@ -75,7 +78,13 @@ export const clientRequestSchema = z.discriminatedUnion('type', [
   roomCommand('chat.history', chatHistoryRequestSchema),
   /** 输入信号不携带草稿。私聊仅在发送者与已校验的收件人之间生效。 */
   roomCommand('chat.typing', z.union([roomRequestSchema, roomRequestSchema.extend({ channel: z.literal('direct'), peerAccountId: identifierSchema })])),
-]);
+  ]);
+}
+
+export const clientRequestSchema = createClientRequestSchema(z.literal(PROTOCOL_VERSION));
+export const storedClientRequestSchema = createClientRequestSchema(
+  z.number().int().positive().optional().transform((): typeof PROTOCOL_VERSION => PROTOCOL_VERSION),
+);
 
 export const ackSchema = z.strictObject({ ...base, kind: z.literal('ack'), roomId: identifierSchema, sequence: sequenceSchema });
 export const clientMessageSchema = z.union([clientRequestSchema, ackSchema]);

@@ -4,12 +4,14 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import type { StorySave, StorySaveRepository } from '@ticktale/persistence';
 import {
   liveDraftSchema, type LiveDraft, type LiveSaveSummary, type SimulationOperation, type SimulationState,
+  type StoredSimulationOperation,
 } from '@ticktale/protocol';
 import { SinglePlayerError } from './error.js';
 
-interface Step { at: number; operation: SimulationOperation }
+interface Step { at: number; operation: StoredSimulationOperation }
 interface StoryData {
-  format: 1;
+  /** 2：步骤中不再保存线上信封 version；旧 format 1 由数据库迁移转换。 */
+  format: 2;
   seed: string;
   gameId: string;
   roomId: string;
@@ -33,9 +35,20 @@ export function requiresSave(operation: SimulationOperation) {
   return !('request' in operation && transient.has(operation.request.type));
 }
 
-function readData(row: StorySave) {
+/** 去掉内嵌请求的线上协议版本；回放 schema 会补上当前版本。 */
+function storedOperation(operation: unknown): StoredSimulationOperation {
+  if (!operation || typeof operation !== 'object') return operation as StoredSimulationOperation;
+  const request = (operation as { request?: unknown }).request;
+  if (!request || typeof request !== 'object' || Array.isArray(request) || !('version' in request)) {
+    return operation as StoredSimulationOperation;
+  }
+  const { version: _version, ...rest } = request as Record<string, unknown>;
+  return { ...operation, request: rest } as StoredSimulationOperation;
+}
+
+function readData(row: StorySave): StoryData {
   const data = row.data as StoryData;
-  if (data?.format !== 1 || !Array.isArray(data.steps) || !Array.isArray(data.players)) {
+  if (data?.format !== 2 || !Array.isArray(data.steps) || !Array.isArray(data.players)) {
     throw new SinglePlayerError(409, 'invalid-game');
   }
   return data;
@@ -106,7 +119,7 @@ export class StoryProgress {
   }
   static fresh(now: number, from?: StorySave) {
     const data: StoryData = {
-      format: 1, gameId: randomUUID(), roomId: String(randomInt(100000, 1000000)), seed: randomUUID(),
+      format: 2, gameId: randomUUID(), roomId: String(randomInt(100000, 1000000)), seed: randomUUID(),
       players: [], steps: [], locked: false, customName: false, phase: '准备中', seatCount: 5, scriptName: null, clock: now,
     };
     if (from) {
@@ -162,7 +175,7 @@ export class StoryProgress {
         operation = structuredClone(operation);
         if (operation.request.type === 'grimoire.finish') operation.request.payload.grantId = 'current';
       }
-      data.steps.push({ at: state.clockNow, operation });
+      data.steps.push({ at: state.clockNow, operation: storedOperation(operation) });
     }
     data.locked = !!state.liveLocked;
     data.clock = state.clockNow;
