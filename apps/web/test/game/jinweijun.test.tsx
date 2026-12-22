@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { Profiler } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ImmediateMadnessCard } from '../../src/features/game/day/ImmediateMadnessCard';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
+import { createRoomTime } from '../../src/features/game/roomTime';
 import { SectsDecisionAction } from '../../src/features/game/night/SectsDecisionAction';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import { hostSnapshot, playerSnapshot, room, targetAction } from '../fixtures/snapshots';
@@ -11,6 +14,23 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const tool = { seat: 6, role: 'Jinweijun', queued: false, windowMs: 30_000,
   statements: [{ seat: 2, seq: 17, body: '大家请处决我', expiresAt: 31_000 }] };
+
+it('renders only on speech expiry and dates new witness notes from the current clock', () => {
+  const now = createRoomTime(1_000);
+  const commits = vi.fn();
+  render(<Profiler id="ruling" onRender={commits}>
+    <ImmediateMadnessCard tool={tool} snapshot={hostSnapshot()} send={() => true} begin={() => {}} now={now} />
+  </Profiler>);
+  commits.mockClear();
+  for (let time = 1_500; time <= 5_000; time += 500) act(() => now.update(time));
+  expect(commits).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('textbox', { name: '刚才的原话' }), { target: { value: '请投我' } });
+  act(() => now.update(31_000));
+  expect(screen.queryByRole('radio', { name: /大家请处决我/ })).toBeNull();
+  expect(screen.queryByText(/这条记录已过时/)).toBeNull();
+  act(() => now.update(35_000));
+  expect(screen.getByText(/这条记录已过时/)).toBeTruthy();
+});
 
 it('offers a host-only public statement with a stable source and a separate witnessed speech entry at night', () => {
   const send = vi.fn(() => true);

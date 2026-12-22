@@ -34,8 +34,10 @@
 
 ## 界面分工
 
-- `GameRoom.tsx`：房间壳、双面板页签、跨面板选择、请求反馈、成员移除和连接提示。
-- `room/` 显示房间概况、成员与剧本信息，`seats/` 负责座位布局，`selection/` 处理玩家与角色选择。
+- `GameRoom.tsx` 接入适配器和连接状态，组合页面、选择流程及活动面板。
+- `room/RoomWorkspaceLayout.tsx` 组合桌面双栏和移动导航。`useRoomPanels.ts` 协调页签和焦点，`useRoomDialogs.ts` 管理弹窗互斥和失效。
+- `room/useRoomCommands.ts` 提交前重新读取快照，检查连接和写入占用，失败后释放占用并提示。选择目标和恢复位置由 `selection/useRoomSelection.ts` 管理。
+- `seats/useSeatManagement.ts` 协调座位、成员、角色预设及 AI 配置，座位展示与笔记仍由 `seats/` 下各组件维护。
 - `preparation/` 管理开局设置，`day/` 处理声明、提名与投票，`journal/` 显示日志，`panels/` 提供角色、决策、魔典和结算面板。
 - `night/ActionCard.tsx`：使用服务端决策类型选择组合信息、目标、角色、阵营或信息答复表单；未授权用户只看到等待。
 - `night/ActionFrame.tsx`：共用标题、操作归属、对应玩家、倒计时与等待/提交反馈。以服务端 `canAnswer` 区分玩家自选、说书人裁定、超时托管；权限撤销时隐藏编辑器，已提交的动作不会误报为等待玩家。

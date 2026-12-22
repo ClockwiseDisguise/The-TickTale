@@ -54,6 +54,18 @@ for index in range(0, 0x10000, 512):
         chunks.append((f'{index:04x}', chars))
 
 
+def unicode_ranges(chars):
+    """Compact each subset without claiming any missing code points."""
+    ranges = []
+    for code in sorted(chars):
+        if ranges and code == ranges[-1][1] + 1:
+            ranges[-1][1] = code
+        else:
+            ranges.append([code, code])
+    return ','.join(f'U+{start:X}' if start == end else f'U+{start:X}-{end:X}'
+                    for start, end in ranges)
+
+
 def read_glyph_contours(font, name):
     glyphset = font.getGlyphSet()
     contours = []
@@ -145,7 +157,7 @@ for name, chars in chunks:
     filename = f'{prefix}-{name}.woff2'
     font.save(output / filename)
     font.close()
-    ranges = ','.join(f'U+{c:X}' for c in sorted(chars))
+    ranges = unicode_ranges(chars)
     rules.append(f"@font-face {{\n  font-family: '{family}';\n  src: url('/fonts/{filename}') format('woff2');\n  font-style: normal;\n  font-weight: {args.weight};\n  font-display: swap;\n  unicode-range: {ranges};\n}}")
 (root / f'apps/web/src/styles/{css_name}').write_text('\n'.join(rules) + '\n', encoding='utf-8')
 print(f'{family} {style}: {len(chunks)} subsets, {sum((output / f"{prefix}-{name}.woff2").stat().st_size for name, _ in chunks):,} bytes total; UI subset {(output / f"{prefix}-titles.woff2").stat().st_size:,} bytes')

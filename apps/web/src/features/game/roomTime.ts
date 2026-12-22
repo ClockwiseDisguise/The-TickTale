@@ -22,13 +22,17 @@ export function createRoomTime(initial: number) {
 export type RoomTime = number | Pick<ReturnType<typeof createRoomTime>, 'read' | 'subscribe'>;
 const noSubscription = () => () => {};
 
-export function useRoomTime<T extends number | boolean | null>(now: RoomTime, select: (time: number) => T): T {
+export function readRoomTime(now: RoomTime) {
+  return typeof now === 'number' ? now : now.read();
+}
+
+export function useRoomTime<T extends number | boolean | null>(now: RoomTime, select: (time: number) => T, enabled = true): T {
   return useSyncExternalStore(
-    typeof now === 'number' ? noSubscription : now.subscribe,
-    () => select(typeof now === 'number' ? now : now.read()),
+    !enabled || typeof now === 'number' ? noSubscription : now.subscribe,
+    () => select(readRoomTime(now)),
   );
 }
 
 export function useDeadlinePassed(now: RoomTime, deadline?: number) {
-  return useRoomTime(now, time => deadline !== undefined && time >= deadline);
+  return useRoomTime(now, time => deadline !== undefined && time >= deadline, deadline !== undefined);
 }

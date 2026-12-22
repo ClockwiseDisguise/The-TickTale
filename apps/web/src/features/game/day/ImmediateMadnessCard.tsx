@@ -3,7 +3,7 @@ import { ActionCardShell } from '../actions/ActionCardShell';
 import { remoteWriteBlocked, type StorytellerSnapshot } from '../model';
 import { ActionIcon } from '../night/ActionIcon';
 import type { PanelProps } from '../panels/types';
-import { useRoomTime } from '../roomTime';
+import { readRoomTime, useRoomTime } from '../roomTime';
 import { PlayerSelection } from '../selection/SelectionChoices';
 import { playerName } from '../text/playerName';
 
@@ -16,16 +16,24 @@ export function ImmediateMadnessCard({ snapshot, tool, send, begin, now }: Props
   const [selection, setSelection] = useState<number | 'witness'>('witness');
   const [speaker, setSpeaker] = useState('');
   const [record, setRecord] = useState<{ text: string; at: number }>();
-  const time = useRoomTime(now, value => value);
   const holder = snapshot.seats.find(seat => seat.number === tool.seat);
   const manual = snapshot.storytellerControl?.mode !== 'automated';
   const blocked = remoteWriteBlocked(snapshot) || tool.queued;
   const eligible = snapshot.seats.filter(seat => seat.alive).map(seat => seat.id);
-  const statements = tool.statements.filter(s => time < s.expiresAt);
   const observed = manual && selection === 'witness';
+  const recordDeadline = observed && record ? record.at + tool.windowMs : undefined;
+  // 只在有发言过期时刷新，记录首字的时间则在输入事件里读取。
+  const expiredThrough = useRoomTime(now, time => {
+    let latest = recordDeadline !== undefined && recordDeadline <= time ? recordDeadline : -Infinity;
+    for (const { expiresAt } of tool.statements) {
+      if (expiresAt <= time) latest = Math.max(latest, expiresAt);
+    }
+    return latest;
+  }, tool.statements.length > 0 || recordDeadline !== undefined);
+  const statements = tool.statements.filter(s => s.expiresAt > expiredThrough);
   const statement = statements.find(s => s.seq === selection);
   const target = observed ? snapshot.seats.find(seat => seat.id === speaker) : snapshot.seats.find(seat => seat.number === statement?.seat);
-  const expired = observed && !!record && time >= record.at + tool.windowMs;
+  const expired = recordDeadline !== undefined && recordDeadline <= expiredThrough;
   const text = observed ? record?.text.normalize('NFC').replace(/\s+/gu, ' ').trim() : statement?.body;
   const valid = target?.alive && text && !expired;
   function submit() {
@@ -61,7 +69,7 @@ export function ImmediateMadnessCard({ snapshot, tool, send, begin, now }: Props
           disabled={blocked} label="选择发言玩家" onChange={([id]) => setSpeaker(id ?? '')} />
         <div className="savant-information__field">
           <textarea aria-label="刚才的原话" placeholder="记录刚才的原话" rows={2} maxLength={300} disabled={blocked}
-            value={record?.text ?? ''} onChange={event => setRecord(event.target.value ? { text: event.target.value, at: record?.at ?? time } : undefined)} />
+            value={record?.text ?? ''} onChange={event => setRecord(event.target.value ? { text: event.target.value, at: record?.at ?? readRoomTime(now) } : undefined)} />
           {expired && <small role="status">这条记录已过时。请清空后再记录新的发言。</small>}
         </div>
       </>}

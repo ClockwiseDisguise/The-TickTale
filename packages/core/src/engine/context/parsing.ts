@@ -1,4 +1,4 @@
-import { EngineContextError } from './errors.js';
+import { EngineContextError } from './runtime.js';
 import type { Alignment, Team } from '../../domain/alignment.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { PlayerRef } from '../../domain/player-ref.js';
@@ -6,7 +6,6 @@ import { isAliveForRules } from '../../domain/player.js';
 import type { Role, RoleId } from '../../domain/role.js';
 import type { ChoosePlayerOptions } from '../../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../../plugin/plugin-registry.js';
-import type { PluginState } from '../../plugin/plugin-state.js';
 import type {
   CandidateFilter,
   IdentityReading,
@@ -27,24 +26,6 @@ export const TEAMS: readonly Team[] = [
   'traveler',
   'fabled',
 ];
-
-/** Read a bound memory path without creating it; only transaction drafts use create. */
-export function nestedState(root: PluginState, path: readonly string[], create = false): PluginState {
-  let current = root;
-  for (const key of path) {
-    const value = current[key];
-    if (value === undefined) {
-      const created: PluginState = {};
-      if (create) current[key] = created;
-      current = created;
-    } else if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-      current = value as PluginState;
-    } else {
-      throw new EngineContextError(`simulated state path ${path.join('.')} must contain objects`);
-    }
-  }
-  return current;
-}
 
 export async function findCandidates(
   state: GameState,

@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { ChevronRight, Swords, X } from 'lucide-react';
 import { scriptInteractions } from '../../shared/roles/scriptInteractions';
-import { ScriptRoleIcon } from './ScriptRoleIcon';
-import { CATEGORY_NAMES, SCRIPT_CATEGORIES, workshopRole, type WorkshopRole } from './roles';
+import { ViewportRoleIcon } from '../../shared/roles/RoleIcon';
+import { CATEGORY_NAMES, SCRIPT_CATEGORIES, iconRole, workshopRole, type WorkshopRole } from './roles';
 
 export function ScriptPreview({ roles, onRemove }: {
   roles: readonly string[];
@@ -39,7 +39,7 @@ export function ScriptPreview({ roles, onRemove }: {
               {items.map((role: WorkshopRole) => (
                 <li key={role.id} className="script-preview__card" data-category={category}>
                   <div className="script-preview__card-top">
-                    <ScriptRoleIcon role={role} size={34} />
+                    <ViewportRoleIcon role={iconRole(role)} size={34} />
                     <strong className="script-preview__name">{role.name}</strong>
                     <button
                       type="button"

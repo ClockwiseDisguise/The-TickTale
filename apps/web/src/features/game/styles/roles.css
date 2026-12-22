@@ -1,0 +1,283 @@
+.selection-banner{
+  position:absolute;
+  top:100%;
+  left:0;
+  right:0;
+  z-index:6;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+  padding:14px 20px;
+  background:#2a303c;
+  border-bottom:1px solid #c7a56a55;
+  border-radius:0;
+  box-shadow:0 8px 18px #06182340;
+  animation:selection-banner-enter .2s cubic-bezier(.16,1,.3,1)
+}
+@keyframes selection-banner-enter{
+  from{clip-path:inset(0 0 100%)}
+  to{clip-path:inset(0)}
+}
+.selection-banner--exiting{
+  pointer-events:none;
+  animation:selection-banner-exit .18s cubic-bezier(.4,0,1,1) both
+}
+@keyframes selection-banner-exit{
+  from{clip-path:inset(0)}
+  to{clip-path:inset(0 0 100%)}
+}
+@media(prefers-reduced-motion:reduce){
+  .selection-banner{animation:none}
+}
+.selection-banner>span{
+  display:flex;
+  flex-direction:column;
+  gap:5px
+}
+.selection-banner strong{
+  color:var(--gold);
+  font-size:0.9375rem;
+  font-weight:500
+}
+.selection-banner small{
+  color:var(--muted);
+  font-size:0.8125rem
+}
+.selection-banner .button{
+  min-height:30px;
+  padding:5px 9px
+}
+.role-icon{
+  display:inline-flex;
+  flex-shrink:0;
+  align-items:center;
+  justify-content:center;
+  border-radius:50%;
+  background:#d2c7b20d;
+  overflow:hidden;
+  color:var(--blue)
+}
+.role-icon img{
+  width:100%;
+  height:100%;
+  object-fit:contain
+}
+.role-icon>span{
+  font-family:var(--font-body);
+  font-size:1.3em
+}
+.role-icon--townsfolk{
+  color:var(--faction-townsfolk)
+}
+.role-icon--outsider{
+  color:var(--faction-outsider)
+}
+.role-icon--minion{
+  color:var(--faction-minion)
+}
+.role-icon--demon{
+  color:var(--faction-demon)
+}
+.role-icon--unknown{
+  color:var(--gold);
+  border:1px dashed #6c665b
+}
+.role-icon__unknown-mark{
+  display:block;
+  width:100%;
+  height:100%
+}
+.role-icon__unknown-accent{
+  color:var(--gold)
+}
+.script-info__heading p{
+  color:var(--muted)
+}
+.script-distribution{
+  border-block:1px solid #44506478;
+  color:var(--muted)
+}
+.script-distribution b{
+  color:var(--muted);
+  font-weight:500
+}
+.role-group__title{
+  background:none;
+  border:0;
+  color:var(--gold);
+  font-family:var(--font-body)
+}
+.role-group__title[data-tone='good']{
+  color:var(--game-good-text,var(--blue))
+}
+.role-group__title[data-tone='evil']{
+  color:var(--game-evil-text,var(--danger))
+}
+.role-group__title small{
+  font-family:var(--font-body);
+  color:var(--muted)
+}
+.role-group__title>svg{
+  transition:transform 240ms cubic-bezier(.16,1,.3,1)
+}
+.role-group__content{
+  opacity:1;
+  transition:grid-template-rows 280ms cubic-bezier(.16,1,.3,1),opacity 180ms ease-out
+}
+.role-group__content--collapsed{
+  opacity:0;
+  transition-duration:200ms,120ms
+}
+.game-app .role-group__clip .script-role:focus-visible{
+  outline-offset:-2px
+}
+.script-night-order__body{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  padding:4px 0 6px
+}
+.script-night-order__block{
+  display:flex;
+  flex-direction:column;
+  gap:8px
+}
+.script-night-order__label{
+  margin:0;
+  font-size:.8125rem;
+  font-weight:500;
+  color:var(--muted)
+}
+.script-night-order__list{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px 6px;
+  margin:0;
+  padding:0;
+  list-style:none
+}
+.script-night-order__item{
+  flex:0 0 66px;
+  width:66px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px
+}
+.script-night-order__icon{
+  width:32px;
+  height:32px;
+  display:grid;
+  place-items:center
+}
+.script-night-order__icon>.role-icon{
+  width:32px!important;
+  height:32px!important;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:var(--muted)
+}
+.script-night-order__icon .role-icon img{
+  width:30px;
+  height:30px;
+  object-fit:contain
+}
+.script-night-order__name{
+  max-width:100%;
+  font-size:.75rem;
+  line-height:1.25;
+  color:var(--muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis
+}
+.script-night-order__name--good{
+  color:var(--blue)
+}
+.script-night-order__name--evil{
+  color:var(--danger)
+}
+.script-night-order__name--townsfolk{
+  color:var(--faction-townsfolk)
+}
+.script-night-order__name--outsider{
+  color:var(--faction-outsider)
+}
+.script-night-order__name--minion{
+  color:var(--faction-minion)
+}
+.script-night-order__name--demon{
+  color:var(--faction-demon)
+}
+@media (max-width:540px){
+  .script-night-order__list{gap:8px 4px}
+  .script-night-order__item{flex:0 0 54px;width:54px;gap:3px}
+  .script-night-order__icon,.script-night-order__icon>.role-icon{width:26px!important;height:26px!important}
+  .script-night-order__icon .role-icon img{width:24px;height:24px}
+  .script-night-order__name{font-size:.6875rem}
+}
+.script-role{
+  background:transparent;
+  border:1px solid transparent;
+  border-bottom-color:#4c536230;
+  color:var(--text);
+  transition:background .15s,border-color .15s;
+  border-radius:3px
+}
+.script-role__identity strong{
+  font-family:var(--font-body);
+  font-weight:400
+}
+.script-role__identity small{
+  color:var(--muted)
+}
+.script-role__text{
+  color:var(--muted)
+}
+.script-role--eligible{
+  border-color:#a48b5680;
+  background:#c7a56a08
+}
+.script-role--eligible:hover{
+  background:#c7a56a17;
+  box-shadow:0 0 15px #c7a56a18
+}
+.script-role--selected{
+  border-color:#dcc08d;
+  background:#c7a56a1a
+}
+.script-role:disabled{
+  opacity:.5;
+  cursor:not-allowed
+}
+.night-order{
+  margin:26px 0;
+  padding-top:20px;
+  border-top:1px solid #50556366
+}
+.night-order>div{
+  display:flex;
+  gap:16px;
+  margin-top:18px;
+  font-size:0.8125rem;
+  color:var(--muted)
+}
+.night-order>div>span{
+  white-space:nowrap;
+  min-width:55px
+}
+.night-order p{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:0
+}
+.night-order p>span{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  font-size:0.75rem
+}

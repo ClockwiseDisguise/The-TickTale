@@ -11,7 +11,7 @@ import { useReducedMotion } from '../../shared/motionPreference';
 import { INNER_SLOTS, OUTER_SLOTS, entryById, resolveEntries, type Lobby3DEntry, type Lobby3DEntryId } from './entries';
 import { EntryGlyph, glyphSvg } from './glyphs';
 import { loadIconCanvases } from './iconTextures';
-import { createWheelScene, type WheelScene } from './scene';
+import type { WheelScene } from './scene';
 import { createInscription } from './inscription';
 import './lobby3d.css';
 
@@ -42,8 +42,8 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const entryMapRef = useRef(entryMap);
   useEffect(() => { entryMapRef.current = entryMap; }, [entryMap]);
 
-  const [icons, setIcons] = useState<Map<Lobby3DEntryId, HTMLCanvasElement> | null>(null);
-  const [failed, setFailed] = useState(false);
+  const unsupported = typeof WebGL2RenderingContext === 'undefined';
+  const [failed, setFailed] = useState(unsupported);
   const [sceneReady, setSceneReady] = useState(false);
   const [selected, setSelected] = useState<Lobby3DEntry | null>(null);
   const [pushStart, setPushStart] = useState<number | null>(null);
@@ -58,13 +58,6 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const openedRef = useRef<Lobby3DEntryId | null>(null);
   const currentButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (compact || icons || failed) return;
-    let alive = true;
-    void loadIconCanvases(ICON_IDS).then(map => { if (alive) setIcons(map); }).catch(() => { if (alive) setIcons(new Map()); });
-    return () => { alive = false; };
-  }, [compact, icons, failed]);
-
   const openEntry = useCallback((entry: Lobby3DEntry) => {
     if (openedRef.current) return;
     openedRef.current = entry.id;
@@ -78,30 +71,31 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const openRef = useRef(openEntry);
   useEffect(() => { openRef.current = openEntry; }, [openEntry]);
 
-  const sceneIcons = compact ? NO_ICONS : icons;
-
   useEffect(() => {
-    if (failed) notify('3D 星环加载失败，已切换为列表视图。', 'info');
-  }, [failed]);
+    if (failed) notify(unsupported ? '当前设备不支持 3D 星环，已切换为列表视图。' : '3D 星环加载失败，已切换为列表视图。', 'info');
+  }, [failed, unsupported]);
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || !sceneIcons || failed) return;
-    if (!compact && available.some(entry => !sceneIcons.has(entry.id))) {
-      setFailed(true);
-      return;
-    }
+    if (!host || failed) return;
     setSceneReady(false);
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     function onError() {
-      if (!active) return;
-      active = false;
+      if (signal.aborted) return;
+      controller.abort();
       window.clearTimeout(timeout);
       setFailed(true);
     }
     const timeout = window.setTimeout(onError, SCENE_TIMEOUT_MS);
-    let scene: WheelScene;
-    try {
+    let scene: WheelScene | undefined;
+    // 入口列表先可用。渲染器与图标并行准备，共用超时和卸载边界。
+    void Promise.all([
+      import('./scene'),
+      compact ? NO_ICONS : loadIconCanvases(ICON_IDS, signal),
+    ]).then(([{ createWheelScene }, sceneIcons]) => {
+      if (signal.aborted) return;
+      if (!compact && available.some(entry => !sceneIcons.has(entry.id))) return onError();
       scene = createWheelScene(host, {
         entries: {
           inner: entries.inner.map(entry => entry?.id ?? null),
@@ -114,7 +108,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
         reducedMotion,
         onError,
         onReady() {
-          if (!active) return;
+          if (signal.aborted) return;
           window.clearTimeout(timeout);
           setSceneReady(true);
         },
@@ -124,19 +118,16 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
           if (entry) openRef.current(entry);
         },
       });
-    } catch {
-      onError();
-      return;
-    }
-    sceneRef.current = scene;
-    if (openedRef.current) scene.activate(openedRef.current);
+      sceneRef.current = scene;
+      if (openedRef.current) scene.activate(openedRef.current);
+    }).catch(onError);
     return () => {
-      active = false;
+      controller.abort();
       window.clearTimeout(timeout);
       if (sceneRef.current === scene) sceneRef.current = null;
-      scene.destroy();
+      scene?.destroy();
     };
-  }, [entries, available, sceneIcons, compact, reducedMotion, failed]);
+  }, [entries, available, compact, reducedMotion, failed]);
 
   const closeDialog = useCallback(() => {
     if (!openedRef.current) return;

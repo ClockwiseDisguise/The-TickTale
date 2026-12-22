@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Profiler } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
@@ -129,6 +130,42 @@ it('updates the mobile countdown between snapshots and keeps simulation ticks ru
     act(() => { view.replace(playerSnapshot({ deadline: 8_500 })); });
     expect(header.textContent).toContain('00:05');
     view.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('keeps ticks running without rendering a hidden action and stops them for inactive or unmounted rooms', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(1_000);
+    const store = snapshotStore(playerSnapshot({ manualProgression: true, myAction: { ...targetAction(), deadline: 6_000 } }));
+    const adapterFactory = () => store.adapter;
+    const commits = vi.fn();
+    const workspace = (active: boolean) => <Profiler id="room" onRender={commits}>
+      <GameRoom room={{ ...room, viewer: 'player' }} adapterFactory={adapterFactory} active={active}
+        onLeave={() => {}} onProfile={() => {}} now={Date.now} />
+    </Profiler>;
+    const view = render(workspace(true));
+    const ticks = () => store.commands.filter(command => command.type === 'tick').length;
+    expect(screen.getByText('00:05')).toBeTruthy();
+    navigate('圆桌');
+    commits.mockClear();
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(ticks()).toBe(2);
+    expect(commits).not.toHaveBeenCalled();
+    navigate('角色');
+    expect(screen.getByText('00:04')).toBeTruthy();
+    view.rerender(workspace(false));
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(ticks()).toBe(2);
+    view.rerender(workspace(true));
+    expect(screen.getByText('00:03')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(ticks()).toBe(3);
+    view.unmount();
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(ticks()).toBe(3);
   } finally {
     vi.useRealTimers();
   }

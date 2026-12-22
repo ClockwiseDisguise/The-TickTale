@@ -47,13 +47,17 @@ interface Options {
 }
 
 export function useRoomCommands({ adapter, active, draftNotices, departure, finishDeparture, finishSelection, onDistributed }: Options) {
-  const announcedDraftNotices = useRef(new Map<string, number>());
+  const announcedDraftNotices = useRef<Map<string, number> | undefined>(undefined);
   useEffect(() => {
-    for (const notice of draftNotices ?? []) {
-      if (announcedDraftNotices.current.get(notice.actionId) === notice.version) continue;
-      announcedDraftNotices.current.set(notice.actionId, notice.version);
-      if (active) notify(notice.message, 'info');
+    // 适配器只保留当前决策的提示，决策移除后也应释放对应版本。
+    const previous = announcedDraftNotices.current;
+    if (!draftNotices?.length) { announcedDraftNotices.current = undefined; return; }
+    const versions = new Map<string, number>();
+    for (const { actionId, version, message } of draftNotices) {
+      versions.set(actionId, version);
+      if (active && previous?.get(actionId) !== version) notify(message, 'info');
     }
+    announcedDraftNotices.current = versions;
   }, [draftNotices, active]);
 
   const pendingWrite = useRef(false);

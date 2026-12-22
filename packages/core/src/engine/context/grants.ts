@@ -10,14 +10,14 @@ import {
 import type { AbilityLostReason, StatusChangedEvent } from '../../plugin/hooks.js';
 import type { PluginContext, SelfPlayerRef } from '../../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../../plugin/plugin-registry.js';
-import type { PluginState } from '../../plugin/plugin-state.js';
 import type { NightControl } from '../../night/night-control.js';
 import { RoleChangeError } from '../../rules/role-change.js';
 import { abilityIdentityFor, type EffectRuntime } from '../../status/effect-runtime.js';
-import type { AbilityIdentity, AbilityInstanceId } from '../../status/status-effects.js';
-import { EngineContextError } from './errors.js';
-import type { ContextRuntime } from './runtime.js';
-import { NO_NIGHT, type InternalContextOptions } from './types.js';
+import type { AbilityInstanceId } from '../../status/status-effects.js';
+import type { BoundAbility } from './ability.js';
+import {
+  EngineContextError, NO_NIGHT, type ContextBuilders, type ContextRuntime, type InternalContextOptions,
+} from './runtime.js';
 
 export interface GrantRuntimeDeps {
   readonly state: GameState;
@@ -34,22 +34,11 @@ export interface GrantRuntimeDeps {
 
 export interface GrantSite {
   readonly self: SelfPlayerRef;
-  readonly current: Player | undefined;
-  readonly seat: number;
-  readonly role: RoleId;
-  readonly mode: 'actual' | 'simulated';
-  readonly identity: AbilityIdentity;
-  readonly rootInstance: string;
-  readonly pluginState: PluginState;
+  readonly bound: Pick<BoundAbility, 'current' | 'identity' | 'rootInstance' | 'pluginState' | 'ability'>;
   readonly granted: GrantedAbility | undefined;
-  readonly ability: PluginContext['ability'];
   readonly night: NightControl;
   readonly reactionOptions: InternalContextOptions;
-  readonly reactionContexts: {
-    readonly buildContext: (target: Player) => PluginContext;
-    readonly buildGrantedContext: (grant: GrantedAbility) => PluginContext;
-  };
-  readonly setupDependencies: ReadonlySet<AbilityInstanceId> | undefined;
+  readonly reactionContexts: ContextBuilders;
   readonly getContext: () => PluginContext;
 }
 
@@ -98,10 +87,11 @@ export function createGrantRuntime(deps: GrantRuntimeDeps): GrantRuntime {
   }
 
   function buildGrantSection(site: GrantSite): GrantSection {
-    const {
-      self, current, seat, role, mode, identity, rootInstance, pluginState, granted, ability, night,
-      reactionOptions, reactionContexts, setupDependencies, getContext,
-    } = site;
+    const { self, granted, night, reactionOptions, reactionContexts, getContext } = site;
+    const { current, identity, rootInstance, pluginState, ability } = site.bound;
+    const { seat, role } = identity;
+    const { mode } = ability;
+    const { setupDependencies } = reactionOptions;
     return {
       retainAbility: async (target, allowedTeams, retainedOptions) => {
         if (!current) throw new EngineContextError('storyteller cannot retain abilities directly');

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Role } from './catalog';
 
 function UnknownRoleMark() {
@@ -26,8 +26,40 @@ function RoleImage({ role }: { role: Role }) {
   return <img src={src} alt="" decoding="async" onError={() => setFailed(true)} />;
 }
 
-export function RoleIcon({ role, size = 48 }: { role?: Role; size?: number }) {
+interface IconProps { role?: Role; size?: number }
+
+export function RoleIcon({ role, size = 48 }: IconProps) {
   return <span className={`role-icon role-icon--${role?.category ?? 'unknown'}`} style={{ width: size, height: size }}>
     {role ? <RoleImage key={role.icon} role={role} /> : <UnknownRoleMark />}
   </span>;
+}
+
+// 百科、工坊和预览共享观察器。滚动时保留已加载的图标，列表卸载后释放所有引用。
+const pending = new Map<Element, () => void>();
+let observer: IntersectionObserver | undefined;
+
+export function ViewportRoleIcon({ role, size = 48 }: IconProps) {
+  const [visible, setVisible] = useState(false);
+  const watch = useCallback((node: HTMLSpanElement | null) => {
+    if (!node) return;
+    const current = observer ??= new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) pending.get(entry.target)?.();
+      }
+    }, { rootMargin: '128px 0px' });
+    pending.set(node, () => setVisible(true));
+    current.observe(node);
+    return () => {
+      current.unobserve(node);
+      pending.delete(node);
+      if (!pending.size) {
+        current.disconnect();
+        observer = undefined;
+      }
+    };
+  }, []);
+  if (!visible && role?.icon && typeof IntersectionObserver !== 'undefined') {
+    return <span ref={watch} className="role-icon" style={{ width: size, height: size }} aria-hidden="true" />;
+  }
+  return <RoleIcon role={role} size={size} />;
 }
