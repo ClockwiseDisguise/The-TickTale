@@ -72,7 +72,7 @@ export function useRoomCommands({ adapter, active, draftNotices, departure, fini
       const local = localCommands.has(command.type);
       if (!local && writeBlocked(snapshot)) throw new Error(waitMessage);
       const result = adapter.dispatch(bindCommand(command, snapshot));
-      if (command.intentId || completingCommands.has(command.type)) finishSelection();
+      if (('intentId' in command && command.intentId) || completingCommands.has(command.type)) finishSelection();
       if (result && typeof result.then === 'function') {
         if (!local) pendingWrite.current = true;
         void result.then(() => {

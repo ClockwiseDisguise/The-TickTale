@@ -17,7 +17,7 @@ import { DirectTargetAction } from './DirectTargetAction';
 import { FortuneTellerAction } from './FortuneTellerAction';
 import { nightActionName } from './actionNames';
 import { ChoiceResultCard, ConfirmationChoice, DemonBluffsCard, EmptySelectionResult, InformationCard, InformationContent, OptionResult } from './NightInformation';
-import type { Command, NightAction, RoomSnapshot } from '../model';
+import type { DecisionAnswer, NightAction, RoomSnapshot } from '../model';
 import { isStoryteller, remoteWriteBlocked } from '../model';
 import type { BeginSelection } from '../selection/types';
 import { ActionFrame, DeliveryLabel } from './ActionFrame';
@@ -45,7 +45,7 @@ function ChoiceCard({ action, snapshot, send, now }: Props) {
   const [alignment, setAlignment] = useState('');
   const reference = decision?.reference && typeof decision.reference === 'object' && !Array.isArray(decision.reference) ? decision.reference : {};
   const blocked = submission.blocked;
-  const submit = (answer: Command['answer']) => submission.submit(() => send({ type: 'answer', actionId: action.id, answer }));
+  const submit = (answer: DecisionAnswer) => submission.submit(() => send({ type: 'answer', actionId: action.id, answer }));
   let choice: ReactNode;
   let footer: ReactNode;
   if (decision?.type === 'recognition') {

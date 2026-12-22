@@ -22,7 +22,7 @@ export function ownAlchemistGuess(snapshot: RoomSnapshot, source = 'Alchemist') 
 export function declaredFormula(claim?: DeclarationClaim, ability?: string) {
   return formulas.find(item => item.tag === (claim?.type === 'custom' ? claim.tag : ability));
 }
-export function alchemistCommand(snapshot: RoomSnapshot, tag: string | undefined, target: string, intentId: string): Command | undefined {
+export function alchemistCommand(snapshot: RoomSnapshot, tag: string | undefined, target: string, intentId: string): Extract<Command, { type: 'customClaim' }> | undefined {
   const seat = snapshot.seats.find(item => item.id === target && item.playerId && item.alive);
   const source = declaredFormula(undefined, tag)?.source;
   if (!seat || !tag || !source || !alchemistOptions(snapshot, source).some(item => item.tag === tag) || unavailableReason(snapshot, source)) return;

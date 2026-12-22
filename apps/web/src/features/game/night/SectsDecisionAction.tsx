@@ -1,6 +1,6 @@
 import type { RoomTime } from '../roomTime';
 import { useId, useState } from 'react';
-import type { Command, NightAction, RoomSnapshot } from '../model';
+import type { DecisionAnswer, NightAction, RoomSnapshot } from '../model';
 import type { BeginSelection } from '../selection/types';
 import type { SendCommand } from '../panels/types';
 import { gameInformationSchema, type GameInformation, type InformationOption } from '@ticktale/core';
@@ -25,7 +25,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
   const [answer, setAnswer] = useState('');
   const { blocked, submit, submitted } = useActionSubmission(action, snapshot);
   const decision = action.decision!;
-  const submitAnswer = (value: Command['answer']) => submit(() => send({ type: 'answer', actionId: action.id, answer: value }));
+  const submitAnswer = (value: DecisionAnswer) => submit(() => send({ type: 'answer', actionId: action.id, answer: value }));
   const dreamer = decision.dreamerInformation;
   const goodRoles = dreamer?.goodRoles.filter(role => dreamer.pairs.some(pair => pair.goodRole === role)) ?? [];
   const savant = decision.savantInformation;

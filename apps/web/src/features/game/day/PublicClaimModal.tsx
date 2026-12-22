@@ -5,7 +5,7 @@ import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
 import { LiveSeatButton } from '../../single-player/live-storytelling/LiveSeatButton';
-import { remoteWriteBlocked, type Command, type RoomSnapshot } from '../model';
+import { remoteWriteBlocked, type DayClaimCommand, type RoomSnapshot } from '../model';
 import { CharacterToken } from '../selection/SelectionTokens';
 import { VisitFields, type PrivateVisitKind } from './PrivateVisit';
 import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistCommand, alchemistOptions, jugglerProgress, jugglerRemaining, performanceInvitation, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
@@ -26,7 +26,7 @@ export function canOpenPublicClaim(snapshot: RoomSnapshot): boolean {
 
 export function PublicClaimModal({ snapshot, send, onClose, recording }: {
   snapshot: RoomSnapshot;
-  send(command: Command): boolean;
+  send(command: DayClaimCommand): boolean;
   onClose(): void;
   recording?: { name: string; visits: PrivateVisitKind[]; busy: boolean; error: string };
 }) {

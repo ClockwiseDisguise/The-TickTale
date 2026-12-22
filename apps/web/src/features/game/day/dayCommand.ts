@@ -1,5 +1,5 @@
 import type { GameActionDto } from '@ticktale/protocol';
-import type { Command } from '../model';
+import type { DayClaimCommand } from '../model';
 
 export const numberSeat = (id: string | undefined): number => {
   const seat = Number(id);
@@ -8,7 +8,7 @@ export const numberSeat = (id: string | undefined): number => {
 };
 
 /** Same seat action for the player's own form and a storyteller recording it. */
-export function dayCommand(command: Command, backendRole: (role: string) => string): GameActionDto {
+export function dayCommand(command: DayClaimCommand, backendRole: (role: string) => string): GameActionDto {
   switch (command.type) {
     case 'slayerClaim': return { type: 'publicClaim', claim: { type: 'slayer', target: Number(command.id), intentId: command.intentId! } };
     case 'moonchildClaim': return { type: 'publicClaim', claim: { type: 'moonchild', target: Number(command.id), intentId: command.intentId! } };

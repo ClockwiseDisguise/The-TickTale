@@ -44,7 +44,8 @@ it('does not turn several non-demon options into a false choice', () => {
   const send = mount(hostSnapshot({ pendingDeclarationReview: review, declarationReviewDetails: { ...details, registrationPlan } }));
   expect(screen.getByLabelText('特殊提示').textContent).toBe('当前行动不受任何特殊效果影响');
   fireEvent.click(screen.getByRole('button', { name: '确认射击' }));
-  expect(send.mock.calls[0]?.[0].registration?.choices).toEqual([{ queryId: 'read', identity: spy }]);
+  const command = send.mock.calls[0]?.[0];
+  expect(command?.type === 'reviewDeclaration' ? command.registration?.choices : undefined).toEqual([{ queryId: 'read', identity: spy }]);
 });
 
 it.each([
@@ -67,7 +68,8 @@ it.each(['klutz', 'moonchild'])('lets the host resolve %s by alignment, not by f
     declarationReviewDetails: { ...details, actualRole: role, alive: false, registrationPlan } }));
   expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['驳回', '视为善良', '视为邪恶']);
   fireEvent.click(screen.getByRole('button', { name: '视为邪恶' }));
-  expect(send.mock.calls[0]?.[0].registration?.choices).toEqual([{ queryId: 'read', identity: evil }]);
+  const command = send.mock.calls[0]?.[0];
+  expect(command?.type === 'reviewDeclaration' ? command.registration?.choices : undefined).toEqual([{ queryId: 'read', identity: evil }]);
 });
 
 it.each([

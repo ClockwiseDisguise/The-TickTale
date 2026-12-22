@@ -125,7 +125,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   const aiHost = () => roomHost() && latest?.room.storyteller.kind === 'ai';
   function requirePublicSetup() { if (!host() && !aiHost()) throw new Error('此操作仅房主或说书人可用'); if (latest?.game) throw new Error('对局已开始'); }
   function requireSetup() { requireStoryteller(); if (latest?.game) throw new Error('角色已经分发，配置已锁定'); }
-  function current(command: Command): DecisionDto {
+  function current(command: { actionId?: string }): DecisionDto {
     const decisions = latest?.game?.decisions ?? [];
     const card = latest?.game?.actionCards?.find(card => card.cardId === command.actionId);
     const decisionId = card?.decisionId ?? (card && host() ? decisions.find(decision => decision.presentation?.actionId === card.actionId && decision.presentation.stepIndex === card.stepIndex)?.id : undefined) ?? command.actionId;

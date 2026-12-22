@@ -105,7 +105,7 @@ it.each([
   [{type:'jugglerClaim',ids:['2','3'],roleIds:['Imp','Poisoner'],intentId:'juggle-a'},{type:'publicClaim',claim:{type:'roleGuess',guesses:[{target:2,role:'imp'},{target:3,role:'poisoner'}]},intentId:'juggle-a'}],
 ] as const)('maps Sects player action through the authenticated game command: %j',async(command,expected)=>{
   const adapter=start(true);const data=live([],true);data.game!.phase='day';data.game!.busy=false;transport.receive(data);
-  await adapter.dispatch({...command,ids:'ids'in command?[...command.ids]:undefined,roleIds:'roleIds'in command?[...command.roleIds]:undefined});
+  await adapter.dispatch(command.type === 'jugglerClaim' ? { ...command, ids: [...command.ids], roleIds: [...command.roleIds] } : command);
   expect(transport.request).toHaveBeenCalledWith({type:'game.command',payload:{roomId:room.id,command:expected}});
   adapter.dispose?.();
 });
@@ -1267,7 +1267,7 @@ it.each([0, 1])('automatically selects and submits outsider adjustment %i withou
   expect(scriptChoices.map(button => button.querySelector('strong')?.textContent)).toEqual(['暗流涌动', '黯月初升', '梦殒春宵']);
   expect(adapter.getSnapshot().scriptId).toBe('setup-fixture');
   const roles = ['Balloonist', 'Washerwoman', adjustment === 0 ? 'Investigator' : 'Butler', 'Poisoner', 'Imp'];
-  await act(async () => { await adapter.dispatch({ type: 'preset', id: '1', text: roles[0] }); });
+  await act(async () => { await adapter.dispatch({ type: 'preset', id: '1', text: roles[0]! }); });
   const group = screen.getByRole('radiogroup', { name: '调整外来者数量' });
   expect(within(group).getByRole('radio', { checked: true }).textContent).toBe('0');
   await act(async () => {
