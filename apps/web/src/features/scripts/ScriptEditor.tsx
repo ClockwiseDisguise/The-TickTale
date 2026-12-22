@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, CopyPlus, Eye, LayoutGrid, LoaderCircle, Save, Search, Trash2, X } from 'lucide-react';
+import { scriptFeasibility } from '@ticktale/core';
 import type { CustomScriptDto } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
 import { MotionTabs } from '../../shared/motion';
@@ -11,7 +12,7 @@ import { ScriptHints } from './ScriptHints';
 import { ScriptJsonExport } from './ScriptJsonExport';
 import type { ScriptRoster } from './scriptJson';
 import { ScriptPreview } from './ScriptPreview';
-import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, playerRange, unavailableRoles, workshopPlayerLimit, workshopRole } from './roles';
+import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, playerRange, unavailableRoles, workshopRegistry, workshopRole } from './roles';
 import { scriptsApi } from './transport';
 
 const NAME_MAX_CODE_POINTS = 64;
@@ -72,9 +73,11 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
 
   const nameProblem = nameError(name);
   const minProblem = playersError(minPlayers);
-  const maxPlayers = useMemo(() => !roles.length || unavailable.length || minProblem ? null
-    : workshopPlayerLimit({ roles, minPlayers: Number(minPlayers), maxPlayers: MAX_PLAYERS }),
-  [roles, minPlayers, unavailable, minProblem]);
+  const hintMin = Number(minPlayers) || MIN_PLAYERS;
+  const feasibility = useMemo(() => !roles.length || unavailable.length ? null
+    : scriptFeasibility({ roles, minPlayers: hintMin, maxPlayers: MAX_PLAYERS }, workshopRegistry),
+  [roles, hintMin, unavailable.length]);
+  const maxPlayers = minProblem ? null : feasibility?.playerLimit ?? null;
   const roleProblem = roles.length === 0 ? '至少选择一名角色' : roles.length > 100 ? '角色数量不能超过 100' : '';
   const valid = !nameProblem && !minProblem && !roleProblem;
 
@@ -201,7 +204,7 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
           <ul>{SCRIPT_CATEGORIES.map(category => <li key={category} data-category={category}><span>{CATEGORY_NAMES[category]}</span><strong>{counts.get(category) ?? 0}</strong></li>)}</ul>
           {roleProblem && <p className="inline-error" role="alert">{roleProblem}</p>}
         </div>
-        <ScriptHints roles={roles} minPlayers={Number(minPlayers) || MIN_PLAYERS} maxPlayers={maxPlayers ?? MAX_PLAYERS} unavailable={unavailable} />
+        <ScriptHints feasibility={feasibility} minPlayers={hintMin} maxPlayers={maxPlayers ?? MAX_PLAYERS} unavailable={unavailable} />
         <ScriptPreview roles={roles} onRemove={toggle} />
       </aside>
     </div>

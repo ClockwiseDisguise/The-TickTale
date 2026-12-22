@@ -35,6 +35,24 @@ describe('scriptPlayerLimit', () => {
 });
 
 describe('scriptFeasibility', () => {
+  it('keeps the manual limit when a script exceeds the automatic modifier search budget', () => {
+    const modifiers = townsfolk(11).map(role => ({ ...role, setup: { outsiderDelta: 0 } }));
+    const roles = [...modifiers, minion, demon];
+    const script = scriptOf(roles, 5, 7);
+    const result = scriptFeasibility(script, makeRegistry(roles));
+    expect(result.players.some(row => row.playable)).toBe(false);
+    expect(result.playerLimit).toBe(7);
+  });
+
+  it('reports the highest supported count across gaps and null for impossible scripts', () => {
+    const roles = [...townsfolk(8), minion, demon];
+    const registry = makeRegistry(roles);
+    const result = scriptFeasibility(scriptOf(roles), registry);
+    expect(result.players.filter(row => row.playable).map(row => row.players)).toEqual([5, 7]);
+    expect(result.playerLimit).toBe(7);
+    expect(scriptFeasibility(scriptOf(roles, 8), registry).playerLimit).toBeNull();
+  });
+
   it('reports every 5–15 count with a legal composition and its seatable roles', () => {
     const roles = [...townsfolk(3), minion, demon];
     const result = scriptFeasibility(scriptOf(roles), makeRegistry(roles));

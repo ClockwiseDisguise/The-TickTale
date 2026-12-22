@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CircleAlert, CircleCheck } from 'lucide-react';
-import { scriptFeasibility } from '@ticktale/core';
-import { workshopRegistry, type WorkshopRole } from './roles';
+import type { ScriptFeasibility } from '@ticktale/core';
+import type { WorkshopRole } from './roles';
 
 function formatPlayerRanges(counts: readonly number[]): string {
   if (!counts.length) return '';
@@ -21,13 +21,10 @@ function formatPlayerRanges(counts: readonly number[]): string {
   return `${ranges.join('、')} 人`;
 }
 
-export function ScriptHints({ roles, minPlayers, maxPlayers, unavailable }: {
-  roles: readonly string[]; minPlayers: number; maxPlayers: number; unavailable: readonly WorkshopRole[];
+export function ScriptHints({ feasibility, minPlayers, maxPlayers, unavailable }: {
+  feasibility: ScriptFeasibility | null; minPlayers: number; maxPlayers: number; unavailable: readonly WorkshopRole[];
 }) {
   const [inspected, setInspected] = useState<number | null>(null);
-  const feasibility = useMemo(() => (roles.length && !unavailable.length
-    ? scriptFeasibility({ roles, minPlayers, maxPlayers }, workshopRegistry) : null),
-  [roles, minPlayers, maxPlayers, unavailable.length]);
 
   useEffect(() => {
     if (inspected === null) return;

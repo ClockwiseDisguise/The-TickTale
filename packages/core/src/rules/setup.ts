@@ -462,6 +462,8 @@ export interface ScriptRequirementGap {
 }
 
 export interface ScriptFeasibility {
+  /** 允许手动配角的最高人数。超过自动枚举上限时，可能没有对应的自动方案。 */
+  readonly playerLimit: number | null;
   readonly players: readonly ScriptFeasibilityPlayerCount[];
   readonly requirementGaps: readonly ScriptRequirementGap[];
 }
@@ -478,6 +480,7 @@ const SETUP_TEAM_LABELS: Readonly<Record<SetupTeam, string>> = {
 export function scriptFeasibility(script: SetupScript, registry: CharacterRegistry): ScriptFeasibility {
   const players: ScriptFeasibilityPlayerCount[] = [];
   const enough = bluffCapacity(script, registry);
+  let playerLimit: number | null = null;
   for (let count = 5; count <= 15; count += 1) {
     if (count < script.minPlayers || count > script.maxPlayers) {
       players.push({
@@ -487,13 +490,15 @@ export function scriptFeasibility(script: SetupScript, registry: CharacterRegist
       continue;
     }
     const search = searchPoolPlans(script, count, registry);
+    const supported = enough(count, search);
+    if (supported) playerLimit = count;
     players.push(search.plans.length === 0
       ? { players: count, playable: false, reason: unplayableReason(search), roles: [] }
-      : !enough(count, search)
+      : !supported
       ? { players: count, playable: false, reason: '场外善良角色不足 3 个', roles: [] }
       : { players: count, playable: true, roles: [...rolesFromPlans(search.plans)] });
   }
-  return { players, requirementGaps: scriptRequirementGaps(script, registry) };
+  return { playerLimit, players, requirementGaps: scriptRequirementGaps(script, registry) };
 }
 
 function unplayableReason(search: PoolPlanSearch): string {
