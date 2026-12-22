@@ -109,7 +109,7 @@ export const aiPresetResponseSchema = z.strictObject({
 export const deleteAiPresetResponseSchema = z.strictObject({ ok: z.literal(true) });
 
 /** 管理端素材投影：包含停用条目与时间戳；名称规范化由 accounts 裁定。 */
-function adminAssetSchema<T extends z.ZodObject>(schema: T) {
+function adminAssetSchema<T extends z.ZodRawShape>(schema: z.ZodObject<T>) {
   return schema.extend({
     createdAt: timestampSchema,
     updatedAt: timestampSchema,
