@@ -1,8 +1,8 @@
 import { memo, useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { Category } from '../../shared/roles/catalog';
-import { ScriptRoleIcon } from './ScriptRoleIcon';
-import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, matchesQuery, type WorkshopRole } from './roles';
+import { ViewportRoleIcon } from '../../shared/roles/RoleIcon';
+import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, iconRole, matchesQuery, type WorkshopRole } from './roles';
 
 const groups = SCRIPT_CATEGORIES.map(category => ({
   category, roles: WORKSHOP_ROLES.filter(role => role.category === category),
@@ -16,7 +16,7 @@ const RoleOption = memo(function RoleOption({ role, selected, onToggle }: {
   return <button type="button" className="script-role-option" data-category={role.category}
     aria-pressed={selected} title={role.text || role.name} onClick={() => onToggle(role.id)}>
     {selected && <span className="script-role-option__check" aria-hidden="true"><Check size={12} /></span>}
-    <ScriptRoleIcon role={role} size={42} />
+    <ViewportRoleIcon role={iconRole(role)} size={42} />
     <span>{role.name}</span>
   </button>;
 });
@@ -61,7 +61,7 @@ export const ScriptRolePicker = memo(function ScriptRolePicker({ query, selected
       <div className="script-role-grid">
         {unavailable.map(role => <button type="button" key={role.id} className="script-role-option" aria-pressed onClick={() => onToggle(role.id)}
           title={role.text} aria-label={`移除${role.name}`}>
-          <ScriptRoleIcon role={role} size={42} />
+          <ViewportRoleIcon role={iconRole(role)} size={42} />
           <span>{role.name}</span>
         </button>)}
       </div>

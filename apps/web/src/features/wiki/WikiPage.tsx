@@ -3,7 +3,7 @@ import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ChevronRight, Search, X } from 'lucide-react';
 import { CATEGORY_NAMES, ROLES as GAME_ROLES, WIKI_SCRIPTS, matchesRoleSearch, roleSourceLabel } from '../../shared/roles/catalog';
 import type { Category } from '../../shared/roles/catalog';
-import { RoleIcon } from '../../shared/roles/RoleIcon';
+import { ViewportRoleIcon } from '../../shared/roles/RoleIcon';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { MotionTabs } from '../../shared/motion';
@@ -20,6 +20,7 @@ import './wiki.css';
 
 const categories = Object.keys(CATEGORY_NAMES) as Category[];
 const ROLES = GAME_ROLES.map(role => ({ ...role, name: wikiRoleTitle(role.id), text: wikiAbilityText(role.id) }));
+const roleGroups = categories.map(category => ({ category, roles: ROLES.filter(role => role.category === category) }));
 const isEvilCategory = (category: Category) => category === 'minion' || category === 'demon';
 
 export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void; onHome?(): void; offline?: boolean }) {
@@ -34,12 +35,11 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
   const scriptId = wikiScriptIdFromHash(hash);
   const selectedScript = WIKI_SCRIPTS.find(script => script.id === scriptId);
   const favorites = useScriptPreferences(tab === 'scripts' && !offline);
-  const filtered = useMemo(() => {
-    return ROLES.filter(role => (category === 'all' || role.category === category) && matchesRoleSearch(role, query, role.text));
-  }, [query, category]);
-  const groups = categories
-    .map(id => ({ category: id, roles: filtered.filter(role => role.category === id) }))
-    .filter(group => group.roles.length > 0);
+  const groups = useMemo(() => roleGroups
+    .filter(group => category === 'all' || group.category === category)
+    .map(group => query ? { ...group, roles: group.roles.filter(role => matchesRoleSearch(role, query, role.text)) } : group)
+    .filter(group => group.roles.length > 0), [query, category]);
+  const count = groups.reduce((sum, group) => sum + group.roles.length, 0);
   const selectedRole = ROLES.find(role => role.id === selectedId);
   const [articlesByTab, setArticlesByTab] = useState<Partial<Record<WikiTab, RuleArticle>>>({});
   const [failedArticle, setFailedArticle] = useState<string | null>(null);
@@ -145,11 +145,11 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
           </div>
           <div className="wiki-filters" role="group" aria-label="按类别筛选">
             <button type="button" data-category="all" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部<span>{ROLES.length}</span></button>
-            {categories.map(id => <button key={id} type="button" data-category={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{CATEGORY_NAMES[id]}<span>{ROLES.filter(role => role.category === id).length}</span></button>)}
+            {roleGroups.map(({ category: id, roles }) => <button key={id} type="button" data-category={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{CATEGORY_NAMES[id]}<span>{roles.length}</span></button>)}
           </div>
         </div>
-        <p className="wiki-count" role="status">找到 {filtered.length} 个角色</p>
-        {filtered.length === 0
+        <p className="wiki-count" role="status">找到 {count} 个角色</p>
+        {count === 0
           ? <div className="wiki-empty">
             <EmptyState icon={<Search size={30} />} title="没有找到匹配的角色" description="换个关键词，或清除类别筛选。" />
             <button type="button" className="button button--secondary" onClick={clearFilters}>清除筛选</button>
@@ -167,7 +167,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
                 onClick={() => openRole(role.id)}
               >
                 <div className="wiki-role__header">
-                  <RoleIcon role={role} size={46} />
+                  <ViewportRoleIcon role={role} size={46} />
                   <span className="wiki-role__identity">
                     <strong>{role.name}</strong>
                     <span className="wiki-role__tags">

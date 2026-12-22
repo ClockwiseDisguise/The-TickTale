@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openLabBrowser } from './browser-fixture.mjs';
 
-test('workshop loads visible roles, retries one miss and reveals the rest on scroll', { timeout: 120_000 }, async t => {
+test('workshop and wiki load nearby roles, recover missing resources and reveal icons on scroll', { timeout: 120_000 }, async t => {
   const { lab, web, context } = await openLabBrowser(t);
   const url = `http://${lab.host.profile.id}.${new URL(web.url).host}`;
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
@@ -17,6 +17,18 @@ async function checkWorkshop(t, context, url, viewport) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('座位人数', { exact: true }).waitFor();
+  await page.evaluate(() => { location.hash = 'wiki'; });
+  const roles = page.locator('.wiki-role');
+  await roles.first().locator('img').waitFor();
+  const total = await roles.count();
+  const shown = await roles.locator('img').count();
+  t.diagnostic(`wiki at ${viewport.width}px: ${shown}/${total} images mounted`);
+  assert.ok(shown > 0 && shown < total, 'offscreen wiki images must wait for scrolling');
+  await roles.last().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector('.wiki-group:last-of-type .wiki-role:last-child img')?.naturalWidth > 0);
+  await page.getByRole('searchbox').fill('洗衣妇');
+  await page.getByRole('button', { name: '查看洗衣妇的百科详情' }).click();
+  await page.getByRole('heading', { name: '洗衣妇', level: 1 }).waitFor();
   await page.evaluate(() => { location.hash = 'scripts'; });
   const create = page.getByRole('button', { name: '新建剧本', exact: true }).first();
   await create.waitFor();
