@@ -1,0 +1,220 @@
+import { useId, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRoundCog, Users } from 'lucide-react';
+import { AppHeader, type AccountMenuProps } from '../../../app/shell/AppHeader';
+import { MotionTabs, usePanelMotion } from '../../../shared/motion';
+import { roleById } from '../../../shared/roles/catalog';
+import { theme } from '../../../shared/theme';
+import type { RoomEntry } from '../../../shared/types';
+import { notify } from '../../../shared/ui/useToast';
+import { useGuestExit } from '../../single-player/guest';
+import type { tutorialStep } from '../../single-player/GuestGuide';
+import { GuestTourPanel } from '../../single-player/GuestTourPreview';
+import { MobileRoomHeader } from '../mobile/MobileRoomHeader';
+import { liveRoomTabs, MobileRoomNav, type RoomTab } from '../mobile/MobileRoomNav';
+import { MobileSelectionDock } from '../mobile/MobileSelectionDock';
+import { isStoryteller, type RoomSnapshot } from '../model';
+import type { RoomTime } from '../roomTime';
+import { SeatDisplaySettings } from '../seats/SeatDisplaySettings';
+import { SeatRing } from '../seats/SeatRing';
+import { SelectionBanner } from '../selection/SelectionBanner';
+import { selectionReady } from '../selection/types';
+import type { useRoomSelection } from '../selection/useRoomSelection';
+import { playerName } from '../text/playerName';
+import { PrivateVoicePanel, VoiceBar } from '../voice/VoiceRoom';
+import { StaticSummary } from './StaticSummary';
+import type { StaticTab, useRoomPanels } from './useRoomPanels';
+
+const tableTabs = {
+  status: { name: '对局状态', compactName: '座位', icon: Users },
+  script: { name: '剧本信息', compactName: '剧本', icon: BookOpen },
+  members: { name: '房间管理', compactName: '房间管理', icon: UserRoundCog },
+};
+
+interface Props {
+  room: RoomEntry;
+  snapshot: RoomSnapshot;
+  now: RoomTime;
+  active: boolean;
+  publicDeclarationOpen: boolean;
+  tour?: ReturnType<typeof tutorialStep>;
+  panels: ReturnType<typeof useRoomPanels>;
+  picker: ReturnType<typeof useRoomSelection>;
+  header: {
+    roomTitle: string;
+    roomHeadingControl?: ReactNode;
+    account?: AccountMenuProps;
+    mobileAccount?: AccountMenuProps;
+    renderTitle?(mobileDetails?: ReactNode): ReactNode;
+    leave(): void;
+    tutorialButton?: ReactNode;
+    grouped: boolean;
+    seatDisplay: ComponentProps<typeof SeatDisplaySettings>;
+  };
+  table: Record<StaticTab, ReactNode> & { snapshot: RoomSnapshot };
+  actions: {
+    chatUnread: boolean;
+    storytellerHasPendingDecision: boolean;
+    render(tab: RoomTab, visible: boolean): ReactNode;
+  };
+}
+
+function GuestThemeSwitch() {
+  const current = useSyncExternalStore(theme.subscribe, theme.read);
+  const name = useId();
+  return <div className="room-theme" role="radiogroup" aria-label="界面主题">
+    {([['system', '系统'], ['dark', '深色'], ['light', '浅色']] as const).map(([value, label]) =>
+      <label key={value} title={value === 'system' ? '跟随浏览器外观' : undefined}>
+        <input type="radio" className="sr-only" name={name} value={value}
+          checked={current === value} onChange={() => theme.write(value)} />
+        <span>{label}</span>
+      </label>)}
+  </div>;
+}
+
+export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclarationOpen, tour, panels, picker, header, table, actions }: Props) {
+  const { roomTitle, roomHeadingControl, account, mobileAccount, leave, tutorialButton, grouped } = header;
+  const { chatUnread, storytellerHasPendingDecision } = actions;
+  const {
+    live, isCompactViewport, liveSettingsOpen, setLiveSettingsOpen, speechHost, setStaticTab, dynamicTab,
+    mobileView, tabs, storytellerTabs, retainedTabs, showDynamic, showTable,
+    staticPanel, dynamicPanel, staticContent, dynamicContent,
+  } = panels;
+  const {
+    selection, staticTab, bannerSelection, showSelectionDock, finishSelection, cancelSelection, onSelectionExited,
+  } = picker;
+  const exitGuest = useGuestExit();
+  const host = isStoryteller(snapshot);
+  const backLabel = exitGuest ? '结束游客体验' : '返回大厅';
+  const panelId = useId();
+  const displayed = tour?.snapshot ?? snapshot;
+  const activeMobileView = tour ? tour.table ? 'table' : 'dynamic'
+    : liveSettingsOpen ? 'dynamic' : selection && !publicDeclarationOpen ? 'table' : mobileView;
+  const staticHidden = isCompactViewport && activeMobileView !== 'table';
+  const dynamicHidden = isCompactViewport && activeMobileView !== 'dynamic';
+  usePanelMotion(staticContent, staticHidden ? null : staticTab);
+  usePanelMotion(dynamicContent, dynamicHidden ? null : dynamicTab);
+  const mobilePanelClass = (inactive: boolean) => isCompactViewport ? inactive ? ' game-box--mobile-hidden' : ' game-box--mobile-active' : '';
+  const staticOrder: StaticTab[] = isCompactViewport ? ['status', 'script', 'members'] : ['status', 'members', 'script'];
+  const shownTabs = tabs.filter(tab => !isCompactViewport || snapshot.viewer !== 'spectator' || ['vote', 'chat', 'logs', 'settlement'].includes(tab.id));
+  if (liveSettingsOpen) shownTabs.push({ id: 'settings', name: '对局设置' });
+  const selectionNames = showSelectionDock && selection ? selection.selected.map(id => {
+    if (selection.kind === 'roles') return roleById(id)?.name ?? snapshot.roles.find(role => role.id === id)?.name ?? id;
+    const seat = snapshot.seats.find(item => item.id === id);
+    return seat ? playerName(seat.number, seat.name) : id;
+  }) : [];
+
+  async function copyRoomCode() {
+    try {
+      await navigator.clipboard.writeText(room.id);
+    } catch {
+      notify(`复制失败，请手动复制房间号：${room.id}`, 'error');
+    }
+  }
+  const toggleSettings = () => {
+    if (live && snapshot.phase !== 'setup') setLiveSettingsOpen(open => !open);
+    else showDynamic('settings');
+  };
+  const canOpenHeaderSettings = host || snapshot.storytellerKind === 'ai' || speechHost;
+  const settings = <SeatDisplaySettings {...header.seatDisplay}
+    gameSettings={grouped && canOpenHeaderSettings ? {
+      label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: toggleSettings,
+    } : undefined}
+    themeSwitch={exitGuest || room.profile.guest ? <GuestThemeSwitch /> : undefined} />;
+  const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
+    role="status" title="重连后将自动同步最新对局状态。"><i aria-hidden="true" />
+    {snapshot.network.connection === 'connected' ? '已连接' : snapshot.network.connection === 'connecting' ? '正在连接' : '连接中断，正在重连'}
+  </span>;
+  const roomMeta = <>
+    {live ? !isCompactViewport && displayed.phase !== 'setup' && <button type="button" className="button button--secondary button--small"
+      aria-pressed={liveSettingsOpen} disabled={!!selection} onClick={toggleSettings}><Dices size={16} />对局设置</button>
+    : <button type="button" className="room-code" title="复制房间号" aria-label={`复制房间号 ${room.id}`} onClick={() => void copyRoomCode()}>
+      #{room.id}<Copy size={13} aria-hidden="true" />
+    </button>}
+    <span className={`identity-badge identity-badge--${room.viewer}`}>
+      {host ? <Shield size={14} /> : room.viewer === 'spectator' ? <Eye size={14} /> : <Moon size={14} />}
+      {host ? '说书人' : room.viewer === 'spectator' ? '观众' : '玩家'}
+    </span>
+  </>;
+  const mobileDetails = <>{roomMeta}{roomStatus}</>;
+  const customTitle = header.renderTitle?.(isCompactViewport ? mobileDetails : undefined);
+  const displayedStaticTab = tour ? 'status' : staticTab;
+  const displayedTab = tour?.tab ?? dynamicTab;
+  const displayedTabs = !tour ? tabs : live ? liveRoomTabs(displayed).flatMap(id => storytellerTabs.filter(tab => tab.id === id)) : storytellerTabs;
+
+  return <>
+    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '线下说书' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
+      control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
+      customTitle={customTitle} details={mobileDetails} settings={<>{tutorialButton}<VoiceBar mobile />{settings}</>}
+      onOpenRoomSettings={!grouped && canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
+      roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
+      account={mobileAccount ?? account} onLeave={leave} blocked={publicDeclarationOpen} />
+      : account && <div inert={publicDeclarationOpen}><AppHeader {...account} onHome={leave} /></div>)}
+
+    <main className="game-workspace" inert={publicDeclarationOpen}>
+      {!isCompactViewport && <div className="room-heading">
+        <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
+          <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
+        </div>
+        <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
+        <div className="room-heading__meta">{tutorialButton}{roomMeta}</div>
+      </div>}
+      <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
+        <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">
+          <div className="game-box__heading">
+            <MotionTabs activeKey={displayedStaticTab} className="game-tabs game-tabs--table" label="对局展示">
+              {staticOrder.map(tab => {
+                const entry = tableTabs[tab];
+                return <button key={tab} type="button" role="tab" disabled={publicDeclarationOpen || (!!selection && staticTab !== tab)}
+                  aria-selected={displayedStaticTab === tab} aria-controls={`${panelId}-static`} id={`${panelId}-tab-${tab}`}
+                  onClick={() => {
+                    if (tab === 'members' && staticContent.current) staticContent.current.scrollTop = 0;
+                    setStaticTab(tab);
+                  }} className={displayedStaticTab === tab ? 'is-active' : ''}>
+                  {!isCompactViewport && <entry.icon size={16} />}{isCompactViewport ? entry.compactName : entry.name}
+                </button>;
+              })}
+            </MotionTabs>
+            {!(live && displayedStaticTab === 'members') && (!isCompactViewport || (!selection && displayedStaticTab !== 'members')) && <StaticSummary snapshot={tour?.snapshot ?? table.snapshot} tab={displayedStaticTab} />}
+            {bannerSelection && <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection}
+              exiting={!selection} onExited={onSelectionExited} mobile={isCompactViewport} showCancel={!showSelectionDock} />}
+          </div>
+          {tour && <div className="game-box__content" data-guest-preview="table" inert>
+            <SeatRing snapshot={tour.snapshot} compact={isCompactViewport} now={0} selection={null}
+              onSeat={() => {}} onChoose={() => {}} onManage={() => {}} />
+          </div>}
+          <div ref={staticContent} hidden={!!tour} id={`${panelId}-static`} role="tabpanel" aria-labelledby={`${panelId}-tab-${staticTab}`} className="game-box__content">
+            {table[staticTab]}
+          </div>
+        </section>
+        <section ref={dynamicPanel} hidden={dynamicHidden} className={`game-box game-box--dynamic${mobilePanelClass(dynamicHidden)}`} tabIndex={-1} aria-label="角色与对局操作">
+          {!isCompactViewport && <MotionTabs activeKey={displayedTab} className="game-tabs game-tabs--dynamic"
+            style={{ gridTemplateColumns: `repeat(${displayedTabs.length}, minmax(0, 1fr))` }} label="对局操作">
+            {displayedTabs.map(tab => <button type="button" disabled={publicDeclarationOpen || (!!live && !!selection)} key={tab.id} role="tab"
+              id={`${panelId}-tab-${tab.id}`} aria-selected={displayedTab === tab.id} aria-controls={`${panelId}-dynamic`}
+              className={displayedTab === tab.id ? 'is-active' : ''} onClick={() => showDynamic(tab.id)}>
+              {tab.name}{!tour && tab.id === 'decisions' && storytellerHasPendingDecision && <i className="game-tab-dot" aria-hidden="true" />}
+            </button>)}
+          </MotionTabs>}
+          {tour && <div className="game-box__content" data-guest-preview="dynamic" inert>
+            <div className="game-dynamic-view"><GuestTourPanel scene={tour.scene} snapshot={tour.snapshot} room={room} /></div>
+          </div>}
+          <div ref={dynamicContent} hidden={!!tour} className="game-box__content" id={`${panelId}-dynamic`} role="tabpanel"
+            aria-labelledby={isCompactViewport || liveSettingsOpen ? undefined : `${panelId}-tab-${dynamicTab}`}
+            aria-label={isCompactViewport || liveSettingsOpen ? shownTabs.find(tab => tab.id === dynamicTab)?.name : undefined}>
+            {/* 保留已访问的移动面板和聊天室，切换视图不丢失输入、草稿和滚动位置。 */}
+            {shownTabs.filter(tab => tab.id === dynamicTab || (tab.id === 'settings' && speechHost)
+              || retainedTabs.includes(tab.id) || (isCompactViewport && tab.id === 'chat'))
+              .map(tab => <div key={tab.id} className={`game-dynamic-view${tab.id === 'chat' ? ' game-dynamic-view--chat' : ''}`}
+                hidden={tab.id !== dynamicTab}>{actions.render(tab.id, active && !publicDeclarationOpen && !dynamicHidden && tab.id === dynamicTab)}</div>)}
+          </div>
+        </section>
+      </div>
+      {showSelectionDock && selection && <MobileSelectionDock selection={selection} names={selectionNames} onCancel={cancelSelection}
+        onReturn={() => { if (selectionReady(selection)) finishSelection(true); }} />}
+      {active && isCompactViewport && <PrivateVoicePanel invitationsOnly />}
+      {active && isCompactViewport && <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}
+        current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
+        onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
+    </main>
+  </>;
+}
