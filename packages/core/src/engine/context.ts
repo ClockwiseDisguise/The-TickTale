@@ -15,6 +15,7 @@ export { EngineContextError } from './context/errors.js';
 import { createChooseContext } from './context/choose-context.js';
 import { createRoleLifecycle } from './context/role-lifecycle.js';
 import { createGrantRuntime } from './context/grants.js';
+import { buildDeliverySection } from './context/delivery.js';
 import { createNotificationRuntime } from './context/notifications.js';
 import { createContextRuntime, type ActiveAction } from './context/runtime.js';
 import { NO_NIGHT, type InternalContextOptions } from './context/types.js';
@@ -35,7 +36,7 @@ import { isAliveForRules } from '../domain/player.js';
 import type { Role, RoleId } from '../domain/role.js';
 import { statusOf } from '../domain/status.js';
 import { recordGameEvent } from '../journal/index.js';
-import {announcementFactSchema, gameInformationSchema, journalEventSchema} from '../journal/index.js';
+import {journalEventSchema} from '../journal/index.js';
 import { createInteractionContext } from '../interactions/context.js';
 import { emptyInteractionRegistry } from '../interactions/registry.js';
 import {
@@ -578,6 +579,11 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       actionId: presentation.actionId, presentation,
       event,
     });
+    const delivery = buildDeliverySection({
+      state, self, plugin, presentationRole, ability, runtime, deps, emitTruth, nextPresentation,
+      allowsInformation: notifications.allowsInformation, markWake,
+      isIdentityPending: seat => roleLifecycle.isIdentityPending(seat),
+    });
     const action: ActionContext = {
       get id() { return runtime.getActionId(); },
       async run(key, operation, runOptions) {
@@ -635,52 +641,6 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
           ...(rule.type === 'information.rulingRecorded' ? { abilityInstanceId: ability.instanceId } : {})});
       },
     };
-    async function deliver(recipientSeat: number, info: GameInformation, channel: 'ability' | 'setup', revealSource = false): Promise<void> {
-      const actualMessage = gameInformationSchema.parse(info);
-      if (recipientSeat === STORYTELLER_SEAT) {
-        emitTruth({
-          type: 'ruling.made',
-          abilityKey: runtime.activeAction?.key ?? 'information',
-          role: ability.role,
-          rule: 'storytellerInformation',
-          answer: actualMessage,
-        });
-        return;
-      }
-      if (!findPlayer(state, recipientSeat)) {
-        throw new EngineContextError(`no player occupies seat ${recipientSeat}`);
-      }
-      if (actualMessage.type === 'identity' && roleLifecycle.isIdentityPending(recipientSeat)) return;
-      if (!notifications.allowsInformation(recipientSeat, actualMessage)) return;
-      const presentation = nextPresentation();
-      const actionId = presentation.actionId;
-      const concealedIdentity = plugin?.concealedInformationSource === true;
-      const lastIdentity = concealedIdentity ? [...state.journal.entries].reverse().find(entry => entry.event.type === 'information.received'
-        && entry.event.recipientSeat === recipientSeat && entry.event.actualMessage.type === 'identity')?.event : undefined;
-      const displayRole = concealedIdentity ? actualMessage.type === 'identity' ? actualMessage.role
-        : lastIdentity?.type === 'information.received' && lastIdentity.actualMessage.type === 'identity' ? lastIdentity.actualMessage.role : undefined : presentationRole;
-      if (channel === 'setup' && actualMessage.type === 'identity' && actionId) {
-        const previous = [...state.journal.entries].reverse().find(entry => entry.event.type === 'information.received'
-          && entry.event.recipientSeat === recipientSeat);
-        if (previous?.actionId === actionId && previous.event.type === 'information.received'
-          && JSON.stringify(previous.event.actualMessage) === JSON.stringify(actualMessage)) return;
-      }
-      if (deps.beforeInformation) await deps.beforeInformation(recipientSeat, actualMessage, actionId);
-      if (channel === 'ability' && recipientSeat === self.seat) markWake();
-      recordGameEvent(state, {
-        audience: { kind: 'seat', seat: recipientSeat },
-        ...(recipientSeat === self.seat ? { actorSeat: self.seat } : {}),
-        actionId,
-        presentation,
-        event: {
-          type: 'information.received',
-          recipientSeat,
-          ...((recipientSeat === self.seat || revealSource) && displayRole ? { displayRole } : {}),
-          channel,
-          actualMessage,
-        },
-      });
-    }
     const notifyChosen = async (targets: readonly PlayerRef[], chooser = { seat: self.seat, alive: current?.alive ?? true }) => {
       if (state.phase !== 'night') return;
       for (const target of targets) {
@@ -1133,25 +1093,11 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       // Death reactions use an ordinary context but may enqueue a newly gained wake.
       night: night === NO_NIGHT ? deps.activeNightControl?.(seat, role, granted) ?? night : night,
       action,
-      inform: async (info: GameInformation) => deliver(self.seat, info, 'ability'),
-      informAbilityPlayer: async (target: PlayerRef, info: GameInformation, options?: { readonly revealSource?: boolean }) => deliver(target.seat, info, 'ability', options?.revealSource),
-      announce: async (text, fact) => {
-        const entry = recordGameEvent(state, { audience: { kind: 'public' }, event: {
-          type: 'ability.announced', text, ...(fact ? { fact: announcementFactSchema.parse(fact) } : {}),
-        } });
-        deps.onPublicAnnouncement?.(entry);
-      },
-      announceLife: async target => {
-        const player = findPlayer(state, target.seat);
-        if (!player) throw new EngineContextError('unknown life announcement target');
-        const latest = state.journal.entries.findLast(entry => entry.audience.kind === 'public'
-          && entry.event.type === 'life.announced' && entry.event.seat === player.seat)?.event;
-        const alive = isAliveForRules(player);
-        if (latest?.type === 'life.announced' && latest.alive === alive) return;
-        const entry = recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: player.seat, alive, atDawn: false } });
-        deps.onPublicAnnouncement?.(entry);
-      },
-      informPlayer: async (target: PlayerRef, info: GameInformation) => deliver(target.seat, info, 'setup'),
+      inform: delivery.inform,
+      informAbilityPlayer: delivery.informAbilityPlayer,
+      announce: delivery.announce,
+      announceLife: delivery.announceLife,
+      informPlayer: delivery.informPlayer,
       kill: async (target: PlayerRef, killOptions?: KillOptions): Promise<DeathOutcome> => {
         if (!killOptions?.tags?.includes('pierce') && !hostTags.includes('pierce')
           && (interrupted || await intercept([target], killOptions?.sourceSeat ?? self.seat, 'effect'))) {
