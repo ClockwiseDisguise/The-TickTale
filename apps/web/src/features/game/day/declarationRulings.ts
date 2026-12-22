@@ -1,5 +1,5 @@
 import { journalRoleName } from '../journal/journalRendering';
-import { isStoryteller, type Command, type RoomSnapshot } from '../model';
+import { isStoryteller, type DeclarationRegistration, type RoomSnapshot } from '../model';
 import type { DeclarationClaim, PublicClaimRoleId } from './declarations';
 import { CLAIM_META } from './declarations';
 
@@ -7,7 +7,7 @@ type Details = NonNullable<RoomSnapshot['declarationReviewDetails']>;
 type Plan = NonNullable<Details['registrationPlan']>;
 type Query = Plan['queries'][number];
 type Identity = Query['candidates'][number];
-export type Ruling = { label: string; registration?: Command['registration']; statementTruth?: boolean };
+export type Ruling = { label: string; registration?: DeclarationRegistration; statementTruth?: boolean };
 
 const impairedCopy: Partial<Record<PublicClaimRoleId, string>> = {
   Slayer: '本次射击不会生效。',
@@ -46,7 +46,7 @@ function preferred(query: Query, matches: (candidate: Identity) => boolean) {
     && candidate.alignment === actual.alignment && candidate.team === actual.team) ?? query.candidates.find(matches);
 }
 
-function registration(plan: Plan, identities: Identity[]): Command['registration'] {
+function registration(plan: Plan, identities: Identity[]): DeclarationRegistration {
   return {
     planId: plan.id, revision: plan.revision, authorityRevision: plan.authorityRevision,
     choices: plan.queries.map((query, index) => ({ queryId: query.id, identity: identities[index]! })),

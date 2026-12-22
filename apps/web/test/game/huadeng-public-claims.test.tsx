@@ -38,7 +38,9 @@ it.each([true, false])('驿使选角和歌伶假称只依赖当前剧本，代�
   expect(send).not.toHaveBeenCalled();
   click('利维坦');
   click(live ? '记录声明' : '声明在场');
-  expect(dayCommand(send.mock.calls[0]![0], id => id.toLowerCase())).toMatchObject({
+  const declaration = send.mock.calls[0]![0];
+  if (declaration.type !== 'customClaim') throw new Error('expected customClaim');
+  expect(dayCommand(declaration, id => id.toLowerCase())).toMatchObject({
     type: 'publicClaim', claim: { type: 'custom', tag: 'yishi', text: 'leviathan' },
   });
   fireEvent.click(screen.getByRole('tab', { name: /歌伶/ }));
@@ -81,9 +83,10 @@ it('说书人受理歌伶后，玩家卡从举手切换到只含报名者的多�
     const send = vi.fn((_command: Command) => true);
     const actor = render(<MyRolePanel snapshot={player()} room={playerRoom} send={send} begin={() => {}} now={now} />);
     click('发起演出');
-    expect(send.mock.calls[0]![0]).toMatchObject({ type: 'customClaim', key: 'geling' });
+    const geling = send.mock.calls[0]![0];
+    expect(geling).toMatchObject({ type: 'customClaim', key: 'geling' });
     actor.unmount();
-    const show = game.dispatch({ type: 'publicClaim', claim: { type: 'custom', tag: 'geling', text: send.mock.calls[0]![0].text }, intentId: 'show' }, viewer);
+    const show = game.dispatch({ type: 'publicClaim', claim: { type: 'custom', tag: 'geling', text: geling.type === 'customClaim' ? geling.text ?? '' : '' }, intentId: 'show' }, viewer);
     void show.catch(() => {});
     await expect.poll(() => game.snapshot(host).pendingDeclarationReview?.actor).toBe(2);
     const hostView = read().snapshot;

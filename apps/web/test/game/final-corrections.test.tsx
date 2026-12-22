@@ -45,7 +45,7 @@ it.each([false,true])('requires explicit ghost consent after real Slayer death a
  adapter=createRemoteAdapter(entry); adapter.subscribe(()=>{}); transport.status('connected');transport.receive(dto());
  expect(adapter.getSnapshot().nomination?.hands?.['5']?.useDeadVote).toBe(false);
  adapter.dispose?.(); adapter=createRemoteAdapter(entry); adapter.subscribe(()=>{});transport.status('connected');transport.receive(dto());
- const send=vi.fn((command: import('../../src/features/game/model').Command)=>{game.setVote(5,vote.id,command.yes===true,command.useDeadVote===true);return true;});
+ const send=vi.fn((command: import('../../src/features/game/model').Command)=>{game.setVote(5,vote.id,command.type==='vote'&&command.yes===true,command.type==='vote'&&command.useDeadVote===true);return true;});
  const props={snapshot:adapter.getSnapshot(),room:entry,send,begin(){},now:0};
  const ui=render(<VotingPanel {...props}/>);
  expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);

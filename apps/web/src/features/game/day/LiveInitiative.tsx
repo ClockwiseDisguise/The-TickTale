@@ -3,7 +3,7 @@ import { Megaphone, MessageCircle } from 'lucide-react';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import type { GameDto } from '@ticktale/protocol';
 import { useLive } from '../../single-player/live-storytelling/context';
-import { remoteWriteBlocked, type Command, type RoomSnapshot } from '../model';
+import { remoteWriteBlocked, type DayClaimCommand, type RoomSnapshot } from '../model';
 import type { PanelProps } from '../panels/types';
 import { playerName } from '../text/playerName';
 import { dayCommand } from './dayCommand';
@@ -44,7 +44,7 @@ export function LiveInitiative({ snapshot, begin }: Pick<PanelProps, 'snapshot' 
   useEffect(() => { if (speaker && !selected) setSpeaker(''); }, [speaker, selected]);
   if (!live || !day || !choices.length) return null;
 
-  const send = (command: Command) => {
+  const send = (command: DayClaimCommand) => {
     if (!selected || day.busy || remoteWriteBlocked(snapshot)) return false;
     setError('');
     const backendRole = (id: string) => snapshot.roles.find(role =>

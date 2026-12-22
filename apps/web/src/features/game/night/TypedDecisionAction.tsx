@@ -5,7 +5,7 @@ import type { BeginSelection } from '../selection/types';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Check, Send } from 'lucide-react';
 import type { DecisionDto } from '@ticktale/protocol';
-import type { Command, RoomSnapshot } from '../model';
+import type { DecisionAnswer, RoomSnapshot } from '../model';
 import { useActionSubmission } from './useActionDraft';
 import type { SendCommand } from '../panels/types';
 import { nightActionName } from './actionNames';
@@ -53,7 +53,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   const title = decision.type === 'confirmation' && reference.ability === 'slayer' ? '猎手' : nightActionName(action);
   const submission = useActionSubmission(action, snapshot);
   const blocked = submission.blocked;
-  const submit = (answer: Command['answer']) => submission.submit(() => send({ type:'answer',actionId:action.id,answer }));
+  const submit = (answer: DecisionAnswer) => submission.submit(() => send({ type:'answer',actionId:action.id,answer }));
   const form = decision.information?.shape === 'choice' ? undefined : decision.information;
   const values = form ? informationValues(form) : [];
   const allowed = action.canAnswer !== false && decision.canAnswer !== false;
@@ -140,7 +140,7 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
 
 function RegistrationChoice({ registration, snapshot, begin, decisionId, blocked, submit, render }: {
   registration: NonNullable<DecisionDto['registration']>; snapshot: RoomSnapshot; begin: BeginSelection;
-  decisionId: string; blocked: boolean; submit: (answer: Command['answer']) => unknown;
+  decisionId: string; blocked: boolean; submit: (answer: DecisionAnswer) => unknown;
   render(choice: ReactNode, footer: ReactNode): ReactNode;
 }) {
   const [selectedRole, setSelectedRole] = useState<string>();
