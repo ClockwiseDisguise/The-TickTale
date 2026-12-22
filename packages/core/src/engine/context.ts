@@ -3,10 +3,9 @@ import { collectGroupChoices } from '../action/group-choice.js';
 import { demonPlayers, setDemonHolder } from '../rules/demon-presence.js';
 import {baseWinVerdict, evaluateWinCondition} from '../rules/win-condition.js';
 import { createSystemRuntime } from '../system/system-runtime.js';
-import { grimoirePerceptions, parseGrimoireAnswer } from '../plugin/grimoire.js';
 import { previewDeath } from '../death/death-preview.js';
 import { createRegistrationPlanner } from '../registration/registration-options.js';
-import { prepareDeclarationRegistration, type DeclarationRegistration } from '../day/declaration-review.js';
+import type { DeclarationRegistration } from '../day/declaration-review.js';
 import type { DeclarationRegistrationReview } from '../day/ability-types.js';
 import type { ActionPresentationRef } from '../action/presentation.js';
 import { pluginHistory } from './plugin-history.js';
@@ -18,6 +17,8 @@ import { createGrantRuntime } from './context/grants.js';
 import { buildDeliverySection } from './context/delivery.js';
 import { createNotificationRuntime } from './context/notifications.js';
 import { createContextRuntime, type ActiveAction } from './context/runtime.js';
+import { openGrimoireDecision } from './context/grimoire.js';
+import { prepareDeclarationFor } from './context/declarations.js';
 import { NO_NIGHT, type InternalContextOptions } from './context/types.js';
 import {
   findCandidates,
@@ -476,25 +477,9 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
       const { actorSeat: _requestedActor, ...content } = question;
       const attributed = { ...content, presentation, ...(isStoryteller ? {} : { actorSeat: self.seat }), roleId: ability.role };
       if (question.type === 'freeform' && question.form?.type === 'grimoire') {
-        const perceptionRoles = grimoirePerceptions(registry, question.form.roles);
-        const form = { ...question.form, perceptionRoles, perceivedRoles: [...new Set(Object.values(perceptionRoles).flat())] };
-        const valid = () => plugin?.grimoire?.access === true && ability.active && mode === 'actual';
-        return gateway.open({ kind: 'storyteller', id: runtime.nextDecisionId(),
-          question: { ...attributed, form },
-          parse: answer => parseGrimoireAnswer(form, answer),
-          grimoireCapability: { valid, project: rows => {
-            if (!valid()) return undefined;
-            let projected: readonly import('../storyteller/decision-point.js').GrimoireSeat[] = structuredClone(rows);
-            for (const owner of state.players) {
-              const project = registry.get(owner.role)?.grimoire?.project;
-              if (!project || !abilityPresent(state, registry, owner)) continue;
-              const context = buildContext(owner);
-              const next = project({ self: context.self, players: context.players, state: context.state, ability: context.ability }, { observer: self.seat, players: projected });
-              if (!next) return undefined;
-              projected = structuredClone(next);
-            }
-            return context.interactions.projectGrimoire({ observer: self.seat, abilityRole: ability.role, players: projected });
-          }},
+        return openGrimoireDecision({
+          form: question.form, attributed, gateway, registry, state, plugin, ability, mode, self, runtime, buildContext,
+          getContext: () => context,
         });
       }
       const answer = await decide(attributed);
@@ -1137,13 +1122,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & {
     nextActionId: () => runtime.nextSystemActionId(),
   });
   return { projectRelease: effects.projectRelease, finishRoleCleanup: roleLifecycle.finishRoleCleanup, flushIdentities: roleLifecycle.flushIdentities, expireRetentions: roleLifecycle.expireRetentions, buildContext, buildGrantedContext, buildNightContext, systemView: systems.view, runSystemAction: systems.run,
-    prepareDeclarationRegistration: (player, review) => prepareDeclarationRegistration(state, review, {
-      registry, buildContext, context: buildContext(player), actionId: runtime.nextActionId(),
-      queryId: runtime.nextDeclarationQueryId(),
-      snapshot: () => {
-        const { journal: _journal, ...game } = state;
-        return { revision: effects.revision, game, memories: [...pluginStates] };
-      },
+    prepareDeclarationRegistration: (player, review) => prepareDeclarationFor(player, review, {
+      state, registry, pluginStates, runtime, effects, buildContext,
     }),
   };
 }
