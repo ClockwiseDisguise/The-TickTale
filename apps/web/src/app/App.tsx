@@ -34,7 +34,6 @@ async function checkRoom(room: RoomEntry): Promise<RoomCheck> {
 }
 function routedRoom(): RoomEntry | null { return location.hash.startsWith('#room/') ? readAuthorizedRoom() : null; }
 function routedSinglePlayer(): SinglePlayerMode | null {
-  if (location.hash === '#simulation-modes') return 'manual';
   const route = location.hash.split('/');
   if (route[0] !== '#single-player') return null;
   if (route[1] === 'live-storytelling' && route.length <= 3) return 'live-storytelling';

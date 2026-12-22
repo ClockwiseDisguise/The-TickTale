@@ -19,7 +19,7 @@ it('游客只能主持本浏览器的临时线下局，刷新可继续，结束�
   }
   try {
     expect((await post('', '', create, 'https://unrelated.invalid')).status).toBe(403);
-    expect((await post('', '', { mode: 'ai-storyteller' })).status).toBe(403);
+    expect((await post('', '', { mode: 'manual' })).status).toBe(403);
     const response = await post();
     const first = await state(response);
     expect(first.mode).toBe('live-storytelling');
