@@ -1,12 +1,13 @@
 import { createRoomTime } from './roomTime';
 import { playerName } from './text/playerName';
-import { canPick, selectionReady } from './selection/types';
-import { resolveActionSelection, resolveSelectionEligible, sameList, sameSelectionBounds } from './selection/resolve';
+import { selectionReady } from './selection/types';
+import { useRoomSelection } from './selection/useRoomSelection';
+import { useRoomPanels, type StaticTab } from './room/useRoomPanels';
 import { GameSky, useSkyPhase } from './room/GameSky';
 import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/GrimoirePanel';
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRoundCog, Users } from 'lucide-react';
 import { theme } from '../../shared/theme';
 import { useLive } from '../single-player/live-storytelling/context';
@@ -26,10 +27,9 @@ import { notify } from '../../shared/ui/useToast';
 import { MotionTabs, usePanelMotion } from '../../shared/motion';
 import { compactViewportQuery, phoneViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { createRemoteAdapter } from './adapter/createRemoteAdapter';
-import { CATEGORY_NAMES, roleById } from '../../shared/roles/catalog';
-import type { Category } from './model';
+import { roleById } from '../../shared/roles/catalog';
 import type { Command, GameAdapter, RoomMember, RoomSnapshot, Seat } from './model';
-import { canEditAiSpeech, guestAiRestricted, isStoryteller, remoteWriteBlocked } from './model';
+import { isPreparing, guestAiRestricted, isStoryteller, remoteWriteBlocked } from './model';
 import { DawnDialog, useDawnNotice } from './room/DawnNotice';
 import { RoomMembersPanel } from './room/RoomMembersPanel';
 import { RoomEndDialog, type RoomEndAction } from './room/RoomEndDialog';
@@ -49,7 +49,6 @@ import { useSeatNotes } from './seats/useSeatNotes';
 import { SelectionBanner } from './selection/SelectionBanner';
 import { StaticSummary } from './room/StaticSummary';
 import type { SeatView } from './seats/seatView';
-import type { Selection } from './selection/types';
 import { ChatPanel } from './panels/ChatPanel';
 import { PrivateVoicePanel, VoiceBar, VoiceRoom } from './voice/VoiceRoom';
 import { PublicClaimModal, canOpenPublicClaim } from './day/PublicClaimModal';
@@ -78,12 +77,6 @@ import { liveRoomTabs, MobileRoomNav, type RoomTab } from './mobile/MobileRoomNa
 import { MobileSelectionDock } from './mobile/MobileSelectionDock';
 import { MobilePhaseTransition } from './mobile/MobilePhaseTransition';
 
-type StaticTab = 'status' | 'script' | 'members';
-type SelectionOrigin = {
-  staticTab: StaticTab; dynamicTab: RoomTab; staticScroll: number; dynamicScroll: number; x: number; y: number;
-  trigger: HTMLElement | null; panel: 'static' | 'dynamic'; setupPermission?: 'storyteller' | 'aiSeats';
-};
-type SelectionSource = Partial<Pick<SelectionOrigin, 'panel' | 'setupPermission'>>;
 type RoomDialog =
   | { kind: 'confirm'; title: string; body: string; action(): void }
   | { kind: 'end'; action: RoomEndAction }
@@ -96,7 +89,6 @@ type RoomDialog =
   | { kind: 'member'; member: RoomMember }
   | { kind: 'aiPrompt'; issue: AiConfigIssue }
   | { kind: 'seatNote'; seatId: string };
-const isPreparing = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt;
 const tableTabs = {
   status: { name: '对局状态', compactName: '座位', icon: Users },
   script: { name: '剧本信息', compactName: '剧本', icon: BookOpen },
@@ -141,8 +133,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const onlineGuest = room.profile.guest === true;
   const [tourIndex, setTourIndex] = useState<number>();
   const backLabel = exitGuest ? '结束游客体验' : '返回大厅';
-  const [settingsOpen, setLiveSettingsOpen] = useState(false);
-  const liveSettingsOpen = !!live && settingsOpen;
   const panelId = useId();
   const isCompactViewport = useViewportMatch(compactViewportQuery);
   const isPhone = useViewportMatch(phoneViewportQuery);
@@ -213,25 +203,19 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const editingGrimoire = host && preview && tableSnapshot.grimoire?.players === preview.players ? preview : undefined;
   const sky = useSkyPhase(displayed.phase);
   const now = useMemo(() => createRoomTime(clock()), [clock]);
-  const [requestedStaticTab, setStaticTab] = useState<StaticTab>('status');
-  const speechHost = canEditAiSpeech(snapshot);
-  const aiHostSettings = snapshot.storytellerKind === 'ai' && snapshot.isRoomHost;
-  const [requestedDynamicTab, setDynamicTab] = useState<RoomTab>(() => {
-    if (snapshot.phase === 'finished') return 'settlement';
-    return room.viewer === 'storyteller' || aiHostSettings || speechHost ? 'settings' : 'role';
-  });
-  const [mobileView, setMobileView] = useState<'table' | 'dynamic'>(() => snapshot.phase === 'setup' && room.viewer !== 'storyteller' && !snapshot.isRoomHost ? 'table' : 'dynamic');
-  useEffect(() => {
-    if (snapshot.grimoire?.state !== 'viewing') return;
-    setStaticTab('status');
-    if (isCompactViewport) setMobileView('table');
-  }, [snapshot.grimoire?.state]);
-  const dynamicTab = liveSettingsOpen ? 'settings' : isCompactViewport && snapshot.viewer === 'spectator' && !['vote', 'chat', 'logs', 'settlement'].includes(requestedDynamicTab) ? 'vote' : requestedDynamicTab;
-  const [retainedTabs, setRetainedTabs] = useState<RoomTab[]>([]);
+  const resultKey = snapshot.phase === 'finished' && snapshot.gameId
+    ? `ticktale.settlement-seen:${room.id}:${room.profile.id}:${snapshot.gameId}` : undefined;
+  const panels = useRoomPanels({ snapshot, initialViewer: room.viewer, live: !!live, isCompactViewport, resultKey });
+  const {
+    liveSettingsOpen, setLiveSettingsOpen, speechHost, preferSettings, setStaticTab, dynamicTab, setDynamicTab,
+    mobileView, setMobileView, tabs, storytellerTabs, retainedTabs, viewSettlement, showDynamic, showTable,
+    staticPanel, dynamicPanel, staticContent, dynamicContent, scheduleFocus,
+  } = panels;
+  const {
+    selection, staticTab, bannerSelection, showSelectionDock, publicSelectionContent, collapsedRoleGroups,
+    toggleCategory, begin, choose, finishSelection, cancelSelection, resetSelection, onSelectionExited,
+  } = useRoomSelection({ snapshot, adapter, panels, publicDeclarationOpen, canManageAiSeatsIn });
   const [chatUnread, setChatUnread] = useState(false);
-  useEffect(() => {
-    if (isCompactViewport || live) setRetainedTabs(previous => previous.includes(dynamicTab) ? previous : [...previous, dynamicTab]);
-  }, [isCompactViewport, dynamicTab, !!live]);
   const appliedFocus = useRef<number | undefined>(undefined);
   const [avatarPreference, setAvatars] = useState<boolean>();
   const avatars = avatarPreference ?? (!simulation && snapshot.viewer !== 'storyteller' && snapshot.phase !== 'finished');
@@ -252,15 +236,10 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const seatNotesActive = !isStoryteller(snapshot) && (snapshot.phase === 'night' || snapshot.phase === 'day');
   const seatNotes = useSeatNotes(room.id, snapshot.startedAt, seatNotesActive);
   useEffect(() => { if (!seatNotesActive) closeDialog('seatNote'); }, [seatNotesActive]);
-  const [selection, setSelection] = useState<Selection | null>(null);
-  const staticTab = selection ? (selection.kind === 'players' ? 'status' : 'script') : requestedStaticTab;
   const activeMobileView = tour ? tour.table ? 'table' : 'dynamic'
     : liveSettingsOpen ? 'dynamic' : selection && !publicDeclarationOpen ? 'table' : mobileView;
   const staticHidden = isCompactViewport && activeMobileView !== 'table';
   const dynamicHidden = isCompactViewport && activeMobileView !== 'dynamic';
-  const showSelectionDock = isCompactViewport && !!selection && !selection.finishOnPick && selection.presetSeat === undefined && !publicDeclarationOpen;
-  const [collapsedRoleGroups, setCollapsedRoleGroups] = useState<Category[]>([]);
-  const [closingSelection, setClosingSelection] = useState<Selection | null>(null);
   const [reviewSeatId, setReviewSeatId] = useState<string>();
   // 只有真正经历过准备期（连接中看到过未发牌快照）的客户端才播发牌动画，刷新/重连进入进行中对局时不重播。
   const witnessedSetup = useRef(false);
@@ -268,16 +247,10 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const dealtRole = roleById(snapshot.myRole?.roleId);
   const dealing = active && witnessedSetup.current && snapshot.viewer === 'player' && !!snapshot.rolesDealt && !!snapshot.gameId && !!dealtRole && revealedGameId !== snapshot.gameId;
   useEffect(() => { setReviewSeatId(undefined); }, [snapshot.gameId, snapshot.phase]);
-  const resultKey = snapshot.phase === 'finished' && snapshot.gameId
-    ? `ticktale.settlement-seen:${room.id}:${room.profile.id}:${snapshot.gameId}` : undefined;
-  const viewSettlement = useCallback(() => { setDynamicTab('settlement'); setMobileView('dynamic'); }, []);
-  const staticPanel = useRef<HTMLElement>(null); const dynamicPanel = useRef<HTMLElement>(null); const previousPhase = useRef(snapshot.phase); const previousDay = useRef(snapshot.dayStage);
-  const staticContent = useRef<HTMLDivElement>(null); const dynamicContent = useRef<HTMLDivElement>(null);
-  const publicSelectionContent = useRef<HTMLDivElement>(null);
+  const previousPhase = useRef(snapshot.phase);
+  const previousDay = useRef(snapshot.dayStage);
   usePanelMotion(staticContent, staticHidden ? null : staticTab);
   usePanelMotion(dynamicContent, dynamicHidden ? null : dynamicTab);
-  const navigationFrame = useRef<number | undefined>(undefined);
-  const selectionOrigin = useRef<SelectionOrigin | null>(null);
   async function copyRoomCode() {
     try {
       await navigator.clipboard.writeText(room.id);
@@ -285,31 +258,10 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       notify(`复制失败，请手动复制房间号：${room.id}`, 'error');
     }
   }
-  const preferSettings = (snapshot.storytellerKind === 'human' && host) || aiHostSettings || speechHost;
-  const storytellerTabs: { id: RoomTab; name: string }[] = [
-    { id: 'decisions', name: '能力决策' }, { id: 'vote', name: '提名投票' }, { id: 'chat', name: '聊天室' }, { id: 'logs', name: '全局日志' }, { id: 'settings', name: '对局设置' },
-  ];
-  const availableTabs: { id: RoomTab; name: string }[] = host
-    ? storytellerTabs
-    : [{ id: 'role', name: '我的角色' }, { id: 'vote', name: '提名投票' }, { id: 'chat', name: '聊天室' }, { id: 'logs', name: '全局日志' }];
-  if (snapshot.storytellerKind === 'ai' && !host) availableTabs.push({ id: 'settings', name: snapshot.storytellerControl?.status === 'failed' ? 'AI 暂停' : 'AI 主持' });
-  else if (!host && speechHost) availableTabs.push({ id: 'settings', name: '对局设置' });
-  if (snapshot.phase === 'finished') availableTabs.unshift({ id: 'settlement', name: '本局结算' });
-  const tabs = live ? liveRoomTabs(snapshot).flatMap(id => availableTabs.filter(tab => tab.id === id)) : availableTabs;
-  const defaultTab = live && snapshot.phase !== 'setup'
-    ? snapshot.phase === 'finished' ? 'settlement' : snapshot.phase === 'day' ? 'vote' : 'decisions'
-    : host ? 'settings' : 'role';
   const storytellerHasPendingDecision = host && (
     snapshot.queue.some(item => item.decision && ['active', 'delegated'].includes(item.status))
     || storytellerDeclarationInline
   );
-  const visibleDynamicTab = tabs.some(tab => tab.id === (liveSettingsOpen ? requestedDynamicTab : dynamicTab));
-  useEffect(() => {
-    if (resultKey) viewSettlement();
-    else if (preferSettings) setDynamicTab(live ? defaultTab : 'settings');
-  }, [snapshot.storytellerKind, preferSettings, host, resultKey, viewSettlement]);
-  // 身份变化后原页签可能不再存在（如失去说书人身份后 settings 页签消失），切回当前身份可见的页签，避免右栏空白。
-  useEffect(() => { if (!visibleDynamicTab) setDynamicTab(defaultTab); }, [visibleDynamicTab, defaultTab]);
   const declarationAction = host && snapshot.pendingDeclaration && publicDeclaration &&
     snapshot.pendingDeclaration.actor === publicDeclaration.declaration.actor && snapshot.pendingDeclaration.intentId === publicDeclaration.declaration.intentId
     ? snapshot.queue.find(action => action.decision && ['active', 'delegated'].includes(action.status)) : undefined;
@@ -317,9 +269,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   const [hostAiError, setHostAiError] = useState<'unavailable' | null>(null);
   useEffect(() => {
     if (!publicDeclarationOpen) return;
-    setSelection(null); setClosingSelection(null); selectionOrigin.current = null;
+    resetSelection();
     closeDialog('confirm', 'aiPrompt', 'distribution', 'publicClaim', 'seat', 'member', 'rename', 'roomKey');
-    cancelAnimationFrame(navigationFrame.current ?? 0);
   }, [publicDeclarationOpen]);
   const showPublicClaimEntry = canOpenPublicClaim(snapshot);
   useEffect(() => { if (!showPublicClaimEntry) closeDialog('publicClaim'); }, [showPublicClaimEntry]);
@@ -454,115 +405,9 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       : '想保留座位，请选择「返回大厅」。', onLogout ?? onLeave);
     else confirm('登出账号', '当前对局仍会保留，使用同一账号登录即可重返。', onLogout ?? onLeave);
   }
-  function showDynamic(tab: RoomTab) {
-    setLiveSettingsOpen(false);
-    setDynamicTab(tab);
-    setMobileView('dynamic');
-  }
-  function showTable(tab?: StaticTab) {
-    setLiveSettingsOpen(false);
-    if (tab) setStaticTab(tab);
-    setMobileView('table');
-  }
-  function begin(request: Omit<Selection, 'selected'>, source: SelectionSource = {}) {
-    setClosingSelection(null);
-    if (request.kind === 'roles') {
-      const roles = snapshot.roles;
-      // Initialize once for this picker; later room updates and manual toggles keep their state.
-      setCollapsedRoleGroups((Object.keys(CATEGORY_NAMES) as Category[]).filter(category => !roles.some(role => role.team === category && request.eligible.includes(role.icon))));
-    }
-    const trigger = request.trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    selectionOrigin.current ??= {
-      staticTab, dynamicTab, staticScroll: staticContent.current?.scrollTop ?? 0, dynamicScroll: dynamicContent.current?.scrollTop ?? 0,
-      x: window.scrollX, y: window.scrollY, trigger, ...source,
-      panel: source.panel ?? (staticPanel.current?.contains(trigger) ? 'static' : 'dynamic'),
-    };
-    const selected = [...new Set(request.initialSelected)].filter(id => request.eligible.includes(id)).slice(0, request.count);
-    setSelection({ ...request, selected }); setStaticTab(request.kind === 'players' ? 'status' : 'script');
-    cancelAnimationFrame(navigationFrame.current ?? 0);
-    navigationFrame.current = requestAnimationFrame(() => {
-      if (publicDeclarationOpen) {
-        publicSelectionContent.current?.focus({ preventScroll: true });
-        return;
-      }
-      if (staticContent.current) staticContent.current.scrollTop = 0;
-      if (!isCompactViewport) staticPanel.current?.scrollIntoView?.({ behavior: 'instant', block: 'nearest' });
-      staticPanel.current?.focus({ preventScroll: true });
-    });
-  }
-  function selectionSourceAvailable(state: RoomSnapshot) {
-    const origin = selectionOrigin.current;
-    if (!origin) return false;
-    if (origin.setupPermission === 'storyteller') return isPreparing(state) && isStoryteller(state);
-    if (origin.setupPermission === 'aiSeats') return canManageAiSeatsIn(state);
-    // The static picker itself replaces its source tab. Dynamic source forms stay mounted while hidden.
-    return origin.panel === 'static' || !origin.trigger || origin.trigger.isConnected;
-  }
-  function choose(id: string) {
-    if (selection && !selectionSourceAvailable(adapter.getSnapshot())) {
-      finishSelection();
-      return;
-    }
-    if (selection?.presetSeat && snapshot.presetCandidates && !snapshot.presetCandidates.find(item => item.seat === selection.presetSeat)?.roles.includes(id)) return;
-    if (!selection || selection.currentSelection?.().disabled || !canPick(selection, id)) return;
-    const selected = selection.presetSeat ? [id] : selection.selected.includes(id) ? selection.selected.filter(item => item !== id)
-      : selection.count === 1 ? [id]
-      : selection.selected.length < selection.count ? [...selection.selected, id] : undefined;
-    if (!selected || remoteWriteBlocked(snapshot)) return;
-    setSelection({ ...selection, selected });
-    selection.complete(selected);
-    if (selection.presetSeat || selection.finishOnPick) finishSelection();
-  }
-  function finishSelection(returnToSubmit = false) {
-    const origin = selectionOrigin.current;
-    if (!selection) return;
-    selectionOrigin.current = null;
-    setSelection(null); setClosingSelection(null);
-    if (origin) restoreSelectionOrigin(origin, returnToSubmit);
-  }
-  function restoreSelectionOrigin(origin: SelectionOrigin, returnToSubmit = false) {
-    const panel = origin.panel;
-    const fallbackTab = live ? defaultTab : host ? 'settings' : snapshot.viewer === 'spectator' && isCompactViewport ? 'vote' : 'role';
-    setStaticTab(origin.staticTab);
-    setDynamicTab(tabs.some(tab => tab.id === origin.dynamicTab) ? origin.dynamicTab : fallbackTab);
-    if (isCompactViewport && !publicDeclarationOpen) setMobileView(panel === 'static' ? 'table' : 'dynamic');
-    cancelAnimationFrame(navigationFrame.current ?? 0);
-    navigationFrame.current = requestAnimationFrame(() => {
-      if (staticContent.current) staticContent.current.scrollTop = origin.staticScroll;
-      if (dynamicContent.current) dynamicContent.current.scrollTop = origin.dynamicScroll;
-      if (!isCompactViewport) window.scrollTo({ left: origin.x, top: origin.y, behavior: 'instant' });
-      const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
-      if (dialog) {
-        if (origin.trigger?.isConnected && dialog.contains(origin.trigger)) {
-          (origin.trigger.matches(':disabled') ? dialog : origin.trigger).focus({ preventScroll: true });
-        }
-        return;
-      }
-      const submitContainer = origin.trigger?.closest('.action-card, .action-shell, [data-selection-form], .voting-action-controls');
-      const submit = returnToSubmit ? submitContainer?.querySelector<HTMLButtonElement>('button[data-selection-submit]:not(:disabled)') : undefined;
-      const trigger = origin.trigger?.isConnected && !origin.trigger.matches(':disabled') ? origin.trigger : null;
-      const target = submit ?? trigger ?? (panel === 'static' ? staticPanel.current : dynamicPanel.current);
-      if (submit) submit.scrollIntoView?.({ block: 'nearest' });
-      target?.focus({ preventScroll: true });
-    });
-  }
-  function cancelSelection() {
-    if (!selection) return;
-    selection.cancel?.();
-    const origin = selectionOrigin.current;
-    const trigger = origin?.trigger;
-    setClosingSelection(isCompactViewport ? null : selection);
-    setSelection(null); selectionOrigin.current = null;
-    cancelAnimationFrame(navigationFrame.current ?? 0);
-    if (origin && (isCompactViewport || live) && !publicDeclarationOpen) restoreSelectionOrigin(origin);
-    else if (publicDeclarationOpen) navigationFrame.current = requestAnimationFrame(() => {
-      const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
-      if (dialog) (trigger?.isConnected && dialog.contains(trigger) && !trigger.matches(':disabled') ? trigger : dialog).focus({ preventScroll: true });
-    });
-  }
   function preset(seat: Seat) {
     const state = snapshot;
-    if (!isStoryteller(state) || state.phase !== 'setup' || state.rolesDealt) return;
+    if (!isStoryteller(state) || !isPreparing(state)) return;
     if (!state.scriptId) { notify('请先选择剧本', 'info'); showDynamic('settings'); return; }
     const eligible = state.presetCandidates
       ? state.presetCandidates.find(item => item.seat === seat.number)?.roles ?? []
@@ -631,7 +476,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     });
   }
   function choosePerceivedRole(seat: Seat) {
-    if (!host || snapshot.phase !== 'setup' || snapshot.rolesDealt) return;
+    if (!host || !isPreparing(snapshot)) return;
     closeDialog('seat');
     const choice = snapshot.setupChoices.find(item => item.seat === seat.number);
     if (choice) begin({ kind: 'roles', count: 1, eligible: choice.candidates, initialSelected: choice.value ? [choice.value] : [],
@@ -642,8 +487,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   }
   function reviewSeat(seat: Seat) {
     setReviewSeatId(seat.id); showDynamic('settlement');
-    cancelAnimationFrame(navigationFrame.current ?? 0);
-    navigationFrame.current = requestAnimationFrame(() => {
+    scheduleFocus(() => {
       dynamicContent.current?.scrollTo?.({ top: 0, behavior: 'instant' });
       dynamicPanel.current?.scrollIntoView?.({ behavior: 'instant', block: 'start' });
       dynamicPanel.current?.focus({ preventScroll: true });
@@ -669,37 +513,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     } else if (snapshot.phase === 'finished') reviewSeat(seat);
     else if (seatNotesActive) setDialog({ kind: 'seatNote', seatId: seat.id });
   }
-  useEffect(() => () => cancelAnimationFrame(navigationFrame.current ?? 0), []);
-  useLayoutEffect(() => {
-    if (selection && !selectionSourceAvailable(snapshot)) finishSelection();
-  }, [snapshot, selection, dynamicTab]);
-  useEffect(() => {
-    if (!selectionOrigin.current || !selection?.decisionId) return;
-    const action = host ? snapshot.queue.find(item => item.id === selection.decisionId) : snapshot.myAction;
-    if (!action || action.id !== selection.decisionId || action.canAnswer === false || snapshot.network.connection !== 'connected') {
-      cancelSelection(); notify('当前行动已更新，请查看最新提示。', 'info'); return;
-    }
-    const resolved = resolveActionSelection(snapshot, action, selection);
-    if (!sameSelectionBounds(selection, resolved)) {
-      setSelection({ ...selection, ...resolved }); notify('可选范围已更新。', 'info');
-    }
-  }, [snapshot]);
-  useEffect(() => {
-    setSelection(current => {
-      if (!current) return current;
-      const eligible = resolveSelectionEligible(snapshot, current);
-      if (!eligible || sameList(eligible, current.eligible)) return current;
-      return { ...current, eligible, selected: current.selected.filter(id => eligible.includes(id)) };
-    });
-  }, [snapshot]);
-  useEffect(() => {
-    if (!selectionOrigin.current || !selection?.currentSelection) return;
-    const current = selection.currentSelection();
-    if (current.disabled && !remoteWriteBlocked(snapshot)) { finishSelection(); return; }
-    if (!sameList(current.selected, selection.selected)) {
-      setSelection(value => value === selection ? { ...value, selected: current.selected } : value);
-    }
-  }, [snapshot, selection]);
   useEffect(() => {
     if (!active) return;
     const timer = setInterval(() => {
@@ -715,7 +528,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
   useEffect(() => {
     const preserveChat = isCompactViewport && dynamicTab === 'chat' && mobileView === 'dynamic';
     if (previousPhase.current !== snapshot.phase) {
-      setSelection(null); setClosingSelection(null); selectionOrigin.current = null; cancelAnimationFrame(navigationFrame.current ?? 0);
+      resetSelection();
       if (snapshot.phase === 'finished') { setLiveSettingsOpen(false); viewSettlement(); setStaticTab('status'); setAvatars(false); }
       else if (!preserveChat) {
         if (snapshot.phase === 'night') setDynamicTab(host ? 'decisions' : 'role');
@@ -730,15 +543,13 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     const focus = live?.focusRequest ?? focusPanel;
     if (!active || !focus || snapshot.network.connection !== 'connected' || appliedFocus.current === focus.key) return;
     appliedFocus.current = focus.key;
-    setSelection(null); setClosingSelection(null); selectionOrigin.current = null;
-    cancelAnimationFrame(navigationFrame.current ?? 0);
+    resetSelection();
     showDynamic(focus.tab);
   }, [active, live?.focusRequest?.key, focusPanel?.key, snapshot.network.connection]);
   useEffect(() => {
     if (!snapshot.rolesDealt) return;
     closeDialog('seat', 'distribution', 'confirm', 'aiPrompt');
-    setSelection(null); setClosingSelection(null); selectionOrigin.current = null;
-    cancelAnimationFrame(navigationFrame.current ?? 0);
+    resetSelection();
   }, [snapshot.rolesDealt]);
   // 发牌时先把圆桌放回视野，动画才能测量到座位坐标。
   useLayoutEffect(() => {
@@ -750,7 +561,6 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     if (snapshot.network.connection === 'connected' && snapshot.storytellerKind !== undefined && !snapshot.rolesDealt) witnessedSetup.current = true;
   }, [snapshot.network.connection, snapshot.storytellerKind, snapshot.rolesDealt]);
 
-  const bannerSelection = selection ?? (!isCompactViewport ? closingSelection : null);
   const goToFriends = !onlineGuest && onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '当前对局仍会保留，可随时从好友页返回房间。', onFriends); } : undefined;
   const goToSettings = !onlineGuest && onSettings ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onSettings(); else confirm('前往设置', '当前对局仍会保留，可随时从大厅返回房间。', onSettings); } : undefined;
   const common = { room: viewRoom, snapshot, send, begin, now };
@@ -872,7 +682,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
     <div className="game-box__content" ref={publicSelectionContent} tabIndex={-1}>
       {selection.kind === 'players'
         ? <SeatRing snapshot={tableSnapshot} avatars={avatars} selection={selection} onChoose={choose} onSeat={() => {}} onManage={() => {}} now={now} />
-        : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups} onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}
+        : <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups} onToggleCategory={toggleCategory} />}
     </div>
   </div> : undefined;
 
@@ -923,7 +733,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
             </MotionTabs>
             {!(live && displayedStaticTab === 'members') && (!isCompactViewport || (!selection && displayedStaticTab !== 'members')) && <StaticSummary snapshot={tour?.snapshot ?? tableSnapshot} tab={displayedStaticTab} />}
             {bannerSelection && <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection}
-              exiting={!selection} onExited={() => setClosingSelection(null)} mobile={isCompactViewport} showCancel={!showSelectionDock} />}
+              exiting={!selection} onExited={onSelectionExited} mobile={isCompactViewport} showCancel={!showSelectionDock} />}
           </div>
           {tour && <div className="game-box__content" data-guest-preview="table" inert>
             <SeatRing snapshot={tour.snapshot} compact={isCompactViewport} now={0} selection={null}
@@ -957,7 +767,7 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
               canUseAiStoryteller={roomManagement && canUseAiStoryteller}
               onTransferStoryteller={transferStoryteller} onTakeStoryteller={takeStoryteller} onUseAiStoryteller={useAiStoryteller} />}
             {staticTab === 'script' && <ScriptInfo snapshot={snapshot} selection={selection} choose={choose} collapsedCategories={collapsedRoleGroups}
-              onToggleCategory={category => setCollapsedRoleGroups(list => list.includes(category) ? list.filter(id => id !== category) : [...list, category])} />}
+              onToggleCategory={toggleCategory} />}
           </div>
         </section>
         <section ref={dynamicPanel} hidden={dynamicHidden} className={`game-box game-box--dynamic${mobilePanelClass(dynamicHidden)}`} tabIndex={-1} aria-label="角色与对局操作">
@@ -1000,9 +810,8 @@ function GameWorkspace({ room, onLeave, onRestart, onProfile, onSettings, onAiSe
       phaseKey={`${snapshot.phase === 'day' ? 'D' : 'N'}${snapshot.round}`}
       storageKey={['ticktale.information-seen', room.id, snapshot.gameId, room.profile.id, snapshot.selfSeatId].join(':')}
       blocked={!!snapshot.myAction?.canAnswer || snapshot.phase === 'finished' || dealing || blockingDialog} onView={() => {
-      setSelection(null); selectionOrigin.current = null; showDynamic('role');
-      cancelAnimationFrame(navigationFrame.current ?? 0);
-      navigationFrame.current = requestAnimationFrame(() => {
+      resetSelection(); showDynamic('role');
+      scheduleFocus(() => {
         const target = dynamicPanel.current?.querySelector<HTMLElement>('.night-information') ?? dynamicPanel.current;
         const disclosure = target?.closest('details');
         if (disclosure) disclosure.open = true;
