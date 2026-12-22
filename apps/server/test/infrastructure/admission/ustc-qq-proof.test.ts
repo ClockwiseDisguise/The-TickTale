@@ -7,12 +7,10 @@ import { createSubjectDigest } from '../../../src/infrastructure/admission/subje
 import { createOutboundGate, createUstcQqProofAdmissionPlugin } from '../../../src/infrastructure/admission/ustc-qq-proof.js';
 import type { UstcQqProofAdmissionPluginDeps } from '../../../src/infrastructure/admission/ustc-qq-proof.js';
 import type { Logger } from '../../../src/infrastructure/logger.js';
+import {
+  PROOF_CODE, OTHER_PROOF_CODE, QQ, STUDENT_ID, htmlResponse, proofCodeFromUrl, proofPage,
+} from '../../support/ustc-qq-proof.js';
 
-// 全部取值都是脱敏后的假数据，结构与实测页面一致。
-const PROOF_CODE = '1234567890';
-const OTHER_PROOF_CODE = '1234567891';
-const QQ = '1000000001';
-const STUDENT_ID = 'PB0000001';
 /** 必须是 base64 编码的 32 字节密钥：插件会先解码再用作 HMAC 密钥。 */
 const SUBJECT_KEY = Buffer.alloc(32, 7).toString('base64');
 const SUBJECT_TTL_MS = 600_000;
@@ -23,28 +21,6 @@ const FAKE_NOW = 1_000_000;
 type Reply = (url: string, init: RequestInit | undefined) => Response | Promise<Response>;
 
 interface OutboundCall { readonly url: string; readonly at: number }
-
-function proofPage(proofCode: string, studentId: string, qq: string): string {
-  return `<!doctype html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><title>QQ 证明</title></head>
-<body>
-<div style="font-size: 1.5em">
-    <p>证明码：${proofCode}</p>
-    <p>学号（或教工号）：${studentId}</p>
-    <p>QQ 号：${qq}</p>
-</div>
-</body>
-</html>`;
-}
-
-function proofCodeFromUrl(url: string): string {
-  return /\/p\/(\d{10})\//.exec(url)?.[1] ?? '';
-}
-
-function htmlResponse(body: string): Response {
-  return new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
-}
 
 function pageForUrl(studentId = STUDENT_ID, qq = QQ): Reply {
   return (url) => htmlResponse(proofPage(proofCodeFromUrl(url), studentId, qq));

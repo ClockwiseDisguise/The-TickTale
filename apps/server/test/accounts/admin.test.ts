@@ -16,13 +16,14 @@ async function startServer(): Promise<TestServer> {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => { server.off('error', reject); resolve(); });
   });
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('test server did not expose a TCP port');
-  Object.defineProperty(server, 'base', { value: `http://127.0.0.1:${address.port}` });
   return server;
 }
 
-function base(server: TestServer): string { return (server as unknown as { base: string }).base; }
+function base(server: TestServer): string {
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('test server did not expose a TCP port');
+  return 'http://127.0.0.1:' + address.port;
+}
 
 function sessionCookie(response: Response): string {
   const setCookie = response.headers.getSetCookie()[0];
@@ -46,6 +47,13 @@ function attemptLogin(server: TestServer, username: string, password: string): P
 
 async function promote(server: TestServer, username: string): Promise<void> {
   await server.services.administration.setRoleByUsername(username, 'admin');
+}
+
+async function startAdminServer(alsoPromote?: string) {
+  const server = await startServer();
+  await promote(server, 'traveler');
+  if (alsoPromote) await promote(server, alsoPromote);
+  return { server, admin: await login(server, 'traveler') };
 }
 
 function request(server: TestServer, path: string, options: { method?: string; cookie?: string; body?: unknown } = {}) {
@@ -212,9 +220,7 @@ describe('admin HTTP API', () => {
   });
 
   it('lists accounts with filters and never exposes the password hash', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const cookie = await login(server, 'traveler');
+    const { server, admin: cookie } = await startAdminServer();
 
     const page = await request(server, '/api/admin/accounts?limit=5&offset=1', { cookie }).then(async (response) => {
       expect(response.status).toBe(200);
@@ -235,9 +241,7 @@ describe('admin HTTP API', () => {
   });
 
   it('disables and re-enables a target account through the API', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
     const target = await login(server, 'player1');
     const targetId = await accountId(server, 'player1');
 
@@ -272,9 +276,7 @@ describe('admin HTTP API', () => {
   });
 
   it('lets an administrator change an account email', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
     const targetId = await accountId(server, 'player1');
 
     const updated = await request(server, `/api/admin/accounts/${targetId}/email`, {
@@ -306,9 +308,7 @@ describe('admin HTTP API', () => {
   });
 
   it('lets an administrator reset a password and keeps the account status', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
     const targetId = await accountId(server, 'player1');
     const newPassword = 'AnotherHorseBatteryStaple2';
     const playerSession = await login(server, 'player1');
@@ -339,10 +339,7 @@ describe('admin HTTP API', () => {
   });
 
   it('refuses to reset another administrator password but allows resetting its own', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    await promote(server, 'player1');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer('player1');
     const targetId = await accountId(server, 'player1');
     const adminId = await accountId(server, 'traveler');
 
@@ -362,10 +359,7 @@ describe('admin HTTP API', () => {
   });
 
   it('refuses to change another administrator email but allows changing its own', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    await promote(server, 'player1');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer('player1');
     const targetId = await accountId(server, 'player1');
     const adminId = await accountId(server, 'traveler');
 
@@ -383,9 +377,7 @@ describe('admin HTTP API', () => {
   });
 
   it('refuses to let an administrator disable themselves', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
     const adminId = await accountId(server, 'traveler');
     const response = await request(server, `/api/admin/accounts/${adminId}/status`, {
       method: 'PATCH', cookie: admin, body: { status: 'disabled' },
@@ -396,10 +388,7 @@ describe('admin HTTP API', () => {
   });
 
   it('refuses to let an administrator disable another administrator', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    await promote(server, 'player1');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer('player1');
     const targetId = await accountId(server, 'player1');
     const response = await request(server, `/api/admin/accounts/${targetId}/status`, {
       method: 'PATCH', cookie: admin, body: { status: 'disabled' },
@@ -410,9 +399,7 @@ describe('admin HTTP API', () => {
   });
 
   it('lists all rooms and force-closes them by deleting the records', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
     const host = await login(server, 'player1');
     const created = await request(server, '/api/rooms', {
       method: 'POST', cookie: host, body: { title: '后台房间', roomKey: ROOM_KEY },
@@ -445,9 +432,7 @@ describe('admin HTTP API', () => {
   });
 
   it('creates, lists and revokes registration invitation codes', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
 
     const created = await request(server, '/api/admin/invitations', {
       method: 'POST', cookie: admin, body: { kind: 'usage', maxUses: 3 },
@@ -592,9 +577,7 @@ describe('admin HTTP API', () => {
   });
 
   it('publishes administrator API docs links to accounts and clears them on request', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
     const created = await request(server, '/api/admin/ai-presets', {
       method: 'POST', cookie: admin,
       body: { name: 'Docs', baseUrl: 'https://api.example.com/v1', docsUrl: '  https://docs.example.com/models?lang=zh#chat  ' },
@@ -628,9 +611,7 @@ describe('admin HTTP API', () => {
   });
 
   it('cleans preset-bound credentials without changing the address', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
     const player = await login(server, 'player1');
 
     const created = await request(server, '/api/admin/ai-presets', {
@@ -677,9 +658,7 @@ describe('admin HTTP API', () => {
   });
 
   it('disables a preset reversibly and keeps existing credentials', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
     const player = await login(server, 'player1');
 
     const created = await request(server, '/api/admin/ai-presets', {
@@ -737,9 +716,7 @@ describe('admin HTTP API', () => {
   });
 
   it('deletes a preset and blocks existing account configurations', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const admin = await login(server, 'traveler');
+    const { server, admin } = await startAdminServer();
     const player = await login(server, 'player1');
 
     const created = await request(server, '/api/admin/ai-presets', {
@@ -787,9 +764,7 @@ describe('admin HTTP API', () => {
   });
 
   it('stops accepting admin requests after the role is revoked', async () => {
-    const server = await startServer();
-    await promote(server, 'traveler');
-    const cookie = await login(server, 'traveler');
+    const { server, admin: cookie } = await startAdminServer();
     expect((await request(server, '/api/admin/accounts', { cookie })).status).toBe(200);
 
     await server.services.administration.setRoleByUsername('traveler', 'user');

@@ -5,17 +5,15 @@ import { createInMemoryRegistrationSubjectRepository } from '@ticktale/persisten
 import { createSubjectDigest } from '../../src/infrastructure/admission/subject-digest.js';
 import { createUstcQqProofAdmissionPlugin } from '../../src/infrastructure/admission/ustc-qq-proof.js';
 import { createAccountHttpTestKit, solvedCaptcha } from '../support/account-http-test-kit.js';
+import {
+  PROOF_CODE, OTHER_PROOF_CODE, QQ, STUDENT_ID, htmlResponse, proofCodeFromUrl, proofPage,
+} from '../support/ustc-qq-proof.js';
 
 const { startServer, request, closeServers } = createAccountHttpTestKit();
 afterEach(closeServers);
 
-// 全部取值都是脱敏后的假数据，结构与实测页面一致。
 const PLUGIN_ID = 'ustc-qq-proof';
 const VERSION = '1.0.0';
-const PROOF_CODE = '1234567890';
-const OTHER_PROOF_CODE = '1234567891';
-const QQ = '1000000001';
-const STUDENT_ID = 'PB0000001';
 const SUBJECT_KEY = 'http-test-subject-key';
 const SUBJECT_TTL_MS = 600_000;
 const PASSWORD = 'CorrectHorseBatteryStaple1';
@@ -25,20 +23,6 @@ const NOW = 1_000_000;
 type TestServer = Awaited<ReturnType<typeof startServer>>;
 
 interface ErrorBody { error: { code: string } }
-
-function proofPage(proofCode: string, studentId: string, qq: string): string {
-  return `<!doctype html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><title>QQ 证明</title></head>
-<body>
-<div style="font-size: 1.5em">
-    <p>证明码：${proofCode}</p>
-    <p>学号（或教工号）：${studentId}</p>
-    <p>QQ 号：${qq}</p>
-</div>
-</body>
-</html>`;
-}
 
 function subjectDigest(studentId = STUDENT_ID): string {
   return createSubjectDigest(SUBJECT_KEY).compute(PLUGIN_ID, studentId);
@@ -51,10 +35,7 @@ async function startUstcServer(options: { studentId?: string; qq?: string } = {}
   const stub: typeof fetch = async (input) => {
     const url = String(input);
     outbound.push(url);
-    const proofCode = /\/p\/(\d{10})\//.exec(url)?.[1] ?? '';
-    return new Response(proofPage(proofCode, options.studentId ?? STUDENT_ID, options.qq ?? QQ), {
-      status: 200, headers: { 'content-type': 'text/html; charset=utf-8' },
-    });
+    return htmlResponse(proofPage(proofCodeFromUrl(url), options.studentId ?? STUDENT_ID, options.qq ?? QQ));
   };
   const plugin = createUstcQqProofAdmissionPlugin({
     subjects,

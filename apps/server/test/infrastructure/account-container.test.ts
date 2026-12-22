@@ -6,11 +6,10 @@ import type { AdmissionPlugin, AdmissionRequest } from '@ticktale/accounts';
 import { createAccountContainer } from '../../src/infrastructure/account-container.js';
 import { readServerConfig } from '../../src/infrastructure/env.js';
 import type { Logger } from '../../src/infrastructure/logger.js';
+import {
+  PROOF_CODE, QQ, STUDENT_ID, htmlResponse, proofCodeFromUrl, proofPage,
+} from '../support/ustc-qq-proof.js';
 
-// 全部取值都是脱敏后的假数据，结构与实测页面一致。
-const PROOF_CODE = '1234567890';
-const QQ = '1000000001';
-const STUDENT_ID = 'PB0000001';
 const SUBJECT_KEY = Buffer.alloc(32, 7).toString('base64');
 const NOW = 1_000;
 
@@ -19,28 +18,6 @@ const request: AdmissionRequest = {
   credentials: { proofCode: PROOF_CODE, qq: QQ, studentId: STUDENT_ID },
 };
 const context = { now: () => NOW };
-
-function proofPage(proofCode: string, studentId: string, qq: string): string {
-  return `<!doctype html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><title>QQ 证明</title></head>
-<body>
-<div style="font-size: 1.5em">
-    <p>证明码：${proofCode}</p>
-    <p>学号（或教工号）：${studentId}</p>
-    <p>QQ 号：${qq}</p>
-</div>
-</body>
-</html>`;
-}
-
-function proofCodeFromUrl(url: string): string {
-  return /\/p\/(\d{10})\//.exec(url)?.[1] ?? '';
-}
-
-function htmlResponse(body: string): Response {
-  return new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
-}
 
 /** 记录出站请求；不注入 fetch 的装配路径会走 globalThis.fetch，因此这里替换全局实现。 */
 function stubFetch(): { calls: string[] } {
