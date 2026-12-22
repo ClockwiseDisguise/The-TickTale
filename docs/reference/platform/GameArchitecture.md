@@ -115,14 +115,28 @@ sequenceDiagram
 | 单局 | [session/](../../../packages/room/src/session/) | `commands.ts` 处理命令和失败恢复，`day.ts` 管理阶段期限和投票，`decisions.ts` 接入决策与延迟送达，`declarations.ts` 处理声明中断与回执，`journal.ts` 管理日志和查看者可见状态 |
 | 类型与出口 | [room-manager.ts](../../../packages/room/src/room-manager.ts)、[game-session.ts](../../../packages/room/src/game-session.ts) | 两个入口装配各自模块并继续导出原有类型。内部类型集中在各目录的 `types.ts`。会话关闭时取消待发通知，并交由各模块清理本局资源 |
 
+### AI 发言与说书人裁决
+
+房间、协议和 AI 玩家共用[聊天正文规则](../../../packages/core/src/domain/room.ts)。修改字数和字符限制时，核对三条入口对空白、控制字符和 Unicode 码点的处理。消息可见性仍由房间决定。
+
+- [发言入口](../../../apps/server/src/application/ai-player/runtime/room-ai-delivery.ts)按对局订阅聊天，将回执送回队列。私聊到达时若座位还停在上一阶段，只记录用于核对的元数据。下次轮询重新检查收件座位、发送者、日期、阶段和时限，失效即丢弃回复机会。
+- [频道](../../../apps/server/src/application/ai-player/runtime/room-ai-channels.ts)检查座位和发送条件。[发言调度](../../../apps/server/src/application/ai-player/runtime/room-ai-speech-scheduler.ts)安排开场、点名响应和主动交流。[发言队列](../../../apps/server/src/application/ai-player/runtime/room-ai-speech-queue.ts)负责取消、送达与迟到回执。关闭时等队列清理后解除订阅。
+- [说书人投影](../../../packages/llm/src/storyteller/prompts/projection.ts)在大批双人候选中按角色、登记依据和默认值分组。模型仍需返回完整选项标识，服务端按原计划、版本和选项校验。变更时同时核对首次与纠错请求的长度、选项还原和查看权限。
+
 ### 浏览器工作台
 
 [GameRoom](../../../apps/web/src/features/game/GameRoom.tsx)负责连接适配器和组合页面。场景状态与命令边界见[工作台说明](../../../apps/web/src/features/game/IMPLEMENTATION.md)。
 
 - [面板导航](../../../apps/web/src/features/game/room/useRoomPanels.ts)管理页签、移动端视图与焦点任务。[选择流程](../../../apps/web/src/features/game/selection/useRoomSelection.ts)管理候选范围、取消与返回位置。推送改变身份、权限或行动时重新核对选择来源。
 - [命令提交](../../../apps/web/src/features/game/room/useRoomCommands.ts)在确认时读取最新连接和占用状态。[弹窗](../../../apps/web/src/features/game/room/useRoomDialogs.ts)随权限与阶段变化收起。服务端对每次请求重新鉴权。
+- [命令类型](../../../apps/web/src/features/game/commands.ts)按操作约束载荷。[适配器](../../../apps/web/src/features/game/adapter/commands/index.ts)组合会话、房间、开局、决策和白天操作的处理函数，新增命令时由类型检查核对处理函数是否齐全。
 - [座位管理](../../../apps/web/src/features/game/seats/useSeatManagement.ts)负责座位、成员和 AI 操作。[布局](../../../apps/web/src/features/game/room/RoomWorkspaceLayout.tsx)维护桌面双栏、移动导航和面板挂载关系。
 - [游戏样式入口](../../../apps/web/src/features/game/game.css)按原层叠顺序引入六组规则。分端尺寸仍在 [layouts](../../../apps/web/src/styles/layouts/README.md) 中维护。[角色图标](../../../apps/web/src/shared/roles/RoleIcon.tsx)提供即时展示与列表按需展示两种方式。
+
+### 大厅与后台
+
+- [大厅场景](../../../apps/web/src/features/lobby3d/scene.ts)持有渲染器、动画帧与资源清单。[转盘构建](../../../apps/web/src/features/lobby3d/wheelGeometry.ts)创建并登记资源，[转盘交互](../../../apps/web/src/features/lobby3d/wheelInteraction.ts)负责输入事件。初始化中断或退出页面都由场景释放资源。
+- [后台列表](../../../apps/web/src/features/admin/useAdminList.ts)区分读取顺序与权限有效期。刷新时只接受最新读取结果，离页或权限失效后忽略旧请求的回调。
 
 ## 4. 新增角色时走哪条路径
 
