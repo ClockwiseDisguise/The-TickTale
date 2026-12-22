@@ -1,4 +1,4 @@
-import { EngineContextError } from '../context.js';
+import { EngineContextError } from './errors.js';
 import type { Alignment, Team } from '../../domain/alignment.js';
 import type { GameState } from '../../domain/game-state.js';
 import type { PlayerRef } from '../../domain/player-ref.js';

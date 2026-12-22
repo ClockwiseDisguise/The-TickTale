@@ -11,6 +11,8 @@ import { prepareDeclarationRegistration, type DeclarationRegistration } from '..
 import type { DeclarationRegistrationReview } from '../day/ability-types.js';
 import type { ActionPresentationRef } from '../action/presentation.js';
 import { pluginHistory } from './plugin-history.js';
+import { EngineContextError } from './context/errors.js';
+export { EngineContextError } from './context/errors.js';
 import { createChooseContext } from './context/choose-context.js';
 import {
   findCandidates,
@@ -93,14 +95,6 @@ import type {
   StorytellerAnswer,
   StorytellerQuestion,
 } from '../storyteller/decision-point.js';
-
-/** 引擎接线的上下文工厂自身的错误：座位/角色/插件状态对不上，或选择答案形状不对。 */
-export class EngineContextError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'EngineContextError';
-  }
-}
 
 export interface ContextOptions {
   /** A publicly living actor still receives their own daytime questions. */

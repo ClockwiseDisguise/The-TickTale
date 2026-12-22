@@ -17,7 +17,7 @@ import type {
   PlayerChoiceOrigin,
   PlayerCountRange,
 } from '../../storyteller/decision-point.js';
-import { EngineContextError } from '../context.js';
+import { EngineContextError } from './errors.js';
 import { canonicalRole, observePlayerChoice, parsePlayerChoices } from './parsing.js';
 
 export function createChooseContext(
