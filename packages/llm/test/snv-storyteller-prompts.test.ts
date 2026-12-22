@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { FreeformQuestion, QuestionForm } from '@ticktale/core';
 import { projectQuestion, renderAnswerContract } from '../src/storyteller/prompts/index.js';
+import { buildStorytellerPrompt, buildStorytellerRepairPrompt, MAX_STORYTELLER_PROMPT_CHARS } from '../src/storyteller/prompts/prompt.js';
 import { projectInformationMessage } from '../src/storyteller/prompts/information.js';
 
 const question = (form: QuestionForm): FreeformQuestion<unknown> => ({ type: 'freeform', prompt: '私密说书裁定', actorSeat: 1, roleId: 'artist', form, schema: { parse: value => value } });
@@ -86,6 +87,39 @@ it('information plans return server option identifiers and retain exact revision
     registrationVariants: [{ id: 'variant1', changes: [{ queryId: 'query1', purpose: 'firstNightInformation', targetSeat: 2, reading: 'alignment', role: 'recluse', team: 'outsider', alignment: 'evil' }] }] };
   expect(answer(form)).toEqual({ planId: 'plan1', revision: 4, optionId: 'option1', registrationVariantId: 'variant1' });
   expect(projectQuestion(question(form)).question.form).toEqual(form);
+});
+
+it('keeps every first-night pair and its registration evidence within the initial and repair prompt budgets', () => {
+  const id = 'a'.repeat(36) + ':information-query:1:information';
+  const pairs = Array.from({ length: 15 }, (_, i) => Array.from({ length: i }, (_, j) => [j + 1, i + 1] as const)).flat();
+  const roles = ['washerwoman', 'librarian', 'investigator', 'chef', 'empath', 'fortuneteller', 'monk',
+    'undertaker', 'ravenkeeper', 'virgin', 'slayer', 'soldier', 'mayor'];
+  const options = pairs.flatMap(([first, second], i) => roles.map((role, j) => ({
+    id: `${id}:o${i * roles.length + j}`,
+    message: { type: 'twoPlayersOneRole' as const, players: [{ seat: first }, { seat: second }] as [{ seat: number }, { seat: number }], role },
+    registrationVariantIds: i % 2 ? ['variant1'] : [],
+  })));
+  const absent = { id: id + ':absent', message: { type: 'noTownsfolk' as const }, registrationVariantIds: [] };
+  const plan = { id, revision: 4, actionId: 'first-night', options: [absent, ...options],
+    defaultVariantByOption: Object.fromEntries(options.filter(option => option.registrationVariantIds.length).map(option => [option.id, 'variant1'])) };
+  const q = question({ type: 'informationPlan', plan, registrationVariants: [{ id: 'variant1', changes: [] }] });
+  const initial = buildStorytellerPrompt(q);
+  const repair = buildStorytellerRepairPrompt(q, { previous: 'x'.repeat(64000), error: 'invalid option' });
+  for (const prompt of [initial, repair]) {
+    expect(prompt.messages.reduce((sum, message) => sum + message.content.length, 0)).toBeLessThanOrEqual(MAX_STORYTELLER_PROMPT_CHARS);
+  }
+  expect(repair.messages[1]!.content).toBe(initial.messages[1]!.content);
+  const projected = JSON.parse(initial.messages[1]!.content.split('【当前决策】\n')[1]!.split('\n')[0]!).form.plan;
+  expect(projected.options).toEqual([absent]);
+  const restored = new Map();
+  for (const group of projected.pairGroups) {
+    for (const [a, b, suffix] of group.pairs) {
+      restored.set(projected.optionIdPrefix + suffix, [a, b, group.role, group.registrationVariantIds, group.defaultVariantId]);
+    }
+  }
+  expect(restored).toEqual(new Map(options.map(({ id, message, registrationVariantIds }) => [
+    id, [...message.players.map(p => p.seat), message.role, registrationVariantIds, plan.defaultVariantByOption[id]],
+  ])));
 });
 
 it('candidate filters retain the server scope and return only an index in the current query', () => {

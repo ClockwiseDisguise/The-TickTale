@@ -5,6 +5,7 @@ import type {
   GrimoireForm,
   GrimoireSeat,
   InformationForm,
+  InformationPlan,
   JsonValue,
   PairInformationForm,
   PlayerRef,
@@ -136,6 +137,43 @@ function projectGrimoire(form: GrimoireForm): Record<string, unknown> {
   };
 }
 
+/** 大型首夜裁决会给每对座位重复列出同一批角色。只合并登记依据和默认值均相同的选项。 */
+function projectInformationPlan(plan: InformationPlan) {
+  const optionIdPrefix = plan.id + ':';
+  const defaultVariantByOption = { ...plan.defaultVariantByOption };
+  const options = [];
+  const groups = new Map<string, {
+    role: string; registrationVariantIds: string[]; defaultVariantId?: string;
+    pairs: [number, number, string][];
+  }>();
+  for (const option of plan.options) {
+    const { id, registrationVariantIds } = option;
+    const message = projectInformationMessage(option.message);
+    if (plan.options.length < 64 || message.type !== 'twoPlayersOneRole' || !id.startsWith(optionIdPrefix)) {
+      options.push({ id, message, registrationVariantIds: [...registrationVariantIds] });
+      continue;
+    }
+    const defaultVariantId = defaultVariantByOption[id];
+    const key = JSON.stringify([message.role, registrationVariantIds, defaultVariantId]);
+    let group = groups.get(key);
+    if (!group) {
+      group = { role: message.role, registrationVariantIds: [...registrationVariantIds],
+        ...(defaultVariantId === undefined ? {} : { defaultVariantId }), pairs: [] };
+      groups.set(key, group);
+    }
+    group.pairs.push([message.players[0].seat, message.players[1].seat, id.slice(optionIdPrefix.length)]);
+    delete defaultVariantByOption[id];
+  }
+  return {
+    id: plan.id, revision: plan.revision, actionId: plan.actionId, options, defaultVariantByOption,
+    ...(plan.defaultOptionId ? { defaultOptionId: plan.defaultOptionId } : {}),
+    ...(groups.size ? {
+      pairFormat: 'pairGroups 与 options 均可选。每组代表 twoPlayersOneRole，pairs 每行是 [座号,座号,选项后缀]。回答的完整 optionId 为 optionIdPrefix 拼接后缀，登记依据仅限所在组。',
+      optionIdPrefix, pairGroups: [...groups.values()],
+    } : {}),
+  };
+}
+
 function projectForm(form: QuestionForm): Record<string, unknown> {
   switch (form.type) {
     case 'information':
@@ -172,9 +210,7 @@ function projectForm(form: QuestionForm): Record<string, unknown> {
     case 'roleListInformation':
       return { type: form.type, allowedRoleIds: [...form.allowedRoleIds], minCount: form.minCount, maxCount: form.maxCount, value: projectInformationMessage(form.value) };
     case 'informationPlan':
-      return { type: form.type, plan: { id: form.plan.id, revision: form.plan.revision, actionId: form.plan.actionId,
-        options: form.plan.options.map(option => ({ id: option.id, message: projectInformationMessage(option.message), registrationVariantIds: [...option.registrationVariantIds] })),
-        ...(form.plan.defaultOptionId ? { defaultOptionId: form.plan.defaultOptionId } : {}), defaultVariantByOption: { ...form.plan.defaultVariantByOption } },
+      return { type: form.type, plan: projectInformationPlan(form.plan),
         registrationVariants: form.registrationVariants.map(variant => ({ id: variant.id, changes: variant.changes.map(change => ({
           ...(change.queryId ? { queryId: change.queryId } : {}), ...(change.purpose ? { purpose: change.purpose } : {}),
           targetSeat: change.targetSeat, reading: change.reading, role: change.role, team: change.team, alignment: change.alignment })) })) };

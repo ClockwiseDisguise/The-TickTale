@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { KNOWLEDGE_VERSION, readFull } from '@ticktale/content/knowledge/full';
 import type { ChatFetch, ChatThinkingMode, PromptMessage } from '../src/client/chat-completion.js';
 import {
   collectQualitySamples, exportCurrentPrompts, runSamplingCli, writeJsonAtomically,
@@ -209,11 +210,17 @@ describe('offline CLI and output safety', () => {
     const user = manifest.cases[1]!.messages[1]!.content;
     expect(user).toContain('publicStatements');
     const context = JSON.parse(user.split('【游戏上下文】\n')[1]!.split('\n\n【当前决策】')[0]!);
-    expect(context.ruleKnowledge).toEqual({ version: expect.any(String), sections: expect.arrayContaining([
-      expect.objectContaining({ roleId: 'fortuneteller', section: 'ability', paragraphIds: expect.any(Array) }),
-      expect.objectContaining({ roleId: 'fortuneteller', section: 'operation', paragraphIds: expect.any(Array) }),
-      expect.objectContaining({ roleId: 'fortuneteller', section: 'rules', paragraphIds: expect.any(Array) }),
-    ]) });
+    // 统一百科每个角色只有一节规则正文，保留完整段落、顺序和来源修订号。
+    const sections = await Promise.all((['ability', 'rules'] as const).map(async section => {
+      const source = await readFull(KNOWLEDGE_VERSION, 'Fortuneteller', section);
+      if (source?.status !== 'available') throw new Error(`缺少占卜师资料 ${section}`);
+      return {
+        roleId: 'fortuneteller', section, title: source.title, sourceRevision: source.source.revisionId,
+        text: source.paragraphs.map(paragraph => paragraph.text).join('\n\n'),
+        paragraphIds: source.paragraphs.map(paragraph => paragraph.id),
+      };
+    }));
+    expect(context.ruleKnowledge).toEqual({ version: KNOWLEDGE_VERSION, sections });
   });
 
   it('requires explicit live mode, baseline and output before reading credentials or requesting a model', async () => {
