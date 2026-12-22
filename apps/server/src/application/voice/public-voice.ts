@@ -91,7 +91,10 @@ export function createPublicVoice(app: Application, read: ReadRoom, info: (id: s
         if (!flags.adminPaused) pauses.delete(id);
       }
     }
-    for (const id of conversations.rooms()) if (!policy.allowed(id)) conversations.validate(id);
+    for (const id of conversations.rooms()) {
+      if (!policy.allowed(id)) conversations.validate(id);
+      else if (!policy.current.settings.allowSpectators) conversations.removeSpectators(id);
+    }
     for (const table of channels.values()) {
       if (!allowed(table.roomId, table.createdAt)) shutdown(table, 4003);
       else if (!policy.current.settings.allowSpectators) {
@@ -295,7 +298,7 @@ export function createPublicVoice(app: Application, read: ReadRoom, info: (id: s
         conversations.validate(roomId, current);
       }
       if (cmd.action === 'watch') {
-        watcher = { roomId, window: current.window, accountId, binding: grant.binding,
+        watcher = { roomId, window: current.window, accountId, binding: grant.binding, canSpeak: grant.canSpeak,
           send: event => send(socket, event), close: () => socket.close(4001) };
         conversations.watch(watcher);
         send(socket, { type: 'result', id: cmd.id, data: {} });

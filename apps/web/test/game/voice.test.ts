@@ -1,5 +1,44 @@
 import { expect, it, vi } from 'vitest';
+import { VoiceAudio } from '../../src/features/game/voice/audio';
 import { Microphone } from '../../src/features/game/voice/microphone';
+
+it('stops sampling an empty channel and resumes when a track returns', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('MediaStream', class {});
+  class Node {
+    connect(next: Node) { return next; }
+    disconnect() {}
+  }
+  vi.stubGlobal('AudioContext', class {
+    async resume() {}
+    async close() {}
+    createGain() { return Object.assign(new Node(), { gain: { value: 0 } }); }
+    createMediaStreamSource() { return new Node(); }
+    createAnalyser() {
+      return Object.assign(new Node(), { getFloatTimeDomainData: (samples: Float32Array) => samples.fill(0.3) });
+    }
+  });
+  try {
+    const update = vi.fn();
+    const audio = new VoiceAudio(update, () => {});
+    expect(vi.getTimerCount()).toBe(0);
+    for (const peer of ['first', 'next']) {
+      audio.attach(peer, {} as MediaStreamTrack, 0, true);
+      vi.advanceTimersByTime(200);
+      expect(update).toHaveBeenLastCalledWith([peer]);
+      audio.remove(peer);
+      expect(update).toHaveBeenLastCalledWith([]);
+      expect(vi.getTimerCount()).toBe(0);
+    }
+    audio.attach('last', {} as MediaStreamTrack, 0, true);
+    audio.close();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
 
 it('releases a late microphone grant after leaving without publishing it', async () => {
   const stop = vi.fn();

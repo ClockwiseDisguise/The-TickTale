@@ -16,6 +16,8 @@ export async function startRuntime({ storage = 'pglite' } = {}) {
   // Do not merge process.env: never inherit deployed database, Redis or AI keys.
   const config = readServerConfig({
     TICKTALE_STORAGE: storage, HOST: '127.0.0.1',
+    // Only this isolated loopback fixture creates local players through open admission.
+    TICKTALE_REGISTRATION_PLUGINS: 'open',
     TICKTALE_PGLITE_DATA_DIR: path.join(runDir, 'database'),
     TICKTALE_COOKIE_NAME: `ticktale_lab_${runId}`,
   });
@@ -32,7 +34,10 @@ export async function startRuntime({ storage = 'pglite' } = {}) {
   async function createActor(displayName) {
     const username = `lab_${actors.size}_${randomBytes(4).toString('hex')}`;
     const password = `Lab-${randomBytes(24).toString('base64url')}Aa1`;
-    await container.accounts.register({ username, password, displayName, email: `${username}-${runId}@qq.com` });
+    await container.accounts.register({
+      username, password, displayName, email: `${username}-${runId}@qq.com`,
+      admission: { pluginId: 'open', credentials: {} },
+    });
     // Password validation and token signing stay inside the real account service.
     const grant = await container.accounts.login({ username, password, browserId: randomBytes(16).toString('hex') });
     const cookie = `${config.cookieName}=${grant.token}`;

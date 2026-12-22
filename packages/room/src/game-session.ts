@@ -9,6 +9,7 @@ import {
 } from '@ticktale/core';
 import type { GrimoireForm, GrimoireSeat, PendingStorytellerInformation } from '@ticktale/core';
 import { createDeliveryClock, DEFAULT_DELIVERY_DELAY, type DeliveryDelay } from './delivery-clock.js';
+import { commandStateMarker } from './command-state.js';
 import type { StorytellerContextSnapshot } from '@ticktale/core';
 import { createGrimoireAccess, type GrimoireView, type GrimoireOperation } from './grimoire-access.js';
 import { createRoleInteractionState, type AcceptedRoleActionStatus, type RoleActionSummary } from './role-interaction-state.js';
@@ -771,7 +772,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     let before: string | null = null;
     let journalHead = 0;
     let failed = false;
-    try { before = JSON.stringify(engine.state); journalHead = engine.state.journal.entries.at(-1)?.seq ?? 0; } catch { /* Not initialized yet. */ }
+    try { before = commandStateMarker(engine.state); journalHead = engine.state.journal.entries.at(-1)?.seq ?? 0; } catch { /* Not initialized yet. */ }
     try {
       const result = await action();
       if (engine.state.deathResolutionFailed) throw new RoomError('invalid-game', '死亡结算中断，对局无法继续');
@@ -816,7 +817,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       failed = true;
       if (actorId) errors.set(actorId, name === 'start' ? '开局失败，请检查配置。' : '操作未完成，请检查当前阶段、目标和提名次数后重试。');
       let mutated = false;
-      try { mutated = before !== JSON.stringify(engine.state); } catch { /* No mutation before initialization. */ }
+      try { mutated = before !== commandStateMarker(engine.state); } catch { /* No mutation before initialization. */ }
       const receipt = engine.initialized ? engine.state.dayState.acceptedNomination : undefined;
       const recoverable = (name === 'nominate' && receipt?.acceptance)
         || (name === 'startVote' && receipt?.completion && !receipt.completion.execution?.failedInsideDeath);

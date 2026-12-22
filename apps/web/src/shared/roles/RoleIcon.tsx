@@ -21,7 +21,9 @@ function RoleImage({ role }: { role: Role }) {
     return () => window.clearTimeout(timer);
   }, [failed, attempt]);
   if (failed) return <span aria-hidden="true">{role.name.slice(0, 1)}</span>;
-  return <img src={role.icon} alt="" onError={() => setFailed(true)} />;
+  // 首次请求沿用静态资源缓存。失败后换缓存键，避免反复命中同一个错误响应。
+  const src = attempt === 0 ? role.icon : `${role.icon}${role.icon.includes('?') ? '&' : '?'}retry=${attempt}`;
+  return <img src={src} alt="" decoding="async" onError={() => setFailed(true)} />;
 }
 
 export function RoleIcon({ role, size = 48 }: { role?: Role; size?: number }) {

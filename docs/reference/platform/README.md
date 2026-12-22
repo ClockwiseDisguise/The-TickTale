@@ -1,5 +1,7 @@
 # 工程导览
 
+[对局架构与维护指南](GameArchitecture.md)按应用、核心引擎、命令时序和角色扩展说明模块关系。工坊、房间与语音的本地测量和复测步骤见[性能与可靠性验证](../../records/validation/release/runtime-20261222.md)。
+
 服务端源码按接口、应用逻辑和基础设施分层。按目录查找业务与测试，见[服务端目录导航](../../../apps/server/README.md)。
 
 普通房间的一次操作从 Web 发出，经 HTTP 或 WebSocket 进入服务端。服务端校验操作者，由房间管理器处理成员和准备状态；开局后，对局会话调用规则引擎，再按查看者返回可见结果。[通信与说书人接入](CommunicationAndStorytellerDevelopment.md)

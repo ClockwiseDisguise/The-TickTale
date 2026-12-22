@@ -18,6 +18,7 @@ import './lobby3d.css';
 const INSCRIPTION = '钟声响起，故事即将开始。';
 const ICON_IDS = [...INNER_SLOTS, ...OUTER_SLOTS];
 const PUSH_MS = 720;
+const SCENE_TIMEOUT_MS = 12_000;
 const NO_ICONS = new Map<Lobby3DEntryId, HTMLCanvasElement>();
 
 export interface LobbyPage3DProps {
@@ -43,7 +44,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
   const [icons, setIcons] = useState<Map<Lobby3DEntryId, HTMLCanvasElement> | null>(null);
   const [failed, setFailed] = useState(false);
-  const fallbackAnnounced = useRef(false);
+  const [sceneReady, setSceneReady] = useState(false);
   const [selected, setSelected] = useState<Lobby3DEntry | null>(null);
   const [pushStart, setPushStart] = useState<number | null>(null);
   const entering = pushStart !== null;
@@ -58,11 +59,11 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const currentButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (compact || icons) return;
+    if (compact || icons || failed) return;
     let alive = true;
     void loadIconCanvases(ICON_IDS).then(map => { if (alive) setIcons(map); }).catch(() => { if (alive) setIcons(new Map()); });
     return () => { alive = false; };
-  }, [compact, icons]);
+  }, [compact, icons, failed]);
 
   const openEntry = useCallback((entry: Lobby3DEntry) => {
     if (openedRef.current) return;
@@ -80,9 +81,25 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const sceneIcons = compact ? NO_ICONS : icons;
 
   useEffect(() => {
+    if (failed) notify('3D 星环加载失败，已切换为列表视图。', 'info');
+  }, [failed]);
+
+  useEffect(() => {
     const host = hostRef.current;
-    if (!host || !sceneIcons) return;
-    setFailed(false);
+    if (!host || !sceneIcons || failed) return;
+    if (!compact && available.some(entry => !sceneIcons.has(entry.id))) {
+      setFailed(true);
+      return;
+    }
+    setSceneReady(false);
+    let active = true;
+    function onError() {
+      if (!active) return;
+      active = false;
+      window.clearTimeout(timeout);
+      setFailed(true);
+    }
+    const timeout = window.setTimeout(onError, SCENE_TIMEOUT_MS);
     let scene: WheelScene;
     try {
       scene = createWheelScene(host, {
@@ -95,6 +112,12 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
           ? createInscription(inscriptionRef.current, INSCRIPTION) : undefined,
         compact,
         reducedMotion,
+        onError,
+        onReady() {
+          if (!active) return;
+          window.clearTimeout(timeout);
+          setSceneReady(true);
+        },
         onHover: setHovered,
         onPick: id => {
           const entry = entryMapRef.current.get(id);
@@ -102,20 +125,18 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
         },
       });
     } catch {
-      setFailed(true);
-      if (!fallbackAnnounced.current) {
-        fallbackAnnounced.current = true;
-        notify('当前设备不支持 3D 星环，已切换为列表视图。', 'info');
-      }
+      onError();
       return;
     }
     sceneRef.current = scene;
     if (openedRef.current) scene.activate(openedRef.current);
     return () => {
+      active = false;
+      window.clearTimeout(timeout);
       if (sceneRef.current === scene) sceneRef.current = null;
       scene.destroy();
     };
-  }, [entries, sceneIcons, compact, reducedMotion]);
+  }, [entries, available, sceneIcons, compact, reducedMotion, failed]);
 
   const closeDialog = useCallback(() => {
     if (!openedRef.current) return;
@@ -177,7 +198,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
   function enter(entry: Lobby3DEntry) {
     if (entering) return;
-    if (reducedMotion) return run(entry);
+    if (reducedMotion || failed) return run(entry);
     const start = performance.now();
     sceneRef.current?.pushThrough(start, PUSH_MS);
     setPushStart(start);
@@ -190,7 +211,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     return () => window.clearTimeout(timer);
   }, [pushStart, selected, index, reducedMotion, run]);
 
-  const loading = !compact && !icons && !failed;
+  const loading = !compact && !sceneReady && !failed;
   const pageClass = ['lobby3d-page', compact ? 'is-compact' : '', failed ? 'is-fallback' : '', entering ? 'is-entering' : ''].filter(Boolean).join(' ');
 
   return <main className={pageClass} inert={entering} style={{ '--push-duration': PUSH_MS + 'ms' } as CSSProperties}>

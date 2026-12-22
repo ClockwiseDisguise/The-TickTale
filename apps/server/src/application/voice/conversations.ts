@@ -16,6 +16,7 @@ export interface Watcher {
   window: string;
   accountId: string;
   binding: string;
+  canSpeak: boolean;
   send(event: Conversations): void;
   close(): void;
 }
@@ -80,6 +81,11 @@ export function createConversations(channels: Channels) {
   function valid(w: Watcher, current?: Authority) {
     return current?.window === w.window && permission(current.room, w.accountId)?.binding === w.binding;
   }
+  function retain(roomId: string, allowed: (w: Watcher) => boolean) {
+    for (const w of watchers.get(roomId) ?? []) {
+      if (!allowed(w)) { remove(w); w.close(); }
+    }
+  }
   function command(w: Watcher, cmd: Command, current: Authority): string | undefined {
     if (!watchers.get(w.roomId)?.has(w) || !valid(w, current)) return '房间状态已改变';
     if (cmd.action === 'invite') {
@@ -128,10 +134,9 @@ export function createConversations(channels: Channels) {
     },
     remove, command, pairs,
     validate(roomId: string, current?: Authority) {
-      for (const w of watchers.get(roomId) ?? []) {
-        if (!valid(w, current)) { remove(w); w.close(); }
-      }
+      retain(roomId, w => valid(w, current));
     },
+    removeSpectators(roomId: string) { retain(roomId, w => w.canSpeak); },
     has(roomId: string) { return watchers.has(roomId); },
     rooms() { return watchers.keys(); },
     tick() {

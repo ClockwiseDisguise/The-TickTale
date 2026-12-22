@@ -4,6 +4,7 @@ import { createDecisionGateway } from '@ticktale/core';
 import { describe, expect, it } from 'vitest';
 import { officialInteractions } from '../../characters/src/interactions/index.js';
 import { createGameSession } from '../src/index.js';
+import { commandStateMarker } from '../src/command-state.js';
 import { createFiveSeatStartRequest, createTestRandom, createTestRegistry } from './test-kit.js';
 
 const ROOM = '100001' as RoomId;
@@ -22,6 +23,29 @@ function session(gateway = createDecisionGateway()) {
 }
 
 describe('game session', () => {
+  it('detects new receipts, reveals and non-journal changes without rereading prior entries', async () => {
+    const game = session();
+    try {
+      await game.start(request());
+      const state = structuredClone(game.state);
+      const before = commandStateMarker(state);
+      const first = state.journal.entries[0]!;
+      let reads = 0;
+      Object.defineProperty(state.journal.entries, 0, { get() { reads++; return first; } });
+      expect(commandStateMarker(state)).toBe(before);
+      expect(reads).toBe(0);
+      const extra = { ...first, seq: state.journal.entries.length + 1, id: 'additional' };
+      state.journal.entries.push(extra);
+      const recorded = commandStateMarker(state);
+      expect(recorded).not.toBe(before);
+      state.journal.revealed = true;
+      const revealed = commandStateMarker(state);
+      expect(revealed).not.toBe(recorded);
+      state.players[0]!.alive = false;
+      expect(commandStateMarker(state)).not.toBe(revealed);
+    } finally { game.close(); }
+  });
+
   it('retains a provisional publication order through commit and a departed speaker in chat history', async () => {
     const registry = createTestRegistry();
     registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 1, hooks: {

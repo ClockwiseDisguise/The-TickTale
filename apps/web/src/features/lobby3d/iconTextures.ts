@@ -8,8 +8,17 @@ const cache = new Map<Lobby3DEntryId, Promise<HTMLCanvasElement>>();
 function decode(svg: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Unable to decode lobby icon'));
+    function finish() {
+      window.clearTimeout(timeout);
+      image.onload = image.onerror = null;
+    }
+    function fail() {
+      finish();
+      reject(new Error('Unable to decode lobby icon'));
+    }
+    const timeout = window.setTimeout(fail, 3000);
+    image.onload = () => { finish(); resolve(image); };
+    image.onerror = fail;
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   });
 }

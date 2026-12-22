@@ -15,6 +15,12 @@ export async function startWeb(lab, { port = 5183 } = {}) {
   const vite = await createServer({
     configFile: false, envFile: false, root: webDir,
     publicDir: path.join(rootDir, 'public'), cacheDir: path.join(lab.runDir, 'vite-cache'),
+    // Every seat has a separate origin. Bundle the shared rule and role graphs
+    // before opening the frames to avoid thousands of simultaneous module fetches.
+    optimizeDeps: { include: [
+      '@ticktale/core', '@ticktale/protocol', '@ticktale/protocol/voice',
+      '@ticktale/characters', '@ticktale/characters/reference', '@ticktale/characters/journal-text',
+    ] },
     clearScreen: false, logLevel: 'warn',
     server: {
       host: '127.0.0.1', port, strictPort: true,

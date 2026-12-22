@@ -1,4 +1,5 @@
-.room-heading__identity .lab-room-controls-toggle {
+.room-heading__identity .lab-room-controls-toggle,
+.mobile-room-header__identity .lab-room-controls-toggle {
   display: flex;
   flex: none;
   flex-direction: column;

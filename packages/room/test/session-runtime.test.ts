@@ -22,9 +22,10 @@ async function setup(onDusk = () => {}) {
   });
   const queue = createRoomCommandQueue();
   const random = createTestRandom();
+  let now = 1000;
   const manager = createRoomManager({
     repository: createInMemoryRoomRepository(), queue, registry, random,
-    roomId: () => '100001' as RoomId, gameId: createTestGameIds(), now: () => 1000,
+    roomId: () => '100001' as RoomId, gameId: createTestGameIds(), now: () => now,
     keys: createTestRoomKeyHasher(), joinThrottle: createInMemoryJoinThrottle(),
   });
   let room = await createHumanRoom(manager, { accountId: HOST, displayName: '主持' }, {
@@ -38,7 +39,15 @@ async function setup(onDusk = () => {}) {
   await manager.setScript(room.id, HOST, { id: 'custom', name: 'Custom', roles: [...ROLES], minPlayers: 5, maxPlayers: 5 });
   for (const [index, role] of ROLES.entries()) await setTestPreset(manager, room.id, index + 1, role);
   await startTestGame(manager, room.id, HOST).completed;
-  return { manager, roomId: room.id };
+  async function reviewAndReveal(actor: number) {
+    await reviewDeclarationInRoomForTest(manager, room.id, HOST);
+    const presentation = async () => (await manager.getGameSnapshot(room.id, HOST)).declarationPresentation;
+    await expect.poll(presentation).toMatchObject({ actor, stage: 'revealing' });
+    now = (await presentation())!.revealAt;
+    manager.tick();
+    await expect.poll(presentation).toMatchObject({ actor, stage: 'revealed' });
+  }
+  return { manager, roomId: room.id, reviewAndReveal };
 }
 
 describe('manager-owned game runtime', () => {
@@ -81,7 +90,7 @@ describe('manager-owned game runtime', () => {
 });
 
 it('serializes authenticated duplicate declarations inside the original room ballot writer', async () => {
-  const { manager, roomId } = await setup();
+  const { manager, roomId, reviewAndReveal } = await setup();
   try {
     await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
     await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
@@ -97,32 +106,34 @@ it('serializes authenticated duplicate declarations inside the original room bal
     await duplicate.accepted;
     await expect(manager.dispatch(roomId, 'p2' as AccountId, { type: 'publicClaim', claim: { ...claim.claim, intentId: 'other' } }).completed).rejects.toThrow();
     await expect(manager.dispatch(roomId, HOST, { type: 'forceEnd', winner: 'good', reason: 'busy' }).completed).rejects.toThrow();
-    await reviewDeclarationInRoomForTest(manager, roomId, HOST);
-    await expect.poll(async () => (await manager.pendingDecisions(roomId, HOST)).some(p => p.kind === 'storyteller')).toBe(true);
-    const question = (await manager.pendingDecisions(roomId, HOST)).find(p => p.kind === 'storyteller')!;
-    await manager.answerDecision(roomId, HOST, question.id, { confirmed: true });
+    await reviewAndReveal(1);
     await shot.completed; await duplicate.completed;
+    expect((await manager.getGameSnapshot(roomId, PLAYER)).declarationResult)
+      .toMatchObject({ actor: 1, intentId: 'same-intent', text: '没有发生任何事' });
     const voting = (await manager.getGameSnapshot(roomId, HOST)).voting!;
     for (let i = 0; i < 5; i++) await manager.advanceVote(roomId, HOST, voting.id);
     await ballot.completed;
+    const head = (await manager.getGameSnapshot(roomId, PLAYER)).journalHead;
     await manager.dispatch(roomId, PLAYER, claim).completed;
-    expect((await manager.getGameSnapshot(roomId, PLAYER)).declarationResult).toMatchObject({ text: '没有发生任何事' });
+    // 结票后已换阶段。重复提交沿用个人回执，不重新发布上一阶段的结果。
+    expect(await manager.getGameSnapshot(roomId, PLAYER)).toMatchObject({
+      journalHead: head, completedDeclarationIntents: ['same-intent'],
+    });
+    expect((await manager.getGameSnapshot(roomId, PLAYER)).declarationResult).toBeUndefined();
   } finally { manager.dispose(); }
 });
 
 it('reconciles an older completed declaration to its owner after reconnect and a newer actor result', async () => {
-  const { manager, roomId } = await setup();
+  const { manager, roomId, reviewAndReveal } = await setup();
   try {
     await manager.dispatch(roomId, HOST, { type: 'enterNight' }).completed;
     await manager.dispatch(roomId, HOST, { type: 'enterDay' }).completed;
     const claim = { type: 'publicClaim' as const, claim: { type: 'slayer' as const, target: 5, intentId: 'missed-result' } };
     for (const actor of [PLAYER, 'p2' as AccountId]) {
       const work = manager.dispatch(roomId, actor, claim); await work.accepted;
-      await reviewDeclarationInRoomForTest(manager, roomId, HOST);
-      await expect.poll(async () => (await manager.pendingDecisions(roomId, HOST)).length).toBe(1);
       // The first actor receives no snapshots while the ceremony completes.
-      const question = (await manager.pendingDecisions(roomId, HOST))[0]!;
-      await manager.answerDecision(roomId, HOST, question.id, { confirmed: true }); await work.completed;
+      await reviewAndReveal(actor === PLAYER ? 1 : 2);
+      await work.completed;
     }
     await manager.join(roomId, { accountId: PLAYER, displayName: 'p1' }, 'Night-26');
     const restored = await manager.getGameSnapshot(roomId, PLAYER);
