@@ -1,6 +1,6 @@
 # 角色开发规范与流程
 
-适用于为 The TickTale 新增、改版或复查一个角色。目标是用最少的改动让真人玩家、真人说书人、线下说书和 AI 走通同一条规则。下文的路径相对仓库根目录。首次落地见[华灯两季开发计划](../../huadeng-roles-20261220/README.md)。
+适用于为 The TickTale 新增、改版或复查一个角色。目标是用最少的改动让真人玩家、真人说书人、线下说书和 AI 走通同一条规则。下文的路径相对仓库根目录。首次落地见[华灯两季开发计划](../../records/archive/huadeng-roles-20261220/README.md)。
 
 ## 先判断工作量
 
@@ -37,7 +37,7 @@
 | 信息与裁决 | 客观信息优先用 [information-plan.ts](../../../packages/characters/src/ability/information-plan.ts)，主观信息参考 [subjective-information.ts](../../../packages/characters/src/ability/subjective-information.ts)。先求合法登记和答案，再确定实发值。醉毒可以仍然唤醒，强制错误另判。用 `ctx.inform` 或 `ctx.informPlayer` 送达。保留数学家判断失常所需的证据 |
 | 相克 | [公开条款](../../../packages/content/interaction-rules/official.json)与[执行策略](../../../packages/characters/src/interactions/index.ts)成对维护，每组只注册一次。按剧本公布，按条款判断实际生效条件。互斥检查覆盖开局、局中创造和获得能力。区分自动、辅助、未支持，普通特定互动留在对应机制中 |
 
-角色语义归 `characters`，通用调度和规则原语归 `core`，房间负责授权、串行、超时和恢复。避免在多个层级重复维护角色白名单。详见[可信插件架构](../../reference/platform/TrustedPluginArchitecture.md)与[能力实例说明](../../experimental-roles-phase1-2-20261208/01-ability-decoupling-baseline.md)。
+角色语义归 `characters`，通用调度和规则原语归 `core`，房间负责授权、串行、超时和恢复。避免在多个层级重复维护角色白名单。详见[可信插件架构](../../reference/platform/TrustedPluginArchitecture.md)与[能力实例说明](../../records/archive/experimental-roles-phase1-2-20261208/01-ability-decoupling-baseline.md)。
 
 ## 3　从决定到回看
 
@@ -48,7 +48,7 @@
 3. **不同模式**　说书人看到目标、裁量依据、实发信息和实际后果。常规自动确认保留回看，真实分歧仍需操作。白天同时核对本人能力卡、可伪装的公开入口或私访。线下说书走同一决策代录，交给玩家看的画面只载入收件人获准内容。新增控件要在窄屏验证选择、提交和返回。
 4. **日志与终局**　用 [Journal](../../../packages/core/src/journal/index.ts) 的公开、指定座位和真相范围分别投影。新消息检查 `packages/characters/src/reference.ts`、`journal-text.ts` 与 Web 的 `actions/`、`journal/`。保留事发时角色、座号、昵称、操作顺序和实际收件人。同因果去重，保护、延迟、复活、再死及独立胜因不能丢。玩家局内只见实收信息。
 
-详细视觉规则、合卡例外和复测方法直接沿用[角色交互与日志验收规范](../../role-interaction-audit-20261215/standard.md)和[真人说书说明](../../storyteller-assistant-20261216/delivery.md)。
+详细视觉规则、合卡例外和复测方法直接沿用[角色交互与日志验收规范](../../records/archive/role-interaction-audit-20261215/standard.md)和[真人说书说明](../../records/archive/storyteller-assistant-20261216/delivery.md)。
 
 ## 4　AI 的三项检查
 
@@ -72,7 +72,7 @@
 | `role-actions` | 有需要策略指导的主动选择时 | 限制、目标优先级、时机、昼夜联动。受他人授权的任务避免套用本席无关打法 |
 | `storyteller-roles` | 有角色特有的自由裁量时 | 目标、局势平衡、反例。固定结算通常无需专卡 |
 
-技术接入与正文分别记录。参考[历史分工](../../ai-copy-audit-20261209.md)，未撰写的策略和行动文件可以留空并标待补，已有正文保持原样。导演卡有正文后才登记。单独核对行动文件，当前 `pendingAiCopy` 按空策略汇总。按需更新 `manifest.json`、资料及相克版本，同批统一刷新摘要，避免逐角重复刷新。
+技术接入与正文分别记录。参考[历史分工](../../records/archive/ai-copy-audit-20261209.md)，未撰写的策略和行动文件可以留空并标待补，已有正文保持原样。导演卡有正文后才登记。单独核对行动文件，当前 `pendingAiCopy` 按空策略汇总。按需更新 `manifest.json`、资料及相克版本，同批统一刷新摘要，避免逐角重复刷新。
 
 ## 5　最小验收与交付
 
@@ -82,7 +82,7 @@
 | --- | --- | --- |
 | 注册、夜序、资料 | `packages/characters/test/character-doc.test.ts`、`packages/content/test/knowledge.test.ts`、`pnpm --filter @ticktale/server content:check` | ID、类型、名称、夜序、加载器、策略及版本一致。变更资料时先用 `pnpm --filter @ticktale/content release:refresh` 更新摘要，再用 `pnpm --filter @ticktale/content wiki:verify` 核验 |
 | 规则、相克 | `packages/characters/test/information-plan.test.ts`、`interaction-support.test.ts`、`jinx-settlement.test.ts` | 正常与反例结果可区分。涉及死亡或胜负时观察真实后果，不用手动结束代替自然终局 |
-| 房间、界面 | `packages/room/test/day-abilities.test.ts`、`apps/web/test/game/jinx-room-timeline.test.tsx` 和[实测记录方法](../../role-interaction-audit-20261215/standard.md) | 触发、选择、收信、后果和回看对应。核对本人、其他玩家、主持三方，不用主持截图代替玩家端检查 |
+| 房间、界面 | `packages/room/test/day-abilities.test.ts`、`apps/web/test/game/jinx-room-timeline.test.tsx` 和[实测记录方法](../../records/archive/role-interaction-audit-20261215/standard.md) | 触发、选择、收信、后果和回看对应。核对本人、其他玩家、主持三方，不用主持截图代替玩家端检查 |
 | AI | `apps/server/test/ai-player/room-ai-actions.test.ts`、`room-ai-context.test.ts`、`apps/server/test/storyteller/room-llm-storyteller.test.ts` | 能接题、合法作答、只见授权内容。固定答案无模型调用。离线契约、脚本模拟与真实模型采样分别记证据 |
 
 **一条记录即可交接**　角色与版本｜复用或新增机制｜已触发的场景与结果｜真人及代录｜AI 玩家与主持｜文案｜剩余具体风险。可直接附在批次记录中。只报告实测范围，尚未触发的分支单列。优先修阻断、错误结算和泄密，复核受影响部分后收尾。

@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>行动卡片统一规范预览 · The TickTale</title>
+  <link rel="stylesheet" href="./preview-fonts.css" />
+  <link rel="stylesheet" href="../../../../apps/web/src/styles/base.css" />
+  <style>
+    /* ═══════════════════════════════════════════════════════════════
+       行动卡片统一规范（严格收口至 base.css 深海青蓝 + 暖纸代币体系）
+       1. 色阶收口：彻底移除冷灰硬编码，统一使用 --surface / --surface-soft / --line
+       2. 间距归零：卡片内部子块一律 margin: 0，全由容器 gap: 16px 控距
+       3. 三档字号：标题 18px (1.4) / 正文 15px (1.75) / 辅助 13px (1.6)
+       4. 单焦点去重：每张卡只有一个主焦点区（代币槽位 / 圆形选项 / 列表输入）
+       ═══════════════════════════════════════════════════════════════ */
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--scene-top), var(--scene-bottom));
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.75;
+    }
+
+    /* 预览页顶栏 */
+    .preview-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      padding: 12px 28px;
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+    }
+    .preview-bar__title {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .preview-bar__title h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.125rem;
+      line-height: 1.4;
+      color: var(--gold-bright);
+    }
+    .preview-bar__title span {
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      color: var(--subtle);
+    }
+    .preview-tabs {
+      display: inline-flex;
+      gap: 6px;
+    }
+    .preview-tabs .button {
+      min-height: 32px;
+      padding: 4px 12px;
+      font-size: 0.8125rem;
+      line-height: 1.4;
+    }
+    .preview-tabs .button[aria-pressed="true"] {
+      border-color: var(--gold);
+      color: var(--gold-bright);
+      background: var(--surface-raised);
+    }
+
+    /* 画布 */
+    .preview-canvas {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 24px 72px;
+    }
+    .spec-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 24px;
+      margin: 0 0 28px;
+      padding: 12px 18px;
+      border-radius: var(--radius);
+      background: color-mix(in srgb, var(--surface) 70%, transparent);
+      border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+      font-size: 0.8125rem;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+    .spec-strip strong { color: var(--gold-bright); font-weight: 500; }
+
+    .preview-group-title {
+      margin: 0 0 18px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+      font-family: var(--font-display);
+      font-size: 1rem;
+      line-height: 1.4;
+      color: var(--gold);
+    }
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 28px 24px;
+      align-items: start;
+      margin-bottom: 40px;
+    }
+    body[data-viewport="mobile"] .preview-grid {
+      grid-template-columns: repeat(auto-fit, minmax(340px, 360px));
+      justify-content: center;
+    }
+    .preview-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .preview-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      color: var(--subtle);
+    }
+
+    /* 外层房间侧栏模拟容器 */
+    .room-panel-shell {
+      padding: 20px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+    }
+    body[data-viewport="mobile"] .room-panel-shell {
+      padding: 14px;
+    }
+
+    /* ═══════════════════════════════════════════════
+       1. 统一行动卡片骨架：.tt-card
+       ═══════════════════════════════════════════════ */
+    .tt-card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px; /* 唯一垂直节奏标尺 */
+      padding: 20px;
+      border-radius: var(--radius);
+      background: color-mix(in srgb, var(--surface) 62%, var(--surface-soft));
+      border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+    }
+    body[data-viewport="mobile"] .tt-card {
+      padding: 16px;
+      gap: 14px;
+    }
+
+    /* 零件 1：Header（固定两行结构，行距舒适） */
+    .tt-card__header {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tt-card__title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tt-card__title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.125rem; /* 18px */
+      line-height: 1.4;
+      color: var(--gold-bright);
+    }
+    .tt-card__meta {
+      font-size: 0.8125rem; /* 13px */
+      line-height: 1.6;
+      color: var(--subtle);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .tt-card__meta strong {
+      color: var(--blue);
+      font-weight: 500;
+    }
+    .tt-card__desc {
+      margin: 0;
+      font-size: 0.9375rem; /* 15px */
+      line-height: 1.75;
+      color: var(--text);
+    }
+    .tt-card__desc strong {
+      color: var(--blue);
+      font-weight: 500;
+    }
+
+    /* 零件 2：Callout（最多 1 条，柔和克制，不喧宾夺主） */
+    .tt-callout {
+      margin: 0;
+      padding: 11px 14px;
+      border-radius: 6px;
+      border: 1px solid color-mix(in srgb, var(--gold) 36%, transparent);
+      background: color-mix(in srgb, var(--gold) 8%, var(--surface-soft));
+      font-size: 0.875rem;
+      line-height: 1.7;
+      color: var(--warning);
+    }
+    .tt-callout--danger {
+      border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+      background: color-mix(in srgb, var(--danger) 8%, var(--surface-soft));
+      color: var(--danger);
+    }
+    .tt-callout--success {
+      border-color: color-mix(in srgb, var(--success) 38%, transparent);
+      background: color-mix(in srgb, var(--success) 8%, var(--surface-soft));
+      color: var(--success);
+    }
+
+    /* 零件 3：统一主焦点舞台 .tt-stage（去重：每卡仅一个） */
+    .tt-stage {
+      margin: 0;
+      padding: 22px 16px;
+      border-radius: var(--radius);
+      background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--line) 42%, transparent);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+    }
+    .tt-stage--interactive {
+      cursor: pointer;
+      color: var(--text);
+      transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out);
+    }
+    .tt-stage--interactive:hover {
+      border-color: var(--gold);
+      background: color-mix(in srgb, var(--surface-soft) 55%, var(--surface-raised));
+    }
+    .tt-stage--interactive:focus-visible {
+      outline: 2px solid var(--gold-bright);
+      outline-offset: 3px;
+    }
+
+    /* 代币行与标准米纸色正圆代币 */
+    .tt-tokens {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 20px 24px;
+      width: 100%;
+    }
+    .tt-token-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 84px;
+      text-align: center;
+    }
+    .tt-token {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--gold-soft);
+      box-shadow: 0 4px 12px rgba(4, 15, 26, 0.35);
+      overflow: hidden;
+      flex-shrink: 0;
+      padding: 0;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-variant-numeric: tabular-nums;
+      transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+    }
+    .tt-token img {
+      width: 82%;
+      height: 82%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    button.tt-token {
+      cursor: pointer;
+    }
+    button.tt-token:hover:not(:disabled) {
+      border-color: var(--gold-bright);
+      transform: translateY(-1px);
+    }
+    button.tt-token[aria-pressed="true"] {
+      border-color: var(--gold-bright);
+      outline: 3px solid var(--gold-bright);
+      outline-offset: 3px;
+      box-shadow: 0 0 18px rgba(246, 197, 101, 0.32);
+    }
+    button.tt-token:disabled {
+      opacity: 0.3;
+      filter: grayscale(0.85);
+      cursor: not-allowed;
+    }
+    .tt-token__label {
+      font-size: 0.8125rem; /* 13px */
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    .tt-token__label--player {
+      color: var(--blue);
+      font-weight: 500;
+    }
+
+    /* 舞台底部唯一一句结论预览（行距舒展，不喧宾夺主） */
+    .tt-stage__caption {
+      margin: 0;
+      padding-top: 14px;
+      width: 100%;
+      border-top: 1px solid color-mix(in srgb, var(--line) 35%, transparent);
+      text-align: center;
+      font-size: 0.9375rem; /* 15px */
+      line-height: 1.75;
+      color: var(--text);
+    }
+    .tt-stage__caption strong {
+      color: var(--gold-bright);
+      font-weight: 500;
+    }
+
+    /* 形态 C：长文本单选列表（替代原生 select，行距舒适） */
+    .tt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+    .tt-list__item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 7px;
+      border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+      background: color-mix(in srgb, var(--surface) 75%, var(--surface-soft));
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      line-height: 1.65;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+    .tt-list__item:hover {
+      border-color: var(--gold-soft);
+    }
+    .tt-list__item[aria-pressed="true"] {
+      border-color: var(--gold-bright);
+      background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+    }
+    .tt-list__dot {
+      flex: 0 0 16px;
+      width: 16px;
+      height: 16px;
+      margin-top: 4px;
+      border-radius: 50%;
+      border: 1.5px solid var(--subtle);
+    }
+    .tt-list__item[aria-pressed="true"] .tt-list__dot {
+      border-color: var(--gold-bright);
+      background: radial-gradient(circle, var(--gold-bright) 44%, transparent 50%);
+    }
+
+    /* 零件 4：Footer（统一全宽主按钮） */
+    .tt-card__footer {
+      display: flex;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    .tt-card__footer .button {
+      min-height: 44px;
+      font-size: 0.9375rem;
+    }
+    .tt-card__footer .button--primary {
+      flex: 1;
+    }
+
+    /* 恒定揭示进度条 */
+    .tt-reveal {
+      width: 100%;
+      text-align: center;
+      padding: 8px 0;
+    }
+    .tt-reveal p {
+      margin: 0;
+      font-size: 0.9375rem;
+      line-height: 1.75;
+      color: var(--gold-bright);
+    }
+    .tt-reveal__bar {
+      height: 3px;
+      max-width: 240px;
+      margin: 12px auto 0;
+      border-radius: 2px;
+      background: color-mix(in srgb, var(--line) 45%, transparent);
+      overflow: hidden;
+    }
+    .tt-reveal__fill {
+      height: 100%;
+      width: 0;
+      background: var(--gold-bright);
+      transition: width 2.25s linear;
+    }
+    .tt-reveal__fill.running { width: 100%; }
+
+    .preview-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 18px;
+      border-radius: 7px;
+      background: var(--surface-raised);
+      border: 1px solid var(--gold);
+      color: var(--text);
+      font-size: 0.875rem;
+      line-height: 1.5;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+      z-index: 50;
+    }
+    .preview-toast.show { opacity: 1; }
+  </style>
+</head>
+<body data-viewport="desktop">
+
+  <header class="preview-bar">
+    <div class="preview-bar__title">
+      <h1>行动卡片统一规范预览</h1>
+      <span>同一套深海青蓝色阶 · 3 档字号 · 16px 统一节奏 · 单焦点去重</span>
+    </div>
+    <div class="preview-tabs" role="group" aria-label="视口宽度">
+      <button class="button button--secondary" id="vp-desktop" aria-pressed="true" onclick="setViewport('desktop')">桌面侧栏</button>
+      <button class="button button--secondary" id="vp-mobile" aria-pressed="false" onclick="setViewport('mobile')">手机 360px</button>
+    </div>
+  </header>
+
+  <main class="preview-canvas">
+
+    <div class="spec-strip">
+      <span><strong>字阶：</strong>标题 18px/1.4 · 正文 15px/1.75 · 辅助 13px/1.6</span>
+      <span><strong>间距：</strong>卡片内统一 gap 16px，子组件 margin 归零</span>
+      <span><strong>色阶：</strong>严格取自 base.css 青蓝体系，米纸色代币为唯一视觉主角</span>
+      <span><strong>去重：</strong>每卡仅 1 个主焦点区，选即预览</span>
+      <span><strong>实施口径：</strong>交互样板非规则引擎。R保护自动记录，多刀逐刀结算；默认仅取服务端合法候选；玩家行动完成只取安全阶段信号。</span>
+      <span><strong>权限与发布：</strong>魔典原观看账户的既有快照权限保留。作者无权查看审核真相与登记计划；必要C留在私密窗，服务端结果就绪后统一发布2250ms，刷新沿原时间恢复。</span>
+    </div>
+
+    <h2 class="preview-group-title">说书人端 · 四种典型规范样板</h2>
+    <div class="preview-grid">
+
+      <!-- 样板 1：形态 B · 圆形选项（陌客身份登记） -->
+      <div class="preview-col">
+        <div class="preview-meta">
+          <span>例 1 · 形态 B（圆形选项）：陌客身份登记</span>
+          <div class="preview-tabs">
+            <button class="button button--secondary" id="reg-tab-role" aria-pressed="true" onclick="setRegMode('role')">查角色</button>
+            <button class="button button--secondary" id="reg-tab-align" aria-pressed="false" onclick="setRegMode('align')">查阵营</button>
+          </div>
+        </div>
+        <div class="room-panel-shell">
+          <section class="tt-card">
+            <header class="tt-card__header">
+              <div class="tt-card__title-row">
+                <h3 class="tt-card__title">陌客</h3>
+                <span class="tt-card__meta">对应玩家 <strong>3号 顾川</strong></span>
+              </div>
+              <p class="tt-card__desc" id="reg-desc">占卜师（<strong>2号 林夕</strong>）正在查验 <strong>3号 顾川</strong>。默认保持原样，如需干扰请点选其他角色。</p>
+            </header>
+
+            <!-- 查角色 -->
+            <div class="tt-stage" id="reg-role-stage">
+              <div class="tt-tokens" role="group" aria-label="选择登记角色">
+                <div class="tt-token-item">
+                  <button type="button" class="tt-token" data-reg-role="Recluse" aria-pressed="true" onclick="pickRegRole('Recluse')">
+                    <img src="../../../../public/char-avatar/Recluse.webp" alt="陌客" />
+                  </button>
+                  <span class="tt-token__label">陌客 · 原样</span>
+                </div>
+                <div class="tt-token-item">
+                  <button type="button" class="tt-token" data-reg-role="Imp" aria-pressed="false" onclick="pickRegRole('Imp')">
+                    <img src="../../../../public/char-avatar/Imp.webp" alt="小恶魔" />
+                  </button>
+                  <span class="tt-token__label">小恶魔</span>
+                </div>
+                <div class="tt-token-item">
+                  <button type="button" class="tt-token" data-reg-role="Poisoner" aria-pressed="false" onclick="pickRegRole('Poisoner')">
+                    <img src="../../../../public/char-avatar/Poisoner.webp" alt="下毒者" />
+                  </button>
+                  <span class="tt-token__label">下毒者</span>
+                </div>
+                <div class="tt-token-item">
+                  <button type="button" class="tt-token" data-reg-role="Spy" aria-pressed="false" onclick="pickRegRole('Spy')">
+                    <img src="../../../../public/char-avatar/Spy.webp" alt="间谍" />
+                  </button>
+                  <span class="tt-token__label">间谍</span>
+                </div>
+              </div>
+              <p class="tt-stage__caption" id="reg-role-caption">本次将 3号 顾川 登记为：<strong>陌客（按原样）</strong></p>
+            </div>
+
+            <!-- 查阵营 -->
+            <div class="tt-stage" id="reg-align-stage" hidden>
+              <div class="tt-tokens" role="group" aria-label="选择登记阵营">
+                <div class="tt-token-item">
+                  <button type="button" class="tt-token" data-reg-align="good" aria-pressed="true" onclick="pickRegAlign('good')">善</button>
+                  <span class="tt-token__label">善良 · 原样</span>
+                </div>
+                <div class="tt-token-item">
+                  <button type="button" class="tt-token" data-reg-align="evil" aria-pressed="false" onclick="pickRegAlign('evil')">恶</button>
+                  <span class="tt-token__label">邪恶 · 干扰</span>
+                </div>
+              </div>
+              <p class="tt-stage__caption" id="reg-align-caption">本次将 3号 顾川 登记为：<strong>善良（按原样）</strong></p>
+            </div>
+
+            <footer class="tt-card__footer">
+              <button class="button button--primary" id="reg-submit" onclick="toast('已提交本次登记')">确认行动</button>
+            </footer>
+          </section>
+        </div>
+      </div>
+
+      <!-- 样板 2：形态 B · 圆形选项去重（共情者信息发放，去掉重复数字预览框） -->
+      <div class="preview-col">
+        <div class="preview-meta">
+          <span>例 2 · 单焦点去重：共情者（选即预览，不再叠两层框）</span>
+          <div class="preview-tabs">
+            <button class="button button--secondary" id="info-normal" aria-pressed="false" onclick="setInfoState('normal')">正常</button>
+            <button class="button button--secondary" id="info-malady" aria-pressed="true" onclick="setInfoState('malady')">醉毒</button>
+            <button class="button button--secondary" id="info-vortox" aria-pressed="false" onclick="setInfoState('vortox')">涡流</button>
+          </div>
+        </div>
+        <div class="room-panel-shell">
+          <section class="tt-card">
+            <header class="tt-card__header">
+              <div class="tt-card__title-row">
+                <h3 class="tt-card__title">共情者</h3>
+                <span class="tt-card__meta">对应玩家 <strong>4号 沈明</strong></span>
+              </div>
+              <p class="tt-card__desc">相邻存活玩家为 <strong>3号 顾川</strong>、<strong>5号 陆沉</strong>，请选择告知的邪恶数量。</p>
+            </header>
+
+            <p class="tt-callout" id="info-callout">该玩家处于中毒状态。真实结果为 1，已默认预选，可按需修改。</p>
+
+            <div class="tt-stage">
+              <div class="tt-tokens" id="info-num-group" role="group" aria-label="告知邪恶数量">
+                <div class="tt-token-item">
+                  <button type="button" class="tt-token" data-num="0" aria-pressed="false" onclick="pickInfoNum(0)">0</button>
+                  <span class="tt-token__label">0 名邪恶</span>
+                </div>
+                <div class="tt-token-item">
+                  <button type="button" class="tt-token" data-num="1" aria-pressed="true" onclick="pickInfoNum(1)">1</button>
+                  <span class="tt-token__label">1 名 · 真实</span>
+                </div>
+                <div class="tt-token-item">
+                  <button type="button" class="tt-token" data-num="2" aria-pressed="false" onclick="pickInfoNum(2)">2</button>
+                  <span class="tt-token__label">2 名邪恶</span>
+                </div>
+              </div>
+              <p class="tt-stage__caption" id="info-caption">将告知 4号 沈明：相邻存活玩家中有 <strong>1 名邪恶</strong></p>
+            </div>
+
+            <footer class="tt-card__footer">
+              <button class="button button--primary" id="info-submit" onclick="toast('已发送本次信息')">确认发送</button>
+            </footer>
+          </section>
+        </div>
+      </div>
+
+      <!-- 样板 3：形态 A · 代币展示（洗脑师行动确认，补齐原缺失的行动名与角色） -->
+      <div class="preview-col">
+        <div class="preview-meta">
+          <span>例 3 · 形态 A（代币展示）：洗脑师确认（告别“能力结算”）</span>
+        </div>
+        <div class="room-panel-shell">
+          <section class="tt-card">
+            <header class="tt-card__header">
+              <div class="tt-card__title-row">
+                <h3 class="tt-card__title">洗脑师</h3>
+                <span class="tt-card__meta">对应玩家 <strong>5号 陆沉</strong></span>
+              </div>
+              <p class="tt-card__desc">确认后，目标玩家将在明日白天陷入指定角色的疯狂状态。</p>
+            </header>
+
+            <p class="tt-callout tt-callout--success">来源状态：能力当前有效，无保护效果阻止本次行动。</p>
+
+            <div class="tt-stage">
+              <div class="tt-tokens">
+                <div class="tt-token-item">
+                  <span class="tt-token">3</span>
+                  <span class="tt-token__label tt-token__label--player">3号 顾川</span>
+                </div>
+                <div class="tt-token-item">
+                  <span class="tt-token"><img src="../../../../public/char-avatar/Washerwoman.webp" alt="洗衣妇" /></span>
+                  <span class="tt-token__label">疯狂：洗衣妇</span>
+                </div>
+              </div>
+              <p class="tt-stage__caption">令 3号 顾川 疯狂地声称自己是 <strong>洗衣妇</strong></p>
+            </div>
+
+            <footer class="tt-card__footer">
+              <button class="button button--primary" onclick="toast('已确认：洗脑师施加疯狂')">确认行动</button>
+            </footer>
+          </section>
+        </div>
+      </div>
+
+      <!-- 样板 4：形态 C · 列表选项（公开声明私密审核 + 前置裁定 + 恒定揭示） -->
+      <div class="preview-col">
+        <div class="preview-meta">
+          <span>例 4 · 形态 C（列表）：公开声明审核 + 前置裁定防泄密</span>
+          <div class="preview-tabs">
+            <button class="button button--secondary" onclick="resetDecl()">重置</button>
+          </div>
+        </div>
+        <div class="room-panel-shell">
+          <section class="tt-card">
+            <header class="tt-card__header">
+              <div class="tt-card__title-row">
+                <h3 class="tt-card__title">审核公开声明 · 猎手</h3>
+                <span class="tt-card__meta">仅说书人可见</span>
+              </div>
+              <p class="tt-card__desc"><strong>2号 林夕</strong> 申请公开声明猎手能力，目标为 <strong>3号 顾川</strong>。</p>
+            </header>
+
+            <p class="tt-callout">私密核对：2号 为真猎手（有效 · 剩 1 次）；目标 3号 为陌客。登记与批准一次提交；必要下游C仍在私密窗处理。结果就绪后服务端开始2250ms统一揭示。</p>
+
+            <div class="tt-stage" id="decl-stage">
+              <div class="tt-list" id="decl-list" role="group" aria-label="前置陌客登记">
+                <button type="button" class="tt-list__item" data-decl="recluse" aria-pressed="true" onclick="pickDecl('recluse')">
+                  <span class="tt-list__dot"></span>
+                  <span>按原样登记为陌客 —— 公开后无事发生</span>
+                </button>
+                <button type="button" class="tt-list__item" data-decl="demon" aria-pressed="false" onclick="pickDecl('demon')">
+                  <span class="tt-list__dot"></span>
+                  <span>登记为恶魔（干扰） —— 公开后 3号 顾川 死亡</span>
+                </button>
+              </div>
+
+              <div class="tt-reveal" id="decl-reveal" hidden>
+                <p id="decl-reveal-text">全体同步展示公开声明（服务端2250ms发布样例）…</p>
+                <div class="tt-reveal__bar"><div class="tt-reveal__fill" id="decl-bar"></div></div>
+              </div>
+            </div>
+
+            <footer class="tt-card__footer" id="decl-footer">
+              <button class="button button--secondary" onclick="toast('已驳回本次声明')">驳回</button>
+              <button class="button button--primary" id="decl-submit" onclick="runDecl()">公开并公布结果</button>
+            </footer>
+          </section>
+        </div>
+      </div>
+
+    </div>
+
+    <h2 class="preview-group-title">玩家端 · 完全同一套骨架，极简清晰</h2>
+    <div class="preview-grid">
+
+      <!-- 样板 5：玩家端选人卡 -->
+      <div class="preview-col">
+        <div class="preview-meta">
+          <span>例 5 · 玩家端行动卡（形态 A · 可点击代币槽位）</span>
+        </div>
+        <div class="room-panel-shell">
+          <section class="tt-card">
+            <header class="tt-card__header">
+              <div class="tt-card__title-row">
+                <h3 class="tt-card__title">占卜师</h3>
+                <span class="tt-card__meta">剩余 00:38</span>
+              </div>
+              <p class="tt-card__desc">点击下方槽位，从座位环中选择 2 名玩家查验其中是否包含恶魔。</p>
+            </header>
+
+            <button type="button" class="tt-stage tt-stage--interactive" onclick="toast('切至座位环连续点选 2 名玩家（保留现有折返交互）')">
+              <div class="tt-tokens">
+                <div class="tt-token-item">
+                  <span class="tt-token">2</span>
+                  <span class="tt-token__label tt-token__label--player">2号 林夕</span>
+                </div>
+                <div class="tt-token-item">
+                  <span class="tt-token">5</span>
+                  <span class="tt-token__label tt-token__label--player">5号 陆沉</span>
+                </div>
+              </div>
+              <p class="tt-stage__caption">已选 2 / 2 名玩家 · 点击可重新选择</p>
+            </button>
+
+            <footer class="tt-card__footer">
+              <button class="button button--primary" onclick="toast('已提交查验：2号 林夕、5号 陆沉')">确认查验</button>
+            </footer>
+          </section>
+        </div>
+      </div>
+
+      <!-- 样板 6：玩家端信息回执 -->
+      <div class="preview-col">
+        <div class="preview-meta">
+          <span>例 6 · 玩家端信息回执（形态 A · 代币 + 一句清晰结论）</span>
+        </div>
+        <div class="room-panel-shell">
+          <section class="tt-card">
+            <header class="tt-card__header">
+              <div class="tt-card__title-row">
+                <h3 class="tt-card__title">占卜师 · 查验结果</h3>
+                <span class="tt-card__meta">第 2 夜 · 已送达</span>
+              </div>
+              <p class="tt-card__desc">本夜查验结果已记录，可随时在此回看。</p>
+            </header>
+
+            <div class="tt-stage">
+              <div class="tt-tokens">
+                <div class="tt-token-item">
+                  <span class="tt-token">2</span>
+                  <span class="tt-token__label tt-token__label--player">2号 林夕</span>
+                </div>
+                <div class="tt-token-item">
+                  <span class="tt-token">5</span>
+                  <span class="tt-token__label tt-token__label--player">5号 陆沉</span>
+                </div>
+                <div class="tt-token-item">
+                  <span class="tt-token">是</span>
+                  <span class="tt-token__label">查验结果</span>
+                </div>
+              </div>
+              <p class="tt-stage__caption">2号 林夕、5号 陆沉 中存在恶魔：<strong>是</strong></p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <div class="preview-toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    let t;
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(t);
+      t = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+    function setViewport(m) {
+      document.body.dataset.viewport = m;
+      document.getElementById('vp-desktop').setAttribute('aria-pressed', String(m === 'desktop'));
+      document.getElementById('vp-mobile').setAttribute('aria-pressed', String(m === 'mobile'));
+    }
+
+    const regNames = { Recluse: '陌客', Imp: '小恶魔', Poisoner: '下毒者', Spy: '间谍' };
+    let regRole = 'Recluse', regAlign = 'good';
+    function setRegMode(mode) {
+      document.getElementById('reg-tab-role').setAttribute('aria-pressed', String(mode === 'role'));
+      document.getElementById('reg-tab-align').setAttribute('aria-pressed', String(mode === 'align'));
+      document.getElementById('reg-role-stage').hidden = mode !== 'role';
+      document.getElementById('reg-align-stage').hidden = mode !== 'align';
+      if (mode === 'role') {
+        document.getElementById('reg-desc').innerHTML = '占卜师（<strong>2号 林夕</strong>）正在查验 <strong>3号 顾川</strong>。默认保持原样，如需干扰请点选其他角色。';
+        pickRegRole(regRole);
+      } else {
+        document.getElementById('reg-desc').innerHTML = '共情者（<strong>4号 沈明</strong>）正在检测邻座阵营。默认保持善良，如需干扰请点选邪恶。';
+        pickRegAlign(regAlign);
+      }
+    }
+    function pickRegRole(id) {
+      regRole = id;
+      document.querySelectorAll('[data-reg-role]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.regRole === id)));
+      const altered = id !== 'Recluse';
+      document.getElementById('reg-role-caption').innerHTML = altered
+        ? `本次将 3号 顾川 登记为：<strong>${regNames[id]}（干扰）</strong>`
+        : '本次将 3号 顾川 登记为：<strong>陌客（按原样）</strong>';
+      document.getElementById('reg-submit').textContent = '确认行动';
+    }
+    function pickRegAlign(a) {
+      regAlign = a;
+      document.querySelectorAll('[data-reg-align]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.regAlign === a)));
+      const altered = a === 'evil';
+      document.getElementById('reg-align-caption').innerHTML = altered
+        ? '本次将 3号 顾川 登记为：<strong>邪恶（干扰）</strong>'
+        : '本次将 3号 顾川 登记为：<strong>善良（按原样）</strong>';
+      document.getElementById('reg-submit').textContent = '确认行动';
+    }
+
+    function setInfoState(s) {
+      ['normal', 'malady', 'vortox'].forEach(k => document.getElementById('info-' + k).setAttribute('aria-pressed', String(k === s)));
+      const callout = document.getElementById('info-callout');
+      const btns = document.querySelectorAll('#info-num-group button');
+      if (s === 'normal') {
+        callout.hidden = true;
+        btns.forEach(b => { b.disabled = Number(b.dataset.num) !== 1; });
+        pickInfoNum(1);
+      } else if (s === 'malady') {
+        callout.hidden = false;
+        callout.className = 'tt-callout';
+        callout.textContent = '该玩家处于中毒状态。真实结果为 1，已默认预选，可按需修改。';
+        btns.forEach(b => { b.disabled = false; });
+        pickInfoNum(1);
+      } else {
+        callout.hidden = false;
+        callout.className = 'tt-callout tt-callout--danger';
+        callout.textContent = '涡流在场：必须告知错误信息，真实结果 1 已禁用。';
+        btns.forEach(b => { b.disabled = Number(b.dataset.num) === 1; });
+        pickInfoNum(0);
+      }
+    }
+    function pickInfoNum(n) {
+      document.querySelectorAll('#info-num-group button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.num) === n)));
+      document.getElementById('info-caption').innerHTML = `将告知 4号 沈明：相邻存活玩家中有 <strong>${n} 名邪恶</strong>`;
+      document.getElementById('info-submit').textContent = '确认发送';
+    }
+
+    let declVal = 'recluse', declTimer;
+    function pickDecl(v) {
+      declVal = v;
+      document.querySelectorAll('[data-decl]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.decl === v)));
+    }
+    function runDecl() {
+      document.getElementById('decl-list').hidden = true;
+      document.getElementById('decl-footer').hidden = true;
+      const reveal = document.getElementById('decl-reveal');
+      const bar = document.getElementById('decl-bar');
+      const txt = document.getElementById('decl-reveal-text');
+      reveal.hidden = false;
+      bar.classList.remove('running');
+      // 本离线样板用mock服务端消息示意；生产UI只读服务器stage/resultText，不能由计时推断结果。
+      const startedAt = Date.now();
+      const publication = {startedAt,revealAt:startedAt + 2250,resultText:declVal === 'demon' ? '公开结果：3号 顾川 死亡。' : '公开结果：无事发生。'};
+      txt.textContent = '全体同步展示公开声明（服务端2250ms发布样例）…';
+      requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add('running')));
+      clearTimeout(declTimer);
+      declTimer = setTimeout(() => {
+        txt.textContent = publication.resultText;
+      }, Math.max(0,publication.revealAt - Date.now()));
+    }
+    function resetDecl() {
+      clearTimeout(declTimer);
+      document.getElementById('decl-list').hidden = false;
+      document.getElementById('decl-footer').hidden = false;
+      document.getElementById('decl-reveal').hidden = true;
+      document.getElementById('decl-bar').classList.remove('running');
+    }
+  </script>
+</body>
+</html>

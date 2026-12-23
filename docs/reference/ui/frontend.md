@@ -1,55 +1,13 @@
-# DemandDesign 前端实施说明
+# 前端实现入口
 
-## 2026-11-10 电脑与手机布局分离
+[Web 应用](../../../apps/web/README.md)使用 React 与 Vite。大厅入口在[应用外壳](../../../apps/web/src/app/shell/)，对局界面以 [GameRoom](../../../apps/web/src/features/game/GameRoom.tsx) 为起点。界面的配色、字体和自适应规则从[共享样式](../../../apps/web/src/styles/)进入。
 
-大厅、登录／注册、房间和座位排布的尺寸、定位、字号与滚动规则统一从 `styles/layouts/index.css` 进入，分别维护在 `styles/layouts/desktop/` 与 `styles/layouts/mobile/`。电脑大视图为 `> 900px`，手机及窄屏为 `<= 900px`，两组样式互斥；600px 以下保留手机控件与座位列表的细化。共享主题文件继续负责颜色、字体家族与状态，React 业务组件不重复实现。后续修改布局应进入对应设备及界面的文件，详见 [分端布局说明](../../../apps/web/src/styles/layouts/README.md)。
+| 修改内容 | 首先检查 |
+| --- | --- |
+| 登录、注册和访客入口 | [AccountLobby](../../../apps/web/src/app/shell/AccountLobby.tsx) 与[准入接口](../platform/RegistrationAdmission.md) |
+| 大厅导航、好友与邀请 | [时钟大厅](clock-lobby.md) · [好友页](friends.md) |
+| 开局、选人、白天发言与投票 | [准备阶段](../../../apps/web/src/features/game/preparation/) · [选人](../../../apps/web/src/features/game/selection/) · [白天](../../../apps/web/src/features/game/day/) |
+| 回执、消息和权限 | [工作台适配器](../../../apps/web/src/features/game/adapter/) · [事件展示](../../../apps/web/src/features/game/journal/) · [聊天](../../../apps/web/src/features/game/chat/) |
+| 窄屏与跨视角操作 | [移动布局](../../../apps/web/src/features/game/mobile/) · [行动卡导航](../../design/ui/action-cards.md) |
 
-电脑大厅正文至少占满顶栏以下的可用高度，页脚分割线与正文等宽，页脚文案居中；剩余空间放在入口卡片与页脚之间。短视口或较长内容仍自然滚动，手机页脚继续紧随正文。电脑房间保留同屏双面板，窄屏继续采用上下排列与文档滚动。
-
-> 当前状态（2026-11-06）：只有原账号页、大厅与游戏工作台这一条服务端连接路径；运行方式见 [Runtime.md](../../guides/operations/Runtime.md)，组件与传输边界见 [Web README](../../../apps/web/README.md)。本文保留主题与交互决策，末尾带日期的段落为历史过程，不是当前启动或功能说明。
-
-## 依据与范围
-
-以 `docs/design/ui/requirements` 为功能依据，以 `07-UI设计核心规范.md` 为冲突裁决优先级。应用位于 `apps/web`；需求中的规划与已接通的服务能力分别判断。
-
-用户确认了墨蓝、旧金、暗红的深色钟楼主题。首页面向中文玩家和说书人；房间是需要反复操作的双面板工作台，视觉表达服务于信息权限、阶段状态与选择反馈。
-
-## Direction contract
-
-THESIS: 让玩家围绕同一张钟楼圆桌交流，让说书人在相邻面板中裁定；界面以可操作的座位和角色为中心。
-
-OWN-WORLD: 墨蓝 #111827、面板 #1c2638、旧金 #c7a56a、暗红 #9d3f50、正文 #eee9df、次字 #b8bfd0。中文阅读用无衬线，标题克制使用宋体，品牌使用已有 Dumbledor 字体。
-
-普通对局流程见[大厅与房间入口](../../guides/gameplay/room-entry.md)。创建或加入后，在房间内配置主持和席位，再进入昼夜与结算。
-
-FIRST VIEWPORT: 顶部紧凑共有导航；房间左侧约六成展示环形座位，右侧约四成提供身份专属操作。Tab 与面板连续，选人或选角色自动切换左侧并明确引导。
-
-FORM: 用户指定的双面板钟楼工作台；探索种子 9c727a99 的外部目录不可用，明确确认的设计约束优先。直接以代码实现，保留现有真实资产。
-
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
-
-## 图像来源
-
-所有应用图像来自仓库现有 `public/`：角色图标、剧本图标、钟楼版画、品牌图标与字体。未新增或重新生成位图。既有资产的授权来源不因本次重建而变化。
-
-## 协议边界
-
-`@ticktale/protocol` v6 统一账号、验证码、准备、房间与游戏契约。HTTP/Cookie 和 WebSocket 使用同一个服务端及 RoomManager，角色候选、就绪状态、私密信息、投票与阶段期限均以授权服务器快照为准。对局快照只带 journalHead/journalEpoch，内容由 session.journal 按 afterOffset 和 epoch 分页读取，直接保存 core 的 JournalEntry。按送达顺序追加及 ID 去重，不按原 seq 重排；权限、game 或 epoch 变化立即清空旧流从零读取，揭示不跨 epoch 合并。完整契约见 [Logging.md](../platform/Logging.md)。
-
-浏览器不导入 `core` 或测试夹具，不模拟账号、分配规则或游戏效果。「我的对局」接入 `/api/games`，他人主页按可见范围读取汇总胜率，后台对局记录和 AI 调试使用独立的管理员接口。静态美术不代表规则已实现。头像裁剪/图片预览、Vite preview、Live2D 资产保留，不构成业务模式。前端测试只记录命令并接收指定快照。
-
-## 冲突处理
-
-- 07 的双面板、结算可读 Tab、房间结构锁定优先于其他文档对应描述。
-- 依据 05：全部提名结束后进行一次处决，处决事件与死亡结果分别记录。
-- 网络状态与期限以服务端为准；客户端不因说书人断线而自动裁定胜负。
-- 用户 2026-10-27 的动线调整优先于 07 原有的“完成不自动切回”：选择达到所需数量后，立即恢复原静态/动态页签、正文滚动位置和操作焦点；未选满时继续选择。设置能力确认弹窗打开时保留弹窗焦点。
-- 长内容在限高的面板正文中滚动，弹窗仅正文滚动；右侧页签等宽排列，无横向滚动条，窄屏允许文字换行。
-
-## 2026-10-30 在线 demo 接线
-
-> 历史记录：以下入口、账号与跳过校验的描述已被统一运行时取代；当前页面要求真实密码、验证码与房间密钥，旧页面需刷新。
-
-新增 `features/live` 和 `#demo` 在线入口，保留现有主题、SeatRing 与信息图标。该入口接 `apps/server` 的真实账号、房间与 WS 投影，当时范围是五个已实现角色。用户当时确认：计票从被提名者下一位开始；后端独立结算处决，入夜另行操作；组合信息卡交互保留，所有候选由后端返回；互认与三张伪装在游戏内发送。原 demo 实施指南已合并至 [当前运行指南](../../guides/operations/Runtime.md)。
-
-用户随后明确要求接回原前端，现已使用 `account/remoteTransport`、`game/remoteAdapter` 接入原 AccountLobby 和 GameRoom，独立在线页面不再挂载；`#demo` 兼容进入原登录页。演示账号直接完成真实 Cookie 登录，保留原大厅、身份选择、房间表单、双面板、夜间卡片、选满返回、回执弹窗、投票和独立处决动线。邮箱/验证码/房间密钥跳过；在线聊天、扩座、其他角色和未接入设置明确禁用。白天六子阶段及期限由服务端会话维护。
+增加新控件时，请检查[工作台视角](../../design/ui/workbench.md)和[文案流程](../../guides/development/frontend-copy.md)。界面能够禁用不适用的操作，服务端仍需独立校验用户、席位和任务。

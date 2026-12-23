@@ -15,8 +15,8 @@
 | 当前已有的资产 | 重构落点 |
 |---|---|
 | [洗衣妇](../../../packages/characters/src/townsfolk/washerwoman.ts)、[占卜师](../../../packages/characters/src/townsfolk/fortune-teller.ts)、[酒鬼](../../../packages/characters/src/outsiders/drunk.ts)已有可执行机制。玩家角色参考（原路径 `apps/server/src/application/services/room-ai-player-reference.ts`）从公开说明构造能力文本。 | 保留插件的唯一结算权；在插件旁维护可测试的公开语义，不再要求模型仅凭文字推导信息形状。 |
-| [座位上下文](../../../packages/llm/src/player/context.ts)区分本人的记录和可见聊天；[任务投影](../../../packages/llm/src/player/task-context.ts)已有角色索引、按需详卡、字符预算和来源保留。 | 从“装入文本”提升为“装入本任务必需的机制和证据”；无需另做全量历史摘要。 |
-| [证据处理](../../../packages/llm/src/player/evidence.ts)已处理转述、撤回、部分立场；[发言契约](../../../packages/llm/src/player/chat.ts)有沉默、频道、收件人、长度和自称卡检查。 | 保留原文和已有归属能力；补充报告字段、受众、披露计划、语义校验和送达回执。 |
+| [座位上下文](../../../packages/llm/src/player/context.ts)区分本人的记录和可见聊天；[任务投影](https://github.com/ClockwiseDisguise/The-TickTale/blob/a43e747d8a7d1feb07845b9597066e203305c5af/packages/llm/src/player/task-context.ts)已有角色索引、按需详卡、字符预算和来源保留。 | 从“装入文本”提升为“装入本任务必需的机制和证据”；无需另做全量历史摘要。 |
+| [证据处理](https://github.com/ClockwiseDisguise/The-TickTale/blob/a43e747d8a7d1feb07845b9597066e203305c5af/packages/llm/src/player/evidence.ts)已处理转述、撤回、部分立场；[发言契约](../../../packages/llm/src/player/chat.ts)有沉默、频道、收件人、长度和自称卡检查。 | 保留原文和已有归属能力；补充报告字段、受众、披露计划、语义校验和送达回执。 |
 | 房间 AI 控制器（原路径 `apps/server/src/application/services/room-ai-players.ts`）已有私聊回应、公开点名、主动发言限制、行动复核；[聊天界面](../../../apps/web/src/features/game/panels/ChatPanel.tsx)已有公私频道。 | 拆开选择机会、制定策略与提交副作用；不按“每轮全员调用”的假设重写调度。 |
 | [说书人固定答复](../../../packages/llm/src/storyteller/fixed-answer.ts)、[模型裁量入口](../../../packages/llm/src/storyteller/provider.ts)、单局用量（原路径 `apps/server/src/application/services/solo-game-usage.ts`）及[质量采样测试](../../../packages/llm/test/player-quality.test.ts)可复用。 | 单独评测玩家和说书人；用请求回执、失败和回放数据决定模型路由，不承诺未经测量的节省比例。 |
 

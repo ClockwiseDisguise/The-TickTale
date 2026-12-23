@@ -1,5 +1,7 @@
 # 梦殒春宵实现进度
 
+> 本页记录该剧本接入时的批次范围。角色覆盖、后续修订与相克以[注册表](../../../packages/characters/src/registry.ts)和[相克清单](../../../packages/characters/src/interactions/README.md)为准。
+
 梦殒春宵的 25 个角色均已接入运行能力；在原有钟表匠、神谕者基础上新增 23 个角色，全部可用角色达到 72 个。[三阶段实现与验收记录](../../records/plans/2026-11-26-snv-completion.md)记录实施范围及最终检查结果。
 
 | 类型 | 角色 | 实现目录 |

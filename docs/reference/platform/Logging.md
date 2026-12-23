@@ -1,8 +1,8 @@
 # The TickTale · 统一对局事件日志
 
-本文描述当前已实现的对局日志。唯一契约位于 `packages/core/src/journal/index.ts`，由 core 主出口导出；protocol 直接复用 schema，Web 直接保存和渲染 `JournalEntry`。角色能力、实际送达、机制结果共同形成事实时间线，界面文案不构成另一份日志模型。
+[事件契约](../../../packages/core/src/journal/index.ts)定义日志条目和校验规则。协议包复用这份定义。浏览器收到授权的 `JournalEntry` 后生成摘要和明细，同一条事实可以有多种展示方式。
 
-对局与日志目前保存在服务进程内存。浏览器刷新可重新读取同一存活会话；服务进程重启会丢失房间、对局、日志和待决策。账号存储及终局胜率战绩不等于完整对局持久化。本轮没有数据库日志、事件重放、崩溃恢复、跨节点恢复或新的运行日志基础设施。server 现有 logger 只用于运维排障，不是对局事实来源。
+正在运行的房间在内存中维护日志和待答问题。浏览器重连后可以补读已获授权的内容。服务重启会中断这局游戏，已经写入正式档案的事件和公开聊天仍能从对局记录中查阅。历史档案与实时会话的生命周期见[运行指南](../../guides/operations/Runtime.md#生命周期与迁移边界)。
 
 配套：[Architecture.md](../../design/engine/Architecture.md)、[ProjectStructure.md](../../design/platform/ProjectStructure.md)、[Runtime.md](../../guides/operations/Runtime.md)、[通信指南](CommunicationAndStorytellerDevelopment.md)。历史开发过程留在日期化 TaskLog 中；当前实现以本文及源码为准。
 
@@ -29,7 +29,7 @@
 
 筛选项固定为全部及以下五类，顺序由 `JOURNAL_CATEGORIES` 决定；无内容的类别也显示，不随角色新增按钮。
 
-| category | 中文 | event.type |
+| category | 中文 | event.type 示例 |
 | --- | --- | --- |
 | process | 对局进程 | game.started、game.ended、phase.changed |
 | publicAction | 公开行动 | public.claim、declaration.resolved、nomination.made、vote.cast、vote.settled、execution.resolved |
@@ -84,7 +84,7 @@ await ctx.informPlayer(target, info); // 送给明确的其他收件人
 
 `information.received` 保存 recipientSeat、可选 displayRole、channel（ability/setup）和 `actualMessage`。displayRole 是发生时执行/显示身份，不从玩家当前角色补齐；缺失时界面显示“当时角色未知”。给其他收件人的回执省略来源身份；个人筛选先看 recipientSeat，不能因 action actor 不同或终局揭示把他人的信息当成自己的。
 
-当前 13 种 GameInformation：identity、evilNeighborPairs、evilNeighborCount、twoPlayersOneRole、demonAmongTwo、playerRole、executedRole、noTownsfolk、noOutsiders、noMinions、noExecutionToday、evilRecognition、demonBluffs。0、false、空结果、实际角色列表均为有效内容，不能被 truth 参照或当前真实身份覆盖。
+截至 2026 年 12 月 22 日，[`gameInformationSchema`](../../../packages/core/src/journal/index.ts)按 `type` 区分 69 种 `GameInformation`。例如 `identity` 表示告知的身份，`demonAmongTwo` 表示占卜师的答复，`noExecutionToday` 表示当日无人被处决。数值 0、布尔值 `false` 和空结果都可能是有效收件。回放时必须保留当时的实际答案，不能根据当前身份或机制真相重新计算。
 
 引擎在所有 onSetup 完成且 onDealt 成功返回后，为实际交付的每份认知身份写 setup identity 回执；失败的部分发牌不制造身份回执。酒鬼收到的是伪装身份。换角本身的 truth identity.changed 不等于通知本人：小恶魔继承、红唇女郎接任通过显式 informPlayer 交付 identity。房间与前端只据 channel 为 setup 且 actualMessage.type 为 identity 的回执更新认知，不据真相换角或 displayRole 推测新身份；ability 通道的 identity 假信息仍原样保存并展示，不改变认知身份。历史 displayRole 可仍是换角前身份。
 
@@ -107,7 +107,7 @@ core 权威条目的 seq/id，以及 truth/revealed 元数据保留内部追加�
 
 网络遵循实际送达顺序：同一行动中较新的私密回执可先送达，较旧的公开事实稍后提交。普通网络流用 seq=offset+1、id=j 加 seq，并在每条流内保留可见行动映射。truth 流保留原 seq/id，但同样按送达顺序分页，因此页内原 seq 可以倒序；揭示后改为完整权威时间顺序。界面按接收顺序追加，不对揭示前的流擅自排序。
 
-协议仅支持 v8：
+[房间 WebSocket 协议](../../../packages/protocol/src/version.ts)使用 v19 信封。下面列出实时日志同步所需的字段。
 
 ```ts
 // session.get / session.updated 中的 game
@@ -126,7 +126,7 @@ epoch 为 gameId 加 scope（public、seatN、truth、revealed），不含角色
 
 临时魔典生命周期按 recipientSeat 校验 seat audience；提交时不重复已送达的生命周期事实。授权结束或终局揭示只留下这些无秘密载荷的事实。Web 的个人日志同样按实际收件座位筛选。
 
-聊天通过独立的 chat.send/chat.history 契约传输，不混入对局 JournalEntry。协议保持 v8，session.get、session.journal、chat.history 和 grimoire 操作每次重验权限，不重放缓存中的秘密快照。
+聊天通过 `chat.send` 和 `chat.history` 传输。读取对局快照、日志、聊天和魔典时都要重新检查权限，防止查看者切换身份后读到之前缓存的秘密内容。
 
 ## 前端摘要与完整记录
 
@@ -134,9 +134,11 @@ Web 的全局日志、个人能力日志、黎明结算和终局关键事件默�
 
 个人能力历史只使用本人 seat audience 的选择及回执，终局揭示后仍采用当时的认知角色和实际收到的信息。信息卡片收在可展开区域，已经进入日志的历史选择不再重复铺开。说书人和真相复盘摘要可以比较 referenceMessage 与 actualMessage，具体醉毒原因从历史 status.changed 推导。缺少历史依据时使用「本次能力失效」或「实际告知」，裁定者不详时使用第三人称。多个合法提示和模拟参考保留其原有语义。
 
-摘要和详情只读取已授权条目。内部行动编号、效果编号和机制参考集中在明细及完整记录。魔典保留获准、打开、收起和结束事实，摘要突出是否实际查看，展示过的座位内容仍通过临时能力视图提供。前端文案清单见 [journal-copy.md](../../design/ui/journal-copy.md)。
+摘要和详情只读取已授权条目。内部行动编号、效果编号和机制参考集中在明细及完整记录。魔典保留获准、打开、收起和结束事实，摘要突出是否实际查看，展示过的座位内容仍通过临时能力视图提供。早期前端文案样例见 [journal-copy.md](../../records/archive/design/ui/journal-copy.md)。
 
-## 当前 23 个角色的记录矩阵
+## 首批 23 个角色的记录示例
+
+下表按首批角色说明如何区分选择、实际收件和机制结果。当前角色范围见[注册表](../../../packages/characters/src/registry.ts)。
 
 action key 仅描述角色行动，不新增分类。被动角色在实际触发、采纳或登记时记录，不为日常无效果检查制造行动。
 
@@ -168,6 +170,6 @@ action key 仅描述角色行动，不新增分类。被动角色在实际触发
 
 ## 现有验证入口
 
-core 的 journal、projection、host-regression、context、death/effect/voting 测试覆盖严格 schema、不可变历史、普通序号保密、事务原子性、行动因果、错误与放弃区分。characters 的角色单测、trusted-characters 和 Pukka 真实宿主测试覆盖全部 23 个当前角色、醉毒/模拟、隐藏保护、身份收件与延迟来源。
+[引擎测试](../../../packages/core/test/)检查结构校验、历史不可变性、可见序号和事务提交。[角色测试](../../../packages/characters/test/)通过具体插件核对身份收件、跨夜来源和放弃行动等分支。
 
-room game-journal 测试覆盖提交/临时送达、权限、隐藏历史等价、epoch、数量/UTF-8 页面边界及进度。protocol journal-contract/version 测试保证同一 schema、严格请求及旧协议拒绝；server 真实 HTTP/WS 测试覆盖推送 head 后拉取实际回执。Web journal-rendering/categories/sync 与 remote-adapter 测试覆盖全部 26 种事件、13 种实际消息、固定分类、历史身份、0/false、权限清缓存、过期响应和重试。完整验收还包括各包 typecheck 与 Web 生产构建；具体命令和结果属于实施报告，不表示数据库恢复或浏览器视觉验收已经实现。
+[房间测试](../../../packages/room/test/)覆盖实时日志送达、权限和分页边界。[协议测试](../../../packages/protocol/test/)核对请求格式和版本兼容性。前端接收与补读流程见[日志同步实现](../../../apps/web/src/features/game/adapter/journalSync.ts)。

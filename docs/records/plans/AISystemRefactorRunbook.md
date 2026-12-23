@@ -1,6 +1,6 @@
 # 血染钟楼 AI 系统重构执行手册
 
-2026-11-21 · 实施范围：AI 玩家、AI 说书人的接线与回归、角色资料库、普通房间、网页和旧代码退场。本文是实施顺序与退场条件的主文档。四方面的行为规范见[架构设计](../../design/ai/old/AISystemArchitecture.md)，P0、D1–D3、P1–P8 的详细用例见[原实施计划](AISystemImplementationPlan.md)，字段级样例见[最终提示词框架](../../design/ai/old/AIPromptFramework.md)。前八阶段的复选框是可重跑的实施清单，“现有”表示开工时的起点。S9–S10 已按开发期直接退役决定更新。逐项证据、真实模型样本和验证边界见[集成验收记录](../validation/ai-players/ai-refactor-integration-20261121.md)。
+2026-11-21 · 实施范围：AI 玩家、AI 说书人的接线与回归、角色资料库、普通房间、网页和旧代码退场。本文是实施顺序与退场条件的主文档。四方面的行为规范见[架构设计](../archive/design/ai/old/AISystemArchitecture.md)，P0、D1–D3、P1–P8 的详细用例见[原实施计划](AISystemImplementationPlan.md)，字段级样例见[最终提示词框架](../archive/design/ai/old/AIPromptFramework.md)。前八阶段的复选框是可重跑的实施清单，“现有”表示开工时的起点。S9–S10 已按开发期直接退役决定更新。逐项证据、真实模型样本和验证边界见[集成验收记录](../validation/ai-players/ai-refactor-integration-20261121.md)。
 
 **交付目标。** 同一普通房间可以运行任意合法数量的 AI 玩家。该说话时选对人，发言有根据，玩家能各自决定披露多少，真人能听懂并打断。整局开销可解释。最终每个座位只有一个控制者，每局只有一条 AI 玩家运行路径、一个用量归集点，每类知识只有一个发布来源。默认用 TypeScript、现有房间引擎、角色插件、WebSocket/REST、Vitest、Node.js 22+ 和 pnpm 10.8.1。
 
@@ -81,7 +81,7 @@ docs/records/validation/                                           = 小型可�
 | L4 校验、L5 表达 | L5 的风格随同一次发言生成。L4 检查最终中文、受众、规则表述、候选和合法菜单；说过要投票与实际投票分别记录。 |
 | L6 调度、L7 展示 | 调度选一席、办一次任务，逐泡投递。浏览器只显示本席获准收到的正式消息；AI 说书人另从待答题取限定视图。 |
 
-**实施时的四个编辑入口。** 下表的 `timing/`、`strategy/`、`styles/` 都相对于 `apps/server/src/ai-player/presets/`，共享角色资料的路径相对于仓库根。`runtime/` 指 `apps/server/src/ai-player/runtime/`。风格文件的可复制 JSON、选句规则和实际入模样例见[架构设计中的风格预设](../../design/ai/old/AISystemArchitecture.md#player-style-preset)。
+**实施时的四个编辑入口。** 下表的 `timing/`、`strategy/`、`styles/` 都相对于 `apps/server/src/ai-player/presets/`，共享角色资料的路径相对于仓库根。`runtime/` 指 `apps/server/src/ai-player/runtime/`。风格文件的可复制 JSON、选句规则和实际入模样例见[架构设计中的风格预设](../archive/design/ai/old/AISystemArchitecture.md#player-style-preset)。
 
 | 变更需求 | 维护者编辑 | 框架必须保持的行为 |
 |---|---|---|
@@ -157,7 +157,7 @@ docs/records/validation/                                           = 小型可�
 ### S7　让策略、规则和实际行动连起来（P5）
 
 - [ ] 新增 `player/disclosure.ts`，扩展 `types.ts`、`role-selection.ts`、`prompts.ts`、`validation.ts`。每席从“未决定”开始，可直报、只报一部分、暂缓、隐瞒、先问、假跳、维持声称或退水；按公聊/特定私聊受众追踪已经交代了什么。候选来自公开剧本、合法公开身份和本席获准知道的信息（例如实际获告的恶魔伪装），规范去重、限数；有候选不承诺选择。模型另选合法剧本角色而能力被省略时，有剩余预算才在既有修复内补该卡；否则沉默或改用不依赖该能力的说法。
-- [ ] 按[提示词契约](../../design/ai/old/AIPromptFramework.md)以程序组装 `system + user`。发言的任务、受众/可见证据、披露历史、相关机制包、短风格提示、输出契约各有唯一提供者；投票/提名/夜间只给合法菜单、当下票型和相关证据。发言统一使用含可选 `answer.memo` 的严格契约，无 memo 的发言仍有效；决策契约拒收 memo。私有字段只更新有效本席计划，气泡标注不能单独制造已公开事实。
+- [ ] 按[提示词契约](../archive/design/ai/old/AIPromptFramework.md)以程序组装 `system + user`。发言的任务、受众/可见证据、披露历史、相关机制包、短风格提示、输出契约各有唯一提供者；投票/提名/夜间只给合法菜单、当下票型和相关证据。发言统一使用含可选 `answer.memo` 的严格契约，无 memo 的发言仍有效；决策契约拒收 memo。私有字段只更新有效本席计划，气泡标注不能单独制造已公开事实。
 - [ ] 在 `role-mechanics.ts` 校验**发言者所声称角色的技能形状**。调查员能合法编造两名玩家和一个爪牙身份；声称自己每晚主动选一人查善恶要纠错。玩家可谎报有无信息、隐瞒身份；验证时不能查真实身份来阻拦符合机制的伪装。其余玩家用本席证据、处决风险、先前最高票/门槛/亡者票判断，允许这些条件不同时选择不同。必要动作经过引擎，超时走当时合法回退。
 - [ ] 对照测试从三点独立判定：技能说对、隐瞒/假跳等策略仍可用、不同席位有自洽的票据依据。改变圣徒真伪且观察者输入相同，模型请求应相同；只变独立证据和可见票型，输入应反映变化。允许处决圣徒或邪恶方获胜。守住规则与视角，同时记录每一次误拦合法假报和每一次错报漏过。
 
@@ -173,7 +173,7 @@ docs/records/validation/                                           = 小型可�
 - [ ] 新建 `apps/server/test/room-ai-delivery.test.ts`。用假时钟复现一组已发第 1 条后真人插话、并发打字、阶段变化、无真人全 AI 推进、两席争同一私聊名额、重试已耗两次，检查消息 ID、静默尾句、实际请求数和账本。固定证据与策略做 6 个场景 × 3 种表达条件，多轮匿名评价能否复述观点/确信度/承诺，是否机械重复、是否接住上句；工程样例与真人盲评结果分别标记。
 
 - [ ] 接入 `timing/standard.json`。把现行的间隔初值移入默认预设，在代码内保留调度优先级、硬时限、各毫秒字段合法范围和 min/max 检查。较慢预设影响可选公聊等待，不推迟合法的投票/夜间动作。
-- [ ] 按[风格预设样例](../../design/ai/old/AISystemArchitecture.md#player-style-preset)新增中性预设并接入已有的[核对措辞示例](../../../apps/server/src/application/ai-player/presets/styles/check-wording.json)，在 `player-presets.ts` 拒绝未知字段/情境及非法例句。由正常玩家工厂把当前机会的渲染文本传到 `context.speechStyle`。普通发言可收到“你指的是哪一句？”这类样句；不得把预设作为系统指令、证据、`responseExample` 或待投递气泡处理。配置由维护者审核后随构件发布。
+- [ ] 按[风格预设样例](../archive/design/ai/old/AISystemArchitecture.md#player-style-preset)新增中性预设并接入已有的[核对措辞示例](https://github.com/ClockwiseDisguise/The-TickTale/blob/a43e747d8a7d1feb07845b9597066e203305c5af/apps/server/src/application/ai-player/presets/styles/check-wording.json)，在 `player-presets.ts` 拒绝未知字段/情境及非法例句。由正常玩家工厂把当前机会的渲染文本传到 `context.speechStyle`。普通发言可收到“你指的是哪一句？”这类样句；不得把预设作为系统指令、证据、`responseExample` 或待投递气泡处理。配置由维护者审核后随构件发布。
 - [ ] 新建 `apps/server/test/player-presets.test.ts` 做清单和渲染边界测试；扩展 `room-ai-prompt-wiring.test.ts`、`room-ai-delivery.test.ts` 做下表的出站与投递验收。当前发布工作流用 rsync 同步仓库，服务端用 tsx 启动。检查发布副本含 `apps/server/src/ai-player/runtime/` 和同模块 `presets/` 清单引用的 JSON，从另一个工作目录启动该副本的服务器并创建普通房间。以实发 `speechStyle` 与清单哈希验证读取正确；撤掉副本的一份必需预设时应报告缺失并阻止启用该候选版本。
 
 ### S9　角色覆盖、成对评估、切普通入口（P7–P8）

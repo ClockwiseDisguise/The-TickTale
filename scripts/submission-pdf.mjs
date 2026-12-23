@@ -15,12 +15,14 @@ import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const inBundle = !existsSync(join(repoRoot, 'docs/submission')) && existsSync(join(repoRoot, '../Docs/Markdown'));
+const markdownDir = resolve(repoRoot, inBundle ? '../Docs/Markdown' : 'docs/submission');
 const defaultDocs = [
-  'docs/submission/01-需求分析说明书.md',
-  'docs/submission/02-系统设计文档.md',
-  'docs/submission/03-用户手册与部署指南.md',
-  'docs/submission/04-测试、性能与项目协作报告.md',
-];
+  '01-需求分析说明书.md',
+  '02-系统设计文档.md',
+  '03-用户手册与部署指南.md',
+  '04-测试与性能验证报告.md',
+].map((name) => join(markdownDir, name));
 
 const BROWSERS = [
   process.env.CHROME_PATH,
@@ -354,7 +356,7 @@ ${sections.join('\n')}
 function main() {
   const args = process.argv.slice(2);
   const files = (args.length ? args : defaultDocs).map((file) => resolve(repoRoot, file));
-  const outDir = resolve(repoRoot, 'docs/submission/pdf');
+  const outDir = resolve(markdownDir, inBundle ? '..' : 'pdf');
   mkdirSync(outDir, { recursive: true });
 
   const browser = findBrowser();

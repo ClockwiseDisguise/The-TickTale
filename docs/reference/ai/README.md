@@ -15,4 +15,4 @@
 
 五席工具默认运行脚本局直至终局。显式选择在线采样时，工具按实际经过时间观察一席 AI 的首夜选择、第一天开场发言和提名，记录模型选择的合法分支及部分失败结果。[采样范围与产物](../../../packages/llm/test/player-quality/README.md#在线采样)
 
-[过去的五人真实模型对照](../../records/validation/ai-players/ai-five-seat-deepseek-20261121.md)与[旧版提示词 PDF](../../design/ai/old/AIPromptTextSources.pdf)为历史记录。
+[过去的五人真实模型对照](../../records/validation/ai-players/ai-five-seat-deepseek-20261121.md)与[旧版提示词 PDF](../../records/archive/design/ai/old/AIPromptTextSources.pdf)为历史记录。

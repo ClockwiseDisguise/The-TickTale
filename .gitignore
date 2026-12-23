@@ -58,6 +58,10 @@ docs/core-map/
 docs/learning/core-map/
 docs/records/plans/local/
 
+# 本地汇报原稿含评审体验账号，原始截图库不参与发布
+docs/report-20261219/
+docs/submission/assets/screenshots/
+
 # 其他
 public/live2d/*
 !public/live2d/1/

@@ -4,11 +4,11 @@
 
 1. [授权事实投影](../../apps/server/src/application/ai-player/runtime/room-ai-context.ts)按正式送达顺序保留本席完整日志、私密信息与正式行动，按受众过滤其他席私聊及隐藏状态。
 2. [机械发言调度](../../apps/server/src/application/ai-player/runtime/room-ai-delivery.ts)依据正式阶段与提名信息生成机会，并通过 [唤醒路由](../../apps/server/src/application/ai-player/runtime/speech-wake-router.ts)匹配公开硬锚点。无锚点的真人发言并发唤醒活跃席与轮转席，模型仍可沉默。[动作控制器](../../apps/server/src/application/ai-player/runtime/room-ai-players.ts)读取引擎提供的正式资格。
-3. [玩家模型](src/player/provider.ts)发送固定 `system` 与动态 `user`，解析 `player-turn-v6` 的 `{ update, answer }`。system 仅含共用规则、认知阵营与公开剧本。发言 user 使用完整人设、本席过往发言与 `roleStrategies`；行动 user 使用精简人设、角色行动卡与授权候选提示。相同阵营及剧本下，各任务共享相同 system 字节。发言仍采用受人设上限约束的气泡数组，公聊可附合法座号 `mentions`。
+3. [玩家模型](src/player/provider.ts)发送两条消息，解析 `player-turn-v6` 的 `{ update, answer }`。同桌共用的 `system` 包含规则、发言与行动指引、公开剧本、标准配比和输出要求。`user` 从本席认知阵营开始，按权限和任务补充记录、状态与答案范围。发言附人设和策略卡，行动附任务指引。
 4. [座位协调器](../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)校验版本，收到正式操作接受回执后合并更新。有效沉默或跳过可合并更新；取消、过期、拒绝或待确认写入采用各自的结算路径。
 5. [局级用量](../../apps/server/src/application/rooms/room-game-usage.ts)将物理请求与玩家、任务、发言结果和启动资料指纹关联。退役等待本局操作与请求结算。
 
-`memory`（自由文本推理笔记 `notebook`）、`strategy` 和 `persona.mood` 由模型维护，只有发言可以更新笔记。发言输入由代码机械提取 `myPastStatements` 核对前后口径。宿主检查结构、候选范围和操作资格，并按状态协议合并局部更新。聊天正文原样送入并按传输格式交付，内容判断由模型完成。
+模型可更新 `strategy` 和 `persona.mood`。只有发言能更新 `memory.notebook` 和座位笔记 `memory.board`。发言、提名和投票输入另附 `myPastStatements`。第三天起，聊天只保留今天与昨天的原文，正式事件继续保留。具体字段见[玩家协议](../../docs/design/ai/prompt.md)。
 
 | 内容 | 入口 |
 | --- | --- |

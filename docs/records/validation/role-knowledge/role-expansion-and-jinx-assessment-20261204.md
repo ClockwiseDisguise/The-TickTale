@@ -2,7 +2,7 @@
 
 日期：2026-12-04。源码基线：`8f14cba`。相克基线为官网 Djinn 的[修订 3378](https://wiki.bloodontheclocktower.com/index.php?title=Djinn&oldid=3378)。本次交付为角色可行性评估、规则差异复现和代码方案，运行时代码尚未修改。
 
-后续展开文档：[66 个实验性角色的技能、状态与架构亲和度](../../../experimental-roles-jinx-20261204/01-experimental-roles.md)、[相克规则与未来解耦方向](../../../experimental-roles-jinx-20261204/02-jinx-rules-and-decoupling.md)。展开稿重新核对了官网（Djinn 修订 `3669`）与源码，并补充 Riot、Organ Grinder 等旧资料差异；本篇保留首次评估及测试、复现的历史基线。
+后续展开文档：[66 个实验性角色的技能、状态与架构亲和度](../../archive/experimental-roles-jinx-20261204/01-experimental-roles.md)、[相克规则与未来解耦方向](../../archive/experimental-roles-jinx-20261204/02-jinx-rules-and-decoupling.md)。展开稿重新核对了官网（Djinn 修订 `3669`）与源码，并补充 Riot、Organ Grinder 等旧资料差异；本篇保留首次评估及测试、复现的历史基线。
 
 当前实际注册 **73 个角色**：三大基础剧本的 72 个角色，以及气球驾驶员。建议先补齐现有跨剧本相克，再扩展普通角色；第一批可优先选择贵族、事务官、骑士、修行者、将军、女祭司、守夜人、告密者。
 
@@ -69,7 +69,7 @@
 - 本地炼金术士只写不在场爪牙能力；[当前官网](https://wiki.bloodontheclocktower.com/Alchemist)允许复制在场能力，并允许说书人要求重新选择。
 - 本地国王要求死亡人数大于存活人数；[当前官网](https://wiki.bloodontheclocktower.com/King)在两者相等时也给信息。
 
-已明确采用的管家定制规则应继续保留并标注版本；新增官方相克不能顺带改写既有产品约定。来源见[现有角色交互约定](../../../design/ui/implemented-role-interactions.md)。
+已明确采用的管家定制规则应继续保留并标注版本；新增官方相克不能顺带改写既有产品约定。来源见[现有角色交互约定](../../archive/design/ui/implemented-role-interactions.md)。
 
 ## 已有角色的七组相克覆盖
 

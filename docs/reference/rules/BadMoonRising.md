@@ -1,5 +1,7 @@
 # 黯月初升实现进度
 
+> 本页记录该剧本接入时的批次范围。角色覆盖、后续修订与相克以[注册表](../../../packages/characters/src/registry.ts)和[相克清单](../../../packages/characters/src/interactions/README.md)为准。
+
 截至 2026-11-26，黯月初升的 25 个角色均已注册运行能力。三阶段实施与验收记录见[实现计划](../../records/plans/2026-11-26-bmr-completion.md)。
 
 | 类型 | 已实现角色 | 实现入口 |

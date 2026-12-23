@@ -1,61 +1,64 @@
 # The TickTale
 
-TypeScript / Node.js 钟楼联机应用：React 工作台通过 HTTP、Cookie 和 WebSocket 连接同一个服务端，由服务端管理账号、房间准备、权限和游戏规则。
+[在线体验](https://ticktale.online/) · [注册账号](https://ticktale.online/#register) · [线下说书](https://ticktale.online/storyteller/) · [用户手册](docs/submission/03-用户手册与部署指南.md) · [四份项目文档与 PDF](docs/submission/README.md)
 
-需要 Node.js 22+ 与 pnpm 10.8.1。在仓库根目录执行：
+The TickTale 是一款支持真人与 AI 同桌的《血染钟楼》应用。朋友们可以远程连麦开局，也可以围坐一桌，由说书人用一台设备主持。想独自熟悉角色时，可以让 AI 补齐空位，或在单人模拟里切换视角，检查同一次行动在各席位留下的线索。
 
-```powershell
-pnpm install
-# 首次启动前创建账号；在终端的遮罩提示中输入密码
+<a href="docs/submission/assets/manual-workbench.png"><img src="docs/submission/assets/manual-workbench.png" width="49%" alt="占卜师在工作台选择两名玩家，当前已选中 4 号"></a>
+<a href="docs/submission/assets/manual-vote.png"><img src="docs/submission/assets/manual-vote.png" width="49%" alt="白天表决，2 号已举手，等待计票指针经过"></a>
+
+同一场对局中，2 号在夜里查验两名玩家，白天又参与了对其中一人的表决。[手册第五章](docs/submission/03-用户手册与部署指南.md)用这场对局串起选人、说书人裁决、提名和计票。
+
+## 开始体验
+
+| 场景 | 从这里开始 |
+| --- | --- |
+| 和朋友在线开一局 | 在登录页选择「游客联机」，创建真人房间后分享邀请链接或六位房号。 |
+| 让 AI 补位或主持 | 登录后配置可用的模型，在「联机对局」创建房间，选好说书人并安排 AI 席位。[操作步骤](docs/guides/gameplay/ai-seats.md) |
+| 在一台设备上主持 | 打开[线下说书助手](https://ticktale.online/storyteller/)，排座、分角并代录现场决定。需要多份存档时请先登录。 |
+| 练习规则与裁决 | 在「单人模拟」切换说书人和玩家视角，逐步检查角色能力的结算。[模拟说明](docs/guides/gameplay/simulator.md) |
+
+[注册页](https://ticktale.online/#register)会显示站点当前开放的方式。游客进度和账号档案彼此独立，需要保存个人剧本或长期保留线下进度时，请先登录账号。
+
+## 本地启动
+
+在仓库根目录使用 Node.js 22.12 或更高版本和 pnpm 10.8.1。首次运行时创建一个本地账号，在终端提示时输入密码。
+
+```sh
+pnpm install --frozen-lockfile
 pnpm account:create --username keeper --email keeper@example.com --display-name "说书人"
 pnpm dev
 ```
 
-浏览器访问 <http://127.0.0.1:5173>，后端默认监听 `127.0.0.1:8787`。没有预置账号或默认密码，公开注册默认关闭。默认 PGlite 将账号与资料保存在仓库 `.data/ticktale`；房间和对局只存在于服务进程内存。为已有本地数据库补建账号时，先停止服务端，再运行账号命令。
+浏览器打开 <http://127.0.0.1:5173>，主服务默认监听 `127.0.0.1:8787`。已有账号时直接运行 `pnpm dev`。本地注册默认关闭，账号和资料由 PGlite 保存在 `.data/ticktale`。补建账号前请先停掉占用这份数据库的服务。
 
-从大厅「开始游戏」选择创建或加入普通房间。独自游玩时先创建房间，选择 AI 说书人，在准备阶段自行入座并用 AI 补齐其余席位。模型调用使用已配置的账号模型。含 AI 玩家席的局支持刷新重连，按当前规则跳过正式战绩。「拟想对决」可在同一设备切换身份演练。[单人玩法与验收](docs/guides/gameplay/ai-seats.md)
+基础对局可以直接在本地运行。接入模型、部署独立语音或配置 PostgreSQL 与 Redis 时，请查阅[运行指南](docs/guides/operations/Runtime.md)、[语音部署](docs/guides/operations/PublicVoice.md)和[注册准入](docs/guides/operations/RegistrationAdmission.md)。
 
-完整配置、存储选择、注册开关、验证码、房间密钥及协议升级说明见 [运行指南](docs/guides/operations/Runtime.md)。账号命令是管理员在服务器上执行的配置操作，创建的账号默认 `role=user`；授予后台管理权限执行 `pnpm account:role --username keeper --role admin`，网页端不能修改角色。停用账号执行 `pnpm account:disable --username keeper`，会同时清理其待处理好友申请。
+## 工程概览
 
-管理员登录后可从头像菜单进入「后台管理」，管理账号状态与房间。创建名为 `admin` 的管理员账号时，在目标服务使用的存储环境中执行下面两条命令（将邮箱替换为自己的有效邮箱，密码通过遮罩提示输入；本地账号不会自动同步到部署服务器）：
+一个占卜师选了谁、说书人告知了什么、当时究竟发生了什么，可能是三份不同的记录。服务端在结算时分开保存这些事实，再按查看者权限生成工作台和 AI 输入。系统设计文档以一次受干扰的占卜为例，说明从房间命令到发言与复盘的完整过程。
 
-```powershell
-pnpm account:create --username admin --email YOUR_EMAIL --display-name "管理员"
-pnpm account:role --username admin --role admin
-```
+![客户端、主服务、规则引擎、语音服务和存储之间的调用关系](docs/submission/assets/system-architecture.svg)
 
-个人主页的「我的对局」可分页查看本人参与的正式房间、单人模拟和历史档案，支持收藏、正式事件与公开聊天。好友与房间成员可按隐私设置查看汇总胜率。管理员在后台「对局记录」与「AI 调试」间联查，可查看并导出单次模型调用。
+项目使用 TypeScript 与 pnpm 工作区。三个应用共享九个包，角色扩展、网络契约和存储实现可以独立维护。
 
-管理员可从「后台管理 → 邀请注册」生成限次数、限时间或永久邀请码，复制链接邀请新玩家自行注册，并查看或撤销邀请。此前单次链接记录自动迁入同一列表，保留期限、状态及参与者名称，原链接仍可使用。邀请不授予管理权限，注册仍需图形验证码；具体流程见 [邀请注册](docs/guides/operations/Runtime.md#邀请注册)。
+| 目录 | 职责 |
+| --- | --- |
+| [apps/web](apps/web/) | React、Vite 工作台与大厅，复用行动卡和视角投影 |
+| [apps/server](apps/server/) | Node.js 主服务，管理账号、房间、对局、AI 调用和记录 |
+| [apps/voice-sfu](apps/voice-sfu/) | 使用 mediasoup 转发 WebRTC 音频 |
+| [packages](packages/) | 规则内核、182 个角色插件、房间、账号、通信、协议、内容、模型与持久化 |
+| [room-lab](room-lab/) · [scripts](scripts/) | 房间联调、资源检查、测试与文档导出 |
 
-```powershell
-pnpm typecheck
-pnpm test
-pnpm build
-```
+## 文档与贡献
 
-部署采用 GitHub Actions 手动触发。发布流程先暂停新局，直接快照并重启，再核验新产物的协议和玩家资料指纹；进行中的内存对局会随重启结束。操作步骤见 [手动部署](docs/guides/operations/Runtime.md#手动部署)。
+| 项目文档 | 阅读重点 | 导出文件 |
+| --- | --- | --- |
+| [需求分析说明书](docs/submission/01-需求分析说明书.md) | 使用场景与验收条件 | [PDF](docs/submission/pdf/01-需求分析说明书.pdf) |
+| [系统设计文档](docs/submission/02-系统设计文档.md) | 技术选型、引擎、调度、AI、交互与部署 | [PDF](docs/submission/pdf/02-系统设计文档.pdf) |
+| [用户手册与部署指南](docs/submission/03-用户手册与部署指南.md) | 开局、实机操作、本地运行与维护 | [PDF](docs/submission/pdf/03-用户手册与部署指南.pdf) |
+| [测试与性能验证报告](docs/submission/04-测试与性能验证报告.md) | 测试条件、性能数据、局限与团队分工 | [PDF](docs/submission/pdf/04-测试与性能验证报告.pdf) |
 
-## 游客联机与邀请
+开发时可以从[工程文档总览](docs/README.md)进入[源码导览](docs/reference/platform/README.md)、[角色开发流程](docs/guides/development/character-development.md)、[AI 提示词](docs/reference/ai/README.md)和[工作台交互](docs/design/ui/workbench.md)。修改后按影响范围运行 `pnpm typecheck`、`pnpm test` 或 `pnpm build`。提交约定见[协作指南](CONTRIBUTING.md)。
 
-登录页点「游客联机」，填昵称即可创建或加入真人房间。房主可以留空密钥。无密钥房间不显示在公开房间列表中，知道六位房号的人仍可以加入。
-
-建房后或准备阶段，在房间里点「邀请」即可复制短链接或展示二维码。设了密钥的房间默认选中「凭密钥加入」，也可切换到「免密加入」。免密链接转发后仍然有效。展开「邀请设置」可以重置免密链接、关闭链接邀请或暂停接收新游客。关闭链接邀请后，仍可手动输入房号加入。
-
-游客可主持真人局、使用内置或临时剧本、聊天和投票，也可以使用房间已开放的语音。AI 服务需要注册账号。开局时有游客参与的对局仅临时保存，不计入正式战绩。原浏览器可刷新重连，退出游客、清除 Cookie、连续 24 小时未活动或服务重启后无法凭昵称找回身份。
-
-## 游客线下说书
-
-将 `/storyteller/` 发给线下局的说书人，或从登录页点「线下说书」。只有说书人需要联网打开页面。游客可使用内置剧本、排座分角、代录行动、提名和投票。登录账号的个人剧本、好友、存档和战绩与游客局隔离。
-
-同一浏览器通过临时 Cookie 恢复一局。结束体验、连续一小时未连接、服务重启或清除 Cookie 后无法恢复。共用设备请在离开前结束体验。游客进度不能转入账号，需长期保留的局请从登录后的「线下说书」开局。
-
-## 后台使用情况
-
-「使用情况」按北京时间展示近 7 天的游客联机、游客线下说书和账号线下说书次数。游客重连沿用原会话，账号重新打开存档会增加进入次数。游客统计只持久化每天的汇总次数，临时局失效后不保留个人明细。统计从功能上线开始。
-
-在「账号管理」点「线下存档」可查该用户的进度，也可以在「使用情况」用 `@用户名` 精确查找。「房间管理」可按房号、房名、成员或剧本筛选联机房间。「对局记录」按联机对局、线下说书、单人模拟区分来源，可按房号、对局名或对局 ID 查找。
-
-## 项目文档
-
-[文档总览](docs/README.md)按用途分为操作指南、需求与设计、实现参考、项目记录。开发时可直接查[工程与源码入口](docs/reference/platform/README.md)、[AI 请求与提示词](docs/reference/ai/README.md)或[交互需求](docs/design/ui/requirements/00-索引.md)。
+由 **Clockwise Disguise** 团队的吴启轩和祝一铭开发。[GitHub](https://github.com/ClockwiseDisguise/The-TickTale) · [校内 GitLab](https://git.ustc.edu.cn/zym_2025/the-ticktale) · [角色素材](public/char-avatar/)

@@ -4,7 +4,7 @@
 
 怀疑度直接保存高度怀疑、有些怀疑、中立、比较信任、高度信任五个标签，其他座位初始化为中立；没有数值映射或旧数值回退。玩家只有 `{update, answer}` 协议。提示文本位于 `packages/llm/content/player`，角色策略、人设及 full 知识位于 `packages/content`，brief 全部退出。
 
-规范入口：[回合协议](../../../design/ai/prompt.md)、[架构](../../../design/ai/player-refactor-architecture.md)、[实施清单](../../../design/ai/player-refactor-plan.md)。运维步骤见[运行指南](../../../guides/operations/Runtime.md#手动部署)。
+规范入口：[回合协议](../../../design/ai/prompt.md)、[架构](../../../design/ai/player-refactor-architecture.md)、[实施清单](../../archive/design/ai/player-refactor-plan.md)。运维步骤见[运行指南](../../../guides/operations/Runtime.md#手动部署)。
 
 ## 最终检查
 

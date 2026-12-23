@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>暗流涌动第 2 夜 · 五区定高卡片动线预览 · The TickTale</title>
+  <link rel="stylesheet" href="./preview-fonts.css" />
+  <link rel="stylesheet" href="../../../../apps/web/src/styles/base.css" />
+  <link rel="stylesheet" href="../../../../apps/web/src/features/game/game.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--scene-top), var(--scene-bottom));
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    /* ── 顶栏 ── */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      padding: 12px 24px;
+      background: color-mix(in srgb, var(--bg) 94%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 68%, transparent);
+    }
+    .top-bar__left { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+    .top-bar__left h1 { margin: 0; font-family: var(--font-display); font-size: 1.125rem; line-height: 1.4; color: var(--gold-bright); }
+    .top-bar__left span { font-size: 0.8125rem; color: var(--subtle); }
+    .top-bar__right { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+    .switch-label { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--text); cursor: pointer; user-select: none; }
+    .switch-label input { accent-color: var(--gold); width: 16px; height: 16px; cursor: pointer; }
+
+    /* ── 双视角工作区 ── */
+    .workspace {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 24px 24px 56px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 20px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+    }
+    .pane__head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    }
+    .pane__head h2 { margin: 0; font-family: var(--font-display); font-size: 1.0625rem; line-height: 1.4; color: var(--gold-bright); }
+    .pane__head span { font-size: 0.8125rem; color: var(--subtle); }
+
+    /* ── 极简横向夜晚行动队列（透明底角色图标 + 底部 2px 旧金指示线，无白圆盘与多余方框） ── */
+    .night-queue { display: flex; flex-direction: column; gap: 8px; }
+    .night-queue .section-heading { margin: 0; }
+    .night-queue .section-heading h3 { margin: 0; font-size: 0.875rem; color: var(--muted); font-weight: 500; }
+    .night-queue .section-heading span { font-size: 0.8125rem; color: var(--subtle); font-variant-numeric: tabular-nums; }
+    .night-queue > ol {
+      list-style: none;
+      margin: 0;
+      padding: 6px 4px 0;
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent);
+    }
+    .night-queue > ol > li { flex: 1 0 56px; display: flex; }
+    .night-queue .q-node {
+      position: relative;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 2px 10px;
+      border: 0;
+      border-radius: 6px 6px 0 0;
+      background: transparent;
+      color: var(--subtle);
+      font-family: var(--font-body);
+      text-align: center;
+      cursor: default;
+      transition: color 150ms ease, opacity 150ms ease, background 150ms ease;
+    }
+    .night-queue .q-node::after {
+      content: '';
+      position: absolute;
+      left: 20%;
+      right: 20%;
+      bottom: 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: transparent;
+      transition: background 180ms ease;
+    }
+    .night-queue .q-node--clickable { cursor: pointer; }
+    .night-queue .q-node--clickable:hover {
+      background: color-mix(in srgb, var(--surface-raised) 36%, transparent);
+      opacity: 1;
+    }
+    .night-queue .q-node__num {
+      font-size: 0.6875rem;
+      line-height: 1.2;
+      color: var(--subtle);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+    }
+    .night-queue .q-node__icon {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      transition: transform 150ms var(--ease-out), filter 150ms ease;
+    }
+    .night-queue .q-node__icon img {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+    }
+    .night-queue .q-node__name {
+      font-size: 0.75rem;
+      line-height: 1.3;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .night-queue .q-node--waiting { opacity: 0.38; }
+    .night-queue .q-node--waiting .q-node__icon img { filter: grayscale(0.45); }
+    .night-queue .q-node--done { opacity: 0.72; }
+    .night-queue .q-node--done:hover .q-node__name { color: var(--text); }
+    .night-queue .q-node--skipped { opacity: 0.28; }
+    .night-queue .q-node--skipped .q-node__name { text-decoration: line-through; }
+    .night-queue .q-node--active { opacity: 1; }
+    .night-queue .q-node--active .q-node__num { color: var(--gold); }
+    .night-queue .q-node--active .q-node__name { color: var(--text); font-weight: 500; }
+    .night-queue .q-node--active .q-node__icon img { filter: drop-shadow(0 0 8px rgba(246, 197, 101, 0.35)); }
+    .night-queue .q-node--viewing {
+      opacity: 1 !important;
+      background: color-mix(in srgb, var(--gold) 8%, transparent);
+    }
+    .night-queue .q-node--viewing::after { background: var(--gold-bright); }
+    .night-queue .q-node--viewing .q-node__num { color: var(--gold-bright); font-weight: 500; }
+    .night-queue .q-node--viewing .q-node__name { color: var(--gold-bright); font-weight: 500; }
+    .night-queue .q-node--viewing .q-node__icon { transform: translateY(-1px); }
+
+    /* ── 牌叠翻页栏 ── */
+    .deck-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
+    .deck-nav__arrows { display: inline-flex; align-items: center; gap: 8px; }
+    .deck-nav .button { height: 28px; min-height: 28px; padding: 2px 10px; font-size: 0.8125rem; }
+    .deck-nav__index { font-size: 0.8125rem; color: var(--subtle); font-variant-numeric: tabular-nums; min-width: 64px; text-align: center; }
+    .deck-jump { border-color: var(--gold) !important; color: var(--gold-bright) !important; }
+
+    /* ── 牌叠双轴滑页动画（X 轴 = 跨 Tab 左右滑；Y 轴 = 同 Tab 子卡上下滑） ── */
+    .deck-viewport { position: relative; overflow: hidden; border-radius: var(--radius); }
+    @keyframes slideInFromRight { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes slideInFromLeft { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes slideInFromBottom { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideInFromTop { from { opacity: 0; transform: translateY(-28px); } to { opacity: 1; transform: translateY(0); } }
+    .deck-slide-left { animation: slideInFromRight 220ms var(--ease-out); }
+    .deck-slide-right { animation: slideInFromLeft 220ms var(--ease-out); }
+    .deck-slide-up { animation: slideInFromBottom 220ms var(--ease-out); }
+    .deck-slide-down { animation: slideInFromTop 220ms var(--ease-out); }
+    @media (prefers-reduced-motion: reduce) {
+      .deck-slide-left, .deck-slide-right, .deck-slide-up, .deck-slide-down { animation: none; }
+    }
+
+    /* 同 Tab 多子卡的极简纵向切换控件（常驻左侧，单张页保留 1 个点防止卡片宽度跳动） */
+    .deck-stage-wrap {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .deck-stage-wrap > .deck-viewport { flex: 1; min-width: 0; }
+    .sub-rail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 28px;
+      flex-shrink: 0;
+    }
+    .sub-rail__btn {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+      background: color-mix(in srgb, var(--surface-soft) 75%, var(--surface));
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+    }
+    .sub-rail__btn:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-bright); }
+    .sub-rail__btn:disabled { opacity: 0.24; cursor: default; }
+    .sub-rail__dots {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .sub-rail__dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: color-mix(in srgb, var(--line) 80%, transparent);
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      transition: background 150ms ease, transform 150ms ease;
+    }
+    .sub-rail__dot:disabled { cursor: default; }
+    .sub-rail__dot[aria-current="true"] {
+      background: var(--gold-bright);
+      transform: scale(1.25);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       按手绘草图落地的五区各自定高行动卡
+       区 1 Header:     54px
+       区 2 Prompt:     46px（无框直出，角色固定文案）
+       区 3 ChoiceBox: 224px（上选项 + 细横线 + 下预览 / 静态展示 / 被动文案）
+       区 4 EffectsBox: 88px（特殊提示区，条目列表，溢出滚轮，无则显示固定句）
+       区 5 Footer:     44px（确认行动 / 确认发送 / 自动保护只读已生效 / 历史结果条）
+       ═══════════════════════════════════════════════════════════════ */
+    .tt-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 18px 20px;
+      border-radius: var(--radius);
+      background: color-mix(in srgb, var(--surface) 60%, var(--surface-soft));
+      border: 1px solid color-mix(in srgb, var(--line) 68%, transparent);
+    }
+    .tt-card--history { border-color: color-mix(in srgb, var(--line) 46%, transparent); }
+
+    /* 区 1：Header（固定高 58px，图标放大至 56px） */
+    .tt-header {
+      height: 58px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .tt-header__ava {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 2px solid color-mix(in srgb, var(--gold) 55%, transparent);
+      overflow: hidden;
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .tt-header__ava img { width: 100%; height: 100%; object-fit: cover; }
+    .tt-header__role {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--paper);
+      border: 2px solid var(--gold-soft);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .tt-header__role img { width: 84%; height: 84%; object-fit: contain; }
+    .tt-header__info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      padding-left: 2px;
+    }
+    .tt-header__title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.3125rem;
+      line-height: 1.25;
+      color: var(--gold-bright);
+    }
+    .tt-header__player {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.35;
+      color: var(--blue);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tt-header__clock {
+      flex-shrink: 0;
+      font-family: var(--font-display);
+      font-size: 1.0625rem;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+    }
+
+    /* 区 2：固定提示文案（收紧为 32px，消除单行时上下大空隙） */
+    .tt-prompt {
+      height: 32px;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      font-size: 0.9375rem;
+      line-height: 1.45;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+    .tt-prompt strong { color: var(--blue); font-weight: 500; }
+
+    /* 区 3：选择卡 / 主展示卡（固定高 224px） */
+    .tt-choice-box {
+      height: 224px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    /* 上半区紧凑选项 + 细横线 + 下半区完整预览（对照草图） */
+    .tt-choice-top {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      width: 100%;
+    }
+    .tt-choice-divider {
+      width: 100%;
+      height: 1px;
+      background: color-mix(in srgb, var(--line) 48%, transparent);
+      flex-shrink: 0;
+    }
+    .tt-choice-sublabel {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .tt-mini-opt {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold-soft);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-display);
+      font-size: 1.0625rem;
+      font-variant-numeric: tabular-nums;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 130ms var(--ease-out), border-color 130ms ease, box-shadow 130ms ease;
+    }
+    .tt-mini-opt:hover:not(:disabled) { border-color: var(--gold-bright); transform: translateY(-1px); }
+    .tt-mini-opt[aria-pressed="true"] {
+      border-color: var(--gold-bright);
+      outline: 2.5px solid var(--gold-bright);
+      outline-offset: 2px;
+      box-shadow: 0 0 14px rgba(246, 197, 101, 0.35);
+    }
+    .tt-mini-opt:disabled { opacity: 0.35; cursor: default; }
+
+    /* 大圆代币行 */
+    .tt-tokens {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 16px 26px;
+      width: 100%;
+    }
+    .tt-token-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 82px;
+      text-align: center;
+    }
+    .tt-token {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--gold-soft);
+      box-shadow: 0 4px 12px rgba(4, 15, 26, 0.3);
+      overflow: hidden;
+      padding: 0;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-variant-numeric: tabular-nums;
+      transition: transform 130ms var(--ease-out), border-color 130ms ease, box-shadow 130ms ease;
+    }
+    .tt-token img { width: 82%; height: 82%; object-fit: contain; pointer-events: none; }
+    .tt-token--avatar { background: var(--surface); }
+    .tt-token--avatar img { width: 100%; height: 100%; object-fit: cover; }
+    button.tt-token { cursor: pointer; }
+    button.tt-token:hover:not(:disabled) { border-color: var(--gold-bright); transform: translateY(-1px); }
+    button.tt-token[aria-pressed="true"] {
+      border-color: var(--gold-bright);
+      outline: 3px solid var(--gold-bright);
+      outline-offset: 3px;
+      box-shadow: 0 0 18px rgba(246, 197, 101, 0.32);
+    }
+    button.tt-token:disabled { opacity: 0.35; cursor: default; }
+    .tt-token__seat-num {
+      position: absolute; right: 2px; bottom: 2px; min-width: 20px; height: 20px; padding: 0 4px;
+      border-radius: 10px; background: var(--bg); border: 1px solid var(--gold);
+      color: var(--gold-bright); font-family: var(--font-body); font-size: 0.75rem; font-weight: 500; line-height: 18px; text-align: center;
+    }
+    .tt-token__label { font-size: 0.8125rem; line-height: 1.35; color: var(--muted); white-space: nowrap; }
+    .tt-token__label--player { color: var(--blue); font-weight: 500; }
+
+    /* 等待态 / 被动无内容态 */
+    .tt-static-msg {
+      display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 12px;
+    }
+    .tt-static-orb {
+      width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center;
+      border: 1px dashed color-mix(in srgb, var(--gold) 48%, transparent);
+      background: color-mix(in srgb, var(--surface) 60%, transparent);
+      color: var(--gold); font-size: 1.2rem;
+    }
+    .tt-static-msg p { margin: 0; font-size: 0.9375rem; line-height: 1.65; color: var(--text); }
+
+    /* 区 4：特殊提示区（固定高 88px，溢出自动滚动，无效果时显示固定句） */
+    .tt-effects-box {
+      height: 88px;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      background: color-mix(in srgb, var(--surface-soft) 78%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--line) 46%, transparent);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .tt-effects-box--has {
+      justify-content: flex-start;
+      border-color: color-mix(in srgb, var(--gold) 38%, transparent);
+      background: color-mix(in srgb, var(--gold) 6%, var(--surface-soft));
+    }
+    .tt-effects-empty {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--subtle);
+      text-align: center;
+    }
+    .tt-effects-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: var(--warning);
+    }
+
+    /* 区 5：底部按钮区（固定高 44px） */
+    .tt-footer {
+      height: 44px;
+      display: flex;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .tt-footer .button { height: 44px; min-height: 44px; font-size: 0.9375rem; flex: 1; }
+    .tt-result-bar {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 7px;
+      border: 1px solid color-mix(in srgb, var(--success) 38%, transparent);
+      background: color-mix(in srgb, var(--success) 10%, var(--surface-soft));
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      font-size: 0.9375rem; color: var(--success);
+    }
+    .tt-result-bar--muted {
+      border-color: color-mix(in srgb, var(--line) 55%, transparent);
+      background: color-mix(in srgb, var(--surface-soft) 80%, var(--surface));
+      color: var(--muted);
+    }
+
+    /* ── 右侧玩家视角切换器 ── */
+    .player-switcher { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    @media (max-width: 560px) { .player-switcher { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .p-tab {
+      position: relative; display: flex; align-items: center; gap: 7px; padding: 7px 9px;
+      border-radius: 6px; border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+      background: color-mix(in srgb, var(--surface-soft) 75%, var(--surface));
+      color: var(--muted); font-family: var(--font-body); font-size: 0.8125rem; line-height: 1.35; text-align: left; cursor: pointer;
+    }
+    .p-tab img { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; }
+    .p-tab__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .p-tab[aria-pressed="true"] { border-color: var(--gold-bright); background: color-mix(in srgb, var(--surface-raised) 82%, transparent); color: var(--text); }
+    .p-tab--due { border-color: var(--gold); box-shadow: 0 0 12px rgba(246, 197, 101, 0.25); }
+    .p-tab__dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold-bright); }
+    .p-tab__dot--info { background: var(--success); }
+
+    /* ── 玩家端阶段时间线 Tab 轨（与说书人端横向队列同源：2px 旧金底线，预留 4 阶段） ── */
+    .phase-tabs {
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent);
+    }
+    .phase-tab {
+      position: relative;
+      flex: 1 0 58px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 8px 4px 10px;
+      border: 0;
+      border-radius: 6px 6px 0 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: 0.75rem;
+      line-height: 1.35;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 150ms ease, background 150ms ease, opacity 150ms ease;
+    }
+    .phase-tab::after {
+      content: '';
+      position: absolute;
+      left: 18%;
+      right: 18%;
+      bottom: 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: transparent;
+      transition: background 180ms ease;
+    }
+    .phase-tab:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--surface-raised) 36%, transparent);
+      color: var(--text);
+    }
+    .phase-tab[aria-selected="true"] {
+      color: var(--gold-bright);
+      font-weight: 500;
+      background: color-mix(in srgb, var(--gold) 8%, transparent);
+    }
+    .phase-tab[aria-selected="true"]::after { background: var(--gold-bright); }
+    .phase-tab--future {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .phase-tab__dot {
+      position: absolute;
+      top: 6px;
+      right: 10px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+    .phase-tab__dot--due { background: var(--gold-bright); }
+  </style>
+</head>
+<body>
+
+  <header class="top-bar">
+    <div class="top-bar__left">
+      <h1>暗流涌动 · 第 2 夜五区定高预览</h1>
+      <span>左：说书人端固定五区 · 右：玩家端固定四区；所有类型等高，长内容仅在区内滚动</span>
+      <span>交互样板，非规则引擎。R保护自动记录；多刀逐刀结算；默认值只取合法服务端选项；玩家夜结状态只取安全阶段完成。魔典历史保留原观看账户权限。声明由服务端结果就绪后统一发布2250ms，必要C在私密窗处理。</span>
+    </div>
+    <div class="top-bar__right">
+      <label class="switch-label">
+        <input type="checkbox" id="step-confirm-toggle" checked onchange="onToggleStepConfirm(this.checked)" />
+        <span>逐项确认常规行动</span>
+      </label>
+      <button class="button button--secondary" style="min-height:34px;padding:4px 12px;font-size:.8125rem;" onclick="resetGame()">重置本夜</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- ════════ 左栏：说书人端 ════════ -->
+    <section class="pane" aria-label="说书人视角">
+      <div class="pane__head">
+        <h2>说书人端</h2>
+        <span id="st-status-text">第 2 夜</span>
+      </div>
+
+      <section class="night-queue" aria-label="夜晚行动队列">
+        <div class="section-heading">
+          <h3>夜晚行动队列</h3>
+          <span id="queue-count">0/7</span>
+        </div>
+        <ol id="queue-list"></ol>
+      </section>
+
+      <div class="deck-nav">
+        <div class="deck-nav__arrows" id="st-sub-rail"></div>
+        <button class="button button--secondary deck-jump" id="btn-jump-current" onclick="jumpToCurrent()">回到当前行动 →</button>
+      </div>
+
+      <div class="deck-stage-wrap">
+        <div class="deck-viewport">
+          <div id="st-card-host"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════ 右栏：玩家端 ════════ -->
+    <section class="pane" aria-label="玩家视角">
+      <div class="pane__head">
+        <h2>玩家端</h2>
+        <span>切换座位查看对应玩家视角</span>
+      </div>
+
+      <div class="player-switcher" id="player-switcher"></div>
+      <div class="phase-tabs" id="player-phase-tabs" role="tablist" aria-label="行动与信息时间线"></div>
+      <div class="deck-nav">
+        <div class="deck-nav__arrows" id="player-sub-rail"></div>
+        <button class="button button--secondary deck-jump" id="player-jump-current" onclick="selectPhaseTab(state.nightDone ? 'D2' : 'N2')">回到当前阶段 →</button>
+      </div>
+      <div class="deck-stage-wrap">
+        <div class="deck-viewport"><div id="player-card-host"></div></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const PLAYERS = [
+      { seat: 1, name: '林夕', roleId: 'Poisoner', roleName: '下毒者', playerPrompt: '请选择一名中毒目标：', submittedPrompt: '你今晚选择了下毒：' },
+      { seat: 2, name: '苏晚', roleId: 'Monk', roleName: '僧侣', playerPrompt: '请选择一名除你以外的保护目标：', submittedPrompt: '你今晚选择了保护：' },
+      { seat: 3, name: '顾川', roleId: 'Imp', roleName: '小恶魔', playerPrompt: '请选择一名杀害目标：', submittedPrompt: '你今晚选择了杀害：' },
+      { seat: 4, name: '沈明', roleId: 'Ravenkeeper', roleName: '守鸦人', playerPrompt: '你在今晚死亡了，请选择一名查验目标：', submittedPrompt: '你今晚选择了查验：' },
+      { seat: 5, name: '陆沉', roleId: 'Empath', roleName: '共情者', playerPrompt: '等待说书人告知你邻座中的邪恶数量…', submittedPrompt: '' },
+      { seat: 6, name: '程远', roleId: 'Recluse', roleName: '陌客', playerPrompt: '本夜你无需进行任何操作。', submittedPrompt: '' },
+      { seat: 7, name: '秦越', roleId: 'Fortuneteller', roleName: '占卜师', playerPrompt: '请选择两名查验目标：', submittedPrompt: '你今晚选择了查验：' },
+      { seat: 8, name: '叶知', roleId: 'Spy', roleName: '间谍', playerPrompt: '等待说书人向你展示魔典…', submittedPrompt: '' },
+    ];
+    const pBySeat = seat => PLAYERS.find(p => p.seat === seat);
+    const pLabel = seat => { const p = pBySeat(seat); return p ? `${p.seat}号·${p.name}` : ''; };
+    const avatar = roleId => `../../../../public/char-avatar/${roleId}.webp`;
+    const pAvatar = seat => `../../../../public/persona-avatar/${seat}.jpg`;
+    const QUEUE_STATUS_TEXT = { waiting: '等待中', active: '进行中', done: '已完成', skipped: '已跳过' };
+
+    const playerToken = (seat, interactive = false, pressed = false, disabled = false, onclick = '') => {
+      const inner = `<img src="${pAvatar(seat)}" alt="${pLabel(seat)}" /><span class="tt-token__seat-num">${seat}</span>`;
+      return interactive
+        ? `<button type="button" class="tt-token tt-token--avatar" ${disabled ? 'disabled' : ''} aria-pressed="${pressed}" onclick="${onclick}">${inner}</button>`
+        : `<span class="tt-token tt-token--avatar">${inner}</span>`;
+    };
+
+    const PHASE_SLOTS = [
+      { id: 'N1', label: '第 1 夜' },
+      { id: 'D1', label: '第 1 天' },
+      { id: 'N2', label: '第 2 夜' },
+      { id: 'D2', label: '第 2 天' },
+      { id: 'N3', label: '第 3 夜' },
+      { id: 'D3', label: '第 3 天' },
+    ];
+    // 预填第 1 夜各玩家历史（3号小恶魔有 2 张子卡：爪牙互认 + 伪装角色，用于演示同 Tab 内上下滑页）
+    const N1_HISTORY = {
+      1: [{ prompt: '你第 1 夜选择了下毒：', picks: [2], footer: '已提交' }],
+      2: [{ prompt: '第 1 夜你无需进行任何操作。', empty: '僧侣从第 2 夜开始行动', footer: '无需操作' }],
+      3: [
+        { prompt: '你第 1 夜得知了你的爪牙：', receipt: { type: 'seats_only', seats: [1, 8] }, footer: '已送达' },
+        { prompt: '你第 1 夜得知了不在场的伪装角色：', receipt: { type: 'roles_only', roles: [{ id: 'Washerwoman', name: '洗衣妇' }, { id: 'Slayer', name: '猎手' }, { id: 'Artist', name: '艺术家' }] }, footer: '已送达' },
+      ],
+      4: [{ prompt: '第 1 夜你无需进行任何操作。', empty: '未在夜晚死亡，无需操作', footer: '无需操作' }],
+      5: [{ prompt: '你第 1 夜得知了你的邻座中邪恶玩家的数量为 1：', receipt: { type: 'number', value: '1' }, footer: '已送达' }],
+      6: [{ prompt: '第 1 夜你无需进行任何操作。', empty: '本夜无主动技能', footer: '无需操作' }],
+      7: [{ prompt: '你第 1 夜得知了 1号·林夕、3号·顾川 中含有恶魔：', receipt: { type: 'boolean', seats: [1, 3], value: '是' }, footer: '已送达' }],
+      8: [{ prompt: '你第 1 夜查看了魔典：', empty: '第 1 夜魔典展示已完成', footer: '已展示' }],
+    };
+
+    let state;
+    function initState() {
+      state = {
+        stepConfirm: document.getElementById('step-confirm-toggle').checked,
+        selectedPlayerSeat: 1,
+        selectedPhaseTab: 'N2',
+        playerSubIndex: 0,
+        playerSlideDir: 'none',
+        poisonedSeat: 7,       // 默认毒 7号占卜师，让占卜师同时命中“中毒 + 6号陌客”展示多条特殊提示
+        protectedSeat: 4,      // 默认保护4号，自动生成只读R记录，不增加确认等待
+        impTargetSeat: 4,      // 默认小恶魔刀 4号（也可在玩家端切 3号自刀 / 5号正常击杀）
+        impSuccessorSeat: 8,
+        killedSeat: null,
+        ftTargets: [6, 2],
+        ftAnswer: true,
+        empathAnswer: 0,
+        rkTarget: 3,
+        nightDone: false,
+        queue: [
+          { id: 'poisoner', label: '下毒者', roleId: 'Poisoner', seat: 1, status: 'active' },
+          { id: 'monk', label: '僧侣', roleId: 'Monk', seat: 2, status: 'waiting' },
+          { id: 'spy', label: '间谍', roleId: 'Spy', seat: 8, status: 'waiting' },
+          { id: 'imp', label: '小恶魔', roleId: 'Imp', seat: 3, status: 'waiting' },
+          { id: 'ravenkeeper', label: '守鸦人', roleId: 'Ravenkeeper', seat: 4, status: 'waiting' },
+          { id: 'fortuneteller', label: '占卜师', roleId: 'Fortuneteller', seat: 7, status: 'waiting' },
+          { id: 'empath', label: '共情者', roleId: 'Empath', seat: 5, status: 'waiting' },
+        ],
+        deck: [
+          { id: 'card-poisoner', queueId: 'poisoner', kind: 'poisoner', stage: 'waiting_player', resultText: '' }
+        ],
+        viewIndex: 0,
+        slideDir: 'none',
+        receipts: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [], 8: [] },
+        submittedPicks: {},
+      };
+    }
+
+    function onToggleStepConfirm(checked) { state.stepConfirm = checked; render(); }
+    function resetGame() { initState(); render(); }
+    function currentCard() { return state.deck[state.deck.length - 1]; }
+    function viewedCard() { return state.deck[state.viewIndex]; }
+    function setQueueStatus(id, status) { const q = state.queue.find(i => i.id === id); if (q) q.status = status; }
+    function focusPlayer(seat) { state.selectedPlayerSeat = seat; state.playerSubIndex = 0; state.slideDir = 'none'; state.playerSlideDir = 'none'; render(); }
+    function selectPhaseTab(tabId) {
+      const order = PHASE_SLOTS.map(s => s.id);
+      const prev = order.indexOf(state.selectedPhaseTab);
+      const next = order.indexOf(tabId);
+      if (prev === next) return;
+      state.selectedPhaseTab = tabId;
+      state.playerSubIndex = 0;
+      state.playerSlideDir = next > prev ? 'left' : 'right';
+      state.slideDir = 'none';
+      render();
+    }
+    function movePlayerSub(delta) {
+      const next = state.playerSubIndex + delta;
+      if (next < 0) return;
+      state.playerSubIndex = next;
+      state.playerSlideDir = delta > 0 ? 'up' : 'down';
+      state.slideDir = 'none';
+      render();
+    }
+    function jumpPlayerSub(idx) {
+      if (idx === state.playerSubIndex) return;
+      state.playerSlideDir = idx > state.playerSubIndex ? 'up' : 'down';
+      state.playerSubIndex = idx;
+      state.slideDir = 'none';
+      render();
+    }
+
+    function pushNextCard(card) {
+      const atLatest = state.viewIndex === state.deck.length - 1;
+      const prev = state.deck[state.deck.length - 1];
+      const sameTab = prev && card.queueId && prev.queueId === card.queueId;
+      state.deck.push(card);
+      if (atLatest) {
+        state.viewIndex = state.deck.length - 1;
+        state.slideDir = sameTab ? 'up' : 'left';
+      }
+    }
+
+    /* ── 推进逻辑 ── */
+    function playerSubmitPoisoner() {
+      const c = currentCard();
+      if (c.kind !== 'poisoner' || c.stage !== 'waiting_player') return;
+      state.submittedPicks[1] = [state.poisonedSeat];
+      if (state.stepConfirm) { c.stage = 'waiting_st'; state.slideDir = 'none'; }
+      else {
+        c.stage = 'done'; c.resultText = '已结算';
+        setQueueStatus('poisoner', 'done'); advanceTo('monk');
+      }
+      render();
+    }
+    function stConfirmPoisoner() {
+      const c = currentCard();
+      c.stage = 'done'; c.resultText = '已确认';
+      setQueueStatus('poisoner', 'done'); advanceTo('monk'); render();
+    }
+
+    function playerSubmitMonk() {
+      const c = currentCard();
+      if (c.kind !== 'monk' || c.stage !== 'waiting_player') return;
+      state.submittedPicks[2] = [state.protectedSeat];
+      if (state.stepConfirm) { c.stage = 'waiting_st'; state.slideDir = 'none'; }
+      else {
+        c.stage = 'done'; c.resultText = '已结算';
+        setQueueStatus('monk', 'done'); advanceTo('spy');
+      }
+      render();
+    }
+    function stConfirmMonk() {
+      const c = currentCard();
+      c.stage = 'done'; c.resultText = '已确认';
+      setQueueStatus('monk', 'done'); advanceTo('spy'); render();
+    }
+
+    function stStartGrimoire() {
+      currentCard().stage = 'viewing_grimoire'; state.slideDir = 'none'; render();
+    }
+    function finishGrimoire(bySt) {
+      const c = currentCard();
+      if (c.kind !== 'spy' || c.stage !== 'viewing_grimoire') return;
+      c.stage = 'done'; c.resultText = '已展示';
+      setQueueStatus('spy', 'done'); advanceTo('imp'); render();
+    }
+
+    function setImpTarget(seat) { state.impTargetSeat = seat; state.slideDir = 'none'; render(); }
+    function playerSubmitImp() {
+      const c = currentCard();
+      if (c.kind !== 'imp' || c.stage !== 'waiting_player') return;
+      state.submittedPicks[3] = [state.impTargetSeat];
+      if (state.stepConfirm) { c.stage = 'waiting_st'; state.slideDir = 'none'; }
+      else { resolveImpAttack(true); }
+      render();
+    }
+    function resolveImpAttack(auto) {
+      const c = currentCard();
+      const target = state.impTargetSeat;
+      const doneText = auto ? '已结算' : '已确认';
+      if (target === 3) {
+        state.killedSeat = 3;
+        c.stage = 'done'; c.resultText = doneText;
+        pushNextCard({ id: 'card-imp-pass', queueId: 'imp', kind: 'imp_pass', stage: 'waiting_st', resultText: '' });
+      } else if (target === state.protectedSeat) {
+        // 确定性保护由领域自动结算，只追加R历史，不增加等待点。
+        state.killedSeat = null;
+        c.stage = 'done'; c.resultText = doneText;
+        pushNextCard({ id: 'card-monk-block', queueId: 'imp', kind: 'passive_protect', stage: 'done', resultText: '已生效' });
+        setQueueStatus('imp', 'done'); advanceTo('ravenkeeper');
+      } else {
+        state.killedSeat = target;
+        c.stage = 'done'; c.resultText = doneText;
+        setQueueStatus('imp', 'done'); advanceTo('ravenkeeper');
+      }
+    }
+
+    function pickImpSuccessor(seat) { state.impSuccessorSeat = seat; state.slideDir = 'none'; render(); }
+    function stConfirmImpPass() {
+      const c = currentCard();
+      c.stage = 'done'; c.resultText = '已确认';
+      state.receipts[state.impSuccessorSeat].push({ type: 'identity', roleId: 'Imp', cardPrompt: '你今晚变成了新的小恶魔：', summary: '你已成为新的 小恶魔（邪恶阵营）' });
+      setQueueStatus('imp', 'done'); advanceTo('ravenkeeper'); render();
+    }
+
+    function playerSubmitRavenkeeper() {
+      const c = currentCard();
+      if (c.kind !== 'ravenkeeper' || c.stage !== 'waiting_player') return;
+      state.submittedPicks[4] = [state.rkTarget];
+      c.stage = 'waiting_st'; state.slideDir = 'none'; render();
+    }
+    function stSendRavenkeeper() {
+      const c = currentCard();
+      c.stage = 'done'; c.resultText = '已发送';
+      state.receipts[4].push({ type: 'role', seats: [state.rkTarget], roleId: 'Imp', roleName: '小恶魔', cardPrompt: `你今晚得知了 ${pLabel(state.rkTarget)} 的角色为小恶魔：`, summary: `${pLabel(state.rkTarget)} 的角色是 小恶魔` });
+      setQueueStatus('ravenkeeper', 'done'); advanceTo('fortuneteller'); render();
+    }
+
+    function playerSubmitFT() {
+      const c = currentCard();
+      if (c.kind !== 'fortuneteller' || c.stage !== 'waiting_player') return;
+      state.submittedPicks[7] = [...state.ftTargets];
+      c.stage = 'waiting_st'; state.slideDir = 'none'; render();
+    }
+    function pickFTAnswer(val) { state.ftAnswer = val; state.slideDir = 'none'; render(); }
+    function stSendFT() {
+      const c = currentCard();
+      c.stage = 'done'; c.resultText = '已发送';
+      state.receipts[7].push({ type: 'boolean', seats: [6, 2], value: state.ftAnswer ? '是' : '否', cardPrompt: `你今晚得知了 ${pLabel(6)}、${pLabel(2)} 中${state.ftAnswer ? '含有' : '没有'}恶魔：`, summary: `${pLabel(6)}、${pLabel(2)} 中有无恶魔：${state.ftAnswer ? '是' : '否'}` });
+      setQueueStatus('fortuneteller', 'done'); advanceTo('empath'); render();
+    }
+
+    function pickEmpathAnswer(n) { state.empathAnswer = n; state.slideDir = 'none'; render(); }
+    function stSendEmpath() {
+      const c = currentCard();
+      c.stage = 'done'; c.resultText = '已发送';
+      state.receipts[5].push({ type: 'number', value: String(state.empathAnswer), cardPrompt: `你今晚得知了你的邻座中邪恶玩家的数量为 ${state.empathAnswer}：`, summary: `相邻存活玩家中有 ${state.empathAnswer} 名邪恶` });
+      setQueueStatus('empath', 'done'); advanceTo('dawn'); render();
+    }
+
+    function stConfirmDawn() {
+      const c = currentCard();
+      c.stage = 'done'; state.nightDone = true;
+      c.resultText = '已进入白天';
+      state.slideDir = 'none'; render();
+    }
+
+    function advanceTo(nextId) {
+      if (nextId === 'monk') {
+        setQueueStatus('monk', 'active');
+        pushNextCard({ id: 'card-monk', queueId: 'monk', kind: 'monk', stage: 'waiting_player', resultText: '' });
+      } else if (nextId === 'spy') {
+        setQueueStatus('spy', 'active');
+        pushNextCard({ id: 'card-spy', queueId: 'spy', kind: 'spy', stage: 'waiting_st', resultText: '' });
+      } else if (nextId === 'imp') {
+        setQueueStatus('imp', 'active');
+        pushNextCard({ id: 'card-imp', queueId: 'imp', kind: 'imp', stage: 'waiting_player', resultText: '' });
+      } else if (nextId === 'ravenkeeper') {
+        if (state.killedSeat === 4) {
+          setQueueStatus('ravenkeeper', 'active');
+          pushNextCard({ id: 'card-rk', queueId: 'ravenkeeper', kind: 'ravenkeeper', stage: 'waiting_player', resultText: '' });
+        } else {
+          setQueueStatus('ravenkeeper', 'skipped');
+          advanceTo('fortuneteller');
+        }
+      } else if (nextId === 'fortuneteller') {
+        setQueueStatus('fortuneteller', 'active');
+        pushNextCard({ id: 'card-ft', queueId: 'fortuneteller', kind: 'fortuneteller', stage: 'waiting_player', resultText: '' });
+      } else if (nextId === 'empath') {
+        setQueueStatus('empath', 'active');
+        pushNextCard({ id: 'card-empath', queueId: 'empath', kind: 'empath', stage: 'waiting_st', resultText: '' });
+      } else if (nextId === 'dawn') {
+        pushNextCard({ id: 'card-dawn', queueId: null, kind: 'dawn', stage: 'waiting_st', resultText: '' });
+      }
+    }
+
+    function moveDeck(delta) {
+      const next = state.viewIndex + delta;
+      if (next < 0 || next >= state.deck.length) return;
+      const cur = state.deck[state.viewIndex];
+      const nxt = state.deck[next];
+      const sameTab = cur && nxt && cur.queueId && cur.queueId === nxt.queueId;
+      state.viewIndex = next;
+      state.slideDir = sameTab ? (delta > 0 ? 'up' : 'down') : (delta > 0 ? 'left' : 'right');
+      render();
+    }
+    function jumpDeckTo(idx) {
+      if (idx < 0 || idx >= state.deck.length || idx === state.viewIndex) return;
+      const cur = state.deck[state.viewIndex];
+      const nxt = state.deck[idx];
+      const sameTab = cur && nxt && cur.queueId && cur.queueId === nxt.queueId;
+      state.slideDir = sameTab ? (idx > state.viewIndex ? 'up' : 'down') : (idx > state.viewIndex ? 'left' : 'right');
+      state.viewIndex = idx;
+      render();
+    }
+    function jumpToCurrent() {
+      jumpDeckTo(state.deck.length - 1);
+    }
+    function jumpToQueue(queueId) {
+      let idx = -1;
+      for (let i = state.deck.length - 1; i >= 0; i--) { if (state.deck[i].queueId === queueId) { idx = i; break; } }
+      if (idx === -1 || idx === state.viewIndex) return;
+      jumpDeckTo(idx);
+    }
+
+    /* ── 统一五区卡片外壳（说书人端含特殊提示区，玩家端不含特殊提示区） ── */
+    function stCardShell({ history = false, seat, roleId, title, clock = '', prompt, choiceHtml, effects = [], footer }) {
+      const effectsHtml = effects.length
+        ? `<div class="tt-effects-box tt-effects-box--has"><ul class="tt-effects-list">${effects.map(e => `<li>${e}</li>`).join('')}</ul></div>`
+        : `<div class="tt-effects-box"><p class="tt-effects-empty">当前行动不受任何特殊效果影响</p></div>`;
+      return `<section class="tt-card${history ? ' tt-card--history' : ''}">
+        <header class="tt-header">
+          ${seat ? `<div class="tt-header__ava"><img src="${pAvatar(seat)}" alt="${pLabel(seat)}" /></div>` : ''}
+          ${roleId ? `<div class="tt-header__role"><img src="${avatar(roleId)}" alt="${title}" /></div>` : ''}
+          <div class="tt-header__info">
+            <h3 class="tt-header__title">${title}</h3>
+            <p class="tt-header__player">${seat ? pLabel(seat) : '全体玩家'}</p>
+          </div>
+          ${clock ? `<span class="tt-header__clock">${clock}</span>` : ''}
+        </header>
+        <p class="tt-prompt">${prompt}</p>
+        <div class="tt-choice-box">${choiceHtml}</div>
+        ${effectsHtml}
+        <footer class="tt-footer">${footer}</footer>
+      </section>`;
+    }
+
+    function playerCardShell({ roleId, title, clock = '', prompt, choiceHtml, footer }) {
+      return `<section class="tt-card">
+        <header class="tt-header">
+          <div class="tt-header__role"><img src="${avatar(roleId)}" alt="${title}" /></div>
+          <div class="tt-header__info">
+            <h3 class="tt-header__title">${title}</h3>
+          </div>
+          ${clock ? `<span class="tt-header__clock">${clock}</span>` : ''}
+        </header>
+        <p class="tt-prompt">${prompt}</p>
+        <div class="tt-choice-box">${choiceHtml}</div>
+        <footer class="tt-footer">${footer}</footer>
+      </section>`;
+    }
+
+    function renderQueue() {
+      const done = state.queue.filter(q => q.status === 'done' || q.status === 'skipped').length;
+      document.getElementById('queue-count').textContent = `${done}/${state.queue.length}`;
+      document.getElementById('st-status-text').textContent = state.nightDone ? '已进入白天' : `第 2 夜 · ${done}/${state.queue.length}`;
+
+      const vc = viewedCard();
+      document.getElementById('queue-list').innerHTML = state.queue.map((q, index) => {
+        const clickable = q.status === 'done' || q.status === 'active';
+        const viewing = vc && vc.queueId === q.id;
+        return `<li><button type="button" class="q-node q-node--${q.status}${clickable ? ' q-node--clickable' : ''}${viewing ? ' q-node--viewing' : ''}" ${clickable ? `onclick="jumpToQueue('${q.id}')"` : 'disabled'} title="${q.label} · ${QUEUE_STATUS_TEXT[q.status]}">
+          <span class="q-node__num">${String(index + 1).padStart(2, '0')}</span>
+          <span class="q-node__icon"><img src="${avatar(q.roleId)}" alt="${q.label}" /></span>
+          <span class="q-node__name">${q.label}</span>
+        </button></li>`;
+      }).join('');
+
+      document.getElementById('btn-jump-current').disabled = state.viewIndex === state.deck.length - 1;
+    }
+
+    function slideClass(dir) {
+      return dir === 'left' ? 'deck-slide-left' : dir === 'right' ? 'deck-slide-right' : dir === 'up' ? 'deck-slide-up' : dir === 'down' ? 'deck-slide-down' : '';
+    }
+    function renderSubRail(elId, count, activeIndex, onStepFn, onJumpFn) {
+      const el = document.getElementById(elId);
+      const total = Math.max(1, count);
+      const pos = Math.max(0, Math.min(activeIndex, total - 1));
+      el.hidden = false;
+      const storyteller = elId === 'st-sub-rail';
+      el.innerHTML = `
+        <button type="button" class="button button--secondary" ${total <= 1 || pos <= 0 ? 'disabled' : ''} onclick="${onStepFn}(-1)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>${storyteller ? '上一步' : '上一张'}</button>
+        <span class="deck-nav__index">${pos + 1} / ${total}</span>
+        <button type="button" class="button button--secondary" ${total <= 1 || pos >= total - 1 ? 'disabled' : ''} onclick="${onStepFn}(1)">${storyteller ? '下一步' : '下一张'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+      `;
+    }
+
+    function renderStorytellerCard() {
+      const c = viewedCard();
+      const isHist = c.stage === 'done';
+      const animClass = slideClass(state.slideDir);
+      let html = '';
+
+      if (c.kind === 'poisoner') {
+        if (c.stage === 'waiting_player') {
+          html = stCardShell({
+            seat: 1, roleId: 'Poisoner', title: '下毒者', clock: '0:42',
+            prompt: '等待下毒者选择一名中毒目标…',
+            choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">☽</div><p>等待 ${pLabel(1)} 完成选择</p></div>`,
+            effects: [],
+            footer: `<div class="tt-result-bar tt-result-bar--muted">等待玩家提交</div>`
+          });
+        } else {
+          html = stCardShell({
+            history: isHist, seat: 1, roleId: 'Poisoner', title: '下毒者',
+            prompt: '下毒者选择下毒：',
+            choiceHtml: `<div class="tt-tokens"><div class="tt-token-item">${playerToken(state.poisonedSeat)}<span class="tt-token__label tt-token__label--player">${pLabel(state.poisonedSeat)}</span></div></div>`,
+            effects: [],
+            footer: isHist ? `<div class="tt-result-bar">${c.resultText}</div>` : `<button class="button button--primary" onclick="stConfirmPoisoner()">确认行动</button>`
+          });
+        }
+      } else if (c.kind === 'monk') {
+        if (c.stage === 'waiting_player') {
+          html = stCardShell({
+            seat: 2, roleId: 'Monk', title: '僧侣', clock: '0:40',
+            prompt: '等待僧侣选择一名保护目标…',
+            choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">☽</div><p>等待 ${pLabel(2)} 完成选择</p></div>`,
+            effects: [],
+            footer: `<div class="tt-result-bar tt-result-bar--muted">等待玩家提交</div>`
+          });
+        } else {
+          html = stCardShell({
+            history: isHist, seat: 2, roleId: 'Monk', title: '僧侣',
+            prompt: '僧侣选择保护：',
+            choiceHtml: `<div class="tt-tokens"><div class="tt-token-item">${playerToken(state.protectedSeat)}<span class="tt-token__label tt-token__label--player">${pLabel(state.protectedSeat)}</span></div></div>`,
+            effects: [],
+            footer: isHist ? `<div class="tt-result-bar">${c.resultText}</div>` : `<button class="button button--primary" onclick="stConfirmMonk()">确认行动</button>`
+          });
+        }
+      } else if (c.kind === 'spy') {
+        if (c.stage === 'waiting_st') {
+          html = stCardShell({
+            seat: 8, roleId: 'Spy', title: '间谍',
+            prompt: '请确认向间谍展示当前魔典：',
+            choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">◎</div><p>将向 ${pLabel(8)} 展示当前真实魔典</p></div>`,
+            effects: [],
+            footer: `<button class="button button--primary" onclick="stStartGrimoire()">确认行动</button>`
+          });
+        } else if (c.stage === 'viewing_grimoire') {
+          html = stCardShell({
+            seat: 8, roleId: 'Spy', title: '间谍',
+            prompt: '等待间谍查看魔典完毕…',
+            choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">◎</div><p>${pLabel(8)} 正在查看魔典</p></div>`,
+            effects: [],
+            footer: `<button class="button button--primary" onclick="finishGrimoire(true)">结束展示</button>`
+          });
+        } else {
+          html = stCardShell({
+            history: true, seat: 8, roleId: 'Spy', title: '间谍',
+            prompt: '请确认向间谍展示当前魔典：',
+            choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">◎</div><p>本夜已向 ${pLabel(8)} 展示真实魔典</p></div>`,
+            effects: [],
+            footer: `<div class="tt-result-bar">${c.resultText}</div>`
+          });
+        }
+      } else if (c.kind === 'imp') {
+        if (c.stage === 'waiting_player') {
+          html = stCardShell({
+            seat: 3, roleId: 'Imp', title: '小恶魔', clock: '0:36',
+            prompt: '等待小恶魔选择一名袭击目标…',
+            choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">☽</div><p>等待 ${pLabel(3)} 完成选择</p></div>`,
+            effects: [],
+            footer: `<div class="tt-result-bar tt-result-bar--muted">等待玩家提交</div>`
+          });
+        } else {
+          const t = state.impTargetSeat;
+          const effects = [];
+          if (t === state.protectedSeat) effects.push(`${pLabel(t)} 当前存在可用保护；实际结果以逐步结算为准。`);
+          if (t === 3) effects.push(`${pLabel(3)} 选择自杀，确认后将由你指定一名存活爪牙成为新的小恶魔`);
+          html = stCardShell({
+            history: isHist, seat: 3, roleId: 'Imp', title: '小恶魔',
+            prompt: '小恶魔选择杀害：',
+            choiceHtml: `<div class="tt-tokens"><div class="tt-token-item">${playerToken(t)}<span class="tt-token__label tt-token__label--player">${pLabel(t)}</span></div></div>`,
+            effects,
+            footer: isHist ? `<div class="tt-result-bar">${c.resultText}</div>` : `<button class="button button--primary" onclick="resolveImpAttack(false);render();">确认行动</button>`
+          });
+        }
+      } else if (c.kind === 'passive_protect') {
+        // R：后端已经结算的确定性保护，只读。
+        html = stCardShell({
+          history: isHist, seat: state.protectedSeat, roleId: 'Monk', title: '僧侣',
+          prompt: `因为 ${pLabel(3)}（小恶魔）选择杀害TA，TA将不会死亡：`,
+          choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">✦</div><p>保护效果生效，本次恶魔袭击不会造成死亡。</p></div>`,
+          effects: [],
+          footer: `<div class="tt-result-bar">已生效</div>`
+        });
+      } else if (c.kind === 'imp_pass') {
+        html = stCardShell({
+          history: isHist, seat: 3, roleId: 'Imp', title: '小恶魔',
+          prompt: `因为 ${pLabel(3)}（小恶魔）自杀，请选择一名存活爪牙成为新的小恶魔：`,
+          choiceHtml: `<div class="tt-tokens">
+              ${[1, 8].map(s => `<div class="tt-token-item">
+                ${playerToken(s, true, state.impSuccessorSeat === s, isHist, `pickImpSuccessor(${s})`)}
+                <span class="tt-token__label tt-token__label--player">${pLabel(s)}</span>
+              </div>`).join('')}
+            </div>`,
+          effects: [],
+          footer: isHist ? `<div class="tt-result-bar">${c.resultText}</div>` : `<button class="button button--primary" onclick="stConfirmImpPass()">确认行动</button>`
+        });
+      } else if (c.kind === 'ravenkeeper') {
+        if (c.stage === 'waiting_player') {
+          html = stCardShell({
+            seat: 4, roleId: 'Ravenkeeper', title: '守鸦人', clock: '0:35',
+            prompt: '因为守鸦人在今晚死亡，等待守鸦人选择一名查验目标…',
+            choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">☽</div><p>等待 ${pLabel(4)} 完成选择</p></div>`,
+            effects: [],
+            footer: `<div class="tt-result-bar tt-result-bar--muted">等待玩家提交</div>`
+          });
+        } else {
+          html = stCardShell({
+            history: isHist, seat: 4, roleId: 'Ravenkeeper', title: '守鸦人',
+            prompt: '请告知守鸦人TA选择玩家的角色：',
+            choiceHtml: `<div class="tt-tokens">
+                <div class="tt-token-item">${playerToken(state.rkTarget)}<span class="tt-token__label tt-token__label--player">${pLabel(state.rkTarget)}</span></div>
+                <div class="tt-token-item"><span class="tt-token"><img src="${avatar('Imp')}" alt="小恶魔" /></span><span class="tt-token__label">小恶魔</span></div>
+              </div>`,
+            effects: [],
+            footer: isHist ? `<div class="tt-result-bar">${c.resultText}</div>` : `<button class="button button--primary" onclick="stSendRavenkeeper()">确认发送</button>`
+          });
+        }
+      } else if (c.kind === 'fortuneteller') {
+        if (c.stage === 'waiting_player') {
+          html = stCardShell({
+            seat: 7, roleId: 'Fortuneteller', title: '占卜师', clock: '0:38',
+            prompt: '等待占卜师选择两名玩家…',
+            choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">☽</div><p>等待 ${pLabel(7)} 完成选择</p></div>`,
+            effects: state.poisonedSeat === 7 ? [`${pLabel(7)} 当前处于中毒状态，你可以告知TA错误的信息`] : [],
+            footer: `<div class="tt-result-bar tt-result-bar--muted">等待玩家提交</div>`
+          });
+        } else {
+          // 完全复刻手绘草图：上紧凑「是/否」 + 细横线 + 下三个大圆代币预览 + 下方多条特殊提示
+          const effects = [];
+          if (state.poisonedSeat === 7) effects.push(`${pLabel(7)} 当前处于中毒状态，你可以告知TA错误的信息`);
+          effects.push(`${pLabel(6)} 是陌客，他可以是恶魔`);
+          html = stCardShell({
+            history: isHist, seat: 7, roleId: 'Fortuneteller', title: '占卜师', clock: '2:34',
+            prompt: '请告知占卜师TA选择的两名玩家中有无恶魔：',
+            choiceHtml: `
+              <div class="tt-choice-top">
+                <button type="button" class="tt-mini-opt" ${isHist ? 'disabled' : ''} aria-pressed="${state.ftAnswer === true}" onclick="pickFTAnswer(true)">是</button>
+                <button type="button" class="tt-mini-opt" ${isHist ? 'disabled' : ''} aria-pressed="${state.ftAnswer === false}" onclick="pickFTAnswer(false)">否</button>
+              </div>
+              <div class="tt-choice-divider"></div>
+              <div class="tt-tokens">
+                <div class="tt-token-item">${playerToken(6)}<span class="tt-token__label tt-token__label--player">${pLabel(6)}</span></div>
+                <div class="tt-token-item">${playerToken(2)}<span class="tt-token__label tt-token__label--player">${pLabel(2)}</span></div>
+                <div class="tt-token-item"><span class="tt-token">${state.ftAnswer ? '是' : '否'}</span></div>
+              </div>`,
+            effects,
+            footer: isHist ? `<div class="tt-result-bar">${c.resultText}</div>` : `<button class="button button--primary" onclick="stSendFT()">确认发送</button>`
+          });
+        }
+      } else if (c.kind === 'empath') {
+        const effects = [`${pLabel(6)} 是陌客，他可以是邪恶阵营（真实邻座邪恶数为 0）`];
+        html = stCardShell({
+          history: isHist, seat: 5, roleId: 'Empath', title: '共情者',
+          prompt: '请告知共情者邻近两名存活玩家中的邪恶数量：',
+          choiceHtml: `
+            <div class="tt-choice-top">
+              ${[0, 1, 2].map(n => `<button type="button" class="tt-mini-opt" ${isHist ? 'disabled' : ''} aria-pressed="${state.empathAnswer === n}" onclick="pickEmpathAnswer(${n})">${n}</button>`).join('')}
+            </div>
+            <div class="tt-choice-divider"></div>
+            <div class="tt-tokens">
+              <div class="tt-token-item">${playerToken(4)}<span class="tt-token__label tt-token__label--player">${pLabel(4)}</span></div>
+              <div class="tt-token-item">${playerToken(6)}<span class="tt-token__label tt-token__label--player">${pLabel(6)}</span></div>
+              <div class="tt-token-item"><span class="tt-token">${state.empathAnswer}</span></div>
+            </div>`,
+          effects,
+          footer: isHist ? `<div class="tt-result-bar">${c.resultText}</div>` : `<button class="button button--primary" onclick="stSendEmpath()">确认发送</button>`
+        });
+      } else if (c.kind === 'dawn') {
+        html = stCardShell({
+          history: isHist, seat: null, roleId: '', title: '黎明结算',
+          prompt: '本夜行动已全部完成，请确认进入白天：',
+          choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">☀</div><p>${state.killedSeat ? `今夜死亡：${pLabel(state.killedSeat)}` : '今夜无人死亡'}</p></div>`,
+          effects: [],
+          footer: isHist ? `<div class="tt-result-bar">${c.resultText}</div>` : `<button class="button button--primary" onclick="stConfirmDawn()">进入白天</button>`
+        });
+      }
+
+      document.getElementById('st-card-host').innerHTML = `<div class="${animClass}">${html}</div>`;
+
+      // 若当前队列条目下有多张子卡（如小恶魔袭击 + 保护生效/传位），显示右侧极简纵向切换器
+      const siblings = c.queueId ? state.deck.map((item, idx) => ({ item, idx })).filter(x => x.item.queueId === c.queueId) : [];
+      const subPos = siblings.findIndex(x => x.idx === state.viewIndex);
+      window.__stSiblings = siblings;
+      renderSubRail('st-sub-rail', siblings.length, subPos, 'stepStSub', 'jumpStSub');
+    }
+    function stepStSub(delta) {
+      const siblings = window.__stSiblings || [];
+      const pos = siblings.findIndex(x => x.idx === state.viewIndex);
+      const target = siblings[pos + delta];
+      if (target) jumpDeckTo(target.idx);
+    }
+    function jumpStSub(subIdx) {
+      const siblings = window.__stSiblings || [];
+      if (siblings[subIdx]) jumpDeckTo(siblings[subIdx].idx);
+    }
+
+    function renderReceiptTokens(rec) {
+      if (rec.type === 'number') {
+        return `<div class="tt-tokens"><div class="tt-token-item"><span class="tt-token">${rec.value}</span></div></div>`;
+      }
+      if (rec.type === 'seats_only') {
+        return `<div class="tt-tokens">${rec.seats.map(s => `<div class="tt-token-item">${playerToken(s)}<span class="tt-token__label tt-token__label--player">${pLabel(s)}</span></div>`).join('')}</div>`;
+      }
+      if (rec.type === 'roles_only') {
+        return `<div class="tt-tokens">${rec.roles.map(r => `<div class="tt-token-item"><span class="tt-token"><img src="${avatar(r.id)}" alt="${r.name}" /></span><span class="tt-token__label">${r.name}</span></div>`).join('')}</div>`;
+      }
+      if (rec.type === 'boolean') {
+        return `<div class="tt-tokens">
+          ${rec.seats.map(s => `<div class="tt-token-item">${playerToken(s)}<span class="tt-token__label tt-token__label--player">${pLabel(s)}</span></div>`).join('')}
+          <div class="tt-token-item"><span class="tt-token">${rec.value}</span></div>
+        </div>`;
+      }
+      if (rec.type === 'role') {
+        return `<div class="tt-tokens">
+          ${rec.seats.map(s => `<div class="tt-token-item">${playerToken(s)}<span class="tt-token__label tt-token__label--player">${pLabel(s)}</span></div>`).join('')}
+          <div class="tt-token-item"><span class="tt-token"><img src="${avatar(rec.roleId)}" alt="${rec.roleName}" /></span><span class="tt-token__label">${rec.roleName}</span></div>
+        </div>`;
+      }
+      return `<div class="tt-tokens"><div class="tt-token-item"><span class="tt-token"><img src="${avatar(rec.roleId)}" alt="小恶魔" /></span><span class="tt-token__label">小恶魔</span></div></div>`;
+    }
+
+    function renderPlayers() {
+      const cc = currentCard();
+      const dueSeat = cc.stage === 'waiting_player' || cc.stage === 'viewing_grimoire'
+        ? state.queue.find(q => q.id === cc.queueId)?.seat
+        : null;
+
+      document.getElementById('player-switcher').innerHTML = PLAYERS.map(p => {
+        const isDue = dueSeat === p.seat;
+        const hasInfo = state.receipts[p.seat].length > 0;
+        const becameImp = state.killedSeat === 3 && state.impSuccessorSeat === p.seat && hasInfo;
+        const roleId = becameImp ? 'Imp' : p.roleId;
+        const roleName = becameImp ? '小恶魔' : p.roleName;
+        return `<button type="button" class="p-tab${isDue ? ' p-tab--due' : ''}" aria-pressed="${state.selectedPlayerSeat === p.seat}" onclick="focusPlayer(${p.seat})">
+          <img src="${avatar(roleId)}" alt="" />
+          <span class="p-tab__label">${p.seat}号 ${roleName}</span>
+          ${isDue ? '<span class="p-tab__dot"></span>' : hasInfo ? '<span class="p-tab__dot p-tab__dot--info"></span>' : ''}
+        </button>`;
+      }).join('');
+
+      const seat = state.selectedPlayerSeat;
+      const p = pBySeat(seat);
+      const isMyTurn = dueSeat === seat;
+
+      // 渲染玩家端阶段时间线小 Tab（预留三组黑夜白天：第1夜~第3天）
+      const unlockedMax = state.nightDone ? 3 : 2; // 0:N1, 1:D1, 2:N2, 3:D2, 4:N3, 5:D3
+      document.getElementById('player-phase-tabs').innerHTML = PHASE_SLOTS.map((slot, idx) => {
+        const isFuture = idx > unlockedMax;
+        const selected = state.selectedPhaseTab === slot.id;
+        const n1List = N1_HISTORY[seat];
+        const hasDot = (slot.id === 'N2' && (isMyTurn || state.receipts[seat].length > 0))
+          || (slot.id === 'N1' && n1List.some(item => item.receipt || item.picks));
+        const dotClass = slot.id === 'N2' && isMyTurn ? 'phase-tab__dot phase-tab__dot--due' : 'phase-tab__dot';
+        return `<button type="button" role="tab" class="phase-tab${isFuture ? ' phase-tab--future' : ''}" aria-selected="${selected}" ${isFuture ? 'disabled' : `onclick="selectPhaseTab('${slot.id}')"`}>
+          <span>${slot.label}</span>
+          ${hasDot ? `<span class="${dotClass}"></span>` : ''}
+        </button>`;
+      }).join('');
+
+      let html = '';
+      let playerSubCount = 1;
+      if (state.selectedPhaseTab === 'N1') {
+        const list = N1_HISTORY[seat];
+        playerSubCount = list.length;
+        const idx = Math.min(state.playerSubIndex, list.length - 1);
+        state.playerSubIndex = idx;
+        const h = list[idx];
+        const choiceHtml = h.receipt ? renderReceiptTokens(h.receipt)
+          : h.picks ? `<div class="tt-tokens">${h.picks.map(s => `<div class="tt-token-item">${playerToken(s)}<span class="tt-token__label tt-token__label--player">${pLabel(s)}</span></div>`).join('')}</div>`
+          : `<div class="tt-static-msg"><div class="tt-static-orb">☽</div><p>${h.empty}</p></div>`;
+        const isMuted = h.footer === '无需操作';
+        html = playerCardShell({
+          seat, roleId: p.roleId, title: p.roleName, prompt: h.prompt, choiceHtml,
+          footer: `<div class="tt-result-bar${isMuted ? ' tt-result-bar--muted' : ''}">${h.footer}</div>`
+        });
+      } else if (state.selectedPhaseTab === 'D1') {
+        html = playerCardShell({
+          seat, roleId: p.roleId, title: p.roleName, prompt: '第 1 天无技能操作与私密信息。',
+          choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">☀</div><p>第 1 天公聊与投票已结束</p></div>`,
+          footer: `<div class="tt-result-bar tt-result-bar--muted">已结束</div>`
+        });
+      } else if (state.selectedPhaseTab === 'D2') {
+        html = playerCardShell({
+          seat, roleId: p.roleId, title: p.roleName, prompt: '第 2 天白天已开始。',
+          choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">☀</div><p>${state.killedSeat ? `昨夜 ${pLabel(state.killedSeat)} 死亡` : '昨夜平安夜，无人死亡'}</p></div>`,
+          footer: `<div class="tt-result-bar tt-result-bar--muted">白天进行中</div>`
+        });
+      } else if (isMyTurn && cc.kind === 'poisoner') {
+        html = playerCardShell({
+          seat, roleId: 'Poisoner', title: '下毒者', clock: '0:42', prompt: p.playerPrompt,
+          choiceHtml: `<div class="tt-tokens"><div class="tt-token-item">${playerToken(state.poisonedSeat)}<span class="tt-token__label tt-token__label--player">${pLabel(state.poisonedSeat)}</span></div></div>`,
+          footer: `<button class="button button--primary" onclick="playerSubmitPoisoner()">确认选择</button>`
+        });
+      } else if (isMyTurn && cc.kind === 'monk') {
+        html = playerCardShell({
+          seat, roleId: 'Monk', title: '僧侣', clock: '0:40', prompt: p.playerPrompt,
+          choiceHtml: `<div class="tt-tokens"><div class="tt-token-item">${playerToken(state.protectedSeat)}<span class="tt-token__label tt-token__label--player">${pLabel(state.protectedSeat)}</span></div></div>`,
+          footer: `<button class="button button--primary" onclick="playerSubmitMonk()">确认选择</button>`
+        });
+      } else if (isMyTurn && cc.kind === 'spy' && cc.stage === 'viewing_grimoire') {
+        html = playerCardShell({
+          seat, roleId: 'Spy', title: '间谍', clock: '', prompt: p.playerPrompt,
+          choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">◎</div><p>魔典已展示在座位环中</p></div>`,
+          footer: `<button class="button button--primary" onclick="finishGrimoire(false)">查看完毕</button>`
+        });
+      } else if (isMyTurn && cc.kind === 'imp') {
+        html = playerCardShell({
+          seat, roleId: 'Imp', title: '小恶魔', clock: '0:36', prompt: p.playerPrompt,
+          choiceHtml: `<div class="tt-tokens">
+              ${[4, 3, 5].map(s => `<div class="tt-token-item">
+                ${playerToken(s, true, state.impTargetSeat === s, false, `setImpTarget(${s})`)}
+                <span class="tt-token__label tt-token__label--player">${pLabel(s)}</span>
+              </div>`).join('')}
+            </div>`,
+          footer: `<button class="button button--primary" onclick="playerSubmitImp()">确认选择</button>`
+        });
+      } else if (isMyTurn && cc.kind === 'ravenkeeper') {
+        html = playerCardShell({
+          seat, roleId: 'Ravenkeeper', title: '守鸦人', clock: '0:35', prompt: p.playerPrompt,
+          choiceHtml: `<div class="tt-tokens"><div class="tt-token-item">${playerToken(state.rkTarget)}<span class="tt-token__label tt-token__label--player">${pLabel(state.rkTarget)}</span></div></div>`,
+          footer: `<button class="button button--primary" onclick="playerSubmitRavenkeeper()">确认选择</button>`
+        });
+      } else if (isMyTurn && cc.kind === 'fortuneteller') {
+        html = playerCardShell({
+          seat, roleId: 'Fortuneteller', title: '占卜师', clock: '0:38', prompt: p.playerPrompt,
+          choiceHtml: `<div class="tt-tokens">
+              <div class="tt-token-item">${playerToken(6)}<span class="tt-token__label tt-token__label--player">${pLabel(6)}</span></div>
+              <div class="tt-token-item">${playerToken(2)}<span class="tt-token__label tt-token__label--player">${pLabel(2)}</span></div>
+            </div>`,
+          footer: `<button class="button button--primary" onclick="playerSubmitFT()">确认选择</button>`
+        });
+      } else {
+        const ownReceipts = state.receipts[seat];
+        const ownPicks = state.submittedPicks[seat];
+        if (ownReceipts.length > 0) {
+          const latest = ownReceipts[ownReceipts.length - 1];
+          const displayRoleId = latest.type === 'identity' ? latest.roleId : p.roleId;
+          const displayTitle = latest.type === 'identity' ? '小恶魔' : p.roleName;
+          html = playerCardShell({
+            seat, roleId: displayRoleId, title: displayTitle, prompt: latest.cardPrompt,
+            choiceHtml: renderReceiptTokens(latest),
+            footer: `<div class="tt-result-bar">信息已送达</div>`
+          });
+        } else if (ownPicks && ownPicks.length > 0) {
+          html = playerCardShell({
+            seat, roleId: p.roleId, title: p.roleName, prompt: p.submittedPrompt || p.playerPrompt,
+            choiceHtml: `<div class="tt-tokens">${ownPicks.map(s => `<div class="tt-token-item">${playerToken(s)}<span class="tt-token__label tt-token__label--player">${pLabel(s)}</span></div>`).join('')}</div>`,
+            footer: state.nightDone
+              ? `<div class="tt-result-bar">本夜行动已完成</div>`
+              : `<div class="tt-result-bar tt-result-bar--muted">选择已提交</div>`
+          });
+        } else {
+          html = playerCardShell({
+            seat, roleId: p.roleId, title: p.roleName, prompt: p.playerPrompt,
+            choiceHtml: `<div class="tt-static-msg"><div class="tt-static-orb">${state.nightDone ? '☀' : '☽'}</div><p>${state.nightDone ? '已进入白天' : '等待夜晚推进…'}</p></div>`,
+            footer: `<div class="tt-result-bar tt-result-bar--muted">${state.nightDone ? '本夜已结束' : '当前无需操作'}</div>`
+          });
+        }
+      }
+
+      const pAnim = slideClass(state.playerSlideDir);
+      document.getElementById('player-card-host').innerHTML = `<div class="${pAnim}">${html}</div>`;
+      renderSubRail('player-sub-rail', playerSubCount, state.playerSubIndex, 'movePlayerSub', 'jumpPlayerSub');
+      document.getElementById('player-jump-current').disabled = state.selectedPhaseTab === (state.nightDone ? 'D2' : 'N2');
+    }
+
+    function render() {
+      renderQueue();
+      renderStorytellerCard();
+      renderPlayers();
+      state.slideDir = 'none';
+      state.playerSlideDir = 'none';
+    }
+
+    initState();
+    render();
+  </script>
+</body>
+</html>

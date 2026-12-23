@@ -12,7 +12,7 @@ web
 
 ## Product Purpose
 
-以 docs/design/ui/requirements 的十份需求文档为依据实现完整前端工作流，发生冲突时以 07-UI设计核心规范.md 为准。
+当前工作台与行动卡说明见 docs/design/ui/workbench.md 和 docs/design/ui/action-cards.md。早期需求稿保存在 docs/records/archive/design/ui/requirements。
 
 ## Operating Context
 
@@ -32,7 +32,7 @@ web
 
 ## Evidence on Hand
 
-docs/design/ui/requirements；docs/design/platform/ProjectStructure.md；packages/protocol；public/char-avatar、public/script-icon、现有钟楼背景与字体。
+docs/records/archive/design/ui/requirements；docs/design/platform/ProjectStructure.md；packages/protocol；public/char-avatar、public/script-icon、现有钟楼背景与字体。
 
 ## Product Principles
 

@@ -1,6 +1,6 @@
 # 准备期角色选择契约
 
-当前实现（2026-11-16）与协议 v8 使用统一房间身份和一次完整开局提交。运行方式见 [Runtime.md](../../guides/operations/Runtime.md#账号与房间)，源码入口见[工程导览](../platform/README.md)。
+[房间协议](../../../packages/protocol/src/version.ts)使用统一的说书人身份。真人说书人在本地编辑草稿，再一次提交完整开局配置。运行方式见 [Runtime.md](../../guides/operations/Runtime.md#账号与房间)，源码入口见[工程导览](../platform/README.md)。
 
 ## 两类角色声明
 
