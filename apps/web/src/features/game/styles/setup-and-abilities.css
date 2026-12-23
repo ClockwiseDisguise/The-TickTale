@@ -1,3 +1,22 @@
+.setup-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(38px, auto);
+  gap: 6px;
+}
+.game-app .setup-actions > .button {
+  min-width: 0;
+  padding: 5px;
+  gap: 6px;
+  font-size: .875rem;
+}
+@media (max-width: 900px) {
+  .setup-actions { grid-auto-rows: minmax(44px, auto); }
+}
+@media (max-width: 360px) {
+  .game-app .setup-actions > .button { font-size: .8125rem; gap: 4px; }
+}
 .script-choice{
   background:#152033;
   border:1px solid #3c485d;

@@ -138,19 +138,33 @@
 }
 .live-voting-start strong { font: 900 1.25rem/1.45 var(--font-display); color: var(--text); }
 .live-voting-start p { color: var(--muted); font-size: .875rem; text-wrap: balance; }
-/* 提名与投票共用固定的两个位置，只有中间的座位表滚动。 */
-.game-dynamic-view:has(> .voting-panel[data-live=true] .live-vote-list),
-.voting-panel[data-live=true]:has(.live-vote-list) { height: 100%; }
-.game-box__content:has(> .game-dynamic-view:not([hidden]) .live-vote-list) { scrollbar-gutter: auto; }
+/* 提名、辩论、计票共用底部操作区，首轮就为候选与历史留出位置。 */
+.game-dynamic-view:has(> .voting-panel[data-live-round]),
+.voting-panel[data-live-round] { height: 100%; }
+.game-box__content:has(> .game-dynamic-view:not([hidden]) .voting-panel[data-live-round]) { scrollbar-gutter: auto; }
 .voting-panel[data-live=true] .voting-candidate { padding: 4px 0; }
-.voting-panel[data-live=true] .voting-session:has(.live-vote-list) {
+.voting-panel[data-live-round] > .voting-candidate { flex: none; }
+.voting-panel[data-live-round] > .voting-candidate strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voting-panel[data-live-round] .voting-session {
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 274px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
   gap: 6px;
 }
 .voting-panel[data-live=true] .voting-session > :not(.live-vote-list) { flex: none; }
+.voting-panel[data-live-round] .voting-session > :is(.voting-action-controls, .button) {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+}
+.voting-panel[data-live-round] .voting-action-controls { background: var(--sheet, var(--surface)); }
 .live-nomination { gap: 8px; }
 .live-nomination__pick {
   display: grid;
@@ -220,20 +234,37 @@
 .live-ballot { display: grid; min-width: 0; align-content: start; gap: 4px; }
 .live-ballot[data-locked=true] .live-seat { background: transparent; opacity: .75; }
 .live-vote-counts { display: flex; gap: 3px; }
-.voting-panel .live-history { display: block; flex: none; padding-top: 5px; border-top: 1px solid var(--line); }
-.live-history summary { cursor: pointer; color: var(--muted); font-size: .875rem; line-height: 32px; }
-.live-history summary span { float: right; max-width: 53%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game-app .live-history .voting-history-scroll { max-height: 145px; overflow-y: auto; }
+.live-history { flex: none; border-top: 1px solid var(--line); }
+.live-history > button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: .875rem;
+  white-space: nowrap;
+}
+.live-history > button:enabled:is(:hover, :focus-visible) { color: var(--gold-bright); }
+.live-history > button:disabled { cursor: default; opacity: 1; }
+.live-history > button span { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+.live-history > button svg { flex: none; }
+.game-app .live-history .voting-history-scroll { max-height: none; }
 @container (max-width: 370px) {
   .live-nomination__pick { padding-inline: 7px; column-gap: 5px; }
-  .live-history summary { font-size: .8125rem; }
+  .live-history > button { font-size: .8125rem; }
 }
 @media (max-height: 770px) {
   .game-app .voting-panel[data-live=true] { gap: 6px; padding-block: 8px; }
   .live-nomination__pick { height: 56px; padding-block: 4px; }
   .live-ballot-tools { height: 32px; }
   .live-vote-list .live-seat { min-height: 46px; }
-  .game-app .live-history .voting-history-scroll { max-height: 96px; }
+}
+@media (max-height: 460px) {
+  .voting-panel[data-live-round] .live-vote-list { flex: none; overflow: visible; }
 }
 .live-vote-counts button {
   flex: 1;

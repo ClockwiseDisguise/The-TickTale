@@ -26,7 +26,7 @@ export function RoomScriptTools(props: Props) {
   const script = props.snapshot.script;
   const title = script && !scriptById(script.id) ? '编辑当前剧本' : '自定义剧本';
   return <>
-    <div className="pick-tools" aria-hidden={!!open}>
+    <div className="setup-actions" aria-hidden={!!open}>
       <button type="button" className="button button--secondary" disabled={props.disabled} onClick={() => setOpen('edit')}>
         <Feather size={16} />{title}
       </button>

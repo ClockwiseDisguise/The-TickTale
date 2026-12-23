@@ -2,6 +2,7 @@ import { useDeadlinePassed } from '../roomTime';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, Hand, Moon, Vote } from 'lucide-react';
 import { Avatar } from '../../../shared/ui/Avatar';
+import { Modal } from '../../../shared/ui/Modal';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { isStoryteller, remoteWriteBlocked, type DayStage, type RoomSnapshot, type Seat } from '../model';
 import { Clock } from '../panels/Clock';
@@ -169,6 +170,17 @@ const stages = {
 };
 const timers: Partial<Record<DayStage, string>> = { chat: '公聊剩余', nominations: '提名剩余', debate: '辩论剩余', vote: '计票剩余' };
 
+function LiveHistory({ count, last, children }: { count: number; last?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <div className="live-history">
+    <button type="button" aria-haspopup="dialog" disabled={!count} onClick={() => setOpen(true)}>
+      今日投票记录 · {count} 轮
+      {last && <><span>{last}</span><ChevronRight size={15} aria-hidden="true" /></>}
+    </button>
+    {open && <Modal title="今日投票记录" onClose={() => setOpen(false)}>{children}</Modal>}
+  </div>;
+}
+
 export function VotingPanel(props: VotingProps) {
   const { snapshot, now, decisionCard } = props;
   const live = useLive();
@@ -186,7 +198,8 @@ export function VotingPanel(props: VotingProps) {
   const concealed = (blind || !!snapshot.tallyConcealed) && !host;
   const threshold = snapshot.voteThreshold ?? Math.ceil(snapshot.seats.filter(seat => seat.alive && seat.playerId).length / 2);
   const history = stage && stage !== 'chat' && !concealed ? votingHistory(snapshot, threshold) : [];
-  const last = !live && stage === 'nominations' ? history.at(-1) : undefined;
+  const latest = history.at(-1);
+  const last = !live && stage === 'nominations' ? latest : undefined;
   const pair = nomination ?? last;
   // A player may nominate twice. Only the target is unique for the day.
   const round = Math.max(snapshot.nominated.length, snapshot.nominators.length, snapshot.voteResults.length)
@@ -195,7 +208,8 @@ export function VotingPanel(props: VotingProps) {
     sum + (voted ? nomination.voteCounts?.[id] ?? 1 : 0), 0) : last?.votes;
   const candidate = !concealed && stage && stage !== 'complete' && stage !== 'chat' ? snapshot.candidateId : null;
   const candidateVotes = history.find(item => item.targetId === candidate)?.votes;
-  const showCandidate = !concealed && stage !== 'complete' && (candidate || history.length > 0 || stage === 'execution');
+  const liveRound = !!live && (stage === 'nominations' || stage === 'accepting' || stage === 'debate' || voting);
+  const showCandidate = !concealed && stage !== 'complete' && (liveRound || candidate || history.length > 0 || stage === 'execution');
   const tallyLabel = nomination ? '本轮票数' : '上轮票数';
   const interrupted = snapshot.network.connection !== 'connected' ? '连接中断，正在重连。'
     : live && paused ? voting ? '计票暂停' : '请处理当前行动'
@@ -220,7 +234,7 @@ export function VotingPanel(props: VotingProps) {
     </li>)}</ol>
   </div>;
 
-  return <div className="game-panel-body voting-panel" data-live={live ? true : undefined} data-stage={stage ?? 'closed'}>
+  return <div className="game-panel-body voting-panel" data-live={live ? true : undefined} data-live-round={liveRound || undefined} data-stage={stage ?? 'closed'}>
     <header className="voting-heading">
       <h2>提名投票</h2>
       {timer ? <Clock deadline={snapshot.deadline} now={now} paused={false} disconnected={false} label={timer} />
@@ -266,14 +280,12 @@ export function VotingPanel(props: VotingProps) {
     </section>
     {stage !== 'execution' && candidateRow}
     {decisionCard}
-    {records && (live ? <details className="voting-history live-history">
-      <summary>今日投票记录 · {history.length} 轮
-        <span>上轮 {nameOf(snapshot, history.at(-1)!.targetId)} · {history.at(-1)!.votes} 票</span>
-      </summary>
+    {live ? (liveRound || latest) && <LiveHistory count={history.length}
+      last={latest && `上轮 ${nameOf(snapshot, latest.targetId)} · ${latest.votes} 票`}>
       {records}
-    </details> : <section className="voting-history" aria-label="今日投票记录">
+    </LiveHistory> : records && <section className="voting-history" aria-label="今日投票记录">
       <h3>今日投票记录 <span>{history.length} 轮</span></h3>
       {records}
-    </section>)}
+    </section>}
   </div>;
 }

@@ -147,7 +147,8 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
         <FirstNightControl snapshot={snapshot} send={() => false} />
       </div>;
     case 'chat': case 'nominations': case 'vote': case 'execution':
-      return <div className="game-panel-body voting-panel" data-live="true" data-stage={scene}>
+      return <div className="game-panel-body voting-panel" data-live="true" data-stage={scene}
+        data-live-round={scene === 'nominations' || scene === 'vote' || undefined}>
         <header className="voting-heading"><h2>提名投票</h2>
           <span className="voting-stage">{{ chat: '自由讨论', nominations: '开放提名', vote: '计票', execution: '处决' }[scene]}</span>
         </header>

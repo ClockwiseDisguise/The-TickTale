@@ -24,8 +24,7 @@
 .pick-current small { flex: none; margin-left: auto; font-size: .8125rem; color: var(--muted); }
 .pick-current--empty { border-style: dashed; background: transparent; }
 .pick-current--empty > svg:first-child { justify-self: center; }
-.pick-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
-.game-app .pick-tools .button { min-width: 0; min-height: 38px; padding: 5px; gap: 6px; font-size: .875rem; }
+.pick-quick .setup-actions { margin-top: 6px; }
 .game-app .modal:has(.script-info) { width: min(720px, calc(100vw - 24px)); }
 .game-app .modal .script-info { padding: 0; }
 .room-script-footer { display: grid; width: 100%; gap: 8px; }
@@ -73,14 +72,14 @@
 }
 @media (max-width: 900px) {
   .game-app .settings-panel > .game-section.pick-quick { border-block: 1px solid var(--compact-rule); padding-block: 6px 10px; }
-  .pick-dialog .script-choice, .game-app .pick-tools .button { min-height: 44px; }
+  .game-app .settings-panel > .setup-actions + .game-section.pick-quick { border-top: 0; padding-top: 10px; }
+  .pick-dialog .script-choice { min-height: 44px; }
   .pick-dialog .script-choice strong { font-size: 13px; }
   .pick-dialog .button-row { gap: 8px; }
   .pick-dialog .text-button { font-size: 13px; }
 }
 @media (max-width: 360px) {
   .pick-dialog .script-choice img { width: 24px; height: 24px; }
-  .game-app .pick-tools .button { font-size: .8125rem; gap: 4px; }
 }
 
 .script-order__row { display:flex; align-items:center; height:56px; border-bottom:1px solid var(--line); position:relative; }
