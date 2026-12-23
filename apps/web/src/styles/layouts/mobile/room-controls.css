@@ -31,11 +31,18 @@
 .setup-script-summary strong { margin-left: auto; max-width: 58%; overflow-wrap: anywhere; font-size: .8125rem; font-weight: 400; color: var(--hot); }
 .setup-script-summary .muted { font-size: .75rem; }
 .game-app .settings-panel .setup-seats > .button-row {
-  display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  display: flex; gap: 16px; justify-content: space-between; align-items: center; flex-wrap: wrap;
 }
-.game-app .settings-panel .setup-seats > .button-row > .button--wide {
-  min-height: 44px; padding-inline: 10px; font-size: .875rem;
+.setup-preset-actions {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; width: 100%;
 }
+.game-app .settings-panel .setup-preset-actions .setup-tool {
+  min-height: 48px; padding: 6px; gap: 5px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--metal) 32%, transparent);
+  background: color-mix(in srgb, var(--metal) 8%, transparent);
+}
+.setup-preset-actions .setup-tool:only-child { grid-column: 1 / -1; }
+.setup-preset-actions .setup-tool span { word-break: keep-all; overflow-wrap: anywhere; }
 .game-app .setup-seats > .section-heading { margin: 0; }
 .game-app .setup-seats > .section-heading + .setup-seat-editor { margin-top: 10px; }
 .setup-seat-editor { justify-content: space-between; flex: 1 0 100%; }

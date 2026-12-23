@@ -42,7 +42,9 @@
 .guest-compose strong { flex: none; }
 .guest-compose span { color: var(--ink2); margin-left: auto; font-size: .84rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .guest-compose svg { flex: none; }
-.guest-table .game-app .settings-panel .setup-seats > .button-row { justify-content: space-between; gap: 16px; }
+@media (min-width: 901px) {
+  .guest-table .game-app .settings-panel .setup-seats > .button-row { justify-content: space-between; gap: 16px; }
+}
 .guest-seats { gap: 14px; font-size: .9375rem; }
 .guest-seats > div { gap: 8px; }
 .guest-table .guest-seats button { width: 38px; height: 40px; justify-content: center; border: 1px solid var(--guest-edge); border-radius: 8px; background: var(--guest-tint); }
@@ -92,10 +94,6 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
 }
 @media (max-width: 440px) {
   .guest-seats { width: 100%; justify-content: space-between; }
-  .guest-table .game-app .settings-panel .setup-seats .setup-tool {
-    width: 100%; min-height: 44px; justify-content: center; border-radius: 8px;
-    border: 1px solid var(--guest-edge); background: var(--guest-tint);
-  }
 }
 @media (max-width: 370px) {
   .guest-table .guest-tools button, .guest-table .guest-categories button { font-size: .8rem; }

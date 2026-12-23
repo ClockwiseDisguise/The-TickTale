@@ -96,6 +96,14 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
     else action();
   };
 
+  const randomPreset = <button type="button" className={compact ? 'text-button setup-tool' : 'button button--secondary'}
+    disabled={presetsDisabled || snapshot.canRandomize === false} onClick={randomize}>
+    <Dices size={16} aria-hidden="true" />随机预设角色
+  </button>;
+  const manualPreset = !locked && onOpenSeats && <button type="button" className={compact ? 'text-button setup-tool' : 'button button--secondary button--wide'}
+    disabled={presetsDisabled} onClick={onOpenSeats}>
+    <Users size={17} aria-hidden="true" /><span>前往座位页面<wbr />点击座位预设角色</span><ChevronRight size={16} aria-hidden="true" />
+  </button>;
   const tools = live && <div className={guest ? 'guest-tools' : 'button-row'}>
     {!ended && <button type="button" className={guest ? undefined : 'button button--secondary'} onClick={live.shield}><Pause size={16} />暂停并遮屏</button>}
     <button type="button" className={guest ? undefined : 'button button--ghost'} disabled={live.busy || writeBlocked} onClick={onRestart}><RotateCcw size={16} />重新开始</button>
@@ -113,10 +121,8 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
       {(!compact || locked) && <div className="section-heading"><h3>座位与角色</h3><span className="muted">{compact ? `已入座 ${snapshot.seats.filter(seat => seat.playerId).length} / ${snapshot.seats.length}` : `${snapshot.seats.length} / ${seatMax} 个座位`}</span></div>}
       {(!locked || !compact) && <div className="button-row">
         <SeatCountField onDirty={setSeatsDirty} count={snapshot.seats.length} min={live ? snapshot.script?.minPlayers ?? 5 : seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
-        {!locked && onOpenSeats && <button type="button" className="button button--secondary button--wide" disabled={presetsDisabled} onClick={onOpenSeats}>
-          <Users size={17} aria-hidden="true" />前往座位页面点击座位预设角色<ChevronRight size={16} aria-hidden="true" />
-        </button>}
-        <button className={compact ? 'text-button setup-tool' : 'button button--secondary'} disabled={presetsDisabled || snapshot.canRandomize === false} onClick={randomize}><Dices size={16} />随机预设角色</button>
+        {compact ? <div className="setup-preset-actions">{randomPreset}{manualPreset}</div>
+          : <>{manualPreset}{randomPreset}</>}
       </div>}
       {!locked && onOpenMembers && <AiPlayersLink snapshot={snapshot} onOpen={onOpenMembers} disabled={seatsDirty} />}
       {(!guest || snapshot.script) && <AllocationCounts snapshot={snapshot} />}
