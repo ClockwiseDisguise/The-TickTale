@@ -96,6 +96,7 @@ export function useRoomSelection({ snapshot, adapter, panels, publicDeclarationO
     }
     if (selection?.presetSeat && snapshot.presetCandidates && !snapshot.presetCandidates.find(item => item.seat === selection.presetSeat)?.roles.includes(id)) return;
     if (!selection || selection.currentSelection?.().disabled || !canPick(selection, id)) return;
+    if (isCompactViewport && selection.clearPreset && selection.selected.includes(id)) return clearPreset();
     const selected = selection.presetSeat ? [id] : selection.selected.includes(id) ? selection.selected.filter(item => item !== id)
       : selection.count === 1 ? [id]
       : selection.selected.length < selection.count ? [...selection.selected, id] : undefined;

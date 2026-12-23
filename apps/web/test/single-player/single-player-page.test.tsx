@@ -419,6 +419,9 @@ it.each([false, true])('手机线下说书满座后可取消选角或只清除�
   expect(screen.queryByRole('button', { name: '清除预设' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
   expect(screen.getByRole('button', { name: '7号，玩家7，小恶魔' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '7号，玩家7，小恶魔' }));
+  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/, pressed: true }));
+  expect(screen.getByRole('button', { name: '7号，玩家7' })).toBeTruthy();
 });
 
 it('keeps the physical role with its member when swapping seats in a live setup', () => {

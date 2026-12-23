@@ -62,6 +62,20 @@ it('opens the compact seats tab from the preset guide even after browsing the sc
   expect(screen.queryByRole('button', guide)).toBeNull();
 });
 
+it.each([
+  [/^洗衣妇：/, ''],
+  [/^图书管理员：/, 'Librarian'],
+] as const)('手机端重选当前角色清除预设，选其他角色直接替换（%s）', (name, text) => {
+  const snapshot = hostSnapshot({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Washerwoman', 'Librarian'] }] });
+  snapshot.secretSeats[0]!.presetRole = 'Washerwoman';
+  const store = mountCompact(snapshot);
+  fireEvent.click(store.nav.getByRole('button', { name: '圆桌' }));
+  fireEvent.click(screen.getByRole('button', { name: /^1号，/ }));
+  fireEvent.click(screen.getByRole('button', { name }));
+  expect(store.commands.filter(command => command.type === 'preset')).toEqual([{ type: 'preset', id: 's1', text }]);
+  expect(screen.getByRole('tab', { name: '座位', selected: true })).toBeTruthy();
+});
+
 it('drops a compact preset picker when the storyteller authority is revoked', () => {
   const store = mountCompact(hostSnapshot({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Washerwoman'] }] }));
   fireEvent.click(store.nav.getByRole('button', { name: '圆桌' }));
