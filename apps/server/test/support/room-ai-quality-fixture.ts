@@ -70,14 +70,19 @@ export async function createQualityTable(options: {
   credentials?: { baseUrl: string; apiKey: string };
   fetch?: ChatFetch;
   answer?: (input: QualityInput) => QualityOutput;
-  automated?: { seatCount: number; times: RoomStartConfiguration['times']; storytellerFetch: ChatFetch; wallClock: boolean };
+  automated?: {
+    seatCount: number; times: RoomStartConfiguration['times']; storytellerFetch: ChatFetch; wallClock: boolean;
+    random?: RandomSource; playerRandom?: () => number; checkpoint?: () => Promise<void>;
+  };
 }) {
   let at = virtualStart;
   let requests = 0;
   const wallClock = options.automated?.wallClock ?? !!options.fetch;
   const start = wallClock ? Date.now() : virtualStart;
   const startedAt = performance.now();
-  const now = () => wallClock ? start + Math.floor(performance.now() - startedAt) : at;
+  let pausedAt: number | undefined;
+  let pausedMs = 0;
+  const now = () => wallClock ? start + Math.floor((pausedAt ?? performance.now()) - startedAt - pausedMs) : at;
   const registry = createOfficialRegistry();
   const content = await loadRoomPlayerContent(registry.all().map(role => role.id));
   const config = readServerConfig({ TICKTALE_STORAGE: 'memory', TICKTALE_AI_CREDENTIAL_KEY: Buffer.alloc(32, 7).toString('base64') });
@@ -142,7 +147,8 @@ export async function createQualityTable(options: {
       } finally { call.durationMs = performance.now() - started; }
     };
     runtime = createApplication(container, config.cookieName, {
-      now, manualClock: true, random, registry, recordGame: false, playerRandom: () => 0, logger, playerContent: content,
+      now, manualClock: true, random: options.automated?.random ?? random, registry, recordGame: false,
+      playerRandom: options.automated?.playerRandom ?? (() => 0), logger, playerContent: content,
       storytellerFetch: options.automated?.storytellerFetch,
       onRoomUsage: summary => output.summaries.push(summary),
       createRoomPlayer: binding => {
@@ -205,6 +211,11 @@ export async function createQualityTable(options: {
     const elapsed = () => now() - start;
     async function pump(count = 1, step = 1000) {
       for (let index = 0; index < count; index++) {
+        if (options.automated?.checkpoint) {
+          pausedAt = performance.now();
+          try { await options.automated.checkpoint(); }
+          finally { pausedMs += performance.now() - pausedAt; pausedAt = undefined; }
+        }
         await active.tick();
         if (wallClock) {
           await delay(options.automated ? 250 : 25);

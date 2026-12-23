@@ -8,6 +8,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "lab:speech": "node apps/server/node_modules/tsx/dist/cli.mjs speech-lab/start.mjs",
+    "test:speech-lab": "node apps/server/node_modules/tsx/dist/cli.mjs --test speech-lab/*.test.mjs speech-lab/*.test.ts",
     "dev": "node --env-file-if-exists=apps/server/.env scripts/dev.mjs",
     "dev:voice": "node --env-file-if-exists=apps/server/.env scripts/dev.mjs --voice",
     "dev:server": "pnpm --filter @ticktale/server dev",
