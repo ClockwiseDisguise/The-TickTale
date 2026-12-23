@@ -113,7 +113,7 @@ export class SimulationSession {
       throw error;
     }
   }
-  async live(operation: Extract<SimulationOperation, { type: 'rename' | 'act' | 'group' | 'reveal' | 'request' | 'lock' | 'unlock' }>) {
+  async live(operation: Extract<SimulationOperation, { type: 'rename' | 'act' | 'group' | 'finishVote' | 'reveal' | 'request' | 'lock' | 'unlock' }>) {
     const { state } = this.view;
     if (state.mode !== 'live-storytelling') throw new Error('请先进入线下说书');
     const result = await this.operation(operation, state.hostId);

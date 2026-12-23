@@ -17,6 +17,7 @@ export interface LiveControls {
   busy: boolean;
   rename(memberId: string, name: string): Promise<void>;
   act(seat: number, type: ClientRequest['type'], payload: Record<string, unknown>): Promise<SimulationState>;
+  finishVote(operation: Extract<SimulationOperation, { type: 'finishVote' }>): Promise<SimulationState>;
   group(answers: Answers): Promise<void>;
   focus(tab: Destination): void;
   focusRequest?: { tab: Destination; key: number };
@@ -86,6 +87,7 @@ export function LiveProvider({ session, state, children }: { session: Simulation
 
   const controls: LiveControls = {
     state, busy, shield, isShielded, act, focusRequest,
+    finishVote: async operation => (await request(operation)).state,
     focus: tab => setFocus(prev => ({ tab, key: (prev?.key ?? 0) + 1 })),
     rename: async (memberId, name) => { await request({ type: 'rename', memberId, name }); },
     group: async answers => { await request({ type: 'group', answers }); },

@@ -15,33 +15,17 @@
 }
 .room-theme input:checked + span { color: var(--frame); background: var(--frame-ink); }
 .room-theme input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 1px; }
-.guest-compose, .guest-seats, .guest-seats > div, .guest-tools,
+.guest-seats, .guest-seats > div, .guest-tools,
 .guest-tools button, .guest-seats button, .guest-roles button {
   display: flex; align-items: center;
 }
-.guest-table :is(.guest-seats, .guest-tools, .guest-categories, .guest-roles) button,
-.guest-table .guest-compose {
+.guest-table :is(.guest-seats, .guest-tools, .guest-categories, .guest-roles) button {
   border: 0; color: inherit; font: inherit; background: none; cursor: pointer;
 }
 .guest-table button:disabled { cursor: default; }
 .guest-table .game-app .settings-panel > .game-section.pick-quick {
   border: none; padding-top: 0; padding-bottom: 0;
 }
-.guest-table .game-app .pick-quick .script-choices { gap: 12px; margin-top: 12px; }
-.guest-table .game-app .pick-quick .script-choice {
-  flex-direction: column; justify-content: center; gap: 2px; padding: 6px 3px 10px;
-  border-radius: 10px; min-height: 104px;
-}
-.guest-table .game-app .pick-quick .script-choice img { width: 70px; height: 65px; }
-.guest-table .game-app .pick-quick .script-choice strong { font-size: .9375rem; }
-.guest-table .guest-compose {
-  color: var(--gold-bright); font-size: .9rem;
-  width: 100%; min-height: 50px; padding: 10px 14px; gap: 12px; margin-top: 14px; text-align: left;
-  border: 1px solid var(--guest-edge); border-radius: 9px; background: var(--guest-tint);
-}
-.guest-compose strong { flex: none; }
-.guest-compose span { color: var(--ink2); margin-left: auto; font-size: .84rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.guest-compose svg { flex: none; }
 @media (min-width: 901px) {
   .guest-table .game-app .settings-panel .setup-seats > .button-row { justify-content: space-between; gap: 16px; }
 }
@@ -59,7 +43,6 @@ html[data-theme] body.guest-table .game-app[data-sky] .settings-panel .guest-sea
 .guest-table .guest-tools button:hover { color: var(--gold-bright); text-decoration: underline; }
 .guest-table dialog:has(.guest-editor) { width: min(620px, calc(100vw - 24px)); }
 .guest-editor { display: grid; gap: 14px; }
-.guest-editor .guest-fit { margin: 0; font-size: .875rem; color: var(--ink2); line-height: 1.4; }
 .guest-table dialog:has(.guest-editor) .modal__footer { gap: 16px; padding-top: 14px; }
 .guest-editor__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .guest-editor__fields label { position: relative; min-width: 0; }
@@ -79,7 +62,7 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
 }
 .guest-roles svg { margin-left: auto; flex: none; }
 .guest-roles p { grid-column: 1 / -1; }
-.guest-table .guest-roles button[aria-pressed=true], .guest-table .guest-compose:hover {
+.guest-table .guest-roles button[aria-pressed=true] {
   background: var(--guest-tint); border-color: var(--gold-bright); color: var(--gold-bright);
 }
 @media (max-width: 900px) {
@@ -97,19 +80,16 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
 }
 @media (max-width: 370px) {
   .guest-table .guest-tools button, .guest-table .guest-categories button { font-size: .8rem; }
-  .guest-table .game-app .pick-quick .script-choices { gap: 9px; }
   .guest-table .guest-tools button { flex-direction: column; }
   .guest-table .guest-roles button { font-size: .8125rem; }
   .guest-table .guest-roles .role-icon { max-width: 25px; max-height: 25px; }
 }
 @media (max-width: 900px) and (max-height: 680px) {
   .guest-table .game-app .settings-panel { padding-top: 12px; gap: 16px; }
-  .guest-table .game-app .pick-quick .script-choice { min-height: 88px; }
-  .guest-table .game-app .pick-quick .script-choice img { width: 56px; height: 52px; }
 }
 
 
-/* 顶栏入口收起后，教程仍可从对局设置或游客体验说明打开。 */
+/* 游客收起顶栏入口后仍可从体验说明打开教程。 */
 .guest-tutorial {
   display: inline-flex; align-items: center; flex: none; border-radius: 18px;
   color: #fff8df; background: #176358; border: 1px solid #114d46;

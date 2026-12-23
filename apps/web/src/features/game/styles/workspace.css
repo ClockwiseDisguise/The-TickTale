@@ -137,6 +137,23 @@
   border-radius:7px
 }
 .game-dynamic-view--chat{height:100%;min-height:0}
+/* 需要频繁拖动的长列表保留完整的鼠标抓取区域。 */
+@media (pointer: fine) {
+  .game-app :is(.game-box__content:has(.pick-quick), .live-vote-list, .live-history .voting-history-scroll,
+    .guest-roles, .modal__body:has(.pick-dialog, .guest-editor, .script-info, .script-json)) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+    &::-webkit-scrollbar { width: 16px; }
+    &::-webkit-scrollbar-track { background: var(--surface-soft); }
+    &::-webkit-scrollbar-thumb {
+      min-height: 48px;
+      border: 2px solid var(--surface-soft);
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--muted) 65%, var(--surface-soft));
+    }
+    &::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+  }
+}
 .game-box--static .game-box__content{
   border-top-left-radius:7px
 }

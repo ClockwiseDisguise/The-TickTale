@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AccountProfileDto, ClientRequest, DecisionDto, SimulationOperation, SimulationState, SnapshotDto } from '@ticktale/protocol';
-import { SinglePlayerError } from '../error.js';
+import { PartialVoteError, SinglePlayerError } from '../error.js';
 import type { Simulation } from '../single-player.js';
 
 const blockedLiveRequests = new Set<ClientRequest['type']>([
@@ -89,6 +89,39 @@ export function createLiveActions({ read, settle, send, actor, clock, snapshot }
     sim.receipts.set(receipt, group.id);
   }
 
+  async function finishVote(sim: Simulation, operation: Extract<SimulationOperation, { type: 'finishVote' }>) {
+    const { voteId, expectedCursor, changes } = operation;
+    const view = await settle(sim);
+    const vote = view.game?.voting;
+    const canCount = (game: SnapshotDto['game'], cursor: number) =>
+      game?.phase === 'day' && game.lifecycle === 'running' && game.dayStage === 'vote'
+      && game.voting?.id === voteId && game.voting.cursor === cursor && !game.voting.writePaused
+      && !game.pendingDeclaration && !game.pendingDeclarationReview && !game.decisions.length && !game.verdict;
+    if (!vote || vote.id !== voteId || vote.cursor !== expectedCursor || expectedCursor >= vote.order.length
+      || changes.some(change => vote.order.indexOf(change.seat) < expectedCursor)) {
+      throw new SinglePlayerError(400, 'stale-vote');
+    }
+    if (!canCount(view.game, expectedCursor)) throw new SinglePlayerError(400, 'game-busy');
+    const payload = { roomId: sim.roomId, voteId };
+    let wrote = false;
+    try {
+      // 举手和封票仍由原房间按真实身份裁定。只在整批结束或遇到裁决时生成全部玩家投影。
+      for (const { seat, votes, useDeadVote } of changes) {
+        await send(sim, player(sim, view, seat), 'vote.set', { ...payload, raised: votes > 0, votes, useDeadVote });
+        wrote = true;
+      }
+      for (let cursor = expectedCursor; cursor < vote.order.length; cursor++) {
+        await send(sim, actor(sim), 'vote.advance', payload);
+        wrote = true;
+        if (cursor + 1 < vote.order.length && !canCount((await settle(sim)).game, cursor + 1)) break;
+      }
+      return { state: await snapshot(sim), result: { accepted: true } };
+    } catch (cause) {
+      if (wrote) throw new PartialVoteError('计票中断', { cause });
+      throw cause;
+    }
+  }
+
   function authorize(sim: Simulation, operation: SimulationOperation) {
     const live = sim.mode === 'live-storytelling';
     if (sim.handoff?.locked && operation.type !== 'snapshot' && operation.type !== 'unlock') {
@@ -97,10 +130,11 @@ export function createLiveActions({ read, settle, send, actor, clock, snapshot }
     if (live && 'actorId' in operation && operation.actorId !== undefined && operation.actorId !== sim.hostId) {
       throw new SinglePlayerError(403, 'forbidden');
     }
-    if (!live && ['rename', 'act', 'group', 'reveal'].includes(operation.type)) throw new SinglePlayerError(403, 'forbidden');
+    if (!live && ['rename', 'act', 'group', 'reveal', 'finishVote'].includes(operation.type)) throw new SinglePlayerError(403, 'forbidden');
   }
 
-  async function record(sim: Simulation, operation: Extract<SimulationOperation, { type: 'rename' | 'group' | 'reveal' }>) {
+  async function record(sim: Simulation, operation: Extract<SimulationOperation, { type: 'rename' | 'group' | 'reveal' | 'finishVote' }>) {
+    if (operation.type === 'finishVote') return finishVote(sim, operation);
     if (operation.type === 'rename') {
       const member = actor(sim, operation.memberId);
       if (member.id === sim.hostId || !(await read(sim)).room.members.some(row => row.accountId === member.id)) {

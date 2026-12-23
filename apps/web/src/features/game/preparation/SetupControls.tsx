@@ -148,13 +148,19 @@ function useLibraryScripts(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
+    setScripts(undefined);
     setError('');
     scriptsApi.list()
-      .then(items => { if (alive) setScripts(items); })
+      .then(items => {
+        if (alive) setScripts(added => added ? [...added, ...items.filter(item => !added.some(row => row.id === item.id))] : items);
+      })
       .catch(failure => { if (alive) setError(failure instanceof Error ? failure.message : '剧本库读取失败'); });
     return () => { alive = false; };
   }, [enabled]);
-  return { scripts, error };
+  function onSaved(script: CustomScriptDto) {
+    setScripts(current => [script, ...(current ?? []).filter(item => item.id !== script.id)]);
+  }
+  return { scripts, error, onSaved };
 }
 
 export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSelect }: {
@@ -167,9 +173,9 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
   const compact = useViewportMatch(compactViewportQuery);
   const canChoose = !locked && (mode !== 'ai' || (snapshot.isRoomHost === true && !guestAiRestricted(snapshot)));
   const guest = !!useGuestExit() || guestViewer(snapshot);
-  const { scripts: library, error } = useLibraryScripts(canChoose && !guest);
-  if (canChoose) return <ScriptPicker snapshot={snapshot} mode={mode} compact={compact} disabled={disabled}
-    guest={guest} library={library} libraryError={error} onSelect={onSelect} />;
+  const { scripts: library, error, onSaved } = useLibraryScripts(canChoose && !guest);
+  if (canChoose) return <ScriptPicker snapshot={snapshot} mode={mode} disabled={disabled}
+    guest={guest} library={library} libraryError={error} onSelect={onSelect} onSaved={onSaved} />;
 
   const badge = locked ? '本局已锁定' : '仅房主可调整';
   const name = snapshot.script?.name ?? '未选择剧本';

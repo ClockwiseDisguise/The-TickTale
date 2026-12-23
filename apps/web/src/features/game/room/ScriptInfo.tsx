@@ -101,7 +101,7 @@ export function ScriptInfo<T extends ScriptInfoSnapshot>({ snapshot, selection, 
   return <div className="script-info">
     {!onOpenRole && <div className="script-info__heading">
       <img src={preset?.icon ?? CUSTOM_SCRIPT_ICON} alt="" />
-      <div><h2>{script.name}</h2><p>{`${script.minPlayers}–${script.maxPlayers} 人`}</p></div>
+      <div><h2>{script.name}</h2><p>{script.minPlayers === script.maxPlayers ? script.minPlayers : `${script.minPlayers}–${script.maxPlayers}`} 人</p></div>
     </div>}
     {preset?.editionNote && <p className="muted">{preset.editionNote}</p>}
     {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {

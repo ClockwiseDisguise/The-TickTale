@@ -160,6 +160,38 @@ describe('live storytelling', () => {
     expect((await reveal(4)).result).not.toHaveProperty('grimoire.players');
   });
 
+  it('一次提交线下举手和计票，拒绝过期与非法批次，恢复存档后仍保留结果', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['slayer', 'soldier', 'mayor', 'boomdandy', 'imp'], mode);
+    const host = (type: string) => run(owner.id, 'game.command', { command: { type } }).then(state);
+    await host('enterNight');
+    await host('enterDay');
+    await host('nominations');
+    await service.operate(owner, sim.id, { type: 'act', seat: 1, request: request('game.command', {
+      roomId: sim.snapshot.room.id, command: { type: 'nominate', nominee: 2 },
+    }) });
+    const current = await host('startVote');
+    const vote = current.snapshot.game!.voting!;
+    expect(vote.order).toEqual([3, 4, 5, 1, 2]);
+    const batch = { type: 'finishVote' as const, voteId: vote.id, expectedCursor: 0,
+      changes: [1, 2, 3].map(seat => ({ seat, votes: 1, useDeadVote: false })) };
+    const manual = state(await service.create(owner));
+    await expect(service.operate(owner, manual.id, batch)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(service.operate(owner, sim.id, { ...batch, expectedCursor: 1 })).rejects.toMatchObject({ code: 'stale-vote' });
+    await expect(service.operate(owner, sim.id, {
+      ...batch, changes: [...batch.changes, { seat: 5, votes: 2, useDeadVote: false }],
+    })).rejects.toMatchObject({ code: 'invalid-game' });
+    expect(state(await service.mine(owner, mode)).snapshot.game!.voting).toEqual(vote);
+    const result = state(await service.operate(owner, sim.id, batch));
+    expect(result.liveSave!.version).toBe(current.liveSave!.version + 1);
+    expect(result.snapshot.game).toMatchObject({ voting: null, pendingExecution: 2, dayStage: 'nominations' });
+    await expect(service.operate(owner, sim.id, batch)).rejects.toMatchObject({ code: 'stale-vote' });
+    await service.manageSave(owner, { type: 'new' });
+    const { id, version } = result.liveSave!;
+    const reopened = state(await service.manageSave(owner, { type: 'open', id, version }));
+    expect(reopened.snapshot.game).toMatchObject({ voting: null, pendingExecution: 2, dayStage: 'nominations' });
+  });
+
   it('holds a timed parallel round until the physical deadline, preflights all seats and settles once', async () => {
     const service = fixture();
     const { sim, run } = await prepare(service, ['slayer', 'soldier', 'mayor', 'boomdandy', 'imp'], mode);

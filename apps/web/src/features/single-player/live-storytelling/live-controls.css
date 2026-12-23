@@ -109,7 +109,18 @@
   .live-claim .public-claim-role { padding-inline: 6px; gap: 4px; }
 }
 
-.voting-panel[data-live=true] .voting-heading { justify-content: flex-start; flex-wrap: wrap; }
+.voting-panel[data-live=true] {
+  container-type: inline-size;
+  gap: 10px;
+}
+.voting-panel[data-live=true] .voting-heading { flex: none; min-height: 44px; justify-content: flex-start; flex-wrap: wrap; }
+@container (max-width: 400px) {
+  .voting-panel[data-live=true] .voting-heading { gap: 6px; }
+  .voting-heading .live-tool { padding-inline: 7px; gap: 4px; font-size: .8125rem; }
+}
+@container (max-width: 340px) {
+  .voting-heading .live-tool svg { display: none; }
+}
 .voting-panel[data-live=true] .voting-heading .voting-stage { margin-right: auto; }
 .voting-panel[data-live=true] .voting-stage { border: 0; padding-inline: 0; font-size: .8125rem; }
 .voting-panel[data-live=true] .voting-session { gap: 10px; }
@@ -127,48 +138,103 @@
 }
 .live-voting-start strong { font: 900 1.25rem/1.45 var(--font-display); color: var(--text); }
 .live-voting-start p { color: var(--muted); font-size: .875rem; text-wrap: balance; }
+/* 提名与投票共用固定的两个位置，只有中间的座位表滚动。 */
+.game-dynamic-view:has(> .voting-panel[data-live=true] .live-vote-list),
+.voting-panel[data-live=true]:has(.live-vote-list) { height: 100%; }
+.game-box__content:has(> .game-dynamic-view:not([hidden]) .live-vote-list) { scrollbar-gutter: auto; }
+.voting-panel[data-live=true] .voting-candidate { padding: 4px 0; }
+.voting-panel[data-live=true] .voting-session:has(.live-vote-list) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 274px;
+  gap: 6px;
+}
+.voting-panel[data-live=true] .voting-session > :not(.live-vote-list) { flex: none; }
 .live-nomination { gap: 8px; }
 .live-nomination__pick {
   display: grid;
-  justify-items: center;
-  gap: 10px;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 9px;
   min-width: 0;
-  padding: 16px 8px;
+  height: 68px;
+  padding: 9px 12px;
   background: var(--surface-soft);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 9px;
   color: var(--muted);
+  text-align: left;
   font-size: .8125rem;
+  line-height: 1.4;
 }
-.live-nomination__pick .live-seat__number { width: 48px; font-size: 1.25rem; }
-.live-nomination__pick[data-selected=false] .live-seat__number { border-style: dashed; }
-.live-nomination__pick[data-selected=true] { border-color: var(--metal); }
-.live-nomination .live-nomination__pick strong { font-size: .9375rem; color: var(--text); }
-.live-nomination__pick:disabled { background: transparent; }
-.live-tally {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 0;
-  padding-top: 12px;
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--surface-soft);
+.live-nomination__pick .live-seat__number { grid-area: 1 / 1 / 3; }
+.live-nomination__pick:disabled { opacity: 1; cursor: default; }
+.live-nomination__pick[aria-pressed=true] {
+  background: color-mix(in srgb, var(--metal) 10%, var(--surface-soft));
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.game-app .live-nomination .live-nomination__pick strong {
+  display: block;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  font-size: .9375rem;
+  color: var(--text);
+}
+.live-nomination__pick[data-side=actor] > span:first-child, .live-vote-list [data-side=actor] small { color: var(--blue); }
+.live-nomination__pick[data-side=target] > span:first-child, .live-vote-list [data-side=target] small { color: var(--danger); }
+.live-ballot-tools {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 36px;
+  font-size: .875rem;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.live-tally > div { display: grid; text-align: center; gap: 3px; }
-.live-tally > div + div { border-left: 1px solid var(--line); }
-.live-tally span { font-size: .8125rem; color: var(--muted); }
-.live-tally strong, .live-tally output { font-size: 1.25rem; font-weight: 600; line-height: 1.35; }
-.live-tally output { color: var(--gold-bright); }
-.live-tally progress { grid-column: 1 / -1; width: 100%; height: 4px; border: none; accent-color: var(--metal); }
-.live-ballot-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; min-height: 36px; gap: 4px; }
-.live-ballot-tools > span { overflow-wrap: anywhere; font-size: .875rem; font-weight: 500; color: var(--gold-bright); }
-.live-ballot-tools .text-button { display: flex; align-items: center; gap: 4px; font-size: .8125rem; min-height: 36px; }
-.live-ballot { display: grid; min-width: 0; }
-.live-ballot .live-seat { gap: 7px; padding-inline: 7px; }
-.live-ballot .live-seat[aria-current] { box-shadow: inset 0 0 0 2px var(--metal); }
-.live-ballot[data-locked=true] .live-seat { background: transparent; opacity: .8; }
-.live-vote-counts { display: flex; gap: 3px; margin-top: 4px; }
+.live-ballot-tools output { margin-left: 3px; color: var(--gold-bright); font-size: 1.125rem; font-weight: 600; }
+.live-ballot-tools .text-button { display: flex; align-items: center; gap: 4px; margin-left: auto; min-height: 36px; }
+.live-vote-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 108px), 1fr));
+  align-content: start;
+  gap: 6px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 1px;
+}
+.live-vote-list .live-seat { min-height: 52px; padding: 4px 6px; gap: 5px; border-radius: 7px; }
+.live-vote-list .live-seat__number { width: 27px; font-size: .9375rem; }
+.live-vote-list .live-seat__copy { flex: 1; gap: 0; }
+.live-vote-list .live-seat__name { display: block; font-size: .875rem; white-space: nowrap; text-overflow: ellipsis; }
+.live-vote-list .live-seat__copy:has(small svg:only-child) { display: flex; align-items: center; gap: 3px; }
+.live-vote-list small { flex: none; line-height: 1.3; }
+.live-vote-list small:has(svg) { margin-left: auto; }
+.live-vote-list small svg { width: 16px; }
+.live-vote-list .live-seat:disabled { opacity: .5; }
+.live-vote-list .live-seat:disabled[data-side] { opacity: 1; }
+.live-ballot { display: grid; min-width: 0; align-content: start; gap: 4px; }
+.live-ballot[data-locked=true] .live-seat { background: transparent; opacity: .75; }
+.live-vote-counts { display: flex; gap: 3px; }
+.voting-panel .live-history { display: block; flex: none; padding-top: 5px; border-top: 1px solid var(--line); }
+.live-history summary { cursor: pointer; color: var(--muted); font-size: .875rem; line-height: 32px; }
+.live-history summary span { float: right; max-width: 53%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-app .live-history .voting-history-scroll { max-height: 145px; overflow-y: auto; }
+@container (max-width: 370px) {
+  .live-nomination__pick { padding-inline: 7px; column-gap: 5px; }
+  .live-history summary { font-size: .8125rem; }
+}
+@media (max-height: 770px) {
+  .game-app .voting-panel[data-live=true] { gap: 6px; padding-block: 8px; }
+  .live-nomination__pick { height: 56px; padding-block: 4px; }
+  .live-ballot-tools { height: 32px; }
+  .live-vote-list .live-seat { min-height: 46px; }
+  .game-app .live-history .voting-history-scroll { max-height: 96px; }
+}
 .live-vote-counts button {
   flex: 1;
   min-width: 0;

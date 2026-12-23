@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { exportScriptJson, parseScriptJson } from '../../src/features/scripts/scriptJson';
 import { ScriptWorkshopPage } from '../../src/features/scripts/ScriptWorkshopPage';
-import { GuestScriptButton } from '../../src/features/single-player/GuestScriptEditor';
+import { RoomScriptTools } from '../../src/features/game/preparation/RoomScriptEditor';
 import { clearToasts } from '../../src/shared/ui/useToast';
 import { mockDialogMethods } from '../fixtures/dialog';
 import { hostSnapshot } from '../fixtures/snapshots';
@@ -72,7 +72,7 @@ it('工坊从文件打开独立草稿，选留不可用角色，手动保存时�
 
 it('游客可粘贴剧本，替换前提示不可用的角色，只有应用时才修改本局', () => {
   const select = vi.fn();
-  render(<GuestScriptButton snapshot={hostSnapshot()} disabled={false} onSelect={select} />);
+  render(<RoomScriptTools guest snapshot={hostSnapshot()} disabled={false} onSelect={select} />);
   fireEvent.click(screen.getByRole('button', { name: /自定义剧本/ }));
   fireEvent.click(screen.getByRole('button', { name: '导入 JSON' }));
   const input = screen.getByLabelText('粘贴剧本 JSON');

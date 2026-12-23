@@ -1,4 +1,5 @@
-import { ArrowRight, BookOpen, Check, ChevronRight, Eye, Hand, ListTodo, LockKeyhole, Sun, Users, Vote } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, ChevronRight, Circle, Eye, ListTodo, LockKeyhole, Sun, Undo2, Users, Vote } from 'lucide-react';
+import { LivePair } from '../game/day/LiveVoting';
 import { BASE_SCRIPTS, roleById } from '../../shared/roles/catalog';
 import type { RoomEntry } from '../../shared/types';
 import { ActionCardShell } from '../game/actions/ActionCardShell';
@@ -157,20 +158,7 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
             </div>
             <div className="voting-action-controls"><button className="button button--primary">开放提名</button></div>
           </>}
-          {scene === 'nominations' && <>
-            <div className="voting-pair live-nomination">
-              <div className="live-nomination__pick" data-selected="true">
-                <span>提名人</span><span className="live-seat__number">2</span><strong>玩家2</strong>
-              </div>
-              <ArrowRight size={18} />
-              <div className="live-nomination__pick" data-selected="true">
-                <span>被提名人</span><span className="live-seat__number">5</span><strong>玩家5</strong>
-              </div>
-            </div>
-            <button className="button button--primary"><Check size={16} />确认提名</button>
-            <div className="voting-action-controls"><button className="button button--ghost">结束提名</button></div>
-          </>}
-          {scene === 'vote' && <VotePreview />}
+          {(scene === 'nominations' || scene === 'vote') && <VotePreview voting={scene === 'vote'} />}
           {scene === 'execution' && <>
             <div className="voting-candidate voting-candidate--active"><strong>待处决 · 5 号 玩家5 · 3 票</strong></div>
             <div className="voting-action-controls"><button className="button button--danger">确认处决</button></div>
@@ -181,26 +169,23 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
   }
 }
 
-function VotePreview() {
+function VotePreview({ voting }: { voting: boolean }) {
   return <>
-    <div className="voting-round">第 1 次提名</div>
-    <div className="voting-pair"><strong>2 号 玩家2</strong><ArrowRight size={18} /><strong>5 号 玩家5</strong></div>
-    <div className="live-tally">
-      <div><span>暂记票数</span><output>3 票</output></div>
-      <div><span>处决门槛</span><strong>3 票</strong></div>
-      <div><span>已计座位</span><strong>0 / 5</strong></div>
-      <progress value={0} max={5} />
+    <LivePair actor={seats[1]} target={seats[4]} />
+    <div className="live-ballot-tools">
+      {voting ? <><span>当前 <output>3 票</output></span><span>门槛 3 票</span>
+        <button className="text-button"><Undo2 size={15} />撤销</button></> : '请核对提名双方'}
     </div>
-    <div className="live-seats live-ballots">
-      {seats.map(seat => <div className="live-ballot" key={seat.id}>
-        <LiveSeatButton seat={seat} aria-pressed={seat.number <= 3}>
-          <small>{seat.number <= 3 ? <><Hand size={13} />1 票</> : '未举手'}</small>
-        </LiveSeatButton>
-      </div>)}
+    <div className="live-vote-list">
+      {seats.map(seat => <LiveSeatButton key={seat.id} seat={seat} aria-pressed={voting && seat.number <= 3}>
+        <small>{voting ? seat.number <= 3 ? <Check size={18} /> : <Circle size={15} />
+          : seat.number === 2 ? '提名人' : seat.number === 5 ? '被提名人' : ''}</small>
+      </LiveSeatButton>)}
     </div>
-    <div className="voting-action-controls">
-      <button className="button button--secondary">计入下一席</button>
-      <button className="button button--primary">完成计票</button>
-    </div>
+    {voting ? <button className="button button--primary">完成计票 · 3 票</button>
+      : <div className="voting-action-controls">
+        <button className="button button--ghost">结束提名</button>
+        <button className="button button--primary"><Check size={16} />确认提名</button>
+      </div>}
   </>;
 }

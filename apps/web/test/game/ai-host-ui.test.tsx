@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PublicSetupPanel } from '../../src/features/game/preparation/PublicSetupPanel';
 import { ROLES } from '../../src/shared/roles/catalog';
 import { playerSnapshot } from '../fixtures/snapshots';
+import { mockDialogMethods } from '../fixtures/dialog';
 
+beforeEach(mockDialogMethods);
 beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ items: [] }), { status: 200 }))); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -13,6 +15,7 @@ it('uses unified script cards for the three base scripts even when Balloonist is
   const state = playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true });
   state.network.enabledRoleIds = ROLES.map(role => role.id);
   render(<PublicSetupPanel snapshot={state} send={send} />);
+  fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
   expect(screen.getByRole('button', { name: /暗流涌动/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /黯月初升/ })).toBeTruthy();
   const snv = screen.getByRole('button', { name: /梦殒春宵/ });

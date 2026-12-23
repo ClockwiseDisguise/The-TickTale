@@ -5,7 +5,7 @@ import {
   type StoredSimulationOperation,
 } from '@ticktale/protocol';
 import type { Simulation } from './single-player.js';
-import { SinglePlayerError } from './error.js';
+import { PartialVoteError, SinglePlayerError } from './error.js';
 import { requiresSave, StoryProgress, summary, writeStory } from './story-progress.js';
 
 interface Runtime {
@@ -133,7 +133,19 @@ export function createStoryLibrary(repository: StorySaveRepository, runtime: Run
       reset.row = { ...reset.row, id: story.row.id, version: story.row.version };
       return { state: await activate(owner, slot, reset, true) };
     }
-    const response = await runtime.apply(sim, operation);
+    let response: SimulationResponse;
+    try {
+      response = await runtime.apply(sim, operation);
+    } catch (error) {
+      if (!(error instanceof PartialVoteError)) throw error;
+      // 失败批次不进入回放日志。恢复同一局、同一交接状态，让说书人能原地改票重试。
+      await retire(slot, sim);
+      await activate(owner, slot, new StoryProgress(structuredClone(story.row)), false);
+      const restored = slot.simulations.get(mode)!;
+      restored.id = sim.id;
+      restored.handoff = sim.handoff;
+      throw error.cause;
+    }
     const state = response.state!;
     if (write) {
       try {

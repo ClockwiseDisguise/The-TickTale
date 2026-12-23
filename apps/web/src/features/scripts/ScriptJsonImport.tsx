@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { FileUp } from 'lucide-react';
 import { publicRoleDescription, roleCategoryNames, type Category } from '@ticktale/content/roles';
 import { Modal } from '../../shared/ui/Modal';
@@ -6,13 +6,17 @@ import { MAX_SCRIPT_BYTES, parseScriptJson, type ScriptRoster } from './scriptJs
 import './script-json.css';
 
 type Props = {
-  guest?: boolean;
+  busy?: boolean;
   available(id: string): boolean;
-  onImport(script: ScriptRoster): void;
   onClose(): void;
-};
+} & (
+  | { mode?: 'workshop' | 'replace'; onImport(script: ScriptRoster): void }
+  | { mode: 'room'; actions(script?: ScriptRoster): ReactNode }
+);
 
-export function ScriptJsonImport({ guest, available, onImport, onClose }: Props) {
+export function ScriptJsonImport(props: Props) {
+  const { available, onClose, busy } = props;
+  const workshop = !props.mode || props.mode === 'workshop';
   const picker = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const [filename, setFilename] = useState('');
@@ -47,19 +51,21 @@ export function ScriptJsonImport({ guest, available, onImport, onClose }: Props)
     reader.readAsText(file);
   }
 
-  return <Modal title="导入剧本 JSON" onClose={onClose} footer={<>
+  const draft = preview && !reading ? { name: preview.name, roles } : undefined;
+  return <Modal title="导入剧本 JSON" onClose={onClose} dismissible={!busy}
+    footer={props.mode === 'room' ? props.actions(draft) : <>
     <button type="button" className="button button--ghost" onClick={onClose}>取消</button>
     <button type="button" className="button button--primary" disabled={!roles.length || reading}
       onClick={() => {
-        if (!preview) return;
-        onImport({ name: preview.name, roles });
+        if (!draft) return;
+        props.onImport(draft);
         onClose();
-      }}>{guest ? '替换当前选角' : '导入为新剧本'}</button>
+      }}>{workshop ? '导入为新剧本' : '替换当前选角'}</button>
   </>}>
-    <div className="script-json">
-      <p className="muted">选择集石剧本工具导出的文件，或粘贴角色数组。{guest
-        ? '确认后会替换编辑器里的选角，应用后才会改变本局。'
-        : '导入后可继续编辑，保存时才会加入剧本库。'}</p>
+    <div className="script-json" inert={busy}>
+      <p className="muted">选择集石剧本工具导出的文件，或粘贴角色数组。{workshop
+        ? '导入后可继续编辑，保存时才会加入剧本库。'
+        : props.mode === 'replace' && '确认后会替换编辑器里的选角，应用后才会改变本局。'}</p>
       <div className="button-row">
         <input type="file" hidden ref={picker} accept=".json,application/json" aria-label="剧本 JSON 文件"
           onChange={event => {
@@ -89,7 +95,7 @@ export function ScriptJsonImport({ guest, available, onImport, onClose }: Props)
         </div>
         {unavailable.length > 0 && <div className="script-json__warning">
           <p>{keepUnavailable ? '无法上场' : '将跳过'} {unavailable.length} 个不可用角色（{unavailable.map(id => publicRoleDescription(id)?.name ?? id).join('、')}）</p>
-          {!guest && <label><input type="checkbox" checked={keepUnavailable}
+          {workshop && <label><input type="checkbox" checked={keepUnavailable}
             onChange={event => setKeepUnavailable(event.target.checked)} />保留这些角色以便导出，移除后才能开局</label>}
         </div>}
       </>}

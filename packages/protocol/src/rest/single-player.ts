@@ -70,6 +70,14 @@ function createSimulationOperationSchema(requestSchema: typeof clientRequestSche
     .refine(value => !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value))
     .transform(value => value.trim().normalize('NFC')).pipe(visibleTextSchema(24).or(z.literal(''))) }),
   z.strictObject({ type: z.literal('reveal'), seat: seatSchema }),
+  z.strictObject({
+    type: z.literal('finishVote'), ...version, voteId: z.string().min(1).max(200),
+    expectedCursor: z.number().int().min(0).max(19),
+    // 记录举手的先后顺序。即使主人最终放下了手，管家仍可能有投票权。
+    changes: z.array(z.strictObject({
+      seat: seatSchema, votes: z.number().int().nonnegative().safe(), useDeadVote: z.boolean(),
+    })).max(256),
+  }),
   z.strictObject({ type: z.literal('group'), ...version, answers: z.array(z.strictObject({
     decisionId: z.string().min(1).max(200), answer: z.json(),
   })).min(1).max(21) }),

@@ -36,12 +36,20 @@ const hostPanel = (snapshot = hostSnapshot({ phase: 'setup' }), send = vi.fn(() 
   return send;
 };
 
+function openPicker() {
+  fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
+}
+
 afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
 it('offers held library scripts beside the built-in ones and selects the whole script', async () => {
   library([script()]);
   const send = hostPanel();
-  const card = await screen.findByRole('button', { name: /鸦影镇/ });
+  expect(screen.queryByText('全部剧本')).toBeNull();
+  expect(screen.queryByRole('group', { name: '常用剧本' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '管理常用' })).toBeNull();
+  openPicker();
+  const card = await screen.findByRole('button', { name: '鸦影镇' });
   expect(card.querySelector('img')?.getAttribute('src')).toBe('/compact/script-icon/custom-script.webp');
   expect(screen.getByRole('button', { name: /暗流涌动/ })).toBeTruthy();
   fireEvent.click(card);
@@ -52,7 +60,9 @@ it('marks the selected library script from the room snapshot', async () => {
   library([script()]);
   const base = hostSnapshot({ phase: 'setup' });
   hostPanel({ ...base, scriptId: 'script-9', script: { id: 'script-9', name: '鸦影镇', roles: ['Imp', 'Poisoner', 'Washerwoman', 'Librarian', 'Empath'], minPlayers: 5, maxPlayers: 15 } });
-  expect((await screen.findByRole('button', { name: /鸦影镇/ })).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: '选择剧本' }).textContent).toContain('鸦影镇');
+  openPicker();
+  expect((await screen.findByRole('button', { name: '鸦影镇' })).getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByRole('button', { name: /暗流涌动/ }).getAttribute('aria-pressed')).toBe('false');
 });
 
@@ -61,6 +71,7 @@ it('can replace a room copy after a held script was edited under its existing id
   const send = hostPanel(hostSnapshot({ phase: 'setup', scriptId: 'script-9', script: {
     id: 'script-9', name: '鸦影镇', roles: ['Imp', 'Poisoner', 'Washerwoman', 'Librarian', 'Butler'], minPlayers: 5, maxPlayers: 15,
   } }));
+  openPicker();
   const card = await screen.findByRole('button', { name: '鸦影镇' });
   expect(card.getAttribute('aria-pressed')).toBe('false');
   fireEvent.click(card);
@@ -70,6 +81,7 @@ it('can replace a room copy after a held script was edited under its existing id
 it('explains why a library script whose roles are unregistered or disabled cannot be chosen', async () => {
   library([script({ roles: ['imp', 'ghost-role'] }), script({ id: 'script-8', name: '旧镇', roles: ['imp', 'poisoner'] })]);
   const send = hostPanel(hostSnapshot({ phase: 'setup', roles: roles.map(role => role.id === 'poisoner' ? { ...role, enabled: false } : role) }));
+  openPicker();
   const unregistered = await screen.findByRole('button', { name: /鸦影镇/ }) as HTMLButtonElement;
   const disabled = screen.getByRole('button', { name: /旧镇/ }) as HTMLButtonElement;
   expect([unregistered.disabled, disabled.disabled]).toEqual([false, false]);
@@ -85,18 +97,20 @@ it('selects a library script for an AI host as well', async () => {
   const state = playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true });
   state.network.enabledRoleIds = ROLES.map(role => role.id);
   render(<PublicSetupPanel snapshot={state} send={send} />);
-  fireEvent.click(await screen.findByRole('button', { name: /鸦影镇/ }));
+  openPicker();
+  fireEvent.click(await screen.findByRole('button', { name: '鸦影镇' }));
   expect(send).toHaveBeenCalledWith({ type: 'script', script: expect.objectContaining({ id: 'script-9' }) });
 });
 
 it('explains an empty or unreadable library without hiding the built-in scripts', async () => {
   library([]);
   const { unmount } = render(<PublicSetupPanel snapshot={playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true })} send={() => true} />);
-  fireEvent.click(screen.getByRole('button', { name: '全部剧本' }));
+  openPicker();
   expect(await screen.findByText('剧本库暂无剧本，可在剧本工坊新建或按 id 导入。')).toBeTruthy();
   unmount();
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('网络不可用'); }));
   render(<PublicSetupPanel snapshot={playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true })} send={() => true} />);
+  openPicker();
   expect(await screen.findByText('剧本库读取失败：网络不可用')).toBeTruthy();
   expect(screen.getByRole('button', { name: /暗流涌动/ })).toBeTruthy();
 });
@@ -106,6 +120,7 @@ it('persists reordering, limits quick picks to six and keeps removed scripts in 
   const favorites = [...pinned, 'script-9'];
   const saved = library([script()], { favorites, pinned });
   const send = hostPanel();
+  openPicker();
   await screen.findByRole('button', { name: '无上愉悦' });
   fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
   const add = screen.getByRole<HTMLButtonElement>('button', { name: '加入常用鸦影镇' });
@@ -121,17 +136,59 @@ it('persists reordering, limits quick picks to six and keeps removed scripts in 
   expect(send).not.toHaveBeenCalled();
   cleanup();
   hostPanel();
+  openPicker();
   await screen.findByRole('button', { name: '鸦影镇' });
   const quick = screen.getByRole('group', { name: '常用剧本' });
   expect(within(quick).getAllByRole('button').map(node => node.textContent)).toEqual(['黯月初升', '梦殒春宵', '无上愉悦', '愚者欢宴', 'Over the River', '鸦影镇']);
-  expect(screen.getByText('当前剧本 · 暗流涌动')).toBeTruthy();
+  const current = screen.getByRole('button', { name: '查看本局剧本详情' });
+  expect(screen.getByRole('button', { name: '选择剧本' }).textContent).toContain('暗流涌动');
+  fireEvent.click(current);
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^洗衣妇：/ })).toBeTruthy();
+});
+
+it('从房间直接导入 JSON，可以继续编辑并只应用本局，不写入账号剧本库', async () => {
+  library([]);
+  const send = hostPanel();
+  fireEvent.click(screen.getByRole('button', { name: '导入 JSON' }));
+  fireEvent.change(screen.getByLabelText('粘贴剧本 JSON'), {
+    target: { value: JSON.stringify([{ id: '_meta', name: '周末小镇' }, ...script().roles, 'chef']) },
+  });
+  expect(screen.getByText(/将跳过.*厨师/)).toBeTruthy();
+  expect(screen.getByText('5 人')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
+  expect(screen.getByLabelText('剧本名称')).toHaveProperty('value', '周末小镇');
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '应用到本局' }));
+  await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'script', script: expect.objectContaining({
+    name: '周末小镇', roles: script().roles, minPlayers: 5, maxPlayers: 5,
+  }) }));
+  expect(vi.mocked(fetch).mock.calls.some(([path]) => path === '/api/scripts')).toBe(false);
+});
+
+it('编辑房间副本保留原本角色，勾选保存才新建剧本，保存成功后直接可选', async () => {
+  library([]);
+  const send = hostPanel(hostSnapshot({ phase: 'setup', scriptId: 'local-copy', script: {
+    id: 'local-copy', name: '鸦影镇', roles: ['Imp', 'Poisoner', 'Washerwoman', 'Librarian', 'Empath'], minPlayers: 5, maxPlayers: 5,
+  } }));
+  expect(screen.getByRole('button', { name: '选择剧本' }).textContent).toContain('鸦影镇');
+  fireEvent.click(screen.getByRole('button', { name: '编辑当前剧本' }));
+  expect(screen.getByLabelText('剧本名称')).toHaveProperty('value', '鸦影镇');
+  fireEvent.click(screen.getByLabelText('同时保存到我的剧本库'));
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ script: script() }));
+  fireEvent.click(screen.getByRole('button', { name: '应用到本局' }));
+  await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'script', script: {
+    id: 'script-9', name: '鸦影镇', roles: script().roles, minPlayers: 5, maxPlayers: 5,
+  } }));
+  expect(fetch).toHaveBeenCalledWith('/api/scripts', expect.objectContaining({ method: 'POST', body: expect.any(String) }));
+  openPicker();
+  expect(await screen.findByRole('button', { name: '选用鸦影镇' })).toBeTruthy();
 });
 
 it('selects the entire official script from search without changing quick picks', async () => {
   const saved = library([]);
   const all = ROLES.map(role => ({ id: publicRoleAssetId(role.id), icon: role.id, team: role.category, name: role.name, enabled: true }));
   const send = hostPanel(hostSnapshot({ phase: 'setup', roles: all }));
-  fireEvent.click(screen.getByRole('button', { name: '全部剧本' }));
+  openPicker();
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: '愉悦' } });
   fireEvent.click(await screen.findByRole('button', { name: '选用无上愉悦' }));
   expect(send).toHaveBeenCalledWith({ type: 'script', script: {
@@ -146,7 +203,7 @@ it('shows the Catfishing adaptation before selection and sends only its 24 playa
   library([]);
   const all = ROLES.map(role => ({ id: publicRoleAssetId(role.id), icon: role.id, team: role.category, name: role.name, enabled: true }));
   const send = hostPanel(hostSnapshot({ phase: 'setup', roles: all }));
-  fireEvent.click(screen.getByRole('button', { name: '全部剧本' }));
+  openPicker();
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'catfishing' } });
   expect(await screen.findByText('24 角色版，不含失忆者和可选旅行者。')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '选用瓦釜雷鸣' }));
@@ -160,6 +217,7 @@ it('shows the Catfishing adaptation before selection and sends only its 24 playa
 it('refreshes on conflict instead of overwriting favorites saved from another page', async () => {
   const saved = library([script()]);
   hostPanel();
+  openPicker();
   await screen.findByRole('button', { name: '鸦影镇' });
   fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
   saved().favorites.push('ngj');
@@ -172,6 +230,7 @@ it('refreshes on conflict instead of overwriting favorites saved from another pa
 it('rolls back an unsuccessful write instead of presenting the new order as saved', async () => {
   library([script()]);
   hostPanel();
+  openPicker();
   await screen.findByRole('button', { name: '鸦影镇' });
   fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
   vi.mocked(fetch).mockRejectedValueOnce(new Error('网络不可用'));

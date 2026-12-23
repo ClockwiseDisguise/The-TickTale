@@ -242,7 +242,7 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   fireEvent.click(screen.getByRole('button', { name: /自定义剧本/ }));
   expect(screen.getByRole('searchbox', { name: '搜索角色' })).toBeTruthy();
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '关闭弹窗' }));
-  fireEvent.click(screen.getByRole('button', { name: '全部剧本' }));
+  fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
   expect(screen.getByRole('searchbox', { name: '搜索剧本名' })).toBeTruthy();
   expect(screen.queryByText('管理常用')).toBeNull();
   expect(screen.queryByText('切换存档')).toBeNull();
@@ -265,6 +265,7 @@ it('opens the current live save directly without loading the simulation or switc
   expect(requests.mock.calls.filter(([path]) => String(path).startsWith('/api/single-player')))
     .toEqual([['/api/single-player', expect.objectContaining({ method: 'POST', body: JSON.stringify({ mode: 'live-storytelling' }) })]]);
   expect(screen.getByRole('button', { name: '周末场 切换存档' }).closest('.room-heading__title')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /查看(新手)?教程/ })).toBeNull();
   expect(screen.queryByRole('radiogroup', { name: '界面主题' })).toBeNull();
   expect(screen.queryByRole('button', { name: '继续上局' })).toBeNull();
   expect(location.hash).toBe('#single-player/live-storytelling/simulation-one');

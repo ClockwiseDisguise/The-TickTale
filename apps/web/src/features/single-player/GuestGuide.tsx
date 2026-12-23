@@ -36,8 +36,8 @@ const liveSteps = [
     tip: '金色「真」标出系统算出的真实结果，留意醉毒等提示，选定后点「确认信息」生成展示卡。' },
   { scene: 'show', target: '.action-shell__footer', title: '按住展示，松手遮屏',
     tip: '按住给对应玩家看信息，松手自动遮屏；也可「交由玩家查看」。夜晚走完后点「进入白天」。' },
-  { scene: 'vote', target: '.live-ballots', title: '白天提名与计票',
-    tip: '讨论结束开放提名，按现场举手逐席记录（误录可撤销），完成计票并处决后进入下一夜。' },
+  { scene: 'vote', target: '.live-vote-list', title: '白天提名与计票',
+    tip: '依次点选提名人和被提名人，点上方对应位置可重选。投票时点亮举手的座位，再点「完成计票」。' },
 ] as const;
 
 const manualSteps = [

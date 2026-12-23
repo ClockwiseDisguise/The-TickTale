@@ -9,6 +9,7 @@ import { NightQueue } from '../../src/features/game/night/NightQueue';
 import type { ActionCardDto, DecisionDto, SnapshotDto } from '@ticktale/protocol';
 import type { RoomEntry } from '../../src/shared/types';
 import { setup, networkSnapshot } from '../fixtures/snapshots';
+import { mockDialogMethods } from '../fixtures/dialog';
 import type { JournalEntry } from '@ticktale/core';
 import { gameInformationSchema } from '@ticktale/core';
 import { journalEntry } from '../fixtures/journal';
@@ -1262,9 +1263,12 @@ it.each([0, 1])('automatically selects and submits outsider adjustment %i withou
       send: command => { void adapter.dispatch(command); return true; }, distribute: () => { void adapter.dispatch({ type: 'distribute' }); },
     });
   }
+  mockDialogMethods();
   render(createElement(Workbench));
+  fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
   const scriptChoices = within(screen.getByRole('group', { name: '常用剧本' })).getAllByRole('button');
   expect(scriptChoices.map(button => button.querySelector('strong')?.textContent)).toEqual(['暗流涌动', '黯月初升', '梦殒春宵']);
+  fireEvent.click(screen.getByRole('button', { name: '关闭弹窗' }));
   expect(adapter.getSnapshot().scriptId).toBe('setup-fixture');
   const roles = ['Balloonist', 'Washerwoman', adjustment === 0 ? 'Investigator' : 'Butler', 'Poisoner', 'Imp'];
   await act(async () => { await adapter.dispatch({ type: 'preset', id: '1', text: roles[0]! }); });

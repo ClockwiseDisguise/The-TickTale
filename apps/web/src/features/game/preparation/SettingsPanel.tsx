@@ -1,6 +1,6 @@
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { useMemo, useState } from 'react';
-import { BookOpen, ChevronRight, Dices, Moon, Pause, RotateCcw, Users, X } from 'lucide-react';
+import { ChevronRight, Dices, Moon, Pause, RotateCcw, Users, X } from 'lucide-react';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { useGuestExit } from '../../single-player/guest';
 import { GuestHelp } from '../../single-player/GuestGuide';
@@ -112,7 +112,6 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
   return <div className="game-panel-body game-stack settings-panel">
     {onClose ? <div className="section-heading"><h2>对局设置</h2><button className="icon-button" aria-label="关闭对局设置" onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">对局设置</h2>}
     {(!guest || locked) && tools}
-    {!guest && onTutorial && <button type="button" className="text-button" onClick={onTutorial}><BookOpen size={16} />查看新手教程</button>}
     <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
       canTakeStoryteller={canTakeStoryteller} canUseAiStoryteller={canUseAiStoryteller}
       onTakeStoryteller={onTakeStoryteller} onUseAiStoryteller={onUseAiStoryteller} />

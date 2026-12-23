@@ -305,7 +305,7 @@ export function createSinglePlayerService(options: {
       await sim.handoff.change(operation);
       return { state: await snapshot(sim) };
     }
-    if (operation.type === 'rename' || operation.type === 'group' || operation.type === 'reveal') {
+    if (operation.type === 'rename' || operation.type === 'group' || operation.type === 'reveal' || operation.type === 'finishVote') {
       return liveActions.record(sim, operation);
     }
     if (operation.type === 'restart') throw new SinglePlayerError(400, 'invalid-request');
