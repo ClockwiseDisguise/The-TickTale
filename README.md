@@ -60,5 +60,3 @@ pnpm dev
 | [测试与性能验证报告](docs/submission/04-测试与性能验证报告.md) | 测试条件、性能数据、局限与团队分工 | [PDF](docs/submission/pdf/04-测试与性能验证报告.pdf) |
 
 开发时可以从[工程文档总览](docs/README.md)进入[源码导览](docs/reference/platform/README.md)、[角色开发流程](docs/guides/development/character-development.md)、[AI 提示词](docs/reference/ai/README.md)和[工作台交互](docs/design/ui/workbench.md)。修改后按影响范围运行 `pnpm typecheck`、`pnpm test` 或 `pnpm build`。提交约定见[协作指南](CONTRIBUTING.md)。
-
-由 **Clockwise Disguise** 团队的吴启轩和祝一铭开发。[GitHub](https://github.com/ClockwiseDisguise/The-TickTale) · [校内 GitLab](https://git.ustc.edu.cn/zym_2025/the-ticktale) · [角色素材](public/char-avatar/)
