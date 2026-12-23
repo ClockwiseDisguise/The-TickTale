@@ -31,6 +31,8 @@
 .room-options .room-option:hover, .room-options .room-option:focus-visible { background:var(--surface-soft) }
 .room-options .room-option svg:first-child { color:var(--gold) }
 .room-options .room-option svg:last-child { margin-left:auto; color:var(--muted) }
+.room-options .room-option:disabled { cursor:default; opacity:.5 }
+.room-heading__meta .table-config .room-options { left:auto; right:0 }
 .room-options .room-option.table-avatar-switch { padding-right:2px }
 .room-options .room-option .table-avatar-switch__track { margin-left:auto }
 .mobile-room-header .table-config .room-options { max-height:calc(100dvh - var(--mobile-header-height) - 30px); top:calc(100% + 6px) }

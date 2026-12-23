@@ -72,7 +72,7 @@
 }
 @media (max-width: 900px) {
   .game-app .settings-panel > .game-section.pick-quick { border-block: 1px solid var(--compact-rule); padding-block: 6px 10px; }
-  .game-app .settings-panel > .setup-actions + .game-section.pick-quick { border-top: 0; padding-top: 10px; }
+  .game-app .settings-panel > .game-section.pick-quick:first-of-type { border-top: 0; padding-top: 0; }
   .pick-dialog .script-choice { min-height: 44px; }
   .pick-dialog .script-choice strong { font-size: 13px; }
   .pick-dialog .button-row { gap: 8px; }

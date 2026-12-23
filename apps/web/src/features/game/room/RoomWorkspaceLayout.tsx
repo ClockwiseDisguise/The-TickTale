@@ -1,5 +1,5 @@
 import { useId, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
-import { ArrowLeft, BookOpen, Copy, Dices, Eye, Moon, Shield, UserRoundCog, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Copy, Eye, Moon, Shield, UserRoundCog, Users } from 'lucide-react';
 import { AppHeader, type AccountMenuProps } from '../../../app/shell/AppHeader';
 import { MotionTabs, usePanelMotion } from '../../../shared/motion';
 import { roleById } from '../../../shared/roles/catalog';
@@ -46,7 +46,7 @@ interface Props {
     mobileAccount?: AccountMenuProps;
     renderTitle?(mobileDetails?: ReactNode): ReactNode;
     leave(): void;
-    tutorialButton?: ReactNode;
+    headerAction?: ReactNode;
     grouped: boolean;
     seatDisplay: ComponentProps<typeof SeatDisplaySettings>;
   };
@@ -72,7 +72,7 @@ function GuestThemeSwitch() {
 }
 
 export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclarationOpen, tour, panels, picker, header, table, actions }: Props) {
-  const { roomTitle, roomHeadingControl, account, mobileAccount, leave, tutorialButton, grouped } = header;
+  const { roomTitle, roomHeadingControl, account, mobileAccount, leave, headerAction, grouped } = header;
   const { chatUnread, storytellerHasPendingDecision } = actions;
   const {
     live, isCompactViewport, liveSettingsOpen, setLiveSettingsOpen, speechHost, setStaticTab, dynamicTab,
@@ -110,14 +110,14 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
       notify(`复制失败，请手动复制房间号：${room.id}`, 'error');
     }
   }
-  const toggleSettings = () => {
-    if (live && snapshot.phase !== 'setup') setLiveSettingsOpen(open => !open);
+  const openSettings = () => {
+    if (live && snapshot.phase !== 'setup') setLiveSettingsOpen(true);
     else showDynamic('settings');
   };
-  const canOpenHeaderSettings = host || snapshot.storytellerKind === 'ai' || speechHost;
+  const canOpenHeaderSettings = (host || snapshot.storytellerKind === 'ai' || speechHost) && !(live && selection);
   const settings = <SeatDisplaySettings {...header.seatDisplay}
     gameSettings={grouped && canOpenHeaderSettings ? {
-      label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: toggleSettings,
+      label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: openSettings,
     } : undefined}
     themeSwitch={exitGuest || room.profile.guest ? <GuestThemeSwitch /> : undefined} />;
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
@@ -125,9 +125,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     {snapshot.network.connection === 'connected' ? '已连接' : snapshot.network.connection === 'connecting' ? '正在连接' : '连接中断，正在重连'}
   </span>;
   const roomMeta = <>
-    {live ? !isCompactViewport && displayed.phase !== 'setup' && <button type="button" className="button button--secondary button--small"
-      aria-pressed={liveSettingsOpen} disabled={!!selection} onClick={toggleSettings}><Dices size={16} />对局设置</button>
-    : <button type="button" className="room-code" title="复制房间号" aria-label={`复制房间号 ${room.id}`} onClick={() => void copyRoomCode()}>
+    {!live && <button type="button" className="room-code" title="复制房间号" aria-label={`复制房间号 ${room.id}`} onClick={() => void copyRoomCode()}>
       #{room.id}<Copy size={13} aria-hidden="true" />
     </button>}
     <span className={`identity-badge identity-badge--${room.viewer}`}>
@@ -144,8 +142,8 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   return <>
     {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '线下说书' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
-      customTitle={customTitle} details={mobileDetails} settings={<>{tutorialButton}<VoiceBar mobile />{settings}</>}
-      onOpenRoomSettings={!grouped && canOpenHeaderSettings && !(live && selection) ? toggleSettings : undefined}
+      customTitle={customTitle} details={mobileDetails} settings={<>{headerAction}<VoiceBar mobile />{settings}</>}
+      onOpenRoomSettings={!grouped && canOpenHeaderSettings ? openSettings : undefined}
       roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={mobileAccount ?? account} onLeave={leave} blocked={publicDeclarationOpen} />
       : account && <div inert={publicDeclarationOpen}><AppHeader {...account} onHome={leave} /></div>)}
@@ -153,10 +151,12 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
-          <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{settings}</span></div>
+          <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{!live && settings}</span></div>
         </div>
         <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
-        <div className="room-heading__meta">{tutorialButton}{roomMeta}</div>
+        <div className="room-heading__meta">
+          {live ? <>{roomMeta}{headerAction}{settings}</> : <>{headerAction}{roomMeta}</>}
+        </div>
       </div>}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, ChevronLeft, ChevronRight, CircleHelp, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Modal } from '../../shared/ui/Modal';
 import type { RoomSnapshot } from '../game/model';
 import { previewSnapshot } from './GuestTourPreview';
@@ -153,18 +153,14 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
   </dialog>, document.body);
 }
 
-export function GuestHelp({ start }: { start?: () => void }) {
-  const [open, setOpen] = useState(false);
-  return <>
-    <button type="button" onClick={() => setOpen(true)}><CircleHelp size={16} />体验说明</button>
-    {open && <Modal title="游客体验说明" onClose={() => setOpen(false)}
-      footer={start && <button type="button" className="button button--primary" onClick={() => { setOpen(false); start(); }}>查看新手教程</button>}>
-      <div className="game-stack">
-        <p>一台设备就能主持整桌游戏。请保持联网，其他玩家不用登录。</p>
-        <p>您可以选择现有剧本，也可以自己搭配角色。自定义剧本会随本局一起保留。</p>
-        <p>中途离开后，请在 1 小时内用同一浏览器继续本局。</p>
-        <p>想长期保留进度，可以登录后在「线下说书」里开局。</p>
-      </div>
-    </Modal>}
-  </>;
+export function GuestHelp({ start, onClose }: { start?: () => void; onClose(): void }) {
+  return <Modal title="游客体验说明" onClose={onClose}
+    footer={start && <button type="button" className="button button--primary" onClick={() => { onClose(); start(); }}>查看新手教程</button>}>
+    <div className="game-stack">
+      <p>一台设备就能主持整桌游戏。请保持联网，其他玩家不用登录。</p>
+      <p>您可以选择现有剧本，也可以自己搭配角色。自定义剧本会随本局一起保留。</p>
+      <p>中途离开后，请在 1 小时内用同一浏览器继续本局。</p>
+      <p>想长期保留进度，可以登录后在「线下说书」里开局。</p>
+    </div>
+  </Modal>;
 }

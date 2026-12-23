@@ -8,11 +8,7 @@
   color: var(--text);
 }
 .single-player-header { position: relative; flex-shrink: 0; }
-.single-player-header .guest-exit {
-  color: var(--frame-ink); background: transparent; border: 1px solid currentColor;
-  border-radius: 6px; padding: 7px 14px; font: inherit; cursor: pointer;
-}
-.single-player-header .guest-exit:hover { background: var(--frame-raised); }
+.single-player-header .guest-session { color: var(--frame-ink); font-size: .875rem; }
 .single-player-layout {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
@@ -91,6 +87,9 @@ div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
 }
 .mobile-room-header__info .live-save-switch {
   background: transparent; padding: 0; font-size: .75rem; line-height: 1.2;
+}
+@media (max-width: 360px) {
+  .mobile-room-header__info .live-save-switch svg { display: none; }
 }
 .live-save-dialog .modal { overflow-wrap: anywhere; max-height: min(76dvh, 680px); }
 .live-save-dialog .modal__body p { margin: 8px 0; }

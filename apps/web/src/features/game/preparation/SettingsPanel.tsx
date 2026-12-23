@@ -1,9 +1,7 @@
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { useMemo, useState } from 'react';
-import { ChevronRight, Dices, Moon, Pause, RotateCcw, Users, X } from 'lucide-react';
+import { ChevronRight, Dices, Moon, Users, X } from 'lucide-react';
 import { useLive } from '../../single-player/live-storytelling/context';
-import { useGuestExit } from '../../single-player/guest';
-import { GuestHelp } from '../../single-player/GuestGuide';
 import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
 import type { ScriptDto } from '@ticktale/protocol';
 import { canEditAiSpeech, guestAiRestricted, isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
@@ -69,9 +67,9 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
   </div>;
 }
 
-export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, onTutorial, onOpenSeats, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void; onTutorial?(): void; onOpenSeats?(): void; onOpenMembers?(): void }) {
+export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onClose, onOpenSeats, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onClose?(): void; onOpenSeats?(): void; onOpenMembers?(): void }) {
   const live = useLive();
-  const guest = !!useGuestExit();
+  const showSetup = !live || !!snapshot.script;
   const compact = useViewportMatch(compactViewportQuery);
   const [seatsDirty, setSeatsDirty] = useState(false);
   const [delayDirty, setDelayDirty] = useState(false);
@@ -104,14 +102,8 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
     disabled={presetsDisabled} onClick={onOpenSeats}>
     <Users size={17} aria-hidden="true" /><span>点击座位预设角色</span><ChevronRight size={16} aria-hidden="true" />
   </button>;
-  const tools = live && <div className={guest ? 'guest-tools' : 'setup-actions'}>
-    {!ended && <button type="button" className={guest ? undefined : 'button button--ghost'} onClick={live.shield}><Pause size={16} />暂停并遮屏</button>}
-    <button type="button" className={guest ? undefined : 'button button--ghost'} disabled={live.busy || writeBlocked} onClick={onRestart}><RotateCcw size={16} />重新开始</button>
-    {guest && <GuestHelp start={onTutorial} />}
-  </div>;
   return <div className="game-panel-body game-stack settings-panel">
     {onClose ? <div className="section-heading"><h2>对局设置</h2><button className="icon-button" aria-label="关闭对局设置" onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">对局设置</h2>}
-    {(!guest || locked) && tools}
     <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
       canTakeStoryteller={canTakeStoryteller} canUseAiStoryteller={canUseAiStoryteller}
       onTakeStoryteller={onTakeStoryteller} onUseAiStoryteller={onUseAiStoryteller} />
@@ -124,7 +116,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
           : <>{manualPreset}{randomPreset}</>}
       </div>}
       {!locked && onOpenMembers && <AiPlayersLink snapshot={snapshot} onOpen={onOpenMembers} disabled={seatsDirty} />}
-      {(!guest || snapshot.script) && <AllocationCounts snapshot={snapshot} />}
+      {showSetup && <AllocationCounts snapshot={snapshot} />}
       {!locked && <OutsiderAdjustmentPills snapshot={snapshot} disabled={writeBlocked} send={send} />}
       {!locked && snapshot.setupChoices.filter(choice => !cornerChoiceSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
@@ -138,11 +130,10 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
       <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked || locked} send={send} onDirty={setDelayDirty} />
       {!guestAiRestricted(snapshot) && <AiSpeechField value={snapshot.aiSpeech} editable={canEditAiSpeech(snapshot)} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />}
     </ExtraSettings></>}
-    {!locked && (!guest || snapshot.script) && <section className="setup-readiness">
-      {(!guest || hasPresets || snapshot.canRandomize === false) && <SetupIssues snapshot={snapshot} />}
+    {!locked && showSetup && <section className="setup-readiness">
+      {(!live || hasPresets || snapshot.canRandomize === false) && <SetupIssues snapshot={snapshot} />}
       <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button>
     </section>}
-    {guest && !locked && tools}
     {snapshot.phase === 'setup' && snapshot.rolesDealt && <>
       {live && <PresentationButton snapshot={snapshot} />}
       <FirstNightControl snapshot={snapshot} send={send} />

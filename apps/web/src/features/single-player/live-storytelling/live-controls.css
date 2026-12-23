@@ -1,3 +1,27 @@
+.live-shield {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--frame-ink) 28%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--frame-ink) 10%, transparent);
+  color: var(--frame-ink);
+  font: 600 .875rem/1.3 var(--font-body);
+  white-space: nowrap;
+}
+.live-shield:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--frame-ink) 20%, transparent); }
+.live-shield:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.mobile-room-header .live-shield { position: relative; padding-inline: 9px; gap: 5px; }
+.mobile-room-header .live-shield::after { content: ''; position: absolute; inset: -4px 0; }
+@media (max-width: 360px) {
+  .mobile-room-header:has(.live-shield) { gap: 3px; }
+  .mobile-room-header .live-shield { padding-inline: 6px; }
+}
+
 .live-tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .live-tool {
   display: inline-flex;

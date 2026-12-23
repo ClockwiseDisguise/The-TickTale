@@ -10,10 +10,10 @@ import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/Gr
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Moon } from 'lucide-react';
+import { EyeOff, Moon } from 'lucide-react';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
-import { GuestTour, TutorialButton, tutorialStep } from '../single-player/GuestGuide';
+import { GuestHelp, GuestTour, TutorialButton, tutorialStep } from '../single-player/GuestGuide';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import type { RoomEntry } from '../../shared/types';
 import type { ReactNode } from 'react';
@@ -87,6 +87,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   const exitGuest = useGuestExit();
   const onlineGuest = room.profile.guest === true;
   const [tourIndex, setTourIndex] = useState<number>();
+  const [guestHelpOpen, setGuestHelpOpen] = useState(false);
   const isCompactViewport = useViewportMatch(compactViewportQuery);
   const isPhone = useViewportMatch(phoneViewportQuery);
   const departure = useRef<DepartureState>('idle');
@@ -306,9 +307,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           ? <PublicSetupPanel snapshot={snapshot} send={send} onOpenMembers={openAiPlayers}
             aiConfigIssue={aiConfigIssue} aiTrialMaxSeats={aiTrialMaxSeats} aiSourceSummary={aiSourceSummary} onConfigureAi={openAiSettings}
             onStartGame={seats.startGame} canTakeStoryteller={storyteller.canTakeStoryteller} onTakeStoryteller={storyteller.onTakeStoryteller} />
-          : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDialog({ kind: 'distribution' })} onRestart={onRestart}
+          : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDialog({ kind: 'distribution' })}
             onOpenSeats={selection ? undefined : openSeats} onOpenMembers={openAiPlayers}
-            onTutorial={canShowTutorial && !selection ? startTutorial : undefined}
             onClose={liveSettingsOpen ? () => setLiveSettingsOpen(false) : undefined}
             {...storyteller} />
           : speechHost && <div className="game-panel-body game-stack settings-panel">
@@ -349,9 +349,12 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     </div>
   </div> : undefined;
 
-  function startTutorial() { setTourIndex(0); }
-  const tutorialButton = canShowTutorial && !selection &&
-    <TutorialButton start={startTutorial} mode={tutorialMode} ownerId={mobileAccount?.profile.id} />;
+  const startTutorial = canShowTutorial && !selection ? () => setTourIndex(0) : undefined;
+  const headerAction = live
+    ? <button type="button" className="live-shield" aria-label="暂停并遮屏" title="暂停并遮屏" onClick={live.shield}>
+        <EyeOff size={17} aria-hidden="true" />{isCompactViewport ? '遮屏' : '暂停并遮屏'}
+      </button>
+    : startTutorial && <TutorialButton start={startTutorial} mode={tutorialMode} ownerId={mobileAccount?.profile.id} />;
   const table = {
     snapshot: tableSnapshot,
     status: <SeatRing {...seats.ring} snapshot={tableSnapshot} avatars={avatars} seatView={seatView}
@@ -371,11 +374,15 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     <RoomWorkspaceLayout room={viewRoom} snapshot={snapshot} now={now} active={active} publicDeclarationOpen={publicDeclarationOpen}
       tour={tour} panels={panels} picker={picker} table={table}
       header={{
-        roomTitle, roomHeadingControl, account: hideHeader ? undefined : localAccount, mobileAccount, leave, tutorialButton,
-        grouped: isCompactViewport && !live && !simulation,
+        roomTitle, roomHeadingControl, account: hideHeader ? undefined : localAccount, mobileAccount, leave, headerAction,
+        grouped: !!live || (isCompactViewport && !simulation),
         renderTitle: details => renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot), details),
         seatDisplay: {
           avatars, onAvatarsChange: setAvatars, seatView, onSeatViewChange: setSeatView, seatCount: snapshot.seats.length,
+          liveActions: live ? {
+            tutorial: startTutorial, help: exitGuest ? () => setGuestHelpOpen(true) : undefined,
+            restart: onRestart, restartDisabled: endBlocked, leave,
+          } : undefined,
           endOptions: isCompactViewport ? endOptions : undefined,
           canRename: roomManagement && snapshot.isRoomHost === true, onRename: () => setDialog({ kind: 'rename' }),
           canSetRoomKey: canManageAccess, onSetRoomKey: () => setDialog({ kind: 'roomKey' }),
@@ -387,6 +394,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       send={send} onClose={() => closeDialog('end')} />}
     {active && isPhone && !tour && snapshot.network.connection === 'connected' &&
       <MobilePhaseTransition phase={snapshot.phase} />}
+    {guestHelpOpen && <GuestHelp start={startTutorial} onClose={() => setGuestHelpOpen(false)} />}
     {tour && <GuestTour step={tour} navigate={setTourIndex} />}
     {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={simulation
       ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen', 'permanentCaretaker'].includes(info.messageType))

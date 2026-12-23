@@ -280,7 +280,6 @@ export function AiPlayersLink({ snapshot, onOpen, disabled }: { snapshot: RoomSn
 
 /** 加减按钮直接调整一席，正式房间手输人数需确认。 */
 export function SeatCountField({ count, min, max, disabled, send, onDirty }: { onDirty(dirty: boolean): void; count: number; min: number; max: number; disabled: boolean; send: SendCommand }) {
-  const guest = !!useGuestExit();
   const [draft, setDraft] = useState(String(count));
   useEffect(() => setDraft(String(count)), [count]);
   const next = Number(draft);
@@ -293,23 +292,16 @@ export function SeatCountField({ count, min, max, disabled, send, onDirty }: { o
   const commit = () => {
     if (canCommit) send({ type: 'setSeatCount', value: next });
   };
-  return <div className={guest ? 'guest-seats' : 'setup-seat-editor'}>
+  return <div className="setup-seat-editor">
     <span>座位人数</span>
     <div className="setup-seat-stepper">
       <button type="button" aria-label="减少座位" disabled={disabled || pending || count <= min} onClick={() => send({ type: 'setSeatCount', value: count - 1 })}><Minus size={16} /></button>
       <input type="number" aria-label="座位人数" inputMode="numeric" min={min} max={max} value={draft} disabled={disabled}
         onChange={event => setDraft(event.target.value)}
-        onBlur={guest ? () => { if (canCommit) commit(); else setDraft(String(count)); } : undefined}
-        onKeyDown={event => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            if (guest) event.currentTarget.blur();
-            else commit();
-          }
-        }} />
+        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
       <button type="button" aria-label="增加座位" disabled={disabled || pending || count >= max} onClick={() => send({ type: 'setSeatCount', value: count + 1 })}><Plus size={16} /></button>
     </div>
-    {!guest && pending && <div className="setup-seat-confirm">
+    {pending && <div className="setup-seat-confirm">
       {!canCommit && !disabled && <span role="alert" className="field__error">可设 {min}–{max} 座</span>}
       <button type="button" className="text-button" onClick={() => setDraft(String(count))}>取消</button>
       <button type="button" className="text-button" aria-label="确认座位人数" disabled={!canCommit} onClick={commit}>确认</button>
