@@ -16,8 +16,8 @@ export function FavoriteError({ favorites }: { favorites: WikiFavorites }) {
 }
 
 export function ScriptStar({ script, favorites }: { script: ScriptPreset; favorites: WikiFavorites }) {
-  if (script.previewOnly || !favorites.preferences) return null;
-  return <ScriptFavoriteButton script={script} preferences={favorites.preferences} saving={favorites.saving} save={favorites.save} />;
+  if (script.previewOnly || !favorites.ids) return null;
+  return <ScriptFavoriteButton script={script} favorites={favorites} />;
 }
 
 export function ScriptWikiIndex({ favorites, onOpenScript }: {

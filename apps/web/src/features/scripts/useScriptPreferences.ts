@@ -19,13 +19,18 @@ export function useScriptPreferences(enabled: boolean) {
     scriptsApi.preferences().then(data => {
       if (current === request.current) setPreferences(data);
     }).catch(() => {
-      if (current === request.current) setError('读取收藏和常用剧本失败。');
+      if (current === request.current) setError('读取收藏剧本失败。');
     });
     return () => { request.current++; };
   }, [enabled, reload]);
 
-  function save(next: ScriptPreferences) {
+  function toggle(id: string) {
     if (!enabled || !preferences || saving) return;
+    // 旧版置顶项是收藏的子集。兼容旧存档，取消收藏时同步移除对应的旧标记。
+    const { favorites, pinned } = preferences;
+    const next = favorites.includes(id)
+      ? { favorites: favorites.filter(item => item !== id), pinned: pinned.filter(item => item !== id) }
+      : { favorites: [...favorites, id], pinned };
     const current = ++request.current;
     setSaving(true);
     setPreferences(next);
@@ -38,15 +43,15 @@ export function useScriptPreferences(enabled: boolean) {
         const latest = await scriptsApi.preferences().catch(() => null);
         if (current !== request.current) return;
         setPreferences(latest);
-        setError(latest ? '其他页面已修改收藏或常用，已刷新列表，请重新操作。' : '收藏或常用已变更，请重新读取。');
+        setError(latest ? '其他页面已修改收藏，已刷新列表，请重新操作。' : '收藏已变更，请重新读取。');
         return;
       }
       setPreferences(preferences);
-      setError('保存失败，已恢复上次的收藏和常用顺序。');
+      setError('保存失败，已恢复上次的收藏。');
     }).finally(() => {
       if (current === request.current) setSaving(false);
     });
   }
 
-  return { preferences, saving, error, save, retry: () => setReload(value => value + 1) };
+  return { ids: preferences?.favorites, saving, error, toggle, retry: () => setReload(value => value + 1) };
 }

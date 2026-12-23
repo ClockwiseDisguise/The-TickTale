@@ -177,7 +177,7 @@ it('reads a script and follows role links back to the script and index offline',
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('saves favorites from the index and confirms removing a pinned script from its preview', async () => {
+it('saves favorites from the index and removes a previously pinned favorite in one click from its preview', async () => {
   const saves: unknown[] = [];
   vi.stubGlobal('fetch', vi.fn(async (path: string, options: RequestInit) => {
     if (path !== '/api/scripts/preferences') throw new Error(`Unexpected request: ${path}`);
@@ -197,9 +197,7 @@ it('saves favorites from the index and confirms removing a pinned script from it
   fireEvent.click(screen.getByRole('button', { name: '查看愚者欢宴的剧本详情' }));
   expect(await screen.findByText('异端分子与男爵至多一者在场。', {}, { timeout: 5000 })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '取消收藏愚者欢宴' }));
-  expect(screen.getByRole('dialog').textContent).toContain('移出常用剧本');
-  expect(saves).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: '确定' }));
+  expect(screen.queryByRole('dialog', { name: '取消收藏' })).toBeNull();
   await screen.findByRole('button', { name: '收藏愚者欢宴' });
   expect(saves.at(-1)).toEqual({ favorites: ['tb'], pinned: [] });
 });

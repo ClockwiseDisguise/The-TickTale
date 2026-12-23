@@ -40,31 +40,21 @@ function openPicker() {
   fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
 }
 
-function openQuickPicks() {
-  openPicker();
-  fireEvent.click(screen.getByRole('button', { name: '常用', expanded: false }));
-}
-
 afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
-it('常用默认收起，常用剧本可直接选用，展开后不会重复列出', async () => {
-  library([script()]);
+it('选本只提供全部、我的剧本和收藏，筛选时不改变本局剧本', async () => {
+  library([script()], { favorites: ['tb', 'script-9'], pinned: ['tb'] });
   const send = hostPanel();
   openPicker();
-  await screen.findByRole('button', { name: '选用鸦影镇' });
-  expect(screen.queryByRole('group', { name: '常用剧本' })).toBeNull();
-  expect(screen.queryByRole('button', { name: '管理常用' })).toBeNull();
+  await screen.findByRole('button', { name: '取消收藏鸦影镇' });
+  expect(screen.queryByText(/常用|拖动排序/)).toBeNull();
+  expect(screen.getByRole('button', { name: '全部', pressed: true })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '我的剧本' }));
   expect(screen.queryByRole('button', { name: '选用黯月初升' })).toBeNull();
   expect(screen.getByRole('button', { name: '选用鸦影镇' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '全部' }));
-  fireEvent.click(screen.getByRole('button', { name: '常用', expanded: false }));
-  const quick = await screen.findByRole('group', { name: '常用剧本' });
-  expect(within(quick).getByRole('button', { name: '鸦影镇' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '选用鸦影镇' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
-  fireEvent.click(screen.getByRole('button', { name: '返回选择' }));
-  fireEvent.click(screen.getByRole('button', { name: '常用', expanded: true }));
+  fireEvent.click(screen.getByRole('button', { name: '收藏' }));
+  expect(screen.getByRole('button', { name: '当前剧本暗流涌动' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: '选用黯月初升' })).toBeNull();
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: '选用鸦影镇' }));
   expect(send).toHaveBeenCalledWith({ type: 'script', script: expect.objectContaining({ id: 'script-9' }) });
@@ -76,10 +66,10 @@ it('offers held library scripts beside the built-in ones and selects the whole s
   expect(screen.queryByText('全部剧本')).toBeNull();
   expect(screen.queryByRole('group', { name: '常用剧本' })).toBeNull();
   expect(screen.queryByRole('button', { name: '管理常用' })).toBeNull();
-  openQuickPicks();
-  const card = await screen.findByRole('button', { name: '鸦影镇' });
+  openPicker();
+  const card = await screen.findByRole('button', { name: '选用鸦影镇' });
   expect(card.querySelector('img')?.getAttribute('src')).toBe('/compact/script-icon/custom-script.webp');
-  expect(screen.getByRole('button', { name: /暗流涌动/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '当前剧本暗流涌动' })).toBeTruthy();
   fireEvent.click(card);
   expect(send).toHaveBeenCalledWith({ type: 'script', script: { id: 'script-9', name: '鸦影镇', roles: ['imp', 'poisoner', 'washerwoman', 'librarian', 'empath'], minPlayers: 5, maxPlayers: 5 } });
 });
@@ -89,9 +79,9 @@ it('marks the selected library script from the room snapshot', async () => {
   const base = hostSnapshot({ phase: 'setup' });
   hostPanel({ ...base, scriptId: 'script-9', script: { id: 'script-9', name: '鸦影镇', roles: ['Imp', 'Poisoner', 'Washerwoman', 'Librarian', 'Empath'], minPlayers: 5, maxPlayers: 15 } });
   expect(screen.getByRole('button', { name: '选择剧本' }).textContent).toContain('鸦影镇');
-  openQuickPicks();
-  expect((await screen.findByRole('button', { name: '鸦影镇' })).getAttribute('aria-pressed')).toBe('true');
-  expect(screen.getByRole('button', { name: /暗流涌动/ }).getAttribute('aria-pressed')).toBe('false');
+  openPicker();
+  expect(await screen.findByRole('button', { name: '当前剧本鸦影镇' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '选用暗流涌动' })).toBeTruthy();
 });
 
 it('can replace a room copy after a held script was edited under its existing id', async () => {
@@ -99,9 +89,9 @@ it('can replace a room copy after a held script was edited under its existing id
   const send = hostPanel(hostSnapshot({ phase: 'setup', scriptId: 'script-9', script: {
     id: 'script-9', name: '鸦影镇', roles: ['Imp', 'Poisoner', 'Washerwoman', 'Librarian', 'Butler'], minPlayers: 5, maxPlayers: 15,
   } }));
-  openQuickPicks();
-  const card = await screen.findByRole('button', { name: '鸦影镇' });
-  expect(card.getAttribute('aria-pressed')).toBe('false');
+  openPicker();
+  const card = await screen.findByRole('button', { name: '选用鸦影镇' });
+  expect(screen.queryByRole('button', { name: '当前剧本鸦影镇' })).toBeNull();
   fireEvent.click(card);
   expect(send).toHaveBeenCalledWith({ type: 'script', script: expect.objectContaining({ id: 'script-9', roles: script().roles }) });
 });
@@ -109,9 +99,9 @@ it('can replace a room copy after a held script was edited under its existing id
 it('explains why a library script whose roles are unregistered or disabled cannot be chosen', async () => {
   library([script({ roles: ['imp', 'ghost-role'] }), script({ id: 'script-8', name: '旧镇', roles: ['imp', 'poisoner'] })]);
   const send = hostPanel(hostSnapshot({ phase: 'setup', roles: roles.map(role => role.id === 'poisoner' ? { ...role, enabled: false } : role) }));
-  openQuickPicks();
-  const unregistered = await screen.findByRole('button', { name: /鸦影镇/ }) as HTMLButtonElement;
-  const disabled = screen.getByRole('button', { name: /旧镇/ }) as HTMLButtonElement;
+  openPicker();
+  const unregistered = await screen.findByRole('button', { name: '选用鸦影镇' }) as HTMLButtonElement;
+  const disabled = screen.getByRole('button', { name: '选用旧镇' }) as HTMLButtonElement;
   expect([unregistered.disabled, disabled.disabled]).toEqual([false, false]);
   expect([unregistered.getAttribute('aria-disabled'), disabled.getAttribute('aria-disabled')]).toEqual(['true', 'true']);
   fireEvent.click(unregistered);
@@ -125,8 +115,8 @@ it('selects a library script for an AI host as well', async () => {
   const state = playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true });
   state.network.enabledRoleIds = ROLES.map(role => role.id);
   render(<PublicSetupPanel snapshot={state} send={send} />);
-  openQuickPicks();
-  fireEvent.click(await screen.findByRole('button', { name: '鸦影镇' }));
+  openPicker();
+  fireEvent.click(await screen.findByRole('button', { name: '选用鸦影镇' }));
   expect(send).toHaveBeenCalledWith({ type: 'script', script: expect.objectContaining({ id: 'script-9' }) });
 });
 
@@ -144,31 +134,31 @@ it('explains an empty or unreadable library without hiding the built-in scripts'
   expect(screen.getByRole('button', { name: '当前剧本暗流涌动' })).toBeTruthy();
 });
 
-it('persists reordering, limits quick picks to six and keeps removed scripts in favorites', async () => {
-  const pinned = ['tb', 'bmr', 'snv', 'ngj', 'afff', 'over-the-river'];
-  const favorites = [...pinned, 'script-9'];
-  const saved = library([script()], { favorites, pinned });
+it('收藏包含旧常用，不再限制六部，点星标直接取消并在重开后保持', async () => {
+  const pinned = ['bmr', 'tb', 'snv', 'ngj', 'afff', 'over-the-river'];
+  const saved = library([script()], { favorites: [...pinned], pinned });
   const send = hostPanel();
-  openQuickPicks();
-  await screen.findByRole('button', { name: '无上愉悦' });
-  fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
-  const add = screen.getByRole<HTMLButtonElement>('button', { name: '加入常用鸦影镇' });
-  expect(add.disabled).toBe(true);
-  fireEvent.keyDown(screen.getByRole('button', { name: /黯月初升，第2位/ }), { key: 'ArrowUp' });
-  const remove = screen.getByRole<HTMLButtonElement>('button', { name: '移出常用暗流涌动' });
-  await waitFor(() => expect(remove.disabled).toBe(false));
-  expect(saved().pinned.slice(0, 2)).toEqual(['bmr', 'tb']);
-  fireEvent.click(remove);
-  await waitFor(() => expect(add.disabled).toBe(false));
-  fireEvent.click(add);
-  await waitFor(() => expect(saved()).toEqual({ favorites, pinned: ['bmr', 'snv', 'ngj', 'afff', 'over-the-river', 'script-9'] }));
+  openPicker();
+  await screen.findByRole('button', { name: '取消收藏黯月初升' });
+  fireEvent.click(screen.getByRole('button', { name: '收藏鸦影镇' }));
+  await waitFor(() => expect(saved().favorites).toEqual([...pinned, 'script-9']));
+  fireEvent.click(screen.getByRole('button', { name: '收藏' }));
+  const cards = () => within(screen.getByRole('dialog')).getAllByRole('button', { name: /^(选用|当前剧本)/ });
+  expect(cards().map(card => card.querySelector('strong')?.textContent)).toEqual([
+    '暗流涌动', '黯月初升', '梦殒春宵', '无上愉悦', '愚者欢宴', 'Over the River', '鸦影镇',
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: '取消收藏黯月初升' }));
+  await waitFor(() => expect(saved().favorites).not.toContain('bmr'));
+  expect(saved().pinned).not.toContain('bmr');
+  expect(screen.queryByRole('button', { name: '选用黯月初升' })).toBeNull();
   expect(send).not.toHaveBeenCalled();
   cleanup();
   hostPanel();
-  openQuickPicks();
-  await screen.findByRole('button', { name: '鸦影镇' });
-  const quick = screen.getByRole('group', { name: '常用剧本' });
-  expect(within(quick).getAllByRole('button').map(node => node.textContent)).toEqual(['黯月初升', '梦殒春宵', '无上愉悦', '愚者欢宴', 'Over the River', '鸦影镇']);
+  openPicker();
+  await screen.findByRole('button', { name: '取消收藏鸦影镇' });
+  fireEvent.click(screen.getByRole('button', { name: '收藏' }));
+  expect(cards()).toHaveLength(6);
+  expect(screen.queryByRole('button', { name: '选用黯月初升' })).toBeNull();
   const current = screen.getByRole('button', { name: '查看本局剧本详情' });
   expect(screen.getByRole('button', { name: '选择剧本' }).textContent).toContain('暗流涌动');
   fireEvent.click(current);
@@ -213,7 +203,7 @@ it('编辑房间副本保留原本角色，勾选保存才新建剧本，保存�
   expect(await screen.findByRole('button', { name: '选用鸦影镇' })).toBeTruthy();
 });
 
-it('selects the entire official script from search without changing quick picks', async () => {
+it('selects the entire official script from search without changing favorites', async () => {
   const saved = library([]);
   const all = ROLES.map(role => ({ id: publicRoleAssetId(role.id), icon: role.id, team: role.category, name: role.name, enabled: true }));
   const send = hostPanel(hostSnapshot({ phase: 'setup', roles: all }));
@@ -225,7 +215,7 @@ it('selects the entire official script from search without changing quick picks'
       'clockmaker', 'investigator', 'empath', 'chambermaid', 'artist', 'sage', 'drunk', 'klutz', 'scarlet-woman', 'baron', 'imp',
     ]),
   } });
-  expect(saved().pinned).toEqual(['tb', 'bmr', 'snv']);
+  expect(saved().favorites).toEqual(['tb', 'bmr', 'snv']);
 });
 
 it('keeps the Catfishing edition note in the tooltip and sends only its 24 playable roles', async () => {
@@ -249,26 +239,26 @@ it('keeps the Catfishing edition note in the tooltip and sends only its 24 playa
 it('refreshes on conflict instead of overwriting favorites saved from another page', async () => {
   const saved = library([script()]);
   hostPanel();
-  openQuickPicks();
-  await screen.findByRole('button', { name: '鸦影镇' });
-  fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
+  openPicker();
+  await screen.findByRole('button', { name: '取消收藏鸦影镇' });
+  fireEvent.click(screen.getByRole('button', { name: '收藏' }));
   saved().favorites.push('ngj');
-  fireEvent.click(screen.getByRole('button', { name: '移出常用鸦影镇' }));
+  fireEvent.click(screen.getByRole('button', { name: '取消收藏鸦影镇' }));
   expect(await screen.findByText(/其他页面已修改/)).toBeTruthy();
-  expect(screen.getByRole('button', { name: '加入常用无上愉悦' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '取消收藏无上愉悦' })).toBeTruthy();
   expect(saved().pinned).toContain('script-9');
 });
 
-it('rolls back an unsuccessful write instead of presenting the new order as saved', async () => {
+it('restores the favorite after an unsuccessful write', async () => {
   library([script()]);
   hostPanel();
-  openQuickPicks();
-  await screen.findByRole('button', { name: '鸦影镇' });
-  fireEvent.click(screen.getByRole('button', { name: '管理常用' }));
+  openPicker();
+  await screen.findByRole('button', { name: '取消收藏鸦影镇' });
+  fireEvent.click(screen.getByRole('button', { name: '收藏' }));
   vi.mocked(fetch).mockRejectedValueOnce(new Error('网络不可用'));
-  fireEvent.click(screen.getByRole('button', { name: '移出常用鸦影镇' }));
+  fireEvent.click(screen.getByRole('button', { name: '取消收藏鸦影镇' }));
   expect(await screen.findByText(/保存失败/)).toBeTruthy();
-  expect(screen.getByRole('button', { name: '移出常用鸦影镇' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '取消收藏鸦影镇' })).toBeTruthy();
 });
 
 it('shows the custom script artwork and player range for an unknown script id', () => {

@@ -1266,9 +1266,8 @@ it.each([0, 1])('automatically selects and submits outsider adjustment %i withou
   mockDialogMethods();
   render(createElement(Workbench));
   fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
-  fireEvent.click(screen.getByRole('button', { name: '常用', expanded: false }));
-  const scriptChoices = within(screen.getByRole('group', { name: '常用剧本' })).getAllByRole('button');
-  expect(scriptChoices.map(button => button.querySelector('strong')?.textContent)).toEqual(['暗流涌动', '黯月初升', '梦殒春宵']);
+  const scriptChoices = within(screen.getByRole('dialog', { name: '选择剧本' })).getAllByRole('button', { name: /^选用/ });
+  expect(scriptChoices.slice(0, 3).map(button => button.querySelector('strong')?.textContent)).toEqual(['暗流涌动', '黯月初升', '梦殒春宵']);
   fireEvent.click(screen.getByRole('button', { name: '关闭弹窗' }));
   expect(adapter.getSnapshot().scriptId).toBe('setup-fixture');
   const roles = ['Balloonist', 'Washerwoman', adjustment === 0 ? 'Investigator' : 'Butler', 'Poisoner', 'Imp'];

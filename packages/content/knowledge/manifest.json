@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-22.1",
+  "version": "wiki-2026-12-24.1",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -2009,10 +2009,10 @@
     "roles/Guhuoniao.json": "f9ce4bf5f890e1d0d87916260842ba87ced8f2f34aeaaaf35c829deb67e6433e",
     "articles/rules.json": "46888f65ab2008df9cacb6decbdd4408b5f56c1f63add80322f6b3395b343f19",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
-    "articles/guide.json": "2cc009e79563a688ce3b3e41b4e4a4edded5f498c076767c884851367c6f6dd7",
+    "articles/guide.json": "a1e82b28e9f78811dfb7b4b728de9b55342e35f669efa789b4968c8882876cf2",
     "roles-index.json": "067bad6e9171d37ae75352358e0bc6096d4788d5e392dbea9def9d10d4672e65",
     "role-catalogue": "07bf78c8134636e359b7170a1b35a496cec5127936afafd65b43e7bf8a531f06",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "2755897ff7e102c993e2d61d068746cd90f68c6871517bffecf4ca14a7512072"
+  "sha256": "f799ccda91a8fdacc997fce758f6b32e00ed62d72d012752a2e1881644de759b"
 }

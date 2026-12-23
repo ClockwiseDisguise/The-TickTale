@@ -16,10 +16,9 @@ it('uses unified script cards for the three base scripts even when Balloonist is
   state.network.enabledRoleIds = ROLES.map(role => role.id);
   render(<PublicSetupPanel snapshot={state} send={send} />);
   fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
-  fireEvent.click(screen.getByRole('button', { name: '常用', expanded: false }));
-  expect(screen.getByRole('button', { name: /暗流涌动/ })).toBeTruthy();
-  expect(screen.getByRole('button', { name: /黯月初升/ })).toBeTruthy();
-  const snv = screen.getByRole('button', { name: /梦殒春宵/ });
+  expect(screen.getByRole('button', { name: '当前剧本暗流涌动' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '选用黯月初升' })).toBeTruthy();
+  const snv = screen.getByRole('button', { name: '选用梦殒春宵' });
   fireEvent.click(snv);
   expect(send).toHaveBeenCalledWith({ type: 'script', script: expect.objectContaining({ id: 'snv', name: '梦殒春宵', minPlayers: 5, maxPlayers: 15 }) });
 });
