@@ -431,9 +431,11 @@ export const admissionPluginStatusSchema = admissionPluginDescriptorSchema.exten
 });
 
 export const adminAdmissionPluginListResponseSchema = z.strictObject({
+  captchaEnabled: z.boolean().optional(),
   plugins: z.array(admissionPluginStatusSchema).max(64),
 });
 
+export const adminCaptchaSettingsSchema = z.strictObject({ enabled: z.boolean() });
 export const updateAdmissionPluginRequestSchema = z.strictObject({ enabled: z.boolean() });
 
 export const adminAdmissionPluginResponseSchema = z.strictObject({ plugin: admissionPluginStatusSchema });

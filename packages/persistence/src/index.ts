@@ -5,6 +5,7 @@ export type { PostgresDatabase } from './postgres/client.js';
 export { migratePostgresDatabase } from './postgres/migrate.js';
 export { createPostgresAccountRepository } from './postgres/repositories/account-repository.js';
 export { createPostgresAdmissionPluginStateRepository } from './postgres/repositories/admission-plugin-state-repository.js';
+export { createCaptchaSettings, createPostgresCaptchaSettings, type CaptchaSettings } from './captcha-settings.js';
 export { createPostgresAiPresetRepository } from './postgres/repositories/ai-preset-repository.js';
 export { createPostgresAiSettingsRepository } from './postgres/repositories/ai-settings-repository.js';
 export { createPostgresAiTrialRepository } from './postgres/repositories/ai-trial-repository.js';

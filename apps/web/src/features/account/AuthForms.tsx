@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenText, LoaderCircle, RefreshCw, VenetianMask } from 'lucide-react';
-import type { AdmissionPluginDescriptorDto, PublicConfigDto } from '@ticktale/protocol';
+import type { AdmissionPluginDescriptorDto, CaptchaChallenge } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
 import { allowPageAutoFocus } from '../../shared/mobileInput';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
@@ -11,20 +11,27 @@ import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
 import { ClockHeading } from '../lobby/ClockHeading';
 import { GuestEntry } from './GuestEntry';
-import { getCapabilities, getCaptcha, remoteLogin, remoteRegister, type Captcha } from './remoteTransport';
+import { getCapabilities, getCaptcha, remoteLogin, remoteRegister } from './remoteTransport';
 
 function useAuthOptions(notify: Notify) {
-  const [config, setConfig] = useState<PublicConfigDto | null>(null);
+  const [plugins, setPlugins] = useState<AdmissionPluginDescriptorDto[] | null>(null);
+  const [captchaEnabled, setCaptchaEnabled] = useState<boolean | null>(null);
   const [configError, setConfigError] = useState('');
   async function loadConfig() {
     setConfigError('');
-    try { setConfig(await getCapabilities()); }
-    catch { setConfigError('暂时无法注册。'); }
+    try {
+      const config = await getCapabilities();
+      setPlugins(config.admissionPlugins);
+      setCaptchaEnabled(config.captchaEnabled ?? true);
+    } catch {
+      setConfigError('暂时无法注册。');
+      // 准入配置暂时不可用时，登录仍可通过验证码接口确认当前要求。
+      setCaptchaEnabled(true);
+    }
   }
   useEffect(() => { const message = takeAuthNotice(); if (message) notify(message, 'info'); }, [notify]);
   useEffect(() => { void loadConfig(); }, []);
-  const plugins = config?.admissionPlugins ?? null;
-  return { config, configError, loadConfig, plugins };
+  return { configError, loadConfig, plugins, captchaEnabled, setCaptchaEnabled };
 }
 
 export function AuthForm({ registration, invitationParams = null, onLogin, onNavigate, onBackToInvite, onAbout, notify }: {
@@ -42,17 +49,22 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
   const [guest, setGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [challenge, setChallenge] = useState<Captcha | null>(null);
-  const { config, configError, loadConfig, plugins } = useAuthOptions(notify);
+  const [challenge, setChallenge] = useState<CaptchaChallenge | null>(null);
+  const { configError, loadConfig, plugins, captchaEnabled, setCaptchaEnabled } = useAuthOptions(notify);
   async function refreshCaptcha(announceFailure = false) {
-    try { setChallenge(await getCaptcha()); setValues(v => ({ ...v, captcha: '' })); }
-    catch (failure) {
+    if (!captchaEnabled) return;
+    try {
+      const next = await getCaptcha();
+      if (!next) setCaptchaEnabled(false);
+      setChallenge(next);
+      setValues(v => ({ ...v, captcha: '' }));
+    } catch (failure) {
       const message = failure instanceof Error ? failure.message : '验证码加载失败，请重试';
       if (announceFailure) notify(message, 'error'); else setError(message);
     }
   }
   useEffect(() => { setError(''); setGuest(false); if (registration) setCreated(false); }, [registration]);
-  useEffect(() => { void refreshCaptcha(); }, []);
+  useEffect(() => { void refreshCaptcha(); }, [captchaEnabled]);
   const params: Record<string, string> = invitationParams ?? {};
   // 多个插件声明同名参数时，取 descriptor 顺序里的第一个。
   const linkedPlugin = plugins?.find(plugin => plugin.linkParam !== undefined && params[plugin.linkParam.param] !== undefined) ?? null;
@@ -65,7 +77,7 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
     : credentials;
   const admissionReady = selected !== null
     && selected.fields.every(field => !field.required || (filled[field.name] ?? '').trim().length > 0);
-  const valid = !!challenge && !!values.captcha.trim() && !!values.username.trim() && !!values.password
+  const valid = (captchaEnabled === false || (!!challenge && !!values.captcha.trim())) && !!values.username.trim() && !!values.password
     && (!registration || (!!selected && admissionReady && !!values.email.trim() && !!values.displayName.trim()
       && [...values.password].length >= 8 && values.password === values.confirmation));
   const change = (field: keyof typeof values, value: string) => { setValues(current => ({ ...current, [field]: value })); setError(''); };
@@ -96,13 +108,14 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
     if (busy) return;
     setBusy(true); setError('');
     try {
+      const captcha = captchaEnabled && challenge ? { captchaId: challenge.id, captcha: values.captcha } : undefined;
       const profile = registering
         ? await remoteRegister({
           username: username.trim(), email: values.email.trim(), displayName: values.displayName.trim(), password,
           admission: { pluginId: selected!.id, credentials: submittedCredentials() },
-          captchaId: challenge!.id, captcha: values.captcha,
+          ...captcha,
         })
-        : await remoteLogin(username, password, challenge!.id, values.captcha);
+        : await remoteLogin(username, password, captcha?.captchaId, captcha?.captcha);
       if (registering) {
         setCreated(true);
         setChallenge(null);
@@ -113,6 +126,11 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
         onNavigate('login');
       } else onLogin(profile);
     } catch (failure) {
+      if (!captchaEnabled && failure instanceof HttpFailure && failure.code === 'captcha-invalid') {
+        setCaptchaEnabled(true);
+        setError('管理员已开启图形验证码，请填写后重试。');
+        return;
+      }
       const message = failure instanceof Error ? failure.message : '无法连接服务器，请稍后重试';
       if (failure instanceof HttpFailure && failure.status >= 400 && failure.status < 500 && failure.status !== 408 && failure.status !== 429) setError(message);
       else notify(message, 'error');
@@ -140,9 +158,9 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
         </nav>}
         {registration && (configError
           ? <p className="inline-error" role="alert">{configError} <button type="button" className="text-button" onClick={() => void loadConfig()}>重试</button></p>
-          : config === null
+          : plugins === null
             ? <p className="auth-privacy" role="status">正在加载注册配置…</p>
-            : plugins !== null && plugins.length === 0 && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>)}
+            : plugins.length === 0 && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>)}
         <form onSubmit={submit} className="form-grid auth-form" aria-labelledby="auth-form-title" noValidate>
           <div className="auth-form-pair">
             <Field label="用户名" hint={registration ? '注册后不可修改' : undefined}><input name="username" autoFocus={!registration && !created && !onBackToInvite && allowPageAutoFocus()} autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
@@ -159,11 +177,11 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
           {registration && selected?.fields.map(field => <Field key={field.name} label={field.label} hint={field.hint}>
             <input aria-label={field.label} name={field.name} autoComplete="off" inputMode={field.inputMode} maxLength={field.maxLength} value={filled[field.name] ?? ''} placeholder={`输入${field.label}`} onChange={event => changeCredential(field.name, event.target.value)} />
           </Field>)}
-          <div className="auth-captcha">
+          {captchaEnabled && <div className="auth-captcha">
             <Field label="验证码"><input name="captcha" placeholder="输入验证码" value={values.captcha} autoComplete="off" maxLength={16} onChange={event => change('captcha', event.target.value)} /></Field>
             <div className="captcha-image">{challenge && <img src={challenge.image} alt="登录验证码" />}</div>
             <button type="button" className="refresh-button" aria-label="刷新验证码" title="刷新验证码" disabled={busy} onClick={() => void refreshCaptcha(!!challenge)}><RefreshCw size={18} /></button>
-          </div>
+          </div>}
           {error && <p className="inline-error" role="alert">{error}</p>}
           <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
         </form>

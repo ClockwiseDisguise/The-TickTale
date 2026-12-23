@@ -1,6 +1,6 @@
 import {
-  captchaChallengeSchema, currentAccountResponseSchema, guestSessionRequestSchema, loginRequestSchema, loginResponseSchema,
-  logoutResponseSchema, registerRequestSchema, registerResponseSchema, type LoginRequest, type RegisterRequest,
+  captchaResponseSchema, currentAccountResponseSchema, guestSessionRequestSchema, loginResponseSchema, loginWithOptionalCaptchaSchema,
+  logoutResponseSchema, registerRequestSchema, registerResponseSchema, registerWithOptionalCaptchaSchema,
 } from '@ticktale/protocol';
 import { renderCaptchaImage } from '../../../application/accounts/captcha/captcha-image.js';
 import { readJsonBody } from '../body.js';
@@ -16,6 +16,12 @@ export async function handleAuthRoutes(
   limiter: RateLimiter,
   admissionLimiter: RateLimiter,
 ): Promise<boolean> {
+  function verifyCaptcha(input: { captchaId?: string; captcha?: string }) {
+    if (!deps.captchaSettings.enabled) return;
+    if (!input.captchaId || !input.captcha) throw new HttpError(400, 'captcha-invalid', 'captcha is required');
+    deps.captcha.consume(input.captchaId, input.captcha);
+  }
+
   function setAccountCookie(cookie: string) {
     const guests = deps.roomGuests;
     res.setHeader('Set-Cookie', guests?.revoke(req.headers.cookie)
@@ -34,8 +40,12 @@ export async function handleAuthRoutes(
   }
   if (method === 'GET' && path === '/api/auth/captcha') {
     guardRateLimit(limiter, req, path);
+    if (!deps.captchaSettings.enabled) {
+      sendJson(res, 200, captchaResponseSchema.parse({ enabled: false }));
+      return true;
+    }
     const challenge = deps.captcha.issue();
-    sendJson(res, 200, captchaChallengeSchema.parse({
+    sendJson(res, 200, captchaResponseSchema.parse({
       id: challenge.id,
       image: renderCaptchaImage(challenge.code),
       expiresAt: challenge.expiresAt,
@@ -54,13 +64,13 @@ export async function handleAuthRoutes(
       parseBody(registerRequestSchema.partial(), body);
       throw new HttpError(403, 'registration-disabled', 'registration is disabled');
     }
-    const input = parseBody<RegisterRequest>(registerRequestSchema, body);
+    const input = parseBody(registerWithOptionalCaptchaSchema, body);
     if (!effective.some((plugin) => plugin.descriptor.id === input.admission.pluginId)) {
       throw new HttpError(400, 'admission-plugin-not-found', 'admission plugin is not available');
     }
     const ip = req.socket.remoteAddress ?? 'unknown';
     guardRateLimitKey(admissionLimiter, `${ip}:${input.admission.pluginId}`, 'admission-rate-limited');
-    deps.captcha.consume(input.captchaId, input.captcha);
+    verifyCaptcha(input);
     const profile = await deps.accounts.register(input);
     sendJson(res, 201, registerResponseSchema.parse(profile));
     return true;
@@ -68,8 +78,8 @@ export async function handleAuthRoutes(
 
   if (method === 'POST' && path === '/api/auth/login') {
     guardRateLimit(limiter, req, path);
-    const input = parseBody<LoginRequest>(loginRequestSchema, await readJsonBody(req, deps.bodyLimitBytes));
-    deps.captcha.consume(input.captchaId, input.captcha);
+    const input = parseBody(loginWithOptionalCaptchaSchema, await readJsonBody(req, deps.bodyLimitBytes));
+    verifyCaptcha(input);
     const grant = await deps.accounts.login(input);
     setAccountCookie(sessionCookie(deps.cookieName, grant.token, grant.expiresAt, deps.secureCookies));
     sendJson(res, 200, loginResponseSchema.parse({ profile: grant.profile, expiresAt: grant.expiresAt }));

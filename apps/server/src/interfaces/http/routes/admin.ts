@@ -4,12 +4,13 @@ import type {
   AvatarFrameService, BubbleThemeService, CardBackService, InvitationCodeService,
 } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
+import type { CaptchaSettings } from '@ticktale/persistence';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
   adminAdmissionPluginListResponseSchema, adminAdmissionPluginResponseSchema,
   adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema,
-  adminCardBackListResponseSchema,
+  adminCaptchaSettingsSchema, adminCardBackListResponseSchema,
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
   adminServerStatusResponseSchema, adminUsageQuerySchema, adminUsageResponseSchema,
   adminGuestUsageQuerySchema, adminGuestUsageResponseSchema, type AdminGuestUsageQuery, type AdminGuestUsageResponse,
@@ -47,6 +48,7 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
   readonly admissions: AdmissionSettings;
+  readonly captchaSettings: CaptchaSettings;
   readonly aiPresets: AiPresetService;
   readonly avatarFrames: AvatarFrameService;
   readonly bubbleThemes: BubbleThemeService;
@@ -501,13 +503,23 @@ export async function handleAdminRoutes(
     return true;
   }
 
+  if (method === 'PATCH' && path === '/api/admin/captcha') {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    const { enabled } = parseBody(adminCaptchaSettingsSchema, await readJsonBody(req, deps.bodyLimitBytes));
+    await deps.captchaSettings.setEnabled(enabled, actor.id);
+    logAction(deps.logger, actor.id, enabled ? 'captcha.enable' : 'captcha.disable', 'login-register');
+    sendJson(res, 200, { enabled });
+    return true;
+  }
+
   if (method === 'GET' && path === '/api/admin/admission-plugins') {
     const actor = await requireAdmin(req, deps);
     guardRateLimitKey(limiter, `admin:${actor.id}`);
     const statuses = await deps.admissions.list();
     const profiles = await accountProfiles(statuses.flatMap(status => status.updatedBy ? [status.updatedBy] : []), deps.administration);
     const plugins = statuses.map(status => admissionPluginStatus(status, status.updatedBy ? profiles.get(status.updatedBy) ?? null : undefined));
-    sendJson(res, 200, adminAdmissionPluginListResponseSchema.parse({ plugins }));
+    sendJson(res, 200, adminAdmissionPluginListResponseSchema.parse({ plugins, captchaEnabled: deps.captchaSettings.enabled }));
     return true;
   }
 

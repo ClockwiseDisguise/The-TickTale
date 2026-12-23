@@ -1,9 +1,9 @@
 import {
   accountProfileSchema, aiPresetListResponseSchema, aiSettingsResponseSchema, aiSettingsTestResponseSchema,
-  avatarFrameListResponseSchema, bubbleThemeListResponseSchema, cardBackListResponseSchema,
+  avatarFrameListResponseSchema, bubbleThemeListResponseSchema, captchaResponseSchema, cardBackListResponseSchema,
   deleteAiSettingsResponseSchema, loginResponseSchema, publicAccountProfileResponseSchema, publicConfigSchema,
   updateAiTrialModeResponseSchema,
-  type AdmissionRequestDto, type PublicAccountProfileDto, type PublicConfigDto, type TestAiSettingsRequest,
+  type CaptchaChallenge, type PublicAccountProfileDto, type PublicConfigDto, type RegisterWithOptionalCaptcha, type TestAiSettingsRequest,
   type UpdateAiSettingsRequest, type UpdateAiTrialModeRequest,
 } from '@ticktale/protocol';
 import type { ProfilePatch, PublicPlayerProfile, PublicUserProfile, UserProfile } from '../../shared/types';
@@ -70,18 +70,20 @@ export const updateAiTrialMode = async (input: UpdateAiTrialModeRequest) => upda
 export const testAiSettings = async (input: TestAiSettingsRequest) => aiSettingsTestResponseSchema.parse(await http('/accounts/me/ai-settings/test', input, 'POST'));
 export const clearAiSettings = async () => deleteAiSettingsResponseSchema.parse(await http('/accounts/me/ai-settings', undefined, 'DELETE'));
 
-export async function remoteLogin(username: string, password: string, captchaId: string, captcha: string): Promise<UserProfile> {
+export async function remoteLogin(username: string, password: string, captchaId?: string, captcha?: string): Promise<UserProfile> {
   const browserId = browserScopedId();
   const grant = loginResponseSchema.parse(await http('/auth/login', {
     username: username.trim(), password, captchaId, captcha, ...(browserId ? { browserId } : {}),
   }));
   return remoteProfile(grant.profile);
 }
-export async function remoteRegister(input: { username: string; email: string; displayName: string; password: string; admission: AdmissionRequestDto; captchaId: string; captcha: string }): Promise<UserProfile> {
+export async function remoteRegister(input: RegisterWithOptionalCaptcha): Promise<UserProfile> {
   return remoteProfile(accountProfileSchema.parse(await http('/auth/register', input)));
 }
 export async function remoteLogout(): Promise<void> { await http('/auth/logout', {}); }
 
-export interface Captcha { id: string; image: string; expiresAt: number }
-export const getCaptcha = () => http<Captcha>('/auth/captcha');
+export async function getCaptcha(): Promise<CaptchaChallenge | null> {
+  const result = captchaResponseSchema.parse(await http('/auth/captcha'));
+  return 'enabled' in result ? null : result;
+}
 export const getCapabilities = async (): Promise<PublicConfigDto> => publicConfigSchema.parse(await http('/config'));

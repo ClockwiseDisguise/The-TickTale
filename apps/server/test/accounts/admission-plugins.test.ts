@@ -112,6 +112,52 @@ async function startLoggingServer(
   };
 }
 
+describe('login and registration captcha', () => {
+  it('allows only administrators to change the setting and only accepts booleans', async () => {
+    const server = await startServer();
+    const patch = (body: unknown, cookie?: string) => request(server, '/api/admin/captcha', { method: 'PATCH', cookie, body });
+    expect((await patch({ enabled: false })).status).toBe(401);
+    expect((await patch({ enabled: false }, server.userCookie)).status).toBe(403);
+    expect((await patch({ enabled: 'false' }, server.adminCookie)).status).toBe(400);
+    expect((await patch({ enabled: false, extra: true }, server.adminCookie)).status).toBe(400);
+    expect(await (await request(server, '/api/config')).json()).toMatchObject({ captchaEnabled: true });
+  });
+
+  it('enforces the current setting on both routes without changing admission or password checks', async () => {
+    const server = await startServer();
+    const toggle = async (enabled: boolean) => {
+      const response = await request(server, '/api/admin/captcha', { method: 'PATCH', cookie: server.adminCookie, body: { enabled } });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ enabled });
+      expect(await (await request(server, '/api/config')).json()).toMatchObject({ captchaEnabled: enabled });
+      const admin = await request(server, '/api/admin/admission-plugins', { cookie: server.adminCookie });
+      expect(await admin.json()).toMatchObject({ captchaEnabled: enabled });
+    };
+    const credentials = { username: 'newcomer', password: PASSWORD };
+    const account = { ...credentials, email: 'newcomer@qq.com', displayName: '新人', admission: { pluginId: 'open', credentials: {} } };
+    const register = (body = account) => request(server, '/api/auth/register', { method: 'POST', body });
+    const login = (body: unknown = credentials) => request(server, '/api/auth/login', { method: 'POST', body });
+    expect((await register()).status).toBe(400);
+    expect((await login()).status).toBe(400);
+    expect((await login({ ...credentials, captchaEnabled: false })).status).toBe(400);
+
+    await toggle(false);
+    expect(await (await request(server, '/api/auth/captcha')).json()).toEqual({ enabled: false });
+    expect(await errorCode(await register({ ...account, admission: { pluginId: 'unknown', credentials: {} } }))).toBe('admission-plugin-not-found');
+    expect((await register()).status).toBe(201);
+    expect((await login({ ...credentials, password: 'wrong' })).status).toBe(401);
+    expect((await login()).status).toBe(200);
+    await setEnabled(server, 'open', false);
+    expect((await register()).status).toBe(403);
+    await setEnabled(server, 'open', true);
+
+    await toggle(true);
+    expect(await errorCode(await register())).toBe('captcha-invalid');
+    expect(await errorCode(await login())).toBe('captcha-invalid');
+    expect((await login({ ...credentials, ...solvedCaptcha(server.captcha) })).status).toBe(200);
+  });
+});
+
 describe('admin admission plugin HTTP API', () => {
   it('requires an administrator for listing and toggling', async () => {
     const server = await startServer({}, { admissionPlugins: instrument([]) });

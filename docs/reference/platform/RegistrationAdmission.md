@@ -96,12 +96,12 @@ export interface SubjectDigest {
 
 ## 注册流程
 
-`POST /api/auth/register` 先过既有图形验证码与按 `ip:path` 的限流，然后：
+`POST /api/auth/register` 先按 `ip:path` 限流，再执行以下步骤。
 
 1. 路由读取一次生效集合 `effective()`。为空 → `403 registration-disabled`（仍先拒绝未知字段，不消耗验证码或准入资源）。
 2. 协议解析请求体；`pluginId` 不在生效集合 → `400 admission-plugin-not-found`。
 3. 按 `${ip}:${pluginId}` 消耗准入限流。
-4. 消耗图形验证码。
+4. 图形验证码开启时校验并消耗挑战。关闭时跳过此步。
 5. `accounts.register`：规范化用户名 / 邮箱 / 昵称、校验密码并散列 → `admissions.resolve(pluginId)` → 按 `descriptor.fields` 校验凭据 → `plugin.admit()`。
 6. `admitted` 后预生成 `accountId`，`grant.bind(accountId)`，再 `repository.insert` 原子判重。
 7. 绑定、插入或重名失败 → `grant.release()` 后上抛；插入成功 → `grant.confirm()`，失败只记 error 日志告警（账号已创建，不能回滚）。
@@ -113,26 +113,29 @@ export interface SubjectDigest {
 {
   username, email, displayName, password,
   admission: { pluginId: string, credentials: Record<string, string> },
-  captchaId, captcha
+  captchaId, captcha // 仅开启图形验证码时必填
 }
 ```
 
-`GET /api/config` 返回当前生效插件的描述：
+`GET /api/config` 返回图形验证码开关和当前生效插件的描述。
 
 ```ts
-{ admissionPlugins: [{ id, title, fields, linkParam? }] }
+{ captchaEnabled: boolean, admissionPlugins: [{ id, title, fields, linkParam? }] }
 ```
 
-只包含 `id` / `title` / `fields` / `linkParam`，不含版本、启停状态或配置。`#register?code=…` 由前端按 `linkParam` 预填并自动选中对应插件。
+插件描述只包含 `id` / `title` / `fields` / `linkParam`，不含版本、启停状态或配置。`#register?code=…` 由前端按 `linkParam` 预填并自动选中对应插件。
+
+`captchaEnabled` 同时控制登录和注册，默认开启。关闭时 `GET /api/auth/captcha` 返回 `{ "enabled": false }`，不签发挑战。两条提交路由都以服务端当前设置为准。重新开启后，未提交验证码的请求返回 `400 captcha-invalid`。
 
 ## 后台启停接口
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/admin/admission-plugins` | 白名单内全部插件与启停状态：descriptor + `version`、`enabled`、`updatedAt`、`updatedBy`，以及解析后的 `updatedByProfile`（昵称展示用）。 |
+| `GET` | `/api/admin/admission-plugins` | 返回 `captchaEnabled` 和 `plugins`。插件列表包含白名单内全部插件的描述、`version`、`enabled`、`updatedAt`、`updatedBy` 和用于展示昵称的 `updatedByProfile`。 |
+| `PATCH` | `/api/admin/captcha` | 请求和响应均为 `{ "enabled": boolean }`，与插件白名单独立。 |
 | `PATCH` | `/api/admin/admission-plugins/:id` | 请求体 `{ "enabled": boolean }`，返回更新后的单条状态；重复设置幂等返回 200。 |
 
-- 两者都要求管理员；按 `admin:${actor.id}` 限流，并写审计动作 `admission-plugin.enable` / `admission-plugin.disable`。
+- 所有接口均要求管理员并按 `admin:${actor.id}` 限流。修改操作记录 `captcha.enable` / `captcha.disable` 或 `admission-plugin.enable` / `admission-plugin.disable`。
 - 路径 id 不在白名单（或格式非法）返回 `400 admission-plugin-not-found`。
 - 默认启用：没有状态行即启用。后台只能操作白名单内插件，不能安装新插件。
 - 重新启用 `open` 会再次打公开注册 warning。

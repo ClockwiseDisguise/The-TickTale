@@ -288,6 +288,13 @@
       "when": 1797984000000,
       "tag": "0040_guest_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798034400000,
+      "tag": "0041_auth_settings",
+      "breakpoints": true
     }
   ]
 }

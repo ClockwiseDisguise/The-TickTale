@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HttpFailure } from '../../shared/network';
 
 /** 刷新只淘汰旧的读取请求，权限失效或离开页面还要忽略正在进行的写入结果。 */
-export function useAdminList<T>(load: () => Promise<T[]>, loadFailure: string, onForbidden: () => void) {
-  const [items, setItems] = useState<T[] | null>(null);
+export function useAdminList<T>(load: () => Promise<T>, loadFailure: string, onForbidden: () => void) {
+  const [items, setItems] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);

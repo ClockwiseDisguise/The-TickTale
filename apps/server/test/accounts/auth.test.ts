@@ -890,6 +890,7 @@ it('requires and consumes an invitation code when registration is invite-only', 
   );
 
   expect(await (await fetch(`${server.base}/api/config`)).json()).toEqual({
+    captchaEnabled: true,
     admissionPlugins: [{
       id: 'invitation-code', title: '邀请码',
       fields: [{ name: 'code', label: '邀请码', hint: '本站仅限管理员邀请注册', required: true, maxLength: 64 }],
@@ -948,5 +949,5 @@ it('disables public registration before parsing or consuming a challenge', async
   expect(await response.json()).toMatchObject({ error: { code: 'registration-disabled' } });
   expect(() => server.captcha.consume(challenge.id, challenge.code)).not.toThrow();
   expect(await (await fetch(server.base + '/api/config')).json())
-    .toEqual({ admissionPlugins: [] });
+    .toEqual({ captchaEnabled: true, admissionPlugins: [] });
 });

@@ -13,7 +13,7 @@ export async function handleSystemRoutes(
       fields: descriptor.fields,
       ...(descriptor.linkParam ? { linkParam: descriptor.linkParam } : {}),
     }));
-    sendJson(res, 200, publicConfigSchema.parse({ admissionPlugins }));
+    sendJson(res, 200, publicConfigSchema.parse({ admissionPlugins, captchaEnabled: deps.captchaSettings.enabled }));
     return true;
   }
 

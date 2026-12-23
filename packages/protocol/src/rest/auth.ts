@@ -54,6 +54,10 @@ export const registerRequestSchema = z.strictObject({
 export const loginRequestSchema = z.strictObject({
   username: usernameInput, password: passwordInput, browserId: z.string().min(16).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(), captchaId: captchaIdInput, captcha: captchaAnswerInput,
 });
+// 开关由服务端控制。关闭时也接受旧页面已填写的验证码，保留字段限长与白名单。
+const captchaFields = { captchaId: true, captcha: true } as const;
+export const registerWithOptionalCaptchaSchema = registerRequestSchema.partial(captchaFields);
+export const loginWithOptionalCaptchaSchema = loginRequestSchema.partial(captchaFields);
 export const updateDisplayNameRequestSchema = z.strictObject({ displayName: displayNameInput });
 export const updateAvatarRequestSchema = z.strictObject({ avatar: avatarDataUrlSchema });
 
@@ -134,8 +138,10 @@ export const captchaChallengeSchema = z.strictObject({
   image: z.string().startsWith('data:image/svg+xml;base64,').max(8192),
   expiresAt: timestampSchema,
 });
+export const captchaResponseSchema = z.union([captchaChallengeSchema, z.strictObject({ enabled: z.literal(false) })]);
 
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+export type RegisterWithOptionalCaptcha = z.infer<typeof registerWithOptionalCaptchaSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
 export type CaptchaChallenge = z.infer<typeof captchaChallengeSchema>;
@@ -154,6 +160,8 @@ export type AdmissionPluginDescriptorDto = z.infer<typeof admissionPluginDescrip
 export type AdmissionRequestDto = z.infer<typeof admissionRequestSchema>;
 
 export const publicConfigSchema = z.strictObject({
+  /** 旧版本未下发此字段时，客户端仍按开启处理。 */
+  captchaEnabled: z.boolean().optional(),
   /** 只含当前生效的插件；不含版本与配置。 */
   admissionPlugins: z.array(admissionPluginDescriptorSchema),
 });

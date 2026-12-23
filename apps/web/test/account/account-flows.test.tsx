@@ -11,6 +11,65 @@ const ustc = { id: 'ustc-qq-proof', title: 'USTC 学号验证', fields: [{ name:
 const invitation = { id: 'invitation-code', title: '邀请码', fields: [{ name: 'code', label: '邀请码', required: true, maxLength: 64 }],
   linkParam: { param: 'code', field: 'code' } };
 
+it('skips captcha requests and fields for registration and login while still requiring an invitation', async () => {
+  const submitted: Record<string, unknown>[] = [];
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/config') return response({ admissionPlugins: [invitation], captchaEnabled: false });
+    if (path === '/api/auth/register' || path === '/api/auth/login') {
+      submitted.push(JSON.parse(String(init?.body)));
+      if (path === '/api/auth/register') return response({ ...profile, avatar: null }, 201);
+      return response({ profile: { ...profile, avatar: null }, expiresAt: Date.now() + 60000 });
+    }
+    throw new Error(path);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const props = { onLogin: vi.fn(), onNavigate: vi.fn(), notify: vi.fn() };
+  const view = render(<AuthForm {...props} registration />);
+  const code = await screen.findByLabelText('邀请码');
+  expect(screen.queryByLabelText('验证码')).toBeNull();
+  for (const [name, value] of [['输入用户名', 'traveler'], ['输入常用邮箱', 'traveler@qq.com'], ['希望大家如何称呼你', '旅人'],
+    ['设置登录密码', 'password123'], ['再次输入密码', 'password123']]) {
+    fireEvent.change(screen.getByPlaceholderText(name!), { target: { value } });
+  }
+  const register = screen.getByRole('button', { name: '创建账号' });
+  expect(register).toHaveProperty('disabled', true);
+  fireEvent.change(code, { target: { value: 'ABCDEFGHJK' } });
+  fireEvent.click(register);
+  await waitFor(() => expect(props.onNavigate).toHaveBeenCalledWith('login'));
+  view.rerender(<AuthForm {...props} registration={false} />);
+  expect(screen.queryByLabelText('验证码')).toBeNull();
+  fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'password123' } });
+  fireEvent.click(screen.getByRole('button', { name: '登录钟楼' }));
+  await waitFor(() => expect(props.onLogin).toHaveBeenCalled());
+  expect(submitted[0]).toMatchObject({ admission: { pluginId: 'invitation-code', credentials: { code: 'ABCDEFGHJK' } } });
+  expect(submitted[1]).toMatchObject({ username: 'traveler', password: 'password123' });
+  for (const body of submitted) {
+    expect(body).not.toHaveProperty('captchaId');
+    expect(body).not.toHaveProperty('captcha');
+  }
+  expect(fetcher.mock.calls.some(([path]) => path === '/api/auth/captcha')).toBe(false);
+});
+
+it('loads a challenge without clearing credentials when an administrator re-enables captcha mid-login', async () => {
+  let enabled = false;
+  vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+    if (path === '/api/config') return response({ admissionPlugins: [invitation], captchaEnabled: enabled });
+    if (path === '/api/auth/login') return response({ error: { code: 'captcha-invalid', message: '请输入验证码' } }, 400);
+    if (path === '/api/auth/captcha') return response({ id: 'challenge', image: 'data:image/svg+xml;base64,PHN2Zy8+', expiresAt: Date.now() + 60000 });
+    throw new Error(path);
+  }));
+  render(<AuthForm registration={false} onLogin={vi.fn()} onNavigate={vi.fn()} notify={vi.fn()} />);
+  await screen.findByRole('button', { name: '立即注册' });
+  expect(screen.queryByLabelText('验证码')).toBeNull();
+  enabled = true;
+  fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'traveler' } });
+  fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'password123' } });
+  fireEvent.click(screen.getByRole('button', { name: '登录钟楼' }));
+  await screen.findByAltText('登录验证码');
+  expect(screen.getByLabelText('密码')).toHaveProperty('value', 'password123');
+  expect(screen.getByRole('button', { name: '登录钟楼' })).toHaveProperty('disabled', true);
+});
+
 it('lets the user pick an admission method when several are enabled, then returns to login', async () => {
   const navigate = vi.fn();
   const onLogin = vi.fn();

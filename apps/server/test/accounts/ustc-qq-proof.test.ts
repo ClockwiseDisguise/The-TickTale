@@ -93,6 +93,7 @@ describe('ustc-qq-proof registration over HTTP', () => {
     const config = await request(server, '/api/config');
     expect(config.status).toBe(200);
     expect(await config.json()).toEqual({
+      captchaEnabled: true,
       admissionPlugins: [{
         id: PLUGIN_ID,
         title: 'USTC 学号验证',

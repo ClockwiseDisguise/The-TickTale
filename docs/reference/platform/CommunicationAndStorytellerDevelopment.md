@@ -35,7 +35,7 @@ Web → HTTP / WebSocket → server application → RoomManager → GameSession 
 
 ## 通道与完成语义
 
-账号使用 `/api/auth/*`、`/api/accounts/me` 与 `GET /api/accounts/:accountId/stats`；`GET /api/config` 提供生效准入插件的 `admissionPlugins` 描述。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册、登录需一次性验证码。
+账号使用 `/api/auth/*`、`/api/accounts/me` 与 `GET /api/accounts/:accountId/stats`；`GET /api/config` 提供生效准入插件的 `admissionPlugins` 描述。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册和登录默认需要一次性图形验证码，开关见 `/api/config` 的 `captchaEnabled`。
 
 `POST /api/auth/guest { displayName }` 签发临时联机身份。本人资料及房间成员用 `guest: true` 标识。游戏与语音使用联机会话，账号专属接口仍需正式账号。创建房间可省略 `roomKey`，准备期房主通过 `room.setKey` 提交新密钥或用 `null` 明确移除。
 

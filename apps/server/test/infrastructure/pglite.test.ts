@@ -79,7 +79,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       expect(await container.sessions.resolve(grant.token)).toBeUndefined();
     } finally { await container.close(); }
   }, 30_000);
-  it('keeps admission plugin toggles after reopening durable storage', async () => {
+  it('keeps independent captcha and admission plugin toggles after reopening durable storage', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'ticktale-admission-'));
     const cfg = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_REGISTRATION_PLUGINS: 'open' }), dataDir: dir };
     try {
@@ -87,6 +87,8 @@ describe('account HTTP API with the in-process PGlite database', () => {
       try {
         // A second server or account CLI must fail before it can touch the live WAL.
         await expect(createAccountContainer(cfg, silentLogger)).rejects.toThrow('PGlite 数据目录已被占用');
+        expect(first.captchaSettings.enabled).toBe(true);
+        await first.captchaSettings.setEnabled(false, 'admin-1' as AccountId);
         await first.admissions.setEnabled('open', false, 'admin-1' as AccountId);
         expect(await first.admissions.effective()).toEqual([]);
       } finally { await first.close(); }
@@ -98,6 +100,9 @@ describe('account HTTP API with the in-process PGlite database', () => {
         expect(await next.admissions.resolve('open')).toBeUndefined();
         await next.admissions.setEnabled('open', true, 'admin-2' as AccountId);
         expect((await next.admissions.effective()).map((plugin) => plugin.descriptor.id)).toEqual(['open']);
+        expect(next.captchaSettings.enabled).toBe(false);
+        await next.captchaSettings.setEnabled(true, 'admin-2' as AccountId);
+        expect(next.captchaSettings.enabled).toBe(true);
       } finally { await next.close(); }
     } finally { await rm(dir, { recursive: true, force: true }); }
   }, 30_000);
@@ -146,6 +151,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       administration: container.administration,
       invitationCodes: container.invitationCodes,
       admissions: container.admissions,
+      captchaSettings: container.captchaSettings,
       aiPresets: container.aiPresets,
       aiSettings: container.aiSettings,
       aiTrial: container.aiTrial,

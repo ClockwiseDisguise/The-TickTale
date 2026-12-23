@@ -26,7 +26,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); sessio
 function fetcher(handle: (path: string, init?: RequestInit) => Promise<Response>) {
   return vi.fn(async (path: string, init?: RequestInit) => {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
-    if (path.startsWith('/api/admin/admission-plugins')) return handle(path, init);
+    if (path.startsWith('/api/admin/admission-plugins') || path === '/api/admin/captcha') return handle(path, init);
     throw new Error(`Unexpected request: ${path}`);
   });
 }
@@ -39,6 +39,29 @@ async function open(request: ReturnType<typeof vi.fn>) {
 }
 
 const rowOf = (name: RegExp) => within(screen.getByRole('table', { name: '准入插件列表' })).getByRole('row', { name });
+
+it('confirms disabling the login and registration captcha even when the registration whitelist is empty', async () => {
+  let enabled = true;
+  const request = fetcher(async (path, init) => {
+    if (path === '/api/admin/captcha' && init?.method === 'PATCH') {
+      enabled = JSON.parse(String(init.body)).enabled;
+      return Response.json({ enabled });
+    }
+    return Response.json({ plugins: [], captchaEnabled: enabled });
+  });
+  await open(request);
+  const toggle = await screen.findByRole('switch', { name: '图形验证码', checked: true });
+  fireEvent.click(toggle);
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText(/登录和注册/)).toBeTruthy();
+  expect(request.mock.calls.some(([path]) => path === '/api/admin/captcha')).toBe(false);
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认关闭' }));
+  await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+  await waitFor(() => expect(toggle).toHaveProperty('disabled', false));
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+  expect(screen.queryByRole('table')).toBeNull();
+});
 
 it('lists plugin identity, status, audit trail and read-only fields', async () => {
   await open(fetcher(async () => Response.json({ plugins: [plugin, openPlugin] })));
