@@ -88,14 +88,14 @@ function App(){
       </nav>
       <div className="side-bottom">
         <div><Monitor/>本机服务 <span className={online?'connected':'red'}><Dot/>{online?'在线':'断开'}</span></div>
-        <small>{snap.allowNetwork?'外部调用需确认':'离线锁定'}　·　{snap.revision.slice(0,7)}</small>
+        <small>{snap.allowNetwork?'外部调用需确认':snap.canTest?'仅手动测试接口':'离线锁定'}　·　{snap.revision.slice(0,7)}</small>
       </div>
     </aside>
     <main>
       <header className="top">
         <button className="icon menu-button" aria-label="打开菜单" onClick={()=>toggle(true)}><PanelLeft/></button>
         <h1>{current.title}</h1>
-        <span className="mode">{snap.allowNetwork?<Activity/>:<Lock/>}{snap.allowNetwork?'允许外部连接':'离线模式'}</span>
+        <span className="mode">{snap.allowNetwork?<Activity/>:<Lock/>}{snap.allowNetwork?'允许外部连接':snap.canTest?'仅接口测试':'离线模式'}</span>
         <div className="actions">{snap.active&&!isActive?<button onClick={()=>{pick('');location.hash='watch'}}><AppWindow/>返回运行批次</button>:null}{create}</div>
       </header>
       {!online&&<div className="notice warning">服务连接中断。显示的是上次收到的记录。<button onClick={refresh}>重新连接</button></div>}

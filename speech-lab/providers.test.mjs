@@ -154,6 +154,22 @@ test('支持 max_completion_tokens，测试连接与游戏共用计费入口', a
   assert.ok(!JSON.stringify(result).includes(profile.apiKey));
 });
 
+test('代理映射仅用于固定的 OpenAI 聊天地址，其他域名、端口和路径仍受限', async t => {
+  const {api, book, calls} = setup(t, {lookup: async () => [{address: '198.18.0.69', family: 4}]});
+  const saved = api.save({...profile, model: 'gpt-6-luna', url: 'https://api.openai.com/v1/completions'});
+  assert.equal(saved.url, 'https://api.openai.com/v1/chat/completions');
+  assert.equal((await api.test(saved.id, book)).ok, true);
+  assert.equal(calls[0].opts.servername, 'api.openai.com');
+  assert.equal(calls[0].opts.rejectUnauthorized, true);
+  assert.equal(calls[0].opts.path, '/v1/chat/completions');
+  assert.equal(JSON.parse(calls[0].body).max_completion_tokens, 16);
+  for (const url of [profile.url, 'https://api.openai.com:8443/v1/chat/completions', 'https://api.openai.com/other']) {
+    const blocked = api.save({...profile, url});
+    assert.equal((await api.test(blocked.id, book)).ok, false);
+  }
+  assert.equal(calls.length, 1);
+});
+
 test('拒绝重定向，不回传上游错误与密钥，缺少有效用量时保留整笔预占', async t => {
   for (const [statusCode, payload] of [
     [307, reply], [401, {error: profile.apiKey}], [200, {choices: reply.choices}],

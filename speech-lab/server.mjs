@@ -39,7 +39,7 @@ async function readInput(req) {
 const outline=({id,seq,name,mode,status,created,focus,reason,maxGames,spent,budget,games,pairs,best})=>({
   id,seq,name,mode,status,created,focus,reason,maxGames,spent,budget,best,played:games.length,groups:pairs.length
 });
-export async function serve({port=5196,dir=join(root,'.data/speech-lab'),allowNetwork=false,files=new Map(),arena,probes,pace}={}) {
+export async function serve({port=5196,dir=join(root,'.data/speech-lab'),allowNetwork=false,allowTests=false,files=new Map(),arena,probes,pace}={}) {
   const clients=new Set();
   let timer;
   function notify() {
@@ -49,7 +49,8 @@ export async function serve({port=5196,dir=join(root,'.data/speech-lab'),allowNe
   let revision='local';
   try {revision=execFileSync('git',['rev-parse','--short=10','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true}).trim()}catch{}
   const store=openStore(dir);
-  const providers=createProviders(dir,{allowNetwork});
+  const canTest=allowNetwork||allowTests;
+  const providers=createProviders(dir,{allowNetwork:canTest});
   const scheduler=createScheduler({store,providers,notify,allowNetwork,arena,probes,pace,revision});
   const testing=new Set();
   async function mutate(path,body) {
@@ -90,14 +91,19 @@ export async function serve({port=5196,dir=join(root,'.data/speech-lab'),allowNe
       return providers.save(body);
     }
     if(path==='/api/test'){
-      check(allowNetwork && body.confirm===true,'此进程未授权付费连接测试');
+      check(canTest && body.confirm===true,'此进程未授权付费连接测试');
       check(!testing.size&&!scheduler.active,'请等待当前任务结束');
-      const row={id:id(),created:Date.now(),profile:body.id,budget:positive(body.budget,1000),spent:0,reserved:0,charges:[],status:'running'};
+      const profile=providers.list().find(p=>p.id===body.id);
+      check(profile,'接口不存在');
+      const row={id:id(),created:Date.now(),profile:body.id,model:profile.model,budget:positive(body.budget,2000),spent:0,reserved:0,charges:[],status:'running'};
       testing.add(row.id);store.save('test',row);notify();
       try{
         const receipt=await providers.test(body.id,ledger(row,()=>store.save('test',row)),AbortSignal.timeout(30000));
         row.status=receipt.ok?'completed':'failed';
-        return {ok:receipt.ok,message:receipt.message,spent:row.spent,reserved:row.reserved};
+        row.message=receipt.message;
+        row.usage=receipt.usage;
+        row.httpStatus=receipt.status;
+        return {...receipt,budget:row.budget,spent:row.spent,reserved:row.reserved};
       } finally {
         if(row.status==='running')row.status='failed';
         testing.delete(row.id);store.save('test',row);notify();
@@ -136,7 +142,7 @@ export async function serve({port=5196,dir=join(root,'.data/speech-lab'),allowNe
         const rows=store.list('batch');
         const focus=url.searchParams.get('id');
         const batch=focus?rows.find(b=>b.id===focus):rows[0];
-        return reply(200,{allowNetwork,revision,active:scheduler.active?.id,testing:!!testing.size,
+        return reply(200,{allowNetwork,canTest,revision,active:scheduler.active?.id,testing:!!testing.size,
           batches:rows.map(outline),batch:publicBatch(batch),profiles:providers.list(),
           samples:store.list('sample').map(({events,...s})=>({...s,count:events?.filter(e=>e.kind==='speech').length??0})),
           tests:store.list('test').slice(0,10).map(({charges,...r})=>r)});

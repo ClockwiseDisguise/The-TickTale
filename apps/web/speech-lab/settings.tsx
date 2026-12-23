@@ -12,7 +12,7 @@ export function Providers({snap,act}:PanelProps){
   const close=()=>{edit(undefined);discard(undefined);connect(undefined);show('')}
   const add=<button className="primary" onClick={()=>edit(null)}><Plus/>添加测试 API</button>
   return <div className="stack">
-    {!snap.allowNetwork&&<LockNotice/>}
+    {!snap.canTest?<LockNotice/>:!snap.allowNetwork&&<div className="notice">允许手动测试接口，每次需确认。对局与评审仍为离线模式。</div>}
     <section className="panel padded">
       <div className="pane-title"><h3>测试接口</h3>{snap.profiles.length>0&&add}</div>
       <p className="hint">玩家与说书人共用所选的 OpenAI 兼容接口。保存仅写入本机，密钥保存后不再回显。</p>
@@ -21,7 +21,7 @@ export function Providers({snap,act}:PanelProps){
           <div className="row wrap"><KeyRound className="gold"/><h3>{p.name}</h3><span className="tag">{p.hasKey?'已保存密钥':'未填写密钥'}</span></div>
           <p>{p.model}　·　{p.url}</p>
           <div className="row wrap"><small>每百万 tokens　输入 {p.inputPrice?'¥'+p.inputPrice:'未设置'}　输出 {p.outputPrice?'¥'+p.outputPrice:'未设置'}</small>
-            <button onClick={()=>edit(p)}>编辑</button><button disabled={!snap.allowNetwork||!p.hasKey||!p.inputPrice||!p.outputPrice||busy} onClick={()=>connect(p)}>测试连接</button>
+            <button onClick={()=>edit(p)}>编辑</button><button disabled={!snap.canTest||!p.hasKey||!p.inputPrice||!p.outputPrice||busy||snap.testing||!!snap.active} onClick={()=>connect(p)}>测试连接</button>
             <button className="icon red" title="删除接口" onClick={()=>discard(p)}><Trash2/></button></div>
         </div>)}
     </section>
@@ -29,7 +29,11 @@ export function Providers({snap,act}:PanelProps){
       <h3>外部调用与本机存储</h3>
       <p>反重力负责盲评，Codex 生成受限策略。两者使用各自的 CLI 登录，与测试密钥分开。</p>
       <p className="hint">接口配置加密保存在 .data/speech-lab，解密密钥也存放在本机该目录。请保护整个目录。只有用外部模式启动并再次确认，才可发出真实调用。</p>
-      {snap.tests.map(t=><p key={t.created}>{clock(t.created)}　连接测试 · 已结算 {yen(t.spent)}　预留 {yen(t.reserved)}</p>)}
+      {snap.tests.map(t=><div key={t.created} className="profile">
+        <strong>{clock(t.created)}　{t.model} · {t.message??(t.status==='running'?'测试中':'测试结束')}</strong>
+        <p>预算 {yen(t.budget)}　按填写单价估算 {yen(t.spent)}　预留 {yen(t.reserved)}
+          {t.usage&&'　输入 '+t.usage.prompt_tokens+' / 输出 '+t.usage.completion_tokens+' tokens'}</p>
+      </div>)}
     </section>
     {editing!==undefined&&<Dialog title={editing?'编辑测试 API':'添加测试 API'} close={close}>
       <form autoComplete="off" onSubmit={async e=>{
@@ -62,7 +66,7 @@ export function Providers({snap,act}:PanelProps){
       <form onSubmit={async e=>{e.preventDefault();wait(true);const f=new FormData(e.currentTarget)
         if(await act('test',{id:test.id,budget:Math.round(Number(f.get('budget'))*100),confirm:true}))close();wait(false)}}>
         <p>将使用保存的密钥向 {test.url} 发送简单测试，可能产生费用。</p>
-        <label>本次测试上限（元）<input name="budget" type="number" defaultValue="0.10" min="0.01" max="10" step="0.01" required/></label>
+        <label>本次测试上限（元）<input name="budget" type="number" defaultValue="0.10" min="0.01" max="20" step="0.01" required/></label>
         <footer><button type="button" onClick={close}>取消</button><button className="primary" disabled={busy}><Power/>确认调用</button></footer>
       </form></Dialog>}
   </div>

@@ -14,8 +14,9 @@ export type Batch={id:string,seq:number,revision:string,name:string,focus:string
   pinned:{game:string,index:number,note:string}[],sampleIds:string[],freeze?:boolean,drain?:boolean,invalidated?:boolean}
 export type Profile={id:string,name:string,url:string,model:string,hasKey:boolean,inputPrice:number|null,outputPrice:number|null}
 export type Sample={id:string,title:string,bvid:string,accepted:boolean,excluded:boolean,group:string,count:number,reason:string,events?:EventRow[]}
-export type Snapshot={active?:string,revision:string,testing:boolean,allowNetwork:boolean,batches:Pick<Batch,'id'|'name'|'seq'|'status'>[],
-  batch:Batch|null,profiles:Profile[],samples:Sample[],tests:{created:number,spent:number,reserved:number,status:string}[]}
+export type Snapshot={active?:string,revision:string,testing:boolean,allowNetwork:boolean,canTest:boolean,batches:Pick<Batch,'id'|'name'|'seq'|'status'>[],
+  batch:Batch|null,profiles:Profile[],samples:Sample[],tests:{created:number,spent:number,reserved:number,status:string,budget:number,
+    model?:string,message?:string,usage?:{prompt_tokens:number,completion_tokens:number}}[]}
 export type Action=(path:string,data:object,notice?:string)=>Promise<boolean>
 export type PanelProps={snap:Snapshot,act:Action}
 export const focuses:Record<string,string>={auto:'自动选题',reply:'点名回应',memory:'跨日记忆',style:'座位辨识'}

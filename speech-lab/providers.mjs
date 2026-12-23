@@ -63,6 +63,17 @@ function requirePublic(ip) {
 function hostname(url) {
   return url.hostname.replace(/^\[|\]$|\.$/g, '');
 }
+const openAIChat = 'https://api.openai.com/v1/chat/completions';
+// The lab always sends messages, including for profiles saved with OpenAI's legacy text path.
+function chatAddress(url) {
+  return url === 'https://api.openai.com/v1/completions' ? openAIChat : url;
+}
+function validateResolution(url, address) {
+  // Some desktop VPNs map DNS into the benchmarking range. Only this fixed HTTPS
+  // endpoint can use such a mapping. dispatch still pins the IP and verifies SNI/TLS.
+  if (url.href === openAIChat && isIP(address) === 4 && /^198\.(18|19)\./.test(address)) return;
+  requirePublic(address);
+}
 function endpoint(value) {
   const text = typeof value === 'string' ? value.trim() : '';
   const url = URL.parse(text);
@@ -74,7 +85,7 @@ function endpoint(value) {
   else check(host.includes('.') && host.split('.').every(label => /^[a-z0-9-]{1,63}$/.test(label))
     && !/\.(localhost|local|internal|intranet|lan|home|home\.arpa|corp)$/.test(host)
     && !['metadata.goog', 'metadata.tencentyun.com'].includes(host), '接口必须使用公网地址');
-  return url;
+  return new URL(chatAddress(url.href));
 }
 
 function price(value) {
@@ -87,7 +98,7 @@ function amountFen(profile, input, output) {
   return Number.isSafeInteger(fen) && fen > 0 ? fen : null;
 }
 function expose({id, name, url, model, apiKey, inputPrice, outputPrice}) {
-  return {id, name, url, model, hasKey: Boolean(apiKey), inputPrice, outputPrice};
+  return {id, name, url: chatAddress(url), model, hasKey: Boolean(apiKey), inputPrice, outputPrice};
 }
 function required(rows, id) {
   const profile = rows.find(row => row.id === id);
@@ -128,7 +139,6 @@ async function cancellable(signal, run) {
 async function readResponse(response) {
   const status = response.statusCode;
   check(status < 300 || status >= 400, '接口返回重定向，已拒绝跳转');
-  if (status < 200 || status >= 300) return {status};
   const chunks = [];
   let bytes = 0;
   for await (const chunk of response) {
@@ -137,8 +147,23 @@ async function readResponse(response) {
     chunks.push(chunk);
   }
   try { return {status, data: JSON.parse(Buffer.concat(chunks).toString())}; }
-  catch { throw new LabError('接口没有返回有效的 JSON'); }
+  catch {
+    if (status < 200 || status >= 300) return {status};
+    throw new LabError('接口没有返回有效的 JSON');
+  }
 }
+
+const failureHints = new Map([
+  ['invalid_api_key', '密钥无效或已撤销'],
+  ['insufficient_quota', '账户可用额度不足'],
+  ['model_not_found', '模型不存在或此密钥没有访问权限'],
+  ['unsupported_country_region_territory', '当前网络所在地区不受支持'],
+  ['rate_limit_exceeded', '请求频率或用量达到限制'],
+  ['unsupported_parameter', '模型不支持此请求参数'],
+  ['unsupported_value', '模型不支持此参数值'],
+  ['billing_hard_limit_reached', '账户已达到消费上限'],
+  ['invalid_request_error', '请检查模型与接口格式'],
+]);
 
 async function dispatch(request, url, address, profile, body, signal) {
   const host = hostname(url);
@@ -189,7 +214,7 @@ export function createProviders(dataDir, {allowNetwork = false, lookup = dnsLook
     check(input.apiKey == null || typeof input.apiKey === 'string', '接口密钥格式无效');
     const key = input.apiKey?.trim();
     check(!key || /^[\x21-\x7e]{1,4096}$/.test(key), '接口密钥格式无效');
-    if (previous?.apiKey && previous.url !== url) {
+    if (previous?.apiKey && chatAddress(previous.url) !== url) {
       check(key && key !== previous.apiKey, '更换接口地址时请填写新密钥，不能沿用原密钥');
     }
     const row = {
@@ -222,14 +247,17 @@ export function createProviders(dataDir, {allowNetwork = false, lookup = dnsLook
         const records = isIP(host) ? [{address: host}]
           : await cancellable(signal, () => lookup(host, {all: true}));
         check(records.length > 0, '无法解析接口地址');
-        for (const record of records) requirePublic(record.address);
+        for (const record of records) validateResolution(url, record.address);
         check(isDeepStrictEqual(required(store.read(), id), profile), '接口配置已更改，请重新启动测试');
         check(!signal.aborted, '接口请求已取消或超时');
         const settle = ledger.reserve(estimate);
         let actual = null;
         try {
           const {status, data} = await dispatch(request, url, records[0].address, profile, body, signal);
-          if (status < 200 || status >= 300) return new Response(null, {status});
+          if (status < 200 || status >= 300) {
+            const hint = failureHints.get(data?.error?.code) ?? failureHints.get(data?.error?.type);
+            return new Response(hint ?? null, {status});
+          }
           const usage = usageOf(data?.usage);
           if (usage) actual = amountFen(profile, usage.prompt_tokens, usage.completion_tokens);
           const content = data?.choices?.[0]?.message?.content;
@@ -242,23 +270,27 @@ export function createProviders(dataDir, {allowNetwork = false, lookup = dnsLook
         throw safeError(error);
       }
     }
-    return {model: profile.model, fetch};
+    return {model: profile.model, url: url.href, fetch};
   }
   async function test(id, ledger, signal) {
     try {
       const client = gateway(id, ledger);
+      const luna = client.url === openAIChat && client.model === 'gpt-6-luna';
       const reasoning = /^(?:openai\/)?(?:gpt-(?:[5-9]|\d{2,})|o[134](?:$|[-.]))/i.test(client.model);
       const response = await client.fetch('', {
         method: 'POST', signal,
         body: JSON.stringify({
           messages: [{role: 'user', content: '请只回复 OK。'}],
-          ...(reasoning ? {max_completion_tokens: 256} : {max_tokens: 64}),
+          ...(luna ? {max_completion_tokens: 16, reasoning_effort: 'none'}
+            : reasoning ? {max_completion_tokens: 256} : {max_tokens: 64}),
         }),
       });
-      if (!response.ok) return {ok: false, message: '接口返回 HTTP ' + response.status + '，请检查接口配置'};
-      const {usage} = await response.json();
+      if (!response.ok) return {ok: false, status: response.status,
+        message: '接口返回 HTTP ' + response.status + '，' + (await response.text() || '请检查接口配置')};
+      const {usage, choices} = await response.json();
       if (!usage) return {ok: false, message: '接口已响应，但缺少有效用量，已保留预占金额'};
-      return {ok: true, message: '接口连接成功', usage};
+      const repliedOK = /^OK[。.!！]?$/i.test(choices[0].message.content.trim());
+      return {ok: true, status: response.status, message: repliedOK ? '接口连接成功，模型回复 OK' : '接口连接成功，模型返回了文本', usage};
     } catch (error) {
       return {ok: false, message: safeError(error).message};
     }
