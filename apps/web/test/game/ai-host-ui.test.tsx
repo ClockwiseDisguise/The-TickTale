@@ -16,6 +16,7 @@ it('uses unified script cards for the three base scripts even when Balloonist is
   state.network.enabledRoleIds = ROLES.map(role => role.id);
   render(<PublicSetupPanel snapshot={state} send={send} />);
   fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
+  fireEvent.click(screen.getByRole('button', { name: '常用', expanded: false }));
   expect(screen.getByRole('button', { name: /暗流涌动/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: /黯月初升/ })).toBeTruthy();
   const snv = screen.getByRole('button', { name: /梦殒春宵/ });

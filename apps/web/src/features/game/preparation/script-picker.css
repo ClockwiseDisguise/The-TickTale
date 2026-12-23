@@ -35,8 +35,77 @@
 .room-script-summary label { cursor: pointer; margin-left: auto; min-height: 32px; }
 .room-script-summary input { accent-color: var(--metal); }
 .room-script-actions .button { min-height: 44px; }
-.pick-dialog .button-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 14px; }
+/* 搜索和展开常用时保持标题位置，只让弹窗下沿随结果数量变化。 */
+.modal:has(.pick-browse) {
+  --pick-height: min(612px, calc(100dvh - 48px));
+  width: min(728px, calc(100% - 24px)); max-height: var(--pick-height);
+  margin-block: calc((100dvh - var(--pick-height)) / 2) auto;
+}
+.modal__body:has(> .pick-browse) { display: flex; overflow: hidden; }
+.pick-dialog.pick-browse { display: flex; flex-direction: column; width: 100%; min-height: 0; gap: 8px; }
+.pick-results { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.pick-results > :not(:last-child, [hidden]) { margin-bottom: 10px; }
 .pick-dialog .text-button { display: inline-flex; align-items: center; gap: 3px; font-size: .875rem; min-height: 32px; }
+.pick-search { display: flex; align-items: center; gap: 10px; flex: none; }
+.pick-search .field { flex: 1; }
+.pick-dialog .pick-toggle { flex: none; min-height: 44px; padding-inline: 6px; }
+.pick-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pick-filters { flex: none; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); }
+.pick-filter {
+  height: 38px; padding: 0 4px; font-weight: 500; font-size: .9375rem; color: var(--muted);
+  background: transparent; border: 0; border-bottom: 2px solid transparent;
+}
+.pick-filter[aria-pressed="true"] { color: var(--gold-bright); border-bottom-color: currentColor; font-weight: 700; }
+.pick-filter:hover:not(:disabled) { color: var(--gold-bright); }
+.pick-shortcuts:not([hidden]) { display: grid; gap: 6px; }
+.pick-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  --pick-icon: 46px; --pick-star: 40px;
+}
+.pick-card {
+  position: relative; min-width: 0; border-radius: 7px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 46%, transparent);
+}
+.pick-card.is-current {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 14%, var(--surface-soft));
+}
+.pick-card__main {
+  display: grid; grid-template-columns: var(--pick-icon) minmax(0, 1fr); gap: 3px 8px; align-items: center; align-content: center;
+  width: 100%; height: 100%; min-height: 68px; padding: 6px 8px; text-align: left;
+  line-height: 1.35; border: 0; border-radius: inherit; background: transparent; color: inherit;
+}
+.pick-card:has(.script-favorite) .pick-card__main { padding-right: var(--pick-star); }
+.pick-card .script-favorite {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%); padding: 0;
+  width: var(--pick-star); min-width: 0; min-height: 44px;
+}
+.pick-card__main img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.pick-card__main strong { display: block; font-size: .9375rem; font-weight: 600; overflow-wrap: anywhere; text-wrap: balance; }
+.pick-card__main small { color: var(--muted); font-size: .8125rem; }
+.pick-card__main span small { display: flex; align-items: center; gap: 2px; margin-top: 3px; }
+.pick-card__main .pick-card__note { grid-column: 1 / -1; font-size: .75rem; }
+.pick-card.is-current :is(strong, svg.lucide-check) { color: var(--gold-bright); }
+.pick-card__main:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  .pick-card:has(.pick-card__main:hover:not(:disabled)) { background: var(--surface-raised); border-color: var(--gold); }
+}
+@media (max-width: 595px) {
+  .modal:has(.pick-browse) { --pick-height: min(710px, calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+}
+@container (max-width: 516px) {
+  .pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); --pick-icon: clamp(28px, 11cqi, 44px); --pick-star: 36px; }
+  .pick-card__main { min-height: 60px; padding: 5px; column-gap: 5px; }
+  .pick-card__main strong { font-size: .875rem; }
+  .pick-card__main small { font-size: .75rem; }
+}
+@container (max-width: 300px) {
+  .pick-grid { --pick-star: 30px; gap: 6px; }
+  .pick-filters { gap: 8px; }
+  .pick-filter { padding-inline: 2px; font-size: .875rem; }
+  .pick-card__main { padding-inline: 3px; column-gap: 3px; }
+  .pick-card__main strong { font-size: 13px; }
+}
 .pick-dialog .script-choices { gap: 6px; }
 .pick-dialog .script-choice {
   flex-direction: row; justify-content: center; gap: 5px; min-width: 0; padding: 3px 5px; min-height: 42px;
@@ -75,7 +144,6 @@
   .game-app .settings-panel > .game-section.pick-quick:first-of-type { border-top: 0; padding-top: 0; }
   .pick-dialog .script-choice { min-height: 44px; }
   .pick-dialog .script-choice strong { font-size: 13px; }
-  .pick-dialog .button-row { gap: 8px; }
   .pick-dialog .text-button { font-size: 13px; }
 }
 @media (max-width: 360px) {

@@ -140,7 +140,7 @@
 /* 需要频繁拖动的长列表保留完整的鼠标抓取区域。 */
 @media (pointer: fine) {
   .game-app :is(.game-box__content:has(.pick-quick), .live-vote-list, .live-history .voting-history-scroll,
-    .guest-roles, .modal__body:has(.pick-dialog, .guest-editor, .script-info, .script-json)) {
+    .guest-roles, .pick-results, .modal__body:has(.pick-dialog, .guest-editor, .script-info, .script-json)) {
     scrollbar-width: auto;
     scrollbar-color: auto;
     &::-webkit-scrollbar { width: 16px; }

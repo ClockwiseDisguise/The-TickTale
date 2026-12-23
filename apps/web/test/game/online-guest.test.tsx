@@ -34,6 +34,8 @@ it('lets an online guest host use temporary scripts, room controls and chat with
     onLeave={() => {}} onProfile={() => {}} onFriends={() => {}} onSettings={() => {}} />);
   expect(screen.queryByText(/本局不计正式战绩/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
+  expect(screen.queryByRole('group', { name: '常用剧本' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '常用', expanded: false }));
   expect(screen.getByRole('button', { name: '暗流涌动' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /管理常用|配置 AI 玩家|交给 AI/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '关闭弹窗' }));
