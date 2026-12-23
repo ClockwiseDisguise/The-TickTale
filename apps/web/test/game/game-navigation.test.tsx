@@ -51,7 +51,7 @@ it('opens the compact seats tab from the preset guide even after browsing the sc
   fireEvent.click(store.nav.getByRole('button', { name: '圆桌' }));
   fireEvent.click(screen.getByRole('tab', { name: '剧本' }));
   fireEvent.click(store.nav.getByRole('button', { name: '设置' }));
-  const guide = { name: '前往座位页面点击座位预设角色' };
+  const guide = { name: '点击座位预设角色' };
   fireEvent.click(screen.getByRole('button', guide));
   expect(screen.getByRole('tab', { name: '座位', selected: true })).toBeTruthy();
   expect(screen.getByRole('button', { name: /^1号，/ })).toBeTruthy();

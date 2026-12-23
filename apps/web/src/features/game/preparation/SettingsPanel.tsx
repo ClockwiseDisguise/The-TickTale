@@ -102,7 +102,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
   </button>;
   const manualPreset = !locked && onOpenSeats && <button type="button" className={compact ? 'text-button setup-tool' : 'button button--secondary button--wide'}
     disabled={presetsDisabled} onClick={onOpenSeats}>
-    <Users size={17} aria-hidden="true" /><span>前往座位页面<wbr />点击座位预设角色</span><ChevronRight size={16} aria-hidden="true" />
+    <Users size={17} aria-hidden="true" /><span>点击座位预设角色</span><ChevronRight size={16} aria-hidden="true" />
   </button>;
   const tools = live && <div className={guest ? 'guest-tools' : 'button-row'}>
     {!ended && <button type="button" className={guest ? undefined : 'button button--secondary'} onClick={live.shield}><Pause size={16} />暂停并遮屏</button>}
