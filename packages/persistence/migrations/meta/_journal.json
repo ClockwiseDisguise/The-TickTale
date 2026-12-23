@@ -281,6 +281,13 @@
       "when": 1797942237250,
       "tag": "0039_story_save_format_2",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0040_guest_usage",
+      "breakpoints": true
     }
   ]
 }

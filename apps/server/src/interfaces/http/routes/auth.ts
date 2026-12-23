@@ -86,6 +86,7 @@ export async function handleAuthRoutes(
 
   if (method === 'GET' && path === '/api/auth/me') {
     const profile = await authenticateRoom(req, deps);
+    if ('guest' in profile && profile.guest) deps.roomGuests?.resume(profile.id);
     sendJson(res, 200, currentAccountResponseSchema.parse(profile));
     return true;
   }

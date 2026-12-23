@@ -22,10 +22,12 @@ import { createRoomLlmStoryteller } from './storyteller/room-llm-storyteller.js'
 import { createFriendInvitationService } from './friends/friend-invitations.js';
 import type { AccountServices } from './accounts/services.js';
 import type { RoomGuests } from './rooms/guest-sessions.js';
+import type { GuestTracking } from './records/guest-usage.js';
 import { consoleLogger, type Logger } from '../infrastructure/logger.js';
 
 export interface ApplicationOptions {
   readonly roomGuests?: RoomGuests;
+  readonly guestTracking?: GuestTracking;
   readonly onGuestRoomAction?: (event: 'guestRooms' | 'guestJoins' | 'guestGames') => void;
   readonly onStoryDeal?: () => void;
   readonly now?: () => number;
@@ -148,7 +150,10 @@ export function createApplication(services: AccountServices, cookieName: string,
     onChange: notify, createGateway: options.createGateway,
     aiMemberId: options.createRoomPlayer ? () => randomUUID() as AccountId : undefined,
     personas, aiAvatarIds: AI_AVATAR_IDS, aiNicknames: AI_PLAYER_NICKNAMES,
-    archive: archive.observer, flushArchive: archive.flush,
+    archive: { ...archive.observer, interrupted(id) {
+      options.guestTracking?.end(id);
+      archive.interrupt(id);
+    } }, flushArchive: archive.flush,
     beforeGameStarted: async (room, gameId, starter) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       options.releaseGames?.start(gameId);
@@ -158,13 +163,18 @@ export function createApplication(services: AccountServices, cookieName: string,
     onGameStarted: (room, gameId, scriptRoleIds, aiSpeech) => {
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       roomAi.start(room, gameId, scriptRoleIds, aiSpeech);
+    },
+    onGameDealt: (room, gameId, starter, scriptName) => {
+      if (saved?.restoring()) return;
+      options.guestTracking?.deal(room, gameId, starter.accountId, scriptName, options.simulationOwner?.id);
       if (records.isTemporary(gameId)) options.onGuestRoomAction?.('guestGames');
-      if (saved && !saved.restoring()) options.onStoryDeal?.();
+      if (saved) options.onStoryDeal?.();
     },
     onRoomEnded: (id, gameId) => {
       retire(id, gameId, 'finished');
     },
     onRoomDisposed: (id, gameId) => {
+      options.guestTracking?.end(gameId);
       archive.interrupt(gameId);
       const retiring = retirements.get(gameId);
       if (retiring) {
@@ -213,6 +223,7 @@ export function createApplication(services: AccountServices, cookieName: string,
     },
     // 战绩是终局提交后的副作用：写入失败只留日志，不能让已结束的对局命令报错。
     onGameFinished: async result => {
+      options.guestTracking?.end(result.gameId, result.winner);
       await archive.finish(result);
       if (records.isTemporary(result.gameId) || options.recordGame === false || options.simulationOwner || result.players.some(member => member.ai)) return;
       try {
@@ -419,6 +430,7 @@ export function createApplication(services: AccountServices, cookieName: string,
       // Broadcasting here again duplicates every lobby update for every connection.
       if (actor.guest && request.type === 'room.create') options.onGuestRoomAction?.('guestRooms');
       if (actor.guest && request.type === 'room.join') options.onGuestRoomAction?.('guestJoins');
+      if (actor.guest && (request.type === 'room.create' || request.type === 'room.join')) options.guestTracking?.room(aid, result);
       return roomViewSchema.parse(result);
     },
   };
@@ -455,14 +467,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   const reclaimTimer = options.manualClock ? undefined : setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
   timer?.unref();
   reclaimTimer?.unref();
-  const roomAdministration: typeof manager.administration = {
-    ...manager.administration,
-    async listAll(input) {
-      const { rooms, total } = await manager.administration.listAll(input);
-      // 以开局时的归档策略为准。游客离开后也不能生成指向临时档案的链接。
-      return { total, rooms: rooms.map(room => room.gameId && records.isTemporary(room.gameId) ? { ...room, gameId: null } : room) };
-    },
-  };
+  const roomAdministration = manager.administration;
   return { application, invitations, publishAccountEvent, archive, roomAdministration,
     roomInvites: { access: manager.access, share: manager.share, preview: manager.preview },
     expireRoomGuests: () => options.roomGuests?.expire(isLive => manager.reclaimExpiredGuests(isLive)),

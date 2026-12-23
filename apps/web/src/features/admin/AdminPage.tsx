@@ -27,6 +27,7 @@ import { VoiceAdmin } from './VoiceAdmin';
 import { GameArchive } from '../records/GameArchive';
 import { time } from '../records/controls';
 import { ModeUsage } from './ModeUsage';
+import { AccountStorySaves } from './AccountStorySaves';
 import { LlmRequests } from './LlmRequests';
 import { AdminNavigation, adminTabFromHash, type AdminTab } from './AdminNavigation';
 import './admin.css';
@@ -200,7 +201,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   const busyText = action?.kind === 'email' ? '正在保存…' : action?.kind === 'password' ? '正在重置…' : '正在处理…';
   const statusOptions: Record<string, string> = tab === 'rooms' ? roomStatus : { active: '正常', disabled: '已停用' };
   const accountActions = (account: AdminAccountDto) => <div className="admin-table__row-actions"><button className="button button--ghost" type="button" onClick={() => setViewed({ id: account.id, displayName: account.displayName })}>查看主页</button>
-            <button className="button button--ghost" type="button" onClick={() => { changeTab('usage'); setStoryUser(account.username); }}>线下存档</button>
+            <button className="button button--ghost" type="button" onClick={() => setStoryUser(account.username)}>线下存档</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能修改其他管理员的邮箱' : undefined} onClick={() => openEmail(account)}>改邮箱</button>
             <button className="button button--ghost" type="button" disabled={stale || busy || account.role === 'admin' && account.id !== profile.id} title={account.role === 'admin' && account.id !== profile.id ? '不能重置其他管理员的密码' : undefined} onClick={() => openPassword(account)}>重置密码</button>
             <button type="button" className={`button ${account.status === 'active' ? 'button--danger' : 'button--secondary'}`} disabled={stale || busy || account.status === 'active' && (account.id === profile.id || account.role === 'admin')} title={account.status === 'active' && account.role === 'admin' ? '不能停用管理员账号' : undefined} onClick={() => confirm({ kind: 'account', account })}>{account.status === 'active' ? '停用账号' : '启用账号'}</button></div>;
@@ -225,14 +226,15 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     <div className="admin-layout">
     <AdminNavigation tab={tab} onChange={changeTab} />
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} aria-busy={tab === 'accounts' || tab === 'rooms' ? loading : undefined}>
-      {(tab === 'games' || tab === 'traces' || tab === 'usage') && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
-        : tab === 'usage' ? <ModeUsage username={storyUser} onDenied={revokeArchive} onGame={openGame}
+      {(tab === 'games' || tab === 'traces' || tab === 'usage' || storyUser) && archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
+        : tab === 'accounts' && storyUser ? <AccountStorySaves username={storyUser} onBack={() => setStoryUser('')} onGame={openGame} onDenied={revokeArchive} />
+        : tab === 'usage' ? <ModeUsage onDenied={revokeArchive} onGame={openGame}
           onRooms={() => { setRooms({ ...roomFilters, kind: 'guest' }); changeTab('rooms'); }} />
         : tab === 'voice' ? <VoiceAdmin />
         : tab === 'games' ? <GameArchive key={gameId} initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={id => { changeTab('traces'); setGameId(id); }} />
         : tab === 'traces' ? <LlmRequests key={gameId} gameId={gameId} onDenied={revokeArchive} onGame={openGame} />
         : tab === 'admission' ? <AdmissionPanel /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'aiTrial' ? <AiTrial /> : tab === 'status' ? <ServerStatus /> : <>
-      <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '联机房间按最近更新排序。开局时有游客的对局只临时保存。'}</p></div>
+      <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2><p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '联机房间按最近更新排序。开局后可查看对局记录。'}</p></div>
       <form className={tab === 'rooms' ? 'admin-filters room-filters' : 'admin-filters'} onSubmit={event => {
         event.preventDefault();
         const nextQuery = tab === 'rooms' ? search.trim().replace(/^#(?=\d+$)/, '') : search.trim();

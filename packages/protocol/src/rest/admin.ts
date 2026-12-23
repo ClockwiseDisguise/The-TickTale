@@ -262,6 +262,30 @@ export const invitationCodeResponseSchema = z.strictObject({
 });
 
 const count = z.number().int().nonnegative();
+const guestMode = z.enum(['room', 'live-storytelling']);
+const guestMetrics = z.strictObject({ requests: count, sessions: count, finished: count, interrupted: count });
+const guestSummary = guestMetrics.extend({ active: count });
+const guestVisit = z.strictObject({
+  code: z.string(), mode: guestMode, createdAt: timestampSchema, lastSeen: timestampSchema,
+  closed: z.enum(['exit', 'expired', 'restart']).nullable(), roomId: roomCodeSchema.nullable(),
+  scriptName: z.string().nullable(), seatCount: seatSchema.nullable(), phase: z.string().nullable(),
+  gameId: identifierSchema.nullable(), status: z.enum(['running', 'finished', 'interrupted']).nullable(), requests: count,
+});
+export const adminGuestUsageQuerySchema = z.strictObject({
+  period: z.enum(['today', 'yesterday', 'week', 'month']).optional(),
+  mode: guestMode.optional(), query: z.string().trim().max(64).optional(),
+  offset: count.default(0), limit: count.min(1).max(100).default(20),
+});
+export const adminGuestUsageResponseSchema = z.strictObject({
+  guests: z.strictObject({ room: guestSummary, 'live-storytelling': guestSummary }),
+  visitors: z.strictObject({ total: count, items: z.array(guestVisit).max(100) }),
+  days: z.array(z.strictObject({
+    day: z.string(), room: guestMetrics, 'live-storytelling': guestMetrics,
+    guestRooms: count, guestJoins: count, guestGames: count, guestDeals: count,
+  })),
+});
+export type AdminGuestUsageQuery = z.infer<typeof adminGuestUsageQuerySchema>;
+export type AdminGuestUsageResponse = z.infer<typeof adminGuestUsageResponseSchema>;
 export const adminUsageQuerySchema = z.strictObject({
   query: z.string().trim().max(64).optional(),
   status: z.enum(['unfinished', 'finished']).optional(),

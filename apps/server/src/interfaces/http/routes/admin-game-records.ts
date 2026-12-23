@@ -11,8 +11,8 @@ export async function handleAdminGameRecordsRoutes(route: RouteRequest, deps: Ht
   if (route.method !== 'GET' || !match) return false;
   const actor = await requireAdmin(route.req, deps);
   guardRateLimitKey(limiter, 'admin:' + actor.id);
+  route.res.setHeader('Cache-Control', 'no-store');
   if (match[2] === '/ai-usage') {
-    route.res.setHeader('Cache-Control', 'no-store');
     if (route.url.search) throw new HttpError(400, 'invalid-request', 'unexpected usage query');
     const gameId = pathIdentifier(match[1]!) as GameId;
     if (!await deps.gameArchive.detail({ kind: 'admin' }, gameId)) throw new HttpError(404, 'game-record-not-found', 'game not found');

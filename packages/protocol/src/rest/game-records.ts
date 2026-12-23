@@ -11,6 +11,7 @@ const scope = z.enum(['visible', 'full']);
 const queryNumber = z.union([z.string().regex(/^\d+$/).transform(Number), z.number()]).pipe(timestampSchema);
 const queryFlag = z.enum(['true', 'false']).transform(value => value === 'true');
 export const gameRecordListQuerySchema = z.strictObject({
+  identity: z.enum(['account', 'with-guests', 'guest', 'mixed']).optional(),
   query: z.string().trim().max(64).optional(),
   limit: queryNumber.pipe(z.number().min(1).max(100)).default(25), source: source.optional(), roster: roster.optional(),
   storytellerType: storytellerType.optional(), status: status.optional(), favorites: queryFlag.optional(),
@@ -26,6 +27,9 @@ const summarySchema = z.strictObject({
   revealed: z.boolean(), incomplete: z.boolean(),
 });
 export const adminGameRecordSummarySchema = summarySchema.extend({
+  guest: z.strictObject({
+    identity: z.enum(['guest', 'mixed']), codes: z.array(z.string()), scriptName: z.string(), seatCount: z.number().int().positive(),
+  }).optional(),
   starterDisplayName: z.string().nullish(), starterUsername: z.string().nullish(),
 });
 export const gameRecordSummarySchema = summarySchema.extend({ favorited: z.boolean(), canFavorite: z.boolean() });

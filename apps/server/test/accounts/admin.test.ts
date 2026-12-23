@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { PROTOCOL_VERSION, type SimulationResponse } from '@ticktale/protocol';
+import { adminGameRecordListSchema, adminGuestUsageResponseSchema, PROTOCOL_VERSION, type SimulationResponse } from '@ticktale/protocol';
 import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
 
 type TestServer = Awaited<ReturnType<typeof createTestServer>>;
@@ -99,12 +99,15 @@ describe('admin HTTP API', () => {
   it('按使用方式统计游客和账号，重连不重复建档，管理端只返回摘要', async () => {
     const server = await startServer();
     const path = '/api/admin/usage';
+    const guestPath = path + '/guests';
     const cookie = await login(server, 'traveler');
     expect((await request(server, path)).status).toBe(401);
     expect((await request(server, path, { cookie })).status).toBe(403);
+    expect((await request(server, guestPath, { cookie })).status).toBe(403);
     const post = (url: string, body: unknown, cookie?: string) => request(server, url, { method: 'POST', body, cookie });
     const online = sessionCookie(await post('/api/auth/guest', { displayName: '联机游客' }));
     await post('/api/auth/guest', { displayName: '联机游客' }, online);
+    await request(server, '/api/auth/me', { cookie: online });
     const room = await (await post('/api/rooms', { title: '周末联机', roomKey: ROOM_KEY }, online)).json() as RoomRow;
     const mode = { mode: 'live-storytelling' };
     const guest = await post('/api/guest-storyteller', mode);
@@ -139,6 +142,28 @@ describe('admin HTTP API', () => {
     expect(JSON.stringify(data)).not.toMatch(/password|email|seed|steps|rolePresets|players|cookie|token|@qq|127\.0\.0\.1/i);
     expect(JSON.stringify(data)).not.toContain(temporary.hostId);
     expect(JSON.stringify(data)).not.toContain(temporary.id);
+    const visits = adminGuestUsageResponseSchema.parse(await (await request(server, guestPath + '?mode=live-storytelling&period=month', { cookie })).json());
+    expect(visits.guests).toMatchObject({ room: { requests: 3, sessions: 1 }, 'live-storytelling': { requests: 2, sessions: 1 } });
+    expect(JSON.stringify(visits)).not.toMatch(/saves|accountVisits|accountDeals|password|email|seed|steps|rolePresets|players|cookie|token|@qq|127\.0\.0\.1/i);
+    expect(visits.days).toHaveLength(30);
+    expect(visits.visitors).toMatchObject({ total: 1, items: [{ requests: 2, closed: null, seatCount: 5, gameId: expect.any(String) }] });
+    const { code, gameId } = visits.visitors.items[0]!;
+    expect(JSON.stringify(visits)).not.toContain(temporary.hostId);
+    const guestGame = '/api/admin/games/' + gameId;
+    expect(await (await request(server, guestGame, { cookie })).json()).toMatchObject({
+      source: 'live-storytelling', status: 'running', participants: [], guest: { codes: [code], scriptName: '周末桌', seatCount: 5 },
+    });
+    expect((await request(server, '/api/games/' + gameId, { cookie })).status).toBe(404);
+    expect((await request(server, guestGame + '/events', { cookie })).status).toBe(404);
+    const page = async (suffix: string) => adminGameRecordListSchema.parse(
+      await (await request(server, '/api/admin/games?limit=1' + suffix, { cookie })).json());
+    const first = await page('');
+    expect(await page('&identity=with-guests')).toMatchObject({ items: [{ gameId, guest: { identity: 'guest' } }], nextCursor: null });
+    expect(await page('&identity=account')).toMatchObject({ items: [{ starterUsername: 'traveler' }], nextCursor: null });
+    const second = await page('&afterAt=' + first.nextCursor!.at + '&afterGameId=' + first.nextCursor!.gameId);
+    expect([first.items[0]!.gameId, second.items[0]!.gameId]).toContain(gameId);
+    expect(second.items[0]!.gameId).not.toBe(first.items[0]!.gameId);
+    expect(second.nextCursor).toBeNull();
     const games = await request(server, '/api/admin/games?source=live-storytelling&query=%40traveler', { cookie });
     expect(await games.json()).toMatchObject({ items: [{ source: 'live-storytelling', title: '线下说书',
       starterUsername: 'traveler', starterDisplayName: 'traveler' }] });
@@ -146,6 +171,11 @@ describe('admin HTTP API', () => {
     expect(await rooms.json()).toMatchObject({ rooms: [{ id: room.id, guestCount: 1, aiCount: 0 }], total: 1 });
     expect((await request(server, path + '?limit=0', { cookie })).status).toBe(400);
     await post('/api/guest-storyteller/' + temporary.id + '/end', {}, token);
+    expect(await (await request(server, guestPath + '?mode=live-storytelling', { cookie })).json()).toMatchObject({
+      visitors: { items: [{ code, closed: 'exit', status: 'interrupted' }] },
+      guests: { 'live-storytelling': { interrupted: 1, active: 0 } },
+    });
+    expect(await (await request(server, guestGame, { cookie })).json()).toMatchObject({ status: 'interrupted' });
     expect(await (await request(server, path + '?query=unknown', { cookie })).json()).toMatchObject({
       guestStories: [], saves: { total: 0 }, days: expect.arrayContaining([expect.objectContaining({ guestStories: 1 })]),
     });

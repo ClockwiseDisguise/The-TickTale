@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createInMemoryStorySaveRepository } from '../src/memory/story-save-repository.js';
 import { createPostgresStorySaveRepository } from '../src/postgres/repositories/story-save-repository.js';
 import { createPostgresModeUsageRepository } from '../src/postgres/repositories/mode-usage-repository.js';
+import { createInMemoryModeUsageRepository } from '../src/mode-usage.js';
 import type { StorySave, StorySaveRepository } from '../src/story-save.js';
 import { createPgliteTestDatabase } from '../src/testing/index.js';
 
@@ -43,6 +44,33 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
     expect(await createPostgresModeUsageRepository(database.db).since('2026-12-21')).toEqual([
       { day: '2026-12-21', metric: 'guestDeals', total: 2 },
     ]);
+  });
+
+  it('按日期累计进入请求，跨日会话只算一次，重启只中断仍在进行的局', async () => {
+    const usage = adapter === 'postgres' ? createPostgresModeUsageRepository(database.db) : createInMemoryModeUsageRepository();
+    const guest = { code: 'ABCDEF123456', mode: 'room' as const, createdAt: 1, lastSeen: 1, closed: null,
+      gameId: null, roomId: null, seatCount: null, scriptName: null, phase: null };
+    await usage.saveVisit(guest, '2026-12-20');
+    await usage.saveVisit(guest, '2026-12-20');
+    await usage.saveVisit({ ...guest, lastSeen: 2 }, '2026-12-21');
+    await usage.saveVisit({ ...guest, lastSeen: 3 });
+    const game = { gameId: 'one', day: '2026-12-21', startedAt: 2, source: 'room' as const, title: '桌游',
+      roomId: '123456', identity: 'mixed' as const, seatCount: 5, codes: [guest.code], scriptName: '暗流涌动',
+      roster: 'human' as const, storytellerType: 'human' as const, starterDisplayName: '游客' };
+    await usage.startGame(game);
+    await usage.startGame({ ...game, gameId: 'two' });
+    await usage.endGame('two', 4, 'good');
+    await usage.endGame('two', 5);
+    await usage.recover(6);
+    const period = { first: '2026-12-20', last: '2026-12-21' };
+    const rows = await usage.visits({ ...period, mode: 'room', limit: 5, offset: 0 });
+    expect(rows).toMatchObject({ total: 1, items: [{ code: guest.code, requests: 3, closed: 'restart' }] });
+    const report = await usage.report(period, 0);
+    expect(report.room).toMatchObject({ sessions: 1, requests: 3, finished: 1, interrupted: 1, active: 0 });
+    expect(report.days['2026-12-20']?.room).toMatchObject({ sessions: 1, requests: 2 });
+    expect((await usage.games({ limit: 2, query: 'abcdef', identity: 'mixed' })).map(row => row.gameId)).toEqual(['two', 'one']);
+    expect(await usage.game('two')).toMatchObject({ winner: 'good', endedAt: 4, status: 'finished' });
+    expect(await usage.games({ limit: 1, after: { at: 2, gameId: 'two' } })).toMatchObject([{ status: 'interrupted', endedAt: 6 }]);
   });
 
   it('isolates owners and snapshots, listing the latest changes first', async () => {

@@ -3,18 +3,20 @@ import type { AccountProfileDto } from '@ticktale/protocol';
 import { RoomError } from '@ticktale/room';
 import { createRateLimiter } from '../../interfaces/http/rate-limit.js';
 import { readCookie } from '../../interfaces/http/cookies.js';
+import type { GuestTracking } from '../records/guest-usage.js';
 
 const idleMs = 24 * 60 * 60_000;
 type Entry = { profile: AccountProfileDto; lastSeen: number; source: string };
 
 /** 联机游客只存在于房间服务进程内。公开的成员 ID 不能用于恢复会话。 */
-export function createRoomGuests(cookieName: string, now: () => number, onOpen?: () => void) {
+export function createRoomGuests(cookieName: string, now: () => number, onOpen?: () => void, tracking?: GuestTracking) {
   const name = cookieName + '_room_guest';
   const sessions = new Map<string, Entry>();
   const actors = new Map<string, Entry>();
   const creation = createRateLimiter({ max: 30, windowMs: 60_000 });
   const joins = createRateLimiter({ max: 120, windowMs: 60_000 });
-  function drop(token: string, entry: Entry) {
+  function drop(token: string, entry: Entry, reason: 'exit' | 'expired' = 'expired') {
+    tracking?.close(entry.profile.id, reason);
     sessions.delete(token);
     actors.delete(entry.profile.id);
   }
@@ -25,17 +27,22 @@ export function createRoomGuests(cookieName: string, now: () => number, onOpen?:
     const time = now();
     if (time - entry.lastSeen >= idleMs) { drop(token, entry); return; }
     entry.lastSeen = time;
+    tracking?.touch(entry.profile.id);
     return entry.profile;
   }
   return {
     name, resolve,
+    resume(id: string) { if (actors.has(id)) tracking?.enter(id, 'room'); },
     sessionCount() {
       const cutoff = now() - idleMs;
       return [...sessions.values()].filter(entry => entry.lastSeen > cutoff).length;
     },
     open(header: string | undefined, displayName: string, source: string) {
       const previous = resolve(header);
-      if (previous) return { profile: previous, token: readCookie(header, name)! };
+      if (previous) {
+        tracking?.enter(previous.id, 'room');
+        return { profile: previous, token: readCookie(header, name)! };
+      }
       const limit = creation.consume('open:' + source, now());
       if (!limit.allowed || sessions.size >= 10_000) throw new RoomError('rate-limited', 'guest session limit', limit.retryAfterMs || 60_000);
       const id = 'guest-' + randomUUID();
@@ -48,13 +55,14 @@ export function createRoomGuests(cookieName: string, now: () => number, onOpen?:
       const entry = { profile, lastSeen: profile.createdAt, source };
       sessions.set(token, entry);
       actors.set(id, entry);
+      tracking?.enter(id, 'room');
       onOpen?.();
       return { profile, token };
     },
     revoke(header?: string) {
       const token = readCookie(header, name);
       const entry = token && sessions.get(token);
-      if (entry) drop(token, entry);
+      if (entry) drop(token, entry, 'exit');
       return !!token;
     },
     // 两个传输入口共用来源额度，切换 WebSocket 或重新申请游客不能重置计数。

@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { expect, it } from 'vitest';
-import { simulationResponseSchema } from '@ticktale/protocol';
-import { createTestServer } from '../support/server-fixture.js';
+import { adminGuestUsageResponseSchema, simulationResponseSchema } from '@ticktale/protocol';
+import { captchaInput, createTestServer, PASSWORD } from '../support/server-fixture.js';
 
 it('游客只能主持本浏览器的临时线下局，刷新可继续，结束或过期后失效', async () => {
   let now = Date.now();
@@ -50,5 +50,17 @@ it('游客只能主持本浏览器的临时线下局，刷新可继续，结束�
     now += 61 * 60_000;
     expect((await post('/' + second.id, other, { type: 'snapshot' })).status).toBe(404);
     expect((await state(await post('', other))).id).not.toBe(second.id);
+    await server.services.administration.setRoleByUsername('traveler', 'admin');
+    const login = await fetch(origin + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'traveler', password: PASSWORD, ...captchaInput(server) }) });
+    const admin = login.headers.get('set-cookie')!.split(';')[0]!;
+    const usage = await fetch(origin + '/api/admin/usage/guests?mode=live-storytelling', { headers: { Cookie: admin } });
+    const { guests, visitors } = adminGuestUsageResponseSchema.parse(await usage.json());
+    expect(guests['live-storytelling']).toMatchObject({ requests: 5, sessions: 3, active: 1 });
+    expect(visitors.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ closed: 'exit', requests: 2, gameId: null }),
+      expect.objectContaining({ closed: 'expired', requests: 2, gameId: null }),
+      expect.objectContaining({ closed: null, requests: 1, gameId: null }),
+    ]));
   } finally { await server.shutdown(); }
 }, 30_000);

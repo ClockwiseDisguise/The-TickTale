@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebSocket, { type RawData } from 'ws';
-import { PROTOCOL_VERSION, serverMessageSchema, type ServerResponse } from '@ticktale/protocol';
+import { adminGameRecordListSchema, PROTOCOL_VERSION, serverMessageSchema, type ServerResponse } from '@ticktale/protocol';
 import { troubleBrewingCatalogue } from '@ticktale/characters';
 import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
 
@@ -180,4 +180,13 @@ it('keeps a mixed table playable through settlement without writing the formal g
   expect(await host('room.close', { roomId })).toMatchObject({ ok: true });
   expect(start).not.toHaveBeenCalled();
   expect(record).not.toHaveBeenCalled();
+  await services.administration.setRoleByUsername('traveler', 'admin');
+  const admin = await login();
+  const list = adminGameRecordListSchema.parse(await (await send('admin/games?identity=mixed&query=' + roomId, admin)).json());
+  expect(list).toMatchObject({ items: [{ roomId, winner: 'good', status: 'finished', guest: {
+    identity: 'mixed', seatCount: 5, scriptName: '暗流涌动',
+  } }] });
+  expect(list.items[0]!.guest!.codes).toHaveLength(5);
+  expect((await send('games/' + list.items[0]!.gameId, admin)).status).toBe(404);
+  expect(await (await send('admin/usage/guests', admin)).json()).toMatchObject({ guests: { room: { finished: 1, sessions: 5 } } });
 }, 15_000);

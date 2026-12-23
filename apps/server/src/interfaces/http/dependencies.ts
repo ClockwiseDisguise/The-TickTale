@@ -1,6 +1,6 @@
 import type { AccountEvent, Application } from '@ticktale/communication';
 import type { RoomAdministration } from '@ticktale/room';
-import type { AdminUsageQuery, AdminUsageResponse } from '@ticktale/protocol';
+import type { AdminGuestUsageQuery, AdminGuestUsageResponse, AdminUsageQuery, AdminUsageResponse } from '@ticktale/protocol';
 import type { FriendInvitationService } from '../../application/friends/friend-invitations.js';
 import type { RoomGuests } from '../../application/rooms/guest-sessions.js';
 import type { createSinglePlayerService } from '../../application/simulator/single-player.js';
@@ -20,6 +20,8 @@ export type HttpConfig = Pick<ServerConfig,
 
 export interface HttpDependencies extends HttpConfig, Omit<AccountServices, 'verifyAccountPassword'> {
   readonly readUsage?: (input: AdminUsageQuery) => Promise<AdminUsageResponse>;
+  readonly readGuestUsage?: (input: AdminGuestUsageQuery) => Promise<AdminGuestUsageResponse>;
+  readonly guestUsage?: Pick<ReturnType<typeof import('../../application/records/mode-usage.js').createModeUsage>, 'flush' | 'repository'>;
   readonly voiceService?: ReturnType<typeof import('../../application/voice/public-voice.js').createPublicVoice>;
   readonly llmTraceRetentionDays?: number;
   readonly now?: () => number;

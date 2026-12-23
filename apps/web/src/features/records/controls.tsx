@@ -30,6 +30,13 @@ export const roster = { human: '全真人', mixed: '人机混合', ai: '全 AI' 
 export const storyteller = { human: '真人', ai: 'AI', unknown: '未知' };
 export const status = { running: '进行中', finished: '已结束', interrupted: '已中断' };
 export const source = { room: '联机对局', 'live-storytelling': '线下说书', simulation: '单人模拟', legacy: '早期记录' };
+export const identity = { 'with-guests': '含游客', guest: '纯游客', mixed: '账号与游客混合', account: '无游客' };
+export function duration(start: number | null, end: number | null) {
+  if (start === null) return '—';
+  const minutes = Math.floor(((end ?? Date.now()) - start) / 60_000);
+  if (minutes < 1) return '不足 1 分钟';
+  return minutes < 60 ? minutes + ' 分钟' : Math.floor(minutes / 60) + ' 小时' + (minutes % 60 ? ' ' + minutes % 60 + ' 分钟' : '');
+}
 export function StarterName({ game }: { game: AdminGameRecordSummaryDto }) {
   if (!game.starterDisplayName && !game.starterUsername) return <span className="admin-table__muted">未记录</span>;
   return <span className="archive-starter">{game.starterDisplayName}

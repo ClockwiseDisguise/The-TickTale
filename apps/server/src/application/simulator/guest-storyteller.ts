@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { AccountProfileDto, LiveSaveSummary, SimulationOperation } from '@ticktale/protocol';
 import { createSinglePlayerService, SinglePlayerError } from './single-player.js';
+import type { GuestTracking } from '../records/guest-usage.js';
 
 const idleMs = 60 * 60_000;
 const maxGuests = 64;
@@ -8,13 +9,15 @@ type Simulator = ReturnType<typeof createSinglePlayerService>;
 type Guest = { owner: AccountProfileDto; simulator: Simulator; lastSeen: number; id?: string; summary?: LiveSaveSummary };
 
 /** 每个游客独占一个模拟器和内存存档。浏览器令牌独立于可见的主持人、房间和对局 ID。 */
-export function createGuestStorytellers(now: () => number, createRuntime: Parameters<typeof createSinglePlayerService>[0]['createRuntime'], onOpen?: () => void) {
+export function createGuestStorytellers(now: () => number, createRuntime: Parameters<typeof createSinglePlayerService>[0]['createRuntime'],
+  onOpen?: () => void, tracking?: GuestTracking) {
   const guests = new Map<string, Guest>();
   let closed = false;
 
-  async function remove(token: string) {
+  async function remove(token: string, reason: 'expired' | 'restart' | 'exit' = 'expired') {
     const guest = guests.get(token);
     guests.delete(token);
+    if (guest) tracking?.close(guest.owner.id, reason);
     await guest?.simulator.dispose();
   }
   async function expire() {
@@ -61,6 +64,8 @@ export function createGuestStorytellers(now: () => number, createRuntime: Parame
         const response = await guest.simulator.create(guest.owner, { mode: 'live-storytelling' });
         guest.id = response.state!.id;
         guest.summary = response.state!.liveSave ?? guest.summary;
+        tracking?.enter(guest.owner.id, 'live-storytelling');
+        tracking?.story(guest.owner.id, guest.summary);
         if (fresh) onOpen?.();
         return { token, response };
       } catch (error) {
@@ -76,16 +81,17 @@ export function createGuestStorytellers(now: () => number, createRuntime: Parame
       if (response.state) {
         guest.id = response.state.id;
         guest.summary = response.state.liveSave ?? guest.summary;
+        tracking?.story(guest.owner.id, guest.summary, operation.type === 'restart');
       }
       return response;
     },
     end(token: string, id: string) {
       find(token, id);
-      return remove(token);
+      return remove(token, 'exit');
     },
     async dispose() {
       closed = true;
-      await Promise.all([...guests.keys()].map(remove));
+      await Promise.all([...guests.keys()].map(token => remove(token, 'restart')));
     },
   };
 }

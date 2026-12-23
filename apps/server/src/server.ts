@@ -22,7 +22,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { startupPlayerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'liveStorytelling' | 'roomGuests' | 'onStoryDeal' | 'onGuestRoomAction'> {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'liveStorytelling' | 'roomGuests' | 'guestTracking' | 'onStoryDeal' | 'onGuestRoomAction'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;
@@ -101,20 +101,26 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     });
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
     const retentionMs = (config.llmTraceRetentionDays ?? 7) * 86_400_000;
-    const roomGuests = createRoomGuests(config.cookieName, now, () => usage.record('guestSessions'));
+    const roomGuests = createRoomGuests(config.cookieName, now, () => usage.record('guestSessions'), usage.tracking);
+    await usage.repository.recover(now());
+    const pruneGuests = () => usage.repository.prune(now() - 90 * 86_400_000);
+    await pruneGuests();
+    let nextPrune = now() + 86_400_000;
     await container.gameArchive.interruptRunning(now());
     await container.llmRequests.interruptPending(now());
     await container.llmRequests.expireBodies(now(), retentionMs);
     retentionTimer = setInterval(() => {
       void guestStorytellers?.expire().catch(error => logger.error('guest cleanup failed', error));
       expiring ??= Promise.all([
+        ...(now() >= nextPrune ? [pruneGuests().then(() => { nextPrune = now() + 86_400_000; })
+          .catch(error => logger.error('guest usage cleanup failed', error))] : []),
         runtime?.expireRoomGuests()?.catch(error => logger.error('room guest cleanup failed', error)),
         container.llmRequests.expireBodies(now(), retentionMs).catch(() => logger.error('model request retention cleanup failed')),
       ]).then(() => {}).finally(() => { expiring = undefined; });
     }, 60_000);
     retentionTimer.unref();
     runtime = createApplication(container, config.cookieName, { ...appOptions, roomGuests, createRoomPlayer,
-      onGuestRoomAction: usage.record, releaseGames: release.games('ordinary') });
+      guestTracking: usage.tracking, onGuestRoomAction: usage.record, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
       storySaves, onStoryOpen: () => usage.record('accountVisits'),
@@ -125,13 +131,13 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       }),
     });
     guestStorytellers = createGuestStorytellers(now, (clock, progression) => {
-      // 新开、重开都只写入本局内存，避免将临时身份送入账号档案。
+      // 完整进度仅存本局内存。独立的管理摘要不含操作内容和临时身份。
       const gameArchive = createInMemoryGameArchiveRepository();
       return createApplication({ ...container, gameArchive, llmRequests: createInMemoryLlmRequestRepository(gameArchive) }, config.cookieName, {
         registry, logger, ...progression, now: clock, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
-        onStoryDeal: () => usage.record('guestDeals'),
+        guestTracking: usage.tracking, onStoryDeal: () => usage.record('guestDeals'),
       });
-    }, () => usage.record('guestStories'));
+    }, () => usage.record('guestStories'), usage.tracking);
     const app = runtime.application;
     const socketApp = release.verifying() ? { ...app, resolveSession(cookie: string | undefined) {
       if (release.verifying()) return Promise.reject(new Error('版本验收中'));
@@ -148,6 +154,8 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       voiceService: voice, roomGuests, roomInvites: runtime.roomInvites,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
+      guestUsage: usage,
+      readGuestUsage: usage.readGuests,
       async readUsage(input) {
         const [days, saves] = await Promise.all([usage.days(),
           storySaves.listForAdmin(input, id => container.administration.find(id as AccountId))]);

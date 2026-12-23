@@ -49,6 +49,8 @@ it('后台能按开局人检索线下说书，列表和详情均隐藏内部编�
   vi.stubGlobal('fetch', fetcher);
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
+  expect(screen.getByDisplayValue('含游客')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('参与身份'), { target: { value: '' } });
   await screen.findByText(/#r1/);
   expect(screen.getByText('未记录')).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: '类型' })).toBeTruthy();
@@ -70,6 +72,26 @@ it('后台能按开局人检索线下说书，列表和详情均隐藏内部编�
   fireEvent.click(screen.getByRole('button', { name: '返回对局列表' }));
   fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
   await screen.findByText(/#r1/);
+});
+
+it('后台能筛选混合游客局，详情只读取摘要', async () => {
+  const mixed = { ...game, starterDisplayName: '游客 #ABC9', status: 'finished', endedAt: 3600100, winner: 'good',
+    guest: { identity: 'mixed', codes: ['ABC9', 'B123'], scriptName: '测试剧本', seatCount: 8 } };
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path === '/api/admin/games/g1') return Response.json({ ...mixed, participants: [] });
+    return Response.json(page(path.includes('identity=mixed') ? [mixed] : []));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
+  fireEvent.change(screen.getByLabelText('参与身份'), { target: { value: 'mixed' } });
+  fireEvent.click(await screen.findByRole('button', { name: /查看对局.*月下小镇/ }));
+  await screen.findByText('测试剧本');
+  expect(screen.getByText(/#B123/)).toBeTruthy();
+  expect(screen.getByText('8 人')).toBeTruthy();
+  expect(screen.queryByText('参与者')).toBeNull();
+  expect(fetcher.mock.calls.some(([url]) => /events|ai-usage/.test(url))).toBe(false);
 });
 
 it('uses archived player seats in public dialogue, distinguishing namesakes and preserving nonplayer names', async () => {
@@ -354,7 +376,8 @@ it.each(['', 'running'])('discovers newly started games from an empty admin firs
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
   if (status) fireEvent.change(screen.getByLabelText('对局状态'), { target: { value: status } });
-  await screen.findByText(status ? '没有符合条件的对局' : '还没有对局记录');
+  await screen.findByText('没有符合条件的对局');
+  expect(fetcher.mock.calls.at(-1)?.[0]).toContain('identity=with-guests');
   items = [game];
   await pollArchive();
   expect(screen.getByRole('button', { name: /查看对局.*月下小镇/ })).toBeTruthy();

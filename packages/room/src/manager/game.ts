@@ -23,7 +23,7 @@ type GameOperations = Pick<RoomManager,
 type GameDeps = Pick<RoomManagerDeps,
   'registry' | 'random' | 'manualProgression' | 'aiAvailable' | 'gameId' | 'archive' | 'roleMetadata' |
   'createGateway' | 'now' | 'liveStorytelling' | 'deliveryRandom' | 'decideStoryteller' | 'repository' |
-  'beforeGameStarted' | 'onGameStarted'>;
+  'beforeGameStarted' | 'onGameStarted' | 'onGameDealt'>;
 
 /**
  * 玩家只能操作自己的决策；说书人是例外：玩家掉线且暂时无法重连时，由说书人
@@ -197,6 +197,7 @@ export function createGameOperations(deps: GameDeps, rooms: RoomTransactions, ga
           await rollbackStart(id, playing);
           throw cause;
         }
+        deps.onGameDealt?.(roomView(playing), gameId, starter, script.name);
         if (session.state.status === 'ended') {
           try { return { room: await finishRoom(id, session), gameId }; }
           catch (cause) { session.recordError(actorId); throw cause; }

@@ -10,6 +10,8 @@ import { clearRemarks } from '../../src/features/friends/remarkStore';
 import { profile } from '../fixtures/snapshots';
 
 const admin = { ...profile, role: 'admin' as const };
+const metrics = { sessions: 2, requests: 7, finished: 1, interrupted: 0 };
+const guests = { room: { ...metrics, active: 1 }, 'live-storytelling': { ...metrics, active: 0 } };
 const account = { ...profile, id: 'target', username: 'alice', displayName: '爱丽丝', avatar: null, status: 'active' };
 beforeEach(() => {
   clearRemarks();
@@ -116,20 +118,20 @@ it('从账号管理直接查看该用户的线下说书存档，覆盖之前的�
   expect(screen.getByDisplayValue('@alice')).toBeTruthy();
 });
 
-it('从使用情况区分账号存档与游客临时局，并可定位有游客的联机房间', async () => {
+it('使用情况只读取游客数据，能查看已退出的线下局、按日期统计并定位有游客的联机房间', async () => {
   history.replaceState({}, '', '#admin/usage');
-  const progress = { createdAt: 10, updatedAt: 11, phase: '第 1 夜', seatCount: 7, scriptName: '暗流涌动' };
   const room = { id: '123456', title: '周末房间', status: 'playing', hostId: 'host', hostDisplayName: '房主',
     storyteller: { kind: 'human', accountId: 'host' }, storytellerDisplayName: '房主', seatCount: 7, memberLimit: 20,
     spectatorVisibility: 'public', memberCount: 8, occupiedSeats: 7, guestCount: 2, aiCount: 0,
     hasActiveGame: true, script: null, version: 1, createdAt: 1, updatedAt: 1 };
   vi.stubGlobal('fetch', async (path: string) => {
     const url = new URL(path, 'http://localhost');
-    if (url.pathname === '/api/admin/usage') return Response.json({
-      days: [{ day: '2026-12-21', guestSessions: 7, guestRooms: 3, guestJoins: 4, guestGames: 1, guestStories: 2, guestDeals: 1, accountVisits: 4, accountDeals: 3 }],
-      roomGuestSessions: 5, guestStories: [{ ...progress, lastSeen: 12, scriptName: '临时拼板' }],
-      saves: { total: 1, owners: 1, items: [{ ...progress, ownerId: 'owner', username: 'alice', displayName: '爱丽丝',
-        id: 'slot', name: '账号周末局', finished: false, gameId: 'game-id' }] },
+    if (url.pathname === '/api/admin/usage/guests') return Response.json({
+      guests, visitors: { total: 1, items: [{ code: url.searchParams.get('period') === 'yesterday' ? 'BB2F' : 'AA2F',
+        mode: 'live-storytelling', createdAt: 10, lastSeen: 12, closed: 'exit', requests: 4, phase: '已结束',
+        scriptName: '临时拼板', seatCount: 7, gameId: 'guest-game', roomId: null, status: 'finished' }] },
+      days: [{ day: '2026-12-21', room: metrics, 'live-storytelling': metrics,
+        guestRooms: 3, guestJoins: 4, guestGames: 1, guestDeals: 1 }],
     });
     if (url.pathname === '/api/admin/rooms' && url.searchParams.get('kind') === 'guest') {
       return Response.json(url.searchParams.get('query') === '不存在' ? { rooms: [], total: 0 } : { rooms: [room], total: 1 });
@@ -137,9 +139,13 @@ it('从使用情况区分账号存档与游客临时局，并可定位有游客�
     throw new Error(path);
   });
   render(<AdminPage profile={admin} onHome={vi.fn()} />);
-  await screen.findByText('账号周末局');
-  expect(screen.getByText('@alice')).toBeTruthy();
-  expect(screen.getByText('临时拼板')).toBeTruthy();
+  await screen.findByText('临时拼板');
+  expect(screen.getByText(/#AA2F/)).toBeTruthy();
+  expect(screen.getByText(/已退出/)).toBeTruthy();
+  expect(screen.getByText('独立会话')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('统计时段'), { target: { value: 'yesterday' } });
+  await screen.findByText(/#BB2F/);
+  expect(screen.queryByText(/账号线下说书|搜索存档|账号周末局/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '查看游客房间' }));
   await screen.findByText('周末房间');
   expect(screen.getByText(/#123456/)).toBeTruthy();

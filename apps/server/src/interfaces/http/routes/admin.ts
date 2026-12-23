@@ -12,6 +12,7 @@ import {
   adminCardBackListResponseSchema,
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
   adminServerStatusResponseSchema, adminUsageQuerySchema, adminUsageResponseSchema,
+  adminGuestUsageQuerySchema, adminGuestUsageResponseSchema, type AdminGuestUsageQuery, type AdminGuestUsageResponse,
   aiPresetResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema, cardBackResponseSchema,
   createAiPresetRequestSchema, createAvatarFrameRequestSchema, createBubbleThemeRequestSchema,
   createCardBackRequestSchema,
@@ -52,6 +53,7 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly cardBacks: CardBackService;
   readonly roomAdministration?: RoomAdministration;
   readonly readUsage?: (input: AdminUsageQuery) => Promise<AdminUsageResponse>;
+  readonly readGuestUsage?: (input: AdminGuestUsageQuery) => Promise<AdminGuestUsageResponse>;
   readonly bodyLimitBytes: number;
   readonly avatarBodyLimitBytes: number;
   readonly logger?: Logger;
@@ -264,12 +266,19 @@ export async function handleAdminRoutes(
 ): Promise<boolean> {
   if (!path.startsWith('/api/admin/')) return false;
 
-  if (method === 'GET' && path === '/api/admin/usage') {
+  if (method === 'GET' && (path === '/api/admin/usage' || path === '/api/admin/usage/guests')) {
     const actor = await requireAdmin(req, deps);
     guardRateLimitKey(limiter, `admin:${actor.id}`);
-    if (!deps.readUsage) throw new HttpError(404, 'invalid-request', 'not found');
-    const input = parseBody<AdminUsageQuery>(adminUsageQuerySchema, queryObject(url, ['offset', 'limit']));
+    const params = queryObject(url, ['offset', 'limit']);
     res.setHeader('Cache-Control', 'no-store');
+    if (path === '/api/admin/usage/guests') {
+      if (!deps.readGuestUsage) throw new HttpError(404, 'invalid-request', 'not found');
+      const input = parseBody<AdminGuestUsageQuery>(adminGuestUsageQuerySchema, params);
+      sendJson(res, 200, adminGuestUsageResponseSchema.parse(await deps.readGuestUsage(input)));
+      return true;
+    }
+    if (!deps.readUsage) throw new HttpError(404, 'invalid-request', 'not found');
+    const input = parseBody<AdminUsageQuery>(adminUsageQuerySchema, params);
     sendJson(res, 200, adminUsageResponseSchema.parse(await deps.readUsage(input)));
     return true;
   }
