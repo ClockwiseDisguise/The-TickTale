@@ -33,6 +33,9 @@
 .game-app .settings-panel .setup-seats > .button-row {
   display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap;
 }
+.game-app .settings-panel .setup-seats > .button-row > .button--wide {
+  min-height: 44px; padding-inline: 10px; font-size: .875rem;
+}
 .game-app .setup-seats > .section-heading { margin: 0; }
 .game-app .setup-seats > .section-heading + .setup-seat-editor { margin-top: 10px; }
 .setup-seat-editor { justify-content: space-between; flex: 1 0 100%; }

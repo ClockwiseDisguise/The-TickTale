@@ -287,6 +287,11 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     open: action => setDialog({ kind: 'end', action }),
   } : undefined;
 
+  function openSeats() {
+    showTable('status');
+    scheduleFocus(() => panels.staticPanel.current?.focus());
+  }
+
   function renderDynamicTab(tab: RoomTab, visible: boolean) {
     // 隐藏面板保留表单草稿，恢复可见时再订阅实时倒计时。
     const tabTime = visible && !tour ? now : now.read();
@@ -302,7 +307,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
             aiConfigIssue={aiConfigIssue} aiTrialMaxSeats={aiTrialMaxSeats} aiSourceSummary={aiSourceSummary} onConfigureAi={openAiSettings}
             onStartGame={seats.startGame} canTakeStoryteller={storyteller.canTakeStoryteller} onTakeStoryteller={storyteller.onTakeStoryteller} />
           : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDialog({ kind: 'distribution' })} onRestart={onRestart}
-            onOpenMembers={openAiPlayers}
+            onOpenSeats={selection ? undefined : openSeats} onOpenMembers={openAiPlayers}
             onTutorial={canShowTutorial && !selection ? startTutorial : undefined}
             onClose={liveSettingsOpen ? () => setLiveSettingsOpen(false) : undefined}
             {...storyteller} />

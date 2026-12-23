@@ -394,6 +394,33 @@ it.each([false, true])('线下说书为单座选角后直接回到圆桌，其�
   expect(screen.getByRole('button', { name: /^3号，.*小恶魔/ })).toBeTruthy();
 });
 
+it.each([false, true])('手机线下说书满座后可取消选角或只清除当前座位的预设（游客 %s）', async guest => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  // 七人局需要额外留出三个善良角色供恶魔伪装。
+  const snapshot = structuredClone(state.snapshot);
+  snapshot.roles.push({ id: 'saint', name: '圣徒', icon: 'Saint', team: 'outsider', enabled: true });
+  snapshot.setup.script!.roles.push('saint');
+  const draft = createPreparationDraft(snapshot, undefined, true);
+  ['washerwoman', 'librarian', 'investigator', 'empath', 'fortuneteller', 'poisoner', 'imp'].forEach((role, i) => draft.preset(i + 1, role));
+  expect(draft.inspect().readiness.canStart).toBe(true);
+  const liveDraft = draft.read();
+  state = { ...state, snapshot, mode: 'live-storytelling', liveSave: current, liveDraft };
+  render(guest ? <GuestStorytellerPage /> : <SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} />);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  fireEvent.click(within(await screen.findByRole('navigation', { name: '房间主导航' })).getByRole('button', { name: '圆桌' }));
+  fireEvent.click(screen.getByRole('button', { name: '7号，玩家7，小恶魔' }));
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  expect(operations.some(op => op.type === 'prepare')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '7号，玩家7，小恶魔' }));
+  fireEvent.click(screen.getByRole('button', { name: '清除预设' }));
+  expect(screen.getByRole('button', { name: '7号，玩家7' })).toBeTruthy();
+  await waitFor(() => expect(operations.find(op => op.type === 'prepare')?.draft.rolePresets).toEqual(liveDraft.rolePresets.slice(0, 6)));
+  fireEvent.click(screen.getByRole('button', { name: '7号，玩家7' }));
+  expect(screen.queryByRole('button', { name: '清除预设' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
+  expect(screen.getByRole('button', { name: '7号，玩家7，小恶魔' })).toBeTruthy();
+});
+
 it('keeps the physical role with its member when swapping seats in a live setup', () => {
   const current = networkSnapshot();
   const draft = createPreparationDraft(current, undefined, true);

@@ -144,6 +144,7 @@ export function useSeatManagement({ roomId, snapshot, access, panels, begin, dia
     const existing = state.secretSeats.find(item => item.id === seat.id)?.presetRole;
     begin({ kind: 'roles', presetSeat: seat.number, count: 1, eligible, initialSelected: existing ? [existing] : [],
       title: `为 ${playerName(seat.number, seat.name)}预设角色`,
+      clearPreset: existing ? () => send({ type: 'preset', id: seat.id, text: '' }) : undefined,
       complete: ([role]) => { if (role) send({ type: 'preset', id: seat.id, text: role }); } },
     { panel: 'static', setupPermission: 'storyteller' });
   }

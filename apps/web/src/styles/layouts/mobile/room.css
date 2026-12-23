@@ -291,6 +291,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .mobile-selection-banner strong { flex: 1 1 auto; overflow-wrap: anywhere; }
 .mobile-selection-banner small { color: var(--muted); }
 .mobile-selection-banner .button { min-height: 34px; padding-block: 4px; }
+.mobile-selection-banner:has(.button + .button) .button { flex: none; min-height: 44px; padding-inline: 10px; font-size: .875rem; }
 .mobile-selection-dock {
   height: var(--mobile-room-dock-height);
   padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));

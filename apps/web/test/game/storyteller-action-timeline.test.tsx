@@ -195,13 +195,33 @@ it('stops live follow on each delivery across roles and never submits a decision
   expect(screen.getByRole('tabpanel').textContent).toContain('请分别告知以下玩家');
   expect(button('按住给 3 号看')).toBeTruthy();
   expect(button('按住给 4 号看')).toBeTruthy();
-  expect((button('下一步') as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getAllByRole('tab').at(-1)?.getAttribute('aria-label')).toBe('黎明结算');
+  expect(screen.queryByRole('button', { name: '进入白天' })).toBeNull();
+  fireEvent.click(button('下一步'));
+  expect(screen.getByRole('tab', { name: '黎明结算', selected: true })).toBeTruthy();
   expect(props.send).not.toHaveBeenCalled();
   expect(transport).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: '进入白天' }));
+  expect(props.send).toHaveBeenCalledExactlyOnceWith({ type: 'dawn' });
   view.rerender(panel([first]));
   fireEvent.click(screen.getByRole('tab', { name: '占卜师' }));
   expect(screen.getByRole('tabpanel').textContent).toContain('已告知');
   expect(screen.queryByRole('button', { name: '停止自动' })).toBeNull();
+});
+
+it('offers live dawn on an empty night only after the server completes it', () => {
+  const state = { id: 'live', mode: 'live-storytelling' as const, hostId: 'host', actors: [], clockNow: 0, tasks: [], snapshot: networkSnapshot() };
+  const session = new SimulationSession(state, async () => ({ state }));
+  const snapshot = hostSnapshot({ unifiedActions: true, round: 2 });
+  const panel = () => <LiveProvider session={session} state={state}>
+    <DecisionsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />
+  </LiveProvider>;
+  const view = render(panel());
+  expect(screen.queryByRole('button', { name: '进入白天' })).toBeNull();
+  snapshot.phaseCompletions = [{ phaseKey: 'N2', publicationId: 'night-done', completedAt: 0 }];
+  view.rerender(panel());
+  expect(screen.getByRole('tab', { name: '黎明结算', selected: true })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '进入白天' })).toBeTruthy();
 });
 
 function routine(id: string, stepIndex: number, patch: Partial<NightAction> = {}): NightAction {

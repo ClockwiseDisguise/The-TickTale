@@ -45,6 +45,23 @@ it('leaves the settings tab after losing storyteller authority instead of render
   expect(screen.getByRole('heading', { name: '洗衣妇', level: 2 })).toBeTruthy();
 });
 
+it('opens the compact seats tab from the preset guide even after browsing the script', () => {
+  const initial = hostSnapshot({ phase: 'setup', canRandomize: false });
+  const store = mountCompact(initial);
+  fireEvent.click(store.nav.getByRole('button', { name: '圆桌' }));
+  fireEvent.click(screen.getByRole('tab', { name: '剧本' }));
+  fireEvent.click(store.nav.getByRole('button', { name: '设置' }));
+  const guide = { name: '前往座位页面点击座位预设角色' };
+  fireEvent.click(screen.getByRole('button', guide));
+  expect(screen.getByRole('tab', { name: '座位', selected: true })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^1号，/ })).toBeTruthy();
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
+
+  fireEvent.click(store.nav.getByRole('button', { name: '设置' }));
+  act(() => store.replace({ ...initial, rolesDealt: true }));
+  expect(screen.queryByRole('button', guide)).toBeNull();
+});
+
 it('drops a compact preset picker when the storyteller authority is revoked', () => {
   const store = mountCompact(hostSnapshot({ phase: 'setup', presetCandidates: [{ seat: 1, roles: ['Washerwoman'] }] }));
   fireEvent.click(store.nav.getByRole('button', { name: '圆桌' }));

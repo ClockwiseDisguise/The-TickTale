@@ -83,6 +83,12 @@ export function useRoomSelection({ snapshot, adapter, panels, publicDeclarationO
     return origin.panel === 'static' || !origin.trigger || origin.trigger.isConnected;
   }
 
+  function clearPreset() {
+    const state = adapter.getSnapshot();
+    if (!selectionSourceAvailable(state)) return finishSelection();
+    if (!remoteWriteBlocked(state) && selection?.clearPreset?.()) finishSelection();
+  }
+
   function choose(id: string) {
     if (selection && !selectionSourceAvailable(adapter.getSnapshot())) {
       finishSelection();
@@ -181,6 +187,7 @@ export function useRoomSelection({ snapshot, adapter, panels, publicDeclarationO
 
   return {
     selection, staticTab, bannerSelection, showSelectionDock, publicSelectionContent,
+    clearPreset: selection?.clearPreset ? { disabled: remoteWriteBlocked(snapshot), onClick: clearPreset } : undefined,
     collapsedRoleGroups, toggleCategory, begin, choose, finishSelection, cancelSelection,
     resetSelection, onSelectionExited: () => setClosingSelection(null),
   };

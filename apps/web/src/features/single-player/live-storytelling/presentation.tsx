@@ -16,6 +16,20 @@ export type Presentation = {
   sessionId: string; seat: number; seats: Seat[]; info?: NightInformation; messageKey?: string; book?: GameDto['grimoire'];
 };
 
+// React 的 touchstart 是被动监听。只在按住按钮上阻止原生长按选词，保留松手和系统取消时的遮屏。
+export function preventHoldMenu(button: HTMLButtonElement | null) {
+  if (!button) return;
+  const controller = new AbortController();
+  const options = { passive: false, signal: controller.signal };
+  button.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') event.preventDefault();
+  }, options);
+  for (const type of ['touchstart', 'selectstart', 'contextmenu']) {
+    button.addEventListener(type, event => event.preventDefault(), options);
+  }
+  return () => controller.abort();
+}
+
 // Only a fresh recipient projection can supply the answer. No host card or secret seat is passed through.
 export function readPresentation(seat: number, { state, result }: { state: SimulationState; result: unknown }): Presentation[] {
   if (!result || typeof result !== 'object' || !('seat' in result) || result.seat !== seat) throw new Error('展示对象已变化');
@@ -87,8 +101,7 @@ export function PrivacyScreen({ state, content, hide, onReturn }: {
   return <div className="live-privacy live-handoff">
     <Modal title={valid && holding ? '请查看' : '已遮屏'} dismissible={false} onClose={hide}
       footer={<>
-        {valid && <button className="button button--primary" type="button"
-          onContextMenu={e => e.preventDefault()}
+        {valid && <button className="button button--primary" type="button" ref={preventHoldMenu}
           onPointerDown={e => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); hold(true); } }}
           onPointerCancel={() => hold(false)} onLostPointerCapture={() => hold(false)} onPointerUp={() => hold(false)}
           onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); hold(true); } }}

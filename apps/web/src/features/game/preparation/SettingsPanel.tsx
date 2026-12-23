@@ -1,6 +1,6 @@
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { useMemo, useState } from 'react';
-import { BookOpen, ChevronRight, Dices, Moon, Pause, RotateCcw, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Dices, Moon, Pause, RotateCcw, Users, X } from 'lucide-react';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { useGuestExit } from '../../single-player/guest';
 import { GuestHelp } from '../../single-player/GuestGuide';
@@ -69,7 +69,7 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
   </div>;
 }
 
-export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, onTutorial, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void; onTutorial?(): void; onOpenMembers?(): void }) {
+export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRestart, onClose, onTutorial, onOpenSeats, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onRestart?(): void; onClose?(): void; onTutorial?(): void; onOpenSeats?(): void; onOpenMembers?(): void }) {
   const live = useLive();
   const guest = !!useGuestExit();
   const compact = useViewportMatch(compactViewportQuery);
@@ -80,6 +80,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
   const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt;
   const ended = snapshot.phase === 'finished';
   const writeBlocked = remoteWriteBlocked(snapshot);
+  const presetsDisabled = writeBlocked || seatsDirty || locked || !snapshot.scriptId;
   const hasPresets = snapshot.secretSeats.some(seat => seat.presetRole);
   const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot);
   function randomize() {
@@ -112,7 +113,10 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onRe
       {(!compact || locked) && <div className="section-heading"><h3>座位与角色</h3><span className="muted">{compact ? `已入座 ${snapshot.seats.filter(seat => seat.playerId).length} / ${snapshot.seats.length}` : `${snapshot.seats.length} / ${seatMax} 个座位`}</span></div>}
       {(!locked || !compact) && <div className="button-row">
         <SeatCountField onDirty={setSeatsDirty} count={snapshot.seats.length} min={live ? snapshot.script?.minPlayers ?? 5 : seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
-        <button className={compact ? 'text-button setup-tool' : 'button button--secondary'} disabled={writeBlocked || seatsDirty || locked || !snapshot.scriptId || snapshot.canRandomize === false} onClick={randomize}><Dices size={16} />随机预设角色</button>
+        {!locked && onOpenSeats && <button type="button" className="button button--secondary button--wide" disabled={presetsDisabled} onClick={onOpenSeats}>
+          <Users size={17} aria-hidden="true" />前往座位页面点击座位预设角色<ChevronRight size={16} aria-hidden="true" />
+        </button>}
+        <button className={compact ? 'text-button setup-tool' : 'button button--secondary'} disabled={presetsDisabled || snapshot.canRandomize === false} onClick={randomize}><Dices size={16} />随机预设角色</button>
       </div>}
       {!locked && onOpenMembers && <AiPlayersLink snapshot={snapshot} onOpen={onOpenMembers} disabled={seatsDirty} />}
       {(!guest || snapshot.script) && <AllocationCounts snapshot={snapshot} />}

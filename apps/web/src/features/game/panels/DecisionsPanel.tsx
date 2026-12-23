@@ -120,7 +120,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     ...(night ? speechGroups : []),
     ...(night ? nightPhraseGroups : []),
     ...nightActionGroups,
-    ...(!live && night && (nightActionGroups.length || speechGroups.length) ? [{
+    ...(night && (live || nightActionGroups.length || speechGroups.length) ? [{
       id: '__dawn',
       label: '黎明结算',
       title: '黎明结算',
@@ -131,8 +131,8 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
 
   const currentAction = action ?? snapshot.queue.find(item => item.status === 'active' || item.status === 'delegated')
     ?? (waitingForNight ? snapshot.queue.find(item => item.status === 'waiting') : undefined) ?? snapshot.queue.at(-1);
-  const currentCard = live && dawnReady ? timeline.at(-1) : currentAction && timeline.find(item => item.sourceIds.includes(currentAction.id));
-  const nightCursor: DeckCursor | undefined = !live && dawnReady && nightActionGroups.length
+  const currentCard = currentAction && timeline.find(item => item.sourceIds.includes(currentAction.id));
+  const nightCursor: DeckCursor | undefined = dawnReady && (live || nightActionGroups.length)
     ? { groupId: '__dawn', cardId: '__dawn' }
     : currentCard ? { groupId: currentCard.action.groupId ?? currentCard.action.actionId ?? currentCard.action.id, cardId: currentCard.id } : undefined;
   const completedGroups = baseGroups.filter(group => group.cards.every(card => ['done', 'skipped'].includes(card.action.status))).length;
@@ -154,7 +154,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
           : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Sun size={22} /></span><p role="status">等待今夜剩余行动完成…</p></div>}
         effects={null}
         footer={dawnReady
-          ? <button className="button button--primary button--wide" disabled={remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'dawn' })}>进入白天</button>
+          ? <button type="button" className="button button--primary button--wide" disabled={live?.busy || remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'dawn' })}>进入白天</button>
           : null} />;
     }
     return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host now={now} stepControls={controls} />;
@@ -299,10 +299,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     {night && <>
       <div className="night-actions__heading">
         <div className="night-actions__title-row"><h2>夜晚行动</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
-        {live && <div className="live-night-tools"><PresentationButton snapshot={snapshot} />
-          {dawnReady && <button type="button" className="button button--primary button--small" disabled={live.busy || remoteWriteBlocked(snapshot)}
-            onClick={() => send({ type: 'dawn' })}><Sun size={16} />进入白天</button>}
-        </div>}
+        {live && <div className="live-night-tools"><PresentationButton snapshot={snapshot} /></div>}
         {!live && night && snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>逐项确认常规行动</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
       </div>
       {speech?.queued && action && action.decision?.type !== 'madness' && <p className="game-callout" role="status">已记录发言。请先完成当前行动，随后裁定仍有效的言论。</p>}

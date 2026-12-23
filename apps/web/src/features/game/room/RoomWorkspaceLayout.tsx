@@ -175,7 +175,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
               })}
             </MotionTabs>
             {!(live && displayedStaticTab === 'members') && (!isCompactViewport || (!selection && displayedStaticTab !== 'members')) && <StaticSummary snapshot={tour?.snapshot ?? table.snapshot} tab={displayedStaticTab} />}
-            {bannerSelection && <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection}
+            {bannerSelection && <SelectionBanner key={staticTab} contentRef={staticContent} selection={bannerSelection} cancel={cancelSelection} clearPreset={picker.clearPreset}
               exiting={!selection} onExited={onSelectionExited} mobile={isCompactViewport} showCancel={!showSelectionDock} />}
           </div>
           {tour && <div className="game-box__content" data-guest-preview="table" inert>

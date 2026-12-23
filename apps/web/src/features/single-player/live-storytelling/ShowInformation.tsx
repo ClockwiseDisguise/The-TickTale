@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useLive } from './context';
-import { RecipientContent, type Presentation } from './presentation';
+import { preventHoldMenu, RecipientContent, type Presentation } from './presentation';
 import { notify } from '../../../shared/ui/useToast';
 
 type Props = {
@@ -64,7 +64,7 @@ export function ShowInformation({ seat, phaseKey, messageKey, onHandoff, stepCon
   </button>;
   return <div className="live-show">
     {!onHandoff && transfer}
-    <button type="button" className="live-hold" aria-disabled={live.busy} onContextMenu={e => e.preventDefault()}
+    <button type="button" className="live-hold" aria-disabled={live.busy} ref={preventHoldMenu}
       onPointerDown={e => {
         if (!e.isPrimary || e.button !== 0 || live.busy) return;
         e.currentTarget.setPointerCapture(e.pointerId);
