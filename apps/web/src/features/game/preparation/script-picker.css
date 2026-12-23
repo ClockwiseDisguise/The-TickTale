@@ -58,6 +58,7 @@
 .pick-filter[aria-pressed="true"] { color: var(--gold-bright); border-bottom-color: currentColor; font-weight: 700; }
 .pick-filter:hover:not(:disabled) { color: var(--gold-bright); }
 .pick-shortcuts:not([hidden]) { display: grid; gap: 6px; }
+.pick-browse :is(.pick-grid, .script-choices) { grid-auto-rows: 4.375rem; }
 .pick-grid {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   --pick-icon: 46px; --pick-star: 40px;
@@ -71,9 +72,9 @@
   background: color-mix(in srgb, var(--gold) 14%, var(--surface-soft));
 }
 .pick-card__main {
-  display: grid; grid-template-columns: var(--pick-icon) minmax(0, 1fr); gap: 3px 8px; align-items: center; align-content: center;
-  width: 100%; height: 100%; min-height: 68px; padding: 6px 8px; text-align: left;
-  line-height: 1.35; border: 0; border-radius: inherit; background: transparent; color: inherit;
+  display: grid; grid-template-columns: var(--pick-icon) minmax(0, 1fr); column-gap: 8px; align-items: center; align-content: center;
+  width: 100%; height: 100%; padding: 6px 8px; text-align: left;
+  line-height: 1.25; border: 0; border-radius: inherit; background: transparent; color: inherit;
 }
 .pick-card:has(.script-favorite) .pick-card__main { padding-right: var(--pick-star); }
 .pick-card .script-favorite {
@@ -81,10 +82,14 @@
   width: var(--pick-star); min-width: 0; min-height: 44px;
 }
 .pick-card__main img { width: 100%; aspect-ratio: 1; object-fit: contain; }
-.pick-card__main strong { display: block; font-size: .9375rem; font-weight: 600; overflow-wrap: anywhere; text-wrap: balance; }
-.pick-card__main small { color: var(--muted); font-size: .8125rem; }
-.pick-card__main span small { display: flex; align-items: center; gap: 2px; margin-top: 3px; }
-.pick-card__main .pick-card__note { grid-column: 1 / -1; font-size: .75rem; }
+.pick-card__main strong {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  font-size: .9375rem; font-weight: 600; overflow-wrap: anywhere; text-wrap: balance;
+}
+.pick-card__main small {
+  display: flex; align-items: center; gap: 2px; margin-top: 2px;
+  color: var(--muted); font-size: .8125rem; white-space: nowrap;
+}
 .pick-card.is-current :is(strong, svg.lucide-check) { color: var(--gold-bright); }
 .pick-card__main:focus-visible { outline-offset: -2px; }
 @media (hover: hover) {
@@ -94,8 +99,9 @@
   .modal:has(.pick-browse) { --pick-height: min(710px, calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
 }
 @container (max-width: 516px) {
+  .pick-browse :is(.pick-grid, .script-choices) { grid-auto-rows: 3.875rem; }
   .pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); --pick-icon: clamp(28px, 11cqi, 44px); --pick-star: 36px; }
-  .pick-card__main { min-height: 60px; padding: 5px; column-gap: 5px; }
+  .pick-card__main { padding: 4px 5px; column-gap: 5px; }
   .pick-card__main strong { font-size: .875rem; }
   .pick-card__main small { font-size: .75rem; }
 }
@@ -108,7 +114,7 @@
 }
 .pick-dialog .script-choices { gap: 6px; }
 .pick-dialog .script-choice {
-  flex-direction: row; justify-content: center; gap: 5px; min-width: 0; padding: 3px 5px; min-height: 42px;
+  flex-direction: row; justify-content: center; gap: 5px; min-width: 0; padding: 3px 5px;
 }
 .pick-dialog .script-choice img { width: 34px; height: 34px; flex: none; }
 .pick-dialog .script-choice strong {
@@ -142,7 +148,6 @@
 @media (max-width: 900px) {
   .game-app .settings-panel > .game-section.pick-quick { border-block: 1px solid var(--compact-rule); padding-block: 6px 10px; }
   .game-app .settings-panel > .game-section.pick-quick:first-of-type { border-top: 0; padding-top: 0; }
-  .pick-dialog .script-choice { min-height: 44px; }
   .pick-dialog .script-choice strong { font-size: 13px; }
   .pick-dialog .text-button { font-size: 13px; }
 }

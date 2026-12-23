@@ -33,6 +33,10 @@ type PickerProps = {
   onSelect(script: ScriptDto): void;
 };
 
+function optionTitle({ name, preset }: Option) {
+  return preset?.editionNote ? `${name} · ${preset.editionNote}` : name;
+}
+
 function scriptOptions({ snapshot, mode, library }: PickerProps): Option[] {
   const enabled = snapshot.roles.filter(role => role.enabled);
   const presets = SCRIPTS.map(preset => {
@@ -126,7 +130,6 @@ export function ScriptPicker(props: PickerProps) {
         <ChevronRight size={17} aria-hidden="true" />
       </button>
       <RoomScriptTools snapshot={snapshot} guest={guest} disabled={disabled} onSelect={onSelect} onSaved={onSaved} />
-      {selected?.preset?.editionNote && <p className="muted">{selected.preset.editionNote}</p>}
       {snapshot.script && (snapshot.seats.length < snapshot.script.minPlayers || snapshot.seats.length > snapshot.script.maxPlayers) &&
         <p className="muted" role="status">本剧本适合 {snapshot.script.minPlayers}–{snapshot.script.maxPlayers} 人，请调整座位人数。</p>}
     </section>
@@ -175,7 +178,7 @@ export function ScriptPicker(props: PickerProps) {
             <div id={quickId} className="pick-shortcuts" hidden={!showQuick}>
               {!guest && <div className="section-heading"><h3>常用剧本</h3>{manageButton}</div>}
               {!!quick.length && <div className="script-choices" role="group" aria-label="常用剧本">
-                {quick.map(option => <button key={option.id} type="button" title={option.preset?.editionNote ? `${option.name} · ${option.preset.editionNote}` : option.name}
+                {quick.map(option => <button key={option.id} type="button" title={optionTitle(option)}
                   className={option.id === selectedId ? 'script-choice is-selected' : 'script-choice'}
                   aria-pressed={option.id === selectedId} aria-disabled={option.id !== selectedId && option.unavailable ? true : undefined}
                   disabled={disabled && option.id !== selectedId} onClick={() => choose(option)}>
@@ -192,15 +195,15 @@ export function ScriptPicker(props: PickerProps) {
                 const active = option.id === selectedId;
                 const range = option.unavailable ? '暂不可用' : playerRange(option.minPlayers, option.maxPlayers);
                 return <div key={option.id} className={active ? 'pick-card is-current' : 'pick-card'}>
-                  <button className="pick-card__main" type="button" title={option.name}
-                    aria-label={(active ? '当前剧本' : '选用') + option.name} aria-description={option.unavailable || range}
+                  <button className="pick-card__main" type="button" title={optionTitle(option)}
+                    aria-label={(active ? '当前剧本' : '选用') + option.name}
+                    aria-description={[option.unavailable || range, option.preset?.editionNote].filter(Boolean).join(' · ')}
                     aria-disabled={!active && option.unavailable ? true : undefined} disabled={disabled && !active}
                     onClick={() => choose(option)}>
                     <img src={option.icon} alt="" />
                     <span><strong>{option.name}</strong>
                       <small>{active && <Check size={14} aria-hidden="true" />}{range}</small>
                     </span>
-                    {option.preset?.editionNote && <small className="pick-card__note">{option.preset.editionNote}</small>}
                   </button>
                   {!guest && <ScriptFavoriteButton script={option} preferences={preferences} saving={saving} save={save} />}
                 </div>;
