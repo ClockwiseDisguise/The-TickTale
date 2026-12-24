@@ -56,16 +56,20 @@ function EventStream({ admin, game, onDenied, restart }: {
     }
   }, [result.data, result.loading, result.refresh, game.status]);
   const groups = useMemo(() => groupEvents(result.data?.items ?? []), [result.data]);
+  const full = result.data?.scope === 'full';
+  // 翻到最后一页后才能从最新身份沿换角记录还原此前的角色。
+  const useRoster = full && !result.data?.nextCursor;
   const seats = game.participants.flatMap(p => p.seat === null ? [] : [{ id: p.actorId, number: p.seat,
     name: p.accountId ? remarkName(p.accountId, p.displayName || '未记录') : p.displayName ?? undefined,
+    revealedRole: useRoster ? p.role ?? undefined : undefined,
     online: false, alive: p.alive ?? true, deadVoteUsed: false }]);
   const history = groups.flatMap(group => group.kind === 'journal' ? group.entries : []);
   return <section className="record-detail-journal"><div className="records-toolbar"><h3>事件与公开聊天</h3>
-    {result.data && <span className="records-note">{result.data.scope === 'full' ? '完整记录' : '个人视角'}</span>}</div>
+    {result.data && <span className="records-note">{full ? '完整记录' : '个人视角'}</span>}</div>
     <ReadState loading={!result.data && result.loading} error={result.error} retry={result.refresh} />
     {result.data && <>{result.data.clipped && <p className="records-note">当前仅显示最近 600 条记录。<button type="button" className="text-button" onClick={restart}>从头查看</button></p>}
       {!groups.length && <p className="records-note">暂无记录或公开对话。</p>}
-      {groups.map(group => group.kind === 'journal' ? <JournalList key={group.id} entries={group.entries} history={history} seats={seats} reader={{ storyteller: result.data?.scope === 'full' }} />
+      {groups.map(group => group.kind === 'journal' ? <JournalList key={group.id} entries={group.entries} history={history} seats={seats} reader={{ storyteller: full }} />
         : <Disclosure key={group.id} title="公开对话" className="archive-chat-group" headingLevel={4} defaultOpen count={group.entries.length}>
           {group.entries.map(entry => <article className="archive-chat" key={entry.seq}>
             <header><strong><PlayerLabel name={remarkName(entry.sender.accountId, entry.sender.displayName)} seat={game.participants.find(participant => participant.kind === 'player'

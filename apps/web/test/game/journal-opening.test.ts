@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { journalGroups } from '../../src/features/game/journal/journalGroups';
 import { summarizeJournal } from '../../src/features/game/journal/journalSummary';
 import { personalJournalEntries } from '../../src/features/game/journal/journalRendering';
 import { journalEntry } from '../fixtures/journal';
@@ -81,6 +82,28 @@ it('keeps asymmetric candidate lists in one sentence and hides the other side fr
   expect(row.text.match(/。/gu)).toHaveLength(1);
   const personal = summarizeJournal(personalJournalEntries(entries, 7), { selfSeat: 7, seatNames: names }, entries);
   expect(personal.map(item => item.text).join('')).not.toMatch(/涡流|伪装|洗衣妇|侍臣|士兵/);
+});
+
+it('完整日志在互认和模拟行动中标注提线木偶，个人日志只显示认知身份', () => {
+  const action = { actorSeat: 5, actionId: 'noble-info' };
+  const entries = [
+    journalEntry(1, { type: 'information.received', recipientSeat: 5, channel: 'setup',
+      actualMessage: { type: 'identity', role: 'noble', alignment: 'good' } }),
+    journalEntry(2, { type: 'information.received', recipientSeat: 4, channel: 'setup',
+      actualMessage: { type: 'teamRecognition', audience: 'demon', demons: [{ seat: 4 }], minions: [{ seat: 3 }, { seat: 5 }] } },
+      { actorSeat: 4, actionId: 'recognition' }),
+    journalEntry(3, { type: 'action.started', role: 'noble', sourceRole: 'marionette', mode: 'simulated', abilityKey: 'information' }, action),
+    journalEntry(4, { type: 'information.received', recipientSeat: 5, displayRole: 'noble', channel: 'ability',
+      actualMessage: { type: 'noblePlayers', players: [{ seat: 1 }, { seat: 8 }, { seat: 9 }] } }, action),
+    journalEntry(5, { type: 'action.resolved', role: 'noble', abilityKey: 'information', outcome: 'ineffective', reason: 'simulated' }, action),
+  ];
+  const seats = [{ number: 4 }, { number: 5 }];
+  const rows = journalGroups(entries, seats, { storyteller: true })[0]!.rows;
+  expect(rows.find(row => row.text.includes('爪牙候选'))?.text).toContain('5号（提线木偶）');
+  expect(rows.at(-1)?.text).toBe('5号（提线木偶）以贵族身份得知，1号、8号、9号中恰有一名邪恶玩家。');
+  const personal = summarizeJournal(personalJournalEntries(entries, 5), { selfSeat: 5, seatNames: names }, entries);
+  expect(personal[0]?.text).toContain('你的角色是贵族');
+  expect(personal.map(row => row.text).join('')).not.toContain('提线木偶');
 });
 
 it('does not infer a real Vortox from perceived identity or a later transformation', () => {

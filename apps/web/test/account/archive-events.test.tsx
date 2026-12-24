@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ArchiveEvents } from '../../src/features/records/ArchiveEvents';
-import { journalEntry } from '../fixtures/journal';
+import { journalEntry, journalSummaryTexts } from '../fixtures/journal';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const game = { gameId: 'g1', roomId: 'r1', title: '月下小镇', source: 'room' as const, roster: 'mixed' as const,
@@ -14,6 +14,23 @@ const chat = (order: number, text: string) => ({ id: `chat-${order}`, order, pay
 const night = { id: 'night', order: 1, payload: { kind: 'journal', entry: journalEntry(1, { type: 'game.started' }) } };
 const day = { id: 'day', order: 5, payload: { kind: 'journal', entry: journalEntry(2,
   { type: 'phase.changed', phase: 'day', stage: 'dawn' }, { phase: 'day', day: 1 }) } };
+
+it.each(['full', 'visible'] as const)('未产生模拟行动的提线木偶只在完整归档中标注真实角色（%s）', async scope => {
+  const participant = { actorId: 'p5', kind: 'player', actorType: 'human', accountId: null, seat: 5, displayName: '小五',
+    role: 'marionette', alignment: 'evil', alive: true, won: false } as const;
+  const entries = [
+    journalEntry(1, { type: 'information.received', recipientSeat: 5, channel: 'setup',
+      actualMessage: { type: 'identity', role: 'soldier', alignment: 'good' } }),
+    journalEntry(2, { type: 'nomination.made', nominator: 1, nominee: 5 }, { phase: 'day', day: 1 }),
+  ];
+  const items = entries.map(entry => ({ id: entry.id, order: entry.seq, payload: { kind: 'journal', entry } }));
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ scope, items, nextCursor: null })));
+  render(<ArchiveEvents admin={false} game={{ ...game, status: 'finished', participants: [participant] }} onDenied={vi.fn()} />);
+  await screen.findByRole('heading', { name: '第 1 天' });
+  const text = journalSummaryTexts().join('');
+  if (scope === 'full') expect(text).toContain('提名了5号 小五（提线木偶）');
+  else expect(text).not.toContain('提线木偶');
+});
 
 it('groups consecutive public messages into independent disclosures without reordering the journal', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ scope: 'visible',

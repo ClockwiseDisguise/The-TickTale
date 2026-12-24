@@ -12,6 +12,9 @@ export function rolesAt(history: readonly JournalEntry[], reader: JournalReader,
   for (const { event, actorSeat } of history) {
     if (event.type === 'setup.applied' && event.rule === 'disguise' && actorSeat !== undefined)
       roles.set(actorSeat, event.role);
+    // 发牌记录可能只有认知身份。模拟行动的 sourceRole 记录了当时的真实角色。
+    if (event.type === 'action.started' && event.mode === 'simulated' && event.sourceRole && actorSeat !== undefined)
+      roles.set(actorSeat, event.sourceRole);
     if (event.type === 'information.received' && event.channel === 'setup'
       && event.actualMessage.type === 'identity' && !roles.has(event.recipientSeat))
       roles.set(event.recipientSeat, event.actualMessage.role);
@@ -28,7 +31,7 @@ export function rolesAt(history: readonly JournalEntry[], reader: JournalReader,
 
 /** Build once per history. Only authorized views can label seats with real roles. */
 export function journalReaders(history: readonly JournalEntry[], reader: JournalReader) {
-  if (!reader.storyteller || (!reader.seatNames?.size && !reader.seatRoles?.size)) return () => reader;
+  if (!reader.storyteller || (!reader.seatCount && !reader.seatNames?.size && !reader.seatRoles?.size)) return () => reader;
   const initial = rolesAt(history, reader, 0);
   const snapshots = [{ seq: 0, roles: initial }];
   for (const { seq, event } of history) {
