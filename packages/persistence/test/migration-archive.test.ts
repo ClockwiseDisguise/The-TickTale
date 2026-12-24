@@ -1,10 +1,38 @@
 import type { AccountId, GameId } from '@ticktale/core';
 import { expect, it } from 'vitest';
 import {
-  createPostgresGameArchiveRepository, createPostgresGameStatsRepository, createPostgresLlmRequestRepository,
+  createPostgresGameArchiveRepository, createPostgresGameStatsRepository, createPostgresLlmRequestRepository, createPostgresModeUsageRepository,
 } from '../src/index.js';
 import { createPgliteDatabase } from '../src/pglite.js';
 import { applyMigration, migrateAfter, migrateBefore } from './migration-test-kit.js';
+
+it('0042 固定历史汇总差额。同日新增对局不抵消旧差额，旧连接时间不转成操作时间', async () => {
+  const { client, db } = createPgliteDatabase();
+  try {
+    await migrateBefore(client, 42);
+    const day = '2026-12-23';
+    const usage = createPostgresModeUsageRepository(db);
+    await client.exec(`
+      INSERT INTO mode_usage(day, metric, total) VALUES ('2026-12-23','guestDeals',6), ('2026-12-23','guestGames',1);
+      INSERT INTO guest_visits(code, mode, created_at, last_seen) VALUES ('A','live-storytelling',1,99);
+      INSERT INTO guest_entries(day, code, requests) VALUES ('2026-12-23','A',2);
+    `);
+    const game = { day, source: 'live-storytelling' as const, identity: 'guest' as const, codes: ['A'], title: '线下说书',
+      roomId: null, scriptName: '暗流涌动', seatCount: 5, startedAt: 3, starterDisplayName: '游客',
+      roster: 'human' as const, storytellerType: 'human' as const };
+    await usage.startGame({ ...game, gameId: 'old1' });
+    await usage.startGame({ ...game, gameId: 'old2' });
+    await applyMigration(client, 42);
+    await usage.startGame({ ...game, gameId: 'new' });
+    expect(await usage.since(day)).toEqual(expect.arrayContaining([
+      { day, metric: 'untrackedDeals', total: 4 }, { day, metric: 'untrackedGames', total: 1 },
+      { day, metric: 'guestDeals', total: 6 },
+    ]));
+    expect((await usage.report({ first: day, last: day }, 0))['live-storytelling']).toMatchObject({
+      starts: 3, active: 0, requests: 2, sessions: 1,
+    });
+  } finally { await client.close(); }
+}, 30_000);
 
 it('0020 upgrades the whole migration chain and preserves old results and truth journal', async () => {
   const { client, db } = createPgliteDatabase();
@@ -141,6 +169,7 @@ it('0038 回填真人说书人和模拟账号，无法确认房主的历史 AI �
         ('solo', 'a', 'a', 'controller', 'human', '小月'), ('unknown', 'a', 'a', 'player', 'human', '小月');
     `);
     await applyMigration(client, '0038_game_starter');
+    await migrateAfter(client, 38);
     const archive = createPostgresGameArchiveRepository(db);
     const admin = { kind: 'admin' } as const;
     await archive.start({ gameId: 'new' as GameId, source: 'room', title: null, roomId: null, startedAt: 2,

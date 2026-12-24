@@ -10,7 +10,7 @@ import { consoleLogger, type Logger } from './infrastructure/logger.js';
 import { createSinglePlayerService } from './application/simulator/single-player.js';
 import { createGuestStorytellers } from './application/simulator/guest-storyteller.js';
 import { createRoomGuests } from './application/rooms/guest-sessions.js';
-import { createInMemoryGameArchiveRepository, createInMemoryLlmRequestRepository, createInMemoryModeUsageRepository, createInMemoryStorySaveRepository } from '@ticktale/persistence';
+import { createInMemoryModeUsageRepository, createInMemoryStorySaveRepository } from '@ticktale/persistence';
 import { createModeUsage } from './application/records/mode-usage.js';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
@@ -101,9 +101,13 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     });
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
     const retentionMs = (config.llmTraceRetentionDays ?? 7) * 86_400_000;
-    const roomGuests = createRoomGuests(config.cookieName, now, () => usage.record('guestSessions'), usage.tracking);
+    const roomGuests = createRoomGuests(config.cookieName, now, usage.tracking);
     await usage.repository.recover(now());
-    const pruneGuests = () => usage.repository.prune(now() - 90 * 86_400_000);
+    const pruneGuests = async () => {
+      const before = now() - 90 * 86_400_000;
+      await container.gameArchive.pruneGuests(before);
+      await usage.repository.prune(before);
+    };
     await pruneGuests();
     let nextPrune = now() + 86_400_000;
     await container.gameArchive.interruptRunning(now());
@@ -123,7 +127,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       guestTracking: usage.tracking, onGuestRoomAction: usage.record, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
-      storySaves, onStoryOpen: () => usage.record('accountVisits'),
+      storySaves, onStoryOpen: () => usage.record('accountVisits'), activity: usage.tracking.activity,
       verifyOwner: (id, password) => container.verifyAccountPassword(id as AccountId, password),
       createRuntime: (now, progression) => createApplication(container, config.cookieName, {
         ...appOptions, ...progression, now, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
@@ -131,13 +135,12 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       }),
     });
     guestStorytellers = createGuestStorytellers(now, (clock, progression) => {
-      // 完整进度仅存本局内存。独立的管理摘要不含操作内容和临时身份。
-      const gameArchive = createInMemoryGameArchiveRepository();
-      return createApplication({ ...container, gameArchive, llmRequests: createInMemoryLlmRequestRepository(gameArchive) }, config.cookieName, {
+      // 可恢复的进度只保留在内存，复盘与其他对局共用归档。
+      return createApplication(container, config.cookieName, {
         registry, logger, ...progression, now: clock, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
-        guestTracking: usage.tracking, onStoryDeal: () => usage.record('guestDeals'),
+        guestTracking: usage.tracking,
       });
-    }, () => usage.record('guestStories'), usage.tracking);
+    }, usage.tracking);
     const app = runtime.application;
     const socketApp = release.verifying() ? { ...app, resolveSession(cookie: string | undefined) {
       if (release.verifying()) return Promise.reject(new Error('版本验收中'));

@@ -1,0 +1,37 @@
+.activity-history {
+  min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.55;
+}
+.activity-history > .back-link { margin-bottom: 12px; }
+.activity-history .records-toolbar { margin-bottom: 16px; }
+.activity-filters, .activity-filters label, .activity-links, .activity-guests {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px;
+}
+.activity-filters { gap: 10px; margin: 16px 0; }
+.activity-filters label { gap: 6px; color: var(--muted); }
+.activity-filters select { width: auto; }
+.activity-filters .admin-search { width: 154px; }
+.activity-filters .admin-search input { min-width: 0; width: 100%; }
+.activity-filters :is(select, input:not([type=checkbox])), .activity-filters .button { min-height: 38px; padding-block: 6px; }
+.activity-filters, .activity-filters :is(input, select), .activity-links { font-size: .875rem; }
+.activity-links small, .activity-rows small { font-size: .8125rem; color: var(--subtle); }
+:is(.activity-history, .activity-links, .archive-summary, .usage-visitors) .text-button:not(.refresh-button) {
+  padding: 0; font-size: inherit; color: var(--blue); overflow-wrap: anywhere;
+}
+.activity-rows { margin: 0; padding: 0; list-style: none; font-size: .875rem; border-block: 1px solid var(--line); }
+.activity-rows li { display: grid; align-items: center; grid-template-columns: 1fr 1.25fr auto; gap: 8px 20px; padding: 14px 4px; }
+.activity-rows li + li { border-top: 1px solid var(--line); }
+.activity-rows li strong { color: var(--gold-bright); font-weight: 500; }
+.activity-rows small { display: block; margin-top: 3px; }
+.activity-rows .activity-failure { color: var(--danger); }
+.activity-rows li:is(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--gold) 5%, transparent);
+}
+@media (max-width: 740px) {
+  .activity-rows li { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 0; }
+  .activity-rows .activity-links { grid-column: 1 / -1; }
+  :is(.activity-filters, .activity-links, .activity-guests) :is(button, select) { min-height: 44px; }
+}
+@media (max-width: 440px) {
+  .activity-rows li { grid-template-columns: minmax(0, 1fr); }
+  .activity-filters select { flex: auto; }
+}

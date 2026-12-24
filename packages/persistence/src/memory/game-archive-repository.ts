@@ -15,6 +15,7 @@ interface VisibleStream {
 }
 
 interface StoredArchive {
+  readonly guestArchive: boolean;
   summary: GameArchiveSummary;
   readonly participants: Map<string, StoredArchiveParticipant>;
   events: Map<string, GameArchiveEvent>;
@@ -22,7 +23,7 @@ interface StoredArchive {
 }
 
 function canView(game: StoredArchive, viewer: GameArchiveViewer): boolean {
-  return viewer.kind === 'admin' || game.streams.has(viewer.accountId);
+  return viewer.kind === 'admin' || (!game.guestArchive && game.streams.has(viewer.accountId));
 }
 
 export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepository, 'findById'>): GameArchiveRepository {
@@ -32,7 +33,7 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
     async start(input) {
       validateSimulationActors(input);
       if (games.has(input.gameId)) return;
-      const { participants, starter, ...game } = structuredClone(input);
+      const { participants, starter, guestArchive = false, ...game } = structuredClone(input);
       const actors = new Map(participants.map(actor => [actor.actorId, archiveParticipant(actor)]));
       const seats = participants.flatMap(actor => actor.seat === null ? [] : [actor.seat]);
       if (actors.size !== participants.length || new Set(seats).size !== seats.length
@@ -43,11 +44,12 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
       const starterUsername = starter && accounts ? (await accounts.findById(starter.accountId))?.username : null;
       if (games.has(game.gameId)) return;
       games.set(game.gameId, {
+        guestArchive,
         summary: { ...game, starterDisplayName: starter?.displayName ?? null, starterUsername: starterUsername ?? null,
           status: 'running', endedAt: null, winner: null, revealed: false, incomplete: false },
         participants: actors,
         events: new Map(),
-        streams: new Map(participants.flatMap(actor => actor.accountId === null ? []
+        streams: new Map(participants.flatMap(actor => guestArchive || actor.accountId === null ? []
           : [[actor.accountId, { seen: new Set(), events: [] }]])),
       });
     },
@@ -88,7 +90,7 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
     },
     async list(viewer, query) {
       const needle = query.query?.toLowerCase();
-      const rows = [...games.values()].filter(game => canView(game, viewer)).map(game => game.summary)
+      const rows = [...games.values()].filter(game => canView(game, viewer) && !(game.guestArchive && query.excludeGuests)).map(game => game.summary)
         .filter(game => {
           if (!needle) return true;
           if (viewer.kind === 'admin' && needle.startsWith('@')) return game.starterUsername === needle.slice(1);
@@ -131,6 +133,11 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
       const after = query.after?.scope === scope ? query.after.order : 0;
       const rows = [...game.events.values()].filter(event => event.order > after).sort((left, right) => left.order - right.order);
       return structuredClone({ scope, ...recordsPage(rows, limit, ({ order }) => ({ scope, order })) });
+    },
+    async pruneGuests(before) {
+      for (const [id, game] of games) {
+        if (game.guestArchive && game.summary.endedAt !== null && game.summary.endedAt < before) games.delete(id);
+      }
     },
     async interruptRunning(endedAt) {
       let count = 0;

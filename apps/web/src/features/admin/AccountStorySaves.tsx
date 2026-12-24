@@ -4,7 +4,8 @@ import { adminUsageResponseSchema, type AdminUsageQuery } from '@ticktale/protoc
 import { http } from '../../shared/network';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { Field } from '../../shared/ui/Field';
-import { Pager, ReadState, time } from '../records/controls';
+import { Pager, ReadState } from '../records/controls';
+import { beijingTime } from './activity';
 import { queryString } from '../records/transport';
 import { useArchiveRead } from '../records/useArchiveRead';
 import './mode-usage.css';
@@ -55,8 +56,8 @@ export function AccountStorySaves({ username, onBack, onGame, onDenied }: {
       : <ul className="usage-entries usage-saves" aria-label="账号线下说书存档">
         {saves.items.map(save => <li key={save.ownerId + '/' + save.id}>
           <span><strong className="archive-starter">{save.displayName}</strong><small>@{save.username}</small></span>
-          <span><strong>{save.name}</strong><small>{save.scriptName ?? '未选剧本'} · {save.seatCount} 人</small></span>
-          <span>{save.phase}<small>更新于 {time(save.updatedAt)}</small></span>
+          <span><strong>{save.name}</strong><small>{save.scriptName ?? '未选剧本'} · {save.seatCount} 席</small></span>
+          <span>{save.phase}<small>更新于 {beijingTime(save.updatedAt)}（北京）</small></span>
           {save.gameId && <button type="button" className="admin-table__link" onClick={() => onGame(save.gameId!)}>查看对局<ChevronRight size={14} /></button>}
         </li>)}
       </ul>)}

@@ -48,6 +48,25 @@ const chat = {
 } as const;
 
 function archiveContract(repository: () => GameArchiveRepository, statsRepository: () => GameStatsRepository) {
+  it('游客与账号共用归档，游客局即使已揭示也仅供管理查看，到期不误删账号局', async () => {
+    const archive = repository();
+    const other = 'ordinary' as GameId;
+    await archive.start({ ...mixed, guestArchive: true });
+    await archive.start({ ...mixed, gameId: other });
+    await archive.upsertEvents(gameId, [privateEvent, truthEvent]);
+    for (const id of [gameId, other]) await archive.update(id, { status: 'finished', endedAt: 1200, revealed: true });
+    expect((await archive.detail(asAdmin, gameId))?.participants).toHaveLength(3);
+    expect((await archive.events(asAdmin, gameId, { limit: 10 }))?.items).toHaveLength(2);
+    expect((await archive.list(asAdmin, { limit: 10, excludeGuests: true })).items.map(row => row.gameId)).toEqual([other]);
+    expect((await archive.list(viewer(human), { limit: 10 })).items.map(row => row.gameId)).toEqual([other]);
+    expect(await archive.detail(viewer(human), gameId)).toBeUndefined();
+    expect(await archive.events(viewer(human), gameId, { limit: 10 })).toBeUndefined();
+    await archive.pruneGuests(1201);
+    expect(await archive.events(asAdmin, gameId, { limit: 10 })).toBeUndefined();
+    expect(await archive.detail(asAdmin, gameId)).toBeUndefined();
+    expect(await archive.detail(asAdmin, other)).toBeDefined();
+  });
+
   it('按开局人昵称检索，未入座的房主不因此获得复盘权限', async () => {
     const archive = repository();
     await archive.start({ ...mixed, storytellerType: 'ai', participants: mixed.participants.slice(0, 2),

@@ -21,7 +21,7 @@ export type HttpConfig = Pick<ServerConfig,
 export interface HttpDependencies extends HttpConfig, Omit<AccountServices, 'verifyAccountPassword'> {
   readonly readUsage?: (input: AdminUsageQuery) => Promise<AdminUsageResponse>;
   readonly readGuestUsage?: (input: AdminGuestUsageQuery) => Promise<AdminGuestUsageResponse>;
-  readonly guestUsage?: Pick<ReturnType<typeof import('../../application/records/mode-usage.js').createModeUsage>, 'flush' | 'repository'>;
+  readonly guestUsage?: Pick<ReturnType<typeof import('../../application/records/mode-usage.js').createModeUsage>, 'flush' | 'repository' | 'readHistory'>;
   readonly voiceService?: ReturnType<typeof import('../../application/voice/public-voice.js').createPublicVoice>;
   readonly llmTraceRetentionDays?: number;
   readonly now?: () => number;

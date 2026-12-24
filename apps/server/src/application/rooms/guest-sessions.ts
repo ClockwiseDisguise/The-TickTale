@@ -9,7 +9,7 @@ const idleMs = 24 * 60 * 60_000;
 type Entry = { profile: AccountProfileDto; lastSeen: number; source: string };
 
 /** 联机游客只存在于房间服务进程内。公开的成员 ID 不能用于恢复会话。 */
-export function createRoomGuests(cookieName: string, now: () => number, onOpen?: () => void, tracking?: GuestTracking) {
+export function createRoomGuests(cookieName: string, now: () => number, tracking?: GuestTracking) {
   const name = cookieName + '_room_guest';
   const sessions = new Map<string, Entry>();
   const actors = new Map<string, Entry>();
@@ -56,7 +56,6 @@ export function createRoomGuests(cookieName: string, now: () => number, onOpen?:
       sessions.set(token, entry);
       actors.set(id, entry);
       tracking?.enter(id, 'room');
-      onOpen?.();
       return { profile, token };
     },
     revoke(header?: string) {

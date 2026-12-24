@@ -40,7 +40,9 @@ export const gameRecordParticipantSchema = z.strictObject({
 });
 const participants = z.array(gameRecordParticipantSchema);
 export const gameRecordDetailSchema = gameRecordSummarySchema.extend({ participants });
-export const adminGameRecordDetailSchema = adminGameRecordSummarySchema.extend({ participants });
+export const adminGameRecordDetailSchema = adminGameRecordSummarySchema.extend({
+  participants, progress: z.string().optional(), spaceId: identifierSchema.optional(),
+});
 const nextCursor = z.strictObject({ at: timestampSchema, gameId: identifierSchema }).nullable();
 export const gameRecordListSchema = z.strictObject({ items: z.array(gameRecordSummarySchema).max(100), nextCursor });
 export const adminGameRecordListSchema = z.strictObject({ items: z.array(adminGameRecordSummarySchema).max(100), nextCursor });

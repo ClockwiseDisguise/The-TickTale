@@ -2,7 +2,7 @@ import { createMemoryGuestUsage, type GuestUsageRepository } from './guest-usage
 
 /** 兼容原有自然日累计次数，匿名会话和对局摘要单独存放。 */
 export type UsageMetric = 'guestSessions' | 'guestRooms' | 'guestJoins' | 'guestGames'
-  | 'guestStories' | 'guestDeals' | 'accountVisits' | 'accountDeals';
+  | 'guestStories' | 'guestDeals' | 'accountVisits' | 'accountDeals' | 'untrackedDeals' | 'untrackedGames';
 type Counter = { day: string; metric: UsageMetric; total: number };
 export interface ModeUsageRepository extends GuestUsageRepository {
   increment(day: string, metric: UsageMetric): Promise<void>;

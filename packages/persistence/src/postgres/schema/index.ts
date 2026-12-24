@@ -17,4 +17,4 @@ export {
 export { llmRequestRecords } from './llm-request-records.js';
 export { registrationSubjects } from './registration-subjects.js';
 export { storySaves } from './story-saves.js';
-export { modeUsage, guestVisits, guestEntries, guestGames } from './mode-usage.js';
+export { modeUsage, guestVisits, guestEntries, guestGames, adminActivity } from './mode-usage.js';

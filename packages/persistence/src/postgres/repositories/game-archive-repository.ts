@@ -1,6 +1,6 @@
 import type { GameArchiveEventInput, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
 import type { GameId } from '@ticktale/core';
-import { and, asc, eq, exists, gt, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, isNotNull, lt, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   validateSimulationActors, archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
@@ -19,10 +19,10 @@ const VIEW_INSERT_BATCH = 1_000;
 export function createPostgresGameArchiveRepository<TResult extends PgQueryResultHKT>(
   database: PgDatabase<TResult, typeof schema>,
 ): GameArchiveRepository {
-  const scope = (viewer: GameArchiveViewer) => viewer.kind === 'admin' ? undefined : exists(
+  const scope = (viewer: GameArchiveViewer) => viewer.kind === 'admin' ? undefined : and(eq(gameRecords.guestArchive, false), exists(
     database.select({ one: sql`1` }).from(participants)
       .where(and(eq(participants.gameId, gameRecords.gameId), eq(participants.accountId, viewer.accountId))),
-  );
+  ));
   const find = async (viewer: GameArchiveViewer, gameId: GameId) => {
     const [game] = await database.select().from(gameRecords).where(and(eq(gameRecords.gameId, gameId), scope(viewer))).limit(1);
     return game;
@@ -79,7 +79,7 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
       })).sort((left, right) => left.order - right.order);
       await database.transaction(async tx => {
         // 一个对局的公开和私人交付共用该行锁，保证并发重试不重分配已见位置。
-        const [game] = await tx.select({ gameId: gameRecords.gameId }).from(gameRecords)
+        const [game] = await tx.select({ gameId: gameRecords.gameId, guestArchive: gameRecords.guestArchive }).from(gameRecords)
           .where(eq(gameRecords.gameId, gameId)).for('update');
         if (!game) throw new Error('game archive does not exist');
         for (let index = 0; index < rows.length; index += EVENT_INSERT_BATCH) {
@@ -91,7 +91,7 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
             },
           });
         }
-        if (!inputs.some(input => input.publicPayload || input.deliveries?.length)) return;
+        if (game.guestArchive || !inputs.some(input => input.publicPayload || input.deliveries?.length)) return;
         const actors = await tx.select({ accountId: participants.accountId }).from(participants)
           .where(and(eq(participants.gameId, gameId), isNotNull(participants.accountId)));
         const accounts = new Set(actors.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
@@ -137,18 +137,19 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
           ].map(field => sql`strpos(lower(${field}), lower(${needle})) > 0`)) : undefined;
       const rows = await database.select().from(gameRecords).where(and(
         scope(viewer), match,
+        query.excludeGuests ? eq(gameRecords.guestArchive, false) : undefined,
         query.source && eq(gameRecords.source, query.source),
         query.roster && eq(gameRecords.roster, query.roster),
         query.storytellerType && eq(gameRecords.storytellerType, query.storytellerType),
         query.status && eq(gameRecords.status, query.status),
         query.after && sql`(${byArchiveTime}, ${byArchiveId}) < (${query.after.at}, ${query.after.gameId})`,
       )).orderBy(sql`${byArchiveTime} desc`, sql`${byArchiveId} desc`).limit(limit + 1);
-      return recordsPage(rows.map(({ statsRecorded: _stats, ...game }) => projectArchiveSummary(game, viewer)), limit, archiveCursor);
+      return recordsPage(rows.map(({ statsRecorded: _stats, guestArchive: _guest, ...game }) => projectArchiveSummary(game, viewer)), limit, archiveCursor);
     },
     async detail(viewer, gameId) {
       const stored = await find(viewer, gameId);
       if (!stored) return undefined;
-      const { statsRecorded: _stats, ...game } = stored;
+      const { statsRecorded: _stats, guestArchive: _guest, ...game } = stored;
       const actors = await database.select().from(participants).where(eq(participants.gameId, gameId))
         .orderBy(asc(participants.seat), sql`${participants.actorId} collate "C"`);
       return {
@@ -177,6 +178,9 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
       const rows = await database.select({ id: events.id, order: events.order, payload: events.payload }).from(events)
         .where(and(eq(events.gameId, gameId), gt(events.order, after))).orderBy(asc(events.order)).limit(limit + 1);
       return { scope, ...recordsPage(rows.map(row => ({ ...row, payload: readEventPayload(row.payload) })), limit, ({ order }) => ({ scope, order })) };
+    },
+    async pruneGuests(before) {
+      await database.delete(gameRecords).where(and(eq(gameRecords.guestArchive, true), lt(gameRecords.endedAt, before)));
     },
     async interruptRunning(endedAt) {
       const updated = database.$with('interrupted').as(

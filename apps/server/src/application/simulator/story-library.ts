@@ -139,6 +139,7 @@ export function createStoryLibrary(repository: StorySaveRepository, runtime: Run
     } catch (error) {
       if (!(error instanceof PartialVoteError)) throw error;
       // 失败批次不进入回放日志。恢复同一局、同一交接状态，让说书人能原地改票重试。
+      sim.recoveringVote = true;
       await retire(slot, sim);
       await activate(owner, slot, new StoryProgress(structuredClone(story.row)), false);
       const restored = slot.simulations.get(mode)!;

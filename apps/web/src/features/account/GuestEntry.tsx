@@ -7,8 +7,8 @@ import { Modal } from '../../shared/ui/Modal';
 import { allowPageAutoFocus } from '../../shared/mobileInput';
 import { validateDisplayName } from './validation';
 
-export function GuestNameField({ value, onChange, inputRef, hint }: { value: string; onChange(value: string): void; inputRef?: RefObject<HTMLInputElement | null>; hint?: string }) {
-  return <Field label="昵称" hint={hint} error={value ? validateDisplayName(value) : undefined}>
+export function GuestNameField({ value, onChange, inputRef }: { value: string; onChange(value: string): void; inputRef?: RefObject<HTMLInputElement | null> }) {
+  return <Field label="昵称" hint="游客对局不计入正式战绩。管理员可查看房间操作和对局复盘，包括角色、游戏事件和公开聊天。记录保留 90 天。" error={value ? validateDisplayName(value) : undefined}>
     <input ref={inputRef} name="displayName" autoComplete="nickname" placeholder="希望大家如何称呼你" maxLength={24}
       autoFocus={allowPageAutoFocus()} value={value} onChange={event => onChange(event.target.value)} />
   </Field>;
@@ -30,7 +30,7 @@ export function GuestEntry({ onClose, onLogin }: { onClose(): void; onLogin(prof
   }
   return <Modal title="游客联机" onClose={onClose} dismissible={!busy}>
     <form className="form-grid guest-form" onSubmit={submit}>
-      <GuestNameField inputRef={nameRef} hint="游客对局不计入正式战绩。" value={name} onChange={value => { setName(value); setError(''); }} />
+      <GuestNameField inputRef={nameRef} value={name} onChange={value => { setName(value); setError(''); }} />
       {error && <p role="alert" className="inline-error">{error}</p>}
       <button className="button button--primary guest-form__submit" disabled={busy || !!validateDisplayName(name)}>
         {busy ? '正在连接…' : '以游客身份进入'}<ArrowRight size={18} />

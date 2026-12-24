@@ -24,6 +24,10 @@ const body = { ...trace, requestBody: '{"prompt":"私有提示"}', responseBody:
 const page = (items: unknown[], nextCursor: unknown = null) => ({ items, nextCursor });
 const chat = (order: number, text: string) => ({ id: 'chat-' + order, order, payload: { kind: 'chat', entry: {
   seq: order, at: 120, body: text, sender: { accountId: 'other', displayName: '村民' } } } });
+const nomination = { id: 'j1', order: 1, payload: { kind: 'journal', entry: {
+  id: 'j1', seq: 1, day: 1, phase: 'day', category: 'publicAction', audience: { kind: 'public' },
+  event: { type: 'nomination.made', nominator: 1, nominee: 3 },
+} } };
 beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); clearToasts(); clearRemarks(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 function own() {
@@ -35,8 +39,8 @@ it('后台能按开局人检索线下说书，列表和详情均隐藏内部编�
     starterDisplayName: '小月', starterUsername: 'alice' };
   const fetcher = vi.fn(async (path: string) => {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
-    if (path.startsWith('/api/admin/games/offline-1/events')) return Response.json({ scope: 'full', ...page([]) });
-    if (path === '/api/admin/games/offline-1') return Response.json({ ...offline, participants: [{
+    if (path.startsWith('/api/admin/games/offline-1/events')) return Response.json({ scope: 'full', ...page([nomination]) });
+    if (path === '/api/admin/games/offline-1') return Response.json({ ...offline, progress: '第 1 天 · 提名', participants: [{
       actorId: 'internal-actor', kind: 'player', actorType: 'human', accountId: null, displayName: null,
       seat: 1, role: 'unknown-role-code', alignment: null, alive: null, won: null,
     }] });
@@ -49,8 +53,7 @@ it('后台能按开局人检索线下说书，列表和详情均隐藏内部编�
   vi.stubGlobal('fetch', fetcher);
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
-  expect(screen.getByDisplayValue('含游客')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('参与身份'), { target: { value: '' } });
+  expect((screen.getByLabelText('参与身份') as HTMLSelectElement).value).toBe('');
   await screen.findByText(/#r1/);
   expect(screen.getByText('未记录')).toBeTruthy();
   expect(screen.getByRole('columnheader', { name: '类型' })).toBeTruthy();
@@ -67,6 +70,8 @@ it('后台能按开局人检索线下说书，列表和详情均隐藏内部编�
   expect(document.body.textContent).not.toContain(offline.gameId);
   fireEvent.click(screen.getByRole('button', { name: /查看对局.*周末说书/ }));
   await screen.findByText('未知角色');
+  await screen.findByText(/提名了/);
+  expect(screen.getByText('第 1 天 · 提名')).toBeTruthy();
   expect(screen.getByText('@alice')).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/对局 ID|房间 ID|offline-1|internal-actor|unknown-role-code|r1/);
   fireEvent.click(screen.getByRole('button', { name: '返回对局列表' }));
@@ -74,12 +79,13 @@ it('后台能按开局人检索线下说书，列表和详情均隐藏内部编�
   await screen.findByText(/#r1/);
 });
 
-it('后台能筛选混合游客局，详情只读取摘要', async () => {
+it('混合游客局可按编号查看相关记录，缺失的历史操作不推断，也不读聊天和 AI 用量', async () => {
   const mixed = { ...game, starterDisplayName: '游客 #ABC9', status: 'finished', endedAt: 3600100, winner: 'good',
     guest: { identity: 'mixed', codes: ['ABC9', 'B123'], scriptName: '测试剧本', seatCount: 8 } };
   const fetcher = vi.fn(async (path: string) => {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
     if (path === '/api/admin/games/g1') return Response.json({ ...mixed, participants: [] });
+    if (path.startsWith('/api/admin/usage/history?')) return Response.json({ total: 0, more: false, items: [] });
     return Response.json(page(path.includes('identity=mixed') ? [mixed] : []));
   });
   vi.stubGlobal('fetch', fetcher);
@@ -89,9 +95,46 @@ it('后台能筛选混合游客局，详情只读取摘要', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /查看对局.*月下小镇/ }));
   await screen.findByText('测试剧本');
   expect(screen.getByText(/#B123/)).toBeTruthy();
-  expect(screen.getByText('8 人')).toBeTruthy();
+  expect(screen.getByText('8 席')).toBeTruthy();
   expect(screen.queryByText('参与者')).toBeNull();
-  expect(fetcher.mock.calls.some(([url]) => /events|ai-usage/.test(url))).toBe(false);
+  await screen.findByText(/仅保留了对局摘要/);
+  fireEvent.click(screen.getByRole('button', { name: /#B123/ }));
+  await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('code=B123'));
+  expect(fetcher.mock.calls.some(([url]) => /\/events|ai-usage/.test(url))).toBe(false);
+});
+
+it('游客说书与账号局共用参与者和事件复盘，发牌前的配置从本次说书记录查看', async () => {
+  const story = { ...game, source: 'live-storytelling', roomId: null, title: '深夜小镇', storytellerType: 'human',
+    guest: { identity: 'guest', codes: ['7BB3'], scriptName: '凶宅', seatCount: 7 } };
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
+    if (path.startsWith('/api/admin/games/g1/events')) return Response.json({ scope: 'full', ...page([nomination]) });
+    if (path === '/api/admin/games/g1') return Response.json({ ...story, spaceId: 'space-one', progress: '第 1 天 · 提名',
+      participants: [{ actorId: 'a', accountId: null, kind: 'player', actorType: 'simulated', seat: 1,
+        displayName: '小月', role: 'imp', alignment: 'evil', alive: true, won: null }] });
+    if (path.startsWith('/api/admin/games')) return Response.json(page([story]));
+    const q = new URL(path, location.href).searchParams;
+    if (q.get('spaceId') === 'space-one' && !q.has('gameId')) {
+      return Response.json({ total: 1, more: false, items: [{ id: 7, at: 101, mode: 'live-storytelling', spaceId: 'space-one',
+        roomId: null, gameId: null, codes: ['7BB3'], actor: '7BB3', kind: 'action', phase: '准备中', label: '选择剧本',
+        title: '深夜小镇', seatCount: 7 }] });
+    }
+    throw Error(path);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
+  fireEvent.click(await screen.findByRole('button', { name: /查看对局.*深夜小镇/ }));
+  await screen.findByText(/提名了/);
+  expect(screen.getByRole('heading', { name: '参与者' })).toBeTruthy();
+  expect(screen.getByText('小恶魔')).toBeTruthy();
+  expect(screen.getByText('第 1 天 · 提名')).toBeTruthy();
+  expect(screen.getByText('事件与公开聊天')).toBeTruthy();
+  expect(fetcher.mock.calls.some(([path]) => path.includes('/usage/history'))).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '本次说书记录' }));
+  await screen.findByText('选择剧本');
+  fireEvent.click(screen.getByRole('button', { name: '返回对局详情' }));
+  await screen.findByText('凶宅');
 });
 
 it('uses archived player seats in public dialogue, distinguishing namesakes and preserving nonplayer names', async () => {
@@ -376,8 +419,8 @@ it.each(['', 'running'])('discovers newly started games from an empty admin firs
   render(<AdminPage profile={{ ...profile, role: 'admin' }} onHome={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: '对局记录' }));
   if (status) fireEvent.change(screen.getByLabelText('对局状态'), { target: { value: status } });
-  await screen.findByText('没有符合条件的对局');
-  expect(fetcher.mock.calls.at(-1)?.[0]).toContain('identity=with-guests');
+  await screen.findByText(status ? '没有符合条件的对局' : '还没有对局记录');
+  expect(fetcher.mock.calls.at(-1)?.[0]).toBe(status ? '/api/admin/games?status=running' : '/api/admin/games');
   items = [game];
   await pollArchive();
   expect(screen.getByRole('button', { name: /查看对局.*月下小镇/ })).toBeTruthy();

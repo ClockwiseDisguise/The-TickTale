@@ -78,7 +78,7 @@ export function GuestStorytellerPage() {
     {leaving && <Modal title="结束游客体验？" dismissible={!ending} onClose={() => setLeaving(false)}
       footer={<><button type="button" className="button button--secondary" disabled={ending} onClick={() => setLeaving(false)}>继续体验</button>
         <button type="button" className="button button--danger" disabled={ending} onClick={() => void end()}>清除本局并返回首页</button></>}>
-      <p>结束后会清除本局进度。</p>
+      <p>结束后无法再继续本局。管理员仍可查看近 90 天的游戏进度和操作记录。</p>
       {endError && <p role="alert">{endError}</p>}
     </Modal>}
   </GuestExit.Provider>;

@@ -1,13 +1,13 @@
 import type { RoomArchiveObserver } from '@ticktale/room';
 import type { AccountServices } from '../accounts/services.js';
 import type { Logger } from '../../infrastructure/logger.js';
-import { createMemoryRecordRepositories } from '../../infrastructure/record-repositories.js';
+import { createInMemoryLlmRequestRepository } from '@ticktale/persistence';
 import { createGameArchiveRecorder } from './game-archive-recorder.js';
 import { createLlmRequestRecorder, type LlmRequestRecorder } from './llm-request-recorder.js';
 
-/** 在开始写档前按本局成员确定存储位置。此后即使游客退出、转让房主，也不会改写为正式局。 */
+/** 所有对局共用归档。含游客的联机局仍隔离模型调试数据，且不写个人战绩。 */
 export function createRoomRecorders(services: AccountServices, now: () => number, logger: Logger,
-  simulator?: { id: string; displayName: string; live?: boolean }) {
+  simulator?: Parameters<typeof createGameArchiveRecorder>[3]) {
   function create(repositories: Pick<AccountServices, 'gameArchive' | 'llmRequests'>) {
     const archive = createGameArchiveRecorder(repositories.gameArchive, now, logger, simulator);
     const traces = createLlmRequestRecorder(repositories.llmRequests, now, async gameId => {
@@ -35,7 +35,9 @@ export function createRoomRecorders(services: AccountServices, now: () => number
   const archive: ReturnType<typeof createGameArchiveRecorder> = {
     observer,
     async start(room, id, starter) {
-      if (room.members.some(member => member.guest)) temporary.set(id, create(createMemoryRecordRepositories()));
+      if (room.members.some(member => member.guest)) temporary.set(id, create({
+        gameArchive: services.gameArchive, llmRequests: createInMemoryLlmRequestRepository(services.gameArchive),
+      }));
       await forGame(id).archive.start(room, id, starter);
     },
     chat: event => { if (event.gameId) forGame(event.gameId).archive.chat(event); },
@@ -51,5 +53,5 @@ export function createRoomRecorders(services: AccountServices, now: () => number
       temporary.clear();
     },
   };
-  return { archive, traces, isTemporary: (id: string) => temporary.has(id), release: (id: string) => temporary.delete(id) };
+  return { archive, traces, isGuest: (id: string) => temporary.has(id), release: (id: string) => temporary.delete(id) };
 }

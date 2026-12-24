@@ -95,6 +95,21 @@ it('clears retained accounts when refresh reports lost admin permission', async 
   expect(screen.queryByRole('button', { name: '停用账号' })).toBeNull();
 });
 
+it('房间历史读取权限失效后，重新选择房间管理也不会恢复已缓存的列表', async () => {
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.includes('/usage/history')) return Response.json({}, { status: 403 });
+    if (path.includes('/admin/rooms')) return Response.json({ rooms: [room], total: 1 });
+    return Response.json({ accounts: [], total: 0 });
+  });
+  render(<AdminPage profile={admin} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
+  fireEvent.click(await screen.findByRole('button', { name: '同房号历史' }));
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('tab', { name: '房间管理' }));
+  expect(screen.queryByText('测试房间')).toBeNull();
+  expect(screen.getByRole('alert').textContent).toContain('管理权限已失效');
+});
+
 it.each([
   { button: '停用账号', confirm: '确认操作' },
   { button: '改邮箱', confirm: '保存邮箱' },

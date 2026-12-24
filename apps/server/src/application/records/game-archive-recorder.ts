@@ -5,7 +5,8 @@ import type { AccountId, GameId, JournalEntry } from '@ticktale/core';
 import type { FinishedGame, RoomArchiveObserver, RoomChatEvent, RoomView } from '@ticktale/room';
 import type { Logger } from '../../infrastructure/logger.js';
 
-type Simulator = { readonly id: string; readonly displayName: string; readonly live?: boolean };
+type Simulator = { readonly id: string; readonly displayName: string; readonly live?: boolean;
+  readonly guest?: boolean; restoring?(): boolean };
 type PlayerSnapshot = Omit<GameArchiveParticipantUpdate, 'won'>;
 
 function actors(room: RoomView, simulator?: Simulator): GameArchiveActor[] {
@@ -29,6 +30,7 @@ function actors(room: RoomView, simulator?: Simulator): GameArchiveActor[] {
 
 export function createGameArchiveRecorder(repository: GameArchiveRepository, recordingNow: () => number, logger: Logger, simulator?: Simulator) {
   type Recording = {
+    guestArchive: boolean;
     actors: GameArchiveActor[];
     accounts: Set<AccountId>;
     orders: Map<string, number>;
@@ -106,10 +108,15 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     journal(gameId, entries) {
       const record = active.get(gameId);
       if (!record) return;
+      // 恢复时仅重建事件顺序。原记录已经持久化，不能把回放写成新事件。
+      if (simulator?.restoring?.()) {
+        for (const { entry } of entries) order(record, entry.id);
+        return;
+      }
       const batch: GameArchiveEventInput[] = entries.map(({ entry, publicEntry, deliveries }) => ({
         id: entry.id, order: order(record, entry.id), payload: payload(entry),
-        ...(publicEntry && { publicPayload: payload(publicEntry) }),
-        ...(deliveries && { deliveries: deliveries.filter(d => record.accounts.has(d.accountId)).map(d => ({ accountId: d.accountId, payload: payload(d.entry) })) }),
+        ...(!record.guestArchive && publicEntry && { publicPayload: payload(publicEntry) }),
+        ...(!record.guestArchive && deliveries && { deliveries: deliveries.filter(d => record.accounts.has(d.accountId)).map(d => ({ accountId: d.accountId, payload: payload(d.entry) })) }),
       }));
       void enqueue(gameId, () => repository.upsertEvents(gameId, batch));
     },
@@ -126,7 +133,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
         changes.push(snapshot);
         record.players.set(seat, snapshot);
       }
-      if (changes.length) void enqueue(gameId, () => repository.update(gameId, { participants: changes }));
+      if (changes.length && !simulator?.restoring?.()) void enqueue(gameId, () => repository.update(gameId, { participants: changes }));
     },
   };
   async function flush(gameId?: GameId) {
@@ -150,7 +157,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     const record = active.get(gameId);
     if (!record) return;
     active.delete(gameId);
-    if (!record.finished) {
+    if (!record.finished && !simulator?.restoring?.()) {
       const endedAt = recordingNow();
       void terminal(gameId, { status: 'interrupted', endedAt });
     }
@@ -165,8 +172,11 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       const players = participants.filter(actor => actor.kind === 'player');
       const ai = players.filter(actor => actor.actorType === 'ai').length;
       const accounts = new Set(participants.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
-      active.set(gameId, { actors: participants, accounts, orders: new Map(), players: new Map(), finished: false });
+      const guestArchive = !!simulator?.guest || room.members.some(member => member.guest);
+      active.set(gameId, { guestArchive, actors: participants, accounts, orders: new Map(), players: new Map(), finished: false });
+      if (simulator?.restoring?.()) return;
       await track(gameId, register({ gameId, roomId: room.id, title: room.title, startedAt: recordingNow(),
+        ...(guestArchive && { guestArchive: true }),
         starter: { accountId: starter.accountId, displayName: simulator?.displayName ?? starter.displayName },
         source: simulator?.live ? 'live-storytelling' : simulator ? 'simulation' : 'room',
         roster: !ai ? 'human' : ai === players.length ? 'ai' : 'mixed',
@@ -179,12 +189,14 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       const { seq, at, sender, body } = event.entry;
       const chat = { kind: 'chat', entry: { seq, at, sender, body } } as const;
       const id = event.publication.id;
-      const input = { id, order: order(record, id), payload: chat, publicPayload: chat };
+      const input = { id, order: order(record, id), payload: chat, ...(!record.guestArchive && { publicPayload: chat }) };
+      if (simulator?.restoring?.()) return;
       void enqueue(gameId, () => repository.upsertEvents(gameId, [input]));
     },
     async finish(result: FinishedGame) {
       const record = active.get(result.gameId);
       if (record) record.finished = true;
+      if (simulator?.restoring?.()) return;
       const { gameId, winner, revealed } = result;
       const participants = result.players.map(({ accountId, role, alignment, alive, won }) => ({ actorId: accountId, role, alignment, alive, won }));
       await terminal(gameId, { status: 'finished', endedAt: recordingNow(), winner, revealed, participants });

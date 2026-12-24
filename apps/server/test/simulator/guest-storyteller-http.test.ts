@@ -56,11 +56,25 @@ it('游客只能主持本浏览器的临时线下局，刷新可继续，结束�
     const admin = login.headers.get('set-cookie')!.split(';')[0]!;
     const usage = await fetch(origin + '/api/admin/usage/guests?mode=live-storytelling', { headers: { Cookie: admin } });
     const { guests, visitors } = adminGuestUsageResponseSchema.parse(await usage.json());
-    expect(guests['live-storytelling']).toMatchObject({ requests: 5, sessions: 3, active: 1 });
+    // 新会话只有进入请求，并未主持游戏。
+    expect(guests['live-storytelling']).toMatchObject({ requests: 5, sessions: 3, active: 0 });
     expect(visitors.items).toEqual(expect.arrayContaining([
       expect.objectContaining({ closed: 'exit', requests: 2, gameId: null }),
       expect.objectContaining({ closed: 'expired', requests: 2, gameId: null }),
       expect.objectContaining({ closed: null, requests: 1, gameId: null }),
     ]));
+    const read = async () => adminGuestUsageResponseSchema.parse(await (await fetch(
+      origin + '/api/admin/usage/guests?mode=live-storytelling', { headers: { Cookie: admin } })).json());
+    const opened = await post();
+    const cookie3 = opened.headers.get('set-cookie')!.split(';')[0]!;
+    const third = await state(opened);
+    const current = '/' + third.id;
+    await state(await post(current, cookie3, { type: 'rename', memberId: third.actors.find(a => a.seat === 1)!.id, name: '一号' }));
+    expect((await read()).guests['live-storytelling'].active).toBe(1);
+    now += 301_000;
+    await state(await post(current, cookie3, { type: 'snapshot' }));
+    const idle = await read();
+    expect(idle.guests['live-storytelling'].active).toBe(0);
+    expect(idle.visitors.items[0]).toMatchObject({ lastSeen: now, lastActionAt: now - 301_000 });
   } finally { await server.shutdown(); }
 }, 30_000);

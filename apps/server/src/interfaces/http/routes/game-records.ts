@@ -18,15 +18,16 @@ function guestSummary(game: GuestGame): AdminGameRecordSummaryDto {
 }
 
 async function adminPage(deps: HttpDependencies, query: GameArchiveListQuery, identity: GameRecordListQuery['identity']) {
-  // 两个仓库使用相同的 (时间, 编号) 游标。先各自筛选，再对合并后的页面取下一游标。
+  // 游客局按发牌索引列出，包括升级前仅剩摘要的局。共用归档不能再把同一局列一次。
   const { guestUsage } = deps;
+  const ordinary = { ...query, excludeGuests: true };
   if (identity === 'account' || !guestUsage) {
     if (identity && identity !== 'account') return { items: [], nextCursor: null };
-    return deps.gameArchive.list({ kind: 'admin' }, query);
+    return deps.gameArchive.list({ kind: 'admin' }, ordinary);
   }
   await guestUsage.flush();
   const [archive, guests] = await Promise.all([
-    identity ? undefined : deps.gameArchive.list({ kind: 'admin' }, query),
+    identity ? undefined : deps.gameArchive.list({ kind: 'admin' }, ordinary),
     guestUsage.repository.games({ ...query, identity: identity === 'with-guests' ? undefined : identity, limit: query.limit + 1 }),
   ]);
   const time = (row: AdminGameRecordSummaryDto) => row.startedAt ?? row.endedAt ?? 0;
@@ -70,11 +71,19 @@ export async function readGameRecords(route: RouteRequest, deps: HttpDependencie
   } else if (gameId) {
     if (url.search) throw new HttpError(400, 'invalid-request', 'unexpected detail query');
     const detail = await deps.gameArchive.detail(viewer, gameId);
-    if (!detail && viewer.kind === 'admin' && deps.guestUsage) {
+    if (viewer.kind === 'admin' && deps.guestUsage) {
       await deps.guestUsage.flush();
-      const game = await deps.guestUsage.repository.game(gameId);
-      if (!game) throw missing();
-      sendJson(res, 200, adminGameRecordDetailSchema.parse({ ...guestSummary(game), participants: [] }));
+      const [game, room] = await Promise.all([
+        deps.guestUsage.repository.game(gameId),
+        deps.guestUsage.repository.history({ gameId, spaces: false, limit: 1, offset: 0 }),
+      ]);
+      if (!game && !detail) throw missing();
+      const latest = room.items[0];
+      sendJson(res, 200, adminGameRecordDetailSchema.parse({
+        ...detail, ...(game && guestSummary(game)), participants: detail?.participants ?? [],
+        incomplete: detail?.incomplete ?? true, revealed: detail?.revealed ?? false,
+        ...(latest && { spaceId: latest.spaceId, progress: latest.phase }),
+      }));
       return true;
     }
     if (!detail) throw missing();

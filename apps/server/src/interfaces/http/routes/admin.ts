@@ -14,6 +14,7 @@ import {
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
   adminServerStatusResponseSchema, adminUsageQuerySchema, adminUsageResponseSchema,
   adminGuestUsageQuerySchema, adminGuestUsageResponseSchema, type AdminGuestUsageQuery, type AdminGuestUsageResponse,
+  adminActivityQuerySchema, adminActivityResponseSchema, type AdminActivityQuery,
   aiPresetResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema, cardBackResponseSchema,
   createAiPresetRequestSchema, createAvatarFrameRequestSchema, createBubbleThemeRequestSchema,
   createCardBackRequestSchema,
@@ -43,6 +44,7 @@ import type { RateLimiter } from '../rate-limit.js';
 import { readServerStatus } from '../../../infrastructure/server-status.js';
 
 export interface AdminHttpDeps extends SessionAuthDeps {
+  readonly guestUsage?: import('../dependencies.js').HttpDependencies['guestUsage'];
   readonly storage: 'memory' | 'pglite' | 'database';
   readonly accounts: AccountService;
   readonly administration: AccountAdministrationService;
@@ -268,11 +270,17 @@ export async function handleAdminRoutes(
 ): Promise<boolean> {
   if (!path.startsWith('/api/admin/')) return false;
 
-  if (method === 'GET' && (path === '/api/admin/usage' || path === '/api/admin/usage/guests')) {
+  if (method === 'GET' && (path === '/api/admin/usage' || path === '/api/admin/usage/guests' || path === '/api/admin/usage/history')) {
     const actor = await requireAdmin(req, deps);
     guardRateLimitKey(limiter, `admin:${actor.id}`);
     const params = queryObject(url, ['offset', 'limit']);
     res.setHeader('Cache-Control', 'no-store');
+    if (path === '/api/admin/usage/history') {
+      if (!deps.guestUsage) throw new HttpError(404, 'invalid-request', 'not found');
+      const input = parseBody<AdminActivityQuery>(adminActivityQuerySchema, params);
+      sendJson(res, 200, adminActivityResponseSchema.parse(await deps.guestUsage.readHistory(input)));
+      return true;
+    }
     if (path === '/api/admin/usage/guests') {
       if (!deps.readGuestUsage) throw new HttpError(404, 'invalid-request', 'not found');
       const input = parseBody<AdminGuestUsageQuery>(adminGuestUsageQuerySchema, params);

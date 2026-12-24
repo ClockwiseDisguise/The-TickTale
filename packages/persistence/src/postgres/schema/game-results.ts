@@ -20,7 +20,9 @@ export const gameRecords = pgTable('game_records', {
   revealed: boolean('revealed').notNull().default(false),
   incomplete: boolean('incomplete').notNull().default(false),
   statsRecorded: boolean('stats_recorded').notNull().default(false),
+  guestArchive: boolean('guest_archive').notNull().default(false),
 }, (table) => [
+  index('game_records_guest_expiry_idx').on(table.endedAt).where(sql`${table.guestArchive}`),
   check('game_records_winner_valid', sql`${table.winner} in ('good', 'evil')`),
   check('game_records_ended_at_safe', sql`${table.endedAt} between 0 and 9007199254740991`),
   check('game_records_started_at_safe', sql`${table.startedAt} between 0 and 9007199254740991`),

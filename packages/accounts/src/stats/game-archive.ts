@@ -27,6 +27,8 @@ export interface GameArchiveParticipant extends GameArchiveActor {
 
 export interface GameArchiveStart {
   readonly gameId: GameId;
+  /** 含游客的对局仅供管理复盘，使用游客保留期限。 */
+  readonly guestArchive?: boolean;
   /** 发起开局的账号可以没有入座，不授予参与者权限。 */
   readonly starter?: { readonly accountId: AccountId; readonly displayName: string };
   readonly roomId: RoomId | null;
@@ -56,7 +58,7 @@ export interface GameArchiveUpdate {
   readonly participants?: readonly GameArchiveParticipantUpdate[];
 }
 
-export interface GameArchiveSummary extends Omit<GameArchiveStart, 'participants' | 'starter'> {
+export interface GameArchiveSummary extends Omit<GameArchiveStart, 'participants' | 'starter' | 'guestArchive'> {
   readonly starterDisplayName?: string | null;
   readonly starterUsername?: string | null;
   readonly status: GameArchiveStatus;
@@ -111,6 +113,8 @@ export interface GameArchiveCursor {
 
 export interface GameArchiveListQuery {
   readonly limit: number;
+  /** 合并旧游客摘要时，游客部分按发牌记录单独读取。 */
+  readonly excludeGuests?: boolean;
   readonly query?: string;
   readonly after?: GameArchiveCursor;
   readonly source?: GameArchiveSource;
@@ -143,4 +147,5 @@ export interface GameArchiveRepository {
   /** 揭示后的全量流使用独立游标。游标的 scope 与当前授权视图不同时从头开始。 */
   events(viewer: GameArchiveViewer, gameId: GameId, query: GameArchiveEventQuery): Promise<GameArchiveEventsPage | undefined>;
   interruptRunning(endedAt: number): Promise<number>;
+  pruneGuests(before: number): Promise<void>;
 }

@@ -7,7 +7,7 @@ import { BookUser, ChartNoAxesColumn, Check, CircleUserRound, Cpu, DoorOpen, Fil
 const groups = [
   { label: '用户与权限', items: [{ id: 'accounts', label: '账号管理', Icon: BookUser }, { id: 'admission', label: '注册准入', Icon: UserRoundCog }] },
   { label: '房间与对局', items: [{ id: 'rooms', label: '房间管理', Icon: DoorOpen }, { id: 'games', label: '对局记录', Icon: FileClock },
-    { id: 'usage', label: '使用情况', Icon: ChartNoAxesColumn }, { id: 'voice', label: '语音管理', Icon: Headphones }] },
+    { id: 'usage', label: '游客统计', Icon: ChartNoAxesColumn }, { id: 'voice', label: '语音管理', Icon: Headphones }] },
   { label: '外观资源', items: [{ id: 'avatarFrames', label: '头像框', Icon: CircleUserRound }, { id: 'bubbleThemes', label: '气泡主题', Icon: MessageCircleHeart }, { id: 'cardBacks', label: '卡背', Icon: Layers }] },
   { label: 'AI 与系统', items: [{ id: 'traces', label: 'AI 日志', Icon: ScrollText }, { id: 'aiPresets', label: 'AI 预设', Icon: Cpu }, { id: 'aiTrial', label: '体验额度', Icon: Sparkles }, { id: 'status', label: '服务器状态', Icon: Server }] },
 ] as const;

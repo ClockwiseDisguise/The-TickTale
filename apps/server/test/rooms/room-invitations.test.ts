@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebSocket, { type RawData } from 'ws';
-import { adminGameRecordListSchema, PROTOCOL_VERSION, serverMessageSchema, type ServerResponse } from '@ticktale/protocol';
+import { adminGameRecordDetailSchema, adminGameRecordListSchema, PROTOCOL_VERSION, serverMessageSchema, type ServerResponse } from '@ticktale/protocol';
 import { troubleBrewingCatalogue } from '@ticktale/characters';
 import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
 
@@ -155,13 +155,14 @@ it('renews the 24-hour idle window and revokes the temporary identity on logout'
   expect((await send('auth/me', other)).status).toBe(401);
 });
 
-it('keeps a mixed table playable through settlement without writing the formal game archive or stats', async () => {
+it('混合局与账号局共用对局归档，只有管理员能复盘且不计入玩家战绩', async () => {
   const { guest, login, send, connect, services } = await setup();
   const start = vi.spyOn(services.gameArchive, 'start');
   const record = vi.spyOn(services.gameStats, 'recordGame');
   const owner = await guest('说书人');
   const { id: roomId } = await (await send('rooms', owner, { title: '游客局' })).json() as { id: string };
   const host = await connect(owner);
+  expect(await host('game.start', { roomId })).toMatchObject({ ok: false });
   for (let seat = 1; seat <= 5; seat++) {
     const player = seat === 1 ? await login() : await guest('玩家' + seat);
     expect((await send('rooms/' + roomId + '/join', player, {})).status).toBe(200);
@@ -175,10 +176,11 @@ it('keeps a mixed table playable through settlement without writing the formal g
   const started = await host('game.start', { roomId, configuration });
   expect(started, JSON.stringify(started)).toMatchObject({ ok: true });
   await expect.poll(() => host('session.get', { roomId })).toMatchObject({ ok: true, result: { game: { lifecycle: 'ready', busy: false } } });
+  expect(await host('vote.advance', { roomId, voteId: 'stale' })).toMatchObject({ ok: false });
   expect(await host('game.command', { roomId, command: { type: 'forceEnd', winner: 'good', reason: '游客体验结束' } })).toMatchObject({ ok: true });
   await expect.poll(() => host('session.get', { roomId })).toMatchObject({ ok: true, result: { room: { status: 'finished' } } });
   expect(await host('room.close', { roomId })).toMatchObject({ ok: true });
-  expect(start).not.toHaveBeenCalled();
+  expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ guestArchive: true }));
   expect(record).not.toHaveBeenCalled();
   await services.administration.setRoleByUsername('traveler', 'admin');
   const admin = await login();
@@ -187,6 +189,27 @@ it('keeps a mixed table playable through settlement without writing the formal g
     identity: 'mixed', seatCount: 5, scriptName: '暗流涌动',
   } }] });
   expect(list.items[0]!.guest!.codes).toHaveLength(5);
+  const detail = 'games/' + list.items[0]!.gameId;
+  expect(adminGameRecordDetailSchema.parse(await (await send('admin/' + detail, admin)).json()).participants).toHaveLength(6);
+  const log = await (await send('admin/' + detail + '/events', admin)).json();
+  expect(log).toMatchObject({ scope: 'full', items: expect.arrayContaining([
+    expect.objectContaining({ payload: expect.objectContaining({ kind: 'journal', entry: expect.objectContaining({
+      event: expect.objectContaining({ type: 'game.ended', winner: 'good' }),
+    }) }) }),
+  ]) });
+  expect((await send(detail + '/events', admin)).status).toBe(404);
+  const history = await (await send('admin/usage/history?gameId=' + list.items[0]!.gameId, admin)).json();
+  expect(history).toMatchObject({ items: expect.arrayContaining([
+    expect.objectContaining({ roomId, label: '发牌成功 · 暗流涌动', codes: list.items[0]!.guest!.codes }),
+    expect.objectContaining({ kind: 'closed', roomId }),
+    expect.objectContaining({ kind: 'failed', label: expect.stringContaining('确认当前席位的票失败') }),
+    expect.objectContaining({ kind: 'action', label: '手动判定善良获胜' }),
+  ]) });
+  expect(JSON.stringify(history)).not.toContain('游客体验结束');
+  const attempts = await (await send('admin/usage/history?roomId=' + roomId, admin)).json();
+  expect(attempts).toMatchObject({ items: expect.arrayContaining([
+    expect.objectContaining({ kind: 'failed', gameId: null, label: expect.stringContaining('开局失败') }),
+  ]) });
   expect((await send('games/' + list.items[0]!.gameId, admin)).status).toBe(404);
   expect(await (await send('admin/usage/guests', admin)).json()).toMatchObject({ guests: { room: { finished: 1, sessions: 5 } } });
 }, 15_000);

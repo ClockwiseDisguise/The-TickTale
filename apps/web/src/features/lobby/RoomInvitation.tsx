@@ -105,7 +105,6 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
             <PasswordInput id="invite-room-key" name="roomKey" autoComplete="off" value={roomKey} maxLength={ROOM_KEY_MAX_LENGTH}
               placeholder="填写房主提供的密钥" onChange={event => { setRoomKey(event.target.value); setError(''); }} />
           </Field>}
-          {!profile && <p className="auth-privacy">游客对局不计入正式战绩。</p>}
           <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy || remaining > 0}>
             {remaining ? `${remaining} 秒后重试` : busy ? '正在加入…' : profile ? '加入房间' : '游客加入'}<ArrowRight size={18} />
           </button>

@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { AccountProfileDto, LiveSaveSummary, SimulationOperation } from '@ticktale/protocol';
+import type { AccountProfileDto, LiveSaveSummary, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { createSinglePlayerService, SinglePlayerError } from './single-player.js';
 import type { GuestTracking } from '../records/guest-usage.js';
+import { gameRound, phaseLabel } from '../records/activity-labels.js';
 
 const idleMs = 60 * 60_000;
 const maxGuests = 64;
@@ -10,7 +11,7 @@ type Guest = { owner: AccountProfileDto; simulator: Simulator; lastSeen: number;
 
 /** 每个游客独占一个模拟器和内存存档。浏览器令牌独立于可见的主持人、房间和对局 ID。 */
 export function createGuestStorytellers(now: () => number, createRuntime: Parameters<typeof createSinglePlayerService>[0]['createRuntime'],
-  onOpen?: () => void, tracking?: GuestTracking) {
+  tracking?: GuestTracking) {
   const guests = new Map<string, Guest>();
   let closed = false;
 
@@ -28,6 +29,15 @@ export function createGuestStorytellers(now: () => number, createRuntime: Parame
     const guest = guests.get(token);
     if (!guest || guest.id !== id || guest.lastSeen <= now() - idleMs) throw new SinglePlayerError(404, 'room-not-found');
     return guest;
+  }
+  function remember(guest: Guest, state: SimulationState, reset = false) {
+    guest.id = state.id;
+    guest.summary = state.liveSave ?? guest.summary;
+    const game = state.snapshot.game;
+    const summary = guest.summary;
+    // 结局已有独立状态，保留最后一天或夜晚，便于直接在游客明细中核对。
+    tracking?.story(guest.owner.id, summary && game ? { ...summary,
+      phase: game.lifecycle === 'ended' ? gameRound(game) : phaseLabel(state, summary.phase) } : summary, reset);
   }
 
   return {
@@ -56,17 +66,14 @@ export function createGuestStorytellers(now: () => number, createRuntime: Parame
           avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null,
           recordsVisibility: 'private', tutorialSeen: true, role: 'user',
         };
-        guest = { owner, simulator: createSinglePlayerService({ now, createRuntime }), lastSeen: now() };
+        guest = { owner, simulator: createSinglePlayerService({ now, createRuntime, activity: tracking?.activity,
+          onStoryOpen: () => tracking?.enter(owner.id, 'live-storytelling') }), lastSeen: now() };
         guests.set(token, guest);
       }
       guest.lastSeen = now();
       try {
         const response = await guest.simulator.create(guest.owner, { mode: 'live-storytelling' });
-        guest.id = response.state!.id;
-        guest.summary = response.state!.liveSave ?? guest.summary;
-        tracking?.enter(guest.owner.id, 'live-storytelling');
-        tracking?.story(guest.owner.id, guest.summary);
-        if (fresh) onOpen?.();
+        remember(guest, response.state!);
         return { token, response };
       } catch (error) {
         if (fresh) await remove(token);
@@ -78,11 +85,7 @@ export function createGuestStorytellers(now: () => number, createRuntime: Parame
       if (operation.type === 'unlock' && operation.password) throw new SinglePlayerError(403, 'forbidden');
       const response = await guest.simulator.operate(guest.owner, id, operation);
       guest.lastSeen = now();
-      if (response.state) {
-        guest.id = response.state.id;
-        guest.summary = response.state.liveSave ?? guest.summary;
-        tracking?.story(guest.owner.id, guest.summary, operation.type === 'restart');
-      }
+      if (response.state) remember(guest, response.state, operation.type === 'restart');
       return response;
     },
     end(token: string, id: string) {

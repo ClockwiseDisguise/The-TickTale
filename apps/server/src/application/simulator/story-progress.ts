@@ -7,6 +7,7 @@ import {
   type StoredSimulationOperation,
 } from '@ticktale/protocol';
 import { SinglePlayerError } from './error.js';
+import { gameRound } from '../records/activity-labels.js';
 
 interface Step { at: number; operation: StoredSimulationOperation }
 interface StoryData {
@@ -188,8 +189,7 @@ export class StoryProgress {
       data.seatCount = room.seatCount;
       data.scriptName = (data.draft?.script ?? setup.script)?.name ?? null;
       finished = room.status === 'finished' || game?.lifecycle === 'ended';
-      data.phase = finished ? '已结束' : !game ? '准备中' : game.lifecycle === 'ready' ? '待入夜'
-        : `第 ${game.dayNumber} ${game.phase === 'night' ? '夜' : '天'}`;
+      data.phase = finished ? '已结束' : !game ? '准备中' : gameRound(game);
       if (!data.customName && data.scriptName) name = [...data.scriptName.replace(/[\p{Cc}\p{Cf}]/gu, '').trim()].slice(0, 16).join('') || name;
     }
     return { ...this.row, data, name, finished, version: this.row.version + 1, updatedAt: Math.max(now, this.row.updatedAt + 1) };
