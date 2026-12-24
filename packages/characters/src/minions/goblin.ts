@@ -102,9 +102,12 @@ export const goblin = defineCharacter('goblin', '哥布林', {
     winClaim: (ctx, event) => {
       const current = record(ctx);
       // winner 已在处决生效时锁定；死亡后施加的醉毒不能撤销已经成立的结果。
-      return event.trigger === 'execution' && ctx.ability.mode !== 'simulated' && current?.winner
-        && current.resolvedExecution === ctx.history.executions.length
-        ? { winner: current.winner, reason: 'goblin-executed' } : null;
+      if (event.trigger !== 'execution' || ctx.ability.mode === 'simulated' || !current?.winner
+        || current.resolvedExecution !== ctx.history.executions.length) return null;
+      // 照看小怪宝的哥布林死后若已无存活恶魔，宣称不能覆盖善良胜利。
+      if (current.winner === 'evil' && event.current?.reason === 'all-demons-dead'
+        && ctx.demonHolder()?.seat === ctx.self.seat) return null;
+      return { winner: current.winner, reason: 'goblin-executed' };
     },
   },
 });

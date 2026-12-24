@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createDayBus, declarationCanInterrupt, declarationQuota, declarationStages,
+  createDayBus, createGameLoop, declarationCanInterrupt, declarationQuota, declarationStages,
   evaluateWinCondition, recordGameEvent, resolveDayDeclaration, submitPublicClaim,
   type CharacterPlugin, type PublicClaim, type WinCheckTrigger,
 } from '@ticktale/core';
@@ -11,6 +11,7 @@ import { createTestHost } from '../../core/test/production-test-host.js';
 import { testPlayer, testState } from '../../core/test/night-test-kit.js';
 import { renderJournalEntry } from '../src/journal-text.js';
 import { createCharacterRegistry } from '../src/registry.js';
+import { baron } from '../src/minions/baron.js';
 import { goblin } from '../src/minions/goblin.js';
 import { minstrel } from '../src/townsfolk/minstrel.js';
 import { createSeatHelpers } from './effect-fixture.js';
@@ -61,6 +62,22 @@ describe('哥布林的提名声明和处决胜利', () => {
     await h.claim();
     expect(await h.execute()).toMatchObject({ seat: 1, died: true });
     expect(await h.verdict()).toEqual({ winner: alignment, reason: 'goblin-executed' });
+  });
+
+  it.each([
+    ['只剩哥布林和两名善良玩家', 'baron', false, { winner: 'good', reason: 'all-demons-dead' }],
+    ['另有存活爪牙', 'baron', true, { winner: 'good', reason: 'all-demons-dead' }],
+    ['另有存活恶魔', 'imp', true, { winner: 'evil', reason: 'goblin-executed' }],
+  ] as const)('照看小怪宝的哥布林宣称后被处决（%s）', async (_, role, alive, expected) => {
+    const h = harness([baron]);
+    h.player(2).role = role;
+    h.player(2).alive = alive;
+    h.ctx().setDemonHolder(1);
+    const loop = createGameLoop({ ...h, contexts: h.factory });
+    await h.nominate();
+    await h.claim();
+    await loop.startVote(h.state.dayState.acceptedNomination!.token);
+    expect((await loop.endDay()).verdict).toEqual(expected);
   });
 
   it('自提名声明仍触发，后续他人的提名不会抹掉已公开的风险', async () => {
