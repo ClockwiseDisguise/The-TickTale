@@ -6,7 +6,7 @@ import {
 import { createPgliteDatabase } from '../src/pglite.js';
 import { applyMigration, migrateAfter, migrateBefore } from './migration-test-kit.js';
 
-it('0042 固定历史汇总差额。同日新增对局不抵消旧差额，旧连接时间不转成操作时间', async () => {
+it('0042–0043 保留历史汇总差额、原始事件和已结算结果，同一局只计一次', async () => {
   const { client, db } = createPgliteDatabase();
   try {
     await migrateBefore(client, 42);
@@ -17,13 +17,39 @@ it('0042 固定历史汇总差额。同日新增对局不抵消旧差额，旧�
       INSERT INTO guest_visits(code, mode, created_at, last_seen) VALUES ('A','live-storytelling',1,99);
       INSERT INTO guest_entries(day, code, requests) VALUES ('2026-12-23','A',2);
     `);
-    const game = { day, source: 'live-storytelling' as const, identity: 'guest' as const, codes: ['A'], title: '线下说书',
-      roomId: null, scriptName: '暗流涌动', seatCount: 5, startedAt: 3, starterDisplayName: '游客',
-      roster: 'human' as const, storytellerType: 'human' as const };
-    await usage.startGame({ ...game, gameId: 'old1' });
-    await usage.startGame({ ...game, gameId: 'old2' });
+    const at = Date.parse(day + 'T00:00:00+08:00');
+    await client.exec(`
+      INSERT INTO guest_games(game_id, day, source, identity, codes, title, script_name, seat_count,
+        starter_display_name, roster, storyteller_type, started_at, status, ended_at, winner)
+      SELECT id, '2026-12-23', 'live-storytelling', 'guest', ARRAY['A'], '线下说书', '暗流涌动', 5,
+        '游客', 'human', 'human', ${at}, 'finished', ${at + 1000}, 'good' FROM (VALUES ('old1'), ('old2')) AS ids(id);
+    `);
     await applyMigration(client, 42);
-    await usage.startGame({ ...game, gameId: 'new' });
+    await client.exec(`
+      INSERT INTO game_records(game_id, source, guest_archive, status)
+        VALUES ('old2', 'live-storytelling', true, 'running');
+      INSERT INTO game_archive_events(game_id, id, event_order, payload)
+        VALUES ('old2', 'end', 1, '{"kind":"journal","entry":{"id":"j1","seq":1,"day":2,"phase":"day","category":"process",
+          "audience":{"kind":"truth"},"event":{"type":"game.ended","winner":"good","reason":"old"}}}');
+      INSERT INTO admin_activity(at, mode, space_id, game_id, codes, kind, phase, label, title, seat_count)
+        VALUES (${at + 1000}, 'live-storytelling', 'story', 'old2', ARRAY['A'], 'game', '第 2 天', '结算', '旧局', 5);
+    `);
+    await applyMigration(client, 43);
+    const archive = createPostgresGameArchiveRepository(db);
+    const admin = { kind: 'admin' } as const;
+    expect(await archive.detail(admin, 'old1' as GameId)).toMatchObject({
+      incomplete: true, status: 'finished', winner: 'good', deal: { scriptName: '暗流涌动', guest: { codes: ['A'] } },
+    });
+    expect(await archive.detail(admin, 'old2' as GameId)).toMatchObject({
+      incomplete: false, startedAt: at, endedAt: at + 1000, status: 'finished', winner: 'good', progress: '第 2 天',
+    });
+    expect(await archive.events(admin, 'old2' as GameId, { limit: 5 })).toMatchObject({
+      items: [{ payload: { kind: 'journal', entry: { day: 2, event: { type: 'game.ended' } } } }],
+    });
+    const gameId = 'new' as GameId;
+    await archive.start({ gameId, source: 'live-storytelling', guestArchive: true, roster: 'human', storytellerType: 'human',
+      startedAt: at + 2000, roomId: null, title: '线下说书', participants: [] });
+    await archive.update(gameId, { deal: { scriptName: '暗流涌动', seatCount: 5, guest: { identity: 'guest', codes: ['A'] } } });
     expect(await usage.since(day)).toEqual(expect.arrayContaining([
       { day, metric: 'untrackedDeals', total: 4 }, { day, metric: 'untrackedGames', total: 1 },
       { day, metric: 'guestDeals', total: 6 },

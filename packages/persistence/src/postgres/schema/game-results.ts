@@ -1,4 +1,4 @@
-import type { GameArchiveEventPayload, GameArchiveRoster, GameArchiveSource, GameArchiveStatus, GameArchiveStoryteller } from '@ticktale/accounts';
+import type { GameDeal, GameArchiveEventPayload, GameArchiveRoster, GameArchiveSource, GameArchiveStatus, GameArchiveStoryteller } from '@ticktale/accounts';
 import type { AccountId, Alignment, GameId, JournalEntry, RoleId, RoomId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, unique } from 'drizzle-orm/pg-core';
@@ -20,8 +20,11 @@ export const gameRecords = pgTable('game_records', {
   revealed: boolean('revealed').notNull().default(false),
   incomplete: boolean('incomplete').notNull().default(false),
   statsRecorded: boolean('stats_recorded').notNull().default(false),
+  deal: jsonb('deal').$type<GameDeal>(),
+  progress: text('progress'),
   guestArchive: boolean('guest_archive').notNull().default(false),
 }, (table) => [
+  index('game_records_guest_codes_idx').using('gin', sql`(${table.deal}->'guest'->'codes')`).where(sql`${table.guestArchive}`),
   index('game_records_guest_expiry_idx').on(table.endedAt).where(sql`${table.guestArchive}`),
   check('game_records_winner_valid', sql`${table.winner} in ('good', 'evil')`),
   check('game_records_ended_at_safe', sql`${table.endedAt} between 0 and 9007199254740991`),

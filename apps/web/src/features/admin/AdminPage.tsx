@@ -24,8 +24,8 @@ import { BubbleThemes } from './BubbleThemes';
 import { CardBacks } from './CardBacks';
 import { ServerStatus } from './ServerStatus';
 import { VoiceAdmin } from './VoiceAdmin';
-import { GameArchive } from '../records/GameArchive';
-import { ActivityHistory } from './ActivityHistory';
+import { FilteredGames, GameArchive } from '../records/GameArchive';
+import { ArchiveDetail } from '../records/ArchiveDetail';
 import { beijingTime, type Destination } from './activity';
 import { ModeUsage } from './ModeUsage';
 import { AccountStorySaves } from './AccountStorySaves';
@@ -212,7 +212,7 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
   function openLinkedGame(gameId: string) { setLinked({ view: 'detail', gameId }); }
   function openDebug(id: string) { changeTab('traces'); setGameId(id); }
   const roomAction = (room: AdminRoomDto) => <>
-    <button type="button" className="text-button" onClick={() => setLinked({ view: 'spaces', roomId: room.id })}>同房号历史</button>
+    <button type="button" className="text-button" onClick={() => setLinked({ view: 'games', mode: 'room', roomId: room.id })}>同房号对局</button>
     {room.gameId && <button type="button" className="text-button" onClick={() => openLinkedGame(room.gameId!)}>查看对局</button>}
     <button type="button" className="button button--danger" disabled={stale || busy || room.status === 'closed'} onClick={() => confirm({ kind: 'room', room })}>{room.status === 'closed' ? '已关闭' : '解散房间'}</button>
   </>;
@@ -233,8 +233,9 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
     <AdminNavigation tab={tab} onChange={changeTab} />
     <section ref={panel} className="admin-body panel" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`} aria-busy={!archiveDenied && !linked && (tab === 'accounts' || tab === 'rooms') ? loading : undefined}>
       {archiveDenied ? <p role="alert">管理权限已失效，请重新登录管理员账号。</p>
-        : linked ? <ActivityHistory initial={linked} source={tab === 'rooms' ? '房间管理' : storyUser ? '线下存档' : '游客统计'}
-          onBack={() => setLinked(null)} onDenied={revokeArchive} onDebug={openDebug} />
+        : linked?.view === 'detail' ? <ArchiveDetail gameId={linked.gameId} backLabel={tab === 'rooms' ? '返回房间管理' : storyUser ? '返回线下存档' : '返回游客统计'}
+          back={() => setLinked(null)} onDenied={revokeArchive} onDebug={openDebug} />
+        : linked ? <FilteredGames filter={linked} onBack={() => setLinked(null)} onDenied={revokeArchive} onDebug={openDebug} />
         : tab === 'accounts' && storyUser ? <AccountStorySaves username={storyUser} onBack={() => setStoryUser('')} onGame={openLinkedGame} onDenied={revokeArchive} />
         : tab === 'usage' ? <ModeUsage onDenied={revokeArchive} explore={setLinked}
           onRooms={() => { setRooms({ ...roomFilters, kind: 'guest' }); changeTab('rooms'); }} />
@@ -246,8 +247,6 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
         <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2>
           <p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '当前联机房间按最近更新时间排序，时间为北京时间。'}</p>
         </div>
-        {tab === 'rooms' && <button type="button" className="button button--secondary"
-          onClick={() => setLinked({ view: 'spaces' })}>房间与线下说书历史<ChevronRight size={15} /></button>}
       </div>
       <form className={tab === 'rooms' ? 'admin-filters room-filters' : 'admin-filters'} onSubmit={event => {
         event.preventDefault();

@@ -1,6 +1,6 @@
 import type { GameArchiveEventInput, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
-import type { GameId } from '@ticktale/core';
-import { and, asc, eq, exists, gt, isNotNull, lt, or, sql } from 'drizzle-orm';
+import type { GameId, RoomId } from '@ticktale/core';
+import { and, asc, eq, exists, gt, gte, isNotNull, lt, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   validateSimulationActors, archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
@@ -130,14 +130,25 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
     async list(viewer, query) {
       const limit = recordPageSize(query.limit, 100);
       const needle = query.query;
+      const guest = sql`${gameRecords.deal}->'guest'`;
+      const identity = query.identity;
+      const identityFilter = !identity ? undefined
+        : identity === 'all' ? or(eq(gameRecords.guestArchive, false), sql`${guest} is not null`)
+        : identity === 'account' ? eq(gameRecords.guestArchive, false)
+        : and(eq(gameRecords.guestArchive, true), identity === 'with-guests'
+          ? sql`${guest} is not null` : sql`${guest}->>'identity' = ${identity}`);
       const match = viewer.kind === 'admin' && needle?.startsWith('@')
         ? eq(gameRecords.starterUsername, needle.slice(1).toLowerCase())
         : needle ? or(...[gameRecords.title, gameRecords.roomId, gameRecords.gameId,
-            ...(viewer.kind === 'admin' ? [gameRecords.starterDisplayName, gameRecords.starterUsername] : []),
+            ...(viewer.kind === 'admin' ? [gameRecords.starterDisplayName, gameRecords.starterUsername,
+              sql`${gameRecords.deal}->>'scriptName'`, sql`${guest}->>'codes'`] : []),
           ].map(field => sql`strpos(lower(${field}), lower(${needle})) > 0`)) : undefined;
       const rows = await database.select().from(gameRecords).where(and(
         scope(viewer), match,
-        query.excludeGuests ? eq(gameRecords.guestArchive, false) : undefined,
+        identityFilter,
+        query.roomId ? eq(gameRecords.roomId, query.roomId as RoomId) : undefined,
+        query.from !== undefined ? gte(gameRecords.startedAt, query.from) : undefined,
+        query.until !== undefined ? lt(gameRecords.startedAt, query.until) : undefined,
         query.source && eq(gameRecords.source, query.source),
         query.roster && eq(gameRecords.roster, query.roster),
         query.storytellerType && eq(gameRecords.storytellerType, query.storytellerType),

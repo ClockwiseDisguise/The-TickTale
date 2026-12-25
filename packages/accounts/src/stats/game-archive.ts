@@ -48,7 +48,17 @@ export interface GameArchiveParticipantUpdate {
   readonly alive?: boolean;
 }
 
+/** 正式发牌后记录。游客信息仅用于后台按编号检索和汇总。 */
+export interface GameDeal {
+  readonly scriptName: string;
+  readonly seatCount: number;
+  readonly guest?: { identity: 'guest' | 'mixed'; codes: string[] };
+}
+
 export interface GameArchiveUpdate {
+  readonly deal?: GameDeal;
+  readonly dealtAt?: number;
+  readonly progress?: string;
   readonly status?: Exclude<GameArchiveStatus, 'running'>;
   readonly endedAt?: number;
   readonly winner?: Alignment;
@@ -59,6 +69,8 @@ export interface GameArchiveUpdate {
 }
 
 export interface GameArchiveSummary extends Omit<GameArchiveStart, 'participants' | 'starter' | 'guestArchive'> {
+  readonly deal?: GameDeal | null;
+  readonly progress?: string | null;
   readonly starterDisplayName?: string | null;
   readonly starterUsername?: string | null;
   readonly status: GameArchiveStatus;
@@ -113,8 +125,10 @@ export interface GameArchiveCursor {
 
 export interface GameArchiveListQuery {
   readonly limit: number;
-  /** 合并旧游客摘要时，游客部分按发牌记录单独读取。 */
-  readonly excludeGuests?: boolean;
+  readonly identity?: 'all' | 'account' | 'with-guests' | 'guest' | 'mixed';
+  readonly from?: number;
+  readonly until?: number;
+  readonly roomId?: string;
   readonly query?: string;
   readonly after?: GameArchiveCursor;
   readonly source?: GameArchiveSource;

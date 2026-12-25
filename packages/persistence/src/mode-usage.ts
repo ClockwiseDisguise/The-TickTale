@@ -1,6 +1,7 @@
+import { createInMemoryGameArchiveRepository } from './memory/game-archive-repository.js';
 import { createMemoryGuestUsage, type GuestUsageRepository } from './guest-usage.js';
 
-/** 兼容原有自然日累计次数，匿名会话和对局摘要单独存放。 */
+/** 保留历史自然日累计值，开局和结果从对局档案统计。 */
 export type UsageMetric = 'guestSessions' | 'guestRooms' | 'guestJoins' | 'guestGames'
   | 'guestStories' | 'guestDeals' | 'accountVisits' | 'accountDeals' | 'untrackedDeals' | 'untrackedGames';
 type Counter = { day: string; metric: UsageMetric; total: number };
@@ -9,10 +10,10 @@ export interface ModeUsageRepository extends GuestUsageRepository {
   since(firstDay: string): Promise<Counter[]>;
 }
 
-export function createInMemoryModeUsageRepository(): ModeUsageRepository {
+export function createInMemoryModeUsageRepository(archive = createInMemoryGameArchiveRepository()): ModeUsageRepository {
   const rows = new Map<string, Counter>();
   return {
-    ...createMemoryGuestUsage(),
+    ...createMemoryGuestUsage(archive),
     async increment(day, metric) {
       const key = day + metric;
       rows.set(key, { day, metric, total: (rows.get(key)?.total ?? 0) + 1 });

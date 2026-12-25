@@ -1,8 +1,7 @@
 import { MAX_FAVORITE_GAMES } from '@ticktale/accounts';
 import type { GameArchiveDetail, GameArchiveListQuery, GameArchiveSummary, GameArchiveViewer, GameHistory } from '@ticktale/accounts';
 import type { GameId } from '@ticktale/core';
-import type { GuestGame } from '@ticktale/persistence';
-import type { AdminGameRecordSummaryDto, GameRecordListQuery } from '@ticktale/protocol';
+import { windowFor } from '../../../application/records/mode-usage.js';
 import {
   adminGameRecordDetailSchema, adminGameRecordListSchema, gameRecordDetailSchema, gameRecordEventsQuerySchema,
   gameRecordEventsSchema, gameRecordListQuerySchema, gameRecordListSchema,
@@ -12,31 +11,13 @@ import { HttpError } from '../errors.js';
 import type { HttpDependencies } from '../dependencies.js';
 import type { RateLimiter } from '../rate-limit.js';
 
-function guestSummary(game: GuestGame): AdminGameRecordSummaryDto {
-  const { codes, identity, scriptName, seatCount, day: _day, ...summary } = game;
-  return { ...summary, revealed: false, incomplete: false, guest: { codes, identity, scriptName, seatCount } };
-}
-
-async function adminPage(deps: HttpDependencies, query: GameArchiveListQuery, identity: GameRecordListQuery['identity']) {
-  // 游客局按发牌索引列出，包括升级前仅剩摘要的局。共用归档不能再把同一局列一次。
-  const { guestUsage } = deps;
-  const ordinary = { ...query, excludeGuests: true };
-  if (identity === 'account' || !guestUsage) {
-    if (identity && identity !== 'account') return { items: [], nextCursor: null };
-    return deps.gameArchive.list({ kind: 'admin' }, ordinary);
-  }
-  await guestUsage.flush();
-  const [archive, guests] = await Promise.all([
-    identity ? undefined : deps.gameArchive.list({ kind: 'admin' }, ordinary),
-    guestUsage.repository.games({ ...query, identity: identity === 'with-guests' ? undefined : identity, limit: query.limit + 1 }),
-  ]);
-  const time = (row: AdminGameRecordSummaryDto) => row.startedAt ?? row.endedAt ?? 0;
-  const all = [...archive?.items ?? [], ...guests.map(guestSummary)]
-    .sort((a, b) => time(b) - time(a) || Buffer.compare(Buffer.from(b.gameId), Buffer.from(a.gameId)));
-  const items = all.slice(0, query.limit);
-  const last = items.at(-1);
-  return { items, nextCursor: last && (archive?.nextCursor || all.length > query.limit)
-    ? { at: time(last), gameId: last.gameId } : null };
+function adminRecord<T extends GameArchiveSummary>(game: T) {
+  const { deal, progress, ...row } = game;
+  return {
+    ...row, ...(progress && { progress }),
+    ...(deal && { scriptName: deal.scriptName, seatCount: deal.seatCount }),
+    ...(deal?.guest && { guest: deal.guest }),
+  };
 }
 
 function flags(history: GameHistory, id: GameId) {
@@ -71,32 +52,21 @@ export async function readGameRecords(route: RouteRequest, deps: HttpDependencie
   } else if (gameId) {
     if (url.search) throw new HttpError(400, 'invalid-request', 'unexpected detail query');
     const detail = await deps.gameArchive.detail(viewer, gameId);
-    if (viewer.kind === 'admin' && deps.guestUsage) {
-      await deps.guestUsage.flush();
-      const [game, room] = await Promise.all([
-        deps.guestUsage.repository.game(gameId),
-        deps.guestUsage.repository.history({ gameId, spaces: false, limit: 1, offset: 0 }),
-      ]);
-      if (!game && !detail) throw missing();
-      const latest = room.items[0];
-      sendJson(res, 200, adminGameRecordDetailSchema.parse({
-        ...detail, ...(game && guestSummary(game)), participants: detail?.participants ?? [],
-        incomplete: detail?.incomplete ?? true, revealed: detail?.revealed ?? false,
-        ...(latest && { spaceId: latest.spaceId, progress: latest.phase }),
-      }));
-      return true;
-    }
     if (!detail) throw missing();
-    if (viewer.kind === 'admin') sendJson(res, 200, adminGameRecordDetailSchema.parse(detail));
+    if (viewer.kind === 'admin') sendJson(res, 200, adminGameRecordDetailSchema.parse(adminRecord(detail)));
     else sendJson(res, 200, gameRecordDetailSchema.parse({ ...detail, ...flags(await deps.gameStats.getHistory(viewer.accountId), gameId) }));
   } else {
-    const { limit, afterAt, afterGameId, favorites, identity, ...filters } = parseBody(gameRecordListQuerySchema, params);
+    const { limit, afterAt, afterGameId, favorites, identity, period, roomId, ...filters } = parseBody(gameRecordListQuerySchema, params);
     const query = { limit, ...filters, ...(afterGameId && { after: { at: afterAt!, gameId: afterGameId as GameId } }) };
     if (viewer.kind === 'admin') {
       if (favorites !== undefined) throw new HttpError(400, 'invalid-request', 'unexpected favorites filter');
-      sendJson(res, 200, adminGameRecordListSchema.parse(await adminPage(deps, query, identity)));
+      const range = period && windowFor(deps.now?.() ?? Date.now(), period);
+      const page = await deps.gameArchive.list(viewer, {
+        ...query, identity: identity ?? 'all', roomId, ...(range && { from: range.from, until: range.until }),
+      });
+      sendJson(res, 200, adminGameRecordListSchema.parse({ ...page, items: page.items.map(adminRecord) }));
     } else {
-      if (filters.query !== undefined || identity) throw new HttpError(400, 'invalid-request', 'unexpected search filter');
+      if (filters.query !== undefined || identity || period || roomId) throw new HttpError(400, 'invalid-request', 'unexpected search filter');
       const history = await deps.gameStats.getHistory(viewer.accountId);
       const page = favorites ? await favoritePage(deps, viewer, history, query) : await deps.gameArchive.list(viewer, query);
       sendJson(res, 200, gameRecordListSchema.parse({

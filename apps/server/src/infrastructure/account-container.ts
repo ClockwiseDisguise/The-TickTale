@@ -145,7 +145,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       ),
       storage: 'memory',
       storySaves: createInMemoryStorySaveRepository(),
-      modeUsage: createInMemoryModeUsageRepository(),
+      modeUsage: createInMemoryModeUsageRepository(records.gameArchive),
       close: async () => {},
     };
   }

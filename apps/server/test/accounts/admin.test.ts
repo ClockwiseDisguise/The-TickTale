@@ -116,15 +116,15 @@ describe('admin HTTP API', () => {
       return data.state!.snapshot.game;
     };
     const command = (type: string) => op(envelope('game.command', { command: { type } }));
-    const trace = async (query: string) => {
-      const response = await request(server, '/api/admin/usage/history?limit=100&' + query, { cookie: admin });
-      expect(response.status).toBe(200);
-      return (await response.json() as { items: { label: string; phase: string; kind: string; codes: string[]; gameId: string | null }[] }).items;
-    };
+    const readGuests = async () => adminGuestUsageResponseSchema.parse(
+      await (await request(server, '/api/admin/usage/guests', { cookie: admin })).json());
+    const games = async (query: string) => adminGameRecordListSchema.parse(
+      await (await request(server, '/api/admin/games?identity=with-guests&period=today&' + query, { cookie: admin })).json());
     expect((await post(path, envelope('game.start', {}), token)).ok).toBe(false);
-    const attempt = await trace('view=spaces&mode=live-storytelling');
-    expect(attempt[0]).toMatchObject({ gameId: null, kind: 'failed', label: expect.stringContaining('开局失败') });
-    const code = attempt[0]!.codes[0]!;
+    const attempt = await readGuests();
+    expect(attempt.visitors.items[0]).toMatchObject({ gameId: null, lastActionAt: null });
+    expect(attempt.guests['live-storytelling'].starts).toBe(0);
+    const code = attempt.visitors.items[0]!.code;
     const roles = ['slayer', 'soldier', 'mayor', 'poisoner', 'imp'];
     const deal = envelope('game.start', { configuration: {
       seatCount: 5, script: { id: 'tb', name: '测试剧本', roles: [...roles, 'chef', 'empath', 'washerwoman'], minPlayers: 5, maxPlayers: 15 },
@@ -132,10 +132,13 @@ describe('admin HTTP API', () => {
       rolePresets: roles.map((role, i) => ({ seat: i + 1, role })),
     } });
     const gameId = (await op(deal))!.id;
+    const started = await readGuests();
     await op(deal);
     await op({ type: 'reveal', seat: 3 });
-    const afterRead = await (await request(server, '/api/admin/usage/guests', { cookie: admin })).json();
-    expect(afterRead).toMatchObject({ visitors: { items: [{ lastAction: '发牌成功' }] } });
+    const afterRead = await readGuests();
+    expect(started.visitors.items[0]?.lastActionAt).toEqual(expect.any(Number));
+    expect(afterRead.visitors).toEqual(started.visitors);
+    expect(afterRead.visitors.items[0]).not.toHaveProperty('lastAction');
     const night = await command('enterNight');
     await op(envelope('decision.answer', { decisionId: night!.decisions[0]!.id, answer: [2] }));
     await command('enterDay');
@@ -155,7 +158,7 @@ describe('admin HTTP API', () => {
       { seat: 1, votes: 1, useDeadVote: false }, { seat: 5, votes: 2, useDeadVote: false },
     ] }, token);
     expect(badBatch.ok).toBe(false);
-    expect(await trace('view=games&code=' + code)).toMatchObject([{ gameId, phase: '进行中' }]);
+    expect((await games('query=' + code)).items).toMatchObject([{ gameId, status: 'running' }]);
     await op({ type: 'finishVote', voteId, expectedCursor: 0,
       changes: [1, 2, 3, 4].map(seat => ({ seat, votes: 1, useDeadVote: false })) });
     await command('endNominations');
@@ -163,11 +166,7 @@ describe('admin HTTP API', () => {
     const settled = await (await request(server, '/api/admin/usage/guests', { cookie: admin })).json();
     expect(settled).toMatchObject({ visitors: { items: [{ phase: '第 2 天', status: 'finished' }] } });
     await op({ type: 'restart' });
-    const games = await trace('view=games&code=' + code + '&status=finished');
-    expect(games).toMatchObject([{ gameId, label: '善良获胜' }]);
-    const rows = await trace('gameId=' + gameId);
-    expect(rows.filter(row => row.label === '发牌成功')).toHaveLength(1);
-    expect(rows.filter(row => row.kind === 'failed' && row.label.includes('批量计票'))).toHaveLength(1);
+    expect((await games('query=' + code + '&status=finished')).items).toMatchObject([{ gameId, winner: 'good' }]);
     const archive = '/api/admin/games/' + gameId;
     const detail = adminGameRecordDetailSchema.parse(await (await request(server, archive, { cookie: admin })).json());
     expect(detail).toMatchObject({ status: 'finished', winner: 'good', progress: '第 2 天', guest: { codes: [code] } });
@@ -182,10 +181,9 @@ describe('admin HTTP API', () => {
     ]);
     expect(journal.filter(row => row.event.type === 'execution.resolved')).toMatchObject([{ day: 2, event: { seat: 5 } }]);
     expect(journal.filter(row => row.event.type === 'game.ended')).toHaveLength(1);
-    expect(await trace('view=spaces&code=' + code)).toHaveLength(2);
     const stats = await (await request(server, '/api/admin/usage/guests?period=today', { cookie: admin })).json();
     expect(stats).toMatchObject({ guests: { 'live-storytelling': { starts: 1, finished: 1, running: 0, interrupted: 0 } },
-      visitors: { items: [{ code, gameId: null }] } });
+      visitors: { items: [{ code, gameId, status: 'finished' }] } });
   }, 30_000);
 
   it('按使用方式统计游客和账号，重连不重复建档，游客复盘仅供管理端查询', async () => {
@@ -196,8 +194,7 @@ describe('admin HTTP API', () => {
     expect((await request(server, path)).status).toBe(401);
     expect((await request(server, path, { cookie })).status).toBe(403);
     expect((await request(server, guestPath, { cookie })).status).toBe(403);
-    const history = path + '/history';
-    expect((await request(server, history, { cookie })).status).toBe(403);
+    expect((await request(server, '/api/games?period=week', { cookie })).status).toBe(400);
     const post = (url: string, body: unknown, cookie?: string) => request(server, url, { method: 'POST', body, cookie });
     const online = sessionCookie(await post('/api/auth/guest', { displayName: '联机游客' }));
     await post('/api/auth/guest', { displayName: '联机游客' }, online);
@@ -240,30 +237,15 @@ describe('admin HTTP API', () => {
     expect(visits.guests).toMatchObject({ room: { requests: 3, sessions: 1 }, 'live-storytelling': { requests: 2, sessions: 1 } });
     expect(JSON.stringify(visits)).not.toMatch(/saves|accountVisits|accountDeals|password|email|seed|steps|rolePresets|players|cookie|token|@qq|127\.0\.0\.1/i);
     expect(visits.days).toHaveLength(30);
-    expect(visits.visitors).toMatchObject({ total: 1, items: [{ requests: 2, closed: null, seatCount: 5, gameId: expect.any(String) }] });
+    expect(visits.visitors).toMatchObject({ total: 1, items: [{ seatCount: 5, gameId: expect.any(String) }] });
     const { code, gameId } = visits.visitors.items[0]!;
-    const trace = async (query: string) => {
-      const response = await request(server, history + '?' + query, { cookie });
-      expect(response.status).toBe(200);
-      return response.json() as Promise<{ total: number; items: { label: string; spaceId: string; codes: string[]; gameId: string | null }[] }>;
-    };
     expect(visits.guests['live-storytelling']).toMatchObject({ active: 1, starts: 1, running: 1 });
-    const tables = await trace('view=spaces&mode=live-storytelling');
-    expect(tables.total).toBe(2);
-    expect(await trace('view=games&code=' + code)).toMatchObject({ items: [{ gameId }] });
-    const steps = await trace('gameId=' + gameId);
-    expect(steps.items.filter(item => item.label === '发牌成功')).toHaveLength(1);
-    expect(steps.items.every(item => item.codes.includes(code))).toBe(true);
-    expect(JSON.stringify(steps)).not.toMatch(/snapshot|journal|requestId|seed|actorId|rolePresets|soldier|poisoner|password|token/i);
-    expect(JSON.stringify(steps)).not.toContain(temporary.hostId);
-    expect(await trace('view=spaces&roomId=' + room.id)).toMatchObject({ total: 1, items: [{ roomId: room.id }] });
-    expect(JSON.stringify(await trace('roomId=' + room.id))).not.toContain(ROOM_KEY);
-    expect((await request(server, history + '?view=events&status=finished', { cookie })).status).toBe(400);
+    expect((await request(server, path + '/history', { cookie })).status).toBe(404);
     expect(JSON.stringify(visits)).not.toContain(temporary.hostId);
     const guestGame = '/api/admin/games/' + gameId;
     expect(await (await request(server, guestGame, { cookie })).json()).toMatchObject({
       source: 'live-storytelling', status: 'running', participants: expect.arrayContaining([expect.objectContaining({ seat: 5, role: 'imp' })]),
-      guest: { codes: [code], scriptName: '周末桌', seatCount: 5 },
+      guest: { codes: [code] }, scriptName: '周末桌', seatCount: 5,
     });
     expect((await request(server, '/api/games/' + gameId, { cookie })).status).toBe(404);
     expect((await request(server, guestGame + '/events', { cookie })).status).toBe(200);
@@ -272,7 +254,7 @@ describe('admin HTTP API', () => {
       await (await request(server, '/api/admin/games?limit=1' + suffix, { cookie })).json());
     const first = await page('');
     expect(await page('&identity=with-guests')).toMatchObject({ items: [{ gameId, guest: { identity: 'guest' } }], nextCursor: null });
-    expect(await page('&identity=account')).toMatchObject({ items: [{ starterUsername: 'traveler' }], nextCursor: null });
+    expect(await page('&identity=account')).toMatchObject({ items: [{ starterUsername: 'traveler', scriptName: '周末桌', seatCount: 5, progress: '待入夜' }], nextCursor: null });
     const second = await page('&afterAt=' + first.nextCursor!.at + '&afterGameId=' + first.nextCursor!.gameId);
     expect([first.items[0]!.gameId, second.items[0]!.gameId]).toContain(gameId);
     expect(second.items[0]!.gameId).not.toBe(first.items[0]!.gameId);
@@ -285,13 +267,10 @@ describe('admin HTTP API', () => {
     expect((await request(server, path + '?limit=0', { cookie })).status).toBe(400);
     await post('/api/guest-storyteller/' + temporary.id + '/end', {}, token);
     expect(await (await request(server, guestPath + '?mode=live-storytelling', { cookie })).json()).toMatchObject({
-      visitors: { items: [{ code, closed: 'exit', status: 'interrupted' }] },
+      visitors: { items: [{ code, gameId, status: 'interrupted' }] },
       guests: { 'live-storytelling': { interrupted: 1, active: 0 } },
     });
     expect(await (await request(server, guestGame, { cookie })).json()).toMatchObject({ status: 'interrupted' });
-    expect(await trace('gameId=' + gameId)).toMatchObject({ items: expect.arrayContaining([
-      expect.objectContaining({ kind: 'closed' }),
-    ]) });
     expect(await (await request(server, path + '?query=unknown', { cookie })).json()).toMatchObject({
       guestStories: [], saves: { total: 0 }, days: expect.arrayContaining([expect.objectContaining({ guestStories: 1 })]),
     });

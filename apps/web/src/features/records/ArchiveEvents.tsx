@@ -3,6 +3,7 @@ import type { AdminGameRecordDetailDto, GameRecordEventsDto } from '@ticktale/pr
 import type { JournalEntry } from '@ticktale/core';
 import { JournalList } from '../game/journal/JournalList';
 import { PlayerLabel } from '../game/text/PlayerLabel';
+import { roleById } from '../../shared/roles/catalog';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { ReadState, time } from './controls';
 import { gameEvents } from './transport';
@@ -61,7 +62,7 @@ function EventStream({ admin, game, onDenied, restart }: {
   const useRoster = full && !result.data?.nextCursor;
   const seats = game.participants.flatMap(p => p.seat === null ? [] : [{ id: p.actorId, number: p.seat,
     name: p.accountId ? remarkName(p.accountId, p.displayName || '未记录') : p.displayName ?? undefined,
-    revealedRole: useRoster ? p.role ?? undefined : undefined,
+    revealedRole: useRoster && p.role && roleById(p.role) ? p.role : undefined,
     online: false, alive: p.alive ?? true, deadVoteUsed: false }]);
   const history = groups.flatMap(group => group.kind === 'journal' ? group.entries : []);
   return <section className="record-detail-journal"><div className="records-toolbar"><h3>事件与公开聊天</h3>

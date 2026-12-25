@@ -22,7 +22,7 @@ export { createPostgresRegistrationSubjectRepository } from './postgres/reposito
 export { createPostgresStorySaveRepository } from './postgres/repositories/story-save-repository.js';
 export { createPostgresModeUsageRepository } from './postgres/repositories/mode-usage-repository.js';
 export { createInMemoryModeUsageRepository, type ModeUsageRepository, type UsageMetric } from './mode-usage.js';
-export type { AdminActivity, GuestMode, GuestVisit, GuestGame, GuestGameQuery } from './guest-usage.js';
+export type { GuestMode, GuestVisit } from './guest-usage.js';
 export { createInMemoryAccountRepository } from './memory/account-repository.js';
 export { createCachedAdmissionPluginStateRepository } from './memory/admission-plugin-state-cache.js';
 export { createInMemoryAdmissionPluginStateRepository } from './memory/admission-plugin-state-repository.js';

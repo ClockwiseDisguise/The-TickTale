@@ -57,7 +57,7 @@ function archiveContract(repository: () => GameArchiveRepository, statsRepositor
     for (const id of [gameId, other]) await archive.update(id, { status: 'finished', endedAt: 1200, revealed: true });
     expect((await archive.detail(asAdmin, gameId))?.participants).toHaveLength(3);
     expect((await archive.events(asAdmin, gameId, { limit: 10 }))?.items).toHaveLength(2);
-    expect((await archive.list(asAdmin, { limit: 10, excludeGuests: true })).items.map(row => row.gameId)).toEqual([other]);
+    expect((await archive.list(asAdmin, { limit: 10, identity: 'account' })).items.map(row => row.gameId)).toEqual([other]);
     expect((await archive.list(viewer(human), { limit: 10 })).items.map(row => row.gameId)).toEqual([other]);
     expect(await archive.detail(viewer(human), gameId)).toBeUndefined();
     expect(await archive.events(viewer(human), gameId, { limit: 10 })).toBeUndefined();

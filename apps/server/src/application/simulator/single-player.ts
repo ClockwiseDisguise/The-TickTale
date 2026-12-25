@@ -10,14 +10,14 @@ import { createInMemoryStorySaveRepository, type StorySaveRepository } from '@ti
 import type { RandomSource } from '@ticktale/core';
 import type { LiveSaveCommand } from '@ticktale/protocol';
 import type { StoryProgress } from './story-progress.js';
-import type { ActivityLog } from '../records/activity.js';
-import { failureLabel, storyLabel } from '../records/activity-labels.js';
+import { isManualOperation, phaseLabel } from '../records/activity-labels.js';
 import { createStoryLibrary } from './story-library.js';
 import { createLiveActions } from './live-storytelling/index.js';
 import { createHandoff, type Handoff } from './live-storytelling/handoff.js';
 
 export interface SinglePlayerRuntime {
   application: Application;
+  archive?: { progress(id: string, phase: string): Promise<void> | undefined };
   tick(): void | Promise<void>;
   dispose(): void | Promise<void>;
 }
@@ -36,7 +36,6 @@ export interface Simulation {
   handoff?: Handoff;
   story?: StoryProgress;
   recoveringVote?: boolean;
-  progressLabel?: string;
   runtime: SinglePlayerRuntime;
   seenSeats: Set<string>;
   reusable: Set<string>;
@@ -60,7 +59,7 @@ export function createSinglePlayerService(options: {
     liveStorytelling?: { memberName(id: string): string | undefined; saved?: { roomId: string; gameId: string; restoring(): boolean } } }) => SinglePlayerRuntime;
   storySaves?: StorySaveRepository;
   onStoryOpen?(): void;
-  activity?: ActivityLog;
+  onAction?(id: string): void;
   /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
   now?: () => number;
   verifyOwner?: (id: string, password: string) => Promise<boolean>;
@@ -326,7 +325,6 @@ export function createSinglePlayerService(options: {
       actor(sim, operation.actorId);
       const progress = progression(sim, await settle(sim));
       if (!progress || progress.task.id !== operation.taskId) throw new SinglePlayerError(400, 'invalid-game');
-      if (sim.story?.replayAt === undefined) sim.progressLabel = progress.task.label;
       await send(sim, actor(sim), progress.type, progress.payload);
       return { state: await snapshot(sim, operation.actorId) };
     }
@@ -370,8 +368,6 @@ export function createSinglePlayerService(options: {
     manageSave(owner: AccountProfileDto, command: LiveSaveCommand): Promise<SimulationResponse> {
       return queue(owner, async slot => {
         const state = await library.manage(owner, slot, command);
-        const story = slot.simulations.get('live-storytelling')?.story;
-        if (state && story && ['new', 'copy', 'open'].includes(command.type)) options.activity?.openStory(owner.id, story.data, state);
         return { state };
       });
     },
@@ -390,8 +386,6 @@ export function createSinglePlayerService(options: {
         if (mode === 'live-storytelling') {
           const state = await library.current(owner, slot, true);
           options.onStoryOpen?.();
-          const story = slot.simulations.get(mode)?.story;
-          if (state && story) options.activity?.openStory(owner.id, story.data, state);
           return { state };
         }
         const sim = slot.simulations.get(mode) ?? await initialize(owner, mode);
@@ -410,25 +404,17 @@ export function createSinglePlayerService(options: {
       const operation = parsed.data;
       liveActions.authorize(sim, operation);
       if (sim.story) {
-        const activity = options.activity;
-        if (!activity || !storyLabel(operation)) return library.operate(owner, slot, sim, operation);
-        // 回放不经过此入口。请求重传和批次重试不可再记作一次成功操作。
+        if (!isManualOperation(operation)) return library.operate(owner, slot, sim, operation);
         const replay = 'request' in operation && sim.receipts.has('request:' + operation.request.requestId);
         const previousReceipts = sim.receipts.size;
-        try {
-          const response = await library.operate(owner, slot, sim, operation);
-          const repeated = replay || (operation.type === 'group' && previousReceipts === sim.receipts.size);
-          if (!repeated && response.state) {
-            const restart = operation.type === 'restart';
-            activity.story(owner.id, sim.story.data, operation, restart ? undefined : response.state, undefined, sim.progressLabel);
-            const next = slot.simulations.get('live-storytelling')?.story;
-            if (restart && next) activity.openStory(owner.id, next.data, response.state);
-          }
-          return response;
-        } catch (error) {
-          activity.story(owner.id, sim.story.data, operation, undefined, failureLabel(error));
-          throw error;
-        } finally { delete sim.progressLabel; }
+        const response = await library.operate(owner, slot, sim, operation);
+        const repeated = replay || (operation.type === 'group' && previousReceipts === sim.receipts.size);
+        if (!repeated && response.state) {
+          const game = response.state.snapshot.game;
+          if (game) await sim.runtime.archive?.progress(game.id, phaseLabel(response.state, sim.story.data.phase));
+          options.onAction?.(owner.id);
+        }
+        return response;
       }
       if (operation.type === 'restart') {
         const replacement = await initialize(owner, sim.mode);

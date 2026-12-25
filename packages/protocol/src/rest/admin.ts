@@ -267,11 +267,10 @@ const guestMetrics = z.strictObject({ requests: count, sessions: count, finished
   starts: count.default(0), running: count.default(0) });
 const guestSummary = guestMetrics.extend({ active: count });
 const guestVisit = z.strictObject({
-  code: z.string(), mode: guestMode, createdAt: timestampSchema, lastSeen: timestampSchema,
-  lastActionAt: timestampSchema.nullable().optional(), lastAction: z.string().nullable().optional(),
-  closed: z.enum(['exit', 'expired', 'restart']).nullable(), roomId: roomCodeSchema.nullable(),
+  code: z.string(), mode: guestMode, createdAt: timestampSchema, lastActionAt: timestampSchema.nullable(),
+  roomId: roomCodeSchema.nullable(),
   scriptName: z.string().nullable(), seatCount: seatSchema.nullable(), phase: z.string().nullable(),
-  gameId: identifierSchema.nullable(), status: z.enum(['running', 'finished', 'interrupted']).nullable(), requests: count,
+  gameId: identifierSchema.nullable(), status: z.enum(['running', 'finished', 'interrupted']).nullable(),
 });
 export const adminGuestUsageQuerySchema = z.strictObject({
   period: z.enum(['today', 'yesterday', 'week', 'month']).optional(),
@@ -289,27 +288,6 @@ export const adminGuestUsageResponseSchema = z.strictObject({
 });
 export type AdminGuestUsageQuery = z.infer<typeof adminGuestUsageQuerySchema>;
 export type AdminGuestUsageResponse = z.infer<typeof adminGuestUsageResponseSchema>;
-export const adminActivityQuerySchema = z.strictObject({
-  view: z.enum(['spaces', 'events', 'games']).optional(),
-  mode: guestMode.optional(), period: adminGuestUsageQuerySchema.shape.period,
-  roomId: roomCodeSchema.optional(), code: z.string().trim().min(1).max(64).optional(),
-  spaceId: identifierSchema.optional(), gameId: identifierSchema.optional(),
-  guestsOnly: z.enum(['true', 'false']).optional(),
-  status: z.enum(['running', 'finished', 'interrupted']).optional(),
-  offset: count.default(0), limit: count.min(1).max(100).default(30),
-}).refine(q => q.view === 'games' ? !q.spaceId && !q.gameId : !q.status);
-export const adminActivityResponseSchema = z.strictObject({
-  total: count.nullable(), more: z.boolean(),
-  items: z.array(z.strictObject({
-    id: count, at: timestampSchema, mode: guestMode, spaceId: identifierSchema.nullable(),
-    roomId: roomCodeSchema.nullable(), gameId: identifierSchema.nullable(),
-    codes: z.array(z.string()), actor: z.string().nullable(),
-    kind: z.enum(['open', 'action', 'event', 'failed', 'closed', 'game']),
-    phase: z.string(), label: z.string(), title: z.string(), seatCount: seatSchema,
-  })).max(100),
-});
-export type AdminActivityQuery = z.infer<typeof adminActivityQuerySchema>;
-export type AdminActivityResponse = z.infer<typeof adminActivityResponseSchema>;
 export const adminUsageQuerySchema = z.strictObject({
   query: z.string().trim().max(64).optional(),
   status: z.enum(['unfinished', 'finished']).optional(),

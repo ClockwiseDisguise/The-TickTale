@@ -1,4 +1,4 @@
-import type { GameArchiveListQuery, GameArchiveRoster } from '@ticktale/accounts';
+import type { GameArchiveRepository, GameArchiveSummary, GameArchiveCursor } from '@ticktale/accounts';
 import { compareRecordIds } from './records-page.js';
 
 export type GuestMode = 'room' | 'live-storytelling';
@@ -9,7 +9,6 @@ export interface GuestVisit {
   createdAt: number;
   lastSeen: number;
   lastActionAt?: number | null;
-  lastAction?: string | null;
   closed: 'exit' | 'expired' | 'restart' | null;
   roomId: string | null;
   scriptName: string | null;
@@ -17,55 +16,29 @@ export interface GuestVisit {
   phase: string | null;
   gameId: string | null;
 }
-export interface GuestGame {
-  gameId: string;
-  day: string;
-  source: GuestMode;
-  identity: 'guest' | 'mixed';
-  codes: string[];
-  title: string;
-  roomId: string | null;
-  scriptName: string;
-  seatCount: number;
-  starterDisplayName: string;
-  roster: GameArchiveRoster;
-  storytellerType: 'human' | 'ai';
-  startedAt: number;
-  endedAt: number | null;
-  status: 'running' | 'finished' | 'interrupted';
-  winner: 'good' | 'evil' | null;
+type VisitQuery = Period & { mode: GuestMode; query?: string; offset: number; limit: number; hideBefore: number };
+type LatestGame = Pick<GameArchiveSummary, 'gameId' | 'roomId' | 'deal' | 'status' | 'progress'>;
+
+export function visitorRow(visit: GuestVisit, game?: LatestGame | null) {
+  // 重新准备或退出后仍能从原编号打开最近一局。剧本、人数和进度必须属于同一局。
+  const { code, mode, createdAt, lastActionAt } = visit;
+  return {
+    code, mode, createdAt, lastActionAt: lastActionAt ?? null,
+    roomId: game ? game.roomId : visit.roomId,
+    scriptName: game?.deal?.scriptName ?? visit.scriptName,
+    seatCount: game?.deal?.seatCount ?? visit.seatCount,
+    phase: game ? game.progress ?? (game.gameId === visit.gameId ? visit.phase : null) : visit.phase,
+    gameId: game?.gameId ?? null, status: game?.status ?? null,
+  };
 }
-export type GuestGameQuery = Omit<GameArchiveListQuery, 'after'> & {
-  identity?: GuestGame['identity']; after?: { at: number; gameId: string };
-  first?: string; last?: string; code?: string; roomId?: string; offset?: number;
-};
-export interface AdminActivity {
-  at: number;
-  mode: GuestMode;
-  spaceId: string;
-  roomId: string | null;
-  gameId: string | null;
-  codes: string[];
-  actor: string | null;
-  kind: 'open' | 'action' | 'event' | 'failed' | 'closed';
-  phase: string;
-  label: string;
-  title: string;
-  seatCount: number;
-}
-type ActivityRow = AdminActivity & { id: number };
-type HistoryQuery = {
-  spaces: boolean; from?: number; until?: number; mode?: GuestMode; code?: string;
-  spaceId?: string; roomId?: string; gameId?: string; guestsOnly?: boolean; offset: number; limit: number;
-};
-type VisitQuery = Period & { mode: GuestMode; query?: string; offset: number; limit: number };
+
 const counts = () => ({ requests: 0, sessions: 0, starts: 0, running: 0, finished: 0, interrupted: 0 });
 export const dayTotals = () => ({ room: counts(), 'live-storytelling': counts() });
 export const guestTotals = () => ({
   room: { ...counts(), active: 0 }, 'live-storytelling': { ...counts(), active: 0 },
   days: {} as Record<string, ReturnType<typeof dayTotals>>,
 });
-export function addGameCounts(result: ReturnType<typeof guestTotals>, day: string, mode: GuestMode, status: GuestGame['status'], n: number) {
+export function addGameCounts(result: ReturnType<typeof guestTotals>, day: string, mode: GuestMode, status: GameArchiveSummary['status'], n: number) {
   const daily = (result.days[day] ??= dayTotals())[mode];
   daily.starts += n;
   daily[status] += n;
@@ -74,46 +47,47 @@ export function addGameCounts(result: ReturnType<typeof guestTotals>, day: strin
 }
 
 export interface GuestUsageRepository {
-  /** day 记录进入或恢复，activeDay 仅标记操作当天有此会话。 */
-  saveVisit(visit: GuestVisit, day?: string, activeDay?: string): Promise<void>;
-  visits(input: VisitQuery): Promise<{ total: number; items: (GuestVisit & { requests: number; status: GuestGame['status'] | null })[] }>;
+  /** day 只记录成功进入或恢复，actionDay 只标记操作当天出现的编号。 */
+  saveVisit(visit: GuestVisit, day?: string, actionDay?: string): Promise<void>;
+  visits(input: VisitQuery): Promise<{ total: number; items: ReturnType<typeof visitorRow>[] }>;
   report(period: Period, activeSince: number): Promise<ReturnType<typeof guestTotals>>;
-  startGame(game: Omit<GuestGame, 'endedAt' | 'status' | 'winner'>): Promise<void>;
-  endGame(id: string, at: number, winner?: 'good' | 'evil'): Promise<void>;
-  game(id: string): Promise<GuestGame | undefined>;
-  games(query: GuestGameQuery): Promise<GuestGame[]>;
-  appendActivity(row: AdminActivity): Promise<void>;
-  history(input: HistoryQuery): Promise<{ items: ActivityRow[]; total: number }>;
-  recover(now: number): Promise<void>;
+  recover(): Promise<void>;
   prune(before: number): Promise<void>;
 }
 
-export function createMemoryGuestUsage(): GuestUsageRepository {
+export function createMemoryGuestUsage(archive: GameArchiveRepository): GuestUsageRepository {
   const visits = new Map<string, GuestVisit>();
   const entries = new Map<string, Map<string, number>>();
-  const games = new Map<string, GuestGame>();
-  let activities: ActivityRow[] = [];
-  let nextId = 1;
   const within = (day: string, period: Period) => day >= period.first && day <= period.last;
-  const hasCode = (codes: string[], code?: string) => code === undefined || codes.some(value => value.toLowerCase() === code);
+  async function* games() {
+    let after: GameArchiveCursor | undefined;
+    do {
+      const page = await archive.list({ kind: 'admin' }, { limit: 100, identity: 'with-guests', after });
+      yield* page.items;
+      after = page.nextCursor ?? undefined;
+    } while (after);
+  }
   return {
-    async saveVisit(visit, day, activeDay) {
+    async saveVisit(visit, day, actionDay) {
       visits.set(visit.code, { ...visits.get(visit.code), ...visit });
-      if (!day && !activeDay) return;
+      if (!day && !actionDay) return;
       let days = entries.get(visit.code);
       if (!days) entries.set(visit.code, days = new Map());
       if (day) days.set(day, (days.get(day) ?? 0) + 1);
-      if (activeDay && !days.has(activeDay)) days.set(activeDay, 0);
+      if (actionDay && !days.has(actionDay)) days.set(actionDay, 0);
     },
     async visits(input) {
+      const latest = new Map<string, LatestGame>();
+      for await (const game of games()) {
+        for (const code of game.deal!.guest!.codes) if (!latest.has(code)) latest.set(code, game);
+      }
       const needle = input.query?.toLowerCase();
-      const rows = [...visits.values()].filter(row => row.mode === input.mode && (!needle ||
-        [row.code, row.roomId, row.scriptName].some(field => field?.toLowerCase().includes(needle))))
-        .flatMap(row => {
-          let requests: number | undefined;
-          for (const [day, total] of entries.get(row.code) ?? []) if (within(day, input)) requests = (requests ?? 0) + total;
-          return requests === undefined ? [] : [{ ...row, requests, status: games.get(row.gameId ?? '')?.status ?? null }];
-        }).sort((a, b) => b.lastSeen - a.lastSeen || compareRecordIds(b.code, a.code));
+      const rows = [...visits.values()].filter(row => row.mode === input.mode
+        && (latest.has(row.code) || (!row.closed && (row.lastActionAt ?? row.createdAt) > input.hideBefore))
+        && [...entries.get(row.code)?.keys() ?? []].some(day => within(day, input)))
+        .map(row => visitorRow(row, latest.get(row.code)))
+        .filter(row => !needle || [row.code, row.roomId, row.scriptName].some(field => field?.toLowerCase().includes(needle)))
+        .sort((a, b) => (b.lastActionAt ?? b.createdAt) - (a.lastActionAt ?? a.createdAt) || compareRecordIds(b.code, a.code));
       return { total: rows.length, items: rows.slice(input.offset, input.offset + input.limit) };
     },
     async report(period, activeSince) {
@@ -131,63 +105,18 @@ export function createMemoryGuestUsage(): GuestUsageRepository {
         }
         if (included) result[mode].sessions++;
       }
-      for (const { day, source, status } of games.values()) {
+      for await (const { source, status, startedAt } of games()) {
+        if (startedAt === null || (source !== 'room' && source !== 'live-storytelling')) continue;
+        const day = new Date(startedAt + 8 * 3_600_000).toISOString().slice(0, 10);
         if (within(day, period)) addGameCounts(result, day, source, status, 1);
       }
       return result;
     },
-    async startGame(game) {
-      if (!games.has(game.gameId)) games.set(game.gameId, { ...structuredClone(game), endedAt: null, status: 'running', winner: null });
-    },
-    async endGame(id, endedAt, winner) {
-      const row = games.get(id);
-      if (row?.status === 'running') Object.assign(row, { endedAt, winner: winner ?? null, status: winner ? 'finished' : 'interrupted' });
-    },
-    async game(id) { return structuredClone(games.get(id)); },
-    async games(q) {
-      const needle = q.query?.toLowerCase();
-      const code = q.code?.toLowerCase();
-      const offset = q.offset ?? 0;
-      return structuredClone([...games.values()].filter(row =>
-        (q.first === undefined || row.day >= q.first) && (q.last === undefined || row.day <= q.last) &&
-        (q.roomId === undefined || row.roomId === q.roomId) && hasCode(row.codes, code) &&
-        (!q.identity || row.identity === q.identity) && (!q.source || row.source === q.source) &&
-        (!q.status || row.status === q.status) && (!q.roster || row.roster === q.roster) &&
-        (!q.storytellerType || row.storytellerType === q.storytellerType) &&
-        (!q.after || row.startedAt < q.after.at || (row.startedAt === q.after.at && compareRecordIds(row.gameId, q.after.gameId) < 0)) &&
-        (!needle || [row.title, row.roomId, row.gameId, row.scriptName, row.starterDisplayName, ...row.codes]
-          .some(value => value?.toLowerCase().includes(needle))))
-        .sort((a, b) => b.startedAt - a.startedAt || compareRecordIds(b.gameId, a.gameId)).slice(offset, offset + q.limit));
-    },
-    async appendActivity(row) {
-      activities.push({ ...structuredClone(row), id: nextId++ });
-    },
-    async history(q) {
-      const code = q.code?.toLowerCase();
-      let rows = activities.filter(row =>
-        (q.from === undefined || row.at >= q.from) && (q.until === undefined || row.at < q.until) &&
-        (q.mode === undefined || row.mode === q.mode) && (q.spaceId === undefined || row.spaceId === q.spaceId) &&
-        (q.roomId === undefined || row.roomId === q.roomId) && (q.gameId === undefined || row.gameId === q.gameId) &&
-        (!q.guestsOnly || row.codes.length > 0) && hasCode(row.codes, code))
-        .sort((a, b) => b.at - a.at || b.id - a.id);
-      if (q.spaces) {
-        const seen = new Set<string>();
-        rows = rows.filter(row => {
-          if (seen.has(row.spaceId)) return false;
-          seen.add(row.spaceId);
-          return true;
-        });
-      }
-      return { items: structuredClone(rows.slice(q.offset, q.offset + q.limit)), total: rows.length };
-    },
-    async recover(now) {
+    async recover() {
       for (const row of visits.values()) if (!row.closed) row.closed = 'restart';
-      for (const row of games.values()) if (row.status === 'running') { row.status = 'interrupted'; row.endedAt = now; }
     },
     async prune(before) {
-      activities = activities.filter(row => row.at >= before);
       for (const row of visits.values()) if (row.closed && row.lastSeen < before) { visits.delete(row.code); entries.delete(row.code); }
-      for (const row of games.values()) if (row.endedAt !== null && row.endedAt < before) games.delete(row.gameId);
     },
   };
 }

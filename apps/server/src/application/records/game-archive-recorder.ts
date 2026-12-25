@@ -1,8 +1,9 @@
 import type {
-  GameArchiveActor, GameArchiveEventInput, GameArchiveEventPayload, GameArchiveParticipantUpdate, GameArchiveRepository, GameArchiveStart, GameArchiveUpdate,
+  GameDeal, GameArchiveActor, GameArchiveEventInput, GameArchiveEventPayload, GameArchiveParticipantUpdate, GameArchiveRepository, GameArchiveStart, GameArchiveUpdate,
 } from '@ticktale/accounts';
 import type { AccountId, GameId, JournalEntry } from '@ticktale/core';
 import type { FinishedGame, RoomArchiveObserver, RoomChatEvent, RoomView } from '@ticktale/room';
+import { roundLabel } from './activity-labels.js';
 import type { Logger } from '../../infrastructure/logger.js';
 
 type Simulator = { readonly id: string; readonly displayName: string; readonly live?: boolean;
@@ -36,6 +37,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     orders: Map<string, number>;
     players: Map<number, PlayerSnapshot>;
     finished: boolean;
+    progress?: string;
   };
   const active = new Map<GameId, Recording>();
   const tails = new Map<GameId, Promise<void>>();
@@ -97,6 +99,14 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     return enqueue(gameId, save);
   }
 
+  function progress(id: string, label: string) {
+    const gameId = id as GameId;
+    const record = active.get(gameId);
+    if (!record || record.progress === label || simulator?.restoring?.()) return;
+    record.progress = label;
+    return enqueue(gameId, () => repository.update(gameId, { progress: label }));
+  }
+
   function order(record: Recording, id: string) {
     let position = record.orders.get(id);
     if (position === undefined) { position = record.orders.size + 1; record.orders.set(id, position); }
@@ -112,6 +122,10 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       if (simulator?.restoring?.()) {
         for (const { entry } of entries) order(record, entry.id);
         return;
+      }
+      if (!simulator?.live) {
+        const last = entries.findLast(row => row.deliveries)?.entry;
+        if (last) void progress(gameId, roundLabel(last.day, last.phase));
       }
       const batch: GameArchiveEventInput[] = entries.map(({ entry, publicEntry, deliveries }) => ({
         id: entry.id, order: order(record, entry.id), payload: payload(entry),
@@ -163,7 +177,11 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     }
   }
   return {
-    observer, flush, interrupt,
+    observer, flush, interrupt, progress,
+    dealt(gameId: GameId, deal: GameDeal) {
+      const dealtAt = recordingNow();
+      return enqueue(gameId, () => repository.update(gameId, { deal, dealtAt }));
+    },
     markIncomplete(gameId: GameId) {
       return enqueue(gameId, async () => { missing.add(gameId); });
     },
@@ -175,7 +193,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       const guestArchive = !!simulator?.guest || room.members.some(member => member.guest);
       active.set(gameId, { guestArchive, actors: participants, accounts, orders: new Map(), players: new Map(), finished: false });
       if (simulator?.restoring?.()) return;
-      await track(gameId, register({ gameId, roomId: room.id, title: room.title, startedAt: recordingNow(),
+      await track(gameId, register({ gameId, roomId: simulator?.live ? null : room.id, title: room.title, startedAt: recordingNow(),
         ...(guestArchive && { guestArchive: true }),
         starter: { accountId: starter.accountId, displayName: simulator?.displayName ?? starter.displayName },
         source: simulator?.live ? 'live-storytelling' : simulator ? 'simulation' : 'room',

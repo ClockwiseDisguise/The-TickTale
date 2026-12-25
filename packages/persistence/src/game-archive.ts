@@ -21,17 +21,20 @@ export function archiveCursor(game: GameArchiveSummary) {
 }
 
 export function archiveUpdate(game: GameArchiveSummary, changes: GameArchiveUpdate) {
+  const metadata = {
+    ...(changes.deal && !game.deal && { deal: changes.deal, startedAt: changes.dealtAt ?? game.startedAt }),
+    ...(changes.progress && { progress: changes.progress }),
+  };
   const status = game.status === 'finished' ? 'finished' : changes.status ?? game.status;
   const incomplete = game.incomplete || changes.incomplete === true;
   if (game.status === 'finished' && changes.status === 'interrupted') {
-    return { status, endedAt: game.endedAt, winner: game.winner, revealed: game.revealed, incomplete };
+    return { ...metadata, status, endedAt: game.endedAt, winner: game.winner, revealed: game.revealed, incomplete };
   }
   const endedAt = status === game.status
     ? game.endedAt ?? (status === 'running' ? null : changes.endedAt ?? null)
     : changes.endedAt ?? (status === 'finished' && game.status === 'running' ? game.endedAt : null);
   return {
-    status,
-    endedAt,
+    ...metadata, status, endedAt,
     winner: game.winner ?? (status === 'finished' ? changes.winner ?? null : null),
     revealed: game.revealed || (status === 'finished' && changes.revealed === true),
     incomplete,
@@ -69,8 +72,9 @@ export function archiveParticipantUpdate(
 }
 
 export function projectArchiveSummary(game: GameArchiveSummary, viewer: GameArchiveViewer): GameArchiveSummary {
-  if (viewer.kind === 'admin') return game;
-  const { starterDisplayName, starterUsername, ...summary } = game;
+  const { starterDisplayName, starterUsername, progress, deal, ...summary } = game;
+  if (viewer.kind === 'admin') return { ...summary, starterDisplayName, starterUsername,
+    ...(progress && { progress }), ...(deal && { deal }) };
   return game.revealed ? summary : { ...summary, winner: null };
 }
 

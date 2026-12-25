@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { journalEntrySchema } from '@ticktale/core';
-import { identifierSchema, timestampSchema } from '../schemas/common.js';
+import { identifierSchema, roomCodeSchema, timestampSchema } from '../schemas/common.js';
 import { gameAlignmentSchema } from '../dto/stats.js';
 
 const source = z.enum(['room', 'simulation', 'live-storytelling', 'legacy']);
@@ -11,6 +11,7 @@ const scope = z.enum(['visible', 'full']);
 const queryNumber = z.union([z.string().regex(/^\d+$/).transform(Number), z.number()]).pipe(timestampSchema);
 const queryFlag = z.enum(['true', 'false']).transform(value => value === 'true');
 export const gameRecordListQuerySchema = z.strictObject({
+  period: z.enum(['today', 'yesterday', 'week', 'month']).optional(), roomId: roomCodeSchema.optional(),
   identity: z.enum(['account', 'with-guests', 'guest', 'mixed']).optional(),
   query: z.string().trim().max(64).optional(),
   limit: queryNumber.pipe(z.number().min(1).max(100)).default(25), source: source.optional(), roster: roster.optional(),
@@ -27,8 +28,9 @@ const summarySchema = z.strictObject({
   revealed: z.boolean(), incomplete: z.boolean(),
 });
 export const adminGameRecordSummarySchema = summarySchema.extend({
+  scriptName: z.string().optional(), seatCount: z.number().int().positive().optional(), progress: z.string().optional(),
   guest: z.strictObject({
-    identity: z.enum(['guest', 'mixed']), codes: z.array(z.string()), scriptName: z.string(), seatCount: z.number().int().positive(),
+    identity: z.enum(['guest', 'mixed']), codes: z.array(z.string()),
   }).optional(),
   starterDisplayName: z.string().nullish(), starterUsername: z.string().nullish(),
 });
@@ -41,7 +43,7 @@ export const gameRecordParticipantSchema = z.strictObject({
 const participants = z.array(gameRecordParticipantSchema);
 export const gameRecordDetailSchema = gameRecordSummarySchema.extend({ participants });
 export const adminGameRecordDetailSchema = adminGameRecordSummarySchema.extend({
-  participants, progress: z.string().optional(), spaceId: identifierSchema.optional(),
+  participants,
 });
 const nextCursor = z.strictObject({ at: timestampSchema, gameId: identifierSchema }).nullable();
 export const gameRecordListSchema = z.strictObject({ items: z.array(gameRecordSummarySchema).max(100), nextCursor });

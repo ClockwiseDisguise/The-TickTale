@@ -185,8 +185,8 @@ it('混合局与账号局共用对局归档，只有管理员能复盘且不计�
   await services.administration.setRoleByUsername('traveler', 'admin');
   const admin = await login();
   const list = adminGameRecordListSchema.parse(await (await send('admin/games?identity=mixed&query=' + roomId, admin)).json());
-  expect(list).toMatchObject({ items: [{ roomId, winner: 'good', status: 'finished', guest: {
-    identity: 'mixed', seatCount: 5, scriptName: '暗流涌动',
+  expect(list).toMatchObject({ items: [{ roomId, winner: 'good', status: 'finished', seatCount: 5, scriptName: '暗流涌动', guest: {
+    identity: 'mixed',
   } }] });
   expect(list.items[0]!.guest!.codes).toHaveLength(5);
   const detail = 'games/' + list.items[0]!.gameId;
@@ -198,18 +198,8 @@ it('混合局与账号局共用对局归档，只有管理员能复盘且不计�
     }) }) }),
   ]) });
   expect((await send(detail + '/events', admin)).status).toBe(404);
-  const history = await (await send('admin/usage/history?gameId=' + list.items[0]!.gameId, admin)).json();
-  expect(history).toMatchObject({ items: expect.arrayContaining([
-    expect.objectContaining({ roomId, label: '发牌成功 · 暗流涌动', codes: list.items[0]!.guest!.codes }),
-    expect.objectContaining({ kind: 'closed', roomId }),
-    expect.objectContaining({ kind: 'failed', label: expect.stringContaining('确认当前席位的票失败') }),
-    expect.objectContaining({ kind: 'action', label: '手动判定善良获胜' }),
-  ]) });
-  expect(JSON.stringify(history)).not.toContain('游客体验结束');
-  const attempts = await (await send('admin/usage/history?roomId=' + roomId, admin)).json();
-  expect(attempts).toMatchObject({ items: expect.arrayContaining([
-    expect.objectContaining({ kind: 'failed', gameId: null, label: expect.stringContaining('开局失败') }),
-  ]) });
+  const roomGames = await (await send('admin/games?roomId=' + roomId + '&source=room&period=today', admin)).json();
+  expect(roomGames).toMatchObject({ items: [{ gameId: list.items[0]!.gameId, guest: { identity: 'mixed' } }] });
   expect((await send('games/' + list.items[0]!.gameId, admin)).status).toBe(404);
   expect(await (await send('admin/usage/guests', admin)).json()).toMatchObject({ guests: { room: { finished: 1, sessions: 5 } } });
 }, 15_000);

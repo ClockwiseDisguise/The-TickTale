@@ -79,13 +79,12 @@ it('后台能按开局人检索线下说书，列表和详情均隐藏内部编�
   await screen.findByText(/#r1/);
 });
 
-it('混合游客局可按编号查看相关记录，缺失的历史操作不推断，也不读聊天和 AI 用量', async () => {
+it('混合局保留游客编号，旧摘要不推断日志或读取 AI 用量', async () => {
   const mixed = { ...game, starterDisplayName: '游客 #ABC9', status: 'finished', endedAt: 3600100, winner: 'good',
-    guest: { identity: 'mixed', codes: ['ABC9', 'B123'], scriptName: '测试剧本', seatCount: 8 } };
+    guest: { identity: 'mixed', codes: ['ABC9', 'B123'] }, scriptName: '测试剧本', seatCount: 8 };
   const fetcher = vi.fn(async (path: string) => {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
     if (path === '/api/admin/games/g1') return Response.json({ ...mixed, participants: [] });
-    if (path.startsWith('/api/admin/usage/history?')) return Response.json({ total: 0, more: false, items: [] });
     return Response.json(page(path.includes('identity=mixed') ? [mixed] : []));
   });
   vi.stubGlobal('fetch', fetcher);
@@ -98,27 +97,19 @@ it('混合游客局可按编号查看相关记录，缺失的历史操作不推�
   expect(screen.getByText('8 席')).toBeTruthy();
   expect(screen.queryByText('参与者')).toBeNull();
   await screen.findByText(/仅保留了对局摘要/);
-  fireEvent.click(screen.getByRole('button', { name: /#B123/ }));
-  await waitFor(() => expect(fetcher.mock.calls.at(-1)?.[0]).toContain('code=B123'));
   expect(fetcher.mock.calls.some(([url]) => /\/events|ai-usage/.test(url))).toBe(false);
 });
 
-it('游客说书与账号局共用参与者和事件复盘，发牌前的配置从本次说书记录查看', async () => {
+it('游客说书与账号局共用参与者和事件复盘，不再单列说书操作', async () => {
   const story = { ...game, source: 'live-storytelling', roomId: null, title: '深夜小镇', storytellerType: 'human',
-    guest: { identity: 'guest', codes: ['7BB3'], scriptName: '凶宅', seatCount: 7 } };
+    guest: { identity: 'guest', codes: ['7BB3'] }, scriptName: '凶宅', seatCount: 7 };
   const fetcher = vi.fn(async (path: string) => {
     if (path.startsWith('/api/admin/accounts')) return Response.json({ accounts: [], total: 0 });
     if (path.startsWith('/api/admin/games/g1/events')) return Response.json({ scope: 'full', ...page([nomination]) });
-    if (path === '/api/admin/games/g1') return Response.json({ ...story, spaceId: 'space-one', progress: '第 1 天 · 提名',
+    if (path === '/api/admin/games/g1') return Response.json({ ...story, progress: '第 1 天 · 提名',
       participants: [{ actorId: 'a', accountId: null, kind: 'player', actorType: 'simulated', seat: 1,
         displayName: '小月', role: 'imp', alignment: 'evil', alive: true, won: null }] });
     if (path.startsWith('/api/admin/games')) return Response.json(page([story]));
-    const q = new URL(path, location.href).searchParams;
-    if (q.get('spaceId') === 'space-one' && !q.has('gameId')) {
-      return Response.json({ total: 1, more: false, items: [{ id: 7, at: 101, mode: 'live-storytelling', spaceId: 'space-one',
-        roomId: null, gameId: null, codes: ['7BB3'], actor: '7BB3', kind: 'action', phase: '准备中', label: '选择剧本',
-        title: '深夜小镇', seatCount: 7 }] });
-    }
     throw Error(path);
   });
   vi.stubGlobal('fetch', fetcher);
@@ -131,9 +122,7 @@ it('游客说书与账号局共用参与者和事件复盘，发牌前的配置�
   expect(screen.getByText('第 1 天 · 提名')).toBeTruthy();
   expect(screen.getByText('事件与公开聊天')).toBeTruthy();
   expect(fetcher.mock.calls.some(([path]) => path.includes('/usage/history'))).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: '本次说书记录' }));
-  await screen.findByText('选择剧本');
-  fireEvent.click(screen.getByRole('button', { name: '返回对局详情' }));
+  expect(screen.queryByRole('button', { name: '本次说书记录' })).toBeNull();
   await screen.findByText('凶宅');
 });
 

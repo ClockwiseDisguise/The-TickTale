@@ -1,13 +1,13 @@
-import { and, between, count, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, between, count, countDistinct, desc, eq, exists, gt, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { addGameCounts, dayTotals, guestTotals, type GuestUsageRepository } from '../../guest-usage.js';
+import { addGameCounts, dayTotals, guestTotals, visitorRow, type GuestUsageRepository } from '../../guest-usage.js';
 import * as schema from '../schema/index.js';
 
-const { guestVisits: visits, guestEntries: entries, guestGames: games, adminActivity: activity } = schema;
+const { guestVisits: visits, guestEntries: entries, gameRecords: games } = schema;
 const joined = eq(entries.code, visits.code);
 const requests = sql<number>`sum(${entries.requests})`.mapWith(Number);
-const hasCode = (codes: typeof games.codes | typeof activity.codes, code?: string) =>
-  code === undefined ? undefined : sql`lower_guest_codes(${codes}) @> ARRAY[lower(${code})]`;
+const dealtDay = sql<string>`to_char(to_timestamp(${games.startedAt} / 1000.0) at time zone 'Asia/Shanghai','YYYY-MM-DD')`;
+const guestDeal = sql`${games.guestArchive} and ${games.deal}->'guest' is not null`;
 
 export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
   db: PgDatabase<TResult, typeof schema>,
@@ -27,17 +27,26 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
         }
       });
     },
-    async visits({ first, last, mode, query, limit, offset }) {
-      const where = and(between(entries.day, first, last), eq(visits.mode, mode),
-        query ? or(...[visits.code, visits.roomId, visits.scriptName].map(field =>
+    async visits({ first, last, mode, query, limit, offset, hideBefore }) {
+      const latest = db.select({ gameId: games.gameId, deal: games.deal, roomId: games.roomId, status: games.status,
+        progress: games.progress }).from(games)
+        .where(and(guestDeal, sql`(${games.deal}->'guest'->'codes') @> jsonb_build_array(${visits.code})`))
+        .orderBy(desc(games.startedAt), sql`${games.gameId} collate "C" desc`).limit(1).as('latest');
+      const recent = sql<number>`coalesce(${visits.lastActionAt}, ${visits.createdAt})`;
+      const where = and(eq(visits.mode, mode),
+        exists(db.select({ code: entries.code }).from(entries).where(and(joined, between(entries.day, first, last)))),
+        or(isNotNull(latest.gameId), and(isNull(visits.closed), gt(recent, hideBefore))),
+        query ? or(...[visits.code, sql`case when ${latest.gameId} is null then ${visits.roomId} else ${latest.roomId} end`,
+          sql`coalesce(${latest.deal}->>'scriptName', ${visits.scriptName})`].map(field =>
           sql`strpos(lower(${field}), lower(${query})) > 0`)) : undefined);
       const [items, [total]] = await Promise.all([
-        db.select({ visit: visits, requests, status: games.status }).from(entries).innerJoin(visits, joined)
-          .leftJoin(games, eq(games.gameId, visits.gameId)).where(where).groupBy(visits.code, games.status)
-          .orderBy(desc(visits.lastSeen), desc(visits.code)).limit(limit).offset(offset),
-        db.select({ n: countDistinct(entries.code) }).from(entries).innerJoin(visits, joined).where(where),
+        db.select({ visit: visits, game: {
+          gameId: latest.gameId, deal: latest.deal, roomId: latest.roomId, status: latest.status, progress: latest.progress,
+        } }).from(visits).leftJoinLateral(latest, sql`true`).where(where)
+          .orderBy(desc(recent), desc(visits.code)).limit(limit).offset(offset),
+        db.select({ n: count() }).from(visits).leftJoinLateral(latest, sql`true`).where(where),
       ]);
-      return { items: items.map(row => ({ ...row.visit, requests: row.requests, status: row.status })), total: total?.n ?? 0 };
+      return { items: items.map(row => visitorRow(row.visit, row.game)), total: total?.n ?? 0 };
     },
     async report({ first, last }, activeSince) {
       const range = between(entries.day, first, last);
@@ -46,8 +55,10 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
           .from(entries).innerJoin(visits, joined).where(range).groupBy(visits.mode, entries.day),
         db.select({ mode: visits.mode, sessions: countDistinct(entries.code) })
           .from(entries).innerJoin(visits, joined).where(range).groupBy(visits.mode),
-        db.select({ day: games.day, mode: games.source, status: games.status, n: count() })
-          .from(games).where(between(games.day, first, last)).groupBy(games.day, games.source, games.status),
+        db.select({ day: dealtDay, mode: games.source, status: games.status, n: count() })
+          .from(games).where(and(guestDeal, gte(games.startedAt, Date.parse(first + 'T00:00:00+08:00')),
+            lt(games.startedAt, Date.parse(last + 'T00:00:00+08:00') + 86_400_000)))
+          .groupBy(dealtDay, games.source, games.status),
         db.select({ mode: visits.mode, n: count() }).from(visits)
           .where(and(isNull(visits.closed), gte(visits.lastActionAt, activeSince))).groupBy(visits.mode),
       ]);
@@ -60,69 +71,16 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
       }
       for (const row of unique) result[row.mode].sessions = row.sessions;
       for (const row of active) result[row.mode].active = row.n;
-      for (const { day, mode, status, n } of outcomes) addGameCounts(result, day, mode, status, n);
+      for (const { day, mode, status, n } of outcomes) if (mode === 'room' || mode === 'live-storytelling') addGameCounts(result, day, mode, status, n);
       return result;
     },
-    async startGame(game) { await db.insert(games).values(game).onConflictDoNothing(); },
-    async endGame(id, endedAt, winner) {
-      await db.update(games).set({ endedAt, status: winner ? 'finished' : 'interrupted', winner: winner ?? null })
-        .where(and(eq(games.gameId, id), eq(games.status, 'running')));
-    },
-    async game(id) { return (await db.select().from(games).where(eq(games.gameId, id)))[0]; },
-    async games(q) {
-      const needle = q.query;
-      const match = needle ? or(...[games.title, games.roomId, games.gameId, games.scriptName, games.starterDisplayName,
-        sql`array_to_string(${games.codes}, ' ')`].map(field => sql`strpos(lower(${field}), lower(${needle})) > 0`)) : undefined;
-      if (q.source === 'simulation' || q.source === 'legacy' || q.storytellerType === 'unknown') return [];
-      return db.select().from(games).where(and(match,
-        q.first !== undefined ? gte(games.day, q.first) : undefined,
-        q.last !== undefined ? lte(games.day, q.last) : undefined,
-        q.roomId !== undefined ? eq(games.roomId, q.roomId) : undefined, hasCode(games.codes, q.code),
-        q.source && eq(games.source, q.source), q.identity && eq(games.identity, q.identity),
-        q.roster && eq(games.roster, q.roster), q.storytellerType && eq(games.storytellerType, q.storytellerType),
-        q.status && eq(games.status, q.status),
-        q.after && sql`(${games.startedAt}, ${games.gameId}) < (${q.after.at}, ${q.after.gameId})`,
-      )).orderBy(desc(games.startedAt), desc(games.gameId)).limit(q.limit).offset(q.offset ?? 0);
-    },
-    async appendActivity(row) {
-      await db.insert(activity).values(row);
-    },
-    async history(q) {
-      const where = and(
-        q.from !== undefined ? gte(activity.at, q.from) : undefined,
-        q.until !== undefined ? lt(activity.at, q.until) : undefined,
-        q.mode && eq(activity.mode, q.mode),
-        q.spaceId !== undefined ? eq(activity.spaceId, q.spaceId) : undefined,
-        q.roomId !== undefined ? eq(activity.roomId, q.roomId) : undefined,
-        q.gameId !== undefined ? eq(activity.gameId, q.gameId) : undefined,
-        q.guestsOnly ? sql`cardinality(${activity.codes}) > 0` : undefined,
-        hasCode(activity.codes, q.code),
-      );
-      const order = [desc(activity.at), desc(activity.id)];
-      let page;
-      if (q.spaces) {
-        // 仅用索引列选出每个实例最新的匹配记录，分页后再读取详情。
-        const latest = db.selectDistinctOn([activity.spaceId], { id: activity.id, at: activity.at })
-          .from(activity).where(where).orderBy(activity.spaceId, ...order).as('latest');
-        const ids = db.select({ id: latest.id }).from(latest)
-          .orderBy(desc(latest.at), desc(latest.id)).limit(q.limit).offset(q.offset);
-        page = db.select().from(activity).where(inArray(activity.id, ids)).orderBy(...order);
-      } else {
-        page = db.select().from(activity).where(where).orderBy(...order).limit(q.limit).offset(q.offset);
-      }
-      const [items, [total]] = await Promise.all([
-        page, db.select({ n: q.spaces ? countDistinct(activity.spaceId) : count() }).from(activity).where(where),
-      ]);
-      return { items, total: total?.n ?? 0 };
-    },
-    async recover(now) {
+    async recover() {
       await db.update(visits).set({ closed: 'restart' }).where(isNull(visits.closed));
-      await db.update(games).set({ status: 'interrupted', endedAt: now }).where(eq(games.status, 'running'));
     },
     async prune(before) {
       await db.delete(visits).where(and(isNotNull(visits.closed), lt(visits.lastSeen, before)));
-      await db.delete(games).where(lt(games.endedAt, before));
-      await db.delete(activity).where(lt(activity.at, before));
+      // 旧版操作明细只按原保留期限清理，不再写入。
+      await db.execute(sql`delete from admin_activity where at < ${before}`);
     },
   };
 }

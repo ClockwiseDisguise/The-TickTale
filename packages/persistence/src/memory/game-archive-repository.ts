@@ -90,12 +90,22 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
     },
     async list(viewer, query) {
       const needle = query.query?.toLowerCase();
-      const rows = [...games.values()].filter(game => canView(game, viewer) && !(game.guestArchive && query.excludeGuests)).map(game => game.summary)
+      const rows = [...games.values()].filter(game => {
+        if (!canView(game, viewer)) return false;
+        if (!query.identity) return true;
+        if (!game.guestArchive) return query.identity === 'all' || query.identity === 'account';
+        const guest = game.summary.deal?.guest;
+        return guest && (query.identity === 'all' || query.identity === 'with-guests' || query.identity === guest.identity);
+      }).map(game => game.summary)
+        .filter(game => (!query.roomId || game.roomId === query.roomId)
+          && (query.from === undefined || (game.startedAt !== null && game.startedAt >= query.from))
+          && (query.until === undefined || (game.startedAt !== null && game.startedAt < query.until)))
         .filter(game => {
           if (!needle) return true;
           if (viewer.kind === 'admin' && needle.startsWith('@')) return game.starterUsername === needle.slice(1);
           const fields = [game.title, game.gameId, game.roomId];
-          if (viewer.kind === 'admin') fields.push(game.starterDisplayName ?? null, game.starterUsername ?? null);
+          if (viewer.kind === 'admin') fields.push(game.starterDisplayName ?? null, game.starterUsername ?? null,
+            game.deal?.scriptName ?? null, ...game.deal?.guest?.codes ?? []);
           return fields.some(value => value?.toLowerCase().includes(needle));
         })
         .filter(game => (!query.source || game.source === query.source)

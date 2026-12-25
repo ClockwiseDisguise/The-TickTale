@@ -41,6 +41,8 @@ export function createRoomRecorders(services: AccountServices, now: () => number
       await forGame(id).archive.start(room, id, starter);
     },
     chat: event => { if (event.gameId) forGame(event.gameId).archive.chat(event); },
+    dealt: (id, deal) => forGame(id).archive.dealt(id, deal),
+    progress: (id, label) => forGame(id).archive.progress(id, label),
     finish: result => forGame(result.gameId).archive.finish(result),
     interrupt: observer.interrupted,
     markIncomplete: id => forGame(id).archive.markIncomplete(id),

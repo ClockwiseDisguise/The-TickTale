@@ -2,7 +2,6 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { AccountProfileDto, LiveSaveSummary, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { createSinglePlayerService, SinglePlayerError } from './single-player.js';
 import type { GuestTracking } from '../records/guest-usage.js';
-import { gameRound, phaseLabel } from '../records/activity-labels.js';
 
 const idleMs = 60 * 60_000;
 const maxGuests = 64;
@@ -33,11 +32,7 @@ export function createGuestStorytellers(now: () => number, createRuntime: Parame
   function remember(guest: Guest, state: SimulationState, reset = false) {
     guest.id = state.id;
     guest.summary = state.liveSave ?? guest.summary;
-    const game = state.snapshot.game;
-    const summary = guest.summary;
-    // 结局已有独立状态，保留最后一天或夜晚，便于直接在游客明细中核对。
-    tracking?.story(guest.owner.id, summary && game ? { ...summary,
-      phase: game.lifecycle === 'ended' ? gameRound(game) : phaseLabel(state, summary.phase) } : summary, reset);
+    if (!state.snapshot.game) tracking?.story(guest.owner.id, guest.summary, reset);
   }
 
   return {
@@ -66,7 +61,7 @@ export function createGuestStorytellers(now: () => number, createRuntime: Parame
           avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null,
           recordsVisibility: 'private', tutorialSeen: true, role: 'user',
         };
-        guest = { owner, simulator: createSinglePlayerService({ now, createRuntime, activity: tracking?.activity,
+        guest = { owner, simulator: createSinglePlayerService({ now, createRuntime, onAction: tracking?.action,
           onStoryOpen: () => tracking?.enter(owner.id, 'live-storytelling') }), lastSeen: now() };
         guests.set(token, guest);
       }

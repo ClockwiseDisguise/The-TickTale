@@ -38,6 +38,9 @@ export function duration(start: number | null, end: number | null) {
   return minutes < 60 ? minutes + ' 分钟' : Math.floor(minutes / 60) + ' 小时' + (minutes % 60 ? ' ' + minutes % 60 + ' 分钟' : '');
 }
 export function StarterName({ game }: { game: AdminGameRecordSummaryDto }) {
+  if (game.source === 'live-storytelling' && game.guest?.codes.length === 1) {
+    return <span className="archive-starter">游客 #{game.guest.codes[0]}</span>;
+  }
   if (!game.starterDisplayName && !game.starterUsername) return <span className="admin-table__muted">未记录</span>;
   return <span className="archive-starter">{game.starterDisplayName}
     {game.starterUsername && <small>@{game.starterUsername}</small>}

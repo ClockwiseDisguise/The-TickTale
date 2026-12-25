@@ -9,11 +9,9 @@ import { queryString } from '../records/transport';
 import { useArchiveRead } from '../records/useArchiveRead';
 import { UsageSummary } from './UsageSummary';
 import { beijingTime, gameStates, modes, periods, type Explore, type Mode, type Period } from './activity';
-import { RoomLink } from './ActivityLinks';
 import './mode-usage.css';
 
 const pageSize = 20;
-const closed = { exit: '已退出', expired: '已过期', restart: '服务重启' };
 const initial = { query: '', offset: 0 };
 const valid = (value: unknown): value is typeof initial => isRecord(value) && isOffset(value.offset)
   && isString(value.query) && value.query.length <= 64;
@@ -22,24 +20,14 @@ function Visitors({ visitors, explore }: { visitors: AdminGuestUsageResponse['vi
   return <ul className="usage-entries usage-visitors" aria-label="游客明细">
     {visitors.items.map(visit => <li key={visit.code}>
       <span><strong className="archive-starter">#{visit.code}</strong>
-        <small>{visit.closed ? closed[visit.closed] : '编号有效'}</small>
-        <small>进入或恢复 {visit.requests} 次</small>
+        {visit.roomId && <small>房号 #{visit.roomId}</small>}
       </span>
-      <span><strong>{visit.scriptName ?? (visit.mode === 'room' && !visit.roomId ? '无关联房间' : '未记录剧本')}</strong>
-        <small>{visit.roomId && <RoomLink roomId={visit.roomId} explore={explore} />}
-          {visit.seatCount && (visit.roomId ? ' · ' : '') + visit.seatCount + ' 席'}</small>
-        <small>{[visit.status ? gameStates[visit.status] : '当前无关联对局', visit.status && visit.phase === '已结束' ? null : visit.phase].filter(Boolean).join(' · ')}</small>
+      <span><strong>{visit.scriptName || '—'}</strong>{visit.seatCount && ' · ' + visit.seatCount + ' 席'}
+        <small>{visit.status ? [gameStates[visit.status], visit.phase === '已结束' ? null : visit.phase].filter(Boolean).join(' · ') : '未开局'}</small>
       </span>
-      <span><strong>{visit.lastAction ?? '未记录成功操作'}</strong>
-        <small>最近成功操作 {visit.lastActionAt != null ? beijingTime(visit.lastActionAt) : '—'}</small>
-        <small>最近连接 {beijingTime(visit.lastSeen)}</small>
-      </span>
-      <div className="activity-links">
-        <button type="button" className="text-button" onClick={() => explore({ view: 'games', code: visit.code })}>关联对局</button>
-        <button type="button" className="text-button" onClick={() => explore({ view: 'events', code: visit.code })}>相关操作</button>
-        {visit.gameId && <button type="button" className="admin-table__link"
-          onClick={() => explore({ view: 'detail', gameId: visit.gameId! })}>查看对局<ChevronRight size={14} /></button>}
-      </div>
+      <span><small>最近手动操作</small>{visit.lastActionAt === null ? '—' : beijingTime(visit.lastActionAt)}</span>
+      {visit.gameId && <button type="button" className="admin-table__link"
+        onClick={() => explore({ view: 'detail', gameId: visit.gameId! })}>查看对局<ChevronRight size={14} /></button>}
     </li>)}
   </ul>;
 }
@@ -66,6 +54,10 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
   const { data, loading, error, refresh } = useArchiveRead(load, false, onDenied);
   const visitors = data?.visitors;
   useEffect(() => {
+    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+  useEffect(() => {
     if (!focusVisitors.current || !visitors) return;
     focusVisitors.current = false;
     visitorTabs.current?.focus();
@@ -76,7 +68,7 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
   }, [visitors, visitor.offset, setVisitor]);
   return <section className="mode-usage" aria-busy={loading}>
     <div className="records-toolbar">
-      <div><h2>游客统计</h2><p>联机与线下说书分开统计 · 北京时间</p></div>
+      <h2>游客统计 <small>北京时间</small></h2>
       <div className="usage-tools">
         <select aria-label="统计时段" value={period} onChange={event => {
           setPeriod(event.target.value as Period); setVisitor({ ...visitor, offset: 0 });
@@ -106,12 +98,11 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
         <button className="button button--secondary" type="submit" aria-label="搜索游客"><Search size={16} /></button>
       </div>
       {visitor.query && <button type="button" className="text-button" onClick={() => { setTerm(''); setVisitor(initial); }}>清除筛选</button>}
-      {visitors && <small>{visitors.total} 个游客编号 · 搜索仅筛选明细</small>}
+      {visitors && <small>{visitors.total} 条</small>}
     </form>
-    <p className="records-note">按编号列出所选时段的进入和恢复次数。仅有手动操作的编号显示 0 次。进度、操作和连接显示最新记录，可能超出所选时段。</p>
     {visitors && (visitors.items.length
       ? <Visitors visitors={visitors} explore={explore} />
-      : <EmptyState title={visitor.query ? '没有符合条件的游客编号' : '这段时间没有游客记录'}
+      : <EmptyState title={visitor.query ? '没有符合条件的游客编号' : '暂无可显示的游客'}
           description={visitor.query ? '检查游客编号或清除筛选。' : '可以切换统计时段查看其他日期。'} />)}
     <Pager index={visitor.offset / pageSize} more={!!visitors && visitor.offset + pageSize < visitors.total} busy={loading}
       previous={() => setVisitor({ ...visitor, offset: visitor.offset - pageSize })}

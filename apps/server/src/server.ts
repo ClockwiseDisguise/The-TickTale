@@ -42,7 +42,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   const logger = options.logger ?? consoleLogger;
   const now = options.now ?? Date.now;
   const container = options.container ?? await createAccountContainer(config, logger, { now });
-  const usage = createModeUsage(container.modeUsage ?? createInMemoryModeUsageRepository(), now, logger);
+  const usage = createModeUsage(container.modeUsage ?? createInMemoryModeUsageRepository(container.gameArchive), now, logger);
   const storySaves = container.storySaves ?? createInMemoryStorySaveRepository();
   let runtime: ReturnType<typeof createApplication> | undefined;
   let retentionTimer: ReturnType<typeof setInterval> | undefined;
@@ -102,7 +102,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
     const retentionMs = (config.llmTraceRetentionDays ?? 7) * 86_400_000;
     const roomGuests = createRoomGuests(config.cookieName, now, usage.tracking);
-    await usage.repository.recover(now());
+    await usage.repository.recover();
     const pruneGuests = async () => {
       const before = now() - 90 * 86_400_000;
       await container.gameArchive.pruneGuests(before);
@@ -127,7 +127,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       guestTracking: usage.tracking, onGuestRoomAction: usage.record, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
-      storySaves, onStoryOpen: () => usage.record('accountVisits'), activity: usage.tracking.activity,
+      storySaves, onStoryOpen: () => usage.record('accountVisits'),
       verifyOwner: (id, password) => container.verifyAccountPassword(id as AccountId, password),
       createRuntime: (now, progression) => createApplication(container, config.cookieName, {
         ...appOptions, ...progression, now, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
@@ -157,7 +157,6 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       voiceService: voice, roomGuests, roomInvites: runtime.roomInvites,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
-      guestUsage: usage,
       readGuestUsage: usage.readGuests,
       async readUsage(input) {
         const [days, saves] = await Promise.all([usage.days(),

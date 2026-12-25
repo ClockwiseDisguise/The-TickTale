@@ -3,7 +3,9 @@ import { createInMemoryStorySaveRepository } from '../src/memory/story-save-repo
 import { createPostgresStorySaveRepository } from '../src/postgres/repositories/story-save-repository.js';
 import { createPostgresModeUsageRepository } from '../src/postgres/repositories/mode-usage-repository.js';
 import { createInMemoryModeUsageRepository } from '../src/mode-usage.js';
-import type { AdminActivity } from '../src/guest-usage.js';
+import type { GameArchiveRepository } from '@ticktale/accounts';
+import type { GameId, RoomId } from '@ticktale/core';
+import { createInMemoryGameArchiveRepository, createPostgresGameArchiveRepository } from '../src/index.js';
 import type { StorySave, StorySaveRepository } from '../src/story-save.js';
 import { createPgliteTestDatabase } from '../src/testing/index.js';
 
@@ -13,15 +15,24 @@ const save = (id: string, version = 1, finished = false) => ({
 }) satisfies StorySave;
 const guest = { code: 'ABCDEF123456', mode: 'room' as const, createdAt: 1, lastSeen: 1, closed: null,
   gameId: null, roomId: null, seatCount: null, scriptName: null, phase: null };
-const game = { gameId: 'one', day: '2026-12-21', startedAt: 2, source: 'room' as const, title: '桌游',
-  roomId: '123456', identity: 'mixed' as const, seatCount: 5, codes: [guest.code], scriptName: '暗流涌动',
-  roster: 'human' as const, storytellerType: 'human' as const, starterDisplayName: '游客' };
+const midnight = Date.parse('2026-12-21T00:00:00+08:00');
+const asAdmin = { kind: 'admin' } as const;
+const roomId = '123456' as RoomId;
+const deal = { scriptName: '暗流涌动', seatCount: 5, guest: { identity: 'mixed' as const, codes: [guest.code] } };
 
 describe.each(['memory', 'postgres'])('%s story saves', adapter => {
   let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
   let repository: StorySaveRepository;
+  let archive: GameArchiveRepository;
+  async function start(id: string, at = midnight) {
+    const gameId = id as GameId;
+    await archive.start({ gameId, source: 'room', guestArchive: true, roster: 'human', storytellerType: 'human',
+      startedAt: at - 1, roomId, title: '桌游', participants: [] });
+    await archive.update(gameId, { deal, dealtAt: at, progress: '第 1 夜' });
+    return gameId;
+  }
   const usageRepository = () => adapter === 'postgres'
-    ? createPostgresModeUsageRepository(database.db) : createInMemoryModeUsageRepository();
+    ? createPostgresModeUsageRepository(database.db) : createInMemoryModeUsageRepository(archive);
   beforeAll(async () => {
     if (adapter === 'postgres') {
       database = await createPgliteTestDatabase();
@@ -35,10 +46,12 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
   afterAll(async () => { await database?.client.close(); });
   beforeEach(async () => {
     if (adapter === 'postgres') {
-      await database.client.exec('TRUNCATE story_saves, guest_visits, guest_entries, guest_games, admin_activity');
+      await database.client.exec('TRUNCATE story_saves, guest_visits, guest_entries, game_records CASCADE');
+      archive = createPostgresGameArchiveRepository(database.db);
       repository = createPostgresStorySaveRepository(database.db);
     } else {
       repository = createInMemoryStorySaveRepository();
+      archive = createInMemoryGameArchiveRepository();
     }
   });
 
@@ -54,95 +67,71 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
     ]);
   });
 
-  it('按日期累计进入请求，跨日会话只算一次，重启只中断仍在进行的局', async () => {
+  it('按日期累计进入请求，跨日编号只算一次，重启只中断仍在进行的局', async () => {
     const usage = usageRepository();
     await usage.saveVisit(guest, '2026-12-20');
     await usage.saveVisit(guest, '2026-12-20');
     await usage.saveVisit({ ...guest, lastSeen: 2 }, '2026-12-21');
     await usage.saveVisit({ ...guest, lastSeen: 3 });
-    await usage.startGame(game);
-    await usage.startGame({ ...game, gameId: 'two' });
-    await usage.endGame('two', 4, 'good');
-    await usage.endGame('two', 5);
-    await usage.recover(6);
+    await start('one');
+    const two = await start('two');
+    await archive.update(two, { status: 'finished', endedAt: midnight + 4, winner: 'good' });
+    await archive.interruptRunning(midnight + 6);
+    await usage.recover();
     const period = { first: '2026-12-20', last: '2026-12-21' };
-    const rows = await usage.visits({ ...period, mode: 'room', limit: 5, offset: 0 });
-    expect(rows).toMatchObject({ total: 1, items: [{ code: guest.code, requests: 3, closed: 'restart' }] });
+    const rows = await usage.visits({ ...period, mode: 'room', limit: 5, offset: 0, hideBefore: midnight });
+    expect(rows).toMatchObject({ total: 1, items: [{ code: guest.code, gameId: two, status: 'finished', phase: '第 1 夜', scriptName: '暗流涌动' }] });
     const report = await usage.report(period, 0);
     expect(report.room).toMatchObject({ sessions: 1, requests: 3, starts: 2, running: 0, finished: 1, interrupted: 1, active: 0 });
     expect(report.days['2026-12-20']?.room).toMatchObject({ sessions: 1, requests: 2 });
-    expect((await usage.games({ limit: 2, query: 'abcdef', identity: 'mixed' })).map(row => row.gameId)).toEqual(['two', 'one']);
-    expect(await usage.game('two')).toMatchObject({ winner: 'good', endedAt: 4, status: 'finished' });
-    expect(await usage.games({ limit: 1, after: { at: 2, gameId: 'two' } })).toMatchObject([{ status: 'interrupted', endedAt: 6 }]);
+    const page = await archive.list(asAdmin, { limit: 1, query: 'abcdef', identity: 'mixed' });
+    expect(page.items).toMatchObject([{ gameId: two, winner: 'good', endedAt: midnight + 4 }]);
+    expect((await archive.list(asAdmin, { limit: 1, after: page.nextCursor! })).items)
+      .toMatchObject([{ gameId: 'one', status: 'interrupted', endedAt: midnight + 6 }]);
   });
 
-  it('仅联系不算活跃，跨日操作计入当天会话且不增加进入次数', async () => {
+  it('跨日的手动操作计入当天编号，不增加进入次数，自动读取不延长显示期限', async () => {
     const usage = usageRepository();
     const today = '2026-12-21';
     const period = { first: today, last: today };
-    const midnight = Date.parse('2026-12-20T16:00:00Z');
     await usage.saveVisit(guest, '2026-12-20');
     await usage.saveVisit({ ...guest, lastSeen: midnight });
     expect((await usage.report(period, midnight)).room).toMatchObject({ active: 0, sessions: 0 });
-    const action = { ...guest, lastSeen: midnight, lastActionAt: midnight, lastAction: '投票' };
+    const action = { ...guest, lastSeen: midnight, lastActionAt: midnight };
     await usage.saveVisit(action, undefined, today);
     await usage.saveVisit(action, undefined, today);
     await usage.saveVisit({ ...action, lastSeen: midnight + 500_000 });
     expect((await usage.report(period, midnight)).room).toMatchObject({ active: 1, sessions: 1, requests: 0 });
     expect((await usage.report(period, midnight + 1)).room.active).toBe(0);
-    expect(await usage.visits({ ...period, mode: 'room', limit: 1, offset: 0 })).toMatchObject({
-      total: 1, items: [{ lastActionAt: midnight, lastAction: '投票', requests: 0 }],
+    const query = { ...period, mode: 'room' as const, limit: 1, offset: 0 };
+    expect(await usage.visits({ ...query, hideBefore: midnight - 1 })).toMatchObject({
+      total: 1, items: [{ lastActionAt: midnight }],
     });
-    await usage.saveVisit(action, today, today);
+    expect(await usage.visits({ ...query, hideBefore: midnight })).toEqual({ total: 0, items: [] });
+    await usage.saveVisit({ ...action, lastActionAt: midnight + 1 }, today, today);
+    expect((await usage.visits({ ...query, hideBefore: midnight })).total).toBe(1);
     await usage.saveVisit({ ...action, closed: 'exit' }, undefined, today);
+    expect((await usage.visits({ ...query, hideBefore: 0 })).total).toBe(0);
     expect((await usage.report({ ...period, first: '2026-12-20' }, midnight)).room)
       .toMatchObject({ active: 0, sessions: 1, requests: 2 });
   });
 
-  it('按开局日和对局编号统计各状态，精确筛选房号和游客编号', async () => {
+  it('按首次成功发牌的北京时间和对局编号统计，和后台筛选结果一致', async () => {
     const usage = usageRepository();
-    await usage.startGame(game);
-    await usage.startGame(game);
-    await usage.startGame({ ...game, gameId: 'two', codes: ['MiXeD', guest.code] });
-    await usage.startGame({ ...game, gameId: 'three', day: '2026-12-22' });
-    await usage.startGame({ ...game, gameId: 'four', roomId: '1234567', day: '2026-12-20' });
-    await usage.endGame('two', 9, 'evil');
-    const query = { limit: 10, first: game.day, last: game.day, roomId: game.roomId };
-    expect(await usage.games({ ...query, limit: 1, offset: 1 })).toMatchObject([{ gameId: 'one' }]);
+    const one = await start('one');
+    const two = await start('two');
+    await start('three', midnight + 86_400_000);
+    await start('four', midnight - 1);
+    await archive.update(one, { deal, dealtAt: midnight + 86_400_000 });
+    await archive.update(two, { status: 'finished', endedAt: midnight + 9, winner: 'evil' });
     const report = await usage.report({ first: '2026-12-21', last: '2026-12-22' }, 0);
     expect(report.room).toMatchObject({ starts: 3, running: 2, finished: 1, interrupted: 0 });
     expect(report.days['2026-12-21']?.room).toMatchObject({ starts: 2, running: 1, finished: 1 });
     expect(report.days['2026-12-22']?.room).toMatchObject({ starts: 1, running: 1, finished: 0 });
-    expect((await usage.games(query)).map(row => row.gameId)).toEqual(['two', 'one']);
-    expect(await usage.games({ ...query, code: 'mixed' })).toMatchObject([{ gameId: 'two' }]);
-    expect(await usage.games({ ...query, code: 'mix' })).toEqual([]);
-    expect(await usage.games({ limit: 10, roomId: '1234567' })).toMatchObject([{ gameId: 'four' }]);
-  });
-
-  it('先筛选再按实例合并和分页，同毫秒按写入顺序倒排，独立清理过期操作', async () => {
-    const usage = usageRepository();
-    const row: AdminActivity = { at: 10, mode: 'room', spaceId: 'old', roomId: game.roomId, gameId: 'one',
-      codes: ['MiXeD', guest.code], actor: null, kind: 'event', phase: '白天', label: '提名', title: '桌游', seatCount: 5 };
-    const query = { spaces: false, limit: 10, offset: 0 };
-    expect(await usage.history(query)).toEqual({ total: 0, items: [] });
-    await usage.appendActivity(row);
-    await usage.appendActivity({ ...row, at: 11, label: '投票' });
-    await usage.appendActivity({ ...row, at: 11, label: '处决' });
-    await usage.appendActivity({ ...row, at: 12, gameId: 'two', codes: [guest.code], label: '发牌' });
-    await usage.appendActivity({ ...row, at: 13, spaceId: 'new', gameId: null, label: '建房' });
-    await usage.appendActivity({ ...row, at: 14, mode: 'live-storytelling', spaceId: 'story', codes: [], roomId: null, gameId: null });
-    const page = await usage.history({ ...query, spaces: true, roomId: game.roomId, code: 'mixed', limit: 1, offset: 1 });
-    expect(page).toMatchObject({ total: 2, items: [{ spaceId: 'old', gameId: 'one', label: '处决', id: expect.any(Number) }] });
-    expect(await usage.history({ ...query, spaces: true, guestsOnly: true })).toMatchObject({
-      total: 2, items: [{ spaceId: 'new' }, { spaceId: 'old', label: '发牌' }],
-    });
-    expect(await usage.history({ ...query, code: 'mix' })).toEqual({ total: 0, items: [] });
-    expect(await usage.history({ ...query, mode: 'live-storytelling' })).toMatchObject({ total: 1, items: [{ spaceId: 'story' }] });
-    expect(await usage.history({ ...query, spaceId: 'old', from: 11, until: 12 }))
-      .toMatchObject({ total: 2, items: [{ label: '处决' }, { label: '投票' }] });
-    expect(await usage.history({ ...query, gameId: 'one', offset: 3 })).toEqual({ total: 3, items: [] });
-    await usage.prune(12);
-    expect(await usage.history({ ...query, spaceId: 'old' })).toMatchObject({ total: 1, items: [{ gameId: 'two' }] });
+    const query = { limit: 10, from: midnight, until: midnight + 86_400_000, roomId, identity: 'with-guests' as const };
+    expect((await archive.list(asAdmin, query)).items.map(row => row.gameId)).toEqual([two, one]);
+    expect((await archive.list(asAdmin, { ...query, roomId: '1234567' })).items).toEqual([]);
+    expect((await archive.list(asAdmin, { ...query, status: 'finished' })).items).toMatchObject([{ gameId: two }]);
   });
 
   it('isolates owners and snapshots, listing the latest changes first', async () => {

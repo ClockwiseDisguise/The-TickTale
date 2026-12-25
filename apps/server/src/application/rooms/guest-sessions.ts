@@ -27,7 +27,6 @@ export function createRoomGuests(cookieName: string, now: () => number, tracking
     const time = now();
     if (time - entry.lastSeen >= idleMs) { drop(token, entry); return; }
     entry.lastSeen = time;
-    tracking?.touch(entry.profile.id);
     return entry.profile;
   }
   return {
