@@ -38,9 +38,7 @@ export function UsageSummary({ data, period, onRooms, onVisitors, explore }: {
   data: AdminGuestUsageResponse; period: Period; onRooms(): void; onVisitors(mode: Mode): void; explore: Explore;
 }) {
   const { days, guests } = data;
-  const sum = (key: 'guestRooms' | 'guestJoins' | 'untrackedGames' | 'untrackedDeals') =>
-    days.reduce((n, row) => n + row[key], 0);
-  const untrackedGames = sum('untrackedGames'), untrackedDeals = sum('untrackedDeals');
+  const sum = (key: 'guestRooms' | 'guestJoins') => days.reduce((n, row) => n + row[key], 0);
   function count(mode: Mode, key: Metric) {
     const n = guests[mode][key];
     if (!n) return n;
@@ -54,29 +52,26 @@ export function UsageSummary({ data, period, onRooms, onVisitors, explore }: {
   return <>
     <div className="usage-overview">
       <table aria-label="游客使用统计">
-        <thead><tr><th scope="col">游客统计</th>
+        <thead><tr><th scope="col">统计项</th>
           <th scope="col"><Users size={15} aria-hidden="true" />联机</th>
           <th scope="col"><BookOpen size={15} aria-hidden="true" />线下说书</th>
         </tr></thead>
         <tbody>{(Object.keys(metrics) as Metric[]).map(key => <tr key={key}>
           <th scope="row">{metrics[key]}</th><td>{count('room', key)}</td><td>{count('live-storytelling', key)}</td>
         </tr>)}</tbody>
+        {period !== 'yesterday' && <tfoot><tr>
+          <th scope="row">近 5 分钟有操作的编号</th>
+          <td>{guests.room.active}</td><td>{guests['live-storytelling'].active}</td>
+        </tr></tfoot>}
       </table>
       {days.length > 1 && <Trend days={days} />}
     </div>
-    {(untrackedGames > 0 || untrackedDeals > 0) && <p className="usage-legacy">
-      未计入的历史开局（缺少明细） · 联机 {untrackedGames} 局 · 线下说书 {untrackedDeals} 局
-    </p>}
     <div className="usage-context">
-      <span>游客建房 {sum('guestRooms')} 次 · 加入房间 {sum('guestJoins')} 次</span>
+      <dl>
+        <div><dt>建房</dt><dd>{sum('guestRooms')} 次</dd></div>
+        <div><dt>加入房间</dt><dd>{sum('guestJoins')} 次</dd></div>
+      </dl>
       <button className="text-button" type="button" onClick={onRooms}>当前游客房间<ChevronRight size={15} /></button>
     </div>
-    {period !== 'yesterday' && <div className="usage-context">
-      <span>近 5 分钟有手动操作的有效编号 · 联机 <b>{guests.room.active}</b> · 线下说书 <b>{guests['live-storytelling'].active}</b></span>
-    </div>}
-    <details className="usage-explain"><summary>统计说明</summary>
-      <p>按模式统计成功进入、恢复或手动操作的游客编号，时段内去重。轮询和重连不算手动操作。</p>
-      <p>每局按首次成功发牌的日期计一次。列表显示最近一局，未开局的编号失效或 1 小时无手动操作后隐藏，统计保留。</p>
-    </details>
   </>;
 }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { ChevronRight, CircleHelp, RefreshCw, Search } from 'lucide-react';
 import { adminGuestUsageResponseSchema, type AdminGuestUsageQuery, type AdminGuestUsageResponse } from '@ticktale/protocol';
 import { http } from '../../shared/network';
 import { isOffset, isRecord, isString, useViewState } from '../../shared/pageState';
 import { EmptyState } from '../../shared/ui/EmptyState';
+import { Modal } from '../../shared/ui/Modal';
 import { Pager, ReadState } from '../records/controls';
 import { queryString } from '../records/transport';
 import { useArchiveRead } from '../records/useArchiveRead';
@@ -41,6 +42,7 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
     (v): v is Period => isString(v) && Object.hasOwn(periods, v));
   const [visitor, setVisitor] = useViewState('usage.visitors', initial, valid);
   const [term, setTerm] = useState(visitor.query);
+  const [explaining, setExplaining] = useState(false);
   const visitorTabs = useRef<HTMLDivElement>(null);
   const focusVisitors = useRef(false);
   function showVisitors(mode: Mode) {
@@ -68,7 +70,13 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
   }, [visitors, visitor.offset, setVisitor]);
   return <section className="mode-usage" aria-busy={loading}>
     <div className="records-toolbar">
-      <h2>游客统计 <small>北京时间</small></h2>
+      <div className="usage-title">
+        <h2>游客统计</h2>
+        <small>北京时间</small>
+        <button type="button" aria-label="统计说明" aria-haspopup="dialog" className="icon-button" onClick={() => setExplaining(true)}>
+          <CircleHelp size={16} />
+        </button>
+      </div>
       <div className="usage-tools">
         <select aria-label="统计时段" value={period} onChange={event => {
           setPeriod(event.target.value as Period); setVisitor({ ...visitor, offset: 0 });
@@ -80,6 +88,12 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
         </button>
       </div>
     </div>
+    {explaining && <Modal title="统计说明" onClose={() => setExplaining(false)}>
+      <p>游客编号按模式和所选时段去重。每次成功进入或恢复都计一次。</p>
+      <p>开局按首次成功发牌的日期统计，每局只计一次。</p>
+      <p>近 5 分钟只统计手动操作成功且仍有效的游客编号，轮询和重连不计。</p>
+      <p>未开局的编号失效或 1 小时无手动操作后，明细自动隐藏，统计保留。</p>
+    </Modal>}
     {data && <UsageSummary data={data} period={period} onRooms={onRooms} onVisitors={showVisitors} explore={explore} />}
     <ReadState loading={!data && loading} error={error} retry={refresh} />
     <div ref={visitorTabs} tabIndex={-1} className="usage-sections" role="group" aria-label="游客模式">

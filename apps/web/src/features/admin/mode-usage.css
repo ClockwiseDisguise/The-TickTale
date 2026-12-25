@@ -1,30 +1,32 @@
 .mode-usage { font-variant-numeric: tabular-nums; line-height: 1.55; }
-.mode-usage .records-toolbar { margin-bottom: 14px; }
+.mode-usage .records-toolbar { margin-bottom: 20px; }
+.usage-title { display: flex; align-items: center; gap: 10px; }
+.usage-title .icon-button { margin-left: -8px; color: var(--subtle); }
 .usage-tools, .usage-heading, .usage-context, .usage-search, .usage-legend, .usage-axis {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
 }
 .usage-heading { justify-content: space-between; margin-bottom: 8px; }
 .usage-heading h3 { margin: 0; color: var(--gold-bright); font: 600 1.0625rem/1.5 var(--font-display); }
 .mode-usage :is(.usage-tools, .usage-heading) select { width: auto; min-height: 38px; padding-block: 4px; font-size: .875rem; }
-.mode-usage small, .usage-context, .usage-explain { color: var(--subtle); font-size: .8125rem; }
-.usage-overview { display: grid; grid-template-columns: minmax(280px, .9fr) minmax(280px, 1fr); gap: 28px; }
+.mode-usage small { color: var(--subtle); font-size: .8125rem; }
+.usage-overview { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1fr); gap: 32px; container-type: inline-size; }
 .usage-overview > :only-child { grid-column: 1 / -1; }
 .usage-overview table { width: 100%; border-collapse: collapse; font-size: .875rem; text-align: right; }
 .usage-overview th { color: var(--muted); font-weight: 400; }
 .usage-overview th:first-child { text-align: left; }
 .usage-overview thead th { color: var(--gold-bright); font-weight: 500; white-space: nowrap; }
 .usage-overview th svg { vertical-align: -.15em; margin-right: 5px; }
-.usage-overview :is(td, th) { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.usage-overview :is(td, th) { padding: 9px 8px; border-bottom: 1px solid var(--line); }
 .usage-overview tbody tr:nth-child(3) { background: var(--surface-soft); }
 .usage-overview tbody tr:nth-child(3) :is(td, th) { color: var(--gold-bright); font-weight: 600; }
 .usage-overview tbody tr:nth-child(n + 4) th { padding-left: 20px; font-size: .8125rem; color: var(--subtle); }
-.usage-overview tbody td { padding-right: 24px; }
+.usage-overview td { padding-right: 24px; }
+.usage-overview tfoot th { font-size: .8125rem; text-wrap: balance; }
 .usage-drill {
   display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; margin: -5px -16px -5px 0;
   border: 0; background: transparent; padding: 0; min-height: 32px; min-width: 42px; color: var(--blue); cursor: pointer;
 }
 .usage-drill:is(:hover, :focus-visible) { color: var(--gold-bright); text-decoration: underline; }
-.usage-legacy, .usage-context b { color: var(--gold-bright); }
 .usage-trend { display: flex; min-width: 0; flex-direction: column; }
 .usage-legend, .usage-axis { font-size: .75rem; color: var(--subtle); }
 .usage-legend b { margin-left: 4px; color: var(--text); }
@@ -42,12 +44,12 @@
 .usage-bars button[aria-pressed="true"] { background: color-mix(in srgb, var(--gold) 9%, transparent); }
 .usage-bars i { width: min(38%, 13px); border-radius: 2px 2px 0 0; }
 .usage-axis { justify-content: space-between; margin-top: 4px; }
-.usage-context { border-top: 1px solid var(--line); padding: 9px 0 2px; }
-.usage-context button { display: inline-flex; align-items: center; }
-.usage-context > button { margin-left: auto; }
-.usage-explain summary { width: fit-content; padding-block: 6px; cursor: pointer; }
-.usage-explain p { margin: 4px 0; max-width: 70em; }
-.usage-sections { display: flex; gap: 18px; margin: 16px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 80px; }
+.usage-context { justify-content: space-between; padding: 16px 8px; font-size: .875rem; }
+.usage-context dl, .usage-context dl div { display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; gap: 8px 32px; }
+.usage-context dl div { gap: 8px; color: var(--muted); }
+.usage-context dd { margin: 0; color: var(--text); font-weight: 600; }
+.usage-context button { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); }
+.usage-sections { display: flex; gap: 24px; margin: 12px 0 20px; border-bottom: 1px solid var(--line); scroll-margin-top: 80px; }
 .usage-sections button {
   border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 8px 2px;
   color: var(--muted); font-size: .9375rem; font-weight: 500; cursor: pointer;
@@ -68,18 +70,22 @@
 .usage-entries small { display: block; margin-top: 2px; }
 .usage-entries button { justify-self: end; }
 .usage-entries li:is(:hover, :focus-within) { background: color-mix(in srgb, var(--gold) 5%, transparent); }
+@container (max-width: 710px) {
+  .usage-overview :is(td, th) { padding-inline: 4px; }
+  .usage-overview td { padding-right: 20px; }
+  .usage-overview th svg { display: none; }
+}
 @media (max-width: 740px) {
   .mode-usage :is(button, select) { min-height: 44px; }
-  .usage-overview { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .usage-trend { margin-bottom: 8px; }
+  .usage-overview { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .usage-context { padding: 16px 4px 8px; gap: 8px 16px; }
+  .usage-context dl { gap: 8px 20px; }
   .usage-bars { height: 100px; flex: none; }
   .usage-search small { margin-left: 0; }
+  .usage-search .admin-search.archive-search { flex-basis: 200px; }
   .usage-tools, .usage-search .archive-search { width: 100%; justify-content: space-between; }
   .usage-sections { gap: 4px; margin: 8px 0 12px; }
   .usage-sections button { flex: auto; font-size: .8125rem; padding-inline: 0; }
   .usage-entries li { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; padding-inline: 0; }
   .usage-entries small { font-size: .75rem; }
-  .usage-overview :is(td, th) { padding-inline: 4px; }
-  .usage-overview tbody td { padding-right: 20px; }
-  .usage-overview th svg { display: none; }
 }

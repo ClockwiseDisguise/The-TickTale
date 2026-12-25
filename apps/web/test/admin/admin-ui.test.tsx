@@ -184,7 +184,7 @@ function renderHistory(tab: string, read: (url: URL) => object | undefined) {
   });
   render(<AdminPage profile={admin} onHome={vi.fn()} />);
 }
-it('从游客开局统计按发牌日、模式和状态查看对局，历史汇总差额单列', async () => {
+it('从游客开局统计按发牌日、模式和状态查看对局，不展示历史汇总差额', async () => {
   renderHistory('usage', ({ pathname, searchParams: query }) => {
     if (pathname === '/api/admin/games' && query.get('identity') === 'with-guests'
       && query.get('source') === 'live-storytelling' && query.get('period') === 'yesterday'
@@ -195,7 +195,7 @@ it('从游客开局统计按发牌日、模式和状态查看对局，历史汇�
   await screen.findByText(/#AA2F/);
   fireEvent.change(screen.getByLabelText('统计时段'), { target: { value: 'yesterday' } });
   await screen.findByText(/#AA2F/);
-  expect(screen.getByText(/未计入.*联机 2 局.*线下说书 5 局/)).toBeTruthy();
+  expect(screen.queryByText(/未计入|历史开局|缺少明细/)).toBeNull();
   expect(screen.getByRole('button', { name: /线下说书.*开局.*3/ })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /线下说书.*已中断.*1/ }));
   await screen.findByText('第一局剧本');
