@@ -174,9 +174,11 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const displays = new Map<string, string>();
   const keys = entries.map(entry => {
     if (entry.audience.kind === 'public') segment++;
-    if (reader.storyteller && entry.event.type === 'group-choice.resolved' && entry.event.visibility === 'sealed'
-      && entry.actionId && actionAbilities.get(entry.actionId)?.abilityKey === 'caretaking')
-      return `${segment}:${entry.day}:${entry.phase}:${entry.actionId}:action`;
+    if (reader.storyteller && entry.event.type === 'group-choice.resolved' && entry.event.visibility === 'sealed' && entry.actionId) {
+      const action = actionAbilities.get(entry.actionId);
+      if (action?.abilityKey === 'caretaking' || action && ['fangshi', 'dagengren', 'niangjiushi'].includes(action.role))
+        return `${segment}:${entry.day}:${entry.phase}:${entry.actionId}:action`;
+    }
     if (entry.event.type === 'group-choice.resolved' && (reader.storyteller || entry.event.visibility === 'public'))
       return `public-group:${entry.day}:${entry.phase}:${entry.event.groupId}`;
     if (openingIdentities.has(entry.id)) return 'opening-identities';
@@ -270,18 +272,21 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   const rows: JournalSummary[] = [];
   const emitted = new Set<string>();
   const readerAt = journalReaders(history, reader);
+  const preparation = ({ event }: JournalEntry) => event.type === 'action.started'
+    || event.type === 'ruling.made' && event.rule === 'freeform' && event.answer === true;
   for (const [index, entry] of entries.entries()) {
     const reader = readerAt(entry.seq);
     const key = keys[index];
     if (key) {
       if (emitted.has(key)) continue;
       const group = groups.get(key)!;
-      // A scheduler can start the envelope before the revival, change of role or
-      // status that enables the first actual decision. Keep the facts in order.
-      if (reader.storyteller && entry.event.type === 'action.started') {
-        const firstFact = group.find(item => item.event.type !== 'action.started');
+      // Confirmation can precede a nested interception or identity change.
+      // Anchor the outcome at the first substantive event in its group.
+      if (reader.storyteller && preparation(entry)) {
+        const firstFact = group.find(item => !preparation(item));
         if (firstFact && entries.some(item => item.seq > entry.seq && item.seq < firstFact.seq && item.actionId !== entry.actionId
-          && ['life.changed', 'identity.changed', 'status.changed', 'effect.changed'].includes(item.event.type))) continue;
+          && (['life.changed', 'identity.changed', 'status.changed', 'effect.changed'].includes(item.event.type)
+            || item.event.type === 'rule.applied' && item.event.rule === 'nightInterrupted'))) continue;
       }
       emitted.add(key);
       const effectiveReader = entry.audience.kind === 'truth' || key.startsWith('recognition:') && !key.includes(':seat')
@@ -314,7 +319,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
           continue;
         }
         const parts = answers.map(item => {
-          const value = groupAnswer(item.value, reader);
+          const value = item.optionLabel ?? groupAnswer(item.value, reader);
           return seatName(item.seat, reader) + (value ? '选择' + value : '已选择');
         });
         if (answers.length < choices.length) parts.push(`${choices.length - answers.length}人未选择`);

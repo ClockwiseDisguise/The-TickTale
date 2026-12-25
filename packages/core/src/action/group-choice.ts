@@ -51,7 +51,7 @@ export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
   readonly gateway: DecisionGateway;
   readonly nextId: () => DecisionId;
   readonly validSeat: (seat: number) => boolean;
-  readonly resolved: (seat: number, value: JsonValue | undefined, groupId: string) => void;
+  readonly resolved: (seat: number, value: JsonValue | undefined, groupId: string, optionLabel?: string) => void;
 }): Promise<ReadonlyMap<number, JsonValue | undefined>> {
   if (new Set(request.seats).size !== request.seats.length || request.seats.some(seat => !deps.validSeat(seat))) throw new Error('invalid group participants');
   if (request.timeoutMs !== undefined && (!Number.isSafeInteger(request.timeoutMs) || request.timeoutMs <= 0)) throw new Error('invalid group timeout');
@@ -59,6 +59,7 @@ export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
     ...(request.timeoutMs !== undefined ? { timeoutMs: request.timeoutMs } : {}),
     ...(request.shareDrafts ? { shareDrafts: true } : {}), ...(request.mutableUntilDeadline ? { mutableUntilDeadline: true } : {}) };
   const choices = new Map<number, JsonValue | undefined>();
+  const labels = new Map<number, string>();
   // Publish a simultaneous round only once every answer is final. Mutable
   // public drafts remain visible through the live group view.
   const deferResults = request.mode === 'parallel';
@@ -87,10 +88,16 @@ export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
           throw new Error('answer is outside group choice candidates');
         } });
     } catch (error) { if (!(error instanceof DecisionAbandonedError)) throw error; }
-    choices.set(seat, value); if (!deferResults) deps.resolved(seat, value, group.id);
+    // 只记录本座实际见到并选中的选项。并行题仍等全员定稿后统一写日志。
+    if (request.visibility === 'sealed' && question.type === 'option' && typeof value === 'string') {
+      const label = question.options.find(option => option.id === value)?.label;
+      if (label) labels.set(seat, label);
+    }
+    choices.set(seat, value);
+    if (!deferResults) deps.resolved(seat, value, group.id, labels.get(seat));
   }
   if (request.mode === 'parallel') await Promise.all(request.seats.map(collect));
   else for (const seat of request.seats) await collect(seat);
-  if (deferResults) for (const seat of request.seats) deps.resolved(seat, choices.get(seat), group.id);
+  if (deferResults) for (const seat of request.seats) deps.resolved(seat, choices.get(seat), group.id, labels.get(seat));
   return new Map(request.seats.map(seat => [seat, choices.get(seat)]));
 }

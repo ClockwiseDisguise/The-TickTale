@@ -7,6 +7,25 @@ import { createOfficialRegistry } from '../src/registry.js';
 import { trialKey } from '../src/interactions/al-hadikhia/mastermind.js';
 import { demonNightBenefit } from '../src/interactions/leviathan/night-benefit.js';
 
+it('限确认前提示可能生效的前置能力，确认后才拦截', async () => {
+  const registry = createOfficialRegistry();
+  const state = testState('night', 0, ['xaan', 'heshang', 'chef', 'wudaozhe', 'saint'].map((role, i) =>
+    testPlayer(i + 1, { role, alignment: i === 0 ? 'evil' : 'good' })));
+  const gateway = createDecisionGateway();
+  const host = createTestHost(state, registry, gateway);
+  const ctx = host.factory.buildNightContext({ owner: state.players[0]!, role: 'xaan', nightNumber: 1,
+    night: { insert() {}, suppress() {}, suppressWake() {}, awaken() {} } });
+  const work = registry.get('xaan')!.hooks.onFirstNight!(ctx);
+  await expect.poll(() => gateway.pending().length).toBe(1);
+  const question = gateway.pending()[0]!;
+  const interrupted = () => state.journal.entries.some(({event}) => event.type === 'rule.applied' && event.rule === 'nightInterrupted');
+  expect(interrupted()).toBe(false);
+  gateway.answer(question.id, { confirmed: true });
+  await work;
+  expect(interrupted()).toBe(true);
+  expect(question.question).toMatchObject({ reference: { checkHeshang: true, checkWudaozhe: true } });
+});
+
 it.each([
   { role: 'courtier', answers: [null] },
   { role: 'philosopher', answers: [null] },

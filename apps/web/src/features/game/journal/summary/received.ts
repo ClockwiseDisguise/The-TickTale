@@ -175,6 +175,10 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
     return `${who}须疯狂地证明${seatName(message.player.seat, reader)}属于${factionName(message.alignment)}阵营。`;
   }
   const actual = informationText(message, owner, reader);
+  if (reader.storyteller && message.type === 'langzhongWord') {
+    const redirect = eventsOf(entries, 'rule.applied').find(rule => rule.redirect?.chooserSeat === owner)?.redirect;
+    if (redirect) return `${who}得知，${seatName(redirect.seat, reader)}的${actual}。`;
+  }
   const sameTargets = selectedMessageTargets(matchingChoices, message);
   const learned = message.type === 'sameAlignment' && sameTargets ? `他们${message.yes ? '属于同一阵营' : '属于不同阵营'}`
     : message.type === 'villageIdiotAlignment' && sameTargets ? `对方属于${factionName(message.alignment)}阵营`

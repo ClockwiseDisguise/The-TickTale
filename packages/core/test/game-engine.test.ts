@@ -100,6 +100,17 @@ async function waitFor(
 }
 
 describe('game engine', () => {
+  it('分别记录抵消的固定与可选开局调整，玩家不可见', async () => {
+    const { engine } = makeEngine(basePlugins().map(p => p.team === 'minion'
+      ? { ...p, setup: { outsiderDelta: [-1, 1] } }
+      : p.team === 'demon' ? { ...p, setup: { outsiderDelta: 1 } } : p));
+    await engine.start(startRequest({ outsiderChoices: new Map([[4, -1]]) }));
+    expect(engine.state.journal.entries.filter(e => e.event.type === 'setup.applied')).toMatchObject([
+      { actorSeat: 4, audience: { kind: 'truth' }, event: { rule: 'outsiderDelta', countDelta: -1 } },
+      { actorSeat: 5, audience: { kind: 'truth' }, event: { rule: 'outsiderDelta', countDelta: 1 } },
+    ]);
+  });
+
   it('rejects an unsupported interaction selected by the script before initialization', async () => {
     const interactions = createInteractionRegistry([{
       id: 'unsupported-pair', participants: ['washerwoman', 'librarian'], revision: 'r1',

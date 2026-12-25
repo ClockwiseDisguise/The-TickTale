@@ -174,7 +174,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'ability.announced': return event.text;
     case 'group-choice.resolved':
       if (event.value === 'attend' || event.value === 'skipShow') return `${name(event.seat)}${event.value === 'attend' ? '举手报名' : '不报名'}观看演出。`;
-      return `${event.seat === 0 ? '说书人' : `${event.seat}号`}完成群体选择：${event.value === undefined ? '未选择' : String(event.value)}`;
+      return `${event.seat === 0 ? '说书人' : `${event.seat}号`}完成群体选择：${event.value === undefined ? '未选择' : event.optionLabel ?? String(event.value)}`;
     case 'vote.completed': return `${name(event.nominator)}提名${name(event.nominee)}的投票已完成，结算保密。`;
     case 'vote.handsShown': return `${name(event.nominee)}的公开举手：${event.casts.filter(cast => cast.inFavor).map(cast => `${name(cast.voter)}${cast.votes === undefined ? '' : `（${cast.votes}票）`}`).join('、') || '无人举手'}。`;
     case 'declaration.resolved': return event.died ? `${name(event.target)}死亡。` : '没有发生任何事。';

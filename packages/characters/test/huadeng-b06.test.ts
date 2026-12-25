@@ -45,6 +45,28 @@ it('转出和尚邻座不拦截，刺客穿透不消耗触发', async () => {
   expect(h.info(1)).toEqual([]);
 });
 
+it('和尚拦截限的整次群毒，同夜换角不补毒，到黎明才影响悟道者和其他镇民', async () => {
+  const h = table(['heshang','slayer','wudaozhe','xaan','saint','butler','imp'], ['tinker','chef']);
+  await h.registry.get('wudaozhe')!.hooks.onSetup!(h.context(3));
+  await h.act(4);
+  expect(h.info(1)).toEqual([{type:'heshangTriggered'}]);
+  expect(h.at(3).role).toBe('wudaozhe');
+  await h.context(4).changeRole(h.at(5), 'soldier');
+  expect(h.state.players.some(p => statusOf(p).poisoned)).toBe(false);
+  h.state.phase = 'day';
+  await h.registry.get('xaan')!.hooks.onDawn!(h.context(4), {});
+  expect(h.at(3).role).toBe('chef');
+  expect(h.state.players.filter(p => statusOf(p).poisoned).map(p => p.seat)).toEqual([1,2,3,5]);
+});
+
+it('无人拦截限时悟道者先转化，随后新镇民和原镇民一同中毒', async () => {
+  const h = table(['soldier','slayer','wudaozhe','xaan','saint','butler','imp'], ['tinker','chef']);
+  await h.registry.get('wudaozhe')!.hooks.onSetup!(h.context(3));
+  await h.act(4);
+  expect(h.at(3).role).toBe('chef');
+  expect(h.state.players.filter(p => statusOf(p).poisoned).map(p => p.seat)).toEqual([1,2,3]);
+});
+
 it('诺-达鲺开局旧毒不拦截，新毒两侧一起延至黎明', async () => {
   for (const night of [1,2]) {
     const h = table(['heshang','slayer','no-dashii','monk','mayor'], [], night);

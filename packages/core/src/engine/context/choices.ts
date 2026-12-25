@@ -251,8 +251,9 @@ export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
   const collectChoices: PluginContext['collectChoices'] = request => collectGroupChoices(request, { gateway, nextId: () => runtime.nextDecisionId(), nextPresentation,
     ...(extraChoice.grantedByOther ? { concealSeat: seat } : {}),
     validSeat: seat => seat === STORYTELLER_SEAT || !!findPlayer(state, seat),
-    resolved: (seat, value, groupId) => {
+    resolved: (seat, value, groupId, optionLabel) => {
       const event = { type: 'group-choice.resolved' as const, groupId, seat, visibility: request.visibility,
+        ...(optionLabel ? { optionLabel } : {}),
         ...(value !== undefined ? { value } : {}) };
       // Associate private answers with their invocation, preserving each seat's audience.
       const entry = recordGameEvent(state, {

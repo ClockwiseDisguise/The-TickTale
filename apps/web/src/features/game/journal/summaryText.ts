@@ -41,7 +41,8 @@ export function joinList(items: readonly string[]): string {
 }
 export function groupAnswer(value: unknown, reader: JournalReader): string | undefined {
   return typeof value === 'number' ? seatName(value, reader) : typeof value === 'string'
-    ? ({ yes:'是', no:'否', join:'是', decline:'否', attend:'举手报名', skipShow:'不报名', live:'生', die:'死', rock:'石头', paper:'布', scissors:'剪刀' } as Record<string,string>)[value] : undefined;
+    ? ({ yes:'是', no:'否', join:'是', decline:'否', attend:'举手报名', skipShow:'不报名', live:'生', die:'死', rock:'石头', paper:'布', scissors:'剪刀',
+      keep:'继续顺时针', reverse:'改为逆时针' } as Record<string,string>)[value] : undefined;
 }
 export const joinNames = (seats: readonly number[], reader: JournalReader = {}) => joinList(seats.map(seat => seatName(seat, reader)));
 export const joinSubjects = (seats: readonly number[], reader: JournalReader = {}) => joinList(seats.map(seat => subject(seat, undefined, reader)));
@@ -420,8 +421,9 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     }
     case 'declaration.resolved': return `${name(event.actor)}对${name(event.target)}的猎手声明已结算，${event.died ? `${name(event.target)}死亡` : '什么也没发生'}。`;
     case 'group-choice.resolved': {
-      const value = groupAnswer(event.value, reader);
-      return `${event.seat === 0 ? '说书人' : name(event.seat)}${value ? '选择' + value : event.value === undefined ? '未选择' : '已选择'}。`;
+      const value = event.optionLabel ?? groupAnswer(event.value, reader);
+      const chooser = event.seat === reader.selfSeat ? '你' : event.seat === 0 ? '说书人' : name(event.seat);
+      return `${chooser}${value ? '选择' + value : event.value === undefined ? '未选择' : '已选择'}。`;
     }
     case 'nomination.made': return `${subject(event.nominator, undefined, reader)}提名了${name(event.nominee)}。`;
     case 'vote.completed': return `${subject(event.nominator, undefined, reader)}提名${name(event.nominee)}的投票已完成，结算保密。`;
@@ -464,6 +466,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     case 'action.started': return `${who}开始${event.mode === 'simulated' ? '模拟' : ''}${abilityLabel(event.abilityKey)}。`;
     case 'action.resolved': {
       if (event.reason === 'vortox') return '';
+      if (event.role === 'limao' && event.abilityKey === 'prince' && event.outcome === 'scheduled' && target)
+        return `若${target}今夜被邪恶角色杀死，${who}与其交换角色。`;
       if (event.reason === 'nightSuppressed' && event.role === 'yaggababble') return `${who}本夜受到驱魔，无法杀人。`;
       if (event.abilityKey === 'madness') {
         return event.outcome === 'scheduled'
@@ -537,7 +541,13 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       if (event.countDelta !== undefined) return `因${who}在场，本局外来者数量${event.countDelta >= 0 ? '增加' : '减少'}${Math.abs(event.countDelta)}名。`;
       return `${who}完成了开局设置${target ? `，目标是${target}` : ''}。`;
     case 'rule.applied':
-      if (event.redirect) return `${name(event.redirect.chooserSeat)}原选${target}，因${name(event.redirect.sourceSeat)}的${journalRoleName(event.redirect.sourceRole)}改为${name(event.redirect.seat)}。`;
+      if (event.redirect) {
+        const { chooserSeat, sourceSeat, sourceRole, seat } = event.redirect;
+        if (sourceSeat === seat && seatShowsRole(reader, seat, sourceRole))
+          return `${name(chooserSeat)}原选${target}，实际目标改为${name(seat)}。`;
+        const source = seatShowsRole(reader, sourceSeat, sourceRole) ? name(sourceSeat) : `${name(sourceSeat)}的${journalRoleName(sourceRole)}`;
+        return `${name(chooserSeat)}原选${target}，因${source}改为${name(seat)}。`;
+      }
       if (event.rule === 'nightInterrupted') return `${who}阻止了${target}本次能力。`;
       if (event.rule === 'system-information-requested') return '';
       if (event.rule === 'appearedDead') return `${who}触发假死，在场面上表现为死亡。`;

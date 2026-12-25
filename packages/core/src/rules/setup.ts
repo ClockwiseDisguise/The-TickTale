@@ -109,9 +109,16 @@ export function expectedSetupComposition(
 export function expectedSetupCompositionForSeats(
   playerCount: number, presets: readonly SetupSeatWithOutsiderAdjustment[], registry: CharacterRegistry, scriptRoles?: readonly RoleId[],
 ): SetupComposition | null {
+  const options = setupOptionsForSeats(playerCount, presets, registry, scriptRoles);
+  return options.length === 1 ? options[0]! : null;
+}
+
+function setupOptionsForSeats(
+  playerCount: number, presets: readonly SetupSeatWithOutsiderAdjustment[], registry: CharacterRegistry, scriptRoles?: readonly RoleId[],
+): readonly SetupComposition[] {
   const base = baseSetupComposition(playerCount);
-  if (!base) return null;
-  if (presets.some(p => registry.get(p.role)?.setup?.deferredMinionSetup)) return null;
+  if (!base) return [];
+  if (presets.some(p => registry.get(p.role)?.setup?.deferredMinionSetup)) return [];
   const active: SetupParticipant[] = [];
   const required = new Set<RoleId>();
   const seen = new Set<RoleId>();
@@ -119,14 +126,14 @@ export function expectedSetupCompositionForSeats(
     if (seen.has(role)) continue;
     seen.add(role);
     const character = registry.get(role);
-    if (!character || !validateCharacterContract(character).ok) return null;
+    if (!character || !validateCharacterContract(character).ok) return [];
     let owner: SetupParticipant;
     try { owner = resolveSetupParticipant({ player: { seat, role, alignment: 'good' }, character }, { seats: presets, scriptRoles: scriptRoles ?? registry.all().map(p => p.id), registry }, choices); }
-    catch { return null; }
+    catch { return []; }
     active.push(owner);
     for (const extra of owner.character.setup?.extraRoles ?? []) {
       const target = registry.get(extra);
-      if (!target || !validateCharacterContract(target).ok) return null;
+      if (!target || !validateCharacterContract(target).ok) return [];
       required.add(extra);
     }
   }
@@ -138,7 +145,7 @@ export function expectedSetupCompositionForSeats(
       if (team && team in actual) actual[team as keyof SetupComposition]++;
     }
     const virtual = matchingVirtualSetups({count:playerCount,actual,active,required,base,choices:outsiderChoicesFromPresets(presets),registry,report:()=>{}},scriptRoles);
-    if (virtual.length > 1) return null;
+    if (virtual.length > 1) return [];
     active.push(...virtual);
   }
   const options = setupDistributions({
@@ -146,7 +153,7 @@ export function expectedSetupCompositionForSeats(
     participants: active,
     report: (code, path, message) => { issues.push({ code, path, message }); },
   });
-  return issues.length === 0 && options.length === 1 ? options[0]! : null;
+  return issues.length === 0 ? options : [];
 }
 
 /**
@@ -339,25 +346,29 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
     if (selected.some(id => registry.get(id)?.setup?.deferredMinionSetup)) continue;
     for (const variant of modifierPresets(selected, script.roles, registry)) {
       const fixed = includeRequiredSetupRoles(variant, script.roles, registry);
-      const target = expectedSetupCompositionForSeats(count, fixed, registry);
-      if (!target) {
+      const options = setupOptionsForSeats(count, fixed, registry);
+      if (!options.length) {
         unresolvable = true;
         continue;
       }
-      const pools = SETUP_TEAMS.map((team) => ({
-        roles: ordinary.filter((id) => registry.get(id)?.team === team && !fixed.some(p => p.role === id)),
-        count: target[team] - fixed.filter((preset) => !registry.get(preset.role)?.setup?.virtual && registry.get(preset.role)?.team === team).length,
+      const seated = fixed.filter(preset => !registry.get(preset.role)?.setup?.virtual);
+      const available = SETUP_TEAMS.map(team => ({
+        team, roles: ordinary.filter(id => registry.get(id)?.team === team && !fixed.some(p => p.role === id)),
+        occupied: seated.filter(preset => registry.get(preset.role)?.team === team).length,
       }));
-      if (pools.some((pool) => pool.count < 0)) {
-        negativeSlots = true;
-        continue;
+      for (const target of options) {
+        const pools = available.map(({ team, roles, occupied }) => ({ roles, count: target[team] - occupied }));
+        if (pools.some(pool => pool.count < 0)) {
+          negativeSlots = true;
+          continue;
+        }
+        pools.forEach((pool, index) => {
+          const team = SETUP_TEAMS[index]!;
+          const needed = required.get(team);
+          if (needed === undefined || pool.count < needed) required.set(team, pool.count);
+        });
+        if (pools.every(pool => pool.roles.length >= pool.count)) plans.push({ fixed: seated, pools });
       }
-      pools.forEach((pool, index) => {
-        const team = SETUP_TEAMS[index]!;
-        const needed = required.get(team);
-        if (needed === undefined || pool.count < needed) required.set(team, pool.count);
-      });
-      if (pools.every((pool) => pool.roles.length >= pool.count)) plans.push({ fixed:fixed.filter(preset=>!registry.get(preset.role)?.setup?.virtual), pools });
     }
   }
   const available = new Map<SetupTeam, number>();

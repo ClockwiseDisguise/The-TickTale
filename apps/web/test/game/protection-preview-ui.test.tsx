@@ -6,6 +6,14 @@ import { hostSnapshot, targetAction } from '../fixtures/snapshots';
 
 afterEach(cleanup);
 
+it('限的说书人确认卡按拦截、换角、中毒的顺序提示，不把未判定的效果写成无影响', () => {
+  const action = targetAction('Xaan');
+  action.decision = { ...action.decision!, kind: 'storyteller', ownerSeat: undefined, type: 'confirmation',
+    reference: { action: 'poison', targets: [1, 2, 3], checkHeshang: true, checkWudaozhe: true } };
+  render(<ActionCard action={action} snapshot={hostSnapshot()} host begin={() => {}} send={vi.fn()} now={0} />);
+  expect(screen.getByLabelText('特殊提示').textContent).toMatch(/和尚.*黎明.*悟道者.*换角.*中毒/);
+});
+
 function open(reference: {state?:string; protected?:boolean; reasons?:{sourceSeat:number; roleId:string}[]}) {
   const action = targetAction('Imp');
   action.decision = { ...action.decision!, kind:'storyteller', ownerSeat:undefined, type:'confirmation', reference:{action:'kill', targets:[2], ...reference} };

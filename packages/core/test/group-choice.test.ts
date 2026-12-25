@@ -33,6 +33,8 @@ it('parallel group choices keep independent owners including host zero, validate
   expect(state.journal.entries.filter(entry => entry.event.type === 'group-choice.resolved')).toEqual([]);
   gateway.answer(host!.id, 'death'); gateway.abandon(missing!.id);
   expect([...await result]).toEqual([[1, 'life'], [0, 'death'], [3, undefined]]);
+  expect(journalEntriesFor(state.journal, { kind: 'player', seat: 1 }).map(e => e.event))
+    .toEqual([expect.objectContaining({ value: 'life', optionLabel: '生' })]);
   expect(state.players.map(player => player.votes)).toEqual(votes);
   expect(state.dayState.pendingExecution).toBe(pendingExecution);
   expect(journalEntriesFor(state.journal, { kind: 'player', seat: 2 })).toEqual([]);

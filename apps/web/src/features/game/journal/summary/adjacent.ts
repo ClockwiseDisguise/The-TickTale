@@ -28,6 +28,7 @@ interface AdjacentContext {
   readonly prior: JournalEntry;
   readonly event: JournalEvent;
   readonly reader: JournalReader;
+  readonly readerAt: (seq: number) => JournalReader;
   readonly history: readonly JournalEntry[];
 }
 
@@ -331,14 +332,16 @@ const unlinkedPrivateStateMergeRule: AdjacentRule = ({ combined, previous, row, 
 };
 
 // 6. Action-linked identity receipt right after an action row that already recorded that seat's role/alignment change:
-const actionIdentityReceiptRule: AdjacentRule = ({ combined, previous, row, current, prior, event, reader, history }) => {
+const actionIdentityReceiptRule: AdjacentRule = ({ combined, previous, row, current, prior, event, reader, readerAt, history }) => {
   if (reader.selfSeat === undefined && row.entries.length === 1 && current.actionId && prior.actionId === current.actionId
     && event.type === 'information.received' && event.channel === 'setup' && event.actualMessage.type === 'identity'
     && previous.entries.some(item =>
       (item.event.type === 'identity.changed' && item.event.seat === event.recipientSeat) ||
       (item.event.type === 'alignment.changed' && item.event.seat === event.recipientSeat))) {
     const mergedEntries = [...previous.entries, ...row.entries];
-    combined[combined.length - 1] = makeRow(mergedEntries, actionSummary(mergedEntries, history, { ...reader, selfSeat: undefined }));
+    // 身份通知到达时已完成换角。重排原行动仍应使用发起时的座次。
+    const original = readerAt(previous.entries[0]!.seq);
+    combined[combined.length - 1] = makeRow(mergedEntries, actionSummary(mergedEntries, history, { ...original, selfSeat: undefined }));
     return true;
   }
   return false;
@@ -392,7 +395,7 @@ export function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: numb
       continue;
     }
     const context: AdjacentContext = {
-      combined, previous, row, current, prior, event: current.event, reader, history,
+      combined, previous, row, current, prior, event: current.event, reader, readerAt, history,
     };
     if (!adjacentRules.some(rule => rule(context))) combined.push(row);
   }

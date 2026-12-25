@@ -53,7 +53,12 @@ export function confirmationEffect(preview: Record<string, unknown>, name: (seat
     const cause = preview.impairment === 'poisoned' ? '中毒' : preview.impairment === 'drunk' ? '醉酒' : undefined;
     return cause ? `该玩家${cause}，这次${operation === 'assassinate' ? '刺杀' : '行动'}不会生效。` : '该玩家受醉酒、中毒或伪装影响，本次行动无效。';
   }
-  if (operation === 'poison') return protectedTarget ? '目标不受这次下毒影响，不会中毒。' : undefined;
+  if (operation === 'poison') {
+    if (protectedTarget) return '目标不受这次下毒影响，不会中毒。';
+    const guard = preview.checkHeshang ? '若和尚本夜仍可拦截，群体中毒延至黎明重新判定。' : '';
+    const change = preview.checkWudaozhe ? '悟道者受到影响时，先处理换角，再结算中毒。' : '';
+    return guard + change || undefined;
+  }
   if (operation === 'inebriate') return protectedTarget ? '目标不受这次能力影响，不会醉酒。' : undefined;
   if (operation !== 'kill' && operation !== 'kill-character' && operation !== 'settle-poison' && operation !== 'assassinate') return;
   if (protectedTarget) return protectionText(preview, name, role);

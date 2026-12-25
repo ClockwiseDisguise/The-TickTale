@@ -15,6 +15,7 @@ import type { AbilityInstanceId } from '../status/status-effects.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { RandomSource } from '../ports/random-source.js';
 import { assertValidSetup } from '../rules/setup.js';
+import { resolveSetupParticipant } from '../rules/setup-character-rules.js';
 import { assertCommand } from './command.js';
 import type { Command, CommandType } from './command.js';
 import { createContextFactory } from './context.js';
@@ -245,6 +246,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
             const plugin = registry.get(player.role)!;
             if (plugin.setup?.initialization === 'beforeFirstNight') await plugin.hooks.onSetup?.(contexts.buildContext(player));
           }
+          recordOutsiderAdjustments(created, request, registry);
           return;
         }
         inPreSetup = true;
@@ -478,6 +480,28 @@ function recordIdentity(state: GameState, recipientSeat: number, known: PlayerKn
     audience:{kind:'seat',seat:recipientSeat},
     event:{type:'information.received',recipientSeat,displayRole:known.role,channel:'setup',actualMessage:{type:'identity',...known}},
   });
+}
+
+/** 按开局声明逐个记录增减，包括互相抵消的调整。任意外来者配比覆盖数值调整。 */
+function recordOutsiderAdjustments(state: GameState, request: StartGameRequest, registry: CharacterRegistry) {
+  const view = { seats: request.seats, scriptRoles: request.script.roles, registry };
+  const adjustments = new Map<string, { seat: number; countDelta: number }>();
+  for (const { seat, role } of request.seats) {
+    const character = registry.get(role)!;
+    const owner = resolveSetupParticipant({ player: { seat, role, alignment: initialAlignment(character.team) }, character },
+      view, request.setupChoices?.get(seat));
+    const delta = owner.character.setup?.outsiderDelta;
+    if (delta === 'any') return;
+    const countDelta = typeof delta === 'number' ? delta : request.outsiderChoices?.get(seat);
+    if (countDelta && !adjustments.has(role)) adjustments.set(role, { seat, countDelta });
+  }
+  for (const [role, { seat, countDelta }] of adjustments) {
+    // 男爵等插件可能已在初始化钩子中记录。
+    if (state.journal.entries.some(({event}) => event.type === 'setup.applied'
+      && event.role === role && event.rule === 'outsiderDelta')) continue;
+    recordGameEvent(state, { audience: { kind: 'truth' }, actorSeat: seat,
+      event: { type: 'setup.applied', abilityKey: 'setup', role, rule: 'outsiderDelta', countDelta } });
+  }
 }
 
 async function dealIdentities(

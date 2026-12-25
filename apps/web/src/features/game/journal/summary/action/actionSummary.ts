@@ -48,7 +48,15 @@ export function actionSummary(entries: JournalEntry[], history: readonly Journal
     if (text !== undefined) return text;
   }
 
-  const receipt = receivedSummary(entries, history, reader);
+  // 转移记录已包含原选。只折叠确实与本次单目标选择对应的记录，玩家仍按原选回看。
+  const redirectEntry = reader.storyteller && choiceEvents.length === 1 ? entries.find(({ event }) => {
+    if (event.type !== 'rule.applied' || !event.redirect) return false;
+    const selected = choiceEvents[0]!;
+    return selected.type === 'choice.made' && 'seats' in selected.selection && selected.selection.seats.length === 1
+      && selected.chooserSeat === event.redirect.chooserSeat && selected.selection.seats[0] === event.targetSeat
+      && entries.some(item => item.event === selected && item.seq === event.redirect!.choiceSeq);
+  }) : undefined;
+  const receipt = receivedSummary(redirectEntry ? entries.filter(item => item.event !== choiceEvents[0]) : entries, history, reader);
   const grimoire = entries.filter(entry => entry.event.type === 'grimoire.display');
   const misregistrations = eventsOf(entries, 'registration.resolved')
     .filter(item => JSON.stringify(item.before) !== JSON.stringify(item.after))
@@ -96,7 +104,7 @@ export function actionSummary(entries: JournalEntry[], history: readonly Journal
     ? `${subject(actorSeat, start.role, reader)}发动能力，` : '';
   const summonTarget = reader.storyteller && start?.abilityKey === 'summon'
     ? eventsOf(entries, 'ruling.made').find(ruling => ruling.rule === 'choosePlayer' && ruling.role === 'summoner')?.answer : undefined;
-  let choice = combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride);
+  let choice = redirectEntry ? undefined : combinedChoicesClause(choiceEvents, reader, exchange ? undefined : roleOverride);
   if (start?.abilityKey === 'summon' && start.role === 'summoner') {
     const early = entries[0]?.phase === 'night' && entries[0].day === 1;
     const role = choiceEvents.flatMap(item => item.type === 'choice.made' && 'role' in item.selection ? [item.selection.role] : [])[0];
@@ -164,7 +172,7 @@ export function actionSummary(entries: JournalEntry[], history: readonly Journal
   const identityParts = summarizeIdentityAndAlignment(entries, reader);
   const setupParts = entries.filter(entry => entry.event.type === 'setup.applied').map(entry => compactEntry(entry, reader));
   const ruleParts = entries.filter(entry =>
-    entry.event.type === 'rule.applied' && !(entry.event.rule === 'abilityConsumed' && result) && entry.event.rule !== 'appearedDead'
+    entry !== redirectEntry && entry.event.type === 'rule.applied' && !(entry.event.rule === 'abilityConsumed' && result) && entry.event.rule !== 'appearedDead'
   ).map(entry => compactEntry(entry, reader));
   const summonedZombuul = start?.abilityKey === 'summon'
     ? eventsOf(entries, 'identity.changed').find(change => change.after === 'zombuul')?.seat : undefined;
@@ -218,9 +226,16 @@ export function actionSummary(entries: JournalEntry[], history: readonly Journal
   }
 
   // Choice + death(s) (e.g. Demon attack, Assassin, Gambler wrong guess, Godfather):
-  const parts: string[] = [];
+  const parts: string[] = redirectEntry ? [compactEntry(redirectEntry, reader)] : [];
   let choiceEmitted = false;
-  if (choiceClause && deaths.length > 0) {
+  const poison = entries.find(({ event }) => event.type === 'effect.changed' && event.role === 'zhen'
+    && event.kind === 'poisoned' && event.state === 'active' && event.targetSeat === firstDeath?.seat);
+  if (choiceClause && poison && firstDeath && poison.seq < entries.find(item => item.event === firstDeath)!.seq) {
+    parts.push(sentence(choiceClause), ...effectAndStatusParts);
+    effectAndStatusParts.length = 0;
+    for (const death of deaths) parts.push(sentence(deathOutcomeClause(death, actorSeat, reader, false)));
+    choiceEmitted = true;
+  } else if (choiceClause && deaths.length > 0) {
     if (delegatedAttack && deaths.length === attack.targets.length && deaths.every((death, index) =>
       death.seat === attack.targets[index] && death.outcome === 'killed' && death.sourceSeat === actorSeat && !death.bypassedPreventions?.length)) {
       parts.push(`${choice}，说书人指定的${joinNames(attack.targets, reader)}死亡。`);

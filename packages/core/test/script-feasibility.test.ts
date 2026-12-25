@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
-import { scriptFeasibility, scriptPlayerLimit } from '../src/rules/setup.js';
+import { expectedSetupComposition, poolPlans, scriptFeasibility, scriptPlayerLimit } from '../src/rules/setup.js';
 import type { SetupScript } from '../src/rules/setup.js';
 import { makeRegistry } from './night-test-kit.js';
 
@@ -18,6 +18,18 @@ const scriptOf = (roles: readonly CharacterPlugin[], minPlayers = 5, maxPlayers 
 describe('scriptPlayerLimit', () => {
   const outsider: CharacterPlugin = { id: 'outsider', team: 'outsider', hooks: {} };
   const limit = (roles: CharacterPlugin[], min = 5, max = 15) => scriptPlayerLimit(scriptOf(roles, min, max), makeRegistry(roles));
+
+  it('只有三名爪牙且一名允许任意外来者时，15 人规划保留所有可分配的配比', () => {
+    const roles = [...townsfolk(13), outsider, minion, { ...minion, id: 'second' },
+      { ...minion, id: 'flexible', setup: { outsiderDelta: 'any' as const } }, demon];
+    const registry = makeRegistry(roles);
+    const script = scriptOf(roles);
+    expect(expectedSetupComposition(15, ['flexible'], registry)).toBeNull();
+    expect(scriptPlayerLimit(script, registry)).toBe(15);
+    expect(scriptFeasibility(script, registry).players.at(-1)?.roles).toContain('flexible');
+    expect(poolPlans(script, 15, registry).map(plan =>
+      plan.pools.find(pool => pool.roles.includes(outsider.id))?.count)).toEqual([0, 1]);
+  });
 
   it('只在能够完成配比并留足三个场外善良身份时开放常规七人以上的局', () => {
     expect(limit([...townsfolk(7), minion, demon])).toBe(5);

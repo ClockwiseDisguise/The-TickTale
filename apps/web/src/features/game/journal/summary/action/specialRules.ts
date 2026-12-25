@@ -1,8 +1,40 @@
 import { rolesAt } from '../../journalOpening';
 import { journalRoleName } from '../../journalRendering';
-import { factionName, joinSubjects, seatName } from '../../summaryText';
+import { factionName, groupAnswer, joinSubjects, seatName } from '../../summaryText';
 import { deathOutcomeClause, eventOf, eventsOf } from '../shared';
 import type { ActionRule } from './context';
+
+// 这些行动先确定计划，触发时另记实际结果。不能把计划一直显示成待办。
+const plannedActionRule: ActionRule = ({ reader, result, entries, actorWho, actorSeat, cause }) => {
+  if (!reader.storyteller || !result) return;
+  const { role, abilityKey, outcome, targetSeat } = result;
+  const target = targetSeat && seatName(targetSeat, reader);
+  if (role === 'jinyiwei' && abilityKey === 'sacrifice' && outcome === 'effective' && target)
+    return `${actorWho}代替${target}死亡。`;
+  if (outcome === 'scheduled') {
+    if (role === 'jinyiwei' && abilityKey === 'protect' && target)
+      return `${actorWho}选择保护${target}，在下个黄昏前为其代死。`;
+    if (role === 'nichen' && abilityKey === 'pair' && target)
+      return `${actorWho}与${target}结对，任一方被处决时另一方可能转为邪恶。`;
+    if (role === 'xaan' && abilityKey === 'poison-townsfolk')
+      return `${actorWho}的群体中毒被拦截，延至黎明重新判定。`;
+  }
+  const replies = eventsOf(entries, 'group-choice.resolved').filter(reply => reply.seat === actorSeat && reply.value !== undefined);
+  const first = replies[0];
+  if (role === 'fangshi' && abilityKey === 'chooseNight' && first)
+    return `${actorWho}选择在${first.optionLabel ?? `第${first.value}夜`}获知在场角色。`;
+  if (role === 'dagengren' && abilityKey === 'guess' && first)
+    return `${actorWho}猜测本夜首名死者与自己的距离为${first.value}${outcome === 'ineffective' ? `，${cause}，猜测无效` : ''}。`;
+  const selected = eventOf(entries, 'choice.made')?.selection;
+  if (!selected || !('role' in selected)) return;
+  const chosen = journalRoleName(selected.role);
+  if (role === 'xionghaizi' && abilityKey === 'mischief' && outcome === 'scheduled')
+    return `${actorWho}选择了${chosen}，令其在下个黄昏前获得错误信息。`;
+  if (role === 'niangjiushi' && abilityKey === 'brew' && replies.length) {
+    const values = replies.map(reply => reply.optionLabel ?? groupAnswer(reply.value, reader) ?? journalRoleName(String(reply.value)));
+    return `${actorWho}为${chosen}下次获得的信息拟定了「${values.join('、')}」${outcome === 'scheduled' ? '' : '，本次未生效'}。`;
+  }
+};
 
 // A mandatory pass records a timing constraint, not a choice to decline.
 const mandatoryPassRule: ActionRule = ctx => {
@@ -172,6 +204,7 @@ const exorciseCrossSeatNoticeRule: ActionRule = ctx => {
 };
 
 export const specialRules: readonly ActionRule[] = [
+  plannedActionRule,
   mandatoryPassRule,
   surviveFirstDeathRule,
   statementRule,
