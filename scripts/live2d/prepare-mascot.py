@@ -69,7 +69,7 @@ def strip_sound_references(model: dict) -> None:
 
 
 def prepare_actions(model: dict) -> None:
-    # Cubism automatically plays Idle. Keep exporter commands outside its file loader.
+    # Reserve Idle for Cubism autoplay. The web client schedules RelaxedIdle after a pause.
     motions = model["FileReferences"]["Motions"]
     commands = {}
     for group, entries in list(motions.items()):
@@ -80,9 +80,9 @@ def prepare_actions(model: dict) -> None:
         elif not all(entry.get("File") for entry in entries):
             raise ValueError(f"mixed command and file indices in {group}")
         elif group in ("Tick2", "Tick3"):
-            if "Idle" in motions:
+            if "RelaxedIdle" in motions:
                 raise ValueError("multiple idle groups")
-            motions["Idle"] = motions.pop(group)
+            motions["RelaxedIdle"] = motions.pop(group)
     model["Commands"] = commands
 
 

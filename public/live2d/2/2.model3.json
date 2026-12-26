@@ -314,7 +314,7 @@
           ]
         }
       ],
-      "Idle": [
+      "RelaxedIdle": [
         {
           "Name": "睡着了（待机）",
           "File": "Motions_Tick3_0_File_0.json",

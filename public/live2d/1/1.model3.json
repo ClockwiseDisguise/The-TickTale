@@ -125,7 +125,7 @@
           ]
         }
       ],
-      "Idle": [
+      "RelaxedIdle": [
         {
           "Name": "Wink（待机）",
           "File": "Motions_6_1_File_0.json",

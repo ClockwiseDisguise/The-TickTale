@@ -164,7 +164,7 @@
           ]
         }
       ],
-      "Idle": [
+      "RelaxedIdle": [
         {
           "Name": "笑一笑（待机）",
           "File": "Motions_Tick2_0_File_0.json",

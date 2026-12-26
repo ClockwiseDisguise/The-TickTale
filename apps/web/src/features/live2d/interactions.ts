@@ -21,8 +21,18 @@ export function startInteractions(player: L2D, config: MascotConfig) {
   const files = player.getMotions();
   const variables = new Map<string, number>();
   let timer: number | undefined;
-  let pending: { group: string; index: number; next: string } | undefined;
+  let idleTimer: number | undefined;
+  let active: { group: string; index: number; next?: string } | undefined;
   let disposed = false;
+
+  function scheduleIdle() {
+    window.clearTimeout(idleTimer);
+    if (disposed || active || !groups.RelaxedIdle?.length) return;
+    idleTimer = window.setTimeout(() => {
+      if (document.hidden) scheduleIdle();
+      else run('RelaxedIdle');
+    }, 60_000 + Math.random() * 60_000);
+  }
 
   function eligible(action: Action) {
     return action.VarFloats?.every(({ Type, Code, Name }) => {
@@ -48,6 +58,7 @@ export function startInteractions(player: L2D, config: MascotConfig) {
     if (!selected) return;
     const { action, index } = selected;
     window.clearTimeout(timer);
+    window.clearTimeout(idleTimer);
     for (const { Name, Type, Code } of action.VarFloats ?? []) {
       if (Type !== 2) continue;
       const [op, value] = Code.split(' ');
@@ -57,21 +68,24 @@ export function startInteractions(player: L2D, config: MascotConfig) {
     if (action.Expression) player.setExpression(action.Expression);
     const next = action.NextMtn;
     if (action.File) {
-      pending = next ? { group, index, next } : undefined;
-      player.playMotion(group, index, 3);
+      active = { group, index, next };
+      player.playMotion(group, index, group === 'RelaxedIdle' ? 1 : 3);
     } else if (next) {
       timer = window.setTimeout(() => run(next), action.MotionDuration ?? 750);
+    } else {
+      scheduleIdle();
     }
   }
 
   player.on('motionend', (group, index) => {
-    if (pending?.group !== group || pending.index !== index) return;
-    const { next } = pending;
-    pending = undefined;
-    run(next);
+    if (active?.group !== group || active.index !== index) return;
+    const { next } = active;
+    active = undefined;
+    if (next) run(next);
+    else scheduleIdle();
   });
-  // Cubism automatically selects another Idle after Start or any foreground motion.
-  run('Start');
+  if (groups.Start?.length) run('Start');
+  else scheduleIdle();
   const shortcuts = Object.entries(groups).flatMap(([group, actions]) =>
     actions.filter(action => action.Name.includes('（按键）') || group === '绳子开关#5')
       .map(action => group + ':' + action.Name));
@@ -90,7 +104,8 @@ export function startInteractions(player: L2D, config: MascotConfig) {
     dispose() {
       disposed = true;
       window.clearTimeout(timer);
-      pending = undefined;
+      window.clearTimeout(idleTimer);
+      active = undefined;
     },
   };
 }
