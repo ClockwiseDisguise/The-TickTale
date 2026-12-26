@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   l2d@2.1.1:
-    hash: 620b6b3ead77e7f3d82162ca3038ee23f975ee4bfa6d941439bce5ce1bf876c1
+    hash: 39a4901aea907658688e48b72ce4141c9c13a319a2a82c94b0624964b3959b31
     path: patches/l2d@2.1.1.patch
 
 importers:
@@ -103,7 +103,7 @@ importers:
         version: link:../../packages/protocol
       l2d:
         specifier: 2.1.1
-        version: 2.1.1(patch_hash=620b6b3ead77e7f3d82162ca3038ee23f975ee4bfa6d941439bce5ce1bf876c1)
+        version: 2.1.1(patch_hash=39a4901aea907658688e48b72ce4141c9c13a319a2a82c94b0624964b3959b31)
       lucide-react:
         specifier: ^0.468.0
         version: 0.468.0(react@19.3.1)
@@ -2750,7 +2750,7 @@ snapshots:
     transitivePeerDependencies:
       - '@noble/hashes'
 
-  l2d@2.1.1(patch_hash=620b6b3ead77e7f3d82162ca3038ee23f975ee4bfa6d941439bce5ce1bf876c1): {}
+  l2d@2.1.1(patch_hash=39a4901aea907658688e48b72ce4141c9c13a319a2a82c94b0624964b3959b31): {}
 
   loupe@3.2.1: {}
 

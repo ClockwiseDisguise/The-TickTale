@@ -1,1 +1,3 @@
 *.sh text eol=lf
+# Preserve pnpm patch hashes and the unified diff context prefix before tabs.
+patches/*.patch text eol=lf whitespace=-space-before-tab

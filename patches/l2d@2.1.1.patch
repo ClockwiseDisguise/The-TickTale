@@ -1,5 +1,5 @@
 diff --git a/dist/index.js b/dist/index.js
-index 3d813a9fd7d6965a94ed1cc813d13bb92314aaca..256f13e3274fcbe77a00a0db2eefc0d46e3371f2 100644
+index 3d813a9fd7d6965a94ed1cc813d13bb92314aaca..29aa11238efb86d333439804ac4fc39f7bf9f62a 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -7681,7 +7681,9 @@ var Q = /* @__PURE__ */ function(e) {
@@ -13,7 +13,53 @@ index 3d813a9fd7d6965a94ed1cc813d13bb92314aaca..256f13e3274fcbe77a00a0db2eefc0d4
  	}
  	getMotionSoundFileName(e, t) {
  		return this.isExistMotionSoundFile(e, t) ? this._jsonValue[Q.FrequestNode_Motions].getValueByString(e).getValueByIndex(t).getValueByString(this.soundPath).getRawString() : "";
-@@ -10751,9 +10753,11 @@ var fo = class extends La {
+@@ -8146,7 +8148,9 @@ var Sn = 30, Cn = .01, wn = class {
+ 		return this._faceY;
+ 	}
+ 	set(e, t) {
+-		this._faceTargetX = e, this._faceTargetY = t;
++		const radius = Math.max(1, Math.hypot(e, t));
++		this._faceTargetX = e / radius;
++		this._faceTargetY = t / radius;
+ 	}
+ }, Tn;
+ (function(e) {
+@@ -10342,12 +10346,23 @@ var Wa = class extends Ba {
+ var Ka = class extends Ba {
+ 	constructor(e, t, n) {
+ 		super(n ?? za.CubismUpdateOrder_Drag), this._look = e, this._dragManager = t;
++		this._eyeX = this._eyeY = 0;
++		this._eyes = an.create();
++		this._eyes.setParameters([
++			new on(X.getIdManager().getId(Z.ParamEyeBallX), 1, 0, 0),
++			new on(X.getIdManager().getId(Z.ParamEyeBallY), 0, 1, 0)
++		]);
+ 	}
+ 	onLateUpdate(e, t) {
+ 		if (!e) return;
+ 		this._dragManager.update(t);
+ 		let n = this._dragManager.getX(), r = this._dragManager.getY();
+ 		this._look.updateParameters(e, n, r);
++		// Eyes cover 90% of the remaining distance in 75 ms, independently of head inertia.
++		const alpha = 1 - Math.exp(-Math.LN10 * Math.max(0, t) / 0.075);
++		this._eyeX += (this._dragManager._faceTargetX - this._eyeX) * alpha;
++		this._eyeY += (this._dragManager._faceTargetY - this._eyeY) * alpha;
++		this._eyes.updateParameters(e, this._eyeX, this._eyeY);
+ 	}
+ }, qa;
+ (function(e) {
+@@ -10701,9 +10716,7 @@ var fo = class extends La {
+ 				new on(this._idParamAngleX, 30, 0, 0),
+ 				new on(this._idParamAngleY, 0, 30, 0),
+ 				new on(this._idParamAngleZ, 0, 0, -30),
+-				new on(this._idParamBodyAngleX, 10, 0, 0),
+-				new on(X.getIdManager().getId(Z.ParamEyeBallX), 1, 0, 0),
+-				new on(X.getIdManager().getId(Z.ParamEyeBallY), 0, 1, 0)
++				new on(this._idParamBodyAngleX, 10, 0, 0)
+ 			];
+ 			this._look.setParameters(e);
+ 			let t = new Ka(this._look, this._dragManager);
+@@ -10751,9 +10764,11 @@ var fo = class extends La {
  		this._model.update();
  	}
  	startMotion(e, t, n, r, i) {
@@ -26,7 +72,7 @@ index 3d813a9fd7d6965a94ed1cc813d13bb92314aaca..256f13e3274fcbe77a00a0db2eefc0d4
  			this.onMotionStart({
  				group: e,
  				index: t,
-@@ -10767,14 +10771,14 @@ var fo = class extends La {
+@@ -10767,14 +10782,14 @@ var fo = class extends La {
  				file: a
  			});
  		} : void 0), c = `${e}_${t}`, l = this._motions.get(c), u = !1;
@@ -44,7 +90,7 @@ index 3d813a9fd7d6965a94ed1cc813d13bb92314aaca..256f13e3274fcbe77a00a0db2eefc0d4
  		else l.setBeganMotionHandler(o), l.setFinishedMotionHandler(s);
  		let d = this._modelSetting.getMotionSoundFileName(e, t);
  		if (d.localeCompare("") != 0) {
-@@ -10820,6 +10824,7 @@ var fo = class extends La {
+@@ -10820,6 +10835,7 @@ var fo = class extends La {
  	preLoadMotionGroup(e) {
  		for (let t = 0; t < this._modelSetting.getMotionCount(e); t++) {
  			let n = this._modelSetting.getMotionFileName(e, t), r = `${e}_${t}`;
@@ -52,3 +98,11 @@ index 3d813a9fd7d6965a94ed1cc813d13bb92314aaca..256f13e3274fcbe77a00a0db2eefc0d4
  			this._debugMode && Mt.printMessage(`[APP]load motion: ${n} => [${r}]`), fetch(`${this._modelHomeDir}${n}`).then((e) => {
  				if (e.ok) return e.arrayBuffer();
  				if (e.status >= 400) return J(`Failed to load file ${this._modelHomeDir}${n}`), /* @__PURE__ */ new ArrayBuffer(0);
+@@ -11468,6 +11484,7 @@ var Eo = class extends So {
+ 		this._subdelegates[0].getLive2DManager().onDrag(t, n);
+ 	}
+ 	onMouseEnd(e) {
++		if (e.relatedTarget) return;
+ 		this._isModelReady() && this._subdelegates[0].getLive2DManager().onDrag(0, 0);
+ 	}
+ 	onTap(e) {
