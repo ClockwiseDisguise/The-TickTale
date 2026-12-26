@@ -10,7 +10,7 @@ import { consoleLogger, type Logger } from './infrastructure/logger.js';
 import { createSinglePlayerService } from './application/simulator/single-player.js';
 import { createGuestStorytellers } from './application/simulator/guest-storyteller.js';
 import { createRoomGuests } from './application/rooms/guest-sessions.js';
-import { createInMemoryModeUsageRepository, createInMemoryStorySaveRepository } from '@ticktale/persistence';
+import { createInMemoryGuestStoryStore, createInMemoryModeUsageRepository, createInMemoryStorySaveRepository } from '@ticktale/persistence';
 import { createModeUsage } from './application/records/mode-usage.js';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
@@ -102,7 +102,13 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
     const retentionMs = (config.llmTraceRetentionDays ?? 7) * 86_400_000;
     const roomGuests = createRoomGuests(config.cookieName, now, usage.tracking);
-    await usage.repository.recover();
+    guestStorytellers = createGuestStorytellers(now, (clock, progression) =>
+      createApplication(container, config.cookieName, {
+        registry, logger, ...progression, now: clock, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
+        guestTracking: usage.tracking,
+      }), usage.tracking, container.guestStories ?? createInMemoryGuestStoryStore(), container.gameArchive, usage.record);
+    const recoverable = await guestStorytellers.recover();
+    await usage.repository.recover(recoverable.map(row => row.code));
     const pruneGuests = async () => {
       const before = now() - 90 * 86_400_000;
       await container.gameArchive.pruneGuests(before);
@@ -110,12 +116,12 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     };
     await pruneGuests();
     let nextPrune = now() + 86_400_000;
-    await container.gameArchive.interruptRunning(now());
+    await container.gameArchive.interruptRunning(now(), recoverable.map(row => row.gameId));
     await container.llmRequests.interruptPending(now());
     await container.llmRequests.expireBodies(now(), retentionMs);
     retentionTimer = setInterval(() => {
-      void guestStorytellers?.expire().catch(error => logger.error('guest cleanup failed', error));
       expiring ??= Promise.all([
+        guestStorytellers?.expire().catch(error => logger.error('guest cleanup failed', error)),
         ...(now() >= nextPrune ? [pruneGuests().then(() => { nextPrune = now() + 86_400_000; })
           .catch(error => logger.error('guest usage cleanup failed', error))] : []),
         runtime?.expireRoomGuests()?.catch(error => logger.error('room guest cleanup failed', error)),
@@ -134,13 +140,6 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         onStoryDeal: () => usage.record('accountDeals'),
       }),
     });
-    guestStorytellers = createGuestStorytellers(now, (clock, progression) => {
-      // 可恢复的进度只保留在内存，复盘与其他对局共用归档。
-      return createApplication(container, config.cookieName, {
-        registry, logger, ...progression, now: clock, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
-        guestTracking: usage.tracking,
-      });
-    }, usage.tracking);
     const app = runtime.application;
     const socketApp = release.verifying() ? { ...app, resolveSession(cookie: string | undefined) {
       if (release.verifying()) return Promise.reject(new Error('版本验收中'));

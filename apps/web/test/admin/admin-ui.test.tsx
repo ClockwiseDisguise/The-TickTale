@@ -11,7 +11,7 @@ import { profile } from '../fixtures/snapshots';
 
 const admin = { ...profile, role: 'admin' as const };
 const metrics = { sessions: 2, requests: 7, starts: 3, running: 1, finished: 1, interrupted: 1 };
-const guests = { room: { ...metrics, active: 1 }, 'live-storytelling': { ...metrics, active: 0 } };
+const guests = { room: { ...metrics, active: 1 }, 'live-storytelling': { ...metrics, active: 0, interruptions: { 'guest-exit': 1 } } };
 const account = { ...profile, id: 'target', username: 'alice', displayName: '爱丽丝', avatar: null, status: 'active' };
 beforeEach(() => {
   clearRemarks();
@@ -165,10 +165,10 @@ it('游客统计只读取游客数据，能查看已退出的线下局、按日�
 });
 
 const game = { gameId: 'first', source: 'live-storytelling', roomId: null, roster: 'human', storytellerType: 'human',
-  title: '第一局剧本', seatCount: 7, scriptName: '暗流涌动', startedAt: 100, endedAt: 1000, status: 'interrupted',
+  title: '第一局剧本', seatCount: 7, scriptName: '暗流涌动', startedAt: 100, endedAt: 1000, status: 'interrupted', interruptionReason: 'guest-exit',
   winner: null, revealed: false, incomplete: false, guest: { codes: ['AA2F'], identity: 'guest' } };
 const visit = { code: 'AA2F', mode: 'live-storytelling', createdAt: 10, lastActionAt: 1000, phase: '第 2 天 · 投票',
-  scriptName: game.scriptName, seatCount: 7, gameId: game.gameId, roomId: null, status: game.status };
+  scriptName: game.scriptName, seatCount: 7, gameId: game.gameId, roomId: null, status: game.status, interruptionReason: game.interruptionReason };
 const usage = { guests, visitors: { total: 1, items: [visit] }, days: [{
   day: '2026-12-21', room: metrics, 'live-storytelling': metrics,
   guestRooms: 3, guestJoins: 4, guestGames: 3, guestDeals: 3, untrackedGames: 2, untrackedDeals: 5,
@@ -203,6 +203,17 @@ it('从游客开局统计按发牌日、模式和状态查看对局，不展示�
   await screen.findByText(/#AA2F/);
   expect(screen.getByDisplayValue('昨天')).toBeTruthy();
 });
+it('从中断原因分项查看相同模式和原因的对局', async () => {
+  renderHistory('usage', ({ pathname, searchParams: query }) => {
+    if (pathname === '/api/admin/games' && query.get('identity') === 'with-guests'
+      && query.get('source') === 'live-storytelling' && query.get('status') === 'interrupted'
+      && query.get('interruptionReason') === 'guest-exit') return { items: [game], nextCursor: null };
+  });
+  fireEvent.click(await screen.findByRole('button', { name: '已中断 · 原因' }));
+  fireEvent.click(screen.getByRole('button', { name: '线下说书 · 游客清除本局 1 局' }));
+  const list = await screen.findByRole('table', { name: '对局列表' });
+  expect(within(list).getByText('游客清除本局')).toBeTruthy();
+});
 it('游客明细只显示最近一局和最后手动操作时间，直接打开统一复盘', async () => {
   renderHistory('usage', ({ pathname }) => {
     if (pathname === '/api/admin/games/first') return { ...game, participants: [], incomplete: true };
@@ -212,9 +223,11 @@ it('游客明细只显示最近一局和最后手动操作时间，直接打开�
   expect(list.textContent).toContain('08:00');
   expect(list.textContent).not.toMatch(/最近连接|相关操作|关联对局|编号有效|进入或恢复/);
   expect(visitors.getByText(/第 2 天 · 投票/)).toBeTruthy();
+  expect(visitors.getByText(/游客清除本局/)).toBeTruthy();
   expect(visitors.getAllByRole('button')).toHaveLength(1);
   fireEvent.click(visitors.getByRole('button', { name: '查看对局' }));
   await screen.findByText('第一局剧本');
+  expect(screen.getByText('游客清除本局')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '返回游客统计' }));
   await screen.findByText(/#AA2F/);
 });

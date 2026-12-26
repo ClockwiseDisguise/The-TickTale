@@ -1,5 +1,6 @@
-import { simulationCreateSchema, simulationOperationSchema, simulationResponseSchema } from '@ticktale/protocol';
+import { guestStoryOpenSchema, simulationOperationSchema, simulationResponseSchema } from '@ticktale/protocol';
 import { SinglePlayerError } from '../../../application/simulator/error.js';
+import { guestTtlSeconds } from '../../../application/simulator/guest-storyteller.js';
 import { readJsonBody } from '../body.js';
 import { guardRateLimit, guardRateLimitKey, parseBody, pathIdentifier, sendJson, type RouteRequest } from '../context.js';
 import { readCookie } from '../cookies.js';
@@ -20,26 +21,30 @@ export function createGuestRoutes(deps: HttpDependencies) {
     if (!guests || (path !== base && !path.startsWith(base + '/'))) return false;
     if (method !== 'POST') throw new HttpError(405, 'invalid-request', '仅支持 POST');
     const cookie = readCookie(req.headers.cookie, name) ?? '';
+    const renew = (token: string) => res.setHeader('Set-Cookie', `${name}=${token}; Max-Age=${guestTtlSeconds}; ${flags}`);
     const body = await readJsonBody(req, deps.bodyLimitBytes);
     try {
       if (path === base) {
-        const { mode } = parseBody(simulationCreateSchema, body);
+        const { mode, hadProgress } = parseBody(guestStoryOpenSchema, body);
         if (mode !== 'live-storytelling') throw new HttpError(403, 'forbidden', '游客仅可使用线下说书');
         if (cookie) guardRateLimitKey(operations, cookie);
-        const { token, response } = await guests.open(cookie, () => guardRateLimit(creation, req, base));
-        if (cookie !== token) res.setHeader('Set-Cookie', `${name}=${token}; ${flags}`);
+        const { token, response } = await guests.open(cookie, () => guardRateLimit(creation, req, base), hadProgress);
+        renew(token);
         sendJson(res, 200, simulationResponseSchema.parse(response));
       } else {
         const parts = path.slice(base.length + 1).split('/');
         const id = pathIdentifier(parts[0]!);
         guardRateLimitKey(operations, cookie);
-        if (parts.length === 2 && parts[1] === 'end') {
-          await guests.end(cookie, id);
-          res.setHeader('Set-Cookie', `${name}=; Max-Age=0; ${flags}`);
+        if (parts.length === 2 && (parts[1] === 'end' || parts[1] === 'keep')) {
+          const keep = parts[1] === 'keep';
+          await guests.leave(cookie, id, keep);
+          if (keep) renew(cookie);
+          else res.setHeader('Set-Cookie', `${name}=; Max-Age=0; ${flags}`);
           sendJson(res, 200, { ok: true });
         } else if (parts.length === 1) {
           const operation = parseBody(simulationOperationSchema, body);
-          const response = await guests.operate(cookie, id, operation);
+          const { response, renew: shouldRenew } = await guests.operate(cookie, id, operation);
+          if (shouldRenew) renew(cookie);
           sendJson(res, 200, simulationResponseSchema.parse(response));
         } else throw new HttpError(404, 'invalid-request', '未知的游客操作');
       }

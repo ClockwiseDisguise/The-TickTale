@@ -35,6 +35,8 @@ export function archiveUpdate(game: GameArchiveSummary, changes: GameArchiveUpda
     : changes.endedAt ?? (status === 'finished' && game.status === 'running' ? game.endedAt : null);
   return {
     ...metadata, status, endedAt,
+    // 重试或后续清理不能改写先前的原因。恢复后完成对局要同时清掉原因。
+    interruptionReason: status === 'interrupted' ? game.interruptionReason ?? changes.interruptionReason ?? null : null,
     winner: game.winner ?? (status === 'finished' ? changes.winner ?? null : null),
     revealed: game.revealed || (status === 'finished' && changes.revealed === true),
     incomplete,
@@ -72,9 +74,9 @@ export function archiveParticipantUpdate(
 }
 
 export function projectArchiveSummary(game: GameArchiveSummary, viewer: GameArchiveViewer): GameArchiveSummary {
-  const { starterDisplayName, starterUsername, progress, deal, ...summary } = game;
+  const { starterDisplayName, starterUsername, progress, deal, interruptionReason, ...summary } = game;
   if (viewer.kind === 'admin') return { ...summary, starterDisplayName, starterUsername,
-    ...(progress && { progress }), ...(deal && { deal }) };
+    ...(progress && { progress }), ...(deal && { deal }), ...(interruptionReason && { interruptionReason }) };
   return game.revealed ? summary : { ...summary, winner: null };
 }
 

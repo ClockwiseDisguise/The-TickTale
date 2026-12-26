@@ -148,10 +148,14 @@ function archiveContract(repository: () => GameArchiveRepository, statsRepositor
     ]);
     expect((await archive.detail(asAdmin, gameId))?.participants[1]?.role).toBe('imp');
 
-    await archive.update(gameId, { status: 'interrupted', endedAt: 1_500, revealed: true });
+    await archive.update(gameId, { status: 'interrupted', endedAt: 1_500, revealed: true, interruptionReason: 'save-switch' });
+    await archive.update(gameId, { status: 'interrupted', endedAt: 1_550, interruptionReason: 'server-restart' });
+    expect(await archive.detail(asAdmin, gameId)).toMatchObject({ interruptionReason: 'save-switch', endedAt: 1_500 });
+    expect(await archive.detail(viewer(human), gameId)).not.toHaveProperty('interruptionReason');
     expect(await archive.detail(viewer(human), gameId)).toMatchObject({ status: 'interrupted', revealed: false });
     expect((await archive.events(viewer(human), gameId, query))?.items.map(row => row.id)).toEqual(['visible:1']);
     await archive.update(gameId, { status: 'finished', winner: 'good', endedAt: 1_900, revealed: true });
+    expect(await archive.detail(asAdmin, gameId)).not.toHaveProperty('interruptionReason');
     expect(await archive.detail(viewer(human), gameId)).toMatchObject({ status: 'finished', winner: 'good', revealed: true });
     expect((await archive.events(viewer(human), gameId, query))?.items.map(row => row.payload)).toEqual([
       privateEvent.payload, truthEvent.payload,

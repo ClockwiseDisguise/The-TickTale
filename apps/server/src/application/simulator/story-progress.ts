@@ -103,7 +103,7 @@ function mapSeats(draft: LiveDraft, state: SimulationState): LiveDraft {
   return { ...draft, seatCount: room.seatCount, seatIds, rolePresets };
 }
 
-export async function writeStory(repository: StorySaveRepository, owner: string, row: StorySave) {
+export async function writeStory(repository: Pick<StorySaveRepository, 'put'>, owner: string, row: StorySave) {
   const result = await repository.put(owner, row, row.version - 1);
   if (result === 'limit') throw new SinglePlayerError(409, 'room-full');
   if (result !== 'saved') throw new SinglePlayerError(409, 'version-conflict');

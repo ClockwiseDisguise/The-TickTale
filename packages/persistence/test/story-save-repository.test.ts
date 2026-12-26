@@ -116,6 +116,30 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
       .toMatchObject({ active: 0, sessions: 1, requests: 2 });
   });
 
+  it('启动保护可续玩的游客身份和对局，按每局原始中断原因汇总和筛选', async () => {
+    const usage = usageRepository();
+    const day = '2026-12-21';
+    const period = { first: day, last: day };
+    await usage.saveVisit(guest, day);
+    await usage.saveVisit({ ...guest, code: 'OTHER' }, day);
+    await usage.recover([guest.code]);
+    expect((await usage.readVisit(guest.code))?.closed).toBeNull();
+    expect((await usage.readVisit('OTHER'))?.closed).toBe('restart');
+    const old = await start('old');
+    const protectedGame = await start('protected');
+    const orphan = await start('orphan');
+    await archive.update(old, { status: 'interrupted', endedAt: midnight + 1 });
+    expect(await archive.interruptRunning(midnight + 2, [protectedGame])).toBe(1);
+    expect((await archive.detail(asAdmin, protectedGame))?.status).toBe('running');
+    expect((await archive.detail(asAdmin, orphan))?.interruptionReason).toBe('server-restart');
+    await archive.update(protectedGame, { status: 'interrupted', endedAt: midnight + 3, interruptionReason: 'restart' });
+    expect((await usage.report(period, 0)).room.interruptions).toEqual({ unknown: 1, 'server-restart': 1, restart: 1 });
+    expect((await archive.list(asAdmin, { limit: 10, interruptionReason: 'unknown' })).items).toMatchObject([{ gameId: old }]);
+    expect((await archive.list(asAdmin, { limit: 10, interruptionReason: 'restart' })).items).toMatchObject([{ gameId: protectedGame }]);
+    expect((await usage.visits({ ...period, mode: 'room', limit: 5, offset: 0, hideBefore: 0 })).items)
+      .toMatchObject([{ gameId: protectedGame, interruptionReason: 'restart' }]);
+  });
+
   it('按首次成功发牌的北京时间和对局编号统计，和后台筛选结果一致', async () => {
     const usage = usageRepository();
     const one = await start('one');

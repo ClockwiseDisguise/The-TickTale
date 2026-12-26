@@ -176,7 +176,7 @@ export function createApplication(services: AccountServices, cookieName: string,
       retire(id, gameId, 'finished');
     },
     onRoomDisposed: (id, gameId) => {
-      archive.interrupt(gameId);
+      archive.interrupt(gameId, !options.simulationOwner && closing ? 'server-restart' : undefined);
       const retiring = retirements.get(gameId);
       if (retiring) {
         // 终局回收可能紧跟最后一笔模型请求。

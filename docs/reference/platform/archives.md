@@ -8,9 +8,9 @@
 | --- | --- | --- |
 | 1. 正在运行的联机房间 | 主服务进程内的房间、席位、队列、会话和待答。原身份重新订阅 | 进程重启中断。终局默认保留 30 分钟后进入可回收范围 |
 | 2. 联机游客会话 | 原浏览器的 `_room_guest` 后缀 Cookie 和进程内令牌表 | **24 小时无活动**、撤销或进程退出后不能凭原房号恢复 |
-| 3. 线下游客进度 | 独立 `_guest` 后缀 Cookie、专属模拟器及内存存档 | **1 小时无活动**、主动结束或进程退出后释放 |
+| 3. 线下游客进度 | 独立 `_guest` 后缀 Cookie 和 `guest_story_saves` 临时存档 | **24 小时无活动**或主动清除后释放。持久存储可跨重启恢复 |
 | 4. 账号线下存档 | `story_saves`，按账号、存档 ID 和版本读写 | 支持多档，每账号最多 20 个未结束档。内存存储模式随进程丢失 |
-| 5. 正式对局档案 | `game_records` 及参与者、事件、可见投影 | 已写入的持久档案独立于房间和战绩引用。重启将遗留运行中记录标为中断 |
+| 5. 正式对局档案 | `game_records` 及参与者、事件、可见投影 | 独立于房间和战绩引用。重启时可恢复的线下游客局保留原状态 |
 | 6. 含游客对局 | 同一正式档案，`guest_archive=true` | 仅管理员路径可读。按**结束时间**清理早于 90 天阈值的记录 |
 | 7. 个人战绩 | 终局资格判定后写账号结果、累计统计和角色统计 | 最近 20 场以及最多 20 场收藏是引用窗口，裁剪引用不扣累计值 |
 | 8. AI 请求记录 | 按物理 `attemptId` 记录传输、解析和执行。含游客的联机房另用临时请求仓储 | 持久请求正文默认按开始时间保留 7 天。清正文保留元数据，和执行超时相互独立 |
@@ -34,11 +34,11 @@
 
 [游客回收](../../../packages/room/src/lobby.ts)按房态处理。准备期移除过期成员，必要时由剩余真人接任房主，失去说书人时优先找未入座真人，否则由接任者让座。无真人则解散。进行中不重排席位，仍有真人且说书人有效时可以交接房主。若失去真人说书人或全部真人过期，[管理器](../../../packages/room/src/manager/lifecycle.ts)按版本删除房间、释放会话并冲刷档案。发生并发冲突会在后续轮次重新判断。
 
-## 3. 线下游客的 1 小时
+## 3. 线下游客的 24 小时
 
-[线下游客服务](../../../apps/server/src/application/simulator/guest-storyteller.ts)只开放 `live-storytelling`。`POST /api/guest-storyteller` 打开或恢复，凭据限定在该路径。新建前清理过期实例，同一进程最多 64 个游客实例。每个实例有独立模拟器和内存存档，令牌必须与当前实例 ID 匹配。
+[线下游客服务](../../../apps/server/src/application/simulator/guest-storyteller.ts)只开放 `live-storytelling`。`POST /api/guest-storyteller` 打开或恢复，HttpOnly Cookie 限定在该路径。数据库仅保存令牌摘要，临时存档包含重放步骤和交接锁校验数据。原凭据和实例 ID 必须匹配。同一进程最多同时加载 64 个游客实例，空闲 15 分钟后可卸载，后续请求从原存档恢复。
 
-打开或成功操作更新 `lastSeen`，达到 1 小时无活动即不能继续。`POST /api/guest-storyteller/:id/end` 释放实例并清 Cookie。游客不能用账号密码解锁。进度清理不删除已写的正式档案，管理员也不能拿访客编号恢复浏览器操作权限。见[线下操作路由](../../../apps/server/src/interfaces/http/routes/guest-storyteller.ts)。
+打开、成功操作和 `POST /api/guest-storyteller/:id/keep` 续期 24 小时，快照轮询每分钟最多续期一次。保留退出时卸载实例，正式档案继续记为进行中。`POST /api/guest-storyteller/:id/end` 清除进度和 Cookie。游客只能用原 PIN 解锁。清理进度不会删除正式档案，管理员也不能用访客编号恢复浏览器操作权限。见[线下操作路由](../../../apps/server/src/interfaces/http/routes/guest-storyteller.ts)。
 
 ## 4. 正式账号的线下存档
 
@@ -72,7 +72,7 @@
 | `game_archive_events` | 正式事件 ID、局内顺序 `order` 和 `journal/chat` 载荷，按同一事件补充投影 |
 | `game_archive_event_views` | 非游客局按参与账号记录首次可见事件及其顺序，个人送达投影优先于公共投影 |
 
-[数据库结构](../../../packages/persistence/src/postgres/schema/game-results.ts)和[投影约束](../../../packages/persistence/src/game-archive.ts)分别处理存储和授权。终局确认角色、阵营、胜负和存活字段，已确认值不会被迟到的工作快照覆盖。已结束的对局不会被随后到达的中断覆盖。启动时由[主服务](../../../apps/server/src/server.ts)将残留 `running` 记录标为 `interrupted` 并补结束时间。中断本身不揭示真相。
+[数据库结构](../../../packages/persistence/src/postgres/schema/game-results.ts)和[投影约束](../../../packages/persistence/src/game-archive.ts)分别处理存储和授权。终局确认角色、阵营、胜负和存活字段，已确认值不会被迟到的工作快照覆盖。已结束的对局不会被随后到达的中断覆盖。[主服务](../../../apps/server/src/server.ts)启动时保护仍可恢复的线下游客局，其他残留 `running` 记录标为 `interrupted`。管理员可按清除、过期、重开、切档、删除存档、服务重启和运行异常筛选。旧档原因缺失时显示「原因未记录」。中断本身不揭示真相。
 
 ### 聊天只收公开频道
 

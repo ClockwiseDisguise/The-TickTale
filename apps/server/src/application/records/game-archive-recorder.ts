@@ -1,5 +1,5 @@
 import type {
-  GameDeal, GameArchiveActor, GameArchiveEventInput, GameArchiveEventPayload, GameArchiveParticipantUpdate, GameArchiveRepository, GameArchiveStart, GameArchiveUpdate,
+  GameDeal, GameArchiveActor, GameArchiveEventInput, GameArchiveEventPayload, GameArchiveParticipantUpdate, GameArchiveRepository, GameArchiveStart, GameArchiveUpdate, GameInterruptionReason,
 } from '@ticktale/accounts';
 import type { AccountId, GameId, JournalEntry } from '@ticktale/core';
 import type { FinishedGame, RoomArchiveObserver, RoomChatEvent, RoomView } from '@ticktale/room';
@@ -43,6 +43,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
   const tails = new Map<GameId, Promise<void>>();
   const missing = new Set<GameId>();
   const terminalRepairs = new Map<() => Promise<void>, GameId>();
+  let disposalReason: GameInterruptionReason | 'preserve' | undefined = simulator ? 'server-restart' : undefined;
 
   function track(gameId: GameId, task: Promise<void>) {
     tails.set(gameId, task);
@@ -66,7 +67,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       // A rejected write may already have committed. Roll back only a row that exists.
       const reconcile = async () => {
         const row = await repository.detail({ kind: 'admin' }, gameId);
-        if (row?.status === 'running') await repository.update(gameId, { status: 'interrupted', endedAt });
+        if (row?.status === 'running') await repository.update(gameId, { status: 'interrupted', endedAt, interruptionReason: 'error' });
         terminalRepairs.delete(reconcile);
       };
       terminalRepairs.set(reconcile, gameId);
@@ -114,7 +115,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
   }
   const payload = (entry: JournalEntry): GameArchiveEventPayload => ({ kind: 'journal', entry });
   const observer: RoomArchiveObserver = {
-    interrupted: interrupt,
+    interrupted: gameId => interrupt(gameId, 'error'),
     journal(gameId, entries) {
       const record = active.get(gameId);
       if (!record) return;
@@ -167,17 +168,19 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     }
     if (failures.length) throw new AggregateError(failures, 'game archive flush failed');
   }
-  function interrupt(gameId: GameId) {
+  function interrupt(gameId: GameId, reason: GameInterruptionReason | 'preserve' | undefined = disposalReason) {
     const record = active.get(gameId);
     if (!record) return;
     active.delete(gameId);
-    if (!record.finished && !simulator?.restoring?.()) {
+    if (reason !== 'preserve' && !record.finished && !simulator?.restoring?.()) {
       const endedAt = recordingNow();
-      void terminal(gameId, { status: 'interrupted', endedAt });
+      void terminal(gameId, { status: 'interrupted', endedAt, interruptionReason: reason });
     }
   }
   return {
     observer, flush, interrupt, progress,
+    /** 每个模拟器独占记录器。先标记释放原因，避免回收回调抢先把可恢复的进度记为中断。 */
+    setDisposalReason(reason: GameInterruptionReason | 'preserve') { disposalReason = reason; },
     dealt(gameId: GameId, deal: GameDeal) {
       const dealtAt = recordingNow();
       return enqueue(gameId, () => repository.update(gameId, { deal, dealtAt }));
@@ -220,7 +223,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       await terminal(gameId, { status: 'finished', endedAt: recordingNow(), winner, revealed, participants });
     },
     async dispose() {
-      for (const gameId of active.keys()) interrupt(gameId);
+      for (const gameId of active.keys()) interrupt(gameId, disposalReason ?? 'server-restart');
       await flush();
     },
   };

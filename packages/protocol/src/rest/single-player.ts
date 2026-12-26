@@ -11,6 +11,7 @@ export const simulationActorSchema = z.strictObject({
 export const simulationModeSchema = z.enum(['manual', 'live-storytelling']);
 export type SimulationMode = z.infer<typeof simulationModeSchema>;
 export const simulationCreateSchema = z.strictObject({ mode: simulationModeSchema.default('manual') });
+export const guestStoryOpenSchema = simulationCreateSchema.extend({ hadProgress: z.boolean().optional() });
 export const liveDraftSchema = startConfigurationSchema.extend({
   script: startConfigurationSchema.shape.script.nullable(),
   rolePresets: z.array(startConfigurationSchema.shape.rolePresets.element).max(20),
@@ -102,7 +103,10 @@ export const simulationOperationSchema = createSimulationOperationSchema(clientR
 /** 存档回放不校验线上信封版本：旧档的版本号被归一化，新档直接把版本字段去掉。 */
 export const simulationReplayOperationSchema = createSimulationOperationSchema(storedClientRequestSchema);
 export type StoredSimulationOperation = z.input<typeof simulationReplayOperationSchema>;
-export const simulationResponseSchema = z.strictObject({ state: simulationStateSchema.nullable(), result: z.unknown().optional() });
+export const simulationResponseSchema = z.strictObject({
+  state: simulationStateSchema.nullable(), result: z.unknown().optional(),
+  guestResumed: z.boolean().optional(), guestExpired: z.boolean().optional(),
+});
 export type SimulationState = z.infer<typeof simulationStateSchema>;
 export type SimulationOperation = z.infer<typeof simulationOperationSchema>;
 export type SimulationResponse = z.infer<typeof simulationResponseSchema>;

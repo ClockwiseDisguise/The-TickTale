@@ -4,17 +4,20 @@ import { SinglePlayerError } from '../error.js';
 
 type Change = Extract<SimulationOperation, { type: 'lock' | 'unlock' }>;
 export type Handoff = ReturnType<typeof createHandoff>;
+export interface GuestPin { pinHash?: string; failures: number; retryAt: number }
 
 /** Shared by all tabs for one table. Neither credential enters snapshots or operation receipts. */
-export function createHandoff(hostId: string, now: () => number, verifyOwner?: (id: string, password: string) => Promise<boolean>) {
+export function createHandoff(hostId: string, now: () => number, verifyOwner?: (id: string, password: string) => Promise<boolean>,
+  saved?: GuestPin) {
   const hasher = createPasswordHasher();
-  let pinHash: string | undefined;
+  let pinHash = saved?.pinHash;
   let locked = false;
-  let failures = 0;
-  let retryAt = 0;
+  let failures = saved?.failures ?? 0;
+  let retryAt = saved?.retryAt ?? 0;
   return {
     get locked() { return locked; },
-    // 跨进程只保留遮屏要求，旧 PIN 和展示授权均不落盘。
+    // 只有游客临时存档保留 PIN 校验数据。展示授权始终只存在于当前实例。
+    guestPin(): GuestPin { return { pinHash, failures, retryAt }; },
     restoreLock() { locked = true; },
     get pinSet() { return !!pinHash; },
     async change(operation: Change) {

@@ -18,7 +18,7 @@ The TickTale 是一款支持真人与 AI 同桌的《血染钟楼》应用。朋
 | 现场带一桌 | 打开[线下说书助手](https://ticktale.online/storyteller/)，排座、分角、代录行动。传递设备前先遮屏。需要多份存档时先登录。[线下说书指南](docs/guides/gameplay/live-storytelling.md) |
 | 练习一项能力或复现裁决 | 在[单人模拟](docs/guides/gameplay/simulator.md)里切换视角，逐步推进昼夜，核对各席位的选择和收信。 |
 
-游客进度依赖原浏览器。联机和线下说书分别在连续 24 小时、1 小时没有活动后失去恢复资格。游客局、模拟局和有 AI 玩家参与的对局不计入个人战绩。详见[存档与战绩](docs/reference/platform/archives.md)。
+游客进度依赖原浏览器。联机和线下说书均在连续 24 小时无活动后失去恢复资格。线下说书可保留进度退出，使用持久存储时服务重启后也能继续。游客局、模拟局和有 AI 玩家参与的对局不计入个人战绩。详见[存档与战绩](docs/reference/platform/archives.md)。
 
 ## 在本地快速启动
 

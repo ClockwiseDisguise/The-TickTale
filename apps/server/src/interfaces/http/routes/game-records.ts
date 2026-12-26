@@ -66,7 +66,7 @@ export async function readGameRecords(route: RouteRequest, deps: HttpDependencie
       });
       sendJson(res, 200, adminGameRecordListSchema.parse({ ...page, items: page.items.map(adminRecord) }));
     } else {
-      if (filters.query !== undefined || identity || period || roomId) throw new HttpError(400, 'invalid-request', 'unexpected search filter');
+      if (filters.query !== undefined || identity || period || roomId || filters.interruptionReason) throw new HttpError(400, 'invalid-request', 'unexpected search filter');
       const history = await deps.gameStats.getHistory(viewer.accountId);
       const page = favorites ? await favoritePage(deps, viewer, history, query) : await deps.gameArchive.list(viewer, query);
       sendJson(res, 200, gameRecordListSchema.parse({

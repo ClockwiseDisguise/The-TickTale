@@ -1,6 +1,6 @@
 import type { GameArchiveEventInput, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
 import type { GameId, RoomId } from '@ticktale/core';
-import { and, asc, eq, exists, gt, gte, isNotNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, gte, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   validateSimulationActors, archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
@@ -153,6 +153,9 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
         query.roster && eq(gameRecords.roster, query.roster),
         query.storytellerType && eq(gameRecords.storytellerType, query.storytellerType),
         query.status && eq(gameRecords.status, query.status),
+        query.interruptionReason && (query.interruptionReason === 'unknown'
+          ? and(eq(gameRecords.status, 'interrupted'), isNull(gameRecords.interruptionReason))
+          : eq(gameRecords.interruptionReason, query.interruptionReason)),
         query.after && sql`(${byArchiveTime}, ${byArchiveId}) < (${query.after.at}, ${query.after.gameId})`,
       )).orderBy(sql`${byArchiveTime} desc`, sql`${byArchiveId} desc`).limit(limit + 1);
       return recordsPage(rows.map(({ statsRecorded: _stats, guestArchive: _guest, ...game }) => projectArchiveSummary(game, viewer)), limit, archiveCursor);
@@ -193,10 +196,11 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
     async pruneGuests(before) {
       await database.delete(gameRecords).where(and(eq(gameRecords.guestArchive, true), lt(gameRecords.endedAt, before)));
     },
-    async interruptRunning(endedAt) {
+    async interruptRunning(endedAt, protectedGameIds = []) {
       const updated = database.$with('interrupted').as(
-        database.update(gameRecords).set({ status: 'interrupted', endedAt })
-          .where(eq(gameRecords.status, 'running')).returning({ gameId: gameRecords.gameId }),
+        database.update(gameRecords).set({ status: 'interrupted', endedAt, interruptionReason: 'server-restart' })
+          .where(and(eq(gameRecords.status, 'running'), notInArray(gameRecords.gameId, protectedGameIds as GameId[])))
+          .returning({ gameId: gameRecords.gameId }),
       );
       const [result] = await database.with(updated).select({ count: sql<number>`count(*)::int` }).from(updated);
       return result?.count ?? 0;

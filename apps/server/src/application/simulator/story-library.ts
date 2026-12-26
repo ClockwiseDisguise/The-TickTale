@@ -1,4 +1,5 @@
 import type { StorySaveRepository } from '@ticktale/persistence';
+import type { GameInterruptionReason } from '@ticktale/accounts';
 import {
   simulationReplayOperationSchema, type AccountProfileDto, type LiveSaveCommand,
   type SimulationMode, type SimulationOperation, type SimulationResponse, type SimulationState, type SnapshotDto,
@@ -10,7 +11,7 @@ import { requiresSave, StoryProgress, summary, writeStory } from './story-progre
 
 interface Runtime {
   initialize(owner: AccountProfileDto, mode: SimulationMode, story?: StoryProgress): Promise<Simulation>;
-  destroy(sim: Simulation): Promise<void>;
+  destroy(sim: Simulation, reason: GameInterruptionReason | 'preserve'): Promise<void>;
   settle(sim: Simulation): Promise<SnapshotDto>;
   snapshot(sim: Simulation): Promise<SimulationState>;
   apply(sim: Simulation, operation: SimulationOperation): Promise<SimulationResponse>;
@@ -29,10 +30,10 @@ function parseReplayOperation(operation: StoredSimulationOperation): SimulationO
 }
 
 /** 调用方按账号排队。先恢复目标并确认写入，再替换原来的运行实例。 */
-export function createStoryLibrary(repository: StorySaveRepository, runtime: Runtime, now: () => number) {
-  async function retire(slot: Slot, sim: Simulation) {
+export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' | 'put' | 'remove'>, runtime: Runtime, now: () => number) {
+  async function retire(slot: Slot, sim: Simulation, reason: GameInterruptionReason | 'preserve') {
     if (slot.simulations.get(mode) === sim) slot.simulations.delete(mode);
-    await runtime.destroy(sim);
+    await runtime.destroy(sim, reason);
   }
 
   async function activate(owner: AccountProfileDto, slot: Slot, story: StoryProgress, touch: boolean) {
@@ -68,10 +69,10 @@ export function createStoryLibrary(repository: StorySaveRepository, runtime: Run
         story.row = row;
       }
       slot.simulations.set(mode, sim);
-      if (old) await retire(slot, old);
+      if (old) await retire(slot, old, old.story!.row.id === story.row.id ? 'restart' : 'save-switch');
       return story.project(state);
     } catch (error) {
-      await retire(slot, sim);
+      await retire(slot, sim, 'preserve');
       throw error;
     }
   }
@@ -117,7 +118,7 @@ export function createStoryLibrary(repository: StorySaveRepository, runtime: Run
       }
     } else {
       if (!await repository.remove(owner.id, row.id, row.version)) throw conflict();
-      if (selected) await retire(slot, active);
+      if (selected) await retire(slot, active, 'save-delete');
     }
     return current(owner, slot);
   }
@@ -140,7 +141,7 @@ export function createStoryLibrary(repository: StorySaveRepository, runtime: Run
       if (!(error instanceof PartialVoteError)) throw error;
       // 失败批次不进入回放日志。恢复同一局、同一交接状态，让说书人能原地改票重试。
       sim.recoveringVote = true;
-      await retire(slot, sim);
+      await retire(slot, sim, 'preserve');
       await activate(owner, slot, new StoryProgress(structuredClone(story.row)), false);
       const restored = slot.simulations.get(mode)!;
       restored.id = sim.id;
@@ -155,7 +156,7 @@ export function createStoryLibrary(repository: StorySaveRepository, runtime: Run
         story.row = next;
       } catch (error) {
         // 不能继续在未落盘的分支上接受写入。重连会从上一次成功存档恢复。
-        await retire(slot, sim);
+        await retire(slot, sim, 'error');
         throw error;
       }
     }

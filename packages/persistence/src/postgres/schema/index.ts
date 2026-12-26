@@ -16,5 +16,5 @@ export {
 } from './game-results.js';
 export { llmRequestRecords } from './llm-request-records.js';
 export { registrationSubjects } from './registration-subjects.js';
-export { storySaves } from './story-saves.js';
+export { storySaves, guestStorySaves } from './story-saves.js';
 export { modeUsage, guestVisits, guestEntries } from './mode-usage.js';

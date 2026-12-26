@@ -111,7 +111,8 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
         .filter(game => (!query.source || game.source === query.source)
           && (!query.roster || game.roster === query.roster)
           && (!query.storytellerType || game.storytellerType === query.storytellerType)
-          && (!query.status || game.status === query.status))
+          && (!query.status || game.status === query.status)
+          && (!query.interruptionReason || (game.status === 'interrupted' && (game.interruptionReason ?? 'unknown') === query.interruptionReason)))
         .filter(game => {
           const cursor = archiveCursor(game);
           return !query.after || cursor.at < query.after.at
@@ -149,11 +150,12 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
         if (game.guestArchive && game.summary.endedAt !== null && game.summary.endedAt < before) games.delete(id);
       }
     },
-    async interruptRunning(endedAt) {
+    async interruptRunning(endedAt, protectedGameIds) {
+      const protectedIds = new Set(protectedGameIds);
       let count = 0;
       for (const game of games.values()) {
-        if (game.summary.status !== 'running') continue;
-        game.summary = { ...game.summary, ...archiveUpdate(game.summary, { status: 'interrupted', endedAt }) };
+        if (game.summary.status !== 'running' || protectedIds.has(game.summary.gameId)) continue;
+        game.summary = { ...game.summary, ...archiveUpdate(game.summary, { status: 'interrupted', endedAt, interruptionReason: 'server-restart' }) };
         count += 1;
       }
       return count;

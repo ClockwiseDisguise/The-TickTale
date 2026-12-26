@@ -149,7 +149,7 @@ it.each([true, false])('reconciles an uncertain registration during shutdown (co
   lookup.mockImplementation(detail);
   await recorder.dispose();
   const row = await detail({ kind: 'admin' }, gameId);
-  if (committed) expect(row).toMatchObject({ status: 'interrupted', endedAt: 20, revealed: false });
+  if (committed) expect(row).toMatchObject({ status: 'interrupted', interruptionReason: 'error', endedAt: 20, revealed: false });
   else expect(row).toBeUndefined();
   expect(JSON.stringify(logger.error.mock.calls)).not.toContain(failure.message);
 });

@@ -132,7 +132,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
       ? <AppHeader {...account} onHome={onLeave} />
       : <header className="app-header"><div className="brand"><img src="/compact/icon.webp" width="40" height="40" alt="" />
         <span className="brand__wordmark">The TickTale</span><span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span></div>
-        <span className="guest-session">游客体验 · 临时保存</span></header>}</div>}
+        <span className="guest-session">游客进度保留 24 小时</span></header>}</div>}
     <div className="single-player-layout" data-live={live}>
       {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label="关闭侧边控制栏" tabIndex={-1} onClick={() => setControlsOpen(false)} />}
       {!live && <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="单人模拟控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}

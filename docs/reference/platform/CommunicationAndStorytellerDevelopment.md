@@ -148,7 +148,7 @@
 - `manual` 允许选本实例视角、`snapshot`、`request`、`nightEyes`、`progress`、`advance` 和重开等。模拟者不能指定其他实例的身份。`request` 包含 `actorId` 和完整 v19 `request`，房间必须匹配。夜间观察仅给当前观察者可见内容。
 - `live-storytelling` 支持 `prepare` 草稿、`rename`、`lock/unlock`、`reveal`、主持代录 `act`、群体 `group`、`finishVote` 等。使用 `expectedVersion` 及相应阶段、`voteId`、光标，按顺序提交举手变更。展示期间按授权限制操作，不能用 `nightEyes` 或手动快进真实计时。`wakeCues` 只供主持提醒。
 - `GET /api/single-player/saves` 返回 `{items}`。同路径 POST 使用 `type: new/open/copy/rename/delete`。除 `new` 外都带 `id/version`，重命名另带 `name`。版本冲突 409 后先重读列表和当前状态。写档移除嵌套请求版本，读档由 `simulationReplayOperationSchema` 归一化。账户存档与模拟实例详见[档案专题](archives.md)。
-- `POST /api/guest-storyteller` 必须明确传 `{"mode":"live-storytelling"}`。持独立 Cookie 调用 `POST /api/guest-storyteller/:id`，使用 `POST /api/guest-storyteller/:id/end` 结束。没有账号存档管理权限。操作和遮屏流程见[线下说书](../../guides/gameplay/live-storytelling.md)。
+- `POST /api/guest-storyteller` 必须明确传 `{"mode":"live-storytelling"}`。可传 `hadProgress` 布尔标记辅助统计，不授予权限。响应的 `guestResumed` 表示成功恢复，`guestExpired` 表示携带的凭据未命中有效存档。持独立 Cookie 调用 `POST /api/guest-storyteller/:id`，同路径追加 `/keep` 保留进度退出，追加 `/end` 清除。没有账号存档管理权限。操作和遮屏流程见[线下说书](../../guides/gameplay/live-storytelling.md)。
 
 ## 真人监督、AI 主持与故障恢复
 

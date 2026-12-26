@@ -30,10 +30,22 @@ export function createGuestTracking(repository: ModeUsageRepository, now: () => 
 
   return {
     action,
-    enter(id: string, mode: GuestMode) {
+    // 游客临时存档与正式档案沿用同一个统计编号，重放不重复计数。
+    async resumeStory(id: string, code: string) {
+      const visit = await repository.readVisit(code);
+      if (visit?.mode === 'live-storytelling') current.set(id, { ...visit, closed: null });
+    },
+    suspendStory(id: string) { current.delete(id); },
+    async expireStory(code: string) {
+      const visit = await repository.readVisit(code);
+      if (visit?.mode === 'live-storytelling' && !visit.closed) {
+        await repository.saveVisit({ ...visit, closed: 'expired', lastSeen: now() });
+      }
+    },
+    enter(id: string, mode: GuestMode, code?: string) {
       const at = now();
       const visit = current.get(id) ?? {
-        code: randomBytes(6).toString('hex').toUpperCase(), mode, createdAt: at, lastSeen: at,
+        code: code ?? randomBytes(6).toString('hex').toUpperCase(), mode, createdAt: at, lastSeen: at,
         roomId: null, gameId: null, seatCount: null, scriptName: null, phase: null, closed: null, lastActionAt: null,
       };
       visit.lastSeen = at;

@@ -11,16 +11,17 @@ import { isOffset, isOption, isRecord, isString, stringFields, useViewState } fr
 import { setFavorite } from '../account/recordsTransport';
 import { Pager, ReadState, SelectFilter, StarterName, duration, gameSource, identity, roster, rosterLabel, source, status, storyteller, time } from './controls';
 import { ArchiveDetail } from './ArchiveDetail';
-import { beijingTime, gameStates, modes, periods, type GameFilter } from '../admin/activity';
+import { beijingTime, gameStates, interruptionLabel, interruptionLabels, modes, periods, type GameFilter } from '../admin/activity';
 import { games, queryString } from './transport';
 import { accessDenied, useArchiveRead } from './useArchiveRead';
 import '../account/records.css';
 
 type Props = { initialGame?: string; onDebug?(id: string): void; onDenied?(): void };
 const initialFilters = { roster: '', status: '', source: '', storytellerType: '', favorites: '', identity: '' };
+const adminStates = { ...gameStates, ...interruptionLabels };
 const validFilterFields = stringFields(initialFilters);
 const validFilters = (value: unknown): value is typeof initialFilters => validFilterFields(value)
-  && isOption(value.roster, roster) && isOption(value.status, status) && isOption(value.source, source)
+  && isOption(value.roster, roster) && isOption(value.status, adminStates) && isOption(value.source, source)
   && isOption(value.storytellerType, storyteller) && isOption(value.identity, identity) && ['', 'true'].includes(value.favorites);
 type GamePages = NonNullable<AdminGameRecordListDto['nextCursor']>[];
 const validPages = (value: unknown): value is GamePages => Array.isArray(value)
@@ -32,7 +33,7 @@ function FiltersForm({ value, change, children, admin }: { admin: boolean; value
       {children}
       <SelectFilter label="类型" value={value.source} options={source} change={value => change('source', value)} />
       {admin && <SelectFilter label="参与身份" value={value.identity} options={identity} change={value => change('identity', value)} />}
-      <SelectFilter label="对局状态" value={value.status} options={admin ? gameStates : status} change={value => change('status', value)} />
+      <SelectFilter label="对局状态" value={value.status} options={admin ? adminStates : status} change={value => change('status', value)} />
       <SelectFilter label="玩家阵容" value={value.roster} options={roster} change={value => change('roster', value)} />
       <SelectFilter label="说书人" value={value.storytellerType} options={storyteller} change={value => change('storytellerType', value)} />
     </div>;
@@ -81,7 +82,7 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
     setFilters(current => ({ ...current, [key]: value }));
     setPages([]);
   }
-  const active = [optionName(roster, filters.roster), optionName(onDebug ? gameStates : status, filters.status), optionName(source, filters.source), optionName(identity, filters.identity),
+  const active = [optionName(roster, filters.roster), optionName(onDebug ? adminStates : status, filters.status), optionName(source, filters.source), optionName(identity, filters.identity),
     filters.storytellerType && optionName(storyteller, filters.storytellerType) + '说书人'].filter(Boolean);
   function apply(next: Filters) {
     setFilters(next);
@@ -90,7 +91,10 @@ export function GameArchive({ initialGame, onDebug, onDenied }: Props) {
   if (denied) return <p role="alert">你暂无权限查看这些对局记录。</p>;
   if (selected) return <ArchiveDetail key={selected} gameId={selected} onDebug={onDebug} back={() => setSelected('')} onDenied={revoke} />;
   const cursor = pages.at(-1);
-  const search = queryString({ ...filters, identity: onDebug ? filters.identity : undefined, query: onDebug ? query : undefined, afterAt: cursor?.at, afterGameId: cursor?.gameId });
+  const byReason = Object.hasOwn(interruptionLabels, filters.status);
+  const search = queryString({ ...filters, status: byReason ? 'interrupted' : filters.status,
+    interruptionReason: onDebug && byReason ? filters.status : undefined, identity: onDebug ? filters.identity : undefined,
+    query: onDebug ? query : undefined, afterAt: cursor?.at, afterGameId: cursor?.gameId });
   function reset() {
     setSearchText(''); setQuery('');
     apply({ ...initialFilters, favorites: filters.favorites });
@@ -142,14 +146,15 @@ export function FilteredGames({ filter, onBack, onDebug, onDenied }: {
   const [pages, setPages] = useState<GamePages>([]);
   const [selected, setSelected] = useState('');
   if (selected) return <ArchiveDetail gameId={selected} onDebug={onDebug} back={() => setSelected('')} onDenied={onDenied} />;
-  const { mode, period, status, roomId } = filter;
+  const { mode, period, status, roomId, interruptionReason } = filter;
   const cursor = pages.at(-1);
-  const search = queryString({ source: mode, period, status, roomId, identity: period ? 'with-guests' : undefined,
+  const search = queryString({ source: mode, period, status, roomId, interruptionReason, identity: period ? 'with-guests' : undefined,
     afterAt: cursor?.at, afterGameId: cursor?.gameId });
   return <section className="archive-workspace admin-archive-list">
     <button className="back-link" type="button" onClick={onBack}><ArrowLeft size={16} />{roomId ? '返回房间管理' : '返回游客统计'}</button>
     <div className="records-toolbar"><h2>{roomId ? '房号 #' + roomId + ' 的对局'
-      : [period && periods[period], '游客' + modes[mode], status ? gameStates[status] : '开局总数'].join(' · ')}</h2></div>
+      : [period && periods[period], '游客' + modes[mode], interruptionReason ? interruptionLabels[interruptionReason]
+        : status ? gameStates[status] : '开局总数'].join(' · ')}</h2></div>
     <GamePage key={search} admin watchNewGames={!cursor && (!status || status === 'running')} search={search}
       onDenied={onDenied} open={setSelected} index={pages.length} previous={() => setPages(pages.slice(0, -1))}
       next={next => setPages([...pages, next])} />
@@ -199,7 +204,8 @@ function GamePage({ admin, watchNewGames, search, onDenied, open, index, previou
         return <li key={item.gameId}>
           <button type="button" className="archive-row" onClick={() => open(item.gameId)}>
             <strong>{archiveTitle(item)}</strong>
-            <span className={`archive-state archive-state--${item.status}`}>{states[item.status]}</span>
+            <span className={`archive-state archive-state--${item.status}`}>{states[item.status]}
+              {admin && item.status === 'interrupted' && ' · ' + interruptionLabel(item)}</span>
             {admin && <span className="archive-byline">开局人 <StarterName game={item} /></span>}
             {guest ? <span className="archive-source archive-guest-source">
               <span>{item.source === 'room' && item.roomId ? '联机 #' + item.roomId : source[item.source]}</span>
@@ -226,7 +232,8 @@ function GamePage({ admin, watchNewGames, search, onDenied, open, index, previou
             {admin && item.source === 'room' && item.roomId && <small>#{item.roomId}</small>}</td>
           {admin && <><td><StarterName game={item} /></td><td className="admin-table__nowrap">{source[item.source]}
             {guest && <small>{guest}</small>}</td></>}
-          <td className="admin-table__nowrap"><span className={badge}>{states[item.status]}</span></td>
+          <td className="admin-table__nowrap"><span className={badge}>{states[item.status]}</span>
+            {admin && item.status === 'interrupted' && <small>{interruptionLabel(item)}</small>}</td>
           <td className="admin-table__nowrap">{rosterLabel(item)}{admin ? <small>{storyteller[item.storytellerType]}说书人</small>
             : <span className="admin-table__muted"> · {storyteller[item.storytellerType]}说书人</span>}</td>
           {!admin && <td className="admin-table__nowrap admin-table__muted">{source[item.source]}</td>}

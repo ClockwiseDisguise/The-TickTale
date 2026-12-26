@@ -30,18 +30,21 @@ export function createModeUsage(repository: ModeUsageRepository, now: () => numb
     const days = Array.from({ length }, (_, index) => ({
       day: dayKey(last - index * dayMs), guestRooms: 0, guestJoins: 0, untrackedGames: 0, untrackedDeals: 0,
       accountVisits: 0, accountDeals: 0,
+      storyResumed: 0, storyMissing: 0, storyRestoreFailed: 0,
     }));
     for (const { day, metric, total } of await repository.since(days.at(-1)!.day)) {
       const row = days.find(entry => entry.day === day);
       if (row && (metric === 'guestRooms' || metric === 'guestJoins' || metric === 'accountVisits'
-        || metric === 'accountDeals' || metric === 'untrackedDeals' || metric === 'untrackedGames')) row[metric] = total;
+        || metric === 'accountDeals' || metric === 'untrackedDeals' || metric === 'untrackedGames'
+        || metric === 'storyResumed' || metric === 'storyMissing' || metric === 'storyRestoreFailed')) row[metric] = total;
     }
     return days;
   }
   return {
     tracking, repository,
     // 统计写入不阻塞开局和登录，读取及关服时等待已提交的计数。
-    record(metric: Extract<UsageMetric, 'guestRooms' | 'guestJoins' | 'accountVisits' | 'accountDeals'>) {
+    record(metric: Extract<UsageMetric, 'guestRooms' | 'guestJoins' | 'accountVisits' | 'accountDeals'
+      | 'storyResumed' | 'storyMissing' | 'storyRestoreFailed'>) {
       const task = repository.increment(dayKey(now()), metric)
         .catch(error => logger.error('mode usage write failed', error))
         .finally(() => pending.delete(task));
@@ -75,7 +78,13 @@ export function createModeUsage(repository: ModeUsageRepository, now: () => numb
         const online = counts.room.starts, offline = counts['live-storytelling'].starts;
         return { day, guestRooms, guestJoins, guestGames: online, guestDeals: offline, ...counts, untrackedGames, untrackedDeals };
       });
-      return { days, visitors, guests: { room: report.room, 'live-storytelling': report['live-storytelling'] } };
+      const storyRecovery = { resumed: 0, missing: 0, failed: 0 };
+      for (const row of counters) {
+        storyRecovery.resumed += row.storyResumed;
+        storyRecovery.missing += row.storyMissing;
+        storyRecovery.failed += row.storyRestoreFailed;
+      }
+      return { days, visitors, storyRecovery, guests: { room: report.room, 'live-storytelling': report['live-storytelling'] } };
     },
     flush,
   };

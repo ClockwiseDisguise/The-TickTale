@@ -20,6 +20,8 @@ export { createPostgresInvitationCodeRepository } from './postgres/repositories/
 export { createPostgresLlmRequestRepository } from './postgres/repositories/llm-request-repository.js';
 export { createPostgresRegistrationSubjectRepository } from './postgres/repositories/registration-subject-repository.js';
 export { createPostgresStorySaveRepository } from './postgres/repositories/story-save-repository.js';
+export { createPostgresGuestStoryStore } from './postgres/repositories/guest-story-store.js';
+export { createInMemoryGuestStoryStore, type GuestStoryRecord, type GuestStoryInfo, type GuestStoryStore } from './guest-story.js';
 export { createPostgresModeUsageRepository } from './postgres/repositories/mode-usage-repository.js';
 export { createInMemoryModeUsageRepository, type ModeUsageRepository, type UsageMetric } from './mode-usage.js';
 export type { GuestMode, GuestVisit } from './guest-usage.js';
