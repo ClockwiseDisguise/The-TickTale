@@ -39,6 +39,16 @@ export const simulationStateSchema = z.strictObject({
   hostId: identifierSchema,
   actors: z.array(simulationActorSchema).max(64),
   snapshot: snapshotSchema,
+  /** Presenter-only reminders. Never part of a player's information history. */
+  wakeCues: z.array(z.strictObject({
+    actionId: z.string().min(1).max(4096), observers: z.array(seatSchema).max(20), waking: z.array(seatSchema).max(20),
+  })).optional(),
+  /** Only the selected observer gets the visible seats, never a host action or answer. */
+  nightObservation: z.strictObject({
+    seat: seatSchema, night: z.number().int().positive(), open: z.boolean(), complete: z.boolean(),
+    awake: z.array(seatSchema).max(20), together: z.array(seatSchema).max(20),
+    seen: z.array(z.strictObject({ seat: seatSchema, targets: z.array(seatSchema) })),
+  }).optional(),
   liveSave: liveSaveSummarySchema.optional(),
   liveDraft: liveDraftSchema.optional(),
   liveLocked: z.boolean().optional(),
@@ -48,7 +58,8 @@ export const simulationStateSchema = z.strictObject({
     self: gameSchema.shape.self.unwrap(), butlerVote: gameSchema.shape.butlerVote,
   })).max(20).optional(),
   clockNow: z.number().int().nonnegative(),
-  tasks: z.array(z.strictObject({ id: z.string().min(1).max(200), actorId: identifierSchema, label: z.string().max(200), panel: z.enum(['role', 'decisions', 'vote']).optional(), action: z.literal('progress').optional() })).max(100),
+  tasks: z.array(z.strictObject({ id: z.string().min(1).max(200), actorId: identifierSchema, label: z.string().max(200),
+    hideActor: z.literal(true).optional(), panel: z.enum(['role', 'decisions', 'vote']).optional(), action: z.literal('progress').optional() })).max(100),
 });
 const pinSchema = z.string().regex(/^\d{4}$/);
 const version = { expectedVersion: z.number().int().positive().optional() };
@@ -59,6 +70,7 @@ function createSimulationOperationSchema(requestSchema: typeof clientRequestSche
   z.strictObject({ type: z.literal('unlock'), pin: pinSchema.optional(), password: z.string().min(1).max(256).optional() })
     .refine(input => (input.pin === undefined) !== (input.password === undefined)),
   z.strictObject({ type: z.literal('snapshot'), actorId: identifierSchema.optional() }),
+  z.strictObject({ type: z.literal('nightEyes'), actorId: identifierSchema, open: z.boolean(), night: z.number().int().positive() }),
   z.strictObject({ type: z.literal('request'), actorId: identifierSchema, request: requestSchema, expectedCursor: z.number().int().min(0).max(19).optional(), ...version }),
   z.strictObject({ type: z.literal('act'), seat: seatSchema, request: requestSchema, ...version,
     expectedStage: z.strictObject({

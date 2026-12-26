@@ -54,6 +54,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   const engine: GameEngine = createGameEngine({
     registry: deps.registry, gateway, random: deps.random,
     deferFirstNight: true,
+    manualNightObservation: deps.manualProgression,
     groupImplicitActions: deps.liveStorytelling === true,
     isSpeechCurrent: speech.current,
     publicDayPolicy: day.deliveredDayPolicy,
@@ -195,6 +196,8 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         ...declarations.snapshot(seat, isStoryteller),
         ...(isStoryteller ? { immediateMadness: speech.view() } : {}),
         ...(deps.manualProgression ? { manualProgression: true as const } : {}),
+        ...(isStoryteller && deps.manualProgression && view && !view.verdict && (operation === 'enterNight' || view.phase === 'night' && lifecycle === 'running')
+          ? { nightObservers: engine.getNightObservers() } : {}),
         gameId: deps.gameId, lifecycle, busy: runtime.busy,
         ...(operation && (isStoryteller || operation !== 'judgeMadness' || !speech.reviewing) ? { operation } : {}), view,
         ...(engine.state.setup.interactionRules ? {interactionRules:structuredClone(engine.state.setup.interactionRules)} : {}),

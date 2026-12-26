@@ -1,5 +1,6 @@
 import type { NightAction, RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
+import { wraithState } from '../journal/journalRendering';
 import { rolePresentation } from './roleCopy';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import { isFormulaOnly } from '@ticktale/characters/reference';
@@ -132,7 +133,12 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'preacherChosen': return viewer === 'storyteller'
       ? `${prefix}告知${actor}被传教士选中并失去了能力。`
       : '你被传教士选中，失去了能力。';
-    case 'abilityState': return viewer === 'storyteller' && message?.type === 'abilityState'
+    case 'abilityState':
+      if (message?.type === 'abilityState' && !message.permanent && normalized(info.sourceRoleId) === 'wraith') {
+        const rule = wraithState(message.active);
+        return viewer === 'storyteller' ? `${prefix}私下告知${actor}${rule}。` : `你${rule}。`;
+      }
+      return viewer === 'storyteller' && message?.type === 'abilityState'
       ? `${prefix}告知${actor}能力已${message.permanent ? '永久失效' : message.active ? '恢复' : '失效'}。`
       : info.text;
     case 'abilityChoice': return `${viewer === 'storyteller' ? `${prefix}告知${actor}，` : '你得知'}${role(message?.type === 'abilityChoice' ? message.role : undefined)}选择了以下玩家：`;

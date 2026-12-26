@@ -12,6 +12,7 @@ import type { LiveSaveCommand } from '@ticktale/protocol';
 import type { StoryProgress } from './story-progress.js';
 import { isManualOperation, phaseLabel } from '../records/activity-labels.js';
 import { createStoryLibrary } from './story-library.js';
+import { createNightObservation } from './night-observation.js';
 import { createLiveActions } from './live-storytelling/index.js';
 import { createHandoff, type Handoff } from './live-storytelling/handoff.js';
 
@@ -37,6 +38,7 @@ export interface Simulation {
   story?: StoryProgress;
   recoveringVote?: boolean;
   runtime: SinglePlayerRuntime;
+  observation: ReturnType<typeof createNightObservation>;
   seenSeats: Set<string>;
   reusable: Set<string>;
   unsubscribeFailure: () => void;
@@ -187,7 +189,7 @@ export function createSinglePlayerService(options: {
     }
     return view;
   }
-  async function snapshot(sim: Simulation, actorId = sim.hostId): Promise<SimulationState> {
+  async function snapshot(sim: Simulation, actorId = sim.hostId, eyes?: { night: number; open: boolean }): Promise<SimulationState> {
     actor(sim, actorId);
     const hostView = await settle(sim);
     if (sim.handoff?.locked) return sim.handoff.mask(hostView, sim.id, clock(sim));
@@ -237,8 +239,19 @@ export function createSinglePlayerService(options: {
     });
     const progress = progression(sim, hostView);
     if (progress) tasks.push(progress.task);
+    const observation = sim.observation.update(hostView.game, live, view.game?.self?.seat, eyes);
+    // The simulator still needs a way to switch actors, even with the observer's eyes shut.
+    const night = view.game?.operation === 'enterNight' || view.game?.phase === 'night';
+    if (observation.nightObservation || (!live && night && view.game?.self?.role === 'wraith')) {
+      for (const task of tasks) {
+        if (task.action || task.actorId === actorId) continue;
+        task.label = '切换到当前行动';
+        task.hideActor = true;
+      }
+    }
     return {
       id: sim.id, mode: sim.mode, hostId: sim.hostId, clockNow: clock(sim),
+      ...observation,
       actors: view.room.members.map(member => ({
         id: member.accountId, name: member.displayName, seat: member.seat,
         storyteller: view.room.storyteller.kind === 'human' && member.accountId === view.room.storyteller.accountId,
@@ -273,6 +286,7 @@ export function createSinglePlayerService(options: {
     const recordingNow = options.now ?? Date.now;
     const startedAt = recordingNow();
     const sim: Simulation = {
+      observation: createNightObservation(),
       id: randomUUID(), mode, story, hostId: '', roomId: '', roomKey: randomBytes(12).toString('base64url'), clockNow: startedAt, startedAt,
       profiles: new Map(), names: new Map(), receipts: new Map(), seenSeats: new Set(), reusable: new Set(), runtime: undefined!, unsubscribeFailure: () => undefined,
     };
@@ -321,6 +335,10 @@ export function createSinglePlayerService(options: {
       return { state };
     }
     if (operation.type === 'snapshot') return { state: await snapshot(sim, operation.actorId) };
+    if (operation.type === 'nightEyes') {
+      if (live) throw new SinglePlayerError(403, 'forbidden');
+      return { state: await snapshot(sim, operation.actorId, operation) };
+    }
     if (operation.type === 'progress') {
       actor(sim, operation.actorId);
       const progress = progression(sim, await settle(sim));

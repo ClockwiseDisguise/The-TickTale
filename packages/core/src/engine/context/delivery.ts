@@ -8,7 +8,7 @@ import {
   recordGameEvent,
   type GameInformation,
 } from '../../journal/index.js';
-import { activeAbilityBindings, activeGrantedAbilities } from '../../plugin/ability-presence.js';
+import { activeAbilityBindings, activeGrantedAbilities, type AbilityContextBuilders } from '../../plugin/ability-presence.js';
 import { STORYTELLER_SEAT } from '../../plugin/granted-ability.js';
 import type { StatusChangedEvent } from '../../plugin/hooks.js';
 import type { CharacterRegistry } from '../../plugin/plugin-registry.js';
@@ -29,6 +29,7 @@ export interface DeliverySite {
   readonly deps: Pick<ContextFactoryDeps, 'beforeInformation' | 'onPublicAnnouncement'>;
   readonly allowsInformation: (seat: number, message: GameInformation) => boolean;
   readonly markWake: () => void;
+  readonly markRecipientWake: (seat: number) => void;
   readonly isIdentityPending: (seat: number) => boolean;
 }
 
@@ -78,7 +79,11 @@ export function buildDeliverySection(site: DeliverySite): DeliverySection {
         && JSON.stringify(previous.event.actualMessage) === JSON.stringify(actualMessage)) return;
     }
     if (deps.beforeInformation) await deps.beforeInformation(recipientSeat, actualMessage, actionId);
-    if (channel === 'ability' && recipientSeat === self.seat) markWake();
+    // A notification that the player cannot act isn't a use of their ability.
+    if (actualMessage.type !== 'abilityState' && actualMessage.type !== 'preacherChosen') {
+      if (channel === 'ability' && recipientSeat === self.seat) markWake();
+      else site.markRecipientWake(recipientSeat);
+    }
     recordGameEvent(state, {
       audience: { kind: 'seat', seat: recipientSeat },
       ...(recipientSeat === self.seat ? { actorSeat: self.seat } : {}),
@@ -121,15 +126,30 @@ interface NotificationRuntimeDeps {
   readonly state: GameState;
   readonly registry: CharacterRegistry;
   readonly contextBuilders: (options?: InternalContextOptions) => ContextBuilders;
+  readonly manualNightObservation?: boolean;
 }
 
 export interface NotificationRuntime {
   notifyStatus(event: StatusChangedEvent, options?: InternalContextOptions): Promise<void>;
   scopedStatus(options?: InternalContextOptions): ((event: StatusChangedEvent) => Promise<void>) | undefined;
   markWake(self: SelfPlayerRef): void;
+  markRecipientWake(seat: number): void;
   expectedNightWakes(): readonly number[];
   informationPolicy(): PluginContext['informationPolicy'];
   allowsInformation(seat: number, message: GameInformation): boolean;
+}
+
+/** Includes granted and retained abilities, subject to their actual presence and impairment. */
+export function nightObservers(state: GameState, registry: CharacterRegistry, contexts: AbilityContextBuilders<PluginContext>) {
+  const observers = new Map<number, string>();
+  if (state.phase !== 'night') return observers;
+  for (const entry of activeAbilityBindings(state, registry, contexts)) {
+    if (entry.seat > 0 && !observers.has(entry.seat)
+      && entry.plugin.hooks.passive?.observesNightWakes?.(entry.buildContext())) {
+      observers.set(entry.seat, entry.plugin.id);
+    }
+  }
+  return observers;
 }
 
 export function createNotificationRuntime(deps: NotificationRuntimeDeps): NotificationRuntime {
@@ -160,24 +180,29 @@ export function createNotificationRuntime(deps: NotificationRuntimeDeps): Notifi
       || registry.get(grant.role)?.informationReception?.(buildGrantedContext(grant), message) !== false);
   }
 
+  // Receiving another character's information doesn't count as the recipient's
+  // own ability wake. It can still cause a mandatory co-wake for an observer.
+  const markRecipientWake = (seat: number) => {
+    if (state.phase !== 'night' || findPlayer(state, seat)?.alignment !== 'evil') return;
+    const awakened = state.nightAwakened ??= [];
+    for (const [observer, role] of nightObservers(state, registry, defaults)) {
+      if (observer === seat) continue;
+      if (!awakened.includes(observer)) awakened.push(observer);
+      // Simulations present the wake itself, never a second information card.
+      if (deps.manualNightObservation) continue;
+      recordGameEvent(state, {
+        audience: { kind: 'seat', seat: observer }, actorSeat: observer,
+        event: { type: 'information.received', recipientSeat: observer, displayRole: role,
+          channel: 'ability', actualMessage: { type: 'nightWake', seat } },
+      });
+    }
+  };
   const markWake = (self: SelfPlayerRef) => {
     if (self.seat === STORYTELLER_SEAT || state.phase !== 'night') return;
     const awakened = state.nightAwakened ??= [];
     if (awakened.includes(self.seat)) return;
     awakened.push(self.seat);
-    const informed = new Set<number>();
-    for (const entry of activeAbilityBindings(state, registry, defaults)) {
-      const observer = entry.seat;
-      if (observer <= 0 || observer === self.seat || informed.has(observer)
-        || !entry.plugin.hooks.passive?.observesNightWakes?.(entry.buildContext())) continue;
-      informed.add(observer);
-      if (self.alignment === 'evil' && !awakened.includes(observer)) awakened.push(observer);
-      recordGameEvent(state, {
-        audience: { kind: 'seat', seat: observer }, actorSeat: observer,
-        event: { type: 'information.received', recipientSeat: observer, displayRole: entry.plugin.id,
-          channel: 'ability', actualMessage: { type: 'nightWake', seat: self.seat } },
-      });
-    }
+    markRecipientWake(self.seat);
   };
 
   function informationPolicy(): PluginContext['informationPolicy'] {
@@ -196,5 +221,5 @@ export function createNotificationRuntime(deps: NotificationRuntimeDeps): Notifi
     )]);
   }
 
-  return { notifyStatus, scopedStatus, allowsInformation, markWake, informationPolicy, expectedNightWakes };
+  return { notifyStatus, scopedStatus, allowsInformation, markWake, markRecipientWake, informationPolicy, expectedNightWakes };
 }

@@ -47,6 +47,7 @@ export interface GameSessionSnapshot {
   readonly interactionRules?: GameState['setup']['interactionRules'];
   readonly evilChat?: { readonly members: readonly ChatParticipant[] };
   readonly manualProgression?: true;
+  readonly nightObservers?: readonly number[];
   readonly pendingDeclarationReview?: DeclarationReview;
   readonly declarationReviewResult?: DeclarationReviewResult;
   /** 今天已使用的公开声明额度桶，由插件声明其键和计量方式。 */

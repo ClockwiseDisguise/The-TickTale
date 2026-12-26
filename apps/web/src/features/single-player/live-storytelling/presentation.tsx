@@ -49,7 +49,8 @@ export function readPresentation(seat: number, { state, result }: { state: Simul
     const message = card.content.message;
     const info = informationContent(message, {
       id: card.cardId, eventId: card.eventId, channel: 'ability', messageType: message.type, phaseKey: card.phaseKey,
-      round: Number(card.phaseKey.slice(1)), sourceRoleId: '', sourceLabel: '收到的信息', playerIds: [],
+      round: Number(card.phaseKey.slice(1)), sourceRoleId: message.type === 'abilityState' ? card.displayRoleId ?? '' : '',
+      sourceLabel: '收到的信息', playerIds: [],
       text: renderInformation(message, name),
     });
     entries.push({ ...base, info, messageKey: messageKey(message) });

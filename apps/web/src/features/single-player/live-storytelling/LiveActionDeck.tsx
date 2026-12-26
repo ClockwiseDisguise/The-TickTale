@@ -1,6 +1,7 @@
 import { createContext, useContext, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { ActionDeckView, type ActionDeckProps } from '../../game/actions/ActionDeck';
+import { HostWakeReminder } from '../../game/actions/ActionCardShell';
 import { useActionDeck } from '../../game/actions/useActionDeck';
 import type { NightAction } from '../../game/model';
 import { useLive } from './context';
@@ -52,6 +53,21 @@ export function LiveActionDeck<T extends { id: string; action?: NightAction }>(p
   </button>;
   return <LiveShownDeliveries.Provider value={shown}>
     <ActionDeckView {...props} deck={deck} current={follow} pagingUnit="card"
+      render={(item, controls) => {
+        const action = item.action;
+        const cue = action && item.id === follow?.cardId
+          ? live.state.wakeCues?.find(c => c.actionId === action.actionId) : undefined;
+        const observers = cue?.observers.map(seat => seat + '号').join('、');
+        const waking = cue?.waking.filter(seat => !cue.observers.includes(seat)).map(seat => seat + '号').join('、');
+        const continuing = action?.content?.type === 'grimoireReceipt' && !action.decision
+          || action?.cardStage === 'delivered' && steps.some(step => step.groupId === follow?.groupId && step.cardId !== item.id)
+          || action?.decision?.type === 'bluffs' && action.decision.roleId === 'system-evil-information'
+          || (action?.choiceIndex ?? 1) > 1;
+        const reminder = cue && (continuing
+          ? '请让' + observers + '幽魂保持睁眼，展示结束后一起闭眼。'
+          : '先唤醒' + observers + '幽魂' + (waking ? '，再唤醒' + waking : '') + '。行动结束时一起闭眼。');
+        return <HostWakeReminder.Provider value={reminder}>{props.render(item, controls)}</HostWakeReminder.Provider>;
+      }}
       returnHint={pending.length ? '有信息待你展示' : props.returnHint}
       footerControls={selected?.delivery ? nextButton : undefined} />
   </LiveShownDeliveries.Provider>;

@@ -12,6 +12,7 @@ export async function viewGrimoire(ctx: NightContext): Promise<void> {
   if (!preview) return;
   const hiddenTokenSeats = preview.filter(player => player.role === null).map(player => player.seat);
   await ctx.action.run('grimoire', async () => {
+    ctx.awakenSelf();
     const editable = impaired(ctx);
     await ctx.storyteller.decide({ type: 'freeform', prompt: '向 ' + ctx.self.seat + ' 号展示魔典',
       ...(hiddenTokenSeats.length ? { reference: { hiddenTokenSeats } } : {}),

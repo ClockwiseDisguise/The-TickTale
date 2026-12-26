@@ -1,12 +1,12 @@
 import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Moon } from 'lucide-react';
 import type { NightAction, RoomSnapshot } from '../model';
 import { Clock } from '../panels/Clock';
 import { playerName } from '../text/playerName';
 import { nightActionName } from './actionNames';
-import { ActionCardShell } from '../actions/ActionCardShell';
+import { ActionCardShell, HostWakeReminder } from '../actions/ActionCardShell';
 import { formatActionCopy } from '../actions/actionCopy';
 import { ActionIcon } from './ActionIcon';
 import { roleById } from '../../../shared/roles/catalog';
@@ -56,7 +56,8 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
     : evilSetup ? <span className="game-text game-text--evil">{title ?? nightActionName(action)}</span>
     : title ?? nightActionName(action));
   const choosing = live && action.decision?.kind === 'choose' && !action.decision.group && allowed;
-  const wake = choosing && snapshot.phase === 'night' && chooser && (action.choiceIndex ?? 1) === 1
+  const jointWake = useContext(HostWakeReminder);
+  const wake = !jointWake && choosing && snapshot.phase === 'night' && chooser && (action.choiceIndex ?? 1) === 1
     && 'queue' in snapshot && !snapshot.queue.some(previous => previous !== action && action.actionId && previous.actionId === action.actionId
       && previous.decisionKind === 'choose' && previous.status === 'done' && previous.actorId === action.actorId);
   const hostLabel = choosing && chooser && chooser.id !== actor?.id

@@ -262,6 +262,7 @@ export const gameSchema = z.strictObject({
   })).max(1000)}).optional(),
   evilChat: z.strictObject({ members: z.array(chatParticipantSchema).max(20) }).optional(),
   manualProgression: z.literal(true).optional(),
+  nightObservers: z.array(seatSchema).max(20).optional(),
   pendingDeclarationReview: declarationReviewSchema.optional(),
   declarationReviewResult: declarationReviewResultSchema.optional(),
   pendingDeclaration: declarationSchema.optional(),

@@ -1,4 +1,6 @@
 import { BookOpen, Moon, Sun } from 'lucide-react';
+import { useContext } from 'react';
+import { NightEyes, NightObservationContext } from '../../single-player/NightEyes';
 import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { EmptyState } from '../../../shared/ui/EmptyState';
@@ -25,6 +27,7 @@ const phaseIndex = (key: TimelineItem['phaseKey']) => (Number(key.slice(1)) - 1)
 
 export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const phone = useViewportMatch(phoneViewportQuery);
+  const observation = useContext(NightObservationContext);
   const role = roleById(snapshot.myRole?.roleId);
   if (room.viewer === 'spectator' && snapshot.phase !== 'setup') return <EmptyState title="观众席" description="你可以查看公开对局状态、剧本与公开事件。角色和技能内容对观众保密。" icon={<BookOpen />} />;
   // Kazali can be asked to assign minions before the first identity is delivered.
@@ -119,7 +122,8 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     ...(snapshot.myRole?.abilityRoleIds ?? []),
     ...(snapshot.myRole?.abilityRoleId ? [snapshot.myRole.abilityRoleId] : []),
   ])].filter(id => id !== role.id).map(id => roleById(id)).filter((item): item is NonNullable<typeof item> => !!item);
-  const idle = snapshot.phase === 'night' ? snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。'
+  const eyes = snapshot.phase === 'night' && observation?.view.seat === selfSeat && observation?.view.night === snapshot.round ? observation : undefined;
+  const idle = snapshot.phase === 'night' ? eyes ? '当前没有需要提交的选择。' : snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。'
     : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive, extraAbilities.map(item => item.id), snapshot.myRole?.remaining)
     : snapshot.phase === 'finished' ? '本局已结束。' : '当前无需操作。';
   return <div className="game-panel-body"><div className="my-role-summary">
@@ -140,6 +144,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
       </div>
       <div className="my-role-abilities__rule" aria-hidden="true" />
     </div>}
+    {eyes && <NightEyes key={eyes.view.night} {...eyes} seats={snapshot.seats} />}
     </div>
     <section className="game-section player-action-timeline"><h3>行动时间线</h3>
       <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }}

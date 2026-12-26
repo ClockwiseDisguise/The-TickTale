@@ -51,13 +51,126 @@ async function prepare(service: ReturnType<typeof fixture>, assignment = roles, 
   const roomId = sim.snapshot.room.id;
   const run = (actorId: string, type: ClientRequest['type'], payload: Record<string, unknown> = {}) =>
     service.operate(owner, sim.id, { type: 'request', actorId, request: request(type, { roomId, ...payload }) });
+  for (let n = sim.snapshot.room.seatCount; n < assignment.length; n++) await run(sim.hostId, 'room.addSeat');
   const configured = await run(sim.hostId, 'game.start', { configuration: {
-    seatCount: 5, script: { id: 'single-test', name: 'Test script', roles: [...assignment, 'chef', 'empath', 'washerwoman'], minPlayers: 5, maxPlayers: 20 },
+    seatCount: assignment.length, script: { id: 'single-test', name: 'Test script', roles: [...assignment, 'chef', 'empath', 'washerwoman'], minPlayers: 5, maxPlayers: 20 },
     times: { night: 15, chat: 60, nomination: 10, debate: 15, vote: 5 },
     rolePresets: assignment.map((role, index) => ({ seat: index + 1, role })),
   } });
   return { sim: state(configured), run };
 }
+
+describe('幽魂的夜间观察', () => {
+  async function secondNight(mode: 'manual' | 'live-storytelling') {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['monk', 'soldier', 'slayer', 'wraith', 'imp'], mode);
+    const who = (seat: number) => sim.actors.find(a => a.seat === seat)!.id;
+    const host = (type: string) => run(owner.id, 'game.command', { command: { type } }).then(state);
+    const view = (seat: number) => service.operate(owner, sim.id, { type: 'snapshot', actorId: who(seat) }).then(state);
+    const eyes = (seat: number, open: boolean, night = 2) =>
+      service.operate(owner, sim.id, { type: 'nightEyes', actorId: who(seat), open, night }).then(state);
+    const answer = async (seat: number, value: unknown) => {
+      const pending = state(await service.mine(owner, mode)).snapshot.game!.decisions[0]!;
+      return state(await run(seat && mode === 'manual' ? who(seat) : owner.id, 'decision.answer', { decisionId: pending.id, answer: value }));
+    };
+    for (const phase of ['enterNight', 'enterDay', 'nominations', 'endNominations', 'execute', 'enterNight']) await host(phase);
+    return { answer, view, eyes, host, read: () => service.mine(owner, mode).then(state) };
+  }
+
+  it('恶魔互认和伪装是一次同醒，刷新及进入下一步不重复唤醒', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['monk', 'soldier', 'slayer', 'mayor', 'virgin', 'wraith', 'imp']);
+    const actorId = sim.actors.find(a => a.seat === 6)!.id;
+    const view = () => service.operate(owner, sim.id, { type: 'snapshot', actorId }).then(state);
+    const answer = async (answer: unknown) => {
+      const decisionId = state(await service.mine(owner)).snapshot.game!.decisions[0]!.id;
+      await run(owner.id, 'decision.answer', { decisionId, answer });
+    };
+    await run(owner.id, 'game.command', { command: { type: 'enterNight' } });
+    await answer(true);
+    expect((await view()).nightObservation?.together).toEqual([7]);
+    await service.operate(owner, sim.id, { type: 'nightEyes', actorId, night: 1, open: false });
+    await answer(true);
+    expect((await view()).nightObservation?.open).toBe(false);
+    await answer(['chef', 'empath', 'washerwoman']);
+    expect((await view()).nightObservation?.seen).toEqual([{ seat: 7, targets: [] }]);
+  });
+
+  it('线下在恶魔行动前提示同醒，善良行动不插卡，事后不产生观察回执', async () => {
+    const { read, eyes, answer } = await secondNight('live-storytelling');
+    expect((await read()).wakeCues ?? []).toEqual([]);
+    await expect(eyes(4, true)).rejects.toMatchObject({ code: 'forbidden' });
+    const attack = await answer(1, [2]);
+    expect(attack.snapshot.game!.decisions[0]?.ownerSeat).toBe(5);
+    expect(attack.wakeCues).toContainEqual(expect.objectContaining({ observers: [4], waking: [5] }));
+    const completed = await answer(5, [2]);
+    expect(completed.snapshot.game!.actionCards?.some(a => a.content.type === 'information' && a.content.message.type === 'nightWake')).toBe(false);
+  });
+
+  it('线下幽魂中毒后私下展示本人的失能通知，撤销后续同醒提醒', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['monk', 'soldier', 'slayer', 'mayor', 'virgin', 'ravenkeeper', 'undertaker',
+      'poisoner', 'wraith', 'imp'], 'live-storytelling');
+    let current = state(await run(sim.hostId, 'game.command', { command: { type: 'enterNight' } }));
+    for (const answer of [true, true, ['chef', 'empath', 'washerwoman'], [9]]) {
+      const decisionId = current.snapshot.game!.decisions[0]!.id;
+      current = state(await run(sim.hostId, 'decision.answer', { decisionId, answer }));
+    }
+    expect(current.wakeCues).toBeUndefined();
+    const notice = current.snapshot.game!.actionCards?.find(c => c.content.type === 'information' && c.content.message.type === 'abilityState');
+    expect(notice).toMatchObject({ displayRoleId: 'wraith', storytellerDetails: { recipientSeat: 9 },
+      content: { message: { active: false } } });
+  });
+
+  it('幽魂在第二夜中毒后，侧栏仍不显示下一位行动者，不能强行睁眼', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['monk', 'soldier', 'slayer', 'mayor', 'virgin', 'ravenkeeper', 'undertaker',
+      'poisoner', 'wraith', 'imp']);
+    const actor = (seat: number) => sim.actors.find(a => a.seat === seat)!.id;
+    const command = (type: string) => run(sim.hostId, 'game.command', { command: { type } });
+    async function answer(value: unknown) {
+      const pending = state(await service.mine(owner)).snapshot.game!.decisions[0]!;
+      await run(pending.ownerSeat ? actor(pending.ownerSeat) : sim.hostId, 'decision.answer', { decisionId: pending.id, answer: value });
+    }
+    await command('enterNight');
+    for (const value of [true, true, ['chef', 'empath', 'washerwoman'], [2], { confirmed: true }]) await answer(value);
+    for (const phase of ['enterDay', 'nominations', 'endNominations', 'execute', 'enterNight']) await command(phase);
+    await answer([9]);
+    await answer({ confirmed: true });
+    const current = state(await service.operate(owner, sim.id, { type: 'snapshot', actorId: actor(9) }));
+    expect(current.nightObservation).toBeUndefined();
+    expect(current.tasks).toMatchObject([{ label: '切换到当前行动', hideActor: true }]);
+    await expect(service.operate(owner, sim.id, { type: 'nightEyes', actorId: actor(9), night: 2, open: true }))
+      .rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it.each([false, true])('单人模拟按当时的睁眼状态 %s 观察，只给幽魂本人，自动同醒不要求提交', async open => {
+    const { view, eyes, answer, host } = await secondNight('manual');
+    expect((await view(1)).nightObservation).toBeUndefined();
+    await expect(eyes(1, true)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(eyes(4, true, 1)).rejects.toMatchObject({ code: 'invalid-game' });
+    const closed = await view(4);
+    expect(closed.nightObservation).toMatchObject({ open: false, awake: [], seen: [] });
+    expect(closed.tasks.map(t => t.label)).toEqual(['切换到当前行动']);
+    if (open) expect((await eyes(4, true)).nightObservation?.awake).toEqual([1]);
+    await answer(1, [2]);
+    await answer(0, { confirmed: true });
+    const observer = await view(4);
+    expect(observer.tasks.map(t => t.label)).toEqual(['切换到当前行动']);
+    expect(observer.nightObservation).toMatchObject({ open: true, awake: [5], together: [5] });
+    expect(observer.nightObservation?.seen.filter(row => row.seat === 1)).toEqual(open ? [{ seat: 1, targets: [2] }] : []);
+    expect(observer.tasks.some(task => task.actorId === observer.actors.find(a => a.seat === 4)!.id)).toBe(false);
+    expect(observer.snapshot.game!.nightObservers).toBeUndefined();
+    await answer(5, [2]);
+    await answer(0, { confirmed: true });
+    const end = (await view(4)).nightObservation!;
+    expect(end).toMatchObject({ open: false, awake: [], together: [] });
+    expect(end.seen.at(-1)).toEqual({ seat: 5, targets: [2] });
+    expect((await view(2)).nightObservation).toBeUndefined();
+    await host('enterDay');
+    expect((await view(4)).nightObservation).toBeUndefined();
+  });
+});
 
 describe('live storytelling', () => {
   const mode = 'live-storytelling';

@@ -237,7 +237,8 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
   const prompt = roleReadOnlyPrompt(action, copyViewer, snapshot, !!live, shownDelivery);
   const promptNode = <>{abilityLead}<GameText text={prompt} seats={snapshot.seats} /></>;
   const choiceIsPrompt = confirmation?.emptyChoiceText && confirmation.emptyChoiceText === confirmation.historyPrompt;
-  const noContent = !changes && !submittedEmpty && !rows && !info && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
+  const noContent = !changes && !submittedEmpty && !rows && (!info || info.messageType === 'abilityState')
+    && !waiting && !action.decision && !action.targets.length && !action.roleTargets.length
     && !confirmation?.targetSeats.length && !confirmation?.roleIds.length && !confirmation?.emptyChoiceText
     && content?.type !== 'statement';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;

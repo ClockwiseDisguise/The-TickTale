@@ -55,6 +55,7 @@ export interface ContextOptions {
 }
 
 export interface ContextFactoryDeps {
+  readonly manualNightObservation?: boolean;
   readonly groupImplicitActions?: boolean;
   readonly onWinCheck?: () => Promise<boolean>;
   /** Deliberate plugin announcements are immediately deliverable, including while a command is suspended. */
@@ -147,7 +148,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
     buildGrantedContext: grant => buildGrantedContext(grant, options),
   });
   const defaults = contextBuilders();
-  const notifications = createNotificationRuntime({ state, registry, contextBuilders });
+  const notifications = createNotificationRuntime({ state, registry, contextBuilders, manualNightObservation: deps.manualNightObservation });
   const { effects, effectImmune } = createContextEffects({
     state, registry, defaults, notifyStatus: notifications.notifyStatus, getActionId: runtime.getActionId,
   });
@@ -224,7 +225,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
     const markWake = () => notifications.markWake(self);
     const registration = registrationFor({ seat, ability, options, reactionContexts, registrationAction });
     const delivery = buildDeliverySection({
-      state, runtime, deps, bound, views, actions, markWake,
+      state, runtime, deps, bound, views, actions, markWake, markRecipientWake: notifications.markRecipientWake,
       allowsInformation: notifications.allowsInformation, isIdentityPending: roleLifecycle.isIdentityPending,
     });
     const grants = grantRuntime.buildGrantSection({
@@ -370,6 +371,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
   const systems = createSystemRuntime({
     state, registry, buildContext, buildGrantedContext, decide, random,
     allowsInformation: notifications.allowsInformation, beforeInformation: deps.beforeInformation,
+    markRecipientWake: notifications.markRecipientWake,
     nextActionId: runtime.nextSystemActionId,
   });
   return {

@@ -13,6 +13,7 @@ import { Modal } from '../../shared/ui/Modal';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { actorStorageKey, type SimulationSession } from './session';
 import { LiveProvider } from './live-storytelling/context';
+import { NightObservationContext } from './NightEyes';
 import { LiveSaveTitle } from './live-storytelling/LiveSaveTitle';
 import { notify } from '../../shared/ui/useToast';
 import './single-player.css';
@@ -116,6 +117,8 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
     setLogoutOpen(false);
   }
   const currentActor = state.actors.find(actor => actor.id === selectedActorId);
+  // Selection changes before the new actor's private snapshot has arrived.
+  const switching = currentActor?.seat != null && state.snapshot.game && state.snapshot.game.self?.seat !== currentActor.seat;
   const roomHeadingControl = <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? '关闭侧边控制栏' : '打开侧边控制栏'} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><span aria-hidden="true" /><span aria-hidden="true" /></button>;
   const account: AccountMenuProps | undefined = owner && {
     profile: owner,
@@ -137,10 +140,10 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
         <button ref={controlsClose} type="button" className="icon-button single-player-controls-close" aria-label="关闭侧边控制栏" onClick={() => setControlsOpen(false)}><X size={20} /></button>
         <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>单人模拟</h1></div><p>配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。</p></div>
         <section className="single-player-identities" aria-labelledby="simulation-identities-heading"><h2 id="simulation-identities-heading"><Users size={16} />切换身份<span>{state.actors.length}</span></h2><div className="single-player-actor-list">{state.actors.map(actor => {
-          const pending = state.tasks.filter(task => task.actorId === actor.id).length;
+          const pending = switching ? 0 : state.tasks.filter(task => !task.hideActor && task.actorId === actor.id).length;
           return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{!actor.storyteller && actor.seat === null ? '观众' : actor.name}</strong>视角</span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
         })}</div></section>
-        <section className="single-player-tasks" aria-labelledby="simulation-tasks-heading" aria-busy={progressing}><h2 id="simulation-tasks-heading"><ListTodo size={16} />待办<span>{state.tasks.length}</span></h2>{state.tasks.length ? <ul>{state.tasks.map(task => <li key={task.id}><button onClick={() => task.action === 'progress' ? void progress(task.id) : select(task.actorId, true, task.panel)} disabled={restarting || progressing}><span>{task.label}</span><ArrowRight size={14} /></button></li>)}</ul> : <p>当前暂无待办，可分发角色或继续推进阶段。</p>}</section>
+        <section className="single-player-tasks" aria-labelledby="simulation-tasks-heading" aria-busy={progressing}><h2 id="simulation-tasks-heading"><ListTodo size={16} />待办<span>{state.tasks.length}</span></h2>{state.tasks.length ? <ul>{state.tasks.map(task => <li key={task.id}><button onClick={() => task.action === 'progress' ? void progress(task.id) : select(task.actorId, true, task.panel)} disabled={restarting || progressing}><span>{switching && !task.action ? '切换到当前行动' : task.label}</span><ArrowRight size={14} /></button></li>)}</ul> : <p>当前暂无待办，可分发角色或继续推进阶段。</p>}</section>
         <button className="button button--ghost single-player-restart" disabled={restarting} onClick={() => setRestartOpen(true)}><RotateCcw size={15} />{restarting ? '正在重新开始…' : '重新开始'}</button>
       </aside>}
       <div className="single-player-stage" aria-label={`当前身份：${currentActor?.name ?? '说书人'}`} inert={controlsOpen}>
@@ -169,7 +172,12 @@ function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, on
     ...(live && { readPreparation: session.readPreparation, savePreparation: session.savePreparation }),
   }), [session, actor.id, live]);
   const save = live && state.liveSave;
-  return <GameRoom room={room} roomHeadingControl={roomHeadingControl} mobileAccount={mobileAccount} adapterFactory={adapterFactory}
+  const view = state.nightObservation;
+  const observation = active && !live && view && view.seat === actor.seat
+    ? { view, setOpen: (open: boolean) => session.setNightEyes(actor.id, view.night, open) } : undefined;
+  return <NightObservationContext.Provider value={observation}>
+    <GameRoom room={room} roomHeadingControl={roomHeadingControl} mobileAccount={mobileAccount} adapterFactory={adapterFactory}
     renderRoomTitle={save && onSwitch ? (blocked, details) => <LiveSaveTitle session={session} current={save} onSwitch={onSwitch} blocked={blocked} details={details} /> : undefined}
-    now={session.now} active={active} simulation hideHeader roomManagement={false} focusPanel={focus === undefined ? undefined : { key: focus, tab: focusTab ?? (actor.storyteller ? 'decisions' : 'role') }} onLeave={onLeave} onRestart={onRestart} onProfile={mobileAccount?.onProfile ?? onLeave} />;
+    now={session.now} active={active} simulation hideHeader roomManagement={false} focusPanel={focus === undefined ? undefined : { key: focus, tab: focusTab ?? (actor.storyteller ? 'decisions' : 'role') }} onLeave={onLeave} onRestart={onRestart} onProfile={mobileAccount?.onProfile ?? onLeave} />
+  </NightObservationContext.Provider>;
 }

@@ -19,6 +19,7 @@ import { resolveSetupParticipant } from '../rules/setup-character-rules.js';
 import { assertCommand } from './command.js';
 import type { Command, CommandType } from './command.js';
 import { createContextFactory } from './context.js';
+import { nightObservers } from './context/delivery.js';
 import type { ContextFactory, ContextFactoryDeps } from './context.js';
 import type { StartGameRequest } from './game-options.js';
 import { initialAlignment } from './game-options.js';
@@ -71,6 +72,8 @@ export interface CommandResult {
 }
 
 export interface GameEngineDeps {
+  /** The simulator handles voluntary observation and co-wakes in the current action. */
+  readonly manualNightObservation?: boolean;
   readonly isSpeechCurrent?: import('./game-loop.js').GameLoopDeps['isSpeechCurrent'];
   /** Live in-person storytelling can present one hook as one timeline group. */
   readonly groupImplicitActions?: boolean;
@@ -123,6 +126,7 @@ export interface GameEngine {
   getDayDeclaration(claim: PublicClaim): DayDeclarationDefinition;
   canInterruptDeclaration(claim: PublicClaim, stage: DayAbilityStage): boolean;
   getDayPreview(): readonly string[];
+  getNightObservers(): readonly number[];
   readonly initialized: boolean;
   readonly state: GameState;
   /**
@@ -205,6 +209,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       buildGrantedContext: (grant) => contexts.buildGrantedContext!(grant),
     });
     contexts = createContextFactory({
+      manualNightObservation: deps.manualNightObservation,
       groupImplicitActions: deps.groupImplicitActions,
       state: created,
       registry,
@@ -438,6 +443,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     },
     getDayDeclaration: claim => resolveDayDeclaration(registry, claim),
     canInterruptDeclaration: (claim, stage) => declarationCanInterrupt(resolveDayDeclaration(registry, claim), stage),
+    getNightObservers: () => current ? [...nightObservers(current.state, registry, current.contexts).keys()] : [],
     getDayPreview: () => {
       if (current?.state.phase !== 'day') return [];
       const pending = current.state.dayState.pendingExecution;

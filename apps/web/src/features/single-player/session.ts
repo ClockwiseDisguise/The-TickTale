@@ -96,6 +96,7 @@ export class SimulationSession {
     const { state } = this.view;
     const version = state.liveSave?.version;
     if (state.mode !== 'live-storytelling' || version === undefined) return this.transport(id, operation);
+    if (operation.type === 'nightEyes') throw new Error('线下由玩家自行睁眼');
     try {
       if (operation.type === 'snapshot' || operation.type === 'lock' || operation.type === 'unlock' || operation.type === 'reveal') {
         const response = await this.transport(id, operation);
@@ -180,6 +181,10 @@ export class SimulationSession {
   async advance(seconds: number) {
     const actorId = this.view.selectedActorId;
     await this.operation({ type: 'advance', seconds, actorId }, actorId);
+  }
+  async setNightEyes(actorId: string, night: number, open: boolean) {
+    if (this.view.selectedActorId !== actorId || this.view.state.mode !== 'manual') return;
+    await this.operation({ type: 'nightEyes', actorId, night, open }, actorId);
   }
   async progress(taskId: string) {
     const actorId = this.view.selectedActorId;

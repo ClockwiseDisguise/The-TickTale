@@ -58,6 +58,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     ...(snapshot.interactionRules ? {interactionRules:snapshot.interactionRules} : {}),
     ...(snapshot.evilChat ? { evilChat: snapshot.evilChat } : {}),
     ...(view.kind === 'storyteller' && snapshot.immediateMadness ? { immediateMadness: snapshot.immediateMadness } : {}),
+    ...(view.kind === 'storyteller' && snapshot.nightObservers?.length ? { nightObservers: snapshot.nightObservers } : {}),
     manualProgression: snapshot.manualProgression,
     ...(snapshot.grimoire ? { grimoire: snapshot.grimoire } : {}),
     ...(snapshot.grimoireCompleted ? { grimoireCompleted: true } : {}),

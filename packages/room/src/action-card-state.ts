@@ -217,7 +217,11 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       const content: CardContent = { type: 'information', message: structuredClone(event.actualMessage) };
       // Separate messages, including identical messages, remain separate steps.
       const messageKey = `information:${entry.id}`;
-      const card = build(messageKey, ref, clock, content, source);
+      // A status notification names the affected ability. Its action reference
+      // still links the notification to the choice that caused the change.
+      const sender = event.actualMessage.type === 'abilityState' && event.displayRole
+        ? { ...source, roleId: event.displayRole } : source;
+      const card = build(messageKey, ref, clock, content, sender);
       if (card.viewer === 'storyteller') card.storytellerDetails = { ...card.storytellerDetails, recipientSeat: event.recipientSeat,
         ...(event.channel === 'setup' && event.actualMessage.type === 'identity' && entry.day === 0 && !entry.actionId ? { questionType: 'initialIdentity' } : {}) };
       card.eventId = entry.id;

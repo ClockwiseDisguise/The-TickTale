@@ -11,6 +11,7 @@ import type { StorytellerQuestion } from '../storyteller/decision-point.js';
 import type { InformationDelivery, SystemNightPlan, SystemPlanView } from './system-ability.js';
 
 interface SystemRuntimeDeps {
+  readonly markRecipientWake?: (seat: number) => void;
   readonly allowsInformation?: (seat: number, message: GameInformation) => boolean;
   readonly random: import('../ports/random-source.js').RandomSource;
   readonly state: GameState;
@@ -120,6 +121,7 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
         await deps.beforeInformation?.(recipients[0]!, actualMessage, actionId, delivery);
         delivered = true;
         for (const recipientSeat of recipients) {
+          deps.markRecipientWake?.(recipientSeat);
           recordGameEvent(state, {
             audience: { kind: 'seat', seat: recipientSeat }, actionId, presentation: presentation(),
             event: { type: 'information.received', recipientSeat, channel: 'setup', actualMessage },

@@ -40,10 +40,15 @@ export function informationReceipt(entry: JournalEntry & { event: Extract<Journa
   const base: NightInformation = { id: `${epoch}:${entry.id}`, eventId: entry.id, channel, messageType: message.type, ...(entry.actionId ? { actionId: entry.actionId } : {}), sourceRoleId: displayRole ? journalRoleId(displayRole) : '', sourceLabel: displayRole ? undefined : '收到的信息', round: entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day), phaseKey: `${entry.phase === 'night' ? 'N' : 'D'}${entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day)}`, phaseLabel: journalPhase(entry), playerIds: [], text: renderInformation(message, name) };
   return informationContent(message, { ...base, ...(channel === 'setup' && message.type === 'identity' && entry.day === 0 && !entry.actionId ? { initialIdentity: true as const } : {}) });
 }
+export function wraithState(active: boolean) {
+  return active ? '已恢复能力，夜间可以睁眼' : '已失去能力，夜间请保持闭眼';
+}
+
 export function informationContent(message: GameInformation, base: NightInformation): NightInformation {
   switch (message.type) {
     case 'nightWake': return { ...base, playerIds: [String(message.seat)] };
-    case 'abilityState': return base;
+    case 'abilityState': return !message.permanent && base.sourceRoleId.toLowerCase() === 'wraith'
+      ? { ...base, text: '你' + wraithState(message.active) + '。' } : base;
     case 'alignment': return { ...base, alignment: message.alignment };
     case 'langzhongWord': case 'secretWord': return { ...base, text: message.word };
     case 'secretPhrase': return { ...base, text: message.phrase };

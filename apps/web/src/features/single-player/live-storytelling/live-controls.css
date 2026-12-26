@@ -1,3 +1,14 @@
+.game-app .action-card.action-shell:has(.live-wake-reminder) { --action-prompt-height: auto; }
+.live-wake-reminder {
+  display: block;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  color: var(--gold-bright);
+  background: color-mix(in srgb, var(--gold) 9%, transparent);
+  border-inline-start: 3px solid var(--gold);
+  text-wrap: pretty;
+}
+
 .live-shield {
   display: inline-flex;
   flex: none;
