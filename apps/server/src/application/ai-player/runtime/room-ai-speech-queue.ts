@@ -274,7 +274,9 @@ export function createRoomSpeechQueue(options: {
       async generate(snapshot, call) {
         job.signal = call.signal;
         const result = structuredClone(await request.generate(snapshot, call));
-        const draft = courtSpeech(job) && 'say' in result.answer
+        const single = courtSpeech(job) || request.task.channel === 'evil' ||
+          (request.task.channel === 'direct' && request.task.trigger === 'proactive');
+        const draft = single && 'say' in result.answer
           ? { ...result, answer: { ...result.answer, say: result.answer.say.slice(0, 1) } } : result;
         if (!job.controller.signal.aborted && !call.signal?.aborted) job.draft = draft;
         return draft;

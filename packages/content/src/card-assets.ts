@@ -17,26 +17,22 @@ export interface AiCopySnapshot extends CardSnapshot<string> {
   readonly pendingAiCopy: readonly string[];
 }
 
-export interface PersonaRewrite {
-  readonly plain: string;
-  readonly say: readonly string[];
-}
-
 export interface PersonaCard {
   readonly id: string;
   readonly name: string;
-  /** 玩家列表与聊天中显示的人设昵称；风格名 `name` 不进入界面。 */
+  /** 玩家列表与聊天中显示的人设昵称。 */
   readonly nickname: string;
   readonly maxBubbles: 1 | 2;
-  readonly summary: string;
-  readonly traits: readonly string[];
-  readonly style: readonly string[];
-  readonly stress: string;
-  readonly rewrites: readonly PersonaRewrite[];
-  readonly avoid: readonly string[];
+  readonly temperament: string;
+  readonly rhythm: string;
+  readonly dramaFlavor: string;
+  readonly underPressure: string;
+  readonly dramaLevel: 'low' | 'mid' | 'high';
 }
 
-const personaFields = ['id', 'name', 'nickname', 'maxBubbles', 'summary', 'traits', 'style', 'stress', 'rewrites', 'avoid'] as const;
+const personaFields = [
+  'id', 'name', 'nickname', 'maxBubbles', 'temperament', 'rhythm', 'dramaFlavor', 'underPressure', 'dramaLevel',
+] as const;
 const visibleLine = /^(?!\s)(?![\s\S]*\s$)[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u;
 
 const sha256 = /^[a-f0-9]{64}$/;
@@ -72,61 +68,29 @@ function readIds(value: unknown, path: string, allowEmpty = false) {
 }
 
 function personaText(value: unknown, field: string, path: string): string {
-  if (!isText(value)) throw Error('Invalid persona ' + field + ': ' + path);
+  if (!isText(value) || value !== value.normalize('NFC') || !visibleLine.test(value)
+    || /\d+\s*号|[“”「」『』"]/u.test(value)) throw Error('Invalid persona ' + field + ': ' + path);
   return value;
-}
-
-function personaTextList(value: unknown, field: string, path: string): readonly string[] {
-  if (!Array.isArray(value) || !value.length || !value.every(isText)) throw Error('Invalid persona ' + field + ': ' + path);
-  return Object.freeze(value);
-}
-
-function readPersonaRewrites(value: unknown, maxBubbles: PersonaCard['maxBubbles'], path: string): readonly PersonaRewrite[] {
-  if (!Array.isArray(value)) throw Error('Invalid persona rewrites: ' + path);
-  return Object.freeze(value.map((rewrite, index) => {
-    const location = `${path}/rewrites/${index}`;
-    const row = record(rewrite, location);
-    requireFields(row, ['plain', 'say'], location);
-    const plain = personaText(row.plain, 'plain', location);
-    if (!Array.isArray(row.say) || row.say.length < 1 || row.say.length > maxBubbles) {
-      throw Error('Invalid persona say: ' + location);
-    }
-    const say = row.say.map(bubble => {
-      const line = personaText(bubble, 'say', location);
-      if (/\d+\s*号/.test(line)) throw Error('Hard-coded numeric seat in persona say: ' + location);
-      if (line !== line.normalize('NFC') || !visibleLine.test(line) || [...line].length > 300) {
-        throw Error('Invalid persona say: ' + location);
-      }
-      return line;
-    });
-    return Object.freeze({ plain, say: Object.freeze(say) });
-  }));
-}
-
-function readPersonaNickname(value: unknown, path: string): string {
-  const nickname = personaText(value, 'nickname', path);
-  if (nickname !== nickname.trim() || nickname !== nickname.normalize('NFC')
-    || [...nickname].length > 12 || !visibleLine.test(nickname)) {
-    throw Error('Invalid persona nickname: ' + path);
-  }
-  return nickname;
 }
 
 function readPersona(text: string, id: string, path: string): PersonaCard {
   const value = record(parseJSON(text, path), path);
   requireFields(value, personaFields, path);
-  const { id: actual, name, maxBubbles } = value;
-  if (actual !== id || !isText(name)) throw Error('Invalid persona card: ' + path);
+  const { id: actual, maxBubbles, dramaLevel } = value;
+  if (actual !== id) throw Error('Invalid persona card: ' + path);
   if (maxBubbles !== 1 && maxBubbles !== 2) throw Error('Invalid persona maxBubbles: ' + path);
-  return Object.freeze({
-    id, name, nickname: readPersonaNickname(value.nickname, path), maxBubbles,
-    summary: personaText(value.summary, 'summary', path),
-    traits: personaTextList(value.traits, 'traits', path),
-    style: personaTextList(value.style, 'style', path),
-    stress: personaText(value.stress, 'stress', path),
-    rewrites: readPersonaRewrites(value.rewrites, maxBubbles, path),
-    avoid: personaTextList(value.avoid, 'avoid', path),
-  });
+  if (dramaLevel !== 'low' && dramaLevel !== 'mid' && dramaLevel !== 'high') throw Error('Invalid persona dramaLevel: ' + path);
+  const nickname = personaText(value.nickname, 'nickname', path);
+  if ([...nickname].length > 12) throw Error('Invalid persona nickname: ' + path);
+  const card: PersonaCard = {
+    id, name: personaText(value.name, 'name', path), nickname, maxBubbles, dramaLevel,
+    temperament: personaText(value.temperament, 'temperament', path),
+    rhythm: personaText(value.rhythm, 'rhythm', path),
+    dramaFlavor: personaText(value.dramaFlavor, 'dramaFlavor', path),
+    underPressure: personaText(value.underPressure, 'underPressure', path),
+  };
+  if ([...JSON.stringify(card)].length > 280) throw Error('Oversized persona card: ' + path);
+  return Object.freeze(card);
 }
 
 export async function loadContentCards(

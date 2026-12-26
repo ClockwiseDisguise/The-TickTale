@@ -2,6 +2,7 @@ import type { Application, ChatEvent } from '@ticktale/communication';
 import type { PlayerChatSpeaker } from '@ticktale/llm/player';
 import type { SnapshotDto } from '@ticktale/protocol';
 import { playerTiming, type PlayerTiming } from './player-timing.js';
+import { createPrivateFloor } from './private-floor.js';
 import type { RoomAiBudget } from './room-ai-budget.js';
 import { createRoomAiChannels, phaseKey, publicWindow, type RoomSpeechSeat } from './room-ai-channels.js';
 import { createRoomSpeechQueue } from './room-ai-speech-queue.js';
@@ -49,6 +50,7 @@ export function createRoomAiDelivery(options: {
     onComplete(event) {
       requestDays.delete(event.requestId);
       scheduler.complete(event, disposed);
+      privateFloor.complete(event);
       options.onComplete?.(event);
     },
   });
@@ -62,6 +64,7 @@ export function createRoomAiDelivery(options: {
   }, queue);
   const scheduler = createRoomAiSpeechScheduler({ seats, budget, now, random, timing,
     isNominationActive: options.isNominationActive }, channels, queue);
+  const privateFloor = createPrivateFloor({ seats, budget, now, timing }, channels, queue);
   const { active, schedule, requestId } = channels;
 
   function speaker(snapshot: SnapshotDto, accountId: string, displayName: string): PlayerChatSpeaker {
@@ -79,6 +82,7 @@ export function createRoomAiDelivery(options: {
     if (disposed) return;
     if (event.channel === 'public' && scheduler.observeReceipt(event)) return;
     const { sender, recipient, seq } = event.entry;
+    if (event.channel !== 'evil' && !seats.has(sender.accountId)) privateFloor.noteHuman(sender.accountId);
     // The committed position and recipient list survive a temporary seat-cache outage.
     if (event.channel === 'public' && !event.receipt && event.position?.phase === 'day' &&
       event.recipients.some(id => seats.has(id))) scheduler.notePublicTurn(event.position.day, seq, sender.accountId);
@@ -91,6 +95,7 @@ export function createRoomAiDelivery(options: {
       const key = JSON.stringify([sender.accountId, recipientId]);
       if (seq <= (newestDirectSeq.get(key) ?? 0)) return;
       newestDirectSeq.set(key, seq);
+      privateFloor.noteDirect(event.position?.day ?? view.game.dayNumber, sender.accountId, recipientId);
       // 切日时消息可能先于座位刷新。只保留投递位置，下一次轮询后再核对，不缓存私聊正文。
       const window = event.position && (view.game.dayNumber !== event.position.day || view.game.phase !== event.position.phase)
         ? event.position : phaseKey(view.game);
@@ -109,10 +114,10 @@ export function createRoomAiDelivery(options: {
     if (!view || !senderMember) return;
 
     if (event.channel === 'evil') {
-      // AI messages already enter the authorized history. Only human messages wake
-      // group replies, so an accepted AI reply cannot create an endless chain.
+      // The proactive exchange advances only on its own verified receipt.
       if (senderMember.ai || seq <= newestEvilSeq) return;
       newestEvilSeq = seq;
+      privateFloor.noteEvil(view.game.dayNumber);
       evilEvent = { seq, phase: phaseKey(view.game), at: now(),
         listeners: listeners.filter(row => row.seat.actor.id !== sender.accountId).map(row => row.seat.actor.id) };
       queue.noteEvilMessage();
@@ -143,6 +148,7 @@ export function createRoomAiDelivery(options: {
         const previous = evilTurns.get(playerId);
         if (previous) queue.cancel(previous);
         evilTurns.set(playerId, id);
+        break;
       }
     }
   }
@@ -180,9 +186,12 @@ export function createRoomAiDelivery(options: {
       scheduleEvil();
       scheduleDirect(directEvents.splice(0));
       scheduler.tick();
+      privateFloor.tick(scheduler.canWhisper());
       queue.tick();
     },
-    noteHumanTyping: queue.noteHumanTyping,
+    noteHumanTyping(sender?: string, _peer?: string) {
+      if (sender) privateFloor.noteHuman(sender);
+    },
     reconcile: queue.reconcile,
     pendingReceipts: queue.pendingReceipts,
     dispose() {

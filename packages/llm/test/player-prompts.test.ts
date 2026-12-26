@@ -93,7 +93,9 @@ it('expands night asterisks only in copied prompt ability text and reuses the no
   const before = structuredClone(cards);
   const fixed = buildFixedPrompt(content, { ...seat, scriptRoles: cards });
   const reference = publicScript(fixed.system);
-  expect(reference.scriptRoles[0].ability).toBe(expanded);
+  expect(reference.scriptRolesIndex[0]).toContain('在每个除了首夜的其他夜晚');
+  expect(JSON.parse(buildPlayerMessages(content, fixed, context, speech)[1].content).keyAbilities)
+    .toEqual([{ id: 'soldier', ability: expanded }]);
   expect(cards).toEqual(before);
   const normalized = buildFixedPrompt(content, { ...seat, scriptRoles: [{ ...cards[0]!, ability: expanded }, cards[1]!] });
   expect(normalized.system).toBe(fixed.system);
@@ -162,7 +164,7 @@ it('serializes recognition uncertainty without upgrading the first candidate or 
 
 it.each([1, 2])('keeps the cross-seat shared public prefix on appending a day %i public chat entry', async day => {
   const content = await playerContent();
-  const input = { ...context, self: { ...context.self, role: 'imp', alignment: 'evil' as const } };
+  const input = { ...context, day, self: { ...context.self, role: 'imp', alignment: 'evil' as const } };
   const fixed = buildFixedPrompt(content, { ...seat, perceivedRole: 'imp', perceivedAlignment: 'evil' });
   for (const task of [speech, vote]) {
     const initial = buildPlayerMessages(content, fixed, input, task)[1].content;
@@ -179,10 +181,10 @@ it.each([1, 2])('keeps the cross-seat shared public prefix on appending a day %i
     expect(user.task).not.toHaveProperty('instruction');
     expect(initial.indexOf(',"task":')).toBeLessThan(initial.indexOf(',"contract":'));
     if (task.kind === 'speech') {
-      expect(user).not.toHaveProperty('taskGuide');
+      expect(user.taskGuide).toContain(content.prompts.speech.guide);
       expect(user).not.toHaveProperty('actionCommonRules');
     } else {
-      expect(user.taskGuide).toBe(content.prompts.action.tasks.vote);
+      expect(user.taskGuide).toContain(content.prompts.action.tasks.vote);
       expect(user.roleAction).toEqual({ roleId: 'imp', text: '小恶魔行动卡' });
       expect(initial.indexOf(',"roleAction":')).toBeGreaterThan(initial.indexOf(marker));
     }
@@ -255,7 +257,7 @@ it('uses one public prefix and puts private speech and action guidance in their 
   const actionUser = JSON.parse(actionMessages[1].content);
   expect(speechUser.roleStrategies.own).toEqual({ roleId: 'imp', text: '小恶魔打法' });
   expect(speechUser.myPastStatements).toHaveLength(1);
-  expect(speechUser.persona).toHaveProperty('style');
+  expect(speechUser.persona).toHaveProperty('temperament');
   expect(speechUser).not.toHaveProperty('roleAction');
   expect(actionUser.roleAction).toEqual({ roleId: 'imp', text: '小恶魔行动卡' });
   const gift = buildPlayerMessages(content, fixed, input, { kind: 'choosePlayers', candidates: [1, 2], min: 0, max: 2,
@@ -304,7 +306,7 @@ it('groups only the perceived and current bluff strategies in the speech user me
     const user = JSON.parse(messages[1].content);
     expect(messages[0].content).toBe(base.system);
     expect(messages[0].content).not.toMatch(/本席士兵打法|小恶魔打法|共情者打法/);
-    expect(Object.keys(system)).toEqual(['scriptRoleIds', 'scriptRoles', 'standardSetup']);
+    expect(Object.keys(system)).toEqual(['scriptRolesIndex', 'standardSetup']);
     expect(user.roleStrategies.own).toEqual({ roleId: 'soldier', text: '本席士兵打法' });
     expect(user.strategy).toEqual(input.strategy);
     if (roleId !== null && roleId !== 'soldier') {
@@ -363,14 +365,14 @@ it('renders unified system sections with public script, standardSetup and merged
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, seat);
   expect(fixed.system.match(/^## .+$/gm)).toEqual([
-    '## 规则与认知边界', '## 通用发言与行动思路', '## 本局公开剧本', '## 输出规范与工作流',
+    '## 规则与认知边界', '## 行动通则', '## 本局公开剧本', '## 输出规范与工作流',
   ]);
   expect(fixed.system).toContain(`## 规则与认知边界\n\n${content.prompts.shared.common}`);
-  expect(fixed.system).toContain(`### 发言思路（task.kind 为 speech 时）\n\n${content.prompts.speech.guide}`);
-  expect(fixed.system).toContain(`### 行动通则（非 speech 行动任务时）\n\n${content.prompts.action.commonRules}`);
-  expect(publicScript(fixed.system)).toEqual({ scriptRoleIds: seat.scriptRoleIds, scriptRoles, standardSetup: null });
+  expect(fixed.system).not.toContain(content.prompts.speech.guide);
+  expect(fixed.system).toContain(content.prompts.action.commonRules);
+  expect(publicScript(fixed.system)).toEqual({ scriptRolesIndex: ['soldier:士兵(镇民) 公开士兵能力', 'imp:小恶魔 公开小恶魔能力'], standardSetup: null });
   const outline = fixed.system.split('## 输出规范与工作流\n\n')[1]!;
-  for (const field of ['update', 'answer', 'board', 'scriptRoleIds', 'allowMemory', 'priorBluffRole',
+  for (const field of ['update', 'answer', 'board', 'scriptRolesIndex', 'allowMemory', 'priorBluffRole',
     'thesis', 'reads', 'stance', 'disclose', 'whisperIntent', 'bluff', 'exit', 'say', '300']) expect(outline).toContain(field);
   expect(outline).not.toContain('intensity');
   expect(outline).toContain(content.prompts.shared.output);
@@ -389,7 +391,7 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   expect(messages[0].content).not.toContain(content.prompts.shared.alignments.good);
   expect(messages[0].content).toContain('公开小恶魔能力');
   expect(messages[0].content).not.toContain('小恶魔打法');
-  expect(messages[0].content).toContain(content.prompts.speech.guide);
+  expect(messages[0].content).not.toContain(content.prompts.speech.guide);
   expect(messages[0].content).toContain(content.prompts.action.commonRules);
   expect(messages[0].content).toContain(content.prompts.shared.output);
   const user = JSON.parse(messages[1].content);
@@ -398,7 +400,7 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
     'publicLedger', 'publicChat',
     'day', 'phase', 'dayStage', 'self', 'alignmentGuide', 'board', 'dayCourt',
     'information', 'roleStrategies', 'actions', 'privateChat', 'myPastStatements',
-    'memory', 'strategy', 'persona', 'task', 'contract',
+    'memory', 'strategy', 'persona', 'taskGuide', 'styleCue', 'avoidOpeningPrefixes', 'task', 'contract',
   ]);
   expect(Object.keys(voteUser)).toEqual([
     'publicLedger',
@@ -419,7 +421,8 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   expect(voteUser).not.toHaveProperty('persona');
   expect(user.task).toEqual(speech);
   expect(voteUser.task).toEqual(vote);
-  expect(voteUser.taskGuide).toBe(content.prompts.action.tasks.vote);
+  expect(voteUser.taskGuide).toContain(content.prompts.action.tasks.vote);
+  expect(voteUser.taskGuide).toContain('恶魔世界线');
   expect(fixed.version).toBe('ticktale-ai-player');
   expect(user.contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
   expect(voteUser.contract).toMatchObject({ allowMemory: false, priorBluffRole: null, answer: { oneOf: [
@@ -560,10 +563,9 @@ it('includes every authorized script ID in the state contract when a public abil
   const fixed = buildFixedPrompt(content, { ...seat, scriptRoleIds: [...seat.scriptRoleIds, 'custom-role'] });
   const messages = buildPlayerMessages(content, fixed, context, speech);
   const systemData = publicScript(fixed.system);
-  expect(systemData.scriptRoleIds).toEqual(['soldier', 'imp', 'custom-role']);
-  expect(systemData.scriptRoles).toEqual(scriptRoles);
+  expect(systemData.scriptRolesIndex).toEqual(['soldier:士兵(镇民) 公开士兵能力', 'imp:小恶魔 公开小恶魔能力', 'custom-role:未知']);
   const { contract } = JSON.parse(messages[1].content);
-  expect(fixed.system.split('## 输出规范与工作流')[1]).toContain('角色 ID 取自 scriptRoleIds');
+  expect(fixed.system.split('## 输出规范与工作流')[1]).toContain('角色 ID 取自 scriptRolesIndex');
   expect(contract).not.toHaveProperty('$defs');
   expect(() => buildFixedPrompt(content, { ...seat, scriptRoleIds: ['soldier'] })).toThrow(/outside the script.*imp/);
 });

@@ -18,9 +18,10 @@ export function withCourtRisks(context: PlayerContext, task: PlayerActionTask, s
 }
 
 /** Eligibility is absolute. A previous nomination cannot override a newly disclosed lethal risk. */
-export function safeShortcut(seat: RoomActionSeat, snapshot: SnapshotDto | undefined, plan: ActionPlan, lateNomination: boolean) {
-  const answer = shortcutVoteAnswer(snapshot, plan);
-  if (!snapshot || answer?.kind !== 'vote' || !answer.raised) return answer;
+export function safeShortcut(seat: RoomActionSeat, snapshot: SnapshotDto | undefined, plan: ActionPlan, lateNomination: boolean, timing?: PlayerTiming) {
+  const answer = shortcutVoteAnswer(snapshot, plan, timing);
+  if (!snapshot || answer?.kind !== 'vote' || plan.task.kind !== 'vote' || !plan.task.canRaise
+    || (!answer.raised && plan.task.nominee === seat.seat)) return answer;
   const context = { ...seat.facts(), ...seat.turns.read().state };
   if (!detectVisibleRiskFlags(context, plan.task, playerScriptRoleIds(snapshot), lateNomination).length) return answer;
 }
@@ -87,8 +88,8 @@ export function createVotePrefetchController(timing: PlayerTiming, now: () => nu
     if (!seat.turns.canStartOptional()) return;
     const task = voteTask(game, game.pendingNomination);
     if (!task.canRaise || task.maxVotes === 0) return;
-    const shortcut = shortcutVoteAnswer(snapshot, { key, task });
-    if (shortcut?.kind === 'vote' && !shortcut.raised) return;
+    const shortcut = shortcutVoteAnswer(snapshot, { key, task }, timing);
+    if (shortcut?.kind === 'vote' && !shortcut.raised && task.nominee === seat.seat) return;
     const start = starts.get(seat.seat)!;
     const revision = seat.revision();
     if (start.scan?.revision !== revision) {

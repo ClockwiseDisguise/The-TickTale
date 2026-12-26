@@ -5,6 +5,7 @@ import type { SnapshotDto } from '@ticktale/protocol';
 import type { GameSessionSnapshot, RoomManager } from '@ticktale/room';
 import { mapGameSnapshot } from '../../rooms/view-mapper.js';
 import { optionalWindow, running } from './room-ai-player-reference.js';
+import { playerTiming, type PlayerTiming } from './player-timing.js';
 import { randomIndex } from './speech-timing.js';
 
 export function createSeatActionBindings(manager: RoomManager) {
@@ -284,6 +285,7 @@ const modelSelfVoteRoles = new Set(['goblin']);
 /** Deterministic defaults use the acting seat's own voting permission and nomination. */
 export function shortcutVoteAnswer(
   snapshot: SnapshotDto | undefined, plan: ActionPlan,
+  timing: Pick<PlayerTiming, 'voteShortCircuitEarlyDeadVote' | 'voteEarlyDeadVoteMinAlive'> = playerTiming,
 ): PlayerActionAnswer | undefined {
   const { task } = plan;
   const game = snapshot?.game;
@@ -295,6 +297,8 @@ export function shortcutVoteAnswer(
   if ((task.maxVotes ?? 1) > 1) return;
   if (task.nominator === self.seat) return { kind: 'vote', raised: true, useDeadVote: task.isDead && task.consumeDeadVote !== false };
   if (task.nominee === self.seat) return noVote;
+  if (task.isDead && task.consumeDeadVote !== false && timing.voteShortCircuitEarlyDeadVote
+    && game.players.filter(player => player.alive).length >= timing.voteEarlyDeadVoteMinAlive) return noVote;
   // Other seats’ raw hands neither bound their remaining votes nor disclose settlement weights.
   return undefined;
 }

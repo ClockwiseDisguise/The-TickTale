@@ -77,7 +77,7 @@ it('loads one frozen snapshot with exactly the registered role strategies and th
     expect(cards).not.toHaveProperty('lilmonsta');
   }
   expect(content!.rulesSource).toEqual(content!.strategies.rulesSource);
-  expect(Object.keys(content!.personas.cards['pink-elf']!).sort()).toEqual(['avoid', 'id', 'maxBubbles', 'name', 'nickname', 'rewrites', 'stress', 'style', 'summary', 'traits']);
+  expect(Object.keys(content!.personas.cards['pink-elf']!).sort()).toEqual(['dramaFlavor', 'dramaLevel', 'id', 'maxBubbles', 'name', 'nickname', 'rhythm', 'temperament', 'underPressure']);
   for (const item of [content, content!.rulesSource, content!.strategies, content!.strategies.cards,
     content!.roleActions, content!.roleActions.cards, content!.personas,
     content!.personas.cards, content!.personas.cards['pink-elf']]) expect(Object.isFrozen(item)).toBe(true);

@@ -17,13 +17,12 @@ it('loads immutable snapshots with a single digest for the shared content releas
     expect(Object.isFrozen(snapshot)).toBe(true);
     expect(Object.isFrozen(snapshot.cards)).toBe(true);
   }
+  expect(Object.keys(personas.cards)).toHaveLength(16);
   for (const card of Object.values(personas.cards)) {
     expect(Object.isFrozen(card)).toBe(true);
-    for (const array of [card.traits, card.style, card.rewrites, card.avoid]) expect(Object.isFrozen(array)).toBe(true);
-    for (const rewrite of card.rewrites) {
-      expect(Object.isFrozen(rewrite)).toBe(true);
-      expect(Object.isFrozen(rewrite.say)).toBe(true);
-    }
+    expect([...JSON.stringify(card)].length).toBeLessThanOrEqual(280);
+    expect(card).not.toHaveProperty('rewrites');
+    expect(['low', 'mid', 'high']).toContain(card.dramaLevel);
   }
 });
 

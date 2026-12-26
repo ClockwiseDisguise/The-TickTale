@@ -84,6 +84,14 @@ it.each([
   expect(shortcutVoteAnswer(snapshot, plan)).toEqual({ kind: 'vote', raised, useDeadVote });
 });
 
+it('reserves only chargeable ghost ballots with seven or more living players and respects the room switch', () => {
+  const { snapshot, plan } = voteFixture({ aliveCount: 7 });
+  expect(shortcutVoteAnswer(snapshot, plan)).toEqual({ kind: 'vote', raised: false, useDeadVote: false });
+  expect(shortcutVoteAnswer(voteFixture({ aliveCount: 6 }).snapshot, plan)).toBeUndefined();
+  expect(shortcutVoteAnswer(snapshot, { ...plan, task: { ...plan.task, consumeDeadVote: false } })).toBeUndefined();
+  expect(shortcutVoteAnswer(snapshot, plan, { voteShortCircuitEarlyDeadVote: false, voteEarlyDeadVoteMinAlive: 7 })).toBeUndefined();
+});
+
 it('leaves the ghost ballot with the model before and after other hands are sealed', () => {
   const { snapshot, plan } = voteFixture();
   expect(shortcutVoteAnswer(snapshot, plan)).toBeUndefined();

@@ -18,7 +18,7 @@ export interface SpeechWakeInput {
 export interface SpeechWake {
   readonly playerId: string;
   readonly priority: 0 | 1 | 2;
-  readonly reason: 'seat' | 'role' | 'relation' | 'hot' | 'cold';
+  readonly reason: 'seat' | 'role' | 'relation' | 'cold';
 }
 export interface SpeechWakeEvent extends SpeechWakeInput {
   readonly seq: number;
@@ -45,7 +45,8 @@ function chineseSeat(value: string) {
   return undefined;
 }
 
-function anchors(text: string, roster: readonly { readonly seat: number; readonly name: string }[]) {
+export function speechAnchors(input: SpeechWakeInput, roster: readonly { readonly seat: number; readonly name: string }[]) {
+  const { text } = input;
   const allowed = new Set(roster.map(row => row.seat));
   const hits: { seat: number; at: number }[] = [];
   const add = (seat: number | undefined, at: number) => {
@@ -71,7 +72,8 @@ function anchors(text: string, roster: readonly { readonly seat: number; readonl
   for (const hit of nameHits) {
     if (!nameHits.some(other => other.at <= hit.at && other.end >= hit.end && other.end - other.at > hit.end - hit.at)) add(hit.seat, hit.at);
   }
-  const seats = [...new Set(hits.sort((a, b) => a.at - b.at).map(hit => hit.seat))];
+  const mentions = input.ai ? (input.mentions ?? []).filter(seat => allowed.has(seat)) : [];
+  const seats = [...new Set([...mentions, ...hits.sort((a, b) => a.at - b.at).map(hit => hit.seat)])];
   const roles = new Set(roleTerms.filter(([term]) => text.includes(term)).map(([, role]) => role));
   return { seats, roles };
 }
@@ -80,12 +82,7 @@ function anchors(text: string, roster: readonly { readonly seat: number; readonl
 export function planSpeechWake(input: SpeechWakeInput, candidates: readonly SpeechWakeCandidate[],
   roster: readonly { readonly seat: number; readonly name: string }[], recentSpeakers: readonly string[] = []) {
   const available = candidates.filter(row => row.playerId !== input.senderId && (!input.ai || row.seat !== input.senderSeat));
-  const found = anchors(input.text, roster);
-  if (input.ai) {
-    const knownSeats = new Set(roster.map(row => row.seat));
-    found.seats = [...new Set([...(input.mentions ?? []), ...found.seats])]
-      .filter(seat => knownSeats.has(seat));
-  }
+  const found = speechAnchors(input, roster);
   const anchored = found.seats.length > 0 || found.roles.size > 0;
   const wakes: SpeechWake[] = [];
   const selected = new Set<string>();
@@ -99,20 +96,18 @@ export function planSpeechWake(input: SpeechWakeInput, candidates: readonly Spee
     for (const row of available) {
       if ([row.roleId, row.bluffRoleId].some(id => id !== null && found.roles.has(roleKey(id)))) add(row, 1, 'role');
     }
-    for (const row of available) {
-      if (input.senderSeat !== undefined && row.pushTarget === input.senderSeat) add(row, 2, 'relation');
+    // Do not wake a third party to press a human who addressed somebody else.
+    if (input.ai) for (const row of available) {
+      if (row.pushTarget === input.senderSeat) add(row, 2, 'relation');
     }
     return { anchored, parallel: false, wakes };
   }
-  const coldCandidates = available.filter(row => !input.ai || row.playerId !== recentSpeakers.at(-1));
-  const fresh = input.ai ? coldCandidates.filter(row => !recentSpeakers.includes(row.playerId)) : [];
+  const other = available.filter(row => row.playerId !== recentSpeakers.at(-1));
+  const coldCandidates = other.length || input.ai ? other : available;
+  const fresh = coldCandidates.filter(row => !recentSpeakers.includes(row.playerId));
   const oldest = [...(fresh.length ? fresh : coldCandidates)].sort((a, b) => (a.lastSpokeAt ?? -Infinity) - (b.lastSpokeAt ?? -Infinity) || a.seat - b.seat);
-  if (!input.ai) {
-    const hot = [...available].filter(row => row.lastSpokeAt !== undefined).sort((a, b) => b.lastSpokeAt! - a.lastSpokeAt! || a.seat - b.seat)[0];
-    add(hot, 0, 'hot');
-  }
-  add(oldest.find(row => !selected.has(row.playerId)), 2, 'cold');
-  return { anchored, parallel: !input.ai, wakes };
+  add(oldest[0], 2, 'cold');
+  return { anchored, parallel: false, wakes };
 }
 
 /** A bounded per-speaker burst buffer. It never edits the actual chat history. */

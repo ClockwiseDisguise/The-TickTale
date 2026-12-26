@@ -17,7 +17,7 @@ it('defaults omitted nomination and vote policy fields and preserves explicit ro
     nominationMaxAsksPerRound: 3, nominationFallbackWindowMs: 25000,
     prosecuteMaxMs: 11_000, defenseReserveMs: 14_000, defenseSpeculativeDelayMs: 4_000, courtSpeechMinRemainingMs: 4_500,
     votePrefetchLeadMs: 9_000, votePrefetchSeats: 3,
-    voteShortCircuitEarlyDeadVote: true, voteEarlyDeadVoteMinAlive: 5, actionTurnDeadlineMs: 30000,
+    voteShortCircuitEarlyDeadVote: true, voteEarlyDeadVoteMinAlive: 7, actionTurnDeadlineMs: 30000,
   });
   const overrides = { nominationMaxAsksPerRound: 1, nominationFallbackWindowMs: 0,
     voteShortCircuitEarlyDeadVote: false, voteEarlyDeadVoteMinAlive: 3, actionTurnDeadlineMs: 45000 };
@@ -39,8 +39,8 @@ it.each([
 
 it('defaults omitted speech pacing fields and preserves explicit host overrides', () => {
   const legacy = { ...timing } as Record<string, unknown>;
-  const defaults = { directStartDelayMs: 45_000, directOpenGapMs: 60_000, directMaxConcurrent: 1,
-    wakeStaleMs: 40_000, laterDayOpeningSeats: 3 };
+  const defaults = { directStartDelayMs: 25_000, directOpenGapMs: 15_000, directMaxConcurrent: 1,
+    wakeStaleMs: 40_000, laterDayOpeningSeats: 3, openingSeatLimit: 4, silenceWatchdogMs: 11_000 };
   for (const field of Object.keys(defaults)) delete legacy[field];
   expect(parsePlayerTiming(legacy)).toMatchObject(defaults);
 
@@ -55,7 +55,7 @@ it('defaults omitted speech pacing fields and preserves explicit host overrides'
 
 it.each([
   ['directStartDelayMs', -1], ['directOpenGapMs', 1.5], ['directMaxConcurrent', -1],
-  ['wakeStaleMs', 0], ['laterDayOpeningSeats', null],
+  ['wakeStaleMs', 0], ['laterDayOpeningSeats', null], ['openingSeatLimit', 5], ['silenceWatchdogMs', 0],
 ] as const)('rejects invalid speech pacing field %s=%s', (field, value) => {
   expect(() => parsePlayerTiming({ ...timing, [field]: value })).toThrow(`invalid integer for ${field}`);
 });
@@ -64,7 +64,7 @@ it('ships and freezes the balanced timing defaults used in release fingerprints'
   expect(playerTiming).toEqual(timing);
   expect(playerTiming).toMatchObject({
     publicGapMs: [2500, 4500], openingGapMs: [1800, 3200], ambientGapMs: [4500, 7500],
-    breatheGapMs: [5500, 8500], breatheChainLimit: 6, retryAmbientGapMs: [2000, 3500],
+    breatheGapMs: [4000, 6000], breatheChainLimit: 4, retryAmbientGapMs: [2000, 3500],
     bubbleGapMs: [1200, 2000], bubbleCharMs: 40, bubbleMaxDelayMs: 3800,
     openingTransitionGapMs: [2500, 4000], receiptUnknownTimeoutMs: 30000,
     optionalTurnDeadlineMs: 60000, humanPauseMs: 1200,
@@ -107,7 +107,7 @@ it('ignores a deprecated typing pause even when supplied by the host', () => {
 it.each([
   ['brisk', {
     publicGapMs: [1800, 3200], openingGapMs: [1200, 2200], ambientGapMs: [3000, 5000],
-    breatheGapMs: [4000, 6500], breatheChainLimit: 8, retryAmbientGapMs: [1500, 2500],
+    breatheGapMs: [4000, 5000], breatheChainLimit: 4, retryAmbientGapMs: [1500, 2500],
     bubbleGapMs: [900, 1500], bubbleCharMs: 30, bubbleMaxDelayMs: 2800, ambientTurnsPerDay: 36,
     speechDelaysMs: {
       opening: [1000, 2000], proactive: [1000, 2200], reply: [700, 1500],
@@ -116,7 +116,7 @@ it.each([
   }],
   ['relaxed', {
     publicGapMs: [3500, 6000], openingGapMs: [2500, 4500], ambientGapMs: [6500, 10500],
-    breatheGapMs: [7500, 11500], breatheChainLimit: 5, retryAmbientGapMs: [2500, 4500],
+    breatheGapMs: [5000, 6000], breatheChainLimit: 3, retryAmbientGapMs: [2500, 4500],
     bubbleGapMs: [1500, 2500], bubbleCharMs: 45, bubbleMaxDelayMs: 4500, ambientTurnsPerDay: 25,
     speechDelaysMs: {
       opening: [1800, 3600], proactive: [2000, 4000], reply: [1300, 2500],
@@ -130,15 +130,15 @@ it.each([
 it.each([
   [1, { ambientTurnsPerDay: 24, laterDayOpeningSeats: 3, optionalRequestsPerDay: 120, optionalTokensPerDay: 3000000,
     optionalConcurrentRequests: 2, maxConcurrentRequests: 6 }],
-  [6, { ambientTurnsPerDay: 30, laterDayOpeningSeats: 5, optionalRequestsPerDay: 150, optionalTokensPerDay: 3000000,
+  [6, { ambientTurnsPerDay: 30, laterDayOpeningSeats: 3, optionalRequestsPerDay: 150, optionalTokensPerDay: 3000000,
     optionalConcurrentRequests: 2, maxConcurrentRequests: 6 }],
-  [10, { ambientTurnsPerDay: 50, laterDayOpeningSeats: 7, optionalRequestsPerDay: 250, optionalTokensPerDay: 5000000,
+  [10, { ambientTurnsPerDay: 50, laterDayOpeningSeats: 4, optionalRequestsPerDay: 250, optionalTokensPerDay: 5000000,
     optionalConcurrentRequests: 4, maxConcurrentRequests: 10 }],
-  [20, { ambientTurnsPerDay: 100, laterDayOpeningSeats: 14, optionalRequestsPerDay: 500, optionalTokensPerDay: 10000000,
+  [20, { ambientTurnsPerDay: 100, laterDayOpeningSeats: 4, optionalRequestsPerDay: 500, optionalTokensPerDay: 10000000,
     optionalConcurrentRequests: 4, maxConcurrentRequests: 12 }],
 ])('scales balanced public quotas for %i seated AI players while keeping the whisper limits', (aiCount, expected) => {
   expect(resolveRoomPlayerTiming(playerTiming, undefined, aiCount)).toMatchObject({
-    publicGapMs: [2500, 4500], directConversationsPerDay: 1, directRequestsPerConversation: 2, ...expected,
+    publicGapMs: [2500, 4500], directConversationsPerDay: 5, directRequestsPerConversation: 2, ...expected,
   });
 });
 

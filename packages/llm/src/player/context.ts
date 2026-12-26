@@ -297,8 +297,10 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
   switch (task.kind) {
     case 'speech': {
       const trigger = member(task.trigger, ['opening', 'proactive', 'prosecute', 'defense', 'reply'] as const);
-      if (task.channel === 'direct') return { ...instruction, kind: task.kind, channel: 'direct', trigger, to: snapshotSpeaker(task.to) };
-      return { ...instruction, kind: task.kind, channel: member(task.channel, ['public', 'evil'] as const), trigger };
+      const speech = { ...instruction, kind: task.kind, trigger,
+        ...(task.recentAngles === undefined ? {} : { recentAngles: array(task.recentAngles, text).slice(-2) }) };
+      if (task.channel === 'direct') return { ...speech, channel: 'direct', to: snapshotSpeaker(task.to) };
+      return { ...speech, channel: member(task.channel, ['public', 'evil'] as const) };
     }
     case 'choosePlayers': {
       const min = integer(task.min, 0);

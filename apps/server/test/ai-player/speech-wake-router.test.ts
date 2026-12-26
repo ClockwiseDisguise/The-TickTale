@@ -31,22 +31,19 @@ it.each([
 
 it.each(['你怎么看？', '我有2、5条线索。', '有2、5个可能。', '有2、5张票。', '等2、5分钟。',
   '有2、5种角色。', '有2、5组线索。', '2、5.5票。', '1.3号。', '@3.5', '2个人昨晚死了。', '编号123号。', 'Bobby先说。']) (
-  'uses hot/cold fallback without guessing pronouns, quantities or name substrings: %s', text => {
+  'wakes just one quiet listener without guessing pronouns, quantities or name substrings: %s', text => {
     const plan = planSpeechWake(event(text), candidates, roster);
     expect(plan.anchored).toBe(false);
-    expect(plan.parallel).toBe(true);
-    expect(plan.wakes).toEqual([
-      { playerId: 'b', priority: 0, reason: 'hot' },
-      { playerId: 'c', priority: 2, reason: 'cold' },
-    ]);
+    expect(plan.parallel).toBe(false);
+    expect(plan.wakes).toEqual([{ playerId: 'c', priority: 2, reason: 'cold' }]);
   },
 );
 
-it('orders direct names before own/bluff roles before push relations', () => {
+it('orders direct names before roles without adding another seat to interrogate the human', () => {
   const seats = candidates.map(row => row.playerId === 'd' ? { ...row, pushTarget: 1 } : row);
   const plan = planSpeechWake(event('5号，你怎么看共情者和占卜？'), seats, roster);
   expect(plan.wakes.map(wake => [wake.playerId, wake.priority, wake.reason])).toEqual([
-    ['c', 0, 'seat'], ['a', 1, 'role'], ['b', 1, 'role'], ['d', 2, 'relation'],
+    ['c', 0, 'seat'], ['a', 1, 'role'], ['b', 1, 'role'],
   ]);
 });
 

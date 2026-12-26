@@ -19,6 +19,7 @@ const optionalFields = [
   'votePrefetchLeadMs', 'votePrefetchSeats',
   'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive', 'actionTurnDeadlineMs',
   'directStartDelayMs', 'directOpenGapMs', 'directMaxConcurrent', 'wakeStaleMs', 'laterDayOpeningSeats',
+  'openingSeatLimit', 'silenceWatchdogMs',
 ] as const;
 const speechTriggers = ['opening', 'proactive', 'reply', 'prosecute', 'defense'] as const satisfies readonly PlayerSpeechTrigger[];
 
@@ -91,11 +92,13 @@ export function parsePlayerTiming(value: unknown) {
     ambientTurnsPerDay: integer(raw.ambientTurnsPerDay, 'ambientTurnsPerDay'),
     directConversationsPerDay: integer(raw.directConversationsPerDay, 'directConversationsPerDay'),
     directRequestsPerConversation: integer(raw.directRequestsPerConversation, 'directRequestsPerConversation'),
-    directStartDelayMs: integer(option('directStartDelayMs', 45_000), 'directStartDelayMs'),
-    directOpenGapMs: integer(option('directOpenGapMs', 60_000), 'directOpenGapMs'),
+    directStartDelayMs: integer(option('directStartDelayMs', 25_000), 'directStartDelayMs'),
+    directOpenGapMs: integer(option('directOpenGapMs', 15_000), 'directOpenGapMs'),
     directMaxConcurrent: integer(option('directMaxConcurrent', 1), 'directMaxConcurrent'),
     wakeStaleMs: integer(option('wakeStaleMs', 40_000), 'wakeStaleMs', 1),
     laterDayOpeningSeats: integer(option('laterDayOpeningSeats', 3), 'laterDayOpeningSeats'),
+    openingSeatLimit: integer(option('openingSeatLimit', 4), 'openingSeatLimit', 1, 4),
+    silenceWatchdogMs: integer(option('silenceWatchdogMs', 11_000), 'silenceWatchdogMs', 1),
     maxConcurrentRequests,
     optionalConcurrentRequests: integer(raw.optionalConcurrentRequests, 'optionalConcurrentRequests', 0, maxConcurrentRequests),
     optionalRequestsPerDay: integer(raw.optionalRequestsPerDay, 'optionalRequestsPerDay'),
@@ -109,7 +112,7 @@ export function parsePlayerTiming(value: unknown) {
     votePrefetchLeadMs: integer(option('votePrefetchLeadMs', 9_000), 'votePrefetchLeadMs'),
     votePrefetchSeats: integer(option('votePrefetchSeats', 3), 'votePrefetchSeats', 0, 20),
     voteShortCircuitEarlyDeadVote: earlyDeadVote,
-    voteEarlyDeadVoteMinAlive: integer(option('voteEarlyDeadVoteMinAlive', 5), 'voteEarlyDeadVoteMinAlive', 1),
+    voteEarlyDeadVoteMinAlive: integer(option('voteEarlyDeadVoteMinAlive', 7), 'voteEarlyDeadVoteMinAlive', 1),
     actionTurnDeadlineMs: integer(option('actionTurnDeadlineMs', 30000), 'actionTurnDeadlineMs', 1),
   });
 }
@@ -142,7 +145,7 @@ export function startupPlayerTiming(overrides?: PlayerTimingOverrides): PlayerTi
 export const AI_SPEECH_PRESETS = Object.freeze({
   brisk: parsePresetTiming({
     publicGapMs: [1800, 3200], openingGapMs: [1200, 2200], ambientGapMs: [3000, 5000],
-    breatheGapMs: [4000, 6500], breatheChainLimit: 8, retryAmbientGapMs: [1500, 2500],
+    breatheGapMs: [4000, 5000], breatheChainLimit: 4, retryAmbientGapMs: [1500, 2500],
     bubbleGapMs: [900, 1500], bubbleCharMs: 30, bubbleMaxDelayMs: 2800,
     speechDelaysMs: {
       opening: [1000, 2000], proactive: [1000, 2200], reply: [700, 1500],
@@ -152,7 +155,7 @@ export const AI_SPEECH_PRESETS = Object.freeze({
   balanced: parsePresetTiming(playerTiming),
   relaxed: parsePresetTiming({
     publicGapMs: [3500, 6000], openingGapMs: [2500, 4500], ambientGapMs: [6500, 10500],
-    breatheGapMs: [7500, 11500], breatheChainLimit: 5, retryAmbientGapMs: [2500, 4500],
+    breatheGapMs: [5000, 6000], breatheChainLimit: 3, retryAmbientGapMs: [2500, 4500],
     bubbleGapMs: [1500, 2500], bubbleCharMs: 45, bubbleMaxDelayMs: 4500,
     speechDelaysMs: {
       opening: [1800, 3600], proactive: [2000, 4000], reply: [1300, 2500],
@@ -183,7 +186,7 @@ export function resolveRoomPlayerTiming(
     ...preset,
     ambientTurnsPerDay: Math.max(20, Math.floor(Math.max(24, aiCount * 5) * discussionMultiplier[aiSpeech.preset])),
     laterDayOpeningSeats: baseTiming.laterDayOpeningSeats > 0
-      ? Math.max(baseTiming.laterDayOpeningSeats, Math.min(aiCount, Math.ceil(aiCount * 0.7)))
+      ? Math.min(baseTiming.openingSeatLimit, Math.max(baseTiming.laterDayOpeningSeats, Math.ceil(aiCount / 2)))
       : 0,
     optionalRequestsPerDay: Math.max(120, aiCount * 25),
     optionalTokensPerDay: Math.max(3000000, aiCount * 500000),

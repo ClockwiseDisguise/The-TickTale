@@ -133,14 +133,14 @@ function observeTable(table: Table, onEvent: ArenaOptions['onEvent']) {
 
 // The policy sees a single player's already projected prompt. It has no room,
 // other seat, private chat or journal handles.
-type PublicTurn = Pick<QualityInput, 'day' | 'self' | 'board' | 'dayCourt' | 'publicChat' | 'publicLedger' | 'task'>;
+type PublicTurn = Pick<QualityInput, 'day' | 'self' | 'board' | 'dayCourt' | 'publicChat' | 'recentPublicChat' | 'publicLedger' | 'task'>;
 
 function mentions(text: string, seat: number) {
   return new RegExp(`(?<!\\d)${seat}\\s*号`, 'u').test(text.normalize('NFKC'));
 }
 
-function publicContext({ publicChat = [], publicLedger, self, day }: PublicTurn) {
-  const chat = publicChat.flatMap(group => group.entries.flatMap(entry => typeof entry.from === 'number'
+function publicContext({ publicChat = [], recentPublicChat = [], publicLedger, self, day }: PublicTurn) {
+  const chat = [...publicChat, ...recentPublicChat].flatMap(group => group.entries.flatMap(entry => typeof entry.from === 'number'
     ? [{ seat: entry.from, text: entry.text, day: group.day }] : []));
   const today = chat.filter(row => row.day === day);
   const mine = today.filter(row => row.seat === self.seat);
@@ -148,7 +148,10 @@ function publicContext({ publicChat = [], publicLedger, self, day }: PublicTurn)
     mentions(row.text, self.seat) && /[?？]$/u.test(row.text) &&
     !today.slice(index + 1).some(reply => reply.seat === self.seat && mentions(reply.text, row.seat)));
   const previous = chat.findLast(row => row.day < day && row.seat === self.seat);
-  const round = publicLedger.yesterdayNominations?.at(-1);
+  const compact = publicLedger.yesterdayRounds?.at(-1);
+  const round = publicLedger.yesterdayNominations?.at(-1) ?? (compact && {
+    nominator: compact[0], nominee: compact[1], votes: compact[2], yesVoters: compact[3] ?? undefined, outcome: compact[4],
+  });
   const vote = round && { ...round, day: day - 1 };
   return { today, mine, question, previous, vote };
 }
@@ -162,7 +165,7 @@ export function guideRequest(body: string, variant: ArenaVariant) {
   const { question, previous, vote, mine } = publicContext(input);
   const evidence = variant.focus === 'reply' ? { 最近点名提问: question }
     : variant.focus === 'memory' ? { 本席公开原话: previous ?? mine.at(-1), 公开票型: vote }
-      : { 本席表达习惯: input.persona?.style, 受压时的表现: input.persona?.stress };
+      : { 本席性格: input.persona?.temperament, 本席表达习惯: input.persona?.rhythm, 受压时的表现: input.persona?.underPressure };
   const prompt = [input.task.prompt, variant.guide].filter(Boolean).join('\n');
   message.content = JSON.stringify({ ...input, task: { ...input.task, prompt },
     // Keep quoted table talk separate from the instructions.
@@ -428,8 +431,8 @@ async function probePrompt(seed: number, model: string) {
   ].join('\n');
   const reasoning = /^(?:openai\/)?(?:gpt-(?:[5-9]|\d{2,})|o[134](?:$|[-.]))/i.test(model);
   return (input: PublicTurn) => {
-    const { summary, traits, style, stress } = cards[(input.self.seat - 1) % cards.length]!;
-    const content = JSON.stringify({ ...input, persona: { summary, traits, style, stress, maxBubbles: 1 } });
+    const { temperament, rhythm, dramaFlavor, underPressure, dramaLevel } = cards[(input.self.seat - 1) % cards.length]!;
+    const content = JSON.stringify({ ...input, persona: { temperament, rhythm, dramaFlavor, underPressure, dramaLevel, maxBubbles: 1 } });
     return JSON.stringify({ model, messages: [{ role: 'system', content: system }, { role: 'user', content }],
       response_format: { type: 'json_object' }, ...(reasoning ? { max_completion_tokens: 768 } : { max_tokens: 768 }) });
   };

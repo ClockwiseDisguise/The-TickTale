@@ -86,10 +86,29 @@ it('retains capacity for human private chat with AI whispers disabled', () => {
   expect(budget.reserve('a', 1, 'human-private-chat', 'human', weight)).toBeTypeOf('function');
 });
 
-it('allows only an opener and reply per day under the default room whisper budget', () => {
+it('charges human invitations as optional but leaves unsolicited human replies available', () => {
+  const budget = createRoomAiBudget({ ...playerTiming, optionalRequestsPerDay: 0 });
+  expect(budget.openWhisper(1, 'a', 'human', 'invite')).toBe(true);
+  expect(budget.reserve('a', 1, 'human-private-chat', 'invite', weight)).toBe(false);
+  expect(budget.reserve('a', 1, 'human-private-chat', 'answer', weight)).toBeTypeOf('function');
+});
+
+it('admits only registered huddle speakers without consuming direct slots', () => {
+  const budget = createRoomAiBudget({ ...playerTiming, directConversationsPerDay: 0 });
+  expect(budget.registerHuddle(1, 'a', 'plan')).toBe(true);
+  expect(budget.reserve('b', 1, 'ai-private-chat', 'plan', weight)).toBe(false);
+  expect(budget.reserve('a', 1, 'ai-private-chat', 'plan', weight)).toBeTypeOf('function');
+  expect(budget.registerHuddle(1, 'b', 'ack')).toBe(true);
+  expect(budget.reserve('b', 1, 'ai-private-chat', 'ack', weight)).toBeTypeOf('function');
+  expect(budget.registerHuddle(1, 'c', 'again')).toBe(false);
+  expect(budget.statistics().aiWhisperAttempts).toBe(0);
+});
+
+it('allows distinct pairs but only an opener and reply per conversation under the default room budget', () => {
   const budget = createRoomAiBudget(resolveRoomPlayerTiming(playerTiming, undefined, 10));
   expect(budget.openWhisper(1, 'a', 'b', 'first')).toBe(true);
-  expect(budget.openWhisper(1, 'c', 'd', 'other')).toBe(false);
+  expect(budget.openWhisper(1, 'b', 'a', 'repeat')).toBe(false);
+  expect(budget.openWhisper(1, 'c', 'd', 'other')).toBe(true);
   const opener = budget.reserve('a', 1, 'ai-private-chat', 'first', weight);
   expect(opener).toBeTypeOf('function');
   if (opener) opener();

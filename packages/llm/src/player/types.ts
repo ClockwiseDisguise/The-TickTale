@@ -284,6 +284,8 @@ export type PlayerSpeechTrigger = 'opening' | 'proactive' | 'prosecute' | 'defen
 export type PlayerSpeechTask = TaskInstruction & {
   readonly kind: 'speech';
   readonly trigger: PlayerSpeechTrigger;
+  /** Published public speech angles, oldest first. Never advanced by a cancelled draft. */
+  readonly recentAngles?: readonly string[];
 } & (
   | { readonly channel: 'public' | 'evil'; readonly to?: never }
   | { readonly channel: 'direct'; readonly to: PlayerChatSpeaker }
@@ -326,7 +328,10 @@ interface PlayerTurnBinding {
   readonly requestId: string;
 }
 
-export interface PlayerTurnResult<A> extends TurnOutput<A>, PlayerTurnBinding {}
+export interface PlayerTurnResult<A> extends TurnOutput<A>, PlayerTurnBinding {
+  /** Provider-owned style metadata, separate from the model's answer. */
+  readonly styleAngle?: string;
+}
 
 export type PlayerRequestTask = Exclude<RequestTask, 'storyteller'>;
 

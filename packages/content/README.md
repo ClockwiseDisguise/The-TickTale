@@ -6,7 +6,9 @@
 
 `@ticktale/content/ai-nicknames` 提供 36 个日常 AI 玩家昵称，均为 2–4 字，与人设及头像独立随机分配。补位优先避开房内真人与 AI 已使用的昵称，目录耗尽后才追加区分后缀；使用独立昵称池的房间在更换人设时保留玩家名称。人设卡的 `nickname` 仍用于人设选择器及未提供昵称池时的兼容回退。
 
-`@ticktale/content/role-strategies` 和 `@ticktale/content/personas` 提供 Node 加载器。`loadRoleStrategies` 接收实际注册表的角色 ID，要求每个角色都有对应文件。策略文件名使用游戏注册表原 ID，例如 `scarlet-woman.md`。Wiki 文件沿用来源 ID，例如 `Scarletwoman.json`。`unknown.md` 专用于本席认知角色未知的情况。人设使用十字段 `{ id, name, nickname, maxBubbles, summary, traits, style, stress, rewrites, avoid }`。`nickname` 是界面显示名，至多 12 码点；风格名 `name` 不进入界面。`maxBubbles` 为 1 或 2；`rewrites` 包含 `{ plain, say: string[] }`，每个示范为 1 至上限条单行文本，每条至多 300 码点并禁止固定数字座号。加载器校验结构并深度冻结卡片，局内状态只保存卡片 ID 与情绪。
+`@ticktale/content/role-strategies` 和 `@ticktale/content/personas` 提供 Node 加载器。`loadRoleStrategies` 接收实际注册表的角色 ID，要求每个角色都有对应文件。策略文件名使用游戏注册表原 ID，例如 `scarlet-woman.md`。Wiki 文件沿用来源 ID，例如 `Scarletwoman.json`。`unknown.md` 专用于本席认知角色未知的情况。
+
+人设卡包含 `id`、`name`、`nickname`、`maxBubbles`、`temperament`、`rhythm`、`dramaFlavor`、`underPressure` 和 `dramaLevel`。界面显示昵称 `nickname`，至多 12 个码点。风格名 `name` 只供内容编辑使用。`maxBubbles` 为 1 或 2，`dramaLevel` 可选 `low`、`mid` 或 `high`。填写性格、节奏、戏剧偏好与受压反应时，避免固定台词和具体座号。加载器校验并冻结人设卡，紧凑 JSON 不超过 280 个码点。局内玩家状态只保存卡片 ID，发言时再结合局势与近期发言选择表达角度。
 
 策略卡（除 `unknown.md` 外）和玩家行动卡允许文件留空，不需在 `manifest.json` 维护白名单；加载器返回的 `AiCopySnapshot` 保留 `cards[id] === ''`，并自动将空策略角色汇总到冻结的 `pendingAiCopy` 列表，不补写默认文案。导演卡和人设资产继续要求非空。
 

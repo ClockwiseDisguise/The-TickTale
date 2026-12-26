@@ -15,6 +15,8 @@ test('同一公开前缀只增强指定发言任务，不引用私聊或未投�
       ] },
       publicChat: [
         { day: 1, entries: [{ from: 2, text: '我还想等一轮' }] },
+      ],
+      recentPublicChat: [
         { day: 2, entries: [
           { from: 1, text: '2 号，你会举手吗？' },
           { from: 2, text: '11号，我听见了。' },
@@ -22,7 +24,7 @@ test('同一公开前缀只增强指定发言任务，不引用私聊或未投�
         ] },
       ],
       privateChat: [{ day: 2, entries: [{ channel: 'direct', from: 5, text: '2号，你的私聊呢？' }] }],
-      persona: { style: ['直率'], stress: '说短句' },
+      persona: { temperament: '直率', rhythm: '先问后说', underPressure: '说短句' },
     }) },
   ] });
   const body = wire({ kind: 'speech', channel: 'public', prompt: '轮到你了' });
@@ -38,7 +40,7 @@ test('同一公开前缀只增强指定发言任务，不引用私聊或未投�
   assert.equal(request('memory').publicContext.本席公开原话.text, '我还想等一轮');
   assert.deepEqual(request('memory').publicContext.公开票型,
     { day: 1, nominator: 3, nominee: 4, votes: 1, yesVoters: [3], outcome: 'failed' });
-  assert.deepEqual(request('style').publicContext.本席表达习惯, ['直率']);
+  assert.deepEqual(request('style').publicContext, { 本席性格: '直率', 本席表达习惯: '先问后说', 受压时的表现: '说短句' });
   for (const focus of ['reply', 'memory', 'style'] as const) {
     assert.doesNotMatch(JSON.stringify(request(focus).publicContext), /私聊/u);
   }

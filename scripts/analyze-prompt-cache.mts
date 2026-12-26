@@ -1,10 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { createOfficialRegistry } from '../packages/characters/src/index.js';
-import { buildFixedPrompt, buildPlayerMessages } from '../packages/llm/src/player/prompts.js';
 import { decodePlayerResponse, recoverTurnOutput } from '../packages/llm/src/player/recovery.js';
-import type { PlayerContext, PlayerTask } from '../packages/llm/src/player/types.js';
-import { loadRoomPlayerContent } from '../apps/server/src/application/ai-player/runtime/player-content.js';
+import { createInitialPlayerState } from '../packages/llm/src/player/state.js';
+import type { PlayerState, PlayerTask } from '../packages/llm/src/player/types.js';
 
 // Input is a local export of llm_request_records, never a credentials export.
 const { values } = parseArgs({ options: {
@@ -16,95 +14,117 @@ const perTask = Number(values['per-task']);
 if (!Number.isSafeInteger(perTask) || perTask < 1) throw Error('--per-task 必须为正整数');
 type Message = { role: string; content: string };
 type Row = {
-  attempt_id: string; actor_id: string; actor_kind: string; task: string; kind: string; started_at: number;
+  attempt_id: string; game_id?: string; actor_id: string; actor_kind: string; task: string; kind: string; started_at: number;
   usage?: { inputTokens?: number; cachedInputTokens?: number }; parse_status: string;
   request_body: { model: string; messages: Message[]; [key: string]: unknown };
 };
+type Input = {
+  day: number; self: { seat: number }; board: { seat: number }[]; task: PlayerTask;
+  strategy?: Partial<PlayerState['strategy']>; persona?: { maxBubbles: 1 | 2 };
+  publicLedger: unknown; publicChat?: { day: number; phase: string; entries: unknown[] }[];
+};
+// Large role-guess tasks use a Cartesian product on the wire. Expand it only
+// for the local answer parser, leaving the messages used for replay untouched.
+function validationTask(task: PlayerTask): PlayerTask {
+  if (task.kind !== 'ability') return task;
+  if (Array.isArray(task.options)) {
+    if (!Array.isArray(task.options[0])) return task;
+    const options = task.options as unknown as [string, string, number[]][];
+    return { ...task, options: options.map(([id, description, targetSeats]) => ({ id, description, targetSeats })) };
+  }
+  const { seats, roles } = task.options as unknown as { seats: number[]; roles: number[] };
+  return { ...task, options: seats.flatMap(seat => roles.map(role => ({
+    id: 'g' + seat + 'r' + role, description: seat + '号·R' + role, targetSeats: [seat],
+  }))) };
+}
 const rows: Row[] = JSON.parse(await readFile(values.input, 'utf8'));
-const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
-const expand = (groups: any[]) => groups.flatMap(group => group.entries.map((entry: any, index: number) => ({
-  id: `replay-${group.day}-${group.phase}-${index}`, day: group.day, phase: group.phase, ...entry,
-})));
-const prepared = rows.filter(row => row.actor_kind === 'player').map(row => {
-  const old = row.request_body.messages;
-  const input = JSON.parse(old[1]!.content);
-  const scriptLine = old[0]!.content.match(/^## 本局公开剧本\n\n([^\n]+)/m)?.[1];
-  if (!scriptLine) throw Error('历史 system 缺少公开剧本 JSON 段');
-  const script = JSON.parse(scriptLine);
-  if (!Array.isArray(input.log)) throw Error('历史重建需要保留送达顺序的 input.log；独立的 publicLog / privateLog 无法恢复交错顺序');
-  const persona = Object.entries(content.personas.cards).find(([, card]) => card.summary === input.persona.summary
-    && JSON.stringify(card.traits) === JSON.stringify(input.persona.traits));
-  if (!persona) throw Error('历史人格卡与当前内容不一致，不能精确重建');
-  const context: PlayerContext = {
-    self: input.self, information: expand(input.information), actions: expand(input.actions), log: expand(input.log),
-    memory: input.memory, strategy: input.strategy, persona: { cardId: persona[0], mood: input.mood },
-  };
-  const { instruction: _instruction, candidateHints: _hints, repair, ...task } = input.task;
-  const fixed = buildFixedPrompt(content, { ...script, perceivedRole: context.self.role,
-    perceivedAlignment: context.self.alignment, bluffRoleId: context.strategy.bluff?.roleId ?? null,
-    playerCount: context.self.table.length });
-  const messages = buildPlayerMessages(content, fixed, context, task, repair ? {
-    repair: true, repairReason: repair.split('\n校验错误：')[1],
-  } : undefined);
-  return { row, old, messages, context, task: task as PlayerTask, script,
-    maxBubbles: persona[1].maxBubbles };
-});
+const prepared = rows.filter(row => row.actor_kind === 'player')
+  .sort((a, b) => a.started_at - b.started_at || a.attempt_id.localeCompare(b.attempt_id))
+  .map(row => {
+    const messages = row.request_body.messages;
+    const [system, user] = messages;
+    if (system?.role !== 'system' || user?.role !== 'user') throw Error('缺少玩家 system 或 user 消息');
+    const input = JSON.parse(user.content) as Input;
+    if (!input.self?.seat || !input.publicLedger || !Array.isArray(input.board) || !input.task?.kind) {
+      throw Error('需要 ticktale-ai-player 结构化请求记录');
+    }
+    const text = messages.map(message => '<' + message.role + '>\n' + message.content + '\n').join('');
+    return { row, messages, input, text, systemEnd: ('<system>\n' + system.content + '\n<user>\n').length };
+  });
 
-// Character overlap is an offline estimate, not tokenizer counts or provider cache usage.
 function prefix(a: string, b: string) {
   let index = 0;
   while (index < Math.min(a.length, b.length) && a[index] === b[index]) index++;
   return index;
 }
-function overlap(layout: 'old' | 'messages', pooled: boolean) {
-  const prior: { actor: string; text: string }[] = [];
-  let totalChars = 0, sharedChars = 0;
-  const byTask: Record<string, { requests: number; totalChars: number; sharedChars: number }> = {};
-  for (const item of prepared) {
-    const text = item[layout].map(message => `<${message.role}>\n${message.content}\n`).join('');
-    const candidates = pooled ? prior : prior.filter(p => p.actor === item.row.actor_id).slice(-1);
-    const shared = Math.max(0, ...candidates.map(p => prefix(p.text, text)));
-    totalChars += text.length; sharedChars += shared;
-    const task = byTask[item.row.task] ??= { requests: 0, totalChars: 0, sharedChars: 0 };
-    task.requests++; task.totalChars += text.length; task.sharedChars += shared;
-    prior.push({ actor: item.row.actor_id, text });
+
+// The longest shared prefix must occur at one of the two sorted neighbors.
+function pooledOverlap(ordered: string[], text: string) {
+  let lo = 0, hi = ordered.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (ordered[mid]! < text) lo = mid + 1;
+    else hi = mid;
   }
-  return { requests: prepared.length, totalChars, sharedChars, ratio: sharedChars / totalChars,
-    byTask: Object.fromEntries(Object.entries(byTask).map(([task, row]) => [task, { ...row, ratio: row.sharedChars / row.totalChars }])) };
+  const shared = Math.max(prefix(ordered[lo - 1] ?? '', text), prefix(ordered[lo] ?? '', text));
+  if (ordered[lo] !== text) ordered.splice(lo, 0, text);
+  return shared;
+}
+
+function overlap(pooled: boolean) {
+  const models = new Map<string, string[]>();
+  const previous = new Map<string, string>();
+  let totalChars = 0, sharedChars = 0;
+  const byTask: Record<string, { requests: number; totalChars: number; sharedChars: number }> = Object.create(null);
+  const prefixEnds: Record<string, number> = {};
+  for (const { row, text, input, systemEnd } of prepared) {
+    const model = row.request_body.model;
+    const ordered = models.get(model) ?? [];
+    const actor = JSON.stringify([model, row.actor_id]);
+    const shared = pooled ? pooledOverlap(ordered, text) : prefix(previous.get(actor) ?? '', text);
+    models.set(model, ordered);
+    previous.set(actor, text);
+    totalChars += text.length; sharedChars += shared;
+    const task = byTask[row.task] ??= { requests: 0, totalChars: 0, sharedChars: 0 };
+    task.requests++; task.totalChars += text.length; task.sharedChars += shared;
+    const ledgerEnd = systemEnd + JSON.stringify({ publicLedger: input.publicLedger }).length - 1;
+    const chatEnd = input.publicChat ? ledgerEnd + ',"publicChat":'.length + JSON.stringify(input.publicChat).length : ledgerEnd;
+    const section = shared < systemEnd ? 'system/cold' : shared < ledgerEnd ? 'publicLedger'
+      : shared < chatEnd ? 'publicChat' : 'personalContext';
+    prefixEnds[section] = (prefixEnds[section] ?? 0) + 1;
+  }
+  return { requests: prepared.length, totalChars, sharedChars, ratio: totalChars ? sharedChars / totalChars : null,
+    prefixEnds, byTask: Object.fromEntries(Object.entries(byTask).map(([task, row]) =>
+      [task, { ...row, ratio: row.sharedChars / row.totalChars }])) };
 }
 function diagnosePublicHistory() {
-  const previous = new Map<string, any[]>();
-  let nonAppendOnly = 0;
+  const previous = new Map<string, string[]>();
+  const ledgers = new Map<string, string>();
+  let nonAppendOnly = 0, changedLedger = 0;
   const examples: { seat: number; day: number; firstChangedEntry: number; previousLength: number; nextLength: number }[] = [];
-  const prefixEnds: Record<string, number> = {};
-  const earlier: string[] = [];
-  for (const item of prepared) {
-    const input = JSON.parse(item.messages[1].content);
-    const entries = expand(input.publicLog).map(({ id: _id, ...entry }: any) => entry);
-    const last = previous.get(item.row.actor_id);
+  for (const { row, input } of prepared) {
+    const key = JSON.stringify([row.game_id, row.actor_id, input.day]);
+    const ledger = JSON.stringify(input.publicLedger);
+    if (ledgers.has(key) && ledgers.get(key) !== ledger) changedLedger++;
+    ledgers.set(key, ledger);
+    // Vote and ability prompts intentionally omit the chat block.
+    if (!input.publicChat) continue;
+    const entries = input.publicChat.flatMap(group => group.entries.map(entry => JSON.stringify([group.day, group.phase, entry])));
+    const last = previous.get(key);
     if (last) {
       let index = 0;
-      while (index < Math.min(last.length, entries.length) && JSON.stringify(last[index]) === JSON.stringify(entries[index])) index++;
+      while (index < last.length && last[index] === entries[index]) index++;
       if (index < last.length) {
         nonAppendOnly++;
-        if (examples.length < 5) examples.push({ seat: item.context.self.seat, day: item.context.self.day,
-          firstChangedEntry: index, previousLength: last.length, nextLength: entries.length });
+        if (examples.length < 5) examples.push({ seat: input.self.seat, day: input.day, firstChangedEntry: index,
+          previousLength: last.length, nextLength: entries.length });
       }
     }
-    previous.set(item.row.actor_id, entries);
-    const text = item.messages.map(message => `<${message.role}>\n${message.content}\n`).join('');
-    const shared = Math.max(0, ...earlier.map(prior => prefix(prior, text)));
-    const systemEnd = `<system>\n${item.messages[0].content}\n<user>\n`.length;
-    const user = item.messages[1].content;
-    const publicStart = systemEnd + user.indexOf(',"publicLog":');
-    const personalStart = systemEnd + user.indexOf(',"self":');
-    const section = shared < systemEnd ? 'system/cold' : shared < publicStart ? 'alignmentGuide'
-      : shared < personalStart ? 'publicLog' : 'personalContext';
-    prefixEnds[section] = (prefixEnds[section] ?? 0) + 1;
-    earlier.push(text);
+    previous.set(key, entries);
   }
-  return { nonAppendOnly, examples, pooledPrefixEnds: prefixEnds };
+  return { nonAppendOnly, changedLedger, examples };
 }
+
 type UsageRow = { task: string; inputTokens?: number; cachedInputTokens?: number; parseStatus?: string };
 function usageSummary(records: UsageRow[]) {
   const summarize = (records: UsageRow[]) => {
@@ -120,19 +140,17 @@ function usageSummary(records: UsageRow[]) {
   return { ...summarize(records), byTask: Object.fromEntries([...new Set(records.map(row => row.task))]
     .map(task => [task, summarize(records.filter(row => row.task === task))])) };
 }
-const baseline = rows.map(row => ({ task: row.task, ...row.usage, parseStatus: row.parse_status }));
+const baseline = prepared.map(({ row }) => ({ task: row.task, ...row.usage, parseStatus: row.parse_status }));
+const offline = { singlePlayer: overlap(false), pooled: overlap(true) };
 const report: Record<string, unknown> = {
-  generatedAt: new Date().toISOString(), sourceRequests: rows.length, promptDigest: content.prompts.digest,
-  methodology: '离线为当前真实 builder 重建后的字符最长公共前缀；单玩家比较该玩家上一次请求，池化比较同一序列内全部先前请求，不计服务端过期、分块与异步写入。',
+  generatedAt: new Date().toISOString(), sourceRequests: rows.length, playerRequests: prepared.length,
+  methodology: '对实际发送的玩家消息计算字符级公共前缀。按模型分别比较本席上一条请求和全桌先前请求。真实缓存比例只统计同时返回输入和缓存用量的记录。',
   baseline: usageSummary(baseline), baselineLatest100: usageSummary(baseline.filter(row => row.inputTokens !== undefined).slice(-100)),
-  offline: { oldSinglePlayer: overlap('old', false), newSinglePlayer: overlap('messages', false),
-    oldPooled: overlap('old', true), newPooled: overlap('messages', true) },
-  publicHistoryDiagnostics: diagnosePublicHistory(),
+  offline, publicHistoryDiagnostics: diagnosePublicHistory(),
 };
 await writeFile(values.output, JSON.stringify(report, null, 2) + '\n', { flag: values.live ? 'wx' : 'w' });
-console.log(JSON.stringify({ phase: 'offline', report: values.output,
-  oldPooled: (report.offline as any).oldPooled.ratio, newPooled: (report.offline as any).newPooled.ratio,
-  publicHistoryDiagnostics: report.publicHistoryDiagnostics }));
+console.log(JSON.stringify({ phase: 'offline', report: values.output, pooled: offline.pooled.ratio,
+  singlePlayer: offline.singlePlayer.ratio, publicHistoryDiagnostics: report.publicHistoryDiagnostics }));
 
 if (values.live) {
   process.loadEnvFile('.env.quality.local');
@@ -155,10 +173,11 @@ if (values.live) {
     matchedBaseline: usageSummary(rows.filter(row => selected.has(row.attempt_id))
       .map(row => ({ task: row.task, ...row.usage, parseStatus: row.parse_status }))), calls };
   for (const item of prepared.filter(item => selected.has(item.row.attempt_id))) {
-    const { messages: _messages, thinking: _thinking, reasoning_effort: _effort, ...settings } = item.row.request_body;
+    const { messages: _messages, thinking: _thinking, reasoning_effort: _effort, max_completion_tokens, ...settings } = item.row.request_body;
+    if (max_completion_tokens !== undefined) settings.max_tokens ??= max_completion_tokens;
     const started = Date.now();
-    const call: any = { attemptId: item.row.attempt_id, task: item.row.task, seat: item.context.self.seat,
-      day: item.context.self.day, parseStatus: 'failed' };
+    const call: any = { attemptId: item.row.attempt_id, task: item.row.task, seat: item.input.self.seat,
+      day: item.input.day, parseStatus: 'failed' };
     calls.push(call);
     try {
       const response = await fetch(endpoint, { method: 'POST', redirect: 'error',
@@ -176,8 +195,15 @@ if (values.live) {
       call.responseText = data.choices?.[0]?.message?.content;
       try {
         const decoded = decodePlayerResponse(call.responseText);
-        const recovered = recoverTurnOutput(decoded.value, item.task, item.context, {
-          seats: item.context.self.table.map(seat => seat.seat), roleIds: item.script.scriptRoleIds, maxBubbles: item.maxBubbles,
+        const scriptLine = item.messages[0]!.content.match(/^## 本局公开剧本\n+([^\n]+)/m)?.[1];
+        if (!scriptLine) throw Error('缺少公开剧本索引');
+        const { scriptRolesIndex } = JSON.parse(scriptLine) as { scriptRolesIndex: string[] };
+        const { board, self, task, strategy, day, persona } = item.input;
+        const seats = board.map(row => row.seat);
+        const state = createInitialPlayerState(seats.filter(seat => seat !== self.seat), { cardId: 'replay' });
+        const recovered = recoverTurnOutput(decoded.value, validationTask(task), { ...state, strategy: { ...state.strategy, ...strategy } }, {
+          seats, selfSeat: self.seat, day, roleIds: scriptRolesIndex.map(line => line.split(':')[0]!),
+          maxBubbles: persona?.maxBubbles,
         });
         call.recoveryFixes = [...decoded.fixes, ...recovered.fixes];
         call.parseStatus = 'parsed';

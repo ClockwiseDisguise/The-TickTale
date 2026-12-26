@@ -8,14 +8,33 @@
 
 房间的[行动适配器](../../../apps/server/src/application/ai-player/runtime/room-ai-actions.ts)把待答问题转换为模型任务，保留当下可用的候选范围。语言模型包按[回合协议](prompt.md)组装两条消息，校验答案结构。最终合法性仍由房间在提交时判断。
 
-## 白天的发言顺序
+## 公聊怎样接话
 
-[唤醒路由](../../../apps/server/src/application/ai-player/runtime/speech-wake-router.ts)把正文中的座号、昵称和角色词与模型的 `mentions` 合并。去重后还要排除发言者，并考虑近期的发言频率。邪恶频道只响应真人消息，避免 AI 之间循环触发。
+[发言调度器](../../../apps/server/src/application/ai-player/runtime/room-ai-speech-scheduler.ts)首日默认安排最多 4 席开场，优先让当天新死者和有首夜信息的席位发言。之后每天最多 3 席开场，新死者优先，存活者按此前发言次数和时间排序。前两席可以并行准备，按开场顺序发布。除回应点名外，死者只有在当天刚死，或还持有幽灵票且场上至多 5 人存活时，才有一次主动发言机会。
 
-[发言队列](../../../apps/server/src/application/ai-player/runtime/room-ai-speech-queue.ts)为公聊保留并发机会。等待期间检查触发消息是否仍有回应价值，真正调用模型后才开始计算推理时间。即使第二席先答完，发布前也要核对轮次、频道和当前阶段。时间参数在[默认配置](../../../apps/server/src/application/ai-player/config/timing.json)中集中维护。
+[唤醒路由](../../../apps/server/src/application/ai-player/runtime/speech-wake-router.ts)合并真人短时间内的连续消息，结合座号、昵称、角色词和 AI 的 `mentions` 选择回应者。真人发言通常只唤醒一席，明确要求几人轮流回答时才按点名顺序安排多席。没有点名时，优先找对发言者的身份或信息已有笔记的 AI。
+
+[公聊秩序管理器](../../../apps/server/src/application/ai-player/runtime/floor-manager.ts)按已送达的公聊轮次计数，私聊不会推进公聊冷却。
+
+- 真人点名或 AI 明确向某席提问时，优先安排被点名的 AI。调度器暂停其他主动发言，优先权最长保留 18 秒，经过两轮新发言或切换阶段也会失效。
+- 最近 4 轮中同一目标被提及至少 3 次，接下来 3 轮引导其他人转向新线索。两人在最近 6 轮里交替点名 4 次，接下来 4 轮暂停双方互相唤醒。
+- 默认每 4 轮 AI 发言留出 4～6 秒供真人插话。真人发言将剩余停顿缩短到至多 1.5 秒，保留已有计数和冷却。讨论安静 11 秒后，优先找当日还没发言的存活席位接续。
+- 正在询问提名或上一轮刚结算的 4 秒内，暂停新主动公聊，只处理真人直接点名。进入庭审后，指控和辩护使用独立的发言机会。
+
+## 私聊和邪恶频道
+
+[私聊调度器](../../../apps/server/src/application/ai-player/runtime/private-floor.ts)在白天自由讨论开始 25 秒后，等公聊开场和待发消息处理完，再检查已提交的当日 `strategy.whisperIntent`。双方都须存活，同一对玩家当天只主动开启一次。前两天没有可用意图时，可根据本席收到的首夜信息、选人记录或共情者的存活邻座安排核实。全桌每天至多补一次，每个发起席整局至多补一次。
+
+[请求预算](../../../apps/server/src/application/ai-player/runtime/room-ai-budget.ts)默认每天允许 AI 主动开启 5 段私聊，两次开启至少间隔 15 秒。AI 之间每段最多发起和回复各一次。主动私聊真人另有三项限制，真人主动发来的消息仍可优先回复。
+
+- 所有 AI 合计每天最多向同一真人主动发起 2 次。
+- 上一次主动私聊真人送达后，全桌至少等 75 秒才能再主动私聊任何真人。
+- 对方刚打字、发公聊或发私聊时，等待 8 秒，发布前再次核对。
+
+7 人及以上的对局中，只有本席认知为邪恶、仍存活且在正式 `game.evilChat.members` 名单中有队友的 AI 才能主动发起群聊。首日讨论开始后 20～40 秒，优先让恶魔按自己正式收到的三个伪装角色协调分工。次日起，队友在黎明死亡或场上至多 5 人存活时，可商量票向或夜间目标。每天最多主动发起一句，确认送达后才允许另一名队友再确认一句。真人在群里发言时，停止当日自动协调，安排一席回复。
 
 ## 收到答案之后
 
-[回合协调器](../../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)负责本席状态版本和回执。模型先提出草稿，再由[送达逻辑](../../../apps/server/src/application/ai-player/runtime/room-ai-delivery.ts)确认发言是否实际进入频道。阶段切换后作废的草稿不会成为已经说过的话。同一个席位分成两条气泡时，下一轮也不能抢先覆盖这次尚未提交的状态。
+[发言队列](../../../apps/server/src/application/ai-player/runtime/room-ai-speech-queue.ts)在发布前核对轮次、频道和当前阶段。[回合协调器](../../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)负责本席状态版本和回执。模型先提出草稿，再由[送达逻辑](../../../apps/server/src/application/ai-player/runtime/room-ai-delivery.ts)确认发言是否实际进入频道。阶段切换后作废的草稿不会成为已经说过的话。同一个席位分成两条气泡时，下一轮也不能抢先覆盖这次尚未提交的状态。
 
-回放输入与输出可使用[玩家离线评测](../../../packages/llm/test/player-quality/README.md)。早期的[发言节奏实验](../../records/experiments/speech-pacing-261203.md)保留当时的参数，当前行为应同时核对上面的运行配置。
+回放输入与输出可使用[玩家离线评测](../../../packages/llm/test/player-quality/README.md)。早期的[发言节奏实验](../../records/experiments/speech-pacing-261203.md)保留当时的参数，当前节奏见[默认配置](../../../apps/server/src/application/ai-player/config/timing.json)。

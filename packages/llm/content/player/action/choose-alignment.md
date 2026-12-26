@@ -1,1 +1,1 @@
-仔细核对 `task.prompt` 描述的具体能力问题、现有证据链与本席获胜目标，评估选择 `good` 或 `evil` 对后续信息验证与阵营胜负的直接影响，从 `candidates` 给出的合法阵营值中做出准确选择，返回 `{"kind":"chooseAlignment","alignment":"good"}` 或 `{"kind":"chooseAlignment","alignment":"evil"}`。
+结合本轮问题和目前局势，从 candidates 选择最有利的合法阵营。

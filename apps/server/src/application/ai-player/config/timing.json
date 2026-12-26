@@ -7,8 +7,10 @@
   "openingTransitionGapMs": [2500, 4000],
   "directCooldownMs": [2000, 6000],
   "ambientGapMs": [4500, 7500],
-  "breatheGapMs": [5500, 8500],
-  "breatheChainLimit": 6,
+  "breatheGapMs": [4000, 6000],
+  "breatheChainLimit": 4,
+  "openingSeatLimit": 4,
+  "silenceWatchdogMs": 11000,
   "retryAmbientGapMs": [2000, 3500],
   "speechDelaysMs": {
     "opening": [1400, 2800],
@@ -23,10 +25,10 @@
   "optionalTurnDeadlineMs": 60000,
   "actionTurnDeadlineMs": 30000,
   "ambientTurnsPerDay": 24,
-  "directConversationsPerDay": 1,
+  "directConversationsPerDay": 5,
   "directRequestsPerConversation": 2,
-  "directStartDelayMs": 45000,
-  "directOpenGapMs": 60000,
+  "directStartDelayMs": 25000,
+  "directOpenGapMs": 15000,
   "directMaxConcurrent": 1,
   "wakeStaleMs": 40000,
   "laterDayOpeningSeats": 3,
@@ -43,5 +45,5 @@
   "votePrefetchLeadMs": 9000,
   "votePrefetchSeats": 3,
   "voteShortCircuitEarlyDeadVote": true,
-  "voteEarlyDeadVoteMinAlive": 5
+  "voteEarlyDeadVoteMinAlive": 7
 }

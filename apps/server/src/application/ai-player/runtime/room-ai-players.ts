@@ -371,7 +371,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     const state = opportunity(host, plan.key);
     if (state.active) return;
     let localVote: PlayerActionAnswer | undefined;
-    const shortcut = (game?: GameDto) => safeShortcut(host.seat, current(host.seat, game), plan, !!host.lateNomination);
+    const shortcut = (game?: GameDto) => safeShortcut(host.seat, current(host.seat, game), plan, !!host.lateNomination, timing);
     const qualification = voteQualification(plan.task);
     if (qualification !== state.qualification) state.needsDefault = false;
     if (state.needsDefault) {

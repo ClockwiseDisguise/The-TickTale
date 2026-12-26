@@ -146,8 +146,9 @@ export function createRoomAiChannels(options: {
       async lookup(operationId) { return (await chat(operationId).lookup()) ?? 'unknown'; },
     });
     if (!scheduled) return false;
-    if (requestTask === 'ai-private-chat' && route.channel === 'direct' && task.trigger === 'proactive' &&
-      !budget.openWhisper(game.dayNumber, playerId, route.peerAccountId, id)) {
+    if ((route.channel === 'direct' && task.trigger === 'proactive' &&
+      !budget.openWhisper(game.dayNumber, playerId, route.peerAccountId, id)) ||
+      (route.channel === 'evil' && requestTask === 'ai-private-chat' && !budget.registerHuddle(game.dayNumber, playerId, id))) {
       queue.cancel(id);
       return false;
     }

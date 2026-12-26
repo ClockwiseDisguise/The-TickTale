@@ -174,7 +174,7 @@ it.each([
   expect(fake.calls).toHaveLength(1);
 });
 
-it('sends two messages with the complete structured context and task contract, then binds returned IDs locally', async () => {
+it('sends two messages with bounded history, structured context and task contract, then binds returned IDs locally', async () => {
   const base = context();
   const long = Array.from({ length: 23 }, (_, i) => ({
     ...base.publicChat[0]!, id: `line-${i}`, text: ` ${i} ${'未删节的历史\n'.repeat(160)} `,
@@ -184,14 +184,18 @@ it('sends two messages with the complete structured context and task contract, t
   await expect(player({ fetch: fake.fetch }).speak(input, speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
   const { messages } = fake.calls[0]!;
   expect(messages.map(message => message.role)).toEqual(['system', 'user']);
-  expect(messages[1]!.content.length).toBeGreaterThan(16_000);
+  expect(messages[0]!.content.length + messages[1]!.content.length).toBeLessThanOrEqual(9_500);
   expect(messages[1]!.content).not.toContain(binding.requestId);
   const { task, contract, persona: personaBlock, myPastStatements,
-    roleStrategies, alignmentGuide, publicChat, privateChat, ...blocks } = JSON.parse(messages[1]!.content);
+    roleStrategies, alignmentGuide, publicChat, recentPublicChat, privateChat, taskGuide, styleCue, avoidOpeningPrefixes, ...blocks } = JSON.parse(messages[1]!.content);
   const { persona: _statePersona, publicChat: rawPublicChat, privateChat: _rawPrivateChat, ...stateBlocks } = input;
   const publicScript = JSON.parse(messages[0]!.content.split('## 本局公开剧本\n\n')[1]!.split('\n')[0]!);
   expect(alignmentGuide).toBe(content.prompts.shared.alignments.good);
-  expect(expandHistory(publicChat)).toEqual(withoutRecordIds(rawPublicChat));
+  expect(expandHistory(publicChat)[0]).toEqual(withoutRecordIds(rawPublicChat)[0]);
+  expect(expandHistory(recentPublicChat).at(-1)).toMatchObject({ text: expect.stringMatching(/^ 22 /) });
+  expect(input.publicChat.at(-1)!.text.length).toBeGreaterThan(1_000);
+  expect(styleCue).toBeTruthy();
+  expect(avoidOpeningPrefixes).toEqual([]);
   expect(privateChat).toEqual([]);
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions) })
     .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions).map(row => ({ ...row, actor: 'me' })) });
@@ -201,7 +205,7 @@ it('sends two messages with the complete structured context and task contract, t
   expect(personaBlock).toEqual(cardProjection);
   expect(messages[1]!.content).not.toContain('"mood"');
   expect(messages[0]!.content).toContain(content.prompts.shared.output);
-  expect(messages[0]!.content).toContain(content.prompts.speech.guide);
+  expect(taskGuide).toContain(content.prompts.speech.guide);
   expect(roleStrategies.own).toEqual({ roleId: 'empath', text: '共情者打法' });
   expect(task).toEqual(speech);
   expect(contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
@@ -211,7 +215,7 @@ it('accepts repeated and contradictory speech and preserves requested thesis tex
   const say = ['我是共情者，查到三名恶魔。', '我不是共情者，查到三名恶魔。查到三名恶魔。'];
   const output = { update: { memory: { thesis: '我怀疑3号发言相互矛盾' } }, answer: { say } };
   const fake = model(output);
-  await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...output, ...binding });
+  await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...output, ...binding, styleAngle: expect.any(String) });
   expect(fake.calls).toHaveLength(1);
 });
 
@@ -221,7 +225,7 @@ it('uses the selected persona limit for the speech contract and local recovery',
     ...content, personas: { ...content.personas, cards: { 'pink-elf': { ...personaCard, maxBubbles: 1 } } },
   } });
   await expect(provider.speak(context(), speech, speechCall)).resolves.toEqual({
-    ...binding, update: {}, answer: { say: ['先听我说。 有一处矛盾。'] },
+    ...binding, styleAngle: expect.any(String), update: {}, answer: { say: ['先听我说。 有一处矛盾。'] },
   });
   expect(fake.calls).toHaveLength(1);
   const { messages } = fake.calls[0]!;
@@ -459,7 +463,7 @@ it('leaves output room for final JSON after a 4096-token thinking trace', async 
     return completion(accepted);
   };
   await expect(player({ fetch, thinking: 'enabled' }).speak(context(), speech, speechCall))
-    .resolves.toEqual({ ...accepted, ...binding });
+    .resolves.toEqual({ ...accepted, ...binding, styleAngle: expect.any(String) });
   expect(sent).toHaveLength(1);
 });
 
@@ -520,7 +524,7 @@ it('keeps a valid answer without another request when an advisory update has an 
     const prompt = JSON.parse(JSON.parse(init.body).messages[1].content);
     return completion(prompt.repair.includes('update.strategy') ? accepted : invalid);
   };
-  await expect(player({ fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...accepted, ...binding });
+  await expect(player({ fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...accepted, ...binding, styleAngle: expect.any(String) });
   expect(sent).toHaveLength(1);
   expect(sent[0]).not.toContain(privateValue);
 });
@@ -551,7 +555,7 @@ it('delivers a complete speech with a missing outer brace and records only canon
     calls++;
     return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(response).slice(0, -1) } }] }));
   }, onTrace: () => ({ complete() {}, parsed(event) { parsed.push(event); } }) }).speak(context(), speech, speechCall);
-  expect(output).toEqual({ ...binding, update: { memory: { thesis: '保留的记录' } }, answer: { say: ['合法发言。'] } });
+  expect(output).toEqual({ ...binding, styleAngle: expect.any(String), update: { memory: { thesis: '保留的记录' } }, answer: { say: ['合法发言。'] } });
   expect(calls).toBe(1);
   expect(parsed).toEqual([expect.objectContaining({ status: 'succeeded', result: expect.objectContaining({ recovery: expect.any(Object) }) })]);
   expect(JSON.stringify(parsed)).not.toContain('discard-private-value');
@@ -695,8 +699,8 @@ it('snapshots caller context, task, binding and script cards before same-tick mu
 
   const messages = fake.calls[0]!.messages;
   const fixed = JSON.parse(messages[0]!.content.split('## 本局公开剧本\n\n')[1]!.split('\n')[0]!);
-  expect(fixed.scriptRoleIds).toEqual(scriptRoleIds);
-  expect(fixed.scriptRoles).toEqual(expectedRoles);
+  expect(fixed.scriptRolesIndex.map((row: string) => row.split(':')[0])).toEqual(scriptRoleIds);
+  expect(fixed.scriptRolesIndex[0]).toBe('empath:共情者(镇民) ' + expectedRoles[0]!.ability);
   const user = JSON.parse(messages[1]!.content);
   expect(user.publicLedger).toEqual(base.publicLedger);
   expect(user.task.options).toEqual([{ id: 'allowed', description: ' 原行动 ' }]);

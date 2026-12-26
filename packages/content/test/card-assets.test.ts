@@ -230,7 +230,7 @@ it('rejects undeclared persona fields and verifies the ID matches its file', () 
   await expect(loadContentCards(root)).rejects.toThrow(/Invalid persona card.*personas\/cold-recorder\.json/);
 }));
 
-it('requires a valid bubble limit and nonempty persona text lists', () => fixture(async root => {
+it('requires bounded persona directions without fixed lines or hard-coded seats', () => fixture(async root => {
   const path = new URL('personas/pink-elf.json', root);
   const card = JSON.parse(await readFile(path, 'utf8'));
   const rejects = async (patch: Record<string, unknown>, error: RegExp) => {
@@ -238,12 +238,18 @@ it('requires a valid bubble limit and nonempty persona text lists', () => fixtur
     await expect(loadContentCards(root)).rejects.toThrow(error);
   };
   for (const maxBubbles of [0, 3, 4, 1.5, '2']) await rejects({ maxBubbles }, /persona maxBubbles/);
-  await rejects({ summary: ' ' }, /persona summary/);
-  await rejects({ stress: 2 }, /persona stress/);
-  await rejects({ traits: [] }, /persona traits/);
-  await rejects({ style: ['说清楚', ' '] }, /persona style/);
-  await rejects({ avoid: '避开空话' }, /persona avoid/);
-  await rejects({ avoid: undefined }, /Unexpected JSON fields/);
+  await rejects({ temperament: ' ' }, /persona temperament/);
+  await rejects({ underPressure: 2 }, /persona underPressure/);
+  await rejects({ rhythm: [] }, /persona rhythm/);
+  await rejects({ dramaFlavor: undefined }, /Unexpected JSON fields/);
+  await rejects({ dramaLevel: 'very-high' }, /persona dramaLevel/);
+  await rejects({ rewrites: [] }, /Unexpected JSON fields/);
+  for (const dramaFlavor of ['倾向于质疑 11 号。', '用“固定开头”接话', '分\n行', 'e\u0301']) {
+    await rejects({ dramaFlavor }, /persona dramaFlavor/);
+  }
+  await rejects({ temperament: '字'.repeat(280) }, /Oversized persona/);
+  await writeFile(path, JSON.stringify({ ...card, rhythm: '先说2句短话，再问左邻' }));
+  await expect(loadContentCards(root)).resolves.toMatchObject({ personas: { 'pink-elf': { rhythm: '先说2句短话，再问左邻' } } });
 }));
 
 it('requires a nonempty, single-line nickname of at most 12 characters', () => fixture(async root => {
@@ -258,45 +264,6 @@ it('requires a nonempty, single-line nickname of at most 12 characters', () => f
   await rejects('𠮷'.repeat(13), /persona nickname/);
   await writeFile(path, JSON.stringify({ ...card, nickname: '𠮷'.repeat(12) }));
   await expect(loadContentCards(root)).resolves.toMatchObject({ personas: { 'pink-elf': { nickname: '𠮷'.repeat(12) } } });
-}));
-
-it('requires a rewrite with bounded, single-line NFC bubbles', () => fixture(async root => {
-  const path = new URL('personas/cold-recorder.json', root);
-  const card = JSON.parse(await readFile(path, 'utf8'));
-  const rejects = async (rewrite: unknown, error: RegExp) => {
-    await writeFile(path, JSON.stringify({ ...card, rewrites: [rewrite] }));
-    await expect(loadContentCards(root)).rejects.toThrow(error);
-  };
-  await rejects({ say: ['甲'] }, /fields/);
-  await rejects({ plain: ' ', say: ['甲'] }, /persona plain/);
-  const plain = '说明观察';
-  for (const say of ['甲', [], ['甲', '乙'], [' '], ['甲\n乙'], ['甲\u2028乙'], ['e\u0301'], ['𠮷'.repeat(301)]]) {
-    await rejects({ plain, say }, /persona say/);
-  }
-  const rewrites = [{ plain, say: ['𠮷'.repeat(300)] }];
-  await writeFile(path, JSON.stringify({ ...card, rewrites }));
-  await expect(loadContentCards(root)).resolves.toMatchObject({ personas: { 'cold-recorder': { rewrites } } });
-}));
-
-it.each(['我先听听3号。', '我先听听12号。', '我先听听12 \t号。'])(
-  'rejects hard-coded numeric seat references in persona speech %j',
-  say => fixture(async root => {
-    const path = new URL('personas/pink-elf.json', root);
-    const card = JSON.parse(await readFile(path, 'utf8'));
-    await writeFile(path, JSON.stringify({ ...card, rewrites: [{ plain: '我想先听。', say: [say] }] }));
-    await expect(loadContentCards(root)).rejects.toThrow(/numeric seat.*personas\/pink-elf\.json/);
-  }),
-);
-
-it('accepts ordinary numbers and relational seat placeholders in persona speech', () => fixture(async root => {
-  const path = new URL('personas/pink-elf.json', root);
-  const card = JSON.parse(await readFile(path, 'utf8'));
-  const rewrites = [
-    { plain: '我收到线索了。', say: ['我有2条线索。'] },
-    { plain: '我想听一位邻居发言。', say: ['我想听听【左邻】怎么说。'] },
-  ];
-  await writeFile(path, JSON.stringify({ ...card, rewrites }));
-  await expect(loadContentCards(root)).resolves.toMatchObject({ personas: { 'pink-elf': { rewrites } } });
 }));
 
 it('checks the manifest schema, unique IDs and matching metadata versions', () => fixture(async root => {

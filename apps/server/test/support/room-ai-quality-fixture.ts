@@ -28,8 +28,12 @@ export type QualityInput = Omit<PlayerContext, 'information' | 'actions' | 'publ
     information: readonly PlayerHistoryGroup<unknown>[];
     actions: readonly PlayerHistoryGroup<unknown>[];
     publicChat?: readonly PlayerHistoryGroup<PromptPublicChatEntry>[];
+    publicLedger: PlayerContext['publicLedger'] & {
+      yesterdayRounds?: readonly (readonly [number, number, number, readonly number[] | null, string])[];
+    };
+    recentPublicChat?: readonly PlayerHistoryGroup<PromptPublicChatEntry>[];
     privateChat: readonly PlayerHistoryGroup<PromptPrivateChatEntry>[];
-    persona?: Pick<PersonaCard, 'summary' | 'traits'> & Partial<Omit<PersonaCard, 'id' | 'name' | 'nickname'>>;
+    persona?: Omit<PersonaCard, 'id' | 'name' | 'nickname'>;
     taskGuide: string;
     roleAction?: { roleId: string; text: string };
     task: PromptTask;

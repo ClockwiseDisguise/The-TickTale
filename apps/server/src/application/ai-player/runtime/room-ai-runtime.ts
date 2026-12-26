@@ -186,7 +186,9 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
       const room = active.get(roomId);
       return room?.gameId === gameId ? room.usage : undefined;
     },
-    noteTyping(_roomId: string, _memberId: string, _peer?: string) { /* Typing notifications are advisory. */ },
+    noteTyping(roomId: string, memberId: string, peer?: string) {
+      active.get(roomId)?.player?.noteHumanTyping(memberId, peer);
+    },
     async tick() {
       await Promise.all([...active.values()].map(async room => {
         try { await room.player?.tick(); } catch { if (!disposed) options.onFailure('AI 玩家将在下次时钟重试'); }

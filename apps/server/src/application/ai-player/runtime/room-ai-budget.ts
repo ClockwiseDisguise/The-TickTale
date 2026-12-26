@@ -13,6 +13,7 @@ interface Conversation {
 /** One reservation per physical attempt, shared by the providers of one game. */
 export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
   const conversations = new Map<number, Conversation[]>();
+  const huddles = new Map<number, Set<string>>();
   const optionalByDay = new Map<number, { requests: number; tokens: number }>();
   const requiredPublic = new Map<string, number>();
   const waiting = new Set<() => void>();
@@ -24,8 +25,13 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
   let nominationInFlight = false;
 
   const publicKey = (actor: string, requestId: string) => JSON.stringify([actor, requestId]);
+  function conversationOf(actor: string, day: number, requestId: string) {
+    return conversations.get(day)?.find(row =>
+      (row.from === actor && row.first === requestId) || (row.to === actor && row.reply === requestId));
+  }
   function isOptional(actor: string, day: number, task: PlayerRequestTask, requestId: string) {
-    return task === 'ai-private-chat' || (task === 'public-chat' && requiredPublic.get(publicKey(actor, requestId)) !== day);
+    return task === 'ai-private-chat' || (task === 'human-private-chat' && !!conversationOf(actor, day, requestId))
+      || (task === 'public-chat' && requiredPublic.get(publicKey(actor, requestId)) !== day);
   }
   function reject(): false {
     stats.denied++;
@@ -36,7 +42,8 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
   }
   function reserve(actor: string, day: number, task: PlayerRequestTask, requestId: string, weight: ModelAttemptWeight): ModelAttemptReservation {
     const optional = isOptional(actor, day, task, requestId);
-    const whisper = task === 'ai-private-chat';
+    const group = task === 'ai-private-chat' && huddles.get(day)?.has(publicKey(actor, requestId));
+    const whisper = optional && !group && (task === 'human-private-chat' || task === 'ai-private-chat');
     const publicChat = task === 'public-chat';
     const spent = optionalByDay.get(day) ?? { requests: 0, tokens: 0 };
     const estimate = weight.estimatedInputTokens + weight.maxOutputTokens;
@@ -47,8 +54,7 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     let conversation: Conversation | undefined;
     if (whisper) {
       if (!canAdmitWhisper()) return reject();
-      conversation = conversations.get(day)?.find(row =>
-        (row.from === actor && row.first === requestId) || (row.to === actor && row.reply === requestId));
+      conversation = conversationOf(actor, day, requestId);
       if (!conversation || conversation.attempts >= timing.directRequestsPerConversation) return reject();
       conversation.attempts++;
     }
@@ -116,9 +122,17 @@ export function createRoomAiBudget(timing: PlayerTiming = playerTiming) {
     registerRequiredPublic(actor: string, day: number, requestId: string) {
       requiredPublic.set(publicKey(actor, requestId), day);
     },
+    registerHuddle(day: number, actor: string, requestId: string) {
+      const requests = huddles.get(day) ?? new Set<string>();
+      if (requests.size >= 2) return false;
+      requests.add(publicKey(actor, requestId));
+      huddles.set(day, requests);
+      return true;
+    },
     openWhisper(day: number, from: string, to: string, requestId: string) {
       if (from === to || !canOpenWhisper(day)) return false;
       const rows = conversations.get(day) ?? [];
+      if (rows.some(row => (row.from === from && row.to === to) || (row.from === to && row.to === from))) return false;
       rows.push({ from, to, first: requestId, attempts: 0 });
       conversations.set(day, rows);
       return true;

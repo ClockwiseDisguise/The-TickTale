@@ -10,7 +10,7 @@ import { keys, object } from './validation.js';
 
 export const turnContractOutline = [
   '只输出 {"update":{…},"answer":{…}}，两键必填，所有对象禁止额外键。update 各项可省略，无变化用 {}。',
-  `座位号取自 board，角色 ID 取自 scriptRoleIds。contract.allowMemory 为 true 时才可写 memory:{thesis?:第一人称简短主线推理,reads?:{"他席座号":{claim?:字符串,info?:字符串,lean?:${seatLeans.join('|')},vote?:${voteIntents.join('|')},note?:短评}|null}}（reads 禁止写自身座号，按座号与字段增量合并）。`,
+  `座位号取自 board，角色 ID 取自 scriptRolesIndex 冒号前。contract.allowMemory 为 true 时才可写 memory:{thesis?:第一人称简短主线推理,reads?:{"他席座号":{claim?:字符串,info?:字符串,lean?:${seatLeans.join('|')},vote?:${voteIntents.join('|')},note?:短评}|null}}（reads 禁止写自身座号，按座号与字段增量合并）。`,
   `strategy 可含 stance（${strategyStances.join('|')}）、disclose（${disclosureModes.join('|')}）、push（null 或 {target:座位号,day?:天,reason?:短因}）、whisperIntent（null 或 {target:他席座号,topic:私聊目的,day?:天}）、note（字符串）、bluff。`,
   `bluff 为 null 或对象。新建或更换伪装必填 roleId、why（${bluffReasons.join('|')}）、stage（${bluffStages.join('|')}）；延续 contract.priorBluffRole 可局部更新。`,
   `bluff 可选 reading（字符串或 null）、exit（null 或对象，可含 when、line 字符串及 how：${bluffExitMethods.join('|')}）。`,

@@ -4,25 +4,33 @@
 
 ## 同桌共用的输入
 
-`system` 包含认知边界、发言指引、行动通则、本局公开剧本、标准配比、答案结构和输出规则。公开剧本给出可能出现的角色。真实分配结果不在其中。
+`system` 包含认知边界、行动通则、本局公开剧本索引 `scriptRolesIndex`、标准配比 `standardSetup`、答案结构和输出规则。索引列出可能出现的角色及其能力摘要。真实分配结果不在其中。
 
-`user` 从公开账本 `publicLedger` 开始。发言和提名接着提供近期公聊 `publicChat`，然后才加入本席身份和阵营指引。投票省去整段公聊，在当前庭审状态旁附上本轮的指控和辩护 `currentCourtSpeeches`。[早期回放实验](../../records/experiments/two-fixed-front-validation.md)采用旧布局，复用比例只反映当时样本。
+`user` 从公开账本 `publicLedger` 开始。账本中当日条目仅含日期和夜间死亡，白天新发生的事件另列在 `todayEvents`，使同桌各席复用相同的消息开头。发言和提名接着提供公聊 `publicChat`，超出共享部分的近期发言在后面的 `recentPublicChat` 中补充。投票省去这两段公聊，在当前庭审状态旁附上本轮至多 4 条指控和辩护 `currentCourtSpeeches`。
 
 ## 随席位和任务变化的输入
 
 | 顺序 | 内容与生成条件 |
 | --- | --- |
-| 1 | `day`、`phase` 和可选的 `dayStage` 标明当前时间。`self` 与 `alignmentGuide` 按本席认知提供身份与指引。随后给出座位事实 `board`、当日庭审 `dayCourt`、适用的规则限制和正式收件 `information`。 |
+| 1 | `day`、`phase` 和可选的 `dayStage` 标明当前时间。`self` 与 `alignmentGuide` 按本席认知提供身份与指引。`keyAbilities` 按需补充相关角色的能力原文。随后给出座位事实 `board`、当日庭审 `dayCourt`、当日事件、适用的规则限制和正式收件 `information`。 |
 | 2 | 发言时提供 `roleStrategies`，最多包含本职和伪装角色两张策略卡。其他任务按需提供 `roleAction`。猜队和他人授予的选人、选角任务省略本职行动卡。 |
-| 3 | `actions`、`privateChat` 保存本席已做的选择和可见的私聊、邪恶频道消息。发言、投票和提名另附 `myPastStatements`。 |
-| 4 | `memory`、`strategy` 延续本席判断。发言任务附只读的 `persona`，行动任务附 `taskGuide`。 |
-| 5 | `task` 给出任务、候选和资格，`contract` 限制可接受的答案。行动重试时，末尾可追加 `repair`。 |
+| 3 | `actions`、`privateChat` 保存本席已做的选择和可见的私聊、邪恶频道消息。发言、投票和提名在预算充足时另附 `myPastStatements`。 |
+| 4 | `memory`、`strategy` 延续本席判断。各类任务都有 `taskGuide`。发言另附只读人设 `persona`、[表达指引](strategy-model.md) `styleCue` 和 `avoidOpeningPrefixes`。 |
+| 5 | `task` 给出任务、候选和资格。提名和投票可能附带基于本席可见线索的 `riskAlerts`。`contract` 限制可接受的答案。行动重试时，末尾可追加 `repair`。 |
 
 ## 公开事实的保留范围
 
 当天已结算的提名逐轮列在 `dayCourt.rounds`。待处决者 `onBlock` 和已处决者 `executedToday` 分开记录。例如，先后两轮都得到 4 票并达到门槛，平票会清空待处决席，但 `highestVotesToBeat` 仍为 4，下一轮至少需要 5 票才能领先。
 
-`publicLedger.yesterdayNominations` 保留昨天每轮的提名人、被提名人、票数、可见的赞成者与结果。更早的日期仅保留死亡、复活、处决与公开声明等重要事件。聊天不混入系统日志，第三天起只保留近两天的原话。较早的聊天线索可查阅本席此前写下的[座位笔记](player-state.md)。
+`publicLedger.yesterdayNominations` 保留昨天每轮的提名人、被提名人、票数、可见的赞成者与结果。账本较长时，这些字段改用 `yesterdayColumns` 标明顺序，数据按轮列在 `yesterdayRounds`。更早的日期仅保留死亡、复活、处决与公开声明等重要事件。
+
+[聊天筛选](../../../packages/llm/src/player/history.ts)从第三天起仅取昨天和今天的发言。同日公聊超过 60 条时，每次从最早的记录起折叠 25 条。每对私聊双方合计最多保留最近 12 条，邪恶频道也最多保留 12 条。较早的线索可查阅本席此前写下的[座位笔记](player-state.md)。
+
+## 输入长度与思考时间
+
+[输入预算](../../../packages/llm/src/player/prompt-budget.ts)按两条消息的正文合计长度计算。发言上限为 12,000 字符，尽量控制在 9,500 字符以内。提名上限为 8,000 字符，投票和其他行动为 7,000 字符。空间不足时逐级压缩历史、策略卡和主观笔记，保留合法候选。仍然超限的输入会在调用前报错。
+
+[调用策略](../../../packages/llm/src/player/provider.ts)根据任务、模型能力和剩余时间选择思考方式。一般发言默认至少需要 4 秒，开启思考时至少需要 12 秒。庭审指控和辩护采用独立的 4.5 秒下限，剩余不足 8 秒时优先降低推理强度或关闭思考。普通提名和投票也可加速。收到 `riskAlerts` 时保留推理预算，在支持思考开关的模型上开启思考。
 
 ## 输出与提交
 

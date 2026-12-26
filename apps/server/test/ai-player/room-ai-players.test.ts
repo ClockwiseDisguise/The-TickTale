@@ -616,7 +616,7 @@ function nominationTable(decide: LlmPlayer['decide'], options: { maxAsks?: numbe
   const { maxAsks = 3, pushes = [], random = () => 0 } = options;
   let clock = 0;
   const numbers = [1, 2, 3, 4, 5];
-  const members = options.speech ? [{ ai: true, accountId: '1', seat: 1 }] : [];
+  const members = options.speech ? [{ ai: true, accountId: '1', displayName: '1', seat: 1 }] : [];
   const game = { id: 'g', lifecycle: 'running', dayNumber: 1, phase: 'day', dayStage: 'nominations', phaseDeadline: 90000,
     players: numbers.map(seat => ({ seat, alive: true })), decisions: [], nominations: [], journalHead: 0 } as unknown as GameDto;
   const roles = new Map([[3, 'undertaker']]);

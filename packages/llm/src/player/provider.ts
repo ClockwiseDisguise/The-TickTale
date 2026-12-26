@@ -8,6 +8,7 @@ import { snapshotPlayerContext, snapshotPlayerTask } from './context.js';
 import { parseTurnOutput } from './contract.js';
 import { DecisionCandidateError } from './decision.js';
 import { decodePlayerResponse, recoverTurnOutput } from './recovery.js';
+import { PlayerPromptOverflow } from './prompt-budget.js';
 import { buildFixedPrompt, buildPlayerMessages, type FixedPrompt, type PlayerContent } from './prompts.js';
 import { detectVisibleRiskFlags } from './risk-guard.js';
 import { isCourtSpeech, isLightweightDecisionTask } from './task-policy.js';
@@ -228,6 +229,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       const requestedDeadline = turnDeadlineFor(thinking);
       ensureActive(requestedDeadline);
 
+      let styleAngle: string | undefined;
       let context: PlayerContext, task: PlayerTask, fixed: FixedPrompt, initialMessages: readonly PromptMessage[];
       try {
         context = snapshotPlayerContext(input);
@@ -241,8 +243,11 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
             task.kind === 'nominate' && task.nominationFallback);
           if (visible.length) task = { ...task, riskAlerts: [...new Set([...task.riskAlerts ?? [], ...visible])] };
         }
-        initialMessages = buildPlayerMessages(content, fixed, context, task);
-      } catch { throw error('invalid-request'); }
+        initialMessages = buildPlayerMessages(content, fixed, context, task, { onStyle: angle => { styleAngle = angle; } });
+      } catch (failure) {
+        if (failure instanceof PlayerPromptOverflow) throw failure;
+        throw error('invalid-request');
+      }
       const lightweightDecision = isLightweightDecisionTask(task);
       const court = isCourtSpeech(task);
       const guarded = (task.kind === 'vote' || task.kind === 'nominate') && !!task.riskAlerts?.length;
@@ -411,12 +416,14 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         }
         trace?.parsed('succeeded', recoveryFixes.length ? { ...output, recovery: { fixes: recoveryFixes } } : output);
         ensureActive(attemptDeadline);
-        return { ...output, gameId, playerId, requestId };
+        return { ...output, gameId, playerId, requestId, ...(styleAngle && 'say' in output.answer && { styleAngle }) };
       }
       ensureActive(deadline);
       throw error('failed');
     } catch (failure) {
-      const reported = failure instanceof LlmPlayerError ? failure : error('failed');
+      const reported = failure instanceof PlayerPromptOverflow
+        ? new LlmPlayerCapacityError(failure.size, failure.limit, attempts, requests)
+        : failure instanceof LlmPlayerError ? failure : error('failed');
       outcome = reported.reason;
       throw reported;
     } finally {

@@ -10,6 +10,10 @@ AI 玩家可以怀疑自己受到干扰，也可以有意隐瞒身份。程序�
 
 ## 从表达意图到实际消息
 
-[人设卡](../../../packages/content/personas/)给出语气和气泡数量限制，模型不能回写卡面。回答中的 `say` 是要发出的原话，`mentions` 给[发言调度](player-refactor-architecture.md)提供可能回应的席位。调度器还会检查当前频道、发言频率和消息时效。
+[人设卡](../../../packages/content/personas/)描述性格、节奏、受压反应、表演偏好和气泡数量上限。模型不能回写卡面。[风格选择器](../../../packages/llm/src/player/style-director.ts)根据频道、庭审职责和本席能看见的局势生成 `styleCue`。例如同一席在私聊中可能试探一个细节，被提名后则需要给出一条可以核实的反证。场上至多 5 人存活、受到疯狂约束、需要直接回复或发现明显风险时，停用表演性提示。
+
+公聊调度器记录每席最近两次已发布的表达角度，供下次选取时避开。[聊天筛选器](../../../packages/llm/src/player/history.ts)另取本席近期公聊中至多 3 个不同的开头，每个最多 6 字，放入 `avoidOpeningPrefixes` 提醒模型避免复读。主动公聊没有新线索或新角度时，模型可以选择沉默。
+
+回答中的 `say` 是要发出的原话，`mentions` 给[发言调度](player-refactor-architecture.md)提供可能回应的席位。调度器还会检查当前频道、发言频率和消息时效。庭审指控和辩护各限一条气泡。
 
 [策略卡](../../../packages/content/role-strategies/)与[行动卡](../../../packages/content/role-actions/)分别服务于发言与操作。修改资料后，请核对[提示词来源](../../reference/ai/AIPromptTextSources.md)和[实际回合输入](prompt.md)。
