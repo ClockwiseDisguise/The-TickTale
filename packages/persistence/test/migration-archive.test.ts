@@ -35,6 +35,7 @@ it('0042–0043 保留历史汇总差额、原始事件和已结算结果，同�
         VALUES (${at + 1000}, 'live-storytelling', 'story', 'old2', ARRAY['A'], 'game', '第 2 天', '结算', '旧局', 5);
     `);
     await applyMigration(client, 43);
+    await migrateAfter(client, 43);
     const archive = createPostgresGameArchiveRepository(db);
     const admin = { kind: 'admin' } as const;
     expect(await archive.detail(admin, 'old1' as GameId)).toMatchObject({

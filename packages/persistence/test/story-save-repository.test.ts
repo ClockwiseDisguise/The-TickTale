@@ -46,13 +46,23 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
   afterAll(async () => { await database?.client.close(); });
   beforeEach(async () => {
     if (adapter === 'postgres') {
-      await database.client.exec('TRUNCATE story_saves, guest_visits, guest_entries, game_records CASCADE');
+      await database.client.exec('TRUNCATE story_saves, story_demo_hints, guest_visits, guest_entries, game_records CASCADE');
       archive = createPostgresGameArchiveRepository(database.db);
       repository = createPostgresStorySaveRepository(database.db);
     } else {
       repository = createInMemoryStorySaveRepository();
       archive = createInMemoryGameArchiveRepository();
     }
+  });
+
+  it('同一账号并发打开只有一端显示操作演示提示，删除存档不重置', async () => {
+    const other = adapter === 'postgres' ? createPostgresStorySaveRepository(database.db) : repository;
+    const claims = await Promise.all([repository.claimDemoHint('alice'), other.claimDemoHint('alice')]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    expect(await repository.put('alice', save('one'), 0)).toBe('saved');
+    expect(await repository.remove('alice', 'one', 1)).toBe(true);
+    expect(await other.claimDemoHint('alice')).toBe(false);
+    expect(await other.claimDemoHint('bob')).toBe(true);
   });
 
   if (adapter === 'postgres') it('并发累计每日次数，重新读取时不包含统计区间外的数据', async () => {
@@ -114,6 +124,30 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
     expect((await usage.visits({ ...query, hideBefore: 0 })).total).toBe(0);
     expect((await usage.report({ ...period, first: '2026-12-20' }, midnight)).room)
       .toMatchObject({ active: 0, sessions: 1, requests: 2 });
+  });
+
+  it('启动保护可续玩的游客身份和对局，按每局原始中断原因汇总和筛选', async () => {
+    const usage = usageRepository();
+    const day = '2026-12-21';
+    const period = { first: day, last: day };
+    await usage.saveVisit(guest, day);
+    await usage.saveVisit({ ...guest, code: 'OTHER' }, day);
+    await usage.recover([guest.code]);
+    expect((await usage.readVisit(guest.code))?.closed).toBeNull();
+    expect((await usage.readVisit('OTHER'))?.closed).toBe('restart');
+    const old = await start('old');
+    const protectedGame = await start('protected');
+    const orphan = await start('orphan');
+    await archive.update(old, { status: 'interrupted', endedAt: midnight + 1 });
+    expect(await archive.interruptRunning(midnight + 2, [protectedGame])).toBe(1);
+    expect((await archive.detail(asAdmin, protectedGame))?.status).toBe('running');
+    expect((await archive.detail(asAdmin, orphan))?.interruptionReason).toBe('server-restart');
+    await archive.update(protectedGame, { status: 'interrupted', endedAt: midnight + 3, interruptionReason: 'restart' });
+    expect((await usage.report(period, 0)).room.interruptions).toEqual({ unknown: 1, 'server-restart': 1, restart: 1 });
+    expect((await archive.list(asAdmin, { limit: 10, interruptionReason: 'unknown' })).items).toMatchObject([{ gameId: old }]);
+    expect((await archive.list(asAdmin, { limit: 10, interruptionReason: 'restart' })).items).toMatchObject([{ gameId: protectedGame }]);
+    expect((await usage.visits({ ...period, mode: 'room', limit: 5, offset: 0, hideBefore: 0 })).items)
+      .toMatchObject([{ gameId: protectedGame, interruptionReason: 'restart' }]);
   });
 
   it('按首次成功发牌的北京时间和对局编号统计，和后台筛选结果一致', async () => {

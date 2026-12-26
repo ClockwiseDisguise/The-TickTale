@@ -1,4 +1,5 @@
 import type { AccountId } from '@ticktale/core';
+import type { Account } from '../account.js';
 import type { FriendRelation, FriendRequest, Friendship, FriendshipView } from './friendship.js';
 
 export type CreateFriendRequestResult =
@@ -9,6 +10,10 @@ export type CreateFriendRequestResult =
   | 'incoming-limit-reached';
 
 export type CreateFriendshipResult = 'created' | 'exists' | 'limit-reached';
+
+export type AcceptFriendRequestResult =
+  | { status: 'created'; requester: Account }
+  | { status: 'exists' | 'not-found' | 'account-not-found' | 'limit-reached' };
 
 export interface FriendRequestLimits {
   readonly outgoing: number;
@@ -43,6 +48,8 @@ export interface FriendRepository {
   findRequest(id: string): Promise<FriendRequest | undefined>;
   /** 同一对账号的待处理申请唯一；方向相反也算冲突。 */
   createRequest(request: FriendRequest, limits: FriendRequestLimits): Promise<CreateFriendRequestResult>;
+  /** 校验双方和容量，建立关系与消费申请共用一次提交。 */
+  acceptRequest(requestId: string, toId: AccountId, at: number, limit: number): Promise<AcceptFriendRequestResult>;
   declineRequest(requestId: string, acceptorId: AccountId): Promise<FriendRequest | undefined>;
   cancelRequest(requestId: string, requesterId: AccountId): Promise<FriendRequest | undefined>;
 }

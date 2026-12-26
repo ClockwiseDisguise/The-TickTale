@@ -14,6 +14,7 @@ import {
 } from '../dto/room.js';
 import { identifierSchema, roomCodeSchema, roomTitleSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 import { admissionPluginDescriptorSchema } from './auth.js';
+import { gameInterruptionFilterSchema, gameInterruptionReasonSchema } from './game-records.js';
 
 /** 管理端账号投影：自资料加状态；密码摘要不在任何协议 schema 内。 */
 export const adminAccountSchema = accountProfileSchema.extend({
@@ -265,12 +266,15 @@ const count = z.number().int().nonnegative();
 const guestMode = z.enum(['room', 'live-storytelling']);
 const guestMetrics = z.strictObject({ requests: count, sessions: count, finished: count, interrupted: count,
   starts: count.default(0), running: count.default(0) });
-const guestSummary = guestMetrics.extend({ active: count });
+const guestSummary = guestMetrics.extend({
+  active: count, interruptions: z.partialRecord(gameInterruptionFilterSchema, count).optional(),
+});
 const guestVisit = z.strictObject({
   code: z.string(), mode: guestMode, createdAt: timestampSchema, lastActionAt: timestampSchema.nullable(),
   roomId: roomCodeSchema.nullable(),
   scriptName: z.string().nullable(), seatCount: seatSchema.nullable(), phase: z.string().nullable(),
   gameId: identifierSchema.nullable(), status: z.enum(['running', 'finished', 'interrupted']).nullable(),
+  interruptionReason: gameInterruptionReasonSchema.optional(),
 });
 export const adminGuestUsageQuerySchema = z.strictObject({
   period: z.enum(['today', 'yesterday', 'week', 'month']).optional(),
@@ -278,6 +282,7 @@ export const adminGuestUsageQuerySchema = z.strictObject({
   offset: count.default(0), limit: count.min(1).max(100).default(20),
 });
 export const adminGuestUsageResponseSchema = z.strictObject({
+  storyRecovery: z.strictObject({ resumed: count, missing: count, failed: count }).optional(),
   guests: z.strictObject({ room: guestSummary, 'live-storytelling': guestSummary }),
   visitors: z.strictObject({ total: count, items: z.array(guestVisit).max(100) }),
   days: z.array(z.strictObject({

@@ -1,11 +1,15 @@
-import type { AccountRepository, Account } from '@ticktale/accounts';
+import type { AccountInsertResult, AccountRepository, Account } from '@ticktale/accounts';
+import { createInMemoryRegistrationSubjectRepository } from './registration-subject-repository.js';
 import type { AccountId } from '@ticktale/core';
 
 /**
  * 单进程内存仓库，只用于开发和测试。读写都返回副本，判重与写入在同一
  * 同步段落内完成，满足端口的原子写入语义；进程重启即丢失全部账号。
  */
-export function createInMemoryAccountRepository(): AccountRepository {
+export function createInMemoryAccountRepository(): AccountRepository & {
+  readonly subjects: ReturnType<typeof createInMemoryRegistrationSubjectRepository>;
+  snapshot(id: AccountId): Account | undefined;
+} {
   const byId = new Map<AccountId, Account>();
   const idByUsername = new Map<string, AccountId>();
   const idByEmail = new Map<string, AccountId>();
@@ -26,7 +30,25 @@ export function createInMemoryAccountRepository(): AccountRepository {
     }
   }
 
+  const subjects = createInMemoryRegistrationSubjectRepository(id => byId.has(id));
+
+  function insert(account: Account): AccountInsertResult {
+    // 撞 id 是生成器/存储故障，不能当重名吞掉；先判 id 再判用户名与邮箱。
+    if (byId.has(account.id)) throw new Error('account id collision');
+    if (idByUsername.has(account.username)) return 'username-taken';
+    if (idByEmail.has(account.email)) return 'email-taken';
+    byId.set(account.id, { ...account });
+    idByUsername.set(account.username, account.id);
+    idByEmail.set(account.email, account.id);
+    return 'inserted';
+  }
+
   return {
+    subjects,
+    snapshot(id) {
+      const account = byId.get(id);
+      return account && { ...account };
+    },
     async findById(id) {
       const account = byId.get(id);
       return account && { ...account };
@@ -63,14 +85,10 @@ export function createInMemoryAccountRepository(): AccountRepository {
       return { accounts: matches.slice(offset, offset + limit).map((account) => ({ ...account })), total: matches.length };
     },
     async insert(account) {
-      // 撞 id 是生成器/存储故障，不能当重名吞掉；先判 id 再判用户名与邮箱。
-      if (byId.has(account.id)) throw new Error('account id collision');
-      if (idByUsername.has(account.username)) return 'username-taken';
-      if (idByEmail.has(account.email)) return 'email-taken';
-      byId.set(account.id, { ...account });
-      idByUsername.set(account.username, account.id);
-      idByEmail.set(account.email, account.id);
-      return 'inserted';
+      return insert(account);
+    },
+    async insertBound(account, subjectId, now) {
+      return subjects.commit(subjectId, account.id, now(), () => insert(account));
     },
     async updateDisplayName(id, displayName) {
       const account = byId.get(id);
@@ -132,17 +150,40 @@ export function createInMemoryAccountRepository(): AccountRepository {
       }
       return { status: 'updated', account: { ...updated } };
     },
+    async commitSession(input) {
+      const current = byId.get(input.accountId);
+      if (!current || current.status !== 'active' || current.passwordHash !== input.expectedPasswordHash
+        || current.sessionEpoch !== input.sessionEpoch) return undefined;
+      const { browserId, browserEpoch, observedBrowserEpoch } = input;
+      if (browserId === null) return browserEpoch === null ? { ...current } : undefined;
+      if (browserEpoch === null || !Number.isSafeInteger(browserEpoch)) return undefined;
+      if (current.browserId === browserId && current.browserEpoch === browserEpoch
+        && (observedBrowserEpoch === browserEpoch || observedBrowserEpoch + 1 === browserEpoch)) return { ...current };
+      if (current.browserId === browserId || current.browserEpoch !== observedBrowserEpoch
+        || browserEpoch !== observedBrowserEpoch + 1) return undefined;
+      const updated = { ...current, browserId, browserEpoch };
+      byId.set(current.id, updated);
+      return { ...updated };
+    },
+    async bumpSessionEpoch(id) {
+      const current = byId.get(id);
+      if (!current) return undefined;
+      const updated = { ...current, sessionEpoch: current.sessionEpoch + 1, browserId: null };
+      byId.set(id, updated);
+      return { ...updated };
+    },
     async updatePasswordHash(id, passwordHash) {
       const account = byId.get(id);
       if (!account) return undefined;
-      const updated: Account = { ...account, passwordHash };
+      const updated: Account = { ...account, passwordHash, sessionEpoch: account.sessionEpoch + 1, browserId: null };
       byId.set(id, updated);
       return { ...updated };
     },
     async disable(id) {
       const account = byId.get(id);
       if (!account) return undefined;
-      const updated: Account = { ...account, status: 'disabled' };
+      const updated: Account = { ...account, status: 'disabled', browserId: null,
+        sessionEpoch: account.sessionEpoch + (account.status === 'active' ? 1 : 0) };
       byId.set(id, updated);
       return { ...updated };
     },

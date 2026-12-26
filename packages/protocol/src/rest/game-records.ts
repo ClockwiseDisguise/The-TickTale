@@ -7,6 +7,10 @@ const source = z.enum(['room', 'simulation', 'live-storytelling', 'legacy']);
 const roster = z.enum(['human', 'mixed', 'ai']);
 const storytellerType = z.enum(['human', 'ai', 'unknown']);
 const status = z.enum(['running', 'finished', 'interrupted']);
+export const gameInterruptionReasonSchema = z.enum([
+  'guest-exit', 'guest-expired', 'restart', 'save-switch', 'save-delete', 'server-restart', 'error',
+]);
+export const gameInterruptionFilterSchema = gameInterruptionReasonSchema.or(z.literal('unknown'));
 const scope = z.enum(['visible', 'full']);
 const queryNumber = z.union([z.string().regex(/^\d+$/).transform(Number), z.number()]).pipe(timestampSchema);
 const queryFlag = z.enum(['true', 'false']).transform(value => value === 'true');
@@ -16,6 +20,7 @@ export const gameRecordListQuerySchema = z.strictObject({
   query: z.string().trim().max(64).optional(),
   limit: queryNumber.pipe(z.number().min(1).max(100)).default(25), source: source.optional(), roster: roster.optional(),
   storytellerType: storytellerType.optional(), status: status.optional(), favorites: queryFlag.optional(),
+  interruptionReason: gameInterruptionFilterSchema.optional(),
   afterAt: queryNumber.optional(), afterGameId: identifierSchema.optional(),
 }).refine(q => (q.afterAt === undefined) === (q.afterGameId === undefined), 'incomplete game cursor');
 export const gameRecordEventsQuerySchema = z.strictObject({
@@ -28,6 +33,7 @@ const summarySchema = z.strictObject({
   revealed: z.boolean(), incomplete: z.boolean(),
 });
 export const adminGameRecordSummarySchema = summarySchema.extend({
+  interruptionReason: gameInterruptionReasonSchema.optional(),
   scriptName: z.string().optional(), seatCount: z.number().int().positive().optional(), progress: z.string().optional(),
   guest: z.strictObject({
     identity: z.enum(['guest', 'mixed']), codes: z.array(z.string()),

@@ -120,7 +120,7 @@ html[data-theme=dark] body .welcome-stage .game-tabs>button[aria-selected=true]:
 html[data-theme=dark] body .game-app[data-sky] .game-tabs>button:not(.is-active){color:var(--frame-ink)}
 html[data-theme=dark] body .game-app[data-sky] .game-tabs>button:not(.is-active):is(:hover,:focus-visible){color:var(--frame-metal);outline-color:var(--frame-metal)}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-header :is(.mobile-room-header__phase,.mobile-room-header__popover){background:#fbf3df}
-html[data-theme=dark] body .game-app[data-sky] .mobile-room-header .account-menu__trigger{color:var(--frame-ink)}
+html[data-theme=dark] body .game-app[data-sky] .mobile-room-header .account-menu--compact .account-menu__trigger{color:var(--frame-ink)}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-nav__dot{background:#aa4636}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-header__popover .room-code{color:var(--frame-ink)}
 html[data-theme=dark] body .game-app[data-sky] .mobile-room-header__popover .identity-badge{color:#ffeece}

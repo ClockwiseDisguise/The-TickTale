@@ -11,6 +11,9 @@ import { createSeatTurns } from '../../src/application/ai-player/runtime/room-ai
 import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, playerPublicRoleCards } from '../../src/application/ai-player/runtime/player-content.js';
 import { createRoomPlayerModel } from '../../src/application/ai-player/runtime/room-player-model.js';
+import { createOwnerAiCredentials } from '../../src/application/ai-player/runtime/owner-ai-credentials.js';
+import type { AccountServices } from '../../src/application/accounts/services.js';
+import type { AccountId } from '@ticktale/core';
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 function fixture(decide: LlmPlayer['decide'], speech?: { bindSeatChat: Application['bindSeatChat']; speak: LlmPlayer['speak'] }, actionDeadlineMs?: number) {
@@ -94,6 +97,47 @@ it('keeps the first thinking action deadline across optional context refreshes',
     expect(deadlines).toEqual([65_000, 65_000]);
     f.at(65_000); await f.tick();
     expect(f.seat.turns.canStartOptional()).toBe(true);
+  } finally { await f.controller.dispose(); }
+});
+
+it('真实 AI 玩家在首次和格式修复时分别通过试用预占和派发', async () => {
+  const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
+  const ownerId = 'owner' as AccountId;
+  const dispatch = vi.fn(async (_id: string) => true);
+  const settle = vi.fn(async (_id: string) => {});
+  const services = {
+    aiSettings: { credentials: async () => [] },
+    aiTrial: {
+      resolveTrialCredentialForAccount: async () => ({
+        source: 'trial', credentials: [{ baseUrl: 'https://fixture.invalid', apiKey: 'test', model: 'fixture' }],
+        reservation: { accountId: ownerId, periodKey: '2026-12-26', configVersion: 1,
+          presetId: 'p', presetRevision: 1, aiSeatCount: 1, hasPersonalCredentials: false },
+      }),
+      reserve: async () => true, dispatch, settle,
+    },
+  } as unknown as AccountServices;
+  let sends = 0;
+  const owner = createOwnerAiCredentials({ services, ownerId, fetch: async () => {
+    expect(dispatch).toHaveBeenCalledTimes(++sends);
+    const content = sends === 1 ? 'bad' : JSON.stringify({ update: {}, answer: { kind: 'choosePlayers', seats: [1] } });
+    return Response.json({ choices: [{ message: { content } }] });
+  } });
+  const player = createRoomPlayerModel({
+    now: () => 0, scriptRoleIds: ['butler'], scriptRoles: playerPublicRoleCards(['butler']),
+    loadCredentials: owner.loadCredentials, fetch: owner.fetch, onRequest: owner.wrapOnRequest(),
+    reserveAttempt: owner.wrapReserveAttempt(() => () => {}),
+  }, content);
+  const f = fixture((...args) => owner.run(() => player.decide(...args)));
+  Object.assign(f.game, { voting: null, phase: 'night', decisions: [{ kind: 'choose', id: 'night', ownerSeat: 1,
+    canAnswer: true, type: 'choosePlayer', prompt: '选人', candidates: [1, 2], min: 1, max: 1 }] });
+  const facts = f.seat.facts();
+  f.seat.facts = () => ({ ...facts, self: { ...facts.self, table: [1, 2].map(seat => ({ seat, alive: true, name: String(seat) })) } });
+  try {
+    await f.tick();
+    expect(sends).toBe(2);
+    expect(new Set(dispatch.mock.calls.map(([id]) => id)).size).toBe(2);
+    expect(settle.mock.calls.map(([id]) => id)).toEqual(dispatch.mock.calls.map(([id]) => id));
+    expect(f.commands).toEqual([{ type: 'decision.answer', decisionId: 'night', answer: [1] }]);
   } finally { await f.controller.dispose(); }
 });
 

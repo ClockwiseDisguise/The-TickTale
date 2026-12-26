@@ -16,6 +16,67 @@ describe('PostgreSQL friend repository', () => {
   beforeEach(async () => { await database.client.exec('TRUNCATE TABLE friend_requests, friendships'); });
   afterAll(async () => { await database?.client.close(); });
 
+  it('接受和取消恰有一方成功，消费失败则回滚', async () => {
+    const r = createPostgresFriendRepository(database.db);
+
+    await database.client.exec(`
+      INSERT INTO accounts
+        (id,username,email,display_name,password_hash,status,created_at)
+      VALUES
+        ('alice','alice','alice@example.com','Alice','h','active',1),
+        ('bob','bob','bob@example.com','Bob','h','active',1)
+      ON CONFLICT DO NOTHING
+    `);
+
+    const a = id('alice');
+    const b = id('bob');
+
+    expect(await r.createRequest(
+      request('r', 'bob', 'alice'),
+      limits,
+    )).toBe('created');
+
+    expect((await r.acceptRequest('r', b, 2000, 100)).status).toBe('not-found');
+    expect((await r.acceptRequest('r', a, 2000, 0)).status).toBe('limit-reached');
+    await database.client.exec("UPDATE accounts SET status='disabled' WHERE id='bob'");
+    expect((await r.acceptRequest('r', a, 2000, 100)).status).toBe('account-not-found');
+    await database.client.exec("UPDATE accounts SET status='active' WHERE id='bob'");
+    expect(await r.findRequest('r')).toBeDefined();
+    // 在建立关系之后，故意让申请消费失败。
+    await database.client.exec(`
+      CREATE FUNCTION block_consume()
+      RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'block'; END $$;
+
+      CREATE TRIGGER refuse
+      BEFORE DELETE ON friend_requests
+      FOR EACH ROW EXECUTE FUNCTION block_consume()
+    `);
+
+    try {
+      await expect(
+        r.acceptRequest('r', a, 2000, 100),
+      ).rejects.toThrow();
+
+      expect(await r.findRequest('r')).toBeDefined();
+      expect(await r.findFriendship(a, b)).toBeUndefined();
+    } finally {
+      await database.client.exec(`
+        DROP TRIGGER refuse ON friend_requests;
+        DROP FUNCTION block_consume()
+      `);
+    }
+
+    const [take, gone] = await Promise.all([
+      r.acceptRequest('r', a, 2000, 100),
+      r.cancelRequest('r', b),
+    ]);
+
+    expect(take.status).toBe(gone ? 'not-found' : 'created');
+    expect(!!await r.findFriendship(a, b)).toBe(!gone);
+    expect(await r.findRequest('r')).toBeUndefined();
+  });
+
   it('stores one canonical pair regardless of request direction', async () => {
     const repository = createPostgresFriendRepository(database.db);
     expect(await repository.createRequest(request('request-1', 'bob', 'alice'), limits)).toBe('created');

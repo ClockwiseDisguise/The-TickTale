@@ -25,6 +25,7 @@ it('游客只能主持本浏览器的临时线下局，刷新可继续，结束�
     expect(first.mode).toBe('live-storytelling');
     const header = response.headers.get('set-cookie')!;
     expect(header).toContain('HttpOnly');
+    expect(header).toContain('Max-Age=86400');
     const cookie = header.split(';')[0]!;
     const path = '/' + first.id;
     const other = (await post()).headers.get('set-cookie')!.split(';')[0]!;
@@ -44,10 +45,12 @@ it('游客只能主持本浏览器的临时线下局，刷新可继续，结束�
     expect(reset.id).not.toBe(first.id);
     const end = '/' + reset.id + '/end';
     expect((await post(end, other, {})).status).toBe(404);
-    expect((await post(end, cookie, {})).status).toBe(200);
+    const cleared = await post(end, cookie, {});
+    expect(cleared.status).toBe(200);
+    expect(cleared.headers.get('set-cookie')).toContain('Max-Age=0');
     expect((await post('/' + reset.id, cookie, { type: 'snapshot' })).status).toBe(404);
     const second = await state(await post('', other));
-    now += 61 * 60_000;
+    now += 24 * 60 * 60_000;
     expect((await post('/' + second.id, other, { type: 'snapshot' })).status).toBe(404);
     expect((await state(await post('', other))).id).not.toBe(second.id);
     await server.services.administration.setRoleByUsername('traveler', 'admin');
@@ -55,12 +58,15 @@ it('游客只能主持本浏览器的临时线下局，刷新可继续，结束�
       body: JSON.stringify({ username: 'traveler', password: PASSWORD, ...captchaInput(server) }) });
     const admin = login.headers.get('set-cookie')!.split(';')[0]!;
     const usage = await fetch(origin + '/api/admin/usage/guests?mode=live-storytelling', { headers: { Cookie: admin } });
-    const { guests, visitors } = adminGuestUsageResponseSchema.parse(await usage.json());
+    const { guests, visitors, storyRecovery } = adminGuestUsageResponseSchema.parse(await usage.json());
+    expect(storyRecovery).toEqual({ resumed: 2, missing: 1, failed: 0 });
     // 新编号只有进入请求，并未主持游戏。
     expect(guests['live-storytelling']).toMatchObject({ requests: 5, sessions: 3, active: 0 });
     expect(visitors).toMatchObject({ total: 1, items: [{ gameId: null, lastActionAt: null }] });
     const read = async () => adminGuestUsageResponseSchema.parse(await (await fetch(
       origin + '/api/admin/usage/guests?mode=live-storytelling', { headers: { Cookie: admin } })).json());
+    // 与上一次新建错开，确保按活动时间排序不依赖随机游客编号。
+    now += 1;
     const opened = await post();
     const cookie3 = opened.headers.get('set-cookie')!.split(';')[0]!;
     const third = await state(opened);

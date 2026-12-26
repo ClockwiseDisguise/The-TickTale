@@ -15,7 +15,7 @@ import { createReleaseGate } from '../../src/infrastructure/release-gate.js';
 import { createApplication } from '../../src/application/create-application.js';
 
 let dispose: (() => Promise<void>) | undefined;
-afterEach(async () => { await dispose?.(); dispose = undefined; vi.unstubAllGlobals(); });
+afterEach(async () => { await dispose?.(); dispose = undefined; });
 
 it('connects an AI room to the saved model through the LLM package while the owner remains a player', async () => {
   const services = createAccountServices(
@@ -33,16 +33,16 @@ it('connects an AI room to the saved model through the LLM package while the own
   const release = createReleaseGate({ now: () => 0 });
   let finishFetch!: () => void;
   const responseReady = new Promise<void>(resolve => { finishFetch = resolve; });
-  vi.stubGlobal('fetch', async (_url: string, input: { body: string }) => {
+  const storytellerFetch = async (_url: string, input: { body: string }) => {
     const { messages } = JSON.parse(input.body) as { messages: { content: string }[] };
     const prompt = messages[1]!.content;
     calls.push(prompt);
     await responseReady;
     const answer = prompt.split('示例信封：\n')[1]!.split('\n')[0]!;
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: answer } }] }) };
-  });
+  };
   let now = 1_000;
-  const runtime = createApplication(services, 'session', { releaseGames: release.games('ordinary'), manualClock: true, recordGame: false, now: () => now });
+  const runtime = createApplication(services, 'session', { storytellerFetch, releaseGames: release.games('ordinary'), manualClock: true, recordGame: false, now: () => now });
   dispose = async () => { finishFetch(); await runtime.dispose(); };
   const request = async (actor: AccountProfileDto, type: ClientRequest['type'], payload: unknown) => runtime.application.request(actor, clientRequestSchema.parse({
     version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type, payload,

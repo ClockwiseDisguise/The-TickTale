@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import type { GameInterruptionReason } from '@ticktale/accounts';
 import type { Application, OperationFailure } from '@ticktale/communication';
 import {
   PROTOCOL_VERSION, clientRequestSchema, simulationCreateSchema, simulationOperationSchema,
@@ -18,7 +19,10 @@ import { createHandoff, type Handoff } from './live-storytelling/handoff.js';
 
 export interface SinglePlayerRuntime {
   application: Application;
-  archive?: { progress(id: string, phase: string): Promise<void> | undefined };
+  archive?: {
+    progress(id: string, phase: string): Promise<void> | undefined;
+    setDisposalReason?(reason: GameInterruptionReason | 'preserve'): void;
+  };
   tick(): void | Promise<void>;
   dispose(): void | Promise<void>;
 }
@@ -59,7 +63,8 @@ export function createSinglePlayerService(options: {
   createRuntime: (now: () => number, options: { manualProgression: true; recordingNow: () => number; simulationOwner: Pick<AccountProfileDto, 'id' | 'displayName'>;
     random?: RandomSource;
     liveStorytelling?: { memberName(id: string): string | undefined; saved?: { roomId: string; gameId: string; restoring(): boolean } } }) => SinglePlayerRuntime;
-  storySaves?: StorySaveRepository;
+  storySaves?: Pick<StorySaveRepository, 'list' | 'put' | 'remove'> & Partial<Pick<StorySaveRepository, 'claimDemoHint'>>;
+  guestSession?(gameId: string): { id: string; handoff: Handoff };
   onStoryOpen?(): void;
   onAction?(id: string): void;
   /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
@@ -126,7 +131,8 @@ export function createSinglePlayerService(options: {
     retiring.set(runtime, done);
     return done;
   }
-  function destroy(sim: Simulation) {
+  function destroy(sim: Simulation, reason: GameInterruptionReason | 'preserve' = 'error') {
+    sim.runtime.archive?.setDisposalReason?.(reason);
     sim.unsubscribeFailure();
     return release(sim.runtime);
   }
@@ -290,7 +296,8 @@ export function createSinglePlayerService(options: {
       id: randomUUID(), mode, story, hostId: '', roomId: '', roomKey: randomBytes(12).toString('base64url'), clockNow: startedAt, startedAt,
       profiles: new Map(), names: new Map(), receipts: new Map(), seenSeats: new Set(), reusable: new Set(), runtime: undefined!, unsubscribeFailure: () => undefined,
     };
-    if (mode === 'live-storytelling') sim.handoff = createHandoff(owner.id, recordingNow, options.verifyOwner);
+    if (story && options.guestSession) Object.assign(sim, options.guestSession(story.data.gameId));
+    else if (mode === 'live-storytelling') sim.handoff = createHandoff(owner.id, recordingNow, options.verifyOwner);
     sim.runtime = options.createRuntime(() => clock(sim), { recordingNow, manualProgression: true, simulationOwner: { id: owner.id, displayName: owner.displayName },
       ...(story ? { random: story.random, liveStorytelling: {
         memberName: (id: string) => sim.names.get(id) ?? sim.profiles.get(id)?.displayName,
@@ -377,9 +384,13 @@ export function createSinglePlayerService(options: {
     return { state: await snapshot(sim, actorId), result };
   }
 
-  const library = createStoryLibrary(options.storySaves ?? createInMemoryStorySaveRepository(),
+  const storySaves = options.storySaves ?? createInMemoryStorySaveRepository();
+  const library = createStoryLibrary(storySaves,
     { initialize, destroy, snapshot, settle, apply }, options.now ?? Date.now);
   return {
+    async claimDemoHint(owner: AccountProfileDto) {
+      return storySaves.claimDemoHint?.(owner.id) ?? false;
+    },
     listSaves(owner: AccountProfileDto) {
       return queue(owner, slot => library.list(owner, slot));
     },
@@ -437,14 +448,15 @@ export function createSinglePlayerService(options: {
       if (operation.type === 'restart') {
         const replacement = await initialize(owner, sim.mode);
         slot.simulations.set(sim.mode, replacement);
-        await destroy(sim);
+        await destroy(sim, 'restart');
         return { state: await snapshot(replacement) };
       }
       return apply(sim, operation);
     }); },
-    dispose() {
+    dispose(reason: GameInterruptionReason | 'preserve' = 'server-restart') {
       disposed = true;
       return closing ??= (async () => {
+        for (const runtime of runtimes) runtime.archive?.setDisposalReason?.(reason);
         const results = await Promise.allSettled([...runtimes].map(release));
         await Promise.all([...owners.values()].map(slot => slot.tail));
         owners.clear();

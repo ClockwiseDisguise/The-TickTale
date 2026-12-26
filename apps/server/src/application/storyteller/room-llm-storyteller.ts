@@ -7,12 +7,16 @@ import { buildStorytellerContext, createLlmStoryteller,
   type FullRuleKnowledge, type LlmStorytellerOptions, type StorytellerPromptContext } from '@ticktale/llm';
 import type { StorytellerContextSnapshot } from '@ticktale/room';
 import type { AccountServices } from '../accounts/services.js';
+import type { Logger } from '../../infrastructure/logger.js';
 import { createOwnerAiCredentials } from '../ai-player/runtime/owner-ai-credentials.js';
 
 export interface RoomLlmStorytellerOptions extends Pick<LlmStorytellerOptions,
   'fetch' | 'onCall' | 'onRequest' | 'signal' | 'now' | 'onTrace' | 'traceRequestId' | 'timeoutMs' | 'thinkingTimeoutMs' | 'totalBudgetMs'> {
   readonly services: AccountServices;
   readonly ownerId: AccountId;
+  readonly aiSeatCount?: number;
+  readonly trackSettlement?: (work: Promise<void>) => void;
+  readonly logger?: Pick<Logger, 'error'>;
   readonly knowledgeVersion?: string;
   readonly registeredRoleIds?: readonly string[];
   readonly getSnapshot: (question: StorytellerQuestion) => StorytellerContextSnapshot | undefined;
@@ -34,9 +38,11 @@ export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): St
   const ownerCreds = createOwnerAiCredentials({
     services: options.services,
     ownerId: options.ownerId,
+    aiSeatCount: options.aiSeatCount, trackSettlement: options.trackSettlement,
+    fetch: options.fetch, logger: options.logger,
   });
-  return createLlmStoryteller({
-    fetch: options.fetch,
+  const storyteller = createLlmStoryteller({
+    fetch: ownerCreds.fetch,
     onCall: options.onCall, onTrace: options.onTrace, traceRequestId: options.traceRequestId,
     onRequest: ownerCreds.wrapOnRequest(options.onRequest),
     signal: options.signal,
@@ -63,6 +69,8 @@ export function createRoomLlmStoryteller(options: RoomLlmStorytellerOptions): St
       return context;
     },
   });
+  const decide = (question: StorytellerQuestion) => ownerCreds.run(() => storyteller.decide(question));
+  return { decide: decide as Storyteller['decide'] };
 }
 
 const officialRoleIds = () => createOfficialRegistry().all().map(role => role.id);

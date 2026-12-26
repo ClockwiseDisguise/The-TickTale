@@ -1,175 +1,116 @@
-# The TickTale · 统一对局事件日志
+# Journal 数据、权限与同步
 
-[事件契约](../../../packages/core/src/journal/index.ts)定义日志条目和校验规则。协议包复用这份定义。浏览器收到授权的 `JournalEntry` 后生成摘要和明细，同一条事实可以有多种展示方式。
+Journal 记录已经发生的游戏事实。查一条信息时先确定**谁收到了什么、机制做了什么、桌面已经公开了什么**。三者可能分属不同条目，也可能在不同时间发布。本文定义写入、因果、授权及游标。句式、术语、摘要合并和等待状态的展示统一见[日志文案规范](../../guides/development/journal-copy.md)。
 
-正在运行的房间在内存中维护日志和待答问题。浏览器重连后可以补读已获授权的内容。服务重启会中断这局游戏，已经写入正式档案的事件和公开聊天仍能从对局记录中查阅。历史档案与实时会话的生命周期见[运行指南](../../guides/operations/Runtime.md#生命周期与迁移边界)。
+## 权威结构与校验
 
-配套：[Architecture.md](../../design/engine/Architecture.md)、[ProjectStructure.md](../../design/platform/ProjectStructure.md)、[Runtime.md](../../guides/operations/Runtime.md)、[通信指南](CommunicationAndStorytellerDevelopment.md)。历史开发过程留在日期化 TaskLog 中；当前实现以本文及源码为准。
+[core 的 Journal 模块](../../../packages/core/src/journal/index.ts)导出 `gameJournalSchema`、`journalEntrySchema`、`journalEventSchema`、`journalAudienceSchema`、`journalCategorySchema` 和 `gameInformationSchema`。类型由 schema 推导。`GameState.journal` 的结构为 `{entries: JournalEntry[], revealed: boolean}`。协议和正式档案中的 Journal 都复用同一条目结构。
 
-## 模型与严格校验
-
-`GameState.journal: GameJournal` 的结构为 `{ entries: JournalEntry[], revealed: boolean }`。条目字段为：
-
-| 字段 | 当前含义 |
+| `JournalEntry` 字段 | 含义与约束 |
 | --- | --- |
-| id / seq | 条目身份与序号；权威存储为局内追加顺序，普通查看者的输出重新编号，见下文 |
-| day / phase | 事实发生时的天数与 day/night 阶段；不存伪造的真实时间戳 |
-| category | 由 event 唯一推导，写方不能自行分类 |
-| audience | public、seat（含 seat）或 truth |
-| actorSeat? / actionId? | 实际行动座位及关联行动；信息归属优先读 recipientSeat，选择归属读 chooserSeat |
-| event | `JournalEvent` 严格判别联合，全部载荷由 core 定义 |
+| `id`、`seq` | 权威条目 ID 为 `gameId:j序号`，`seq` 从 1 追加。普通流会重新编号 |
+| `day`、`phase` | 发生时的 `dayNumber` 和 `day/night`。`day` 从 0 起，未包含墙上时钟时间戳 |
+| `category` | `journalCategory(event)` 唯一决定，用于分类 |
+| `audience` | `{kind:"public"}`、`{kind:"seat",seat}`、`{kind:"truth"}`，必须与事件语义匹配 |
+| `actorSeat?` | 行动者。选择者用 `chooserSeat`，实际收件人用 `recipientSeat`，三者可以不同 |
+| `actionId?` | 当前行动的关联键，同一条命令可以包含多个行动 |
+| `presentation?` | `actionId/groupId/stepIndex` 与可选 `parentActionId`，用于绑定行动步骤。普通条目投影会移除原始 presentation |
+| `event` | 由 `type` 判别的严格联合。具体字段和可选项取决于事件种类 |
 
-导出 schema：`journalCategorySchema`、`journalAudienceSchema`、`gameInformationSchema`、`journalEventSchema`、`journalEntrySchema`、`gameJournalSchema`。类型由这些 schema 派生，包括 `JournalCategory`、`JournalAudience`、`GameInformation`、`JournalEvent`、`JournalEntry`、`GameJournal`。
+`JournalInput` 只接收 `audience/event` 与可选 `actorSeat/actionId/presentation`。条目拒绝未知字段、未知事件、错类和错误受众。常用座位引用为 1–1000 的整数，群体选择另允许主持位 0。多数文本上限 4096，`boundedArray` 上限 1000。只有明确声明的 JSON 字段可以装相应值。整条 JSON 经 UTF‑8 编码不得超过 `MAX_JOURNAL_ENTRY_BYTES = 65,536` 字节。领域字段上限不能用作房间座位容量。
 
-所有对象拒绝未知字段，未知事件拒绝写入。category 必须匹配 event，公开事实必须为 public，收件/选择事实必须属于实际收件/选择座位，其余机制事实必须为 truth。`privateState.changed` 尽管名称含 private，也始终只向真相查看者开放。普通信息中的玩家引用只有 `{ seat }`，不携带真实身份、生死或状态；间谍魔典只通过临时授权视图展示，真实或准备的座位行都不属于日志信息，也不进入说书裁定答案或行动参考。
+### 分类表
 
-字符串最多 4096，事件中的有界数组最多 1000，座位为 1–1000 的整数，数值必须有限并按各字段约束校验。单条完整 JSON 的 UTF-8 大小最多 `MAX_JOURNAL_ENTRY_BYTES = 65536` 字节。解析产生分离数据，追加条目递归冻结；历史身份与信息不能被当前状态回写。通用 `JsonObject/JsonValue` 仍用于插件记忆和决策参考，不能替代事件或信息联合。
+`JOURNAL_CATEGORIES` 固定以下顺序。分类与授权分开判定，尤其不能根据 `publicAction` 字样公开盲投或密封选择。
 
-## 五类与事件
-
-筛选项固定为全部及以下五类，顺序由 `JOURNAL_CATEGORIES` 决定；无内容的类别也显示，不随角色新增按钮。
-
-| category | 中文 | event.type 示例 |
-| --- | --- | --- |
-| process | 对局进程 | game.started、game.ended、phase.changed |
-| publicAction | 公开行动 | public.claim、declaration.resolved、nomination.made、vote.cast、vote.settled、execution.resolved |
-| ability | 角色行动 | choice.made、choice.passed、information.received、grimoire.display、action.started、action.resolved、death.resolved |
-| state | 状态变化 | life.changed、life.announced、effect.changed、status.changed、privateState.changed、identity.changed |
-| ruling | 说书裁定 | ruling.made、registration.resolved、setup.applied、rule.applied |
-
-类别是事实用途，不是权限。状态变化中的 `life.announced` 公开，角色行动中的 `death.resolved` 等机制事实为 truth；收件/选择事实属于实际玩家，而行动开始和机制结果为 truth。
-
-公开声明的角色猜测目标只存座位引用；结构化 Slayer 声明保存 target/intentId，declaration.resolved 只保存 actor/ability/target/intentId/died，不暴露真实身份、醉毒或消耗原因。同一声明意图幂等，真假猎手共用说书确认仪式。公开投票在结算时汇总为一条 `vote.cast`：按指针顺序记录每个有资格座位的赞成/未赞成及是否消耗幽灵票，界面再按立场分组展示，不再逐座成条；被声明打断时打断事件先落账，汇总条目仍在结算时追加。结算记录实际票数（允许带符号）、门槛、平票、作废和通过/拒绝。改票来源另记 truth 裁定。处决记录 `died`，处决已死玩家不会伪造一次死亡。
-
-死亡结果区分 killed/prevented/noChange，保留 sourceSeat、tags、实际生效的 preventedBy，以及说书人穿透时已有正向候选的 bypassedPreventions；防护来源只给 truth。实际翻面为 `life.changed`，桌面公告为独立的 `life.announced`。效果记录创建、暂停、恢复、结束等实际层变化，聚合醉毒状态仅在聚合值变化时记录。没有变化、失败的事务不制造事实。
-
-## 写入 API 与行动因果
-
-宿主 API：
-
-- `journalCategory(event)` 推导类别。
-- `recordGameEvent(state, input)` 校验、盖 id/seq/day/phase 戳后追加。
-- `prepareGameEvents(state, inputs)` 一次性校验并冻结完整批次，但不修改状态；前者复用这个实现。
-- `revealJournal(journal)` 开放终局真相。
-- `copyJournalEntry(entry)` 返回分离副本。
-- `resolveJournalViewer(viewer, setup)` 解析查看者权限。
-- `journalEntriesFor(journal, viewer, { afterSeq? }?)` 返回授权结果。
-- `projectJournalEntry(entry, { seq, actionId? })` 生成相同 schema 的安全查看者元数据，id 为 j 加 seq；没有安全映射时去掉原 actionId。
-
-`JournalInput` 只有 audience、event 和可选 actorSeat/actionId。`JournalState` 包含 gameId、dayNumber、phase、journal。效果事务先用 `prepareGameEvents` 验证全部事实，再同步提交权威记忆、效果、版本和整批条目，随后通知；校验失败全部不变，提交后通知失败不撤销已提交事实。准备和提交之间不能 await 或允许其他日志写方介入。
-
-插件通过真实上下文使用以下语义接口；宿主自动记录选择、收件、登记、实际状态和死亡，角色不重复写这些事实：
-
-```ts
-ctx.action.id; // 当前行动，未进入 scope 时为 undefined
-await ctx.action.run('abilityKey', async () => {
-  // choose、inform、kill、update 等实际操作
-  ctx.action.resolve({ outcome: 'effective' });
-}, { parentActionId }); // 第三个参数可省略
-ctx.action.rule(rule);
-ctx.action.state({ key: 'protection', targetSeat, state: 'active' });
-await ctx.inform(info); // GameInformation，送给本人
-await ctx.informPlayer(target, info); // 送给明确的其他收件人
-```
-
-`run` 记录 action.started，嵌套行动记录父行动，finally 恢复上层作用域。异常原样传播，不自动制造 pass 或成功结果；角色明确调用 resolve，outcome 为 effective/ineffective/noChange/passed/scheduled。truth 的开始事实区分 ability role、真实 sourceRole 和 actual/simulated。行动 ID 是不含角色、效果路径或模拟身份的 opaque 值。
-
-顶层 `actionId` 关联当前转变所在行动；`originActionId` 关联效果或延迟动作最初来源，二者不能互换。效果结束时仍保留创建行动的 origin；普卡跨夜结算用新的 settlePoison 行动，并指向前夜 poison 行动。choice/inform 在当前作用域发生时共享当前 actionId；规则与私有状态也在当前 scope 盖戳。truth 的 referenceMessage 和 consideredSeats 记录计算参照与考虑目标，不会替换玩家实际收到的内容。
-
-被接受的玩家选择自动记录 choice.made，合法可选空选择记录 choice.passed；拒绝或网关错误不能冒充放弃。明确决策放弃与网关关闭失败分开处理，后者不制造弃票。被接受的说书人答案记录 ruling.made；typed confirmation 规范为 boolean true，魔典准备答案完全不写入。答案只能是有界标量、座位/角色数组、GameInformation 或严格登记部分值，不能塞任意 JSON。
-
-## 三种独立事实与身份收件
-
-玩家选了谁、实际收到什么、机制上发生什么分别记录。醉毒、模拟、免疫、隐藏来源和 truthful reference 不能通过个人回执泄漏。
-
-`information.received` 保存 recipientSeat、可选 displayRole、channel（ability/setup）和 `actualMessage`。displayRole 是发生时执行/显示身份，不从玩家当前角色补齐；缺失时界面显示“当时角色未知”。给其他收件人的回执省略来源身份；个人筛选先看 recipientSeat，不能因 action actor 不同或终局揭示把他人的信息当成自己的。
-
-截至 2026 年 12 月 22 日，[`gameInformationSchema`](../../../packages/core/src/journal/index.ts)按 `type` 区分 69 种 `GameInformation`。例如 `identity` 表示告知的身份，`demonAmongTwo` 表示占卜师的答复，`noExecutionToday` 表示当日无人被处决。数值 0、布尔值 `false` 和空结果都可能是有效收件。回放时必须保留当时的实际答案，不能根据当前身份或机制真相重新计算。
-
-引擎在所有 onSetup 完成且 onDealt 成功返回后，为实际交付的每份认知身份写 setup identity 回执；失败的部分发牌不制造身份回执。酒鬼收到的是伪装身份。换角本身的 truth identity.changed 不等于通知本人：小恶魔继承、红唇女郎接任通过显式 informPlayer 交付 identity。房间与前端只据 channel 为 setup 且 actualMessage.type 为 identity 的回执更新认知，不据真相换角或 displayRole 推测新身份；ability 通道的 identity 假信息仍原样保存并展示，不改变认知身份。历史 displayRole 可仍是换角前身份。
-
-## 权限、提交与公开生死
-
-| 查看者 | 未揭示时可见 |
+| 类别 | 事件类型 |
 | --- | --- |
-| 说书人、设置允许的全真相旁观者 | 全部已提交事实及允许临时送达的收件/选择 |
-| 座位玩家 | public 加属于该座位的 seat 事实 |
-| 普通旁观者 | public |
-| 终局揭示后的所有人 | 全部真相历史 |
+| `process` | `game.started`、`game.ended`、`phase.changed` |
+| `publicAction` | `ability.announced`、`public.claim`、`declaration.resolved`、`nomination.made`、`group-choice.resolved`、`vote.handsShown`、`vote.cast`、`vote.completed`、`vote.settled`、`execution.resolved` |
+| `ability` | `choice.made`、`choice.passed`、`information.received`、`grimoire.display`、`action.started`、`attack.declared`、`action.resolved`、`death.resolved` |
+| `state` | `life.changed`、`life.announced`、`effect.changed`、`status.changed`、`identity.changed`、`alignment.changed`、`privateState.changed` |
+| `ruling` | `ruling.made`、`registration.resolved`、`setup.applied`、`rule.applied`、`phrase.triggered`、`information.rulingRecorded`、`interaction.applied` |
 
-`projectGameView` 输出 journal，可用 `withJournal: false` 省去内容。网络快照只含 journalHead/journalEpoch，不携带整本日志。公开生死由 `life.announced` 重放，或由宿主在提交边界维护的 publicAlive 表给出；仅改变真实 alive 或写 death.resolved/life.changed 不会提前公开夜死。终局先对齐公告再揭示。
+## 写入与因果
 
-GameSession 从已提交 baseline 发布公开/真相状态；任意 append 不触发工作状态广播。临时送达白名单为 seat audience 的 information.received、choice.made、choice.passed、grimoire.display：同一命令继续等待或稍后失败时，已送达的信息与已接受选择仍可读取。工作中的公开事实和机制真相等待 commit；commit 跳过已送达条目，避免重复。通知合并让当前异步收件/选择链完成后再发布 head，保持实际收件可查询。
+`prepareGameEvents(state, inputs)` 从末条 `seq` 连续编号，补齐游戏、昼夜、类别信息，逐条严格解析和递归冻结后返回整批，尚未修改日志。`recordGameEvent` 复用它追加单条。批量提交者必须在同一同步边界内校验、提交状态及追加条目，中间不可让其他写入者抢占序号。`copyJournalEntry` 提供分离副本。历史只追加，不能用角色当前状态改写旧回执。[命令变更判断](../../../packages/room/src/command-state.ts)依赖这一前提。
 
-## 内部序号与网络送达位置
+[行动上下文](../../../packages/core/src/engine/context/actions.ts)维护行动作用域。`ctx.action.run` 建立行动，`action.started` 记录能力键、执行角色、来源、`actual/simulated` 模式及适用的能力实例和谱系。嵌套结束后恢复外层。`ctx.action.resolve` 显式给出 `effective/ineffective/noChange/passed/scheduled`，异常不能自动记录为成功或放弃。规则采用与私有状态变化分别使用对应事实，宿主已记录的选择、收件、生死和登记不重复写入。
 
-core 权威条目的 seq/id，以及 truth/revealed 元数据保留内部追加顺序。`CommandResult.journalSeq` / `CommandJournalRange` 是内部命令追加区间，不能直接当玩家游标。core 的 `journalEntriesFor` 对普通查看者先过滤，再将 seq 编为 1..N、id 编为 j1..jN，按首次可见行动分配 a1..aN，最后应用 afterSeq。插入隐藏事实或完全隐藏的行动不会改变普通玩家序列化结果。
-
-网络遵循实际送达顺序：同一行动中较新的私密回执可先送达，较旧的公开事实稍后提交。普通网络流用 seq=offset+1、id=j 加 seq，并在每条流内保留可见行动映射。truth 流保留原 seq/id，但同样按送达顺序分页，因此页内原 seq 可以倒序；揭示后改为完整权威时间顺序。界面按接收顺序追加，不对揭示前的流擅自排序。
-
-[房间 WebSocket 协议](../../../packages/protocol/src/version.ts)使用 v19 信封。下面列出实时日志同步所需的字段。
-
-```ts
-// session.get / session.updated 中的 game
-{ journalHead: number, journalEpoch: string }
-// session.journal 的请求 payload
-{ roomId: string, afterOffset: number, epoch: string }
-// JournalPageDto（不另定义条目 DTO）
-{ entries: JournalEntry[], head: number, epoch: string, hasMore: boolean }
-```
-
-afterOffset 是本流已消费条数，从 0 开始，下一页为旧 offset + entries.length；head 是当前总送达条数，不是原 seq 或本页尾号。始终依据 hasMore 继续，字节受限页可能少于 500 条。每个页面最多 `JOURNAL_PAGE_SIZE = 500` 条，完整页面 JSON（包括元数据、括号和逗号）最多 `JOURNAL_PAGE_BYTES = 262144` UTF-8 字节，不含外层响应信封；预算预留 hasMore:false 的较长表示，单条合法事件可装入，未读完时保证前进。客户端不能指定 limit，协议拒绝未知字段、重复 id/seq 和越界页面。
-
-epoch 为 gameId 加 scope（public、seatN、truth、revealed），不含角色、状态或行动计数。请求 epoch 与权限当前 epoch 不同，服务端忽略旧 offset，返回当前 epoch 的第一页。membership 与查看者权限每次重验；读取绕过响应重放/指纹缓存，但不绕过认证和现有 socket 限流，也不创建订阅或广播。
-
-客户端在 game、epoch 或权限范围变化时立即清空旧条目与 cursor；揭示从 0 重拉，跨 epoch 不合并相同 ID。响应 epoch 与请求不同也按新 epoch 第一页处理。单个异步拉取循环贯穿 generation，旧成功/旧失败不修改当前 cache/error/retry，完成后继续当前 generation。仅当前失败重试（500ms 起，倍增到 10s）；成功、重置、断连和销毁清理重试。权限拒绝立即清空内容等待权威刷新。较低的同 epoch 旧 head 不倒退 cursor，无进度空页停止循环。个人信息卡从实际回执派生，ID 含 epoch，终局仍按实际收件人筛选。
-
-临时魔典生命周期按 recipientSeat 校验 seat audience；提交时不重复已送达的生命周期事实。授权结束或终局揭示只留下这些无秘密载荷的事实。Web 的个人日志同样按实际收件座位筛选。
-
-聊天通过 `chat.send` 和 `chat.history` 传输。读取对局快照、日志、聊天和魔典时都要重新检查权限，防止查看者切换身份后读到之前缓存的秘密内容。
-
-## 前端摘要与完整记录
-
-Web 的全局日志、个人能力日志、黎明结算和终局关键事件默认展示摘要，按昼夜分组。相同 actionId、阶段和收件归属的选择、回执与机制结果可合并成一条叙述，公开事件打断时保留其发生顺序。没有关联信息的旧条目逐条呈现。分类筛选按摘要包含的原始事件类别匹配，「完整记录」则逐条展示该类别的原始事实，每条摘要也可展开明细。
-
-个人能力历史只使用本人 seat audience 的选择及回执，终局揭示后仍采用当时的认知角色和实际收到的信息。信息卡片收在可展开区域，已经进入日志的历史选择不再重复铺开。说书人和真相复盘摘要可以比较 referenceMessage 与 actualMessage，具体醉毒原因从历史 status.changed 推导。缺少历史依据时使用「本次能力失效」或「实际告知」，裁定者不详时使用第三人称。多个合法提示和模拟参考保留其原有语义。
-
-摘要和详情只读取已授权条目。内部行动编号、效果编号和机制参考集中在明细及完整记录。魔典保留获准、打开、收起和结束事实，摘要突出是否实际查看，展示过的座位内容仍通过临时能力视图提供。早期前端文案样例见 [journal-copy.md](../../records/archive/design/ui/journal-copy.md)。
-
-## 首批 23 个角色的记录示例
-
-下表按首批角色说明如何区分选择、实际收件和机制结果。当前角色范围见[注册表](../../../packages/characters/src/registry.ts)。
-
-action key 仅描述角色行动，不新增分类。被动角色在实际触发、采纳或登记时记录，不为日常无效果检查制造行动。
-
-| 角色 | action key / 宿主事实 | 当前语义与边界 |
+| 关联 | 回答的问题 | 排查方法 |
 | --- | --- | --- |
-| 洗衣妇 washerwoman | information | 全部合法健康组合交说书人选择，实际组合回执独立于真相参照 |
-| 图书管理员 librarian | information | 外来者组合或 noOutsiders，确切缺省信息照实送达 |
-| 调查员 investigator | information | 按登记爪牙及合法组合裁定；模拟/醉毒只送实际假信息 |
-| 厨师 chef | information | 登记邪恶相邻对计数，含 0；考虑座位只入 truth |
-| 共情者 empath | information | 按存活邻居与登记阵营计算，回执只含实际计数 |
-| 占卜师 fortuneteller | divination；redHerring 裁定 | 干扰项初始化一次，模拟不创建；实际 yes=false 也保留 |
-| 送葬者 undertaker | executionInformation | 真正处决死亡后给登记角色，否则 noExecutionToday；模拟记忆独立 |
-| 僧侣 monk | protection；privateState protection | 接受选人、实际建立/结束保护分别记录；防护成功与受袭不通知本人 |
-| 守鸦人 ravenkeeper | deathInformation | 夜死时选活人/死人/自己，按登记送达；白天不伪造行动 |
-| 士兵 soldier | 宿主 death.resolved | honored preventedBy / pierced bypassedPreventions 只入 truth，无受袭回执 |
-| 酒鬼 drunk | setup、identityEffect；委托模拟角色 key | 伪装设置与永久效果独立行动，模拟角色自身行动只记一次；历史保留伪装身份 |
-| 管家 butler | master；privateState master | 主人建立/结束仅实际变化记录；房间按主人首次有效举手锁存本轮解锁，不在最终计票时撤销管家有效票 |
-| 圣徒 saint | 宿主 winCondition；saint-executed | 实际被采纳的处决败局裁定含 winner；夜死、失效及无变化不制造裁定 |
-| 男爵 baron | setup；outsiderDelta | 配置 +2 只正式记一次，普通玩家不收到机制成功回执 |
-| 投毒者 poisoner | poison；宿主 effect 生命周期 | 接受选择与失效结果分别记录；暂停、恢复、黄昏结束保留原来源 |
-| 小恶魔 imp | recognition、kill、succession | 互认/伪装清单按收件人；自杀继承实际换角并明确交付新 identity |
-| 普卡 pukka | recognition、poison、settlePoison | 生效的 poison 为 scheduled，被保护终止为 noChange；跨夜结算保留 parent/origin；回调异常不假记成功或提前清旧毒 |
-| 镇长 mayor | redirect；宿主 winCondition | 采纳转移及三活胜局进 truth；失效与无变化不制造成功 |
-| 猎手 slayer | shot；abilityConsumed | 公开声明与隐藏推理分离，消耗、目标与实际死亡各记事实 |
-| 贞洁者 virgin | nomination；abilityConsumed、immediateExecution | 首次提名消耗与采纳的立即处决裁定分离，普通只看公开提名/结果 |
-| 间谍 spy | grimoire；宿主 registration.resolved | 魔典实际行及醉毒准备行只存临时授权；grimoire.display 仅记录授权、打开、收起、结束；行动开始/完成及登记采纳进 truth |
-| 红唇女郎 scarlet-woman | takeover | 合格死亡后的实际接任记录换角与明确 identity 回执；关联父行动 |
-| 隐士 recluse | 宿主 decision / registration.resolved | 按 reading 采纳的登记结果入 truth；缓存重复查询和未触发检查不制造个人回执 |
+| 顶层 `actionId` | 当前变化属于哪次行动 | 同一作用域下对照选择、规则、实际告知和结果。不能单凭角色名、天数或相邻位置合并 |
+| `parentActionId` | 哪个行动发起或嵌套了当前行动 | 回溯 `action.started` 与步骤信息，区分原行动和死亡、继承等后续反应 |
+| `event.originActionId` | 哪次行动最初建立了这项效果或延迟结果 | `effect.changed`、`death.resolved`、`action.resolved` 可保留来源。普卡前夜施毒与后夜结算各有自己的当前行动，后者再指回建立毒的行动 |
+| `abilityInstanceId`、`abilityLineage` | 哪份能力在工作 | 分清本体、模拟、授予及换角前后不同实例。登记结果只对相应读数和查询上下文成立 |
+| `intentId`、`decisionId`、`requestId` | 分别是哪次意图、待答、传输请求 | 用于各自层次的去重或关联，不能替代游戏事实 ID |
 
-## 现有验证入口
+## 哪些事实能给谁
 
-[引擎测试](../../../packages/core/test/)检查结构校验、历史不可变性、可见序号和事务提交。[角色测试](../../../packages/characters/test/)通过具体插件核对身份收件、跨夜来源和放弃行动等分支。
+### 先校验条目受众
 
-[房间测试](../../../packages/room/test/)覆盖实时日志送达、权限和分页边界。[协议测试](../../../packages/protocol/test/)核对请求格式和版本兼容性。前端接收与补读流程见[日志同步实现](../../../apps/web/src/features/game/adapter/journalSync.ts)。
+- `public` 包含游戏开始、结束、阶段变化、公开能力公告、公开声明与结果、提名、公开投票事实、公开处决和 `life.announced`。`ability.announced` 的 `text` 和可选 `fact` 都将公开，写入前就要去掉秘密。
+- `choice.made/choice.passed` 必须绑定选择者席位，`information.received/grimoire.display` 必须绑定收件席位。`group-choice.resolved` 取决于 `visibility`，公开结果用 `public`，密封玩家结果只给相应席位，密封的主持位 0 用 `truth`。
+- `vote.cast` 或 `vote.settled` 含 `tallyConcealed` 或 `visibility:"blind"` 时必须为 `truth`。带 `privateDebits` 的 `vote.cast` 也只能给真相。`vote.handsShown` 只披露允许展示的举手信息，`vote.completed` 可以仅说明票轮结束。夜间或标记 `concealed` 的 `execution.resolved` 可以写为 `truth`。
+- 其余机制事件要求 `truth`，包括 `privateState.changed`、真实换角、醉毒、攻击、死因、登记、效果来源及裁决参考。`registration.resolved` 可含询问者、能力来源、用途、目标和读数前后值。一次登记不会改变真实角色。
+
+### 再解析查看者
+
+[会话送达索引](../../../packages/room/src/session/journal.ts)通过 `resolveJournalViewer` 解析本次权限。每次读取都先验证当前成员和视角。真相旁观权限只改变可读范围，不授予主持操作、私聊或临时展示权限。
+
+| 查看者 | 揭示前所读流 | 条目标识 |
+| --- | --- | --- |
+| 普通旁观者 | `publicStream`，只读已发布的公开事实 | 本流重编号 |
+| 玩家 N | `seatStreams[N]`，公开事实及自己席位的已送达事实 | 本流重编号 |
+| 真人说书人、`spectatorVisibility=storyteller` 的旁观者 | `fullStream`，含已经发布的真相与正式收件 | 保留原始 ID 和序号 |
+| `revealJournal` 后仍有本局读取权的查看者 | `revealedStream`，完整已提交历史按权威追加顺序重建 | 保留原始 ID 和序号 |
+
+终局揭示只作用于对应 Journal。个人历史仍按原收件席位筛选。正式档案另查参与资格和揭示状态，见[档案权限](archives.md)。
+
+### 选择、收件与机制事实分别保存
+
+以占卜为例，`choice.made` 说明玩家实际选了哪些席位，`information.received.actualMessage` 说明实际告知的答案，`action.resolved.referenceMessage` 或 `consideredSeats` 才可能记录机制参考。登记、干扰、模拟和醉毒可能让后两者不同。0、`false` 和合法空结果都要保留。拒绝的选择、解析失败或网关关闭不能伪造 `choice.passed`。
+
+[信息出口](../../../packages/core/src/engine/context/delivery.ts)校验 `GameInformation`、收件人、身份待定和接收规则。给主持位的信息进入真相裁定，给玩家的消息在实际释放后写入 `information.received`。`displayRole` 表示当时允许显示的角色，可能省略。不能回查当前真身补全，也不能用 `actorSeat` 代替收件人。
+
+- 发牌时由实际下发的认知身份初始化。`channel:"setup"` 且 `actualMessage.type:"identity"` 的正式回执会更新本席认知。酒鬼保留收到的伪装身份。单独的 `identity.changed` 只是机制事实，继承或接任需要实际送达。
+- `ability` 频道的身份信息不据此覆盖认知角色。`actualMessage.type:"alignment"` 在已有认知的席位上更新认知阵营。不可由实际阵营变动直接推定已经告知。
+- `grimoire.display` 仅保存 `authorized/opened/collapsed/ended` 和收件人。展示明细由[魔典授权](../../../packages/room/src/grimoire-access.ts)控制。会话内部可将展示副本按 owner 绑定给对应席位历史，不能把整张表写入普通 Journal、公共事件或裁决文本。
+
+## 公开生死、投票与提交时钟
+
+[GameSession](../../../packages/room/src/game-session.ts)从提交基线生成视图。`journal.commit` 克隆可变状态，共享已冻结的历史条目。网络快照调用 `projectGameView` 时关闭 `withJournal`，正文另读。首次基线前引擎可能已在等待开局问题，归档观察者可以记录工作事实，此时无需给未授权玩家构造历史。
+
+1. `death.resolved` 记录 `killed/prevented/noChange`，按情况附来源座位、标签、实际保护 `preventedBy` 或被穿透的 `bypassedPreventions`。被保护的士兵不会仅因遭袭收到私人成功通知。
+2. `life.changed` 记录真实生死翻转。桌面 `publicAlive` 起始为存活，按已发布的 `life.announced` 更新。夜死到天亮之间即使真实状态已变，普通视角也不能抢先显示。复活按同一公告规则处理。处决条目中的 `died` 要保留，处决已死者不制造新死亡。
+3. 普通公开事实和真相等待提交。已有基线时，`captureDeliveries` 可提前发布席位受众的 `information.received`、`choice.made`、`choice.passed`、`group-choice.resolved`、`grimoire.display`，还会发布由 `onPublicAnnouncement` 显式标记的公告。显式生死公告会同步更新公开生死。任意追加一条公开事件不等于已经公告。
+4. 已发布副本放入 `provisionalDeliveries`，以后提交时按 `provisionalSeqs` 跳过重复送达。后续步骤挂起或失败不会把已经收到的结果改成“从未发生”。工作状态、已公告事实和已提交基线须分开检查。
+
+表决也有多个时点。即时举手可变化，`vote.cast.casts` 保存相应立场和亡者票消耗，`vote.settled` 保存实际票数、门槛、平票、作废与通过结果，改票来源由真相裁定解释。管家资格与主人本轮有效举手的历史相关，不能仅用最终票面反推。公开声明打断表决时按真实发布顺序保留两者。
+
+[送达时钟](../../../packages/room/src/delivery-clock.ts)独立于模型和网络。`minSeconds/maxSeconds` 为非负整数且前者不大于后者，默认均为 0。按逻辑批次首次就绪时间，在换算后的毫秒闭区间抽取一次延迟。同一 `batchId` 共享 Promise，零延迟立即释放，其余由 `tick` 检查，关闭时取消未释放项。[决策层](../../../packages/room/src/session/decisions.ts)可在主持上下文维护冻结的 `pendingInformation`，等待不生成正式收件。魔典展示、公开结果及声明拒绝也有各自的发布标识。
+
+## 序号与游标
+
+| 值 | 所属范围 | 用途 |
+| --- | --- | --- |
+| 权威 `seq`、`CommandResult.journalSeq` | 领域追加及内部命令区间 | 追因、归档观察。隐藏条目也占序号 |
+| 普通 `seq/id/actionId` | 一个授权流 | 过滤后从 1 编号为 `j1`、`j2`，按首次可见行动映射 `a1`、`a2`。`projectJournalEntry` 移除原行动和 presentation，无安全映射时不带行动 ID |
+| `journalEpoch`、`afterOffset`、`head` | 实时 Journal | 流标识、从 0 开始的已消费位置、当前送达总条数 |
+| `sequence`、`chat.entry.seq` | 连接内房间事件、聊天频道 | 分别用于 WS 确认和聊天历史，均不能推动 Journal 游标 |
+| `publishOrder` | 会话内席位发布流 | 将获准 Journal、公开和个人获准聊天、投票与行动回执按发布顺序合并，再按席位连续编号 |
+| `scope/order` | 正式档案事件页 | 只在该档案的投影范围内续读 |
+
+`journalEntriesFor` 是领域查询。普通查看者先过滤再映射，最后应用 `afterSeq`。实时会话按**送达位置**分页。例如原第 41 条是待提交的公开事件，第 42 条是已收到的选人回执。真相流可能先读到 42 再读到 41，两条都应保留。普通玩家只看到本流的连续序号。客户端按 offset 放置，不能按原 `seq` 排序或通过序号差猜测隐藏动作。
+
+### v19 补读流程
+
+[协议定义](../../../packages/protocol/src/dto/game.ts)和[客户端同步器](../../../apps/web/src/features/game/adapter/journalSync.ts)共同约束以下行为。
+
+1. `session.get` 或 `session.updated` 提供 `game.journalHead/journalEpoch`。`epoch` 由 `gameId`、冒号和 `public/seatN/truth/revealed` 组成，按不透明字符串使用。改变游戏、查看范围或代次，先清旧行、去重表、游标和错误。
+2. `session.journal` 只传 `{roomId,afterOffset,epoch}`，不传 `limit`。完整读取从 0 开始。Web 首次拿到非空快照会先取 `max(0, head - 500)` 之后的近期窗口，再按公开的 `phase.changed` 和用户选择向前补页。延迟回执自带的旧日期不足以证明某阶段已读全。
+3. 响应 `{entries,head,epoch,hasMore}` 每页至多 500 条且整页 JSON 至多 262,144 UTF‑8 字节，包括元数据和分隔符，不含 WS 外层信封。页内 ID、序号不能重复。请求代次过期时服务端忽略旧 offset，从当前流的 0 开始。
+4. 同代次下一位置为 `afterOffset + entries.length`，按 `hasMore` 补读。字节上限可使不足 500 条的页面仍有后续。新代次响应视作第一页，先清空再合并。空页不忙循环，同代次较小的旧 head 不回退进度。揭示时重建，禁止跨代次按相同 ID 拼接。
+5. 同步器一次只运行一个拉取循环。过期请求成功或失败均不得更新新代次。暂时错误从 500 ms 开始退避，倍增至 10 秒。失去会话、成员或读取权限立即清空，等待权威刷新。断开或销毁清理重试任务。读页绕过 WS 响应缓存，仍鉴权及限流，不建立订阅。
+
+排障时按 `gameId → viewer → audience → 是否释放 → epoch → offset` 逐项比对。可复核[房间日志测试](../../../packages/room/test/game-journal.test.ts)、[协议测试](../../../packages/protocol/test/)和[档案测试](../../../apps/server/test/rooms/game-archive.test.ts)。新增事件还需检查严格联合、分类映射、受众特例、普通视角去标识和[用户可读文案](../../guides/development/journal-copy.md)。

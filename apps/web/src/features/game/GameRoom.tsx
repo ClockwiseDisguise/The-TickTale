@@ -353,9 +353,10 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   </div> : undefined;
 
   const startTutorial = canShowTutorial && !selection ? () => setTourIndex(0) : undefined;
-  const guestMenu = isCompactViewport && !!exitGuest;
-  const shieldInMenu = guestMenu && !displayed.rolesDealt;
-  const ShieldIcon = guestMenu ? EyeClosed : EyeOff;
+  const tutorialHint = exitGuest ? {} : mobileAccount && { ownerId: mobileAccount.profile.id };
+  const mobileLive = isCompactViewport && !!live;
+  const shieldInMenu = mobileLive && !displayed.rolesDealt;
+  const ShieldIcon = mobileLive ? EyeClosed : EyeOff;
   const headerAction = live
     ? !shieldInMenu && <button type="button" className="live-shield" aria-label="暂停并遮屏" title="暂停并遮屏" onClick={live.shield}>
         <ShieldIcon size={17} aria-hidden="true" />{isCompactViewport ? '遮屏' : '暂停并遮屏'}
@@ -384,10 +385,11 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
         grouped: !!live || (isCompactViewport && !simulation),
         renderTitle: details => renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot), details),
         seatDisplay: {
-          showMenuLabel: guestMenu,
+          showMenuLabel: mobileLive,
           avatars, onAvatarsChange: setAvatars, seatView, onSeatViewChange: setSeatView, seatCount: snapshot.seats.length,
           liveActions: live ? {
             shield: shieldInMenu ? live.shield : undefined,
+            tutorialHint: preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected' ? tutorialHint : undefined,
             tutorial: startTutorial, help: exitGuest ? () => setGuestHelpOpen(true) : undefined,
             restart: onRestart, restartDisabled: endBlocked, leave,
           } : undefined,

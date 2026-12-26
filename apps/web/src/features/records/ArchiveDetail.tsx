@@ -7,7 +7,7 @@ import { gameDetail } from './transport';
 import { useArchiveRead } from './useArchiveRead';
 import { ArchiveEvents } from './ArchiveEvents';
 import { GameAiUsage } from '../admin/GameAiUsage';
-import { beijingTime, gameStates } from '../admin/activity';
+import { beijingTime, gameStates, interruptionLabel } from '../admin/activity';
 import { remarkName, useRemarkVersion } from '../friends/remarkStore';
 
 export function ArchiveDetail({ gameId, onDebug, back, onDenied, backLabel = '返回对局列表' }: {
@@ -40,6 +40,7 @@ export function ArchiveDetail({ gameId, onDebug, back, onDenied, backLabel = '�
         <dl className="archive-facts">
           <div><dt>开局时间{admin && '（北京时间）'}</dt><dd>{displayTime(game.startedAt)}</dd></div><div><dt>结束时间</dt><dd>{game.endedAt === null ? '—' : displayTime(game.endedAt)}</dd></div>
           {progress && <div><dt>{game.status === 'running' ? '当前进度' : '最后进度'}</dt><dd>{progress}</dd></div>}
+          {admin && game.status === 'interrupted' && <div><dt>中断原因</dt><dd>{interruptionLabel(game)}</dd></div>}
           <div><dt>胜方</dt><dd>{winner}</dd></div>
           <div><dt>对局时长</dt><dd>{duration(game.startedAt, game.endedAt)}</dd></div>
           {scriptName && <div><dt>剧本</dt><dd>{scriptName}</dd></div>}

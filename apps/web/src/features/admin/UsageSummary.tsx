@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { BookOpen, ChevronRight, Users } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Users } from 'lucide-react';
 import type { AdminGuestUsageResponse } from '@ticktale/protocol';
-import { gameStates, modes, type Explore, type Mode, type Period } from './activity';
+import { gameStates, interruptionLabels, modes, type Explore, type InterruptionFilter, type Mode, type Period } from './activity';
 
 type Daily = AdminGuestUsageResponse['days'][number];
 const metrics = { requests: '成功进入或恢复次数', sessions: '游客编号数（去重）', starts: '开局总数', ...gameStates };
@@ -37,15 +37,19 @@ function Trend({ days }: { days: Daily[] }) {
 export function UsageSummary({ data, period, onRooms, onVisitors, explore }: {
   data: AdminGuestUsageResponse; period: Period; onRooms(): void; onVisitors(mode: Mode): void; explore: Explore;
 }) {
-  const { days, guests } = data;
+  const { days, guests, storyRecovery } = data;
+  const [showReasons, setShowReasons] = useState(false);
+  const reasons = (Object.keys(interruptionLabels) as InterruptionFilter[]).filter(reason =>
+    guests.room.interruptions?.[reason] || guests['live-storytelling'].interruptions?.[reason]);
   const sum = (key: 'guestRooms' | 'guestJoins') => days.reduce((n, row) => n + row[key], 0);
-  function count(mode: Mode, key: Metric) {
-    const n = guests[mode][key];
+  function count(mode: Mode, key: Metric, reason?: InterruptionFilter) {
+    const n = reason ? guests[mode].interruptions?.[reason] ?? 0 : guests[mode][key];
     if (!n) return n;
     const visitors = key === 'sessions' || key === 'requests';
     const unit = key === 'sessions' ? '个' : key === 'requests' ? '次' : '局';
-    return <button type="button" className="usage-drill" aria-label={modes[mode] + ' · ' + metrics[key] + ' ' + n + ' ' + unit}
-      onClick={() => visitors ? onVisitors(mode) : explore({ view: 'games', mode, period, status: key === 'starts' ? undefined : key })}>
+    const label = reason ? interruptionLabels[reason] : metrics[key];
+    return <button type="button" className="usage-drill" aria-label={modes[mode] + ' · ' + label + ' ' + n + ' ' + unit}
+      onClick={() => visitors ? onVisitors(mode) : explore({ view: 'games', mode, period, status: key === 'starts' ? undefined : key, interruptionReason: reason })}>
       {n}<ChevronRight size={13} aria-hidden="true" />
     </button>;
   }
@@ -57,8 +61,16 @@ export function UsageSummary({ data, period, onRooms, onVisitors, explore }: {
           <th scope="col"><BookOpen size={15} aria-hidden="true" />线下说书</th>
         </tr></thead>
         <tbody>{(Object.keys(metrics) as Metric[]).map(key => <tr key={key}>
-          <th scope="row">{metrics[key]}</th><td>{count('room', key)}</td><td>{count('live-storytelling', key)}</td>
-        </tr>)}</tbody>
+          <th scope="row">{key === 'interrupted' && reasons.length > 0
+            ? <button type="button" className="text-button usage-reasons" aria-expanded={showReasons}
+                onClick={() => setShowReasons(!showReasons)}>已中断 · 原因{showReasons ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button>
+            : metrics[key]}</th><td>{count('room', key)}</td><td>{count('live-storytelling', key)}</td>
+        </tr>)}
+          {showReasons && reasons.map(reason => <tr key={reason} className="usage-reason">
+            <th scope="row">{interruptionLabels[reason]}</th>
+            <td>{count('room', 'interrupted', reason)}</td><td>{count('live-storytelling', 'interrupted', reason)}</td>
+          </tr>)}
+        </tbody>
         {period !== 'yesterday' && <tfoot><tr>
           <th scope="row">近 5 分钟有操作的编号</th>
           <td>{guests.room.active}</td><td>{guests['live-storytelling'].active}</td>
@@ -70,6 +82,11 @@ export function UsageSummary({ data, period, onRooms, onVisitors, explore }: {
       <dl>
         <div><dt>建房</dt><dd>{sum('guestRooms')} 次</dd></div>
         <div><dt>加入房间</dt><dd>{sum('guestJoins')} 次</dd></div>
+        {storyRecovery && <>
+          <div><dt>线下恢复成功</dt><dd>{storyRecovery.resumed} 次</dd></div>
+          <div><dt>未找到进度</dt><dd>{storyRecovery.missing} 次</dd></div>
+          <div><dt>恢复出错</dt><dd>{storyRecovery.failed} 次</dd></div>
+        </>}
       </dl>
       <button className="text-button" type="button" onClick={onRooms}>当前游客房间<ChevronRight size={15} /></button>
     </div>

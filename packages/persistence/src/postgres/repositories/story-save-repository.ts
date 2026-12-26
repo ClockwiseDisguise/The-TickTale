@@ -10,6 +10,11 @@ export function createPostgresStorySaveRepository<TResult extends PgQueryResultH
   database: PgDatabase<TResult, typeof schema>,
 ): StorySaveRepository {
   return {
+    async claimDemoHint(ownerId) {
+      const rows = await database.insert(schema.storyDemoHints).values({ ownerId })
+        .onConflictDoNothing().returning({ ownerId: schema.storyDemoHints.ownerId });
+      return rows.length === 1;
+    },
     async list(ownerId, limit) {
       const query = database.select().from(saves).where(eq(saves.ownerId, ownerId))
         .orderBy(desc(saves.updatedAt), desc(saves.id));

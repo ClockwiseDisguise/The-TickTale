@@ -20,7 +20,7 @@ export function createRoomRecorders(services: AccountServices, now: () => number
   const temporary = new Map<string, ReturnType<typeof create>>();
   const forGame = (id: string) => temporary.get(id) ?? persistent;
   const observer: RoomArchiveObserver = {
-    interrupted: id => forGame(id).archive.interrupt(id),
+    interrupted: id => forGame(id).archive.observer.interrupted(id),
     journal: (id, entries) => forGame(id).archive.observer.journal(id, entries),
     players: (id, players) => forGame(id).archive.observer.players(id, players),
   };
@@ -44,7 +44,11 @@ export function createRoomRecorders(services: AccountServices, now: () => number
     dealt: (id, deal) => forGame(id).archive.dealt(id, deal),
     progress: (id, label) => forGame(id).archive.progress(id, label),
     finish: result => forGame(result.gameId).archive.finish(result),
-    interrupt: observer.interrupted,
+    interrupt: (id, reason) => forGame(id).archive.interrupt(id, reason),
+    setDisposalReason(reason) {
+      persistent.archive.setDisposalReason(reason);
+      for (const store of temporary.values()) store.archive.setDisposalReason(reason);
+    },
     markIncomplete: id => forGame(id).archive.markIncomplete(id),
     async flush(id) {
       if (id) return forGame(id).archive.flush(id);

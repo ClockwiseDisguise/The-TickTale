@@ -86,6 +86,7 @@ export function createAccountTestKit() {
     return { ...updated };
   }
   const repository: AccountRepository = {
+    async insertBound() { throw new Error('subject repository is not configured'); },
     async findById(id) {
       const record = accountRows.get(id);
       return record && { ...record };
@@ -173,17 +174,40 @@ export function createAccountTestKit() {
       accountRows.set(id, updated);
       return { status: 'updated', account: { ...updated } };
     },
+    async commitSession(input) {
+      const current = accountRows.get(input.accountId);
+      if (!current || current.status !== 'active' || current.passwordHash !== input.expectedPasswordHash
+        || current.sessionEpoch !== input.sessionEpoch) return undefined;
+      const { browserId, browserEpoch, observedBrowserEpoch } = input;
+      if (browserId === null) return browserEpoch === null ? { ...current } : undefined;
+      if (browserEpoch === null || !Number.isSafeInteger(browserEpoch)) return undefined;
+      if (current.browserId === browserId && current.browserEpoch === browserEpoch
+        && (observedBrowserEpoch === browserEpoch || observedBrowserEpoch + 1 === browserEpoch)) return { ...current };
+      if (current.browserId === browserId || current.browserEpoch !== observedBrowserEpoch
+        || browserEpoch !== observedBrowserEpoch + 1) return undefined;
+      const updated = { ...current, browserId, browserEpoch };
+      accountRows.set(current.id, updated);
+      return { ...updated };
+    },
+    async bumpSessionEpoch(id) {
+      const current = accountRows.get(id);
+      if (!current) return undefined;
+      const updated = { ...current, sessionEpoch: current.sessionEpoch + 1, browserId: null };
+      accountRows.set(id, updated);
+      return { ...updated };
+    },
     async updatePasswordHash(id, passwordHash) {
       const record = accountRows.get(id);
       if (!record) return undefined;
-      const updated = { ...record, passwordHash };
+      const updated = { ...record, passwordHash, sessionEpoch: record.sessionEpoch + 1, browserId: null };
       accountRows.set(id, updated);
       return { ...updated };
     },
     async disable(id) {
       const record = accountRows.get(id);
       if (!record) return undefined;
-      const updated = { ...record, status: 'disabled' as const };
+      const updated: Account = { ...record, status: 'disabled', browserId: null,
+        sessionEpoch: record.sessionEpoch + (record.status === 'active' ? 1 : 0) };
       accountRows.set(id, updated);
       return { ...updated };
     },
@@ -227,9 +251,9 @@ export function createAccountTestKit() {
     async delete(tokenHash) {
       sessionRows.delete(tokenHash);
     },
-    async deleteByAccount(id) {
+    async deleteByAccount(id, beforeEpoch) {
       for (const [tokenHash, record] of sessionRows) {
-        if (record.accountId === id) sessionRows.delete(tokenHash);
+        if (record.accountId === id && (beforeEpoch === undefined || record.sessionEpoch < beforeEpoch)) sessionRows.delete(tokenHash);
       }
     },
   };
@@ -360,6 +384,7 @@ export function createAccountTestKit() {
         recordsVisibility: 'public',
         tutorialSeen: false,
         passwordHash: 'unused-by-session-tests',
+        sessionEpoch: 0, browserEpoch: 0, browserId: null,
         status: 'active',
         role: 'user',
         createdAt: 1000,

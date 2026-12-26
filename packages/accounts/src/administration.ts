@@ -63,7 +63,10 @@ export function createAccountAdministrationService(deps: AccountAdministrationDe
     const account = await deps.accounts.disable(accountId);
     if (!account) throw new AccountError('account-not-found', 'account does not exist');
     // 先置为 disabled 再清申请：sendRequest 会拒绝已停用账号，清理期间不会有新申请插进来。
-    await deps.friends.deleteRequestsFor(accountId);
+    await Promise.all([
+      deps.friends.deleteRequestsFor(accountId),
+      deps.sessions.purgeBefore(accountId, account.sessionEpoch),
+    ]);
     return adminAccountProfile(account);
   }
 
@@ -114,7 +117,7 @@ export function createAccountAdministrationService(deps: AccountAdministrationDe
       const updated = await deps.accounts.updatePasswordHash(accountId, await deps.passwords.hash(password));
       if (!updated) throw new AccountError('account-not-found', 'account does not exist');
       // 旧密码签发的会话不能在新密码生效后继续使用。
-      await deps.sessions.revokeAll(accountId);
+      await deps.sessions.purgeBefore(accountId, updated.sessionEpoch);
       return adminAccountProfile(updated);
     },
   };

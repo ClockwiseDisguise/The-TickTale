@@ -32,6 +32,9 @@ export interface Account {
   readonly tutorialSeen: boolean;
   /** Argon2id 编码串（含算法、参数与盐）；只能留在服务端。 */
   readonly passwordHash: string;
+  readonly sessionEpoch: number;
+  readonly browserEpoch: number;
+  readonly browserId: string | null;
   readonly status: AccountStatus;
   /** 应用级角色；公开主页投影不包含该字段。 */
   readonly role: AccountRole;

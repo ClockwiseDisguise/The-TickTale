@@ -2,6 +2,7 @@ import type { RegistrationSubjectRepository } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  createInMemoryAccountRepository,
   createInMemoryRegistrationSubjectRepository, createPostgresRegistrationSubjectRepository,
 } from '../src/index.js';
 import * as schema from '../src/postgres/schema/index.js';
@@ -18,6 +19,12 @@ const accountC = 'account-c' as AccountId;
 
 const alreadyUsed = { code: 'admission-already-used' } satisfies { code: string };
 const invalidConfiguration = { code: 'invalid-configuration' } satisfies { code: string };
+const alice = {
+  id: accountA, username: 'alice', email: 'alice@example.com', displayName: 'Alice', passwordHash: 'hash',
+  createdAt: 1000, avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null,
+  recordsVisibility: 'public', tutorialSeen: false, lastActiveAt: null, status: 'active', role: 'user',
+  sessionEpoch: 0, browserEpoch: 0, browserId: null,
+} as const;
 
 function sharedCases(name: string, create: () => RegistrationSubjectRepository): void {
   describe(name, () => {
@@ -259,6 +266,20 @@ function sharedCases(name: string, create: () => RegistrationSubjectRepository):
 describe('registration subject repository', () => {
   describe('in-memory adapter', () => {
     sharedCases('shared behaviour', () => createInMemoryRegistrationSubjectRepository());
+
+    it('绑定提交检查窗口，成功后 release 和过期接管均不生效', async () => {
+      const accounts = createInMemoryAccountRepository();
+      const subjects = accounts.subjects;
+      const { id } = await subjects.claim(PLUGIN, '1', DIGEST, 1000, TTL);
+      await subjects.bind(id, accountA, 1000);
+      await expect(accounts.insertBound(alice, id, () => 1000 + TTL)).rejects.toMatchObject(alreadyUsed);
+      expect(await accounts.findById(accountA)).toBeUndefined();
+      const next = await subjects.claim(PLUGIN, '1', DIGEST, 1000 + TTL, TTL);
+      await subjects.bind(next.id, accountA, 1000 + TTL);
+      expect(await accounts.insertBound(alice, next.id, () => 1001 + TTL)).toBe('inserted');
+      await subjects.release(next.id);
+      await expect(subjects.claim(PLUGIN, '1', DIGEST, 1001 + 2 * TTL, TTL)).rejects.toMatchObject(alreadyUsed);
+    });
   });
 
   describe('PostgreSQL adapter', () => {
@@ -268,6 +289,110 @@ describe('registration subject repository', () => {
     afterAll(async () => { await database?.client.close(); });
 
     sharedCases('shared behaviour', () => createPostgresRegistrationSubjectRepository(database.db));
+
+    it('旧版确认失败的已建号绑定即使到期也不再转让', async () => {
+      const r = createPostgresRegistrationSubjectRepository(
+        database.db,
+      );
+
+      const { id } = await r.claim(
+        PLUGIN,
+        '1.0.0',
+        DIGEST,
+        1000,
+        TTL,
+      );
+
+      await r.bind(id, accountA, 1000);
+
+      // 模拟旧版本已经插入账号，但 confirm 没有执行成功。
+      await database.client.exec(`
+        INSERT INTO accounts
+          (id,username,email,display_name,password_hash,status,created_at)
+        VALUES
+          ('account-a','alice','alice@example.com',
+           'Alice','h','active',1)
+      `);
+
+      try {
+        await expect(r.claim(
+          PLUGIN,
+          '1.0.0',
+          DIGEST,
+          1000 + TTL,
+          TTL,
+        )).rejects.toMatchObject(alreadyUsed);
+
+        await r.release(id);
+
+        await expect(r.claim(
+          PLUGIN,
+          '1.0.0',
+          DIGEST,
+          1001 + TTL,
+          TTL,
+        )).rejects.toMatchObject(alreadyUsed);
+      } finally {
+        await database.client.exec(
+          "DELETE FROM accounts WHERE id='account-a'",
+        );
+      }
+    });
+
+    it('确认主体失败时账号插入一起回滚', async () => {
+      const { createPostgresAccountRepository } =
+        await import('../src/index.js');
+
+      const subjects =
+        createPostgresRegistrationSubjectRepository(database.db);
+
+      const accounts = createPostgresAccountRepository(database.db);
+
+      const { id } = await subjects.claim(
+        PLUGIN, '1.0.0', DIGEST, 1000, TTL,
+      );
+
+      await subjects.bind(id, accountA, 1000);
+
+      await database.client.exec(`
+        ALTER TABLE registration_subjects
+        ADD CONSTRAINT inject_confirm_failure
+        CHECK (expires_at IS NOT NULL)
+      `);
+
+      try {
+        await expect(
+          accounts.insertBound(alice, id, () => 1001),
+        ).rejects.toThrow();
+
+        expect(await accounts.findById(accountA)).toBeUndefined();
+
+        const [row] = await database.db
+          .select()
+          .from(schema.registrationSubjects);
+
+        expect(row).toMatchObject({
+          id,
+          accountId: accountA,
+          state: 'bound',
+          expiresAt: 1000 + TTL,
+        });
+      } finally {
+        await database.client.exec(`
+          ALTER TABLE registration_subjects
+          DROP CONSTRAINT inject_confirm_failure
+        `);
+      }
+      try {
+        expect(await accounts.insertBound(alice, id, () => 1002)).toBe('inserted');
+        expect(await accounts.findById(accountA)).toEqual(alice);
+        await subjects.release(id);
+        expect(await database.db.select().from(schema.registrationSubjects))
+          .toMatchObject([{ id, accountId: accountA, expiresAt: null }]);
+      } finally {
+        await database.client.exec("DELETE FROM accounts WHERE id='account-a'");
+      }
+    });
 
     it('stores the confirmed row as a permanent bound occupancy', async () => {
       const repository = createPostgresRegistrationSubjectRepository(database.db);

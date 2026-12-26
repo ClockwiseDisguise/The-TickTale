@@ -1,6 +1,6 @@
 import { AccountError } from '@ticktale/accounts';
 import type { RegistrationSubjectRepository } from '@ticktale/accounts';
-import { and, eq, gt, isNotNull, lte, or } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, lte, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { randomUUID } from 'node:crypto';
 import {
@@ -20,6 +20,10 @@ export function createPostgresRegistrationSubjectRepository<TResult extends PgQu
   database: PgDatabase<TResult, typeof schema>,
 ): RegistrationSubjectRepository {
   const table = schema.registrationSubjects;
+  // 旧版可能已写入账号但尚未清空占位窗口，禁止接管或释放。
+  const unregistered = sql`not exists (
+    select 1 from ${schema.accounts} as registered where registered.id = ${table.accountId}
+  )`;
   return {
     async claim(pluginId, pluginVersion, digest, now, ttlMs) {
       // 与内存实现同一套应用层校验：不能把 CHECK 的 23514 或 bigint 解析的 22P02 漏给上层。
@@ -41,7 +45,7 @@ export function createPostgresRegistrationSubjectRepository<TResult extends PgQu
           // id 必须一并改写：bind / release 靠 id 认出归属，旧 grant 才会自然失效。
           set: values,
           // 已确认的长期占用 expires_at 为 NULL，永远匹配不上，因此不会被接管。
-          where: and(isNotNull(table.expiresAt), lte(table.expiresAt, now)),
+          where: and(isNotNull(table.expiresAt), lte(table.expiresAt, now), unregistered),
         })
         .returning({ id: table.id });
       const row = rows[0];
@@ -93,7 +97,7 @@ export function createPostgresRegistrationSubjectRepository<TResult extends PgQu
     async release(id) {
       // 按 id 删除：行已被接管时 id 不匹配，接管者的新行不会被误删。
       // 只删未确认（expires_at 非 NULL）的行：已确认的长期占用不能被任何后续 release 释放。
-      await database.delete(table).where(and(eq(table.id, id), isNotNull(table.expiresAt)));
+      await database.delete(table).where(and(eq(table.id, id), isNotNull(table.expiresAt), unregistered));
     },
   };
 }

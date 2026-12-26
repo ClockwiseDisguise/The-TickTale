@@ -27,6 +27,65 @@ describe('PostgreSQL AI preset repository', () => {
   beforeEach(async () => { await database.client.exec('TRUNCATE TABLE ai_presets CASCADE'); });
   afterAll(async () => { await database?.client.close(); });
 
+  it('旧的改名不能覆盖清理和禁用', async () => {
+    for (const r of [
+      createPostgresAiPresetRepository(database.db),
+      createInMemoryAiPresetRepository(),
+    ]) {
+      await r.insert(primary);
+
+      const id = primary.id;
+
+      expect(await r.patch(
+        id, 1, { cleanup: true }, 2000,
+      )).toMatchObject({ revision: 2 });
+
+      expect(await r.patch(
+        id, 1, { name: 'stale' }, 2001,
+      )).toBeUndefined();
+
+      await r.patch(
+        id, 2, { disabledAt: 2002 }, 2002,
+      );
+
+      expect(await r.patch(
+        id, 2, { name: 'stale' }, 2003,
+      )).toBeUndefined();
+
+      expect(await r.delete(id, 2)).toBeUndefined();
+      await r.patch(id, 3, { name: 'new' }, 2004);
+
+      expect(await r.find(id)).toMatchObject({
+        revision: 2,
+        disabledAt: 2002,
+        name: 'new',
+      });
+    }
+  });
+
+  it('同一版本的两个写入只有一个成功', async () => {
+    const r = createPostgresAiPresetRepository(database.db);
+
+    await r.insert(primary);
+
+    const results = await Promise.all([
+      r.patch(primary.id, 1, { cleanup: true }, 2000),
+      r.patch(primary.id, 1, { name: 'Other' }, 2001),
+    ]);
+
+    expect(results.filter(Boolean)).toHaveLength(1);
+
+    const current = await r.findVersioned(primary.id);
+
+    expect(current?.rowVersion).toBe(2);
+
+    if (results[0]) {
+      expect(current?.record.revision).toBe(2);
+    } else {
+      expect(current?.record.revision).toBe(1);
+    }
+  });
+
   it('inserts, reads, lists and physically deletes presets in creation order', async () => {
     const repository = createPostgresAiPresetRepository(database.db);
     await repository.insert(local);
@@ -40,14 +99,12 @@ describe('PostgreSQL AI preset repository', () => {
     expect(await repository.list(false)).toEqual([primary, local]);
     expect(await repository.list(true)).toEqual([primary, local]);
 
-    await repository.update({
-      ...primary, name: 'Primary v2', baseUrl: 'https://api.example.com/v2', revision: 2, updatedAt: 3000,
-    });
+    await repository.patch(primary.id, 1, { name: 'Primary v2', baseUrl: 'https://api.example.com/v2' }, 3000);
     expect(await repository.find(primary.id)).toMatchObject({
       name: 'Primary v2', baseUrl: 'https://api.example.com/v2', revision: 2, updatedAt: 3000,
     });
 
-    await repository.update({ ...local, disabledAt: 4000, updatedAt: 4000 });
+    await repository.patch(local.id, 1, { disabledAt: 4000 }, 4000);
     const updatedPrimary = {
       ...primary, name: 'Primary v2', baseUrl: 'https://api.example.com/v2', revision: 2, updatedAt: 3000,
     };
@@ -56,18 +113,18 @@ describe('PostgreSQL AI preset repository', () => {
     expect(await repository.find(local.id)).toMatchObject({ disabledAt: 4000 });
 
     // 删除是物理删除：管理员列表与查找都不再返回该记录。
-    await repository.delete(local.id);
+    await repository.delete(local.id, 2);
     expect(await repository.list(false)).toEqual([updatedPrimary]);
     expect(await repository.list(true)).toEqual([updatedPrimary]);
     expect(await repository.find(local.id)).toBeUndefined();
-    await expect(repository.delete('missing')).resolves.toBeUndefined();
+    await expect(repository.delete('missing', 1)).resolves.toBeUndefined();
   });
 
   it('rejects duplicate ids and leaves missing rows unchanged', async () => {
     const repository = createPostgresAiPresetRepository(database.db);
     await repository.insert(primary);
     await expect(repository.insert(primary)).rejects.toThrow();
-    await expect(repository.update({ ...primary, id: 'missing' })).resolves.toBeUndefined();
+    await expect(repository.patch('missing', 1, { name: primary.name }, 2000)).resolves.toBeUndefined();
     expect(await repository.find('missing')).toBeUndefined();
   });
 
@@ -86,14 +143,14 @@ describe('PostgreSQL AI preset repository', () => {
       ...primary, updatedAt: 2000,
       capabilities: { thinking: true, reasoningEfforts: ['high'] as ('low' | 'high' | 'max')[] },
     };
-    await repository.update(updated);
+    await repository.patch(primary.id, 1, { capabilities: updated.capabilities }, updated.updatedAt);
     expect(await repository.find(primary.id)).toEqual(updated);
 
     const cleared = {
       ...primary, updatedAt: 3000,
       capabilities: { thinking: false, reasoningEfforts: [] },
     };
-    await repository.update(cleared);
+    await repository.patch(primary.id, 2, { capabilities: cleared.capabilities }, cleared.updatedAt);
     expect(await repository.find(primary.id)).toEqual(cleared);
     expect(await repository.list(true)).toEqual([cleared]);
   });
@@ -114,7 +171,7 @@ describe('PostgreSQL AI preset repository', () => {
     await repository.insert(withDocs);
     expect(await repository.find(primary.id)).toEqual(withDocs);
 
-    await repository.update({ ...primary, updatedAt: 2000 });
+    await repository.patch(primary.id, 1, { docsUrl: null }, 2000);
     expect(await repository.find(primary.id)).toEqual({ ...primary, updatedAt: 2000 });
     expect(await repository.find(primary.id)).not.toHaveProperty('docsUrl');
 
@@ -152,14 +209,14 @@ describe('in-memory AI preset capabilities', () => {
       ...primary, updatedAt: 2000,
       capabilities: { thinking: true, reasoningEfforts: ['max'] as ('low' | 'high' | 'max')[] },
     };
-    await repository.update(updated);
+    await repository.patch(primary.id, 1, { capabilities: updated.capabilities }, updated.updatedAt);
     expect(await repository.find(primary.id)).toEqual(updated);
 
     const cleared = {
       ...primary, updatedAt: 3000,
       capabilities: { thinking: false, reasoningEfforts: [] },
     };
-    await repository.update(cleared);
+    await repository.patch(primary.id, 2, { capabilities: cleared.capabilities }, cleared.updatedAt);
     expect(await repository.list(false)).toEqual([cleared]);
   });
 
@@ -174,7 +231,8 @@ describe('in-memory AI preset capabilities', () => {
     const repository = createInMemoryAiPresetRepository();
     if (write === 'update') await repository.insert(primary);
     const supplied = capablePreset();
-    await repository[write](supplied);
+    if (write === 'insert') await repository.insert(supplied);
+    else await repository.patch(primary.id, 1, { capabilities: supplied.capabilities }, 2000);
     supplied.capabilities.thinking = false;
     supplied.capabilities.reasoningEfforts.splice(0);
 

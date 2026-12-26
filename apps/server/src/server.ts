@@ -6,11 +6,12 @@ import { createCaptchaService, type CaptchaService } from './application/account
 import { createAccountContainer, type AccountContainer } from './infrastructure/account-container.js';
 import { readServerConfig, type ServerConfig } from './infrastructure/env.js';
 import { createHttpHandler } from './interfaces/http/handler.js';
-import { consoleLogger, type Logger } from './infrastructure/logger.js';
+import { modelFetch } from './infrastructure/model-fetch.js';
+import { consoleLogger, safeFailure, type Logger } from './infrastructure/logger.js';
 import { createSinglePlayerService } from './application/simulator/single-player.js';
 import { createGuestStorytellers } from './application/simulator/guest-storyteller.js';
 import { createRoomGuests } from './application/rooms/guest-sessions.js';
-import { createInMemoryModeUsageRepository, createInMemoryStorySaveRepository } from '@ticktale/persistence';
+import { createInMemoryGuestStoryStore, createInMemoryModeUsageRepository, createInMemoryStorySaveRepository } from '@ticktale/persistence';
 import { createModeUsage } from './application/records/mode-usage.js';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
@@ -85,8 +86,9 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         ownerId: binding.ownerId as AccountId,
         aiSeatCount: binding.aiSeatCount,
         onTrialBlocked: binding.onTrialBlocked,
+        fetch: options.playerFetch ?? modelFetch, trackSettlement: binding.trackSettlement, logger,
       });
-      return createRoomPlayerModel({
+      const player = createRoomPlayerModel({
         loadCredentials: binding.wrapCredentials ? binding.wrapCredentials(ownerCreds.loadCredentials) : ownerCreds.loadCredentials,
         scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles, inputCapacityChars: config.inputCapacityChars,
         timeoutMs: config.llmTimeouts?.playerTimeoutMs,
@@ -94,15 +96,25 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         speechMinRemainingMs: config.llmTimeouts?.playerSpeechMinRemainingMs,
         thinkingSpeechMinRemainingMs: config.llmTimeouts?.playerThinkingSpeechMinRemainingMs,
         totalBudgetMs: config.llmTimeouts?.playerTotalBudgetMs,
-        fetch: options.playerFetch, now, onTrace: binding.onTrace,
+        fetch: ownerCreds.fetch, now, onTrace: binding.onTrace,
         onRequest: ownerCreds.wrapOnRequest(binding.onRequest),
-        reserveAttempt: binding.reserveAttempt,
+        reserveAttempt: ownerCreds.wrapReserveAttempt(binding.reserveAttempt),
       }, playerContent);
+      return {
+        speak: (...args) => ownerCreds.run(() => player.speak(...args)),
+        decide: (...args) => ownerCreds.run(() => player.decide(...args)),
+      };
     });
     // Account-maintenance CLIs and simulator runtimes share storage; only the room server owns crash recovery.
     const retentionMs = (config.llmTraceRetentionDays ?? 7) * 86_400_000;
     const roomGuests = createRoomGuests(config.cookieName, now, usage.tracking);
-    await usage.repository.recover();
+    guestStorytellers = createGuestStorytellers(now, (clock, progression) =>
+      createApplication(container, config.cookieName, {
+        registry, logger, ...progression, now: clock, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
+        guestTracking: usage.tracking,
+      }), usage.tracking, container.guestStories ?? createInMemoryGuestStoryStore(), container.gameArchive, usage.record);
+    const recoverable = await guestStorytellers.recover();
+    await usage.repository.recover(recoverable.map(row => row.code));
     const pruneGuests = async () => {
       const before = now() - 90 * 86_400_000;
       await container.gameArchive.pruneGuests(before);
@@ -110,15 +122,15 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     };
     await pruneGuests();
     let nextPrune = now() + 86_400_000;
-    await container.gameArchive.interruptRunning(now());
+    await container.gameArchive.interruptRunning(now(), recoverable.map(row => row.gameId));
     await container.llmRequests.interruptPending(now());
     await container.llmRequests.expireBodies(now(), retentionMs);
     retentionTimer = setInterval(() => {
-      void guestStorytellers?.expire().catch(error => logger.error('guest cleanup failed', error));
       expiring ??= Promise.all([
+        guestStorytellers?.expire().catch(error => logger.error('guest cleanup failed', safeFailure(error))),
         ...(now() >= nextPrune ? [pruneGuests().then(() => { nextPrune = now() + 86_400_000; })
-          .catch(error => logger.error('guest usage cleanup failed', error))] : []),
-        runtime?.expireRoomGuests()?.catch(error => logger.error('room guest cleanup failed', error)),
+          .catch(error => logger.error('guest usage cleanup failed', safeFailure(error)))] : []),
+        runtime?.expireRoomGuests()?.catch(error => logger.error('room guest cleanup failed', safeFailure(error))),
         container.llmRequests.expireBodies(now(), retentionMs).catch(() => logger.error('model request retention cleanup failed')),
       ]).then(() => {}).finally(() => { expiring = undefined; });
     }, 60_000);
@@ -134,13 +146,6 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
         onStoryDeal: () => usage.record('accountDeals'),
       }),
     });
-    guestStorytellers = createGuestStorytellers(now, (clock, progression) => {
-      // 可恢复的进度只保留在内存，复盘与其他对局共用归档。
-      return createApplication(container, config.cookieName, {
-        registry, logger, ...progression, now: clock, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
-        guestTracking: usage.tracking,
-      });
-    }, usage.tracking);
     const app = runtime.application;
     const socketApp = release.verifying() ? { ...app, resolveSession(cookie: string | undefined) {
       if (release.verifying()) return Promise.reject(new Error('版本验收中'));
@@ -201,7 +206,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   active.close = callback => {
     void active.shutdown().then(() => callback?.(), error => {
       if (callback) callback(error instanceof Error ? error : new Error('Server shutdown failed'));
-      else logger.error('server shutdown failed', error);
+      else logger.error('server shutdown failed', safeFailure(error));
     });
     return active;
   };

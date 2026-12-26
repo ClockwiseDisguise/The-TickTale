@@ -93,7 +93,8 @@ export function previewSnapshot(scene: Scene, { roles, network, times, deliveryD
     viewer: 'storyteller', storytellerKind: 'human', phase: setup ? 'setup' : day ? 'day' : 'night',
     lifecycle: setup ? 'ready' : 'running', rolesDealt: dealt, manualProgression: true,
     round: 1, dayStage: day ? dayStage : 'chat', network, roles, times, deliveryDelay, aiSpeech,
-    script: { ...script, roles: [...script.roles] }, scriptId: script.id,
+    script: scene === 'script' ? null : { ...script, roles: [...script.roles] },
+    scriptId: scene === 'script' ? '' : script.id,
     seats, secretSeats: seats.map(({ roleId, id, number }) => ({
       id, trueFaction: number > 3 ? 'evil' : 'good', drunk: false, poisoned: !setup && scene !== 'poison' && number === 1,
       presetRole: preset ? roleId : undefined, trueRole: dealt ? roleId : undefined,
@@ -113,7 +114,14 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
   const guest = useGuestExit();
   switch (scene) {
     case 'script': case 'seats': case 'table': case 'deal':
-      // 账号教程不挂载真实剧本库和常用剧本请求。
+      // 账号演示不挂载真实剧本库和常用剧本请求。
+      if (!guest && scene === 'script') return <div className="game-panel-body game-stack settings-panel">
+        <section className="game-section pick-quick">
+          <button type="button" className="pick-current pick-current--empty">
+            <BookOpen size={20} /><span>选择剧本</span><ChevronRight size={17} />
+          </button>
+        </section>
+      </div>;
       if (!guest) return <div className="game-panel-body game-stack settings-panel">
         <section className="game-section"><h3>选择剧本</h3><strong>{script.name}</strong></section>
         <section className="game-section setup-seats">
@@ -147,8 +155,7 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
         <FirstNightControl snapshot={snapshot} send={() => false} />
       </div>;
     case 'chat': case 'nominations': case 'vote': case 'execution':
-      return <div className="game-panel-body voting-panel" data-live="true" data-stage={scene}
-        data-live-round={scene === 'nominations' || scene === 'vote' || undefined}>
+      return <div className="game-panel-body voting-panel" data-live="true" data-stage={scene}>
         <header className="voting-heading"><h2>提名投票</h2>
           <span className="voting-stage">{{ chat: '自由讨论', nominations: '开放提名', vote: '计票', execution: '处决' }[scene]}</span>
         </header>

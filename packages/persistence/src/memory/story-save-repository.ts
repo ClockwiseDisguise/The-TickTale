@@ -2,7 +2,13 @@ import { MAX_UNFINISHED_STORY_SAVES, type AdminStorySave, type StorySave, type S
 
 export function createInMemoryStorySaveRepository(): StorySaveRepository {
   const owners = new Map<string, Map<string, StorySave>>();
+  const demoHints = new Set<string>();
   return {
+    async claimDemoHint(ownerId) {
+      if (demoHints.has(ownerId)) return false;
+      demoHints.add(ownerId);
+      return true;
+    },
     async list(ownerId, limit) {
       const saves = Array.from(owners.get(ownerId)?.values() ?? []);
       return structuredClone(saves.sort((a, b) => b.updatedAt - a.updatedAt || b.id.localeCompare(a.id)).slice(0, limit));

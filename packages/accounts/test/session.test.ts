@@ -10,6 +10,7 @@ describe('session service', () => {
     const grant = await kit.sessions.create(accountId);
     expect([...kit.sessionRows.values()]).toEqual([{
       tokenHash: kit.tokens.digest(grant.token), accountId, createdAt: 1000, expiresAt: 6000,
+      sessionEpoch: 0, browserEpoch: null, browserId: null,
     }]);
     expect(grant.profile).toEqual({
       id: accountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', createdAt: 1000, role: 'user', tutorialSeen: false,
@@ -66,10 +67,96 @@ describe('session service', () => {
     expect(kit.sessionRows.size).toBe(1);
     expect(await kit.sessions.resolve(other.token)).toEqual(other.profile);
     // 账号级撤销不是“被其他浏览器顶替”，不应再给出替换提示。
-    expect(kit.sessions.wasReplaced(first.token)).toBe(false);
+    expect(await kit.sessions.wasReplaced(first.token)).toBe(false);
 
     await kit.sessions.revokeAll(accountId);
     expect(kit.sessionRows.size).toBe(1);
+  });
+
+  it('清理旧会话失败后，已递增的代次仍阻止旧令牌', async () => {
+    const kit = createAccountTestKit();
+    kit.seedAccount();
+
+    const old = await kit.sessions.create(accountId);
+
+    const remove = kit.store.deleteByAccount;
+    kit.store.deleteByAccount = async () => {
+      throw new Error('cleanup unavailable');
+    };
+
+    try {
+      await expect(
+        kit.sessions.revokeAll(accountId),
+      ).rejects.toThrow('cleanup unavailable');
+    } finally {
+      kit.store.deleteByAccount = remove;
+    }
+
+    const restarted = createSessionService(kit.sessionDeps);
+
+    expect(await restarted.resolve(old.token)).toBeUndefined();
+
+    const fresh = await restarted.create(accountId);
+    expect(await restarted.resolve(fresh.token)).toEqual(fresh.profile);
+  });
+
+  it('跨服务重建后 A → B → A 不恢复旧标签', async () => {
+    const k = createAccountTestKit();
+    k.seedAccount();
+
+    const login = (browserId?: string) =>
+      k.sessions.create(accountId, { browserId });
+
+    const a = 'browser-a-0000000000';
+    const b = 'browser-b-0000000000';
+
+    const plain = await login();
+    const first = await login(a);
+    const other = await login(b);
+
+    const fresh = () => createSessionService(k.sessionDeps);
+
+    expect(await fresh().resolve(first.token)).toBeUndefined();
+    expect(await fresh().wasReplaced(first.token)).toBe(true);
+
+    const tab1 = await fresh().create(accountId, {
+      browserId: a,
+    });
+
+    const tab2 = await login(a);
+
+    for (const s of [first, other]) {
+      expect(await fresh().resolve(s.token)).toBeUndefined();
+    }
+
+    for (const s of [tab1, tab2, plain]) {
+      expect(await fresh().resolve(s.token)).toEqual(s.profile);
+    }
+  });
+
+  it('同时登录同一浏览器共享代次，插入失败和过期清理均不顶替新标签', async () => {
+    const k = createAccountTestKit();
+    k.seedAccount();
+    const login = () => k.sessions.create(accountId, { browserId: 'browser-a-0000000000' });
+    const stale = await login();
+    await k.repository.disable(accountId);
+    await k.repository.enable(accountId);
+    const tabs = await Promise.all([login(), login()]);
+    await k.store.deleteByAccount(accountId, 1);
+    k.store.insert = async () => false;
+    await expect(k.sessions.create(accountId, { browserId: 'browser-b-0000000000' }))
+      .rejects.toMatchObject({ code: 'session-conflict' });
+    expect(await k.sessions.resolve(stale.token)).toBeUndefined();
+    for (const tab of tabs) expect(await k.sessions.resolve(tab.token)).toEqual(tab.profile);
+  });
+
+  it('停用再启用不能让旧密码验证快照继续签发', async () => {
+    const k = createAccountTestKit();
+    const before = k.seedAccount();
+    await k.repository.disable(accountId);
+    await k.repository.enable(accountId);
+    await expect(k.sessions.create(accountId, { expectedSessionEpoch: before.sessionEpoch }))
+      .rejects.toMatchObject({ code: 'account-unavailable' });
   });
 
   it('keeps sessions from the same browser and lets a newer browser replace older ones', async () => {
@@ -85,10 +172,10 @@ describe('session service', () => {
     const otherBrowser = await kit.sessions.create(accountId, { browserId: browserB });
     expect(await kit.sessions.resolve(firstTab.token)).toBeUndefined();
     expect(await kit.sessions.resolve(secondTab.token)).toBeUndefined();
-    expect(kit.sessions.wasReplaced(firstTab.token)).toBe(true);
-    expect(kit.sessions.wasReplaced(secondTab.token)).toBe(true);
+    expect(await kit.sessions.wasReplaced(firstTab.token)).toBe(true);
+    expect(await kit.sessions.wasReplaced(secondTab.token)).toBe(true);
     expect(await kit.sessions.resolve(otherBrowser.token)).toEqual(otherBrowser.profile);
-    expect(kit.sessions.wasReplaced(otherBrowser.token)).toBe(false);
+    expect(await kit.sessions.wasReplaced(otherBrowser.token)).toBe(false);
   });
 
   it('keeps unscoped sessions valid and rejects malformed browser identifiers', async () => {
@@ -98,8 +185,8 @@ describe('session service', () => {
     const scoped = await kit.sessions.create(accountId, { browserId: 'browser-a-0000000000' });
     expect(await kit.sessions.resolve(legacy.token)).toEqual(legacy.profile);
     expect(await kit.sessions.resolve(scoped.token)).toEqual(scoped.profile);
-    expect(kit.sessions.wasReplaced(legacy.token)).toBe(false);
-    expect(kit.sessions.wasReplaced('bad token')).toBe(false);
+    expect(await kit.sessions.wasReplaced(legacy.token)).toBe(false);
+    expect(await kit.sessions.wasReplaced('bad token')).toBe(false);
     await expect(kit.sessions.create(accountId, { browserId: 'short' })).rejects.toMatchObject({ code: 'invalid-configuration' });
   });
 
@@ -209,7 +296,7 @@ describe('session service', () => {
     for (const expiresAt of [NaN, Infinity, -1, 1000]) {
       const grant = await kit.sessions.create(accountId);
       const tokenHash = kit.tokens.digest(grant.token);
-      kit.sessionRows.set(tokenHash, { tokenHash, accountId, createdAt: 1000, expiresAt });
+      kit.sessionRows.set(tokenHash, { sessionEpoch: 0, browserEpoch: null, browserId: null, tokenHash, accountId, createdAt: 1000, expiresAt });
       expect(await kit.sessions.resolve(grant.token)).toBeUndefined();
       expect(kit.sessionRows.has(tokenHash)).toBe(false);
     }

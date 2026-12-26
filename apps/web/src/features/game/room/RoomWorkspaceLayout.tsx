@@ -1,6 +1,6 @@
 import { useId, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { ArrowLeft, BookOpen, Copy, Eye, Moon, Shield, UserRoundCog, Users } from 'lucide-react';
-import { AppHeader, type AccountMenuProps } from '../../../app/shell/AppHeader';
+import { AccountMenu, AppHeader, type AccountMenuProps } from '../../../app/shell/AppHeader';
 import { MotionTabs, usePanelMotion } from '../../../shared/motion';
 import { roleById } from '../../../shared/roles/catalog';
 import { theme } from '../../../shared/theme';
@@ -115,11 +115,6 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     else showDynamic('settings');
   };
   const canOpenHeaderSettings = (host || snapshot.storytellerKind === 'ai' || speechHost) && !(live && selection);
-  const settings = <SeatDisplaySettings {...header.seatDisplay}
-    gameSettings={grouped && canOpenHeaderSettings ? {
-      label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: openSettings,
-    } : undefined}
-    themeSwitch={exitGuest || room.profile.guest ? <GuestThemeSwitch /> : undefined} />;
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
     role="status" title="重连后将自动同步最新对局状态。"><i aria-hidden="true" />
     {snapshot.network.connection === 'connected' ? '已连接' : snapshot.network.connection === 'connecting' ? '正在连接' : '连接中断，正在重连'}
@@ -135,6 +130,13 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   </>;
   const mobileDetails = <>{roomMeta}{roomStatus}</>;
   const customTitle = header.renderTitle?.(isCompactViewport ? mobileDetails : undefined);
+  const mobileLive = live && isCompactViewport;
+  const settings = <SeatDisplaySettings {...header.seatDisplay}
+    gameSettings={grouped && canOpenHeaderSettings ? {
+      label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: openSettings,
+    } : undefined}
+    accountMenu={mobileLive && mobileAccount && <AccountMenu {...mobileAccount} />}
+    themeSwitch={exitGuest || room.profile.guest ? <GuestThemeSwitch /> : undefined} />;
   const displayedStaticTab = tour ? 'status' : staticTab;
   const displayedTab = tour?.tab ?? dynamicTab;
   const displayedTabs = !tour ? tabs : live ? liveRoomTabs(displayed).flatMap(id => storytellerTabs.filter(tab => tab.id === id)) : storytellerTabs;
@@ -145,7 +147,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
       customTitle={customTitle} details={mobileDetails} settings={<>{headerAction}<VoiceBar mobile />{settings}</>}
       onOpenRoomSettings={!grouped && canOpenHeaderSettings ? openSettings : undefined}
       roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
-      account={mobileAccount ?? account} onLeave={leave} blocked={publicDeclarationOpen} />
+      account={live ? undefined : mobileAccount ?? account} onLeave={leave} blocked={publicDeclarationOpen} />
       : account && <div inert={publicDeclarationOpen}><AppHeader {...account} onHome={leave} /></div>)}
 
     <main className="game-workspace" inert={publicDeclarationOpen}>

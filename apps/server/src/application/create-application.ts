@@ -8,7 +8,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { publicError, type AccountEvent, type Application, type AuthorizedSeatEvent, type AuthorizedSeatHistory, type ChatEvent, type OperationFailure } from '@ticktale/communication';
 import type { AccountId, CharacterRegistry, DecisionGateway, DecisionId, GameId, RandomSource, RoleId, RoomId, Storyteller } from '@ticktale/core';
 import { accountProfileSchema, activeRoomResponseSchema, CHAT_PAGE_SIZE, JOURNAL_PAGE_SIZE, snapshotSchema, roomViewSchema, setupSchema, configurationSchema, type ClientRequest, type GameDto, type SnapshotDto } from '@ticktale/protocol';
-import { RoomError, createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager, type ChatChannelInput, type PublishedChat, type RoomChatEvent, type RoomGameCommand, type RoomView } from '@ticktale/room';
+import { RoomError, createInMemoryJoinThrottle, createRoomManager, type ChatChannelInput, type PublishedChat, type RoomChatEvent, type RoomGameCommand, type RoomView } from '@ticktale/room';
 import { createOwnerAiCredentials } from './ai-player/runtime/owner-ai-credentials.js';
 import { createSeatActionBindings } from './ai-player/runtime/room-ai-actions.js';
 import { createRoomAiRuntime, type RoomAiRuntimeOptions } from './ai-player/runtime/room-ai-runtime.js';
@@ -19,12 +19,14 @@ import { roleCatalogue } from './rooms/roles.js';
 import { createRandomSource } from '../infrastructure/random.js';
 import { createStorytellerBridge } from './storyteller/storyteller-bridge.js';
 import { createRoomLlmStoryteller } from './storyteller/room-llm-storyteller.js';
+import { createInvitationRoomRepository } from './friends/invitation-room-repository.js';
 import { createFriendInvitationService } from './friends/friend-invitations.js';
 import type { AccountServices } from './accounts/services.js';
 import type { RoomGuests } from './rooms/guest-sessions.js';
 import type { GuestTracking } from './records/guest-usage.js';
 import { isManualRequest } from './records/activity-labels.js';
-import { consoleLogger, type Logger } from '../infrastructure/logger.js';
+import { consoleLogger, safeFailure, type Logger } from '../infrastructure/logger.js';
+import { modelFetch } from '../infrastructure/model-fetch.js';
 
 export interface ApplicationOptions {
   readonly roomGuests?: RoomGuests;
@@ -129,7 +131,7 @@ export function createApplication(services: AccountServices, cookieName: string,
       retirements.delete(gameId);
     });
     retirements.set(gameId, done);
-    void done.catch(error => logger.error('AI game retirement failed', error));
+    void done.catch(error => logger.error('AI game retirement failed', safeFailure(error)));
   }
   const notify = (id: string) => { if (!disposed) for (const listener of listeners) { try { listener(id); } catch {} } };
   const publishAccountEvent = (event: AccountEvent): void => {
@@ -144,7 +146,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   const personas = Object.values(options.playerContent?.personas.cards ?? {}).map(({ id, nickname }) => ({ id, nickname }));
   const saved = options.manualProgression && options.simulationOwner ? options.liveStorytelling?.saved : undefined;
   const online = options.simulationOwner ? undefined : options.guestTracking;
-  const rooms = createInMemoryRoomRepository();
+  const rooms = createInvitationRoomRepository();
   const manager = createRoomManager({ repository: rooms,
     inviteToken: createInviteToken,
     manualProgression: options.manualProgression,
@@ -176,7 +178,7 @@ export function createApplication(services: AccountServices, cookieName: string,
       retire(id, gameId, 'finished');
     },
     onRoomDisposed: (id, gameId) => {
-      archive.interrupt(gameId);
+      archive.interrupt(gameId, !options.simulationOwner && closing ? 'server-restart' : undefined);
       const retiring = retirements.get(gameId);
       if (retiring) {
         // 终局回收可能紧跟最后一笔模型请求。
@@ -204,7 +206,8 @@ export function createApplication(services: AccountServices, cookieName: string,
           const binding = roomAi.storytellerBinding(id, gameId);
           if (!binding) throw new Error('主持请求所属对局已结束');
           bridge = createStorytellerBridge(createRoomLlmStoryteller({ services, ownerId, getSnapshot,
-            ...options.storytellerTimeouts, fetch: options.storytellerFetch,
+            aiSeatCount: binding.aiSeatCount, trackSettlement: binding.trackSettlement, logger,
+            ...options.storytellerTimeouts, fetch: options.storytellerFetch ?? modelFetch,
             registeredRoleIds: registry.all().map(role => role.id),
             traceRequestId: () => storytellerOrigin.getStore()?.requestId, onTrace: info => storytellerOrigin.getStore()!.trace.observe(info),
             onRequest: (info, source) => binding.observe('storyteller', source?.day ?? 0)(info), signal: binding.signal,
@@ -244,7 +247,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   const invitations = createFriendInvitationService({
     accounts: services.accounts,
     friends: services.friends,
-    rooms: manager,
+    rooms: manager, repository: rooms,
     now,
     invitationId: () => randomUUID(),
   });
@@ -254,7 +257,7 @@ export function createApplication(services: AccountServices, cookieName: string,
       const token = readCookie(cookieHeader, cookieName);
       if (!token) return options.roomGuests?.resolve(cookieHeader);
       const profile = await services.sessions.resolve(token);
-      if (!profile && services.sessions.wasReplaced(token)) throw { code: 'session-replaced' };
+      if (!profile && await services.sessions.wasReplaced(token)) throw { code: 'session-replaced' };
       return profile ? accountProfileSchema.parse(profile) : undefined;
     },
     async snapshot(actor, id): Promise<SnapshotDto> {

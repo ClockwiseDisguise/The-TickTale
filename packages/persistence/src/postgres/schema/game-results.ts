@@ -1,4 +1,4 @@
-import type { GameDeal, GameArchiveEventPayload, GameArchiveRoster, GameArchiveSource, GameArchiveStatus, GameArchiveStoryteller } from '@ticktale/accounts';
+import type { GameDeal, GameArchiveEventPayload, GameArchiveRoster, GameArchiveSource, GameArchiveStatus, GameArchiveStoryteller, GameInterruptionReason } from '@ticktale/accounts';
 import type { AccountId, Alignment, GameId, JournalEntry, RoleId, RoomId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, unique } from 'drizzle-orm/pg-core';
@@ -15,6 +15,7 @@ export const gameRecords = pgTable('game_records', {
   source: text('source').$type<GameArchiveSource>().notNull().default('legacy'),
   startedAt: bigint('started_at', { mode: 'number' }),
   status: text('status').$type<GameArchiveStatus>().notNull().default('finished'),
+  interruptionReason: text('interruption_reason').$type<GameInterruptionReason>(),
   roster: text('roster').$type<GameArchiveRoster>().notNull().default('human'),
   storytellerType: text('storyteller_type').$type<GameArchiveStoryteller>().notNull().default('unknown'),
   revealed: boolean('revealed').notNull().default(false),
@@ -31,6 +32,9 @@ export const gameRecords = pgTable('game_records', {
   check('game_records_started_at_safe', sql`${table.startedAt} between 0 and 9007199254740991`),
   check('game_records_source_valid', sql`${table.source} in ('room', 'simulation', 'live-storytelling', 'legacy')`),
   check('game_records_status_valid', sql`${table.status} in ('running', 'finished', 'interrupted')`),
+  check('game_records_interruption_reason_valid', sql`${table.interruptionReason} is null or
+    (${table.status} = 'interrupted' and ${table.interruptionReason} in
+      ('guest-exit', 'guest-expired', 'restart', 'save-switch', 'save-delete', 'server-restart', 'error'))`),
   check('game_records_roster_valid', sql`${table.roster} in ('human', 'mixed', 'ai')`),
   check('game_records_storyteller_type_valid', sql`${table.storytellerType} in ('human', 'ai', 'unknown')`),
   check('game_records_revealed_finished', sql`not ${table.revealed} or ${table.status} = 'finished'`),

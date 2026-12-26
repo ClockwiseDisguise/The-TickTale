@@ -23,6 +23,7 @@ function accountRecord(id: AccountId, username: string, displayName: string): Ac
     username,
     email: `${username}@example.com`,
     displayName,
+    sessionEpoch: 0, browserEpoch: 0, browserId: null,
     passwordHash: 'hash',
     avatar: null,
     avatarVersion: null,
@@ -57,6 +58,7 @@ function createMemoryTrialRepository(): AiTrialRepository {
     const existing = accounts.get(accountId);
     if (existing) return existing;
     const created: AccountAiTrialRecord = {
+      resetGeneration: 0,
       accountId, mode: 'auto', periodKey: null, usedRequests: 0, bonusRequests: 0, disabled: false,
       inputTokens: 0, cachedTokens: 0, outputTokens: 0, updatedAt: at,
     };
@@ -66,7 +68,14 @@ function createMemoryTrialRepository(): AiTrialRepository {
 
   return {
     async getConfig() { return config ? { ...config } : undefined; },
-    async saveConfig(next) { config = { ...next }; return { ...next }; },
+    async saveConfig(next) {
+      config = { ...next, configVersion: (config?.configVersion ?? 0) + 1 };
+      return { ...config };
+    },
+    async reserve() { throw new Error('unexpected trial reservation'); },
+    async dispatch() { throw new Error('unexpected trial dispatch'); },
+    async cancel() { throw new Error('unexpected trial cancellation'); },
+    async settle() { throw new Error('unexpected trial receipt'); },
     async getAccountUsage(accountId) {
       const record = accounts.get(accountId);
       return record ? { ...record } : undefined;
@@ -205,6 +214,11 @@ describe('AI trial service', () => {
     expect(resolvedTrial.blockedReason).toBeUndefined();
     expect(resolvedTrial.credentials[0]?.model).toBe('gpt-4.1-mini');
     expect(resolvedTrial.credentials[0]?.apiKey).toBe('sk-platform-trial');
+    expect(Object.isFrozen(resolvedTrial.reservation)).toBe(true);
+    expect(resolvedTrial.reservation).toEqual({
+      accountId: alice, periodKey: '2026-06-15', configVersion: 1, presetId: 'openai',
+      presetRevision: 1, aiSeatCount: 0, hasPersonalCredentials: false,
+    });
 
     // Auto mode resolves to personal when the account has personal credentials
     const autoPersonal = await trial.resolveTrialCredentialForAccount(alice, { hasPersonalCredentials: true });

@@ -8,7 +8,7 @@ node apps/server/node_modules/tsx/dist/cli.mjs packages/llm/test/player-quality/
 node apps/server/node_modules/tsx/dist/cli.mjs scripts/validate-five-seat.mjs --output artifacts/five-seat
 ```
 
-三条命令都只运行本地脚本响应。质量样本要求输出文件尚不存在。五席轨迹包含每次请求的完整消息、输出、耗时和模拟用量，以及实际回执、死亡票与终局。过去的模型样本保存在[验收记录](../../../../docs/records/validation/ai-players/)。
+三条命令都只运行本地脚本响应。质量样本要求输出文件尚不存在。五席轨迹包含每次请求的完整消息、输出、耗时和模拟用量，以及实际回执、死亡票与终局。过去的模型样本索引与历史归档见[AI 评测方法与历史索引](../../../../docs/reference/ai/evaluation.md)。
 
 ## 在线采样
 

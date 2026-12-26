@@ -1,0 +1,27 @@
+.guest-progress {
+  width: min(420px, calc(100% - 28px));
+  margin: clamp(20px, 16dvh, 160px) auto 20px;
+  padding: 28px 20px 18px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.guest-progress h1 { font-size: 1.375rem; }
+.guest-progress__summary {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
+}
+.guest-progress__summary strong { font: 600 1.125rem/1.4 var(--font-display); }
+.guest-progress__summary p { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.guest-progress__actions {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.guest-progress__actions .button--primary { grid-column: 1 / -1; }
+.guest-progress .guest-progress__actions { grid-template-columns: 1fr; }
+.guest-progress__actions .button, .guest-progress > .text-button { min-height: 44px; }
+.guest-progress > .text-button { display: inline-flex; align-items: center; }

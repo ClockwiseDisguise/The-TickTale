@@ -164,7 +164,7 @@ function createSubjectGrant(
   now: () => number,
 ): AdmissionGrant {
   return {
-    // 窗口判定必须与 claim 同一时钟；confirm 的失败原样抛出，上层靠它记 error 日志告警。
+    subjectId: id,
     async bind(accountId) { await subjects.bind(id, accountId, now()); },
     async confirm() { await subjects.confirm(id); },
     async release() { await subjects.release(id); },

@@ -1,4 +1,4 @@
-import type { GameArchiveRepository, GameArchiveSummary, GameArchiveCursor } from '@ticktale/accounts';
+import type { GameArchiveRepository, GameArchiveSummary, GameArchiveCursor, GameInterruptionReason } from '@ticktale/accounts';
 import { compareRecordIds } from './records-page.js';
 
 export type GuestMode = 'room' | 'live-storytelling';
@@ -17,7 +17,7 @@ export interface GuestVisit {
   gameId: string | null;
 }
 type VisitQuery = Period & { mode: GuestMode; query?: string; offset: number; limit: number; hideBefore: number };
-type LatestGame = Pick<GameArchiveSummary, 'gameId' | 'roomId' | 'deal' | 'status' | 'progress'>;
+type LatestGame = Pick<GameArchiveSummary, 'gameId' | 'roomId' | 'deal' | 'status' | 'progress' | 'interruptionReason'>;
 
 export function visitorRow(visit: GuestVisit, game?: LatestGame | null) {
   // 重新准备或退出后仍能从原编号打开最近一局。剧本、人数和进度必须属于同一局。
@@ -29,29 +29,38 @@ export function visitorRow(visit: GuestVisit, game?: LatestGame | null) {
     seatCount: game?.deal?.seatCount ?? visit.seatCount,
     phase: game ? game.progress ?? (game.gameId === visit.gameId ? visit.phase : null) : visit.phase,
     gameId: game?.gameId ?? null, status: game?.status ?? null,
+    ...(game?.interruptionReason && { interruptionReason: game.interruptionReason }),
   };
 }
 
 const counts = () => ({ requests: 0, sessions: 0, starts: 0, running: 0, finished: 0, interrupted: 0 });
 export const dayTotals = () => ({ room: counts(), 'live-storytelling': counts() });
+const modeTotals = () => ({ ...counts(), active: 0, interruptions: {} as Partial<Record<GameInterruptionReason | 'unknown', number>> });
 export const guestTotals = () => ({
-  room: { ...counts(), active: 0 }, 'live-storytelling': { ...counts(), active: 0 },
+  room: modeTotals(), 'live-storytelling': modeTotals(),
   days: {} as Record<string, ReturnType<typeof dayTotals>>,
 });
-export function addGameCounts(result: ReturnType<typeof guestTotals>, day: string, mode: GuestMode, status: GameArchiveSummary['status'], n: number) {
+export function addGameCounts(result: ReturnType<typeof guestTotals>, day: string, mode: GuestMode,
+  status: GameArchiveSummary['status'], n: number, reason?: GameInterruptionReason | null) {
   const daily = (result.days[day] ??= dayTotals())[mode];
   daily.starts += n;
   daily[status] += n;
   result[mode].starts += n;
   result[mode][status] += n;
+  if (status === 'interrupted') {
+    const totals = result[mode].interruptions;
+    const key = reason ?? 'unknown';
+    totals[key] = (totals[key] ?? 0) + n;
+  }
 }
 
 export interface GuestUsageRepository {
   /** day 只记录成功进入或恢复，actionDay 只标记操作当天出现的编号。 */
   saveVisit(visit: GuestVisit, day?: string, actionDay?: string): Promise<void>;
+  readVisit(code: string): Promise<GuestVisit | undefined>;
   visits(input: VisitQuery): Promise<{ total: number; items: ReturnType<typeof visitorRow>[] }>;
   report(period: Period, activeSince: number): Promise<ReturnType<typeof guestTotals>>;
-  recover(): Promise<void>;
+  recover(protectedCodes?: readonly string[]): Promise<void>;
   prune(before: number): Promise<void>;
 }
 
@@ -68,6 +77,10 @@ export function createMemoryGuestUsage(archive: GameArchiveRepository): GuestUsa
     } while (after);
   }
   return {
+    async readVisit(code) {
+      const visit = visits.get(code);
+      return visit && { ...visit };
+    },
     async saveVisit(visit, day, actionDay) {
       visits.set(visit.code, { ...visits.get(visit.code), ...visit });
       if (!day && !actionDay) return;
@@ -105,15 +118,16 @@ export function createMemoryGuestUsage(archive: GameArchiveRepository): GuestUsa
         }
         if (included) result[mode].sessions++;
       }
-      for await (const { source, status, startedAt } of games()) {
+      for await (const { source, status, startedAt, interruptionReason } of games()) {
         if (startedAt === null || (source !== 'room' && source !== 'live-storytelling')) continue;
         const day = new Date(startedAt + 8 * 3_600_000).toISOString().slice(0, 10);
-        if (within(day, period)) addGameCounts(result, day, source, status, 1);
+        if (within(day, period)) addGameCounts(result, day, source, status, 1, interruptionReason);
       }
       return result;
     },
-    async recover() {
-      for (const row of visits.values()) if (!row.closed) row.closed = 'restart';
+    async recover(protectedCodes) {
+      const skip = new Set(protectedCodes);
+      for (const row of visits.values()) if (!row.closed && !skip.has(row.code)) row.closed = 'restart';
     },
     async prune(before) {
       for (const row of visits.values()) if (row.closed && row.lastSeen < before) { visits.delete(row.code); entries.delete(row.code); }

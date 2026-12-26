@@ -1,4 +1,4 @@
-import { and, between, count, countDistinct, desc, eq, exists, gt, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, between, count, countDistinct, desc, eq, exists, gt, gte, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { addGameCounts, dayTotals, guestTotals, visitorRow, type GuestUsageRepository } from '../../guest-usage.js';
 import * as schema from '../schema/index.js';
@@ -13,6 +13,10 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
   db: PgDatabase<TResult, typeof schema>,
 ): GuestUsageRepository {
   return {
+    async readVisit(code) {
+      const [visit] = await db.select().from(visits).where(eq(visits.code, code));
+      return visit;
+    },
     async saveVisit(visit, day, activeDay) {
       const save = (client: typeof db) => client.insert(visits).values(visit)
         .onConflictDoUpdate({ target: visits.code, set: visit });
@@ -29,7 +33,7 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
     },
     async visits({ first, last, mode, query, limit, offset, hideBefore }) {
       const latest = db.select({ gameId: games.gameId, deal: games.deal, roomId: games.roomId, status: games.status,
-        progress: games.progress }).from(games)
+        progress: games.progress, interruptionReason: games.interruptionReason }).from(games)
         .where(and(guestDeal, sql`(${games.deal}->'guest'->'codes') @> jsonb_build_array(${visits.code})`))
         .orderBy(desc(games.startedAt), sql`${games.gameId} collate "C" desc`).limit(1).as('latest');
       const recent = sql<number>`coalesce(${visits.lastActionAt}, ${visits.createdAt})`;
@@ -42,6 +46,7 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
       const [items, [total]] = await Promise.all([
         db.select({ visit: visits, game: {
           gameId: latest.gameId, deal: latest.deal, roomId: latest.roomId, status: latest.status, progress: latest.progress,
+          interruptionReason: latest.interruptionReason,
         } }).from(visits).leftJoinLateral(latest, sql`true`).where(where)
           .orderBy(desc(recent), desc(visits.code)).limit(limit).offset(offset),
         db.select({ n: count() }).from(visits).leftJoinLateral(latest, sql`true`).where(where),
@@ -55,10 +60,10 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
           .from(entries).innerJoin(visits, joined).where(range).groupBy(visits.mode, entries.day),
         db.select({ mode: visits.mode, sessions: countDistinct(entries.code) })
           .from(entries).innerJoin(visits, joined).where(range).groupBy(visits.mode),
-        db.select({ day: dealtDay, mode: games.source, status: games.status, n: count() })
+        db.select({ day: dealtDay, mode: games.source, status: games.status, reason: games.interruptionReason, n: count() })
           .from(games).where(and(guestDeal, gte(games.startedAt, Date.parse(first + 'T00:00:00+08:00')),
             lt(games.startedAt, Date.parse(last + 'T00:00:00+08:00') + 86_400_000)))
-          .groupBy(dealtDay, games.source, games.status),
+          .groupBy(dealtDay, games.source, games.status, games.interruptionReason),
         db.select({ mode: visits.mode, n: count() }).from(visits)
           .where(and(isNull(visits.closed), gte(visits.lastActionAt, activeSince))).groupBy(visits.mode),
       ]);
@@ -71,11 +76,14 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
       }
       for (const row of unique) result[row.mode].sessions = row.sessions;
       for (const row of active) result[row.mode].active = row.n;
-      for (const { day, mode, status, n } of outcomes) if (mode === 'room' || mode === 'live-storytelling') addGameCounts(result, day, mode, status, n);
+      for (const { day, mode, status, n, reason } of outcomes) {
+        if (mode === 'room' || mode === 'live-storytelling') addGameCounts(result, day, mode, status, n, reason);
+      }
       return result;
     },
-    async recover() {
-      await db.update(visits).set({ closed: 'restart' }).where(isNull(visits.closed));
+    async recover(protectedCodes = []) {
+      await db.update(visits).set({ closed: 'restart' })
+        .where(and(isNull(visits.closed), notInArray(visits.code, [...protectedCodes])));
     },
     async prune(before) {
       await db.delete(visits).where(and(isNotNull(visits.closed), lt(visits.lastSeen, before)));

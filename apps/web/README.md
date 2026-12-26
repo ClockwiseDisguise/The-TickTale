@@ -1,87 +1,91 @@
 # The TickTale Web
 
-React + Vite 浏览器应用沿用钟楼主题的账号页、大厅和双面板游戏工作台。所有账号、房间配置和游戏状态由同一个 HTTP/Cookie/WebSocket 服务提供；浏览器不运行角色规则或模拟账号、房间与对局。
+React、TypeScript 与 Vite 构建的中文血染钟楼浏览器应用。提供账号和游客入口、两种大厅、联机对局、单人模拟、线下说书、好友、百科、剧本工坊、复盘和管理页面。浏览器负责操作与展示，规则、身份授权、快照和正式记录由主服务提供。
 
-## 启动与验证
+[用户指南](../../docs/guides/user-guide.md) · [前端路由与组件](../../docs/reference/ui/frontend.md) · [工作台](../../docs/design/ui/workbench.md) · [视觉规范](../../DESIGN.md) · [运行与部署](../../docs/guides/operations/Runtime.md)
 
-先按 [统一运行指南](../../docs/guides/operations/Runtime.md) 安装依赖并创建持久账号，再在仓库根目录运行 `pnpm dev`，同时启动 Web 与服务端。也可分别运行 `pnpm dev:web` 和 `pnpm dev:server`。浏览器访问 <http://127.0.0.1:5173>；默认后端 `127.0.0.1:8787`。前端不包含预置账号或默认密码，注册默认关闭。`pnpm dev` 会在 `apps/server/.env` 存在时自动载入后端配置。
+## 本地启动
 
-```sh
-pnpm test:web
-pnpm --filter @ticktale/web typecheck
-pnpm build
-```
-
-生产静态文件输出到 `apps/web/dist`。哈希路由不需要服务器路径重写；部署时必须将 `/api` 和 `/ws` 转发到同一服务端。
-
-## 账号与房间
-
-「后台管理 → 注册准入」的图形验证码开关同时控制登录和注册。Web 根据 `/api/config` 的 `captchaEnabled` 决定是否从 `/api/auth/captcha` 获取图片和挑战 ID。默认开启，关闭时隐藏输入框并省略验证码字段。`/api/config` 的 `admissionPlugins` 决定注册入口：列表为空时说明注册暂未开放；有多个插件时提供注册方式选择器，并按所选插件的 `fields` 渲染输入框。管理员生成的 10 位邀请码通过 `#register?code=…` 链接自动选中邀请码插件并填入，也可手动填写；该插件需在服务端白名单中启用。旧令牌链接已停用。链接参数在初次会话检查、刷新和表单重试时保留；注册成功后清除并返回登录，不自动创建会话。Cookie 是登录依据：首次打开页面（包括没有标签页缓存的新标签页）都请求 `/api/auth/me`；缓存资料仅用于恢复导航。服务端拒绝或替换会话后显示明确提示，并同步同浏览器标签页的登出状态。
-
-邀请码管理位于后台「注册准入」面板内，从邀请码插件行的「管理」打开，统一展示三类邀请码，保留参与者名称、期限和状态。此前的单次邀请转换为普通 10 位邀请码并保留原限制；分享链接使用 `#register?code=…` 自动填码。
-
-大厅的「联机对局」直接进入创建或加入房间。房主可选择真人或 AI 说书人，准备阶段可在「房间成员」中逐席添加、移除 AI 玩家或填满空座位。大厅的「说书助手」直接打开手动演练工作台，支持配置魔典、切换说书人与玩家视角，并处理行动、投票与裁决。
-
-创建和手动加入房间都需要房间密钥；手动加入沿用六位房间 ID。接受好友邀请由服务端验证邀请身份，无需输入密钥。限流倒计时由服务端返回的重试期限决定。创建成功倒计时、普通返回大厅、重新进入和刷新恢复保留。恢复入口重新核对账户与房间成员资格。成员被移除或房间关闭时清除房间缓存并回到大厅，保留仍有效的账号会话。
-
-个人资料使用真实昵称、头像接口。裁剪和图片预览在本地进行，上传状态跟随实际请求。战绩与统计明确显示尚无服务数据，不制造记录或计数。
-
-头像菜单中的「好友」进入受登录保护的 `#friends` 页面，支持好友筛选、玩家搜索、附言申请、接受/拒绝/撤回申请、删除好友及对局邀请。所有数据来自 `/api/friends`；页面在打开、窗口重新聚焦、手动刷新及操作完成后更新。界面与接口边界见 [好友页面说明](../../docs/reference/ui/friends.md)。
-
-## 工作台与边界
-
-- `app/shell/` 组合账号、大厅、好友等页面，顶栏也在这里接入好友提醒。
-- `features/account/remoteTransport.ts` 负责账号操作，`features/lobby/roomsApi.ts` 负责创建、加入和恢复房间，`shared/sessionApi.ts` 读取当前会话资料。
-- `features/account/recordsTransport.ts` 与 `Records.tsx`：自己的和有权查看的玩家历史对局、收藏与胜率统计。
-- `features/admin/`：仅管理员可访问的账号搜索、状态变更、房间管理与 AI 预设维护，沿用后端 `/api/admin` 鉴权。
-- `features/admin/AdmissionPanel.tsx`：注册准入面板，插件列表与插件管理页在同一个 `admin-body panel` 内切换；登记表把插件 id 映射到插件自己的管理组件，只有登记了的插件行才给出「管理」入口。
-- `features/friends/remoteTransport.ts`：好友、申请和邀请 HTTP 契约校验；`FriendsPage` 展示列表与操作反馈。
-- `shared/network.ts`：协议 v3 连接、请求、重连、ACK、会话错误及成员移除。
-- `features/game/adapter/createRemoteAdapter.ts`：将授权后的服务器 DTO 映射到现有工作台；不导入核心规则引擎。
-- `features/game/GameRoom.tsx` 组合普通房间与独立模拟器共用的工作台。座位和选择分别在 `seats/`、`selection/`，准备、夜间和白天交互分别在 `preparation/`、`night/`、`day/`。房间信息、日志与其他独立面板分别在 `room/`、`journal/`、`panels/`。
-- `shared/roles/` 提供对局、百科和战绩所用的角色目录与图标。`test/` 按功能组织，共用快照留在 `test/fixtures/`。
-- `test/fixtures`：显式 DTO 与展示快照，仅供组件测试；测试交互容器只记录命令和接收指定快照。
-
-准备阶段的座位数、剧本、就绪清单来自公共 `setup`；角色预设与通用配置候选仅在获授权的 `configuration` 中展示。增删座位、切换剧本、预设/清空/随机角色及配置要求均发送服务端命令。开场只提交房间 ID，等待服务器接受；首夜发牌前的排队决策也可操作。可选角色和能力以服务端注册角色与候选列表为准，静态角色美术或说明不代表能力已实现。
-
-夜晚保留组合信息、单/多目标、角色、阵营与信息答复；必须显式提交，不自动确认。只有当前决策的未完成选择可暂存在组件或适配器内存。白天保留公聊计时、提名、对话、逐座投票、死亡票确认、处决与下一夜；浏览器显示服务器期限，不自行结算。公开声明和说书人处死使用实际命令。不提供虚构聊天、时间编辑、暂停、任意状态编辑或角色体验开关。
-
-个人主页的「我的对局」按本人参与关系列出正式房间、演练对局及历史迁移对局，可筛选阵容、说书人、状态和来源，翻页查看参与者、正式事件与公开聊天。收藏沿用最近 20 场战绩引用、最多 20 场收藏的窗口，滑出窗口的独立档案仍可查看。「胜率统计」按全真人玩家阵容的已结算正式对局计算，零场次显示 `—`。好友及房间成员的主页只展示按设置可见的汇总统计。
-
-管理员头像菜单提供「后台管理」（`#admin`）。支持账号搜索、状态筛选、分页、启用/停用，房间筛选、分页和解散，以及 AI 预设维护。停用和解散先显示影响说明与确认弹窗；管理员账号不能被网页停用。角色授予继续使用服务端 `account:role` 命令。
-
-设置和后台管理的当前分类写入哈希路由（例如 `#settings/ai`、`#admin/rooms`），刷新及会话校验后保留。后台的账号、房间、邀请码、对局记录与 AI 调试保留浏览筛选、分页位置和已打开的详情；浏览状态存入按账号隔离的 `sessionStorage`，在当前浏览器标签页内恢复。刷新仍重新鉴权并读取服务端数据；密码、密钥、编辑表单和详情正文不写入浏览缓存。缓存不可用或损坏时回退为默认浏览状态。
-
-后台的「对局记录」可进入该局的「AI 调试」，调试详情也可返回对应对局。调试页按模型、任务、操作者、对局、状态和时间筛选物理调用，选中后查看完整请求、原始响应、解析及执行结果。下载 JSON 时服务端重新校验管理员权限。
-
-后台「注册准入」面板内的邀请码管理提供限次数、限时间、永久三类邀请码的生成、链接复制、状态列表与撤销；复制失败时可手动选取。它没有独立标签页，从邀请码插件行的「管理」在面板内打开；旧的 `#admin/invitations` 深链不兼容，会回落到后台账号管理。受邀注册遵循同一验证码开关，无效或过期邀请码有明确提示。页面不发送邮件。
-
-后台的「AI 预设」维护可供账号选择的 OpenAI 兼容服务：新增、编辑名称与完整接口地址、禁用/启用与物理删除。编辑地址会递增修订号，使引用该预设的账号旧密钥失效；禁用可恢复，删除后记录与地址从数据库移除，引用它的账号条目因预设缺失而不可用。清理凭据（`cleanup`）目前只有接口，页面未提供入口；账号侧的模型条目配置界面尚未实现。
-
-角色真相、醉毒、候选和私密信息是否可见由服务端投影决定。请求接受后的异步失败通过带请求标识的 `operation.failed` 显示并刷新；该事件不带序列，不参与 ACK。断线后重新获取完整快照并拒绝旧连接消息。
-
-## 视觉与交互
-
-功能样式随页面或面板归档，例如 `features/game/night/night-actions.css`。全局主题位于 `styles/atmosphere.css`；本地字体来源与授权见 `public/fonts/README.md`。双面板、座位头像选项、死亡标记、跨面板选择后焦点/滚动恢复、黎明通知和减少动态效果支持保留。`shared/motion.tsx` 和 `shared/feedback.ts` 提供过渡与可降级反馈。
-
-设置页「外观」提供「减少动态效果」开关，偏好写入当前浏览器的 `localStorage`（`ticktale.reduce-motion`，默认 `off`），开启后等同系统减弱动效并在根节点设置 `data-reduce-motion`；系统已开启减弱动效时始终生效。`shared/motionPreference.ts` 统一提供 `prefersReducedMotion()` / `useReducedMotion()` 供脚本判断。
-
-`styles/mobile.css` 收拢手机端的顶栏、字号和间距，输入框保留 16px。900px 及以下内容面板改为整页滚动，投票历史也随页面展开，避免短面板或滚动边界阻断手势。600px 及以下提供圆桌/座位列表切换，10 座起默认列表，座位头像保持 48px；桌面继续使用环形座位与独立面板滚动。原生确认弹窗保留独立滚动与焦点约束。
-
-## Live2D 看板娘
-
-左下角看板娘在设置页选择「关闭 / 仅对局中 / 全局」，默认关闭；偏好写入当前浏览器的 `localStorage`（`ticktale.live2d.mode`），不随账号同步。模型可在同一区域选择 `1`、`2`、`3`（显示名暂为占位「模型 1/2/3」），偏好写入 `ticktale.live2d.model`，默认 `1`。三个模型共用一套拖动位置和缩放尺寸（`ticktale.live2d.layout`），高度按各自 moc3 画布比例换算。系统开启减少动态效果时不加载，900px 及以下缩小显示。看板娘可整块拖动、右下角缩放，位置和尺寸写出后超出视口时自动收回。运行资源位于 `public/live2d/{1,2,3}`（1024px WebP 纹理，三包合计约 1.8 MB）；看板娘恒为静音，打包时已剔除动作音频。源模型只在本地 `resources/live2d/<id>`，用脚本重新生成：
+在仓库根目录使用 Node.js 22.12 或更高版本与 pnpm 10.8.1。首次使用安装依赖，按终端提示为本地账号设置密码。下面的账号资料可自行替换。
 
 ```sh
-python scripts/live2d/prepare-mascot.py        # 生成全部模型
-python scripts/live2d/prepare-mascot.py 2      # 只生成模型 2
-pnpm check:live2d
+pnpm install --frozen-lockfile
+pnpm account:create --username keeper --email keeper@example.com --display-name "说书人"
+pnpm dev
 ```
 
-`l2d@2.1.1` 由 `patches/l2d@2.1.1.patch` 修补，跳过只有表情、没有动作文件的分组。升级依赖或替换模型前先跑模型校验，并在浏览器确认没有 404、动作可播放。
+已有账号可直接 `pnpm dev`。默认本地注册关闭，没有内置密码。默认 PGlite 数据位于 `.data/ticktale`，使用账号命令前先停掉占用同一数据库的服务。联机游客也能试真人房，临时线下体验可打开 `/storyteller/`。
 
-## 大厅界面
+- `pnpm dev` 在存在时读取 `apps/server/.env`，一起启动 Web 和主服务。要分别调试可用两个终端运行 `pnpm dev:server` 与 `pnpm dev:web`。需要语音环境时参照[公共与私聊语音](../../docs/guides/operations/PublicVoice.md)使用 `pnpm dev:voice`。
+- 访问 `http://127.0.0.1:5173/`。[Vite](vite.config.ts)固定开发端口 5173，代理 `/api` 和 `/ws` 到本机 8787。登录、房间和模拟都依赖主服务。浏览器仅访问当前来源，避免在本机调试时混用主机名导致 Cookie 不一致。
+- 静态资源来自仓库根 [public](../../public/)。生产构建目标为 ES2022，输出 `apps/web/dist`。入口包括[主应用](index.html)、[游客说书](storyteller/index.html)、[百科阅读](wiki-reading.html)和[大厅预览](clock-lobby-preview.html)。部署要提供这些实际文件，哈希导航在浏览器内处理。代理同源 API、`/ws` 和 `/ws/voice` 的升级请求，语音媒体通道按部署指南另行配置。
 
-设置页「外观」提供「默认大厅界面」，可选经典大厅（钟盘卡片式）或星空大厅（3D 星环）。偏好写入当前浏览器的 `localStorage`（`ticktale.lobby.view`，默认 `2d`），不随账号同步；`#lobby` 路由按偏好渲染，`#lobby-3d` / `#lobby-2d` 可显式强制某一种（两者只影响当前路由，不改偏好）。星空大厅需要 WebGL，不支持的设备自动回退为列表视图。
+## 从页面找到代码
 
-Vitest 覆盖实际传输、验证码/密钥、恢复/失效、准备命令、隐私投影、决策、投票展示、几何布局、焦点和通知。规则及多人结算测试属于核心与服务端包；前端测试不复制其业务引擎。工作台实现约定见 `src/features/game/IMPLEMENTATION.md`。
+| 范围 | 读代码的起点 |
+| --- | --- |
+| 引导与路由 | [main.tsx](src/main.tsx) 安装主题和动效偏好，[bootstrap.tsx](src/bootstrap.tsx) 加载 [app.css](src/styles/app.css)，[App](src/app/App.tsx) 切换账号、房间与模拟，[AccountLobby](src/app/shell/AccountLobby.tsx) 处理登录和大厅页面 |
+| 账号、邀请、房间 | [账号 HTTP](src/features/account/remoteTransport.ts)、[会话](src/shared/sessionApi.ts)、[房间 HTTP](src/features/lobby/roomsApi.ts)、[房间邀请](src/features/lobby/RoomInvitation.tsx) |
+| 传输与工作台 | [network](src/shared/network.ts)、[适配器](src/features/game/adapter/createRemoteAdapter.ts)、[GameRoom](src/features/game/GameRoom.tsx)、[房间布局](src/features/game/room/RoomWorkspaceLayout.tsx) |
+| 选择与行动 | [座位](src/features/game/seats/)、[选择](src/features/game/selection/)、[准备](src/features/game/preparation/)、[行动卡](src/features/game/actions/)、[夜间](src/features/game/night/)、[白天](src/features/game/day/)、[日志](src/features/game/journal/) |
+| 单设备工作区 | [账号入口](src/features/single-player/SinglePlayerPage.tsx)、[模拟会话](src/features/single-player/session.ts)、[现场代录和交接](src/features/single-player/live-storytelling/)、[独立游客入口](src/storyteller.tsx) |
+| 共享资料 | [角色目录与图标](src/shared/roles/)、[剧本工坊](src/features/scripts/)、[百科](src/features/wiki/)、[记录](src/features/records/) |
+| 页面与后台 | [个人主页](src/features/account/ProfilePage.tsx)、[设置](src/features/account/SettingsPage.tsx)、[好友](src/features/friends/FriendsPage.tsx)、[后台分类](src/features/admin/AdminNavigation.tsx) |
+
+[包清单](package.json)中 `@ticktale/protocol` 提供请求、响应和事件契约。Web 也直接使用 `@ticktale/core`、`@ticktale/content`、`@ticktale/characters` 导出的共享常量、资料和文案。改动前区分浏览器可用的导出与服务端执行路径。不能用本地目录或测试快照生成对局真相。
+
+## 账号与准入
+
+[登录和注册](src/features/account/AuthForms.tsx)读取 `/api/config`。`captchaEnabled` 同时控制两种表单，启用时从 `/api/auth/captcha` 取得挑战，关闭时省略验证码字段。`admissionPlugins` 为空则注册未开放，多种方式按插件的 `fields` 展示。`#register?code=:code` 可预填已启用的邀请码插件。注册成功转登录，认证以 Cookie 和 `GET /api/auth/me` 为准。标签页缓存只能协助导航。
+
+设置、百科与后台支持分类深链。首次会话检查、登录失效、换号和其他标签页退出时复核授权。`#admin` 需要管理员身份，服务端逐请求复核权限。后台按账号保留当前标签页内的浏览筛选、翻页和已打开项目标识，恢复后重新读取内容。不要缓存密钥或密码。
+
+- [注册准入](src/features/admin/AdmissionPanel.tsx)从插件行进入邀请码管理，可生成限次、限时或永久码并撤销。同一面板切换列表和管理视图。服务端启用方式见[准入配置](../../docs/guides/operations/RegistrationAdmission.md)。
+- 账号和房间管理支持查找、筛选及受权限限制的变更。授予角色走 `pnpm account:role`。后台还提供对局记录、游客统计、语音、头像框、气泡、卡背、AI 日志、模型预设、体验额度和服务器状态。仅在获授权的管理页面查看调用详情，截图与排障材料要去除私密内容。
+
+## 大厅、联机和单设备
+
+`#lobby` 默认进入经典[时钟大厅](../../docs/reference/ui/clock-lobby.md)。在「设置 → 显示」选择默认大厅，`#lobby-2d` 与 `#lobby-3d` 只指定本次视图。星空大厅缺少 WebGL 2 或场景加载失败时可使用列表。游客联机直接进入建房和加房流程。
+
+1. 「联机对局」打开创建或加入。创建时房间密钥**选填**，手动加入使用六位数字房号，有密钥才需验证。普通链接沿用当前准入要求，免密链接可以转发，指定好友的有效邀请可直接接受。密钥错误等候时间由服务端返回。联机游客连续 24 小时无活动后失效。
+2. 房主初始兼任真人说书人。准备期可转交主持、交给 AI 主持、安排真人和添加 AI 玩家。公开 `setup` 与授权 `configuration` 分开读取。真人主持先核对并分发，再处理发牌选择和首夜。AI 主持由房主完成开场检查后启动。
+3. 联机 WebSocket 使用 [PROTOCOL_VERSION](../../packages/protocol/src/version.ts) **19**。建连和重连用 `session.get` 恢复。带序列事件按协议确认，`operation.failed` 无序列，按请求 ID 去重并补读快照。`room.removed` 清理房间，账号是否可用另行检查。刷新无法重建已关闭或服务重启丢失的内存房间。
+4. 文字频道有 `public`、`direct`、`evil`，分别按房间、对话双方、首日邪恶群成员和说书人授权。[语音](src/features/game/voice/VoiceRoom.tsx)有公聊和同桌已入座真人之间的一对一私聊。挂断、静音与暂停本房语音不改变文字频道和游戏连接。
+5. [单人模拟](../../docs/guides/gameplay/simulator.md) 使用 `manual`，一个账号按虚拟身份切换和操作。[线下说书](../../docs/guides/gameplay/live-storytelling.md) 使用 `live-storytelling`，一台设备由主持代录，临时展示和解锁单独授权。二者复用工作台，经 `/api/single-player` 服务执行。账号支持多份线下存档，游客独立入口只能临时恢复一局，连续一小时无活动后失效。
+
+## 设置、好友与记录
+
+**模型配置**位于 `#settings/ai`。[AiSettings](src/features/account/AiSettings.tsx)已接入 `/api/accounts/me/ai-settings` 的读取、保存、清除，以及 `/mode` 来源切换和 `/test` 连通性检测。账号可选平台免费体验或个人模型，来源之间不会自动切换。个人配置最多 5 条，默认主模型失败后按顺序尝试备用。编辑时区分保留已存密钥与必须重填的情况，页面不回显明文。服务端未启用、预设失效、体验额度耗尽与模型不可达分别提示。
+
+[后台预设](src/features/admin/AiPresets.tsx)维护服务地址与能力声明，变更地址后引用旧修订的密钥需重填。AI 说书人取选择时账号配置，AI 玩家取开局时房主配置。模型服务会收到相应角色和行动资料。运行条件见[运行指南](../../docs/guides/operations/Runtime.md)。
+
+**好友与资料**使用真实接口。`#friends` 提供搜索、备注、申请、好友管理与对局邀请，头像菜单提示待处理项。列表刷新和并发处理见[好友说明](../../docs/reference/ui/friends.md)。头像、头像框、气泡主题和卡背随账号保存。聊天按发送者读取主题，缺少可用主题时用原生气泡。
+
+**记录与胜率**分别读取。[GameArchive](src/features/records/GameArchive.tsx)通过 `/api/games` 读取本人对局，后台使用 `/api/admin/games`。支持按来源、阵容、主持和状态等筛选，查看参与者、事件与公开聊天。最近 20 场符合战绩资格的对局可新增收藏，收藏上限 20 场。独立档案的可查范围与收藏窗口分开。
+
+[胜率统计](src/features/account/Records.tsx)按已结算且合格的全真人玩家正式对局计算。AI 主持本身不排除统计，AI 玩家、游客局与模拟类对局不计。外部访问遵守所有人、仅好友或仅自己设置。含游客的档案仅管理员可看，结束后保留 90 天。详见[档案与保留策略](../../docs/reference/platform/archives.md)。
+
+## 样式、动效与看板娘
+
+[分端布局](src/styles/layouts/README.md)按 900px 分界。桌面房间双栏独立滚动，窄屏底栏切换，聊天另有列表和对话导航。窄屏默认 13 座起用列表，选人回圆桌。共享窄屏顶栏正文 40px，600px 及以下游戏界面 44px，另加顶部安全区。底栏、选择控件和键盘独立留位。
+
+「设置 → 显示」的界面主题、默认大厅、减少动态效果和看板娘存在当前浏览器。`ticktale.theme` 默认跟随系统，`ticktale.lobby.view` 默认 `2d`。`ticktale.reduce-motion` 或系统任一开启减少动态效果时，[统一判断](src/shared/motionPreference.ts)生效。[全局通知](src/shared/ui/ToastViewport.tsx)按调用显示，持续错误仍须在相应区域可见。
+
+[看板娘](src/features/live2d/MascotLayer.tsx)默认关闭，可选仅对局或全局。`ticktale.live2d.mode`、`ticktale.live2d.model`、`ticktale.live2d.layout` 分别保存模式、模型与共用位置尺寸。三套[模型](src/features/live2d/models.ts)按画布比例显示，支持拖动、缩放与越界回收。减少动态效果时不挂载。静态资源在 [public/live2d](../../public/live2d/)，运行时静音。
+
+维护模型时才需本地源素材 `resources/live2d/<id>`。用 `python scripts/live2d/prepare-mascot.py 2` 单独生成模型 2，省略编号会重新生成全部。检查 [l2d 补丁](../../patches/l2d@2.1.1.patch)对仅含表情分组的处理，运行 `pnpm check:live2d`，再核对资源请求、动作和缩放。
+
+## 按改动验证
+
+在根目录选用所需命令。组件测试使用 [fixtures](test/fixtures/) 中的显式 DTO 和投影，规则结算、真实多身份通信和持久化还要看对应服务端与领域测试。
+
+| 目标 | 命令 |
+| --- | --- |
+| Web 类型 | `pnpm --filter @ticktale/web typecheck` |
+| 相关测试目录，例如房间 | `pnpm --filter @ticktale/web exec vitest run test/game` |
+| Web 全部或按层 | `pnpm test:web`，也可用 `pnpm --filter @ticktale/web test:fast` 或 `pnpm --filter @ticktale/web test:slow` |
+| Web 构建 | `pnpm --filter @ticktale/web build` 先检查类型，再执行 Vite 构建 |
+| 根构建 | `pnpm build` 先校验百科清单，再构建 Web |
+| 单独预览百科 | 依次运行 `pnpm --filter @ticktale/web wiki:local:build` 和 `pnpm --filter @ticktale/web wiki:local:preview`，使用独立的 `.data/wiki-preview` |
+
+涉及交互时按影响检查键盘返回、900 / 901px 切换、长昵称、弱动效、重连、换号与私密信息边界。独立预览页用于检查展示，联机鉴权与回执要连接主服务核对。

@@ -24,7 +24,7 @@ export interface AccountHttpTestKitOptions {
    * 覆盖默认白名单（仅 open）。回调拿到与 AccountServices 共用的邀请码服务实例，
    * 邀请码插件的消耗与回滚才会落在同一份仓库视图上。
    */
-  readonly admissionPlugins?: (deps: { invitationCodes: InvitationCodeService }) => readonly AdmissionPlugin[];
+  readonly admissionPlugins?: (deps: { invitationCodes: InvitationCodeService; subjects: ReturnType<typeof createInMemoryAccountRepository>['subjects'] }) => readonly AdmissionPlugin[];
   /** 注入会抛错的状态仓库，用来验证「读失败按 500 处理且不回退为全部启用」。 */
   readonly admissionPluginStateRepository?: AdmissionPluginStateRepository;
 }
@@ -39,14 +39,14 @@ export function createAccountHttpTestKit() {
       await repository.insert({
         id: `${role}-1` as AccountId, username: role, email: `${role}@qq.com`,
         displayName: role, avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false,
-        passwordHash: 'unused-fixture-hash', status: 'active', role, createdAt: now(), lastActiveAt: null,
+        sessionEpoch: 0, browserEpoch: 0, browserId: null, passwordHash: 'unused-fixture-hash', status: 'active', role, createdAt: now(), lastActiveAt: null,
       });
     }
     const invitationCodeRepository = createInMemoryInvitationCodeRepository();
     const invitationCodes = createInvitationCodeService({ repository: invitationCodeRepository, now });
-    const admissionPlugins = (options.admissionPlugins ?? (() => [createOpenAdmissionPlugin()]))({ invitationCodes });
+    const admissionPlugins = (options.admissionPlugins ?? (() => [createOpenAdmissionPlugin()]))({ invitationCodes, subjects: repository.subjects });
     const services = createAccountServices(
-      repository, createInMemoryFriendRepository(), createMemoryRecordRepositories(),
+      repository, createInMemoryFriendRepository(repository), createMemoryRecordRepositories(),
       invitationCodeRepository, createInMemorySessionStore(), {
         sessionTtlMs: 30 * 86_400_000,
         admissionPlugins,

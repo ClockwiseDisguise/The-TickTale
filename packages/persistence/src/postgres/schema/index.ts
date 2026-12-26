@@ -7,7 +7,7 @@ export { bubbleThemes } from './bubble-themes.js';
 export { cardBacks } from './card-backs.js';
 export { accountScriptPreferences, customScriptRefs, customScripts } from './custom-scripts.js';
 export { accountAiSettings } from './ai-settings.js';
-export { accountAiTrialUsage, aiTrialConfig, aiTrialDailyUsage } from './ai-trial.js';
+export { accountAiTrialUsage, aiTrialAttempts, aiTrialConfig, aiTrialDailyUsage } from './ai-trial.js';
 export { invitationCodes } from './invitation-codes.js';
 export { friendRequests, friendships } from './friends.js';
 export {
@@ -16,5 +16,5 @@ export {
 } from './game-results.js';
 export { llmRequestRecords } from './llm-request-records.js';
 export { registrationSubjects } from './registration-subjects.js';
-export { storySaves } from './story-saves.js';
+export { storySaves, guestStorySaves, storyDemoHints } from './story-saves.js';
 export { modeUsage, guestVisits, guestEntries } from './mode-usage.js';

@@ -114,6 +114,12 @@ div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
 @media (max-width: 360px) {
   .mobile-room-header__info .live-save-switch svg { display: none; }
 }
+.room-options__account .account-menu__trigger { width: 100%; justify-content: flex-start; color: var(--text); min-height: 44px; }
+.room-options__account .account-menu__trigger:is(:hover,:focus-visible,[aria-expanded=true]) { background: var(--surface-soft); }
+.room-options__account .account-menu__name { display: block; }
+.room-options__account .account-menu__trigger > svg { margin-left: auto; }
+.room-options__account .account-menu__panel { position: static; width: 100%; max-height: none; box-shadow: none; }
+.room-options__account .account-menu__label { display: none; }
 .live-save-dialog .modal { overflow-wrap: anywhere; max-height: min(76dvh, 680px); }
 .live-save-dialog .modal__body p { margin: 8px 0; }
 .live-save-details { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }

@@ -35,6 +35,26 @@ export function createPostgresFriendRepository<TResult extends PgQueryResultHKT>
     remark: row.accountLow === viewerId ? row.remarkLow : row.remarkHigh,
   });
 
+  async function lockPair(tx: typeof database, low: AccountId, high: AccountId) {
+    for (const id of [low, high]) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`);
+  }
+
+  async function createLocked(tx: typeof database, low: AccountId, high: AccountId, createdAt: number, limit: number):
+  Promise<CreateFriendshipResult> {
+    const existing = await tx.select({ createdAt: friendshipTable.createdAt }).from(friendshipTable)
+      .where(and(eq(friendshipTable.accountLow, low), eq(friendshipTable.accountHigh, high))).limit(1);
+    if (existing.length) return 'exists';
+    for (const id of [low, high]) {
+      const counts = await tx.select({ value: sql<number>`count(*)::int` }).from(friendshipTable)
+        .where(or(eq(friendshipTable.accountLow, id), eq(friendshipTable.accountHigh, id)));
+      if ((counts[0]?.value ?? 0) >= limit) return 'limit-reached';
+    }
+    const inserted = await tx.insert(friendshipTable)
+      .values({ accountLow: low, accountHigh: high, createdAt })
+      .onConflictDoNothing().returning({ accountLow: friendshipTable.accountLow });
+    return inserted.length ? 'created' : 'exists';
+  }
+
   return {
     async listFriends(accountId) {
       const rows = await database.select().from(friendshipTable)
@@ -54,19 +74,8 @@ export function createPostgresFriendRepository<TResult extends PgQueryResultHKT>
     async createFriendship(left, right, createdAt, limit): Promise<CreateFriendshipResult> {
       const [low, high] = pairOf(left, right);
       return database.transaction(async (tx) => {
-        for (const id of [low, high]) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`);
-        const existing = await tx.select({ createdAt: friendshipTable.createdAt }).from(friendshipTable)
-          .where(and(eq(friendshipTable.accountLow, low), eq(friendshipTable.accountHigh, high))).limit(1);
-        if (existing.length) return 'exists';
-        for (const id of [low, high]) {
-          const counts = await tx.select({ value: sql<number>`count(*)::int` }).from(friendshipTable)
-            .where(or(eq(friendshipTable.accountLow, id), eq(friendshipTable.accountHigh, id)));
-          if ((counts[0]?.value ?? 0) >= limit) return 'limit-reached';
-        }
-        const inserted = await tx.insert(friendshipTable)
-          .values({ accountLow: low, accountHigh: high, createdAt })
-          .onConflictDoNothing().returning({ accountLow: friendshipTable.accountLow });
-        return inserted.length ? 'created' : 'exists';
+        await lockPair(tx, low, high);
+        return createLocked(tx, low, high, createdAt, limit);
       });
     },
     async deleteFriendship(left, right) {
@@ -125,7 +134,7 @@ export function createPostgresFriendRepository<TResult extends PgQueryResultHKT>
     async createRequest(request, limits: FriendRequestLimits): Promise<CreateFriendRequestResult> {
       const [low, high] = pairOf(request.fromId, request.toId);
       return database.transaction(async (tx) => {
-        for (const id of [low, high]) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`);
+        await lockPair(tx, low, high);
         const existingFriendship = await tx.select({ createdAt: friendshipTable.createdAt }).from(friendshipTable)
           .where(and(eq(friendshipTable.accountLow, low), eq(friendshipTable.accountHigh, high))).limit(1);
         if (existingFriendship.length) return 'already-friends';
@@ -147,6 +156,30 @@ export function createPostgresFriendRepository<TResult extends PgQueryResultHKT>
           .where(and(eq(requestTable.accountLow, low), eq(requestTable.accountHigh, high))).limit(1);
         if (probe.length) return 'exists';
         throw new Error('friend request id collision');
+      });
+    },
+    async acceptRequest(requestId, toId, at, limit) {
+      return database.transaction(async tx => {
+        const match = and(eq(requestTable.id, requestId), eq(requestTable.toId, toId));
+        // 首次查询只用于确定锁顺序，锁定后再次核验申请方向及归属。
+        const [hint] = await tx.select({ fromId: requestTable.fromId }).from(requestTable).where(match);
+        if (!hint) return { status: 'not-found' as const };
+        const [low, high] = pairOf(hint.fromId, toId);
+        await lockPair(tx, low, high);
+        const accounts = await tx.select().from(schema.accounts).where(inArray(schema.accounts.id, [low, high]))
+          .orderBy(schema.accounts.id).for('update');
+        const requester = accounts.find(a => a.id === hint.fromId);
+        if (requester?.status !== 'active' || accounts.find(a => a.id === toId)?.status !== 'active') {
+          return { status: 'account-not-found' as const };
+        }
+        const owned = and(match, eq(requestTable.fromId, hint.fromId));
+        const [pending] = await tx.select().from(requestTable).where(owned).for('update');
+        if (!pending) return { status: 'not-found' as const };
+        const status = await createLocked(tx, low, high, at, limit);
+        if (status === 'limit-reached') return { status };
+        const consumed = await tx.delete(requestTable).where(owned).returning({ id: requestTable.id });
+        if (consumed.length !== 1) throw new Error('friend request consumption failed');
+        return status === 'created' ? { status, requester } : { status };
       });
     },
     async declineRequest(requestId, acceptorId) {

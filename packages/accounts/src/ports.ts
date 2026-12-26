@@ -23,6 +23,15 @@ export interface AccountListPage {
   readonly total: number;
 }
 
+export interface SessionCommit {
+  readonly accountId: AccountId;
+  readonly expectedPasswordHash: string;
+  readonly sessionEpoch: number;
+  readonly observedBrowserEpoch: number;
+  readonly browserId: string | null;
+  readonly browserEpoch: number | null;
+}
+
 /**
  * 账号仓库由 persistence 实现。读方法返回快照，不泄漏可写存储引用；
  * 存储故障原样抛出，不用 undefined / false 伪装成查无记录或重复用户名。
@@ -48,6 +57,7 @@ export interface AccountRepository {
    * 应抛错；不能当重名吞掉。数据库实现必须用唯一约束，不能把先查再写当作并发保护。
    */
   insert(account: Account): Promise<AccountInsertResult>;
+  insertBound(account: Account, subjectId: string, now: () => number): Promise<AccountInsertResult>;
   /**
    * 原子地只更新 active 账号的昵称，返回更新后的快照；不存在/停用返回
    * undefined。不能整条覆盖，否则会抹掉并发的停用或密码变更。
@@ -96,14 +106,14 @@ export interface AccountRepository {
    * 必须由存储原子判定，返回 email-taken 时不得改动旧记录。
    */
   updateEmail(id: AccountId, email: string): Promise<AccountEmailUpdateResult>;
-  /**
-   * 管理端重置密码：不要求账号 active；只写摘要，不覆盖其他字段。
-   * 账号不存在返回 undefined。
-   */
+  /** 校验签发时的账号及浏览器版本，成功才切换浏览器。 */
+  commitSession(input: SessionCommit): Promise<Account | undefined>;
+  bumpSessionEpoch(id: AccountId): Promise<Account | undefined>;
+  /** 管理端重置密码，同时撤销该账号所有旧会话。 */
   updatePasswordHash(id: AccountId, passwordHash: string): Promise<Account | undefined>;
   /**
    * 幂等地把账号置为 disabled，返回更新后的快照；不存在返回 undefined。
-   * 只改状态，不覆盖其他字段，避免抹掉并发的资料写入。
+   * 从 active 切换时递增会话代次，不覆盖并发的资料写入。
    */
   disable(id: AccountId): Promise<Account | undefined>;
   /** 幂等地把账号置回 active；不存在返回 undefined，只改状态。 */
@@ -206,15 +216,29 @@ export interface AiPresetRecord {
   readonly disabledAt: number | null;
 }
 
+export interface AiPresetPatch {
+  readonly name?: string;
+  readonly baseUrl?: string;
+  readonly docsUrl?: string | null;
+  readonly capabilities?: AiModelCapabilities | null;
+  readonly disabledAt?: number | null;
+  readonly cleanup?: true;
+}
+
+export interface VersionedAiPreset {
+  readonly record: AiPresetRecord;
+  readonly rowVersion: number;
+}
+
 export interface AiPresetRepository {
   /** 默认只返回未禁用条目；includeDisabled 供管理员列表与账号配置解析使用。 */
   list(includeDisabled: boolean): Promise<readonly AiPresetRecord[]>;
   /** 管理员需要读取禁用条目以便启用或修改。 */
   find(id: string): Promise<AiPresetRecord | undefined>;
   insert(record: AiPresetRecord): Promise<void>;
-  update(record: AiPresetRecord): Promise<void>;
-  /** 物理删除；删除不存在的条目是空操作。 */
-  delete(id: string): Promise<void>;
+  findVersioned(id: string): Promise<VersionedAiPreset | undefined>;
+  patch(id: string, expectedVersion: number, patch: AiPresetPatch, at: number): Promise<AiPresetRecord | undefined>;
+  delete(id: string, expectedVersion: number): Promise<AiPresetRecord | undefined>;
 }
 
 /** 自定义剧本本体；roles 保存后端 RoleId，creatorId 只用于展示与统计。 */
@@ -320,11 +344,8 @@ export interface SessionStore {
   insert(session: SessionRecord): Promise<boolean>;
   /** 删除不存在的会话是空操作；存储故障仍须抛出。 */
   delete(tokenHash: string): Promise<void>;
-  /**
-   * 删除该账号的全部会话；没有会话是空操作，存储故障仍须抛出。
-   * 用于重置密码后让旧凭据签发的会话立即失效。
-   */
-  deleteByAccount(accountId: AccountId): Promise<void>;
+  /** 提供代次时仅删除早于该代次的会话；存储故障仍须抛出。 */
+  deleteByAccount(accountId: AccountId, beforeEpoch?: number): Promise<void>;
 }
 
 export interface PasswordHasher {
@@ -346,6 +367,7 @@ export interface SessionTokens {
 export type AiTrialPreferenceMode = 'auto' | 'trial' | 'personal';
 
 export interface AiTrialConfigRecord {
+  readonly configVersion: number;
   readonly enabled: boolean;
   readonly presetId: string | null;
   readonly presetRevision: number;
@@ -361,6 +383,7 @@ export interface AiTrialConfigRecord {
 }
 
 export interface AccountAiTrialRecord {
+  readonly resetGeneration: number;
   readonly accountId: AccountId;
   readonly mode: AiTrialPreferenceMode;
   /** 仅标记 usedRequests 所属的额度周期。旧的累计记录或从未调用的账号为 null。 */
@@ -390,9 +413,26 @@ export interface AiTrialTotalsRecord {
   readonly outputTokens: number;
 }
 
+export interface TrialReservationInput {
+  readonly attemptId: string;
+  readonly accountId: AccountId;
+  readonly periodKey: string;
+  readonly configVersion: number;
+  readonly presetId: string;
+  readonly presetRevision: number;
+  readonly aiSeatCount: number;
+  readonly hasPersonalCredentials: boolean;
+}
+
+export interface TrialTokenUsage {
+  readonly inputTokens: number;
+  readonly cachedTokens: number;
+  readonly outputTokens: number;
+}
+
 export interface AiTrialRepository {
   getConfig(): Promise<AiTrialConfigRecord | undefined>;
-  saveConfig(record: AiTrialConfigRecord): Promise<AiTrialConfigRecord>;
+  saveConfig(record: Omit<AiTrialConfigRecord, 'configVersion'>): Promise<AiTrialConfigRecord>;
   getAccountUsage(accountId: AccountId): Promise<AccountAiTrialRecord | undefined>;
   listAccountUsages(limit?: number): Promise<readonly AccountAiTrialRecord[]>;
   setAccountMode(accountId: AccountId, mode: AiTrialPreferenceMode, at: number): Promise<AccountAiTrialRecord>;
@@ -403,7 +443,11 @@ export interface AiTrialRepository {
   ): Promise<AccountAiTrialRecord>;
   getDailyUsage(periodKey: string): Promise<AiTrialDailyUsageRecord | undefined>;
   getTotals(): Promise<AiTrialTotalsRecord>;
-  /** 原子扣减 1 次调用次数（同步计入账号与今日全站）。 */
+  reserve(input: TrialReservationInput, now: () => number): Promise<boolean>;
+  dispatch(attemptId: string, at: number): Promise<boolean>;
+  cancel(attemptId: string, at: number): Promise<void>;
+  settle(attemptId: string, tokens: TrialTokenUsage, at: number): Promise<void>;
+  /** 补录历史用量。在线请求只能通过 reserve / dispatch / settle 记账。 */
   recordRequest(accountId: AccountId, periodKey: string, at: number): Promise<void>;
   /** 累加单次请求的实际 Token 消耗。 */
   recordTokens(

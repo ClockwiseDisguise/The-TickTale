@@ -76,3 +76,15 @@ examples/
 artifacts/
 .data/
 .qoder/
+tmp/
+.codex-attachments/
+.superpowers/
+
+# 补充本地与缓存忽略规则
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/docs/learning/
+/scripts/md-to-pdf.mjs
+/scripts/docs-pdf.local.mjs
+/.mcp.json

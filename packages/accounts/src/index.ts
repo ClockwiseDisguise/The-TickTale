@@ -39,8 +39,8 @@ export type {
 } from './administration.js';
 export type {
   AccountAiTrialRecord, AccountEmailUpdateResult, AccountInsertResult, AccountListOptions, AccountListPage, AccountRepository,
-  AiPresetRecord, AiPresetRepository, AiSettingsRecord, AiSettingsRepository, AiTrialConfigRecord,
-  AiTrialDailyUsageRecord, AiTrialPreferenceMode, AiTrialRepository, AiTrialTotalsRecord, AssetRecordBase,
+  AiPresetPatch, AiPresetRecord, AiPresetRepository, VersionedAiPreset, AiSettingsRecord, AiSettingsRepository, AiTrialConfigRecord,
+  AiTrialDailyUsageRecord, AiTrialPreferenceMode, AiTrialRepository, AiTrialTotalsRecord, TrialReservationInput, TrialTokenUsage, AssetRecordBase,
   AssetRepository, AvatarFrameRecord,
   AvatarFrameRepository, BubbleThemeRecord, BubbleThemeRepository, CardBackRecord, CardBackRepository,
   CreateCustomScriptResult, CredentialCipher, CustomScriptListOptions, CustomScriptRecord, CustomScriptRef,
@@ -82,7 +82,7 @@ export type {
   AdminAiTrialOverview, AiTrialService, AiTrialServiceDeps, AiTrialUnavailableReason, ResolvedOwnerAiSelection,
   TestAdminAiTrialConfigInput, UpdateAdminAiTrialConfigInput,
 } from './ai-trial.js';
-export { normalizeBaseUrl, resolveAllowedAddresses } from './ai/base-url.js';
+export { normalizeBaseUrl, resolveAllowedAddresses, resolveModelTarget, type ModelAddressLookup } from './ai/base-url.js';
 export { createCredentialCipher, CREDENTIAL_KEY_BYTES } from './ai/credential-cipher.js';
 export { createPasswordHasher } from './auth/password.js';
 export { createSessionTokens } from './auth/token.js';

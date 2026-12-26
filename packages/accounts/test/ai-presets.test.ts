@@ -152,6 +152,16 @@ describe('AI preset service', () => {
     expect(await service.enable('preset-1')).toEqual(enabled);
   });
 
+  it('旧快照不能覆盖清理后的修订号，失败向调用方报告冲突', async () => {
+    const { repository } = createRepository();
+    const { service } = createService(repository);
+    const { id } = await service.create({ name: 'First', baseUrl: 'https://model.example' });
+    const writes = await Promise.allSettled([service.cleanup(id), service.update(id, { name: 'stale' })]);
+    expect(writes[0]).toMatchObject({ status: 'fulfilled', value: { revision: 2 } });
+    expect(writes[1]).toMatchObject({ status: 'rejected', reason: { code: 'version-conflict' } });
+    expect(await repository.find(id)).toMatchObject({ revision: 2, name: 'First' });
+  });
+
   it('increments the revision only when the address changes or credentials are cleaned up', async () => {
     const { repository } = createRepository();
     const { service, tick } = createService(repository);

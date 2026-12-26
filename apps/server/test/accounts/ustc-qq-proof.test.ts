@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AccountId } from '@ticktale/core';
 import type { RegistrationSubjectRepository } from '@ticktale/accounts';
-import { createInMemoryRegistrationSubjectRepository } from '@ticktale/persistence';
 import { createSubjectDigest } from '../../src/infrastructure/admission/subject-digest.js';
 import { createUstcQqProofAdmissionPlugin } from '../../src/infrastructure/admission/ustc-qq-proof.js';
 import { createAccountHttpTestKit, solvedCaptcha } from '../support/account-http-test-kit.js';
@@ -30,21 +29,20 @@ function subjectDigest(studentId = STUDENT_ID): string {
 
 /** 出站一律走注入的 stub：证明页由用例给定，绝不触达真实站点。 */
 async function startUstcServer(options: { studentId?: string; qq?: string } = {}) {
-  const subjects = createInMemoryRegistrationSubjectRepository();
+  let subjects!: RegistrationSubjectRepository;
   const outbound: string[] = [];
   const stub: typeof fetch = async (input) => {
     const url = String(input);
     outbound.push(url);
     return htmlResponse(proofPage(proofCodeFromUrl(url), options.studentId ?? STUDENT_ID, options.qq ?? QQ));
   };
-  const plugin = createUstcQqProofAdmissionPlugin({
-    subjects,
-    digest: createSubjectDigest(SUBJECT_KEY),
-    fetch: stub,
-    outboundIntervalMs: 1,
-    subjectTtlMs: SUBJECT_TTL_MS,
-  });
-  const server = await startServer({}, { admissionPlugins: () => [plugin] });
+  const server = await startServer({}, { admissionPlugins: deps => {
+    subjects = deps.subjects;
+    return [createUstcQqProofAdmissionPlugin({
+      subjects, digest: createSubjectDigest(SUBJECT_KEY), fetch: stub,
+      outboundIntervalMs: 1, subjectTtlMs: SUBJECT_TTL_MS,
+    })];
+  } });
   return { server, subjects, outbound };
 }
 

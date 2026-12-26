@@ -9,6 +9,7 @@ import { createPostgresAccountRepository } from '../src/postgres/repositories/ac
 import { createPostgresStorySaveRepository } from '../src/postgres/repositories/story-save-repository.js';
 
 const alice: Account = {
+  sessionEpoch: 0, browserEpoch: 0, browserId: null,
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
   avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000, lastActiveAt: null,
 };
@@ -31,6 +32,7 @@ describe('PGlite database', () => {
     try {
       await migratePgliteDatabase(first.db);
       expect(await createPostgresAccountRepository(first.db).insert(alice)).toBe('inserted');
+      expect(await createPostgresStorySaveRepository(first.db).claimDemoHint(alice.id)).toBe(true);
       expect(await createPostgresStorySaveRepository(first.db).put(alice.id, save, 0)).toBe('saved');
     } finally {
       await first.client.close();
@@ -40,6 +42,7 @@ describe('PGlite database', () => {
     try {
       await migratePgliteDatabase(second.db);
       expect(await createPostgresAccountRepository(second.db).findByUsername('alice')).toEqual(alice);
+      expect(await createPostgresStorySaveRepository(second.db).claimDemoHint(alice.id)).toBe(false);
       expect(await createPostgresStorySaveRepository(second.db).list(alice.id)).toEqual([save]);
     } finally {
       await second.client.close();

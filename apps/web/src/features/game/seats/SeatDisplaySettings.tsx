@@ -2,13 +2,15 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { BookOpen, ChevronRight, CircleHelp, Ellipsis, EyeClosed, Gamepad2, KeyRound, LogOut, Menu, PenLine, RotateCcw, UserPlus } from 'lucide-react';
 import { RoomVoiceOptions } from '../voice/VoiceRoom';
 import { RoomEndControls, type RoomEndOptions } from '../room/RoomEndControls';
+import { StorytellingDemoHint } from '../../single-player/GuestGuide';
 import './room-options.css';
 import { seatListActive, type SeatView } from './seatView';
 
-export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, gameSettings, endOptions, liveActions, showMenuLabel }: {
+export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, gameSettings, endOptions, liveActions, showMenuLabel, accountMenu }: {
   showMenuLabel?: boolean;
+  accountMenu?: ReactNode;
   endOptions?: RoomEndOptions;
-  liveActions?: { shield?(): void; tutorial?(): void; help?(): void; restart?(): void; restartDisabled: boolean; leave(): void };
+  liveActions?: { shield?(): void; tutorialHint?: { ownerId?: string }; tutorial?(): void; help?(): void; restart?(): void; restartDisabled: boolean; leave(): void };
   gameSettings?: { label: string; open(): void };
   avatars: boolean; onAvatarsChange(value: boolean): void; seatView: SeatView | null; seatCount: number; onSeatViewChange(value: SeatView): void;
   canRename?: boolean; onRename?(): void; canSetRoomKey?: boolean; onSetRoomKey?(): void; onAccessSettings?(): void; themeSwitch?: ReactNode;
@@ -41,6 +43,8 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
       title="更多设置" aria-controls={settingsId} aria-expanded={settings} onClick={() => setSettings(value => !value)}>
       {showMenuLabel ? <><Menu size={17} aria-hidden="true" />菜单</> : <Ellipsis size={21} aria-hidden="true" />}
     </button>
+    {!settings && liveActions?.tutorialHint && liveActions.tutorial &&
+      <StorytellingDemoHint key={liveActions.tutorialHint.ownerId} ownerId={liveActions.tutorialHint.ownerId} start={liveActions.tutorial} menu={trigger} />}
     {settings && <div id={settingsId} className="table-config__popover room-options" role="group" aria-label="房间选项">
       {(canRename || canSetRoomKey || onAccessSettings || gameSettings || endOptions || liveActions?.shield || liveActions?.tutorial || liveActions?.help) && <section>
         {endOptions ? <RoomEndControls options={endOptions} onDismiss={dismiss} /> : <h3>房间与对局</h3>}
@@ -53,7 +57,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
           <EyeClosed size={16} /><span>暂停并遮屏</span></button>}
         {liveActions?.tutorial && <button type="button" className="room-option" aria-haspopup="dialog"
           onClick={() => { dismiss(); liveActions.tutorial?.(); }}>
-          <BookOpen size={16} />新手教程<ChevronRight size={15} /></button>}
+          <BookOpen size={16} />操作演示<ChevronRight size={15} /></button>}
         {liveActions?.help && <button type="button" className="room-option" aria-haspopup="dialog"
           onClick={() => { dismiss(); liveActions.help?.(); }}>
           <CircleHelp size={16} />体验说明<ChevronRight size={15} /></button>}
@@ -72,6 +76,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
         <div className="table-config__row"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>
         {themeSwitch && <div className="table-config__row table-config__theme"><span>界面主题</span>{themeSwitch}</div>}
       </section>
+      {accountMenu && <section className="room-options__account"><h3>个人菜单</h3>{accountMenu}</section>}
       {liveActions && <section>
         {liveActions.restart && <button type="button" className="room-option" aria-haspopup="dialog" disabled={liveActions.restartDisabled}
           onClick={() => { dismiss(); liveActions.restart?.(); }}>

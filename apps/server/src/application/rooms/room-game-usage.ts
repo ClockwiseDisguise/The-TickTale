@@ -38,12 +38,13 @@ export function createRoomGameUsage(roomId: string, gameId: string, report?: (su
   const unlinked = emptyTotals();
   const speech = { opportunities: 0, delivered: 0, silent: 0, failed: 0, cancelled: 0, expired: 0 };
   let pending = 0;
+  let settling = 0;
   let reason: RoomGameUsageSummary['reason'] | undefined;
   let emitted = false;
   let resolveDrain!: () => void;
   const drained = new Promise<void>(resolve => { resolveDrain = resolve; });
   function emit() {
-    if (emitted || !reason || pending) return;
+    if (emitted || !reason || pending || settling) return;
     emitted = true;
     const totals = emptyTotals();
     for (const bucket of buckets.values()) addTotals(totals, bucket);
@@ -92,6 +93,11 @@ export function createRoomGameUsage(roomId: string, gameId: string, report?: (su
   };
   return {
     observe, signal: controller.signal,
+    trackSettlement(work: Promise<void>) {
+      settling++;
+      const complete = () => { settling--; emit(); };
+      void work.then(complete, complete);
+    },
     abort() { controller.abort(); },
     onSchedule() { speech.opportunities++; },
     onComplete(event: Pick<SpeechCompletion, 'playerId' | 'requestId' | 'kind'>) {

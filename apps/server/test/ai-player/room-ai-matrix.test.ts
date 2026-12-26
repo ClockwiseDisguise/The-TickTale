@@ -1,5 +1,5 @@
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import type { AccountId, GameId, RandomSource } from '@ticktale/core';
 import { randomSetupPresets } from '@ticktale/core';
 import { createOfficialRegistry, troubleBrewingCatalogue } from '@ticktale/characters';
@@ -115,8 +115,6 @@ function modelAnswer(context: PlayerContext, task: PlayerTask) {
   }
 }
 
-afterEach(() => vi.unstubAllGlobals());
-
 async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: number; a: number; hosting: string; transferBilling?: boolean }) {
   const humanHost = hosting === 'human';
   let at = 100_000;
@@ -137,7 +135,7 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
   }
   let playerPosts = 0, storytellerPosts = 0, postsAfterTransfer = 0;
   let transferredBack = false;
-  vi.stubGlobal('fetch', async (url: string, input: { body: string }) => {
+  const modelFetch = async (url: string, input: { body: string }) => {
     if (!url.startsWith('https://matrix.invalid/')) { invalid.push('Unexpected destination'); throw new Error('Unexpected destination'); }
     if (playerPosts + storytellerPosts === 0) {
       const archived = await services.gameArchive.list({ kind: 'admin' }, { limit: 1, status: 'running' });
@@ -163,14 +161,15 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
     }
     return { ok: true, status: 200, json: async () => ({ usage: { prompt_tokens: 3, completion_tokens: 1 },
       choices: [{ message: { content: JSON.stringify(prompt.startsWith('{') ? { update: {}, answer } : { answer }) } }] }) };
-  });
+  };
   const warnings: string[] = [];
   const runtime = createApplication(services, 'session', { now, random, manualClock: true, playerContent: content, playerRandom: () => 0, registry,
+    storytellerFetch: modelFetch,
     logger: { info: () => {}, warn: message => warnings.push(message), error: message => warnings.push(message) },
     onRoomUsage: summary => summaries.push(summary),
     createRoomPlayer: binding => {
       signals.push(binding.signal); aiIds.add(binding.memberId);
-      const player = createLlmPlayer({ now, loadCredentials: () => services.aiSettings.credentials(binding.ownerId as AccountId),
+      const player = createLlmPlayer({ now, fetch: modelFetch, loadCredentials: () => services.aiSettings.credentials(binding.ownerId as AccountId),
         content, scriptRoleIds: binding.scriptRoleIds, scriptRoles: binding.scriptRoles,
         onRequest: binding.onRequest, reserveAttempt: binding.reserveAttempt });
       return {

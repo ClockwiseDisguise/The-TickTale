@@ -2,6 +2,8 @@ import type { AccountId, Alignment, GameId, JournalEntry, RoleId, RoomId } from 
 
 export type GameArchiveSource = 'room' | 'simulation' | 'live-storytelling' | 'legacy';
 export type GameArchiveStatus = 'running' | 'finished' | 'interrupted';
+/** 只记录导致本局停止的已知原因。早期档案不从游客的最后一次会话反推。 */
+export type GameInterruptionReason = 'guest-exit' | 'guest-expired' | 'restart' | 'save-switch' | 'save-delete' | 'server-restart' | 'error';
 export type GameArchiveRoster = 'human' | 'mixed' | 'ai';
 export type GameArchiveStoryteller = 'human' | 'ai' | 'unknown';
 export type GameArchiveViewer = { readonly kind: 'admin' } | {
@@ -60,6 +62,7 @@ export interface GameArchiveUpdate {
   readonly dealtAt?: number;
   readonly progress?: string;
   readonly status?: Exclude<GameArchiveStatus, 'running'>;
+  readonly interruptionReason?: GameInterruptionReason;
   readonly endedAt?: number;
   readonly winner?: Alignment;
   readonly revealed?: boolean;
@@ -74,6 +77,7 @@ export interface GameArchiveSummary extends Omit<GameArchiveStart, 'participants
   readonly starterDisplayName?: string | null;
   readonly starterUsername?: string | null;
   readonly status: GameArchiveStatus;
+  readonly interruptionReason?: GameInterruptionReason | null;
   readonly endedAt: number | null;
   readonly winner: Alignment | null;
   readonly revealed: boolean;
@@ -135,6 +139,7 @@ export interface GameArchiveListQuery {
   readonly roster?: GameArchiveRoster;
   readonly storytellerType?: GameArchiveStoryteller;
   readonly status?: GameArchiveStatus;
+  readonly interruptionReason?: GameInterruptionReason | 'unknown';
 }
 
 export interface GameArchiveEventQuery {
@@ -160,6 +165,6 @@ export interface GameArchiveRepository {
   detail(viewer: GameArchiveViewer, gameId: GameId): Promise<GameArchiveDetail | undefined>;
   /** 揭示后的全量流使用独立游标。游标的 scope 与当前授权视图不同时从头开始。 */
   events(viewer: GameArchiveViewer, gameId: GameId, query: GameArchiveEventQuery): Promise<GameArchiveEventsPage | undefined>;
-  interruptRunning(endedAt: number): Promise<number>;
+  interruptRunning(endedAt: number, protectedGameIds?: readonly string[]): Promise<number>;
   pruneGuests(before: number): Promise<void>;
 }

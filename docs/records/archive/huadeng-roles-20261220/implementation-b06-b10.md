@@ -1,6 +1,6 @@
 # 华灯两季 B06–B10 开发与验证记录
 
-[分批计划](README.md) · [角色规范](../../../guides/development/character-development.md) · [相克索引](interactions.md) · [前五批记录](implementation-b01-b05.md)
+[现行相克契约](../../../reference/rules/interactions.md) · [角色规范](../../../guides/development/character-development.md) · [相克索引](interactions.md) · [前五批记录](implementation-b01-b05.md)
 
 2026-12-21，本阶段接入 **19 名角色、14 对相克**。两季累计 38 / 47 人、26 / 75 对。全项目 [173 名角色](../../../../packages/characters/src/registry.ts)和 [148 对相克](../../../../packages/content/interaction-rules/official.json)。内容与百科使用 `2026-12-21.1`，相克版本为 `jinx-2026-12-21.2`。
 
@@ -36,4 +36,4 @@
 - [穷奇](https://clocktower-wiki.gstonegames.com/index.php?title=穷奇&oldid=5970)按运作方式将普通额外死亡系于首次实际杀死目标。普通保护挡下首击时不追加，驱魔人压制唤醒时仍由主持选一人。和赶尸人重叠时归穷奇。来源失效会改变能力查询到的生死，公开状态保持到再次受击。
 - [宠妃](https://clocktower-wiki.gstonegames.com/index.php?title=宠妃&oldid=6292)支持一次阻止死亡、醉酒或中毒，含暂停的效果恢复生效。已醉毒不能主动破例。自由改信息、身份、阵营或胜负不在自动裁决范围内，未提供自由文本改局。
 - 和尚验证了选人、直接致死、蛊雕、恶魔接任及诺-达鲺等路径。没有穷举全部被动能力、嵌套授能和多次换角。阴阳师需要在剧本里能组成符合约束的四个角色。极小自建剧本没有合法组合时会记录无有效结果。
-- 按[文案分工](../../../guides/development/character-development.md)，19 份角色策略和 11 份玩家行动卡已登记，正文待补。沿用现有 41 份导演卡。角色使用已加载规则、通用决策题与合法候选。
+- 按[文案分工](../../../guides/development/character-development.md)，19 份角色策略和 11 份玩家行动卡已登记，正文为空。沿用现有 41 份导演卡。角色使用已加载规则、通用决策题与合法候选。

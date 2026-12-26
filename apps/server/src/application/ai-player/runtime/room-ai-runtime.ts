@@ -22,6 +22,7 @@ export interface RoomPlayerBinding extends Pick<LlmPlayerOptions, 'scriptRoleIds
   readonly ownerId: string;
   readonly aiSeatCount?: number;
   readonly onRequest: ModelRequestObserver;
+  readonly trackSettlement?: RoomGameUsage['trackSettlement'];
   readonly signal: AbortSignal;
   readonly reserveAttempt: NonNullable<LlmPlayerOptions['reserveAttempt']>;
   readonly wrapCredentials?: (load: () => Promise<readonly LlmModelCredential[]>) => () => Promise<readonly LlmModelCredential[]>;
@@ -45,6 +46,7 @@ export interface RoomAiTrialBlockedEvent {
 interface ActiveRoom {
   gameId: string;
   usage: RoomGameUsage;
+  aiSeatCount: number;
   player?: ReturnType<typeof createRoomAiPlayers>;
   cleanup: (() => void)[];
 }
@@ -113,7 +115,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
     const roomTiming = resolveRoomPlayerTiming(timing, aiSpeech, bots.length, overrides);
     const budget = createRoomAiBudget(roomTiming);
     const usage = createRoomGameUsage(view.id, gameId, options.onUsage, bots.length ? bundle : undefined, bots.length ? budget.statistics : undefined);
-    const room: ActiveRoom = { gameId, usage, cleanup: [] };
+    const room: ActiveRoom = { gameId, usage, aiSeatCount: bots.length, cleanup: [] };
     active.set(view.id, room);
     if (!bots.length) return;
     try {
@@ -162,6 +164,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         }
         const provider = authBreaker.wrapPlayer(options.createPlayer({ roomId: view.id, gameId, memberId: actor.id, ownerId: view.hostId,
           aiSeatCount: bots.length,
+          trackSettlement: usage.trackSettlement,
           onTrace: trace?.observe, signal: usage.signal, scriptRoleIds, scriptRoles: cards,
           wrapCredentials: authBreaker.wrapLoadCredentials,
           onTrialBlocked: notifyTrialBlocked,
@@ -188,7 +191,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
     },
     storytellerBinding(roomId: string, gameId: string) {
       const room = active.get(roomId);
-      return room?.gameId === gameId ? room.usage : undefined;
+      return room?.gameId === gameId ? { ...room.usage, aiSeatCount: room.aiSeatCount } : undefined;
     },
     noteTyping(roomId: string, memberId: string, peer?: string) {
       active.get(roomId)?.player?.noteHumanTyping(memberId, peer);

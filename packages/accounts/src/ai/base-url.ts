@@ -60,6 +60,8 @@ export function normalizeBaseUrl(value: string): string {
   return normalized;
 }
 
+export type ModelAddressLookup = (hostname: string) => Promise<readonly { address: string }[]>;
+
 /**
  * 出站前解析并校验目标地址，返回可用于固定连接的地址列表。
  * 调用方必须用返回的地址连接（或校验连接时的实际地址），不能再次独立解析。
@@ -67,6 +69,7 @@ export function normalizeBaseUrl(value: string): string {
  */
 export async function resolveAllowedAddresses(
   hostname: string,
+  resolve: ModelAddressLookup = host => lookup(host, { all: true, verbatim: true }),
 ): Promise<readonly string[]> {
   const host = normalizeHostname(hostname);
   if (!host) throw invalidBaseUrl();
@@ -79,7 +82,7 @@ export async function resolveAllowedAddresses(
 
   let records: readonly { address: string }[];
   try {
-    records = await lookup(host, { all: true, verbatim: true });
+    records = await resolve(host);
   } catch (error) {
     // 保留底层 DNS 错误，便于区分解析失败与地址被拒绝。
     throw invalidBaseUrl(error);
@@ -89,6 +92,13 @@ export async function resolveAllowedAddresses(
   const addresses = [...new Set(records.map((record) => record.address))];
   for (const address of addresses) requireAddressAllowed(address);
   return addresses;
+}
+
+export async function resolveModelTarget(raw: string, lookup?: ModelAddressLookup) {
+  const url = new URL(normalizeBaseUrl(raw));
+  const addresses = await resolveAllowedAddresses(url.hostname, lookup);
+  if (url.protocol === 'http:' && addresses.some(address => classifyAddress(address) !== 'private')) throw invalidBaseUrl();
+  return { url, address: addresses[0]! };
 }
 
 function requireAddressAllowed(address: string): void {

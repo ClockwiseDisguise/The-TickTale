@@ -2,6 +2,45 @@ import { describe, expect, it } from 'vitest';
 import { normalizeBaseUrl, resolveAllowedAddresses } from '../src/ai/base-url.js';
 
 describe('AI preset base URL policy', () => {
+  it('任意 DNS 结果包含禁止地址时拒绝整个目标', async () => {
+    await expect(resolveAllowedAddresses(
+      'model.example',
+      async () => [
+        { address: '203.0.113.10' },
+        { address: '169.254.169.254' },
+      ],
+    )).rejects.toMatchObject({
+      code: 'invalid-ai-preset',
+    });
+  });
+
+  it('允许管理员配置的正常内网模型', async () => {
+    const result = await resolveAllowedAddresses(
+      'model.internal',
+      async () => [
+        { address: '10.0.0.10' },
+        { address: '192.168.1.20' },
+      ],
+    );
+
+    expect(result).toEqual([
+      '10.0.0.10',
+      '192.168.1.20',
+    ]);
+  });
+
+  it('HTTP 内网域名解析到公网时拒绝发送', async () => {
+    const { resolveModelTarget } =
+      await import('../src/ai/base-url.js');
+
+    await expect(resolveModelTarget(
+      'http://model.internal/v1/chat/completions',
+      async () => [{ address: '203.0.113.10' }],
+    )).rejects.toMatchObject({
+      code: 'invalid-ai-preset',
+    });
+  });
+
   function expectInvalidBaseUrl(value: string): void {
     try {
       normalizeBaseUrl(value);

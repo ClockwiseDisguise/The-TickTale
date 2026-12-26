@@ -67,9 +67,10 @@ it('0026 keeps historical presets undeclared and permits normal capability queri
     };
     await repository.insert(configured);
     expect(await repository.find('configured')).toEqual(configured);
-    await repository.update({
-      ...configured, updatedAt: 4000, capabilities: { thinking: false, reasoningEfforts: [] },
-    });
+    const current = await repository.findVersioned(configured.id);
+    expect(await repository.patch(configured.id, current!.rowVersion, {
+      capabilities: { thinking: false, reasoningEfforts: [] },
+    }, 4000)).toBeDefined();
     expect(await repository.find('configured')).toMatchObject({
       revision: 1, capabilities: { thinking: false, reasoningEfforts: [] },
     });

@@ -1,20 +1,27 @@
-# 分端布局
+# 桌面与窄屏布局
 
-`index.css` 是唯一入口，由 `main.tsx` 在共享样式之后加载。按浏览器视口宽度选择布局：电脑大视图 `> 900px`，手机及窄屏 `<= 900px`。两段互斥，浏览器缩放或改变窗口大小时由 CSS 自动切换，不按 User-Agent 判断设备。
+[bootstrap.tsx](../../bootstrap.tsx)引入 [app.css](../app.css)。其中 [mobile.css](../mobile.css)提供通用窄屏控件，[index.css](index.css)按 CSS 视口宽度导入下面九份布局。`width > 900px` 用桌面，`max-width: 900px` 用窄屏。浏览器缩放、旋转和改变窗口都会重新匹配。组件需要同步切换导航或焦点时复用 [useViewportMatch](../../shared/useViewportMatch.ts) 的 `compactViewportQuery`。
 
-| 界面 | 电脑布局 | 手机／窄屏布局 |
+| 界面 | 桌面 | 手机及窄屏 |
 | --- | --- | --- |
-| 登录、注册及验证 | `desktop/auth.css` | `mobile/auth.css` |
-| 大厅、身份选择及大厅页脚 | `desktop/lobby.css` | `mobile/lobby.css` |
-| 创建／加入房间、房间工作台与面板 | `desktop/room.css` | `mobile/room.css` |
-| 座位、姓名标签、计时与显示设置 | `desktop/seats.css` | `mobile/seats.css` |
+| 登录、注册、验证码 | [desktop/auth.css](desktop/auth.css) | [mobile/auth.css](mobile/auth.css) |
+| 大厅、身份选择与页脚 | [desktop/lobby.css](desktop/lobby.css) | [mobile/lobby.css](mobile/lobby.css) |
+| 建房、加房、双面板、页签、结算 | [desktop/room.css](desktop/room.css) | [mobile/room.css](mobile/room.css) |
+| 座位、标签、计时和圆桌设置 | [desktop/seats.css](desktop/seats.css) | [mobile/seats.css](mobile/seats.css) |
+| 聊天导航、会话标题与阅读区 | [desktop/room.css](desktop/room.css) 的并排频道和正文 | [mobile/chat.css](mobile/chat.css) 的对话列表、进入、返回与滑动过渡 |
 
-修改尺寸、列数、留白、字号、定位或滚动时，直接修改对应界面和设备文件。不要在 `account.css`、`features/game/game.css`、`atmosphere.css` 或 `mobile.css` 末尾追加这些界面的布局补丁。
+共享聊天样式见 [chat.css](../../features/game/chat/chat.css)。`app.css` 在分端布局之后还会加载看板娘与浅深主题，再按 `max-width: 900px` 加载 [compact.css](mobile/compact.css) 的页签、按钮与列表密度、[management.css](mobile/management.css) 的设置和管理行、[room-controls.css](mobile/room-controls.css) 的房间控件。排查覆盖时查最终选择器与导入次序。页面尺寸、列数、留白和滚动应归到对应布局，颜色、材质、交互状态和业务权限由共享主题与组件负责。
 
-颜色、字体家族、材质和交互状态继续由共享主题维护；顶栏、弹窗、输入控件等通用组件也保留共享样式。React 组件、账号验证、房间传输和座位操作共用同一份业务逻辑。
+## 对齐容器和操作
 
-电脑大厅以顶栏以下的可用视口高度为最小高度。入口卡片与页脚之间至少留 30px，额外高度由自动外边距吸收，页脚分割线与正文等宽，文案居中；内容超过一屏时页脚随文档向下延伸。手机大厅的页脚紧随内容自然排列。
+- **外围页面**保留文档滚动，短屏能到页脚和提交按钮。经典大厅的钟盘与卡宽由[局部样式](../../features/lobby/clock-lobby.css)和舞台测量共同决定。勿把登录表单固定在钟盘上。
+- **房间**用 `100dvh` 工作区。桌面两栏独立滚动，窄屏只显示底栏选中的逻辑面板。为选取栏、键盘、未读提示与安全区留位。窄屏顶栏正文默认 40px，600px 及以下的游戏界面为 44px，另计顶部安全区。房间底栏为 56px 加底部安全区。
+- **圆桌**由 [SeatRing](../../features/game/seats/SeatRing.tsx) 和 [seatLayout](../../features/game/seats/seatLayout.ts)按可用宽高计算正圆。窄屏未指定偏好时 [seatView](../../features/game/seats/seatView.ts) 从 13 座起用列表，默认四列，359px 及以下三列。600px 及以下提供圆桌与列表的快捷切换。选玩家时临时回到圆桌，别在 CSS 中独立改写座号或候选。
+- **聊天**由 [ChatPanel](../../features/game/panels/ChatPanel.tsx)维护访问过的对话。列表和消息各自滚动，隐藏面不能接收操作或误读消息。手机打开会话再返回，分别保留阅读位置和输入草稿。
+- **单设备**的[工作区](../../features/single-player/SimulationWorkspace.tsx)在普通模拟桌面显示左侧身份控制，窄屏收进抽屉。线下说书使用单一主持工作区，没有切换玩家的侧栏。[局部样式](../../features/single-player/single-player.css)负责外围容器。
 
-房间占满可用视口，电脑端保留同屏双面板，手机及窄屏上下排列；长内容在各自面板内滚动，座位圆环适配剩余宽高。600px 以下保留圆桌／列表切换，10 座起默认列表，359px 以下采用三列。座位圆形几何和权限判断仍由现有 `SeatRing` 与 `seatLayout.ts` 负责。正式说书助手的控制侧栏贴左显示，900px 以下由左上角双横线按钮展开，房间区占满其余空间。
+## 按影响检查
 
-验收时同时检查电脑、手机和 900／901px 边界，包括高屏与短屏、大厅有／无进行中房间、登录与长注册表单、房间页签、5／10／15 座、列表切换后恢复电脑窗口。检查横向溢出、页脚遮挡、独立滚动和座位可点击性。
+跨 900 / 901px 往返，检查同一局的页签、焦点、聊天草稿和滚动位置。涉及手机再看 359 / 360px、600 / 601px、横屏与软键盘。涉及座位至少比较稀疏圆桌、12 / 13 座切换和 15 座长昵称。确认无横向溢出、重复顶栏或被遮住的提交按钮，恢复桌面后两边都可滚动。
+
+[视觉规范](../../../../../DESIGN.md) · [工作台与权限](../../../../../docs/design/ui/workbench.md) · [前端入口](../../../../../docs/reference/ui/frontend.md)

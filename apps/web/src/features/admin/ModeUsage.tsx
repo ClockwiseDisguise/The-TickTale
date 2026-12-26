@@ -9,7 +9,7 @@ import { Pager, ReadState } from '../records/controls';
 import { queryString } from '../records/transport';
 import { useArchiveRead } from '../records/useArchiveRead';
 import { UsageSummary } from './UsageSummary';
-import { beijingTime, gameStates, modes, periods, type Explore, type Mode, type Period } from './activity';
+import { beijingTime, gameStates, interruptionLabel, modes, periods, type Explore, type Mode, type Period } from './activity';
 import './mode-usage.css';
 
 const pageSize = 20;
@@ -24,7 +24,7 @@ function Visitors({ visitors, explore }: { visitors: AdminGuestUsageResponse['vi
         {visit.roomId && <small>房号 #{visit.roomId}</small>}
       </span>
       <span><strong>{visit.scriptName || '—'}</strong>{visit.seatCount && ' · ' + visit.seatCount + ' 席'}
-        <small>{visit.status ? [gameStates[visit.status], visit.phase === '已结束' ? null : visit.phase].filter(Boolean).join(' · ') : '未开局'}</small>
+        <small>{visit.status ? [gameStates[visit.status], interruptionLabel(visit), visit.phase === '已结束' ? null : visit.phase].filter(Boolean).join(' · ') : '未开局'}</small>
       </span>
       <span><small>最近手动操作</small>{visit.lastActionAt === null ? '—' : beijingTime(visit.lastActionAt)}</span>
       {visit.gameId && <button type="button" className="admin-table__link"
@@ -91,6 +91,8 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
     {explaining && <Modal title="统计说明" onClose={() => setExplaining(false)}>
       <p>游客编号按模式和所选时段去重。每次成功进入或恢复都计一次。</p>
       <p>开局按首次成功发牌的日期统计，每局只计一次。</p>
+      <p>线下恢复按重新进入的请求次数统计。浏览器曾保存进度但未找到有效存档，可能是凭据丢失或已过期。恢复出错时保留原存档，可稍后重试。</p>
+      <p>线下说书保留的进度仍计为进行中。游客清除本局或进度过期后，未完成的对局按实际原因计入中断。早期记录缺少原因时显示「原因未记录」。</p>
       <p>近 5 分钟只统计手动操作成功且仍有效的游客编号，轮询和重连不计。</p>
       <p>未开局的编号失效或 1 小时无手动操作后，明细自动隐藏，统计保留。</p>
     </Modal>}

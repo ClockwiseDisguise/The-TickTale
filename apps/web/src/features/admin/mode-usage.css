@@ -27,6 +27,10 @@
   border: 0; background: transparent; padding: 0; min-height: 32px; min-width: 42px; color: var(--blue); cursor: pointer;
 }
 .usage-drill:is(:hover, :focus-visible) { color: var(--gold-bright); text-decoration: underline; }
+.usage-overview .usage-reasons { color: var(--blue); font: inherit; padding: 0; margin: -6px 0; min-height: 32px; }
+.usage-overview .usage-reasons svg { margin: 0 0 0 4px; }
+.usage-overview tbody .usage-reason th:first-child { padding-inline-start: 36px; }
+.usage-overview .usage-reason { background: var(--surface-soft); font-size: .8125rem; }
 .usage-trend { display: flex; min-width: 0; flex-direction: column; }
 .usage-legend, .usage-axis { font-size: .75rem; color: var(--subtle); }
 .usage-legend b { margin-left: 4px; color: var(--text); }

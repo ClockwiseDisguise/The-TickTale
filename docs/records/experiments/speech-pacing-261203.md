@@ -1,6 +1,6 @@
 # AI 白天发言节奏实施记录
 
-这份记录保留 2026 年 12 月 3 日实施时的参数和观测结果。当前行为见[发言调度](../../design/ai/player-refactor-architecture.md)和[运行配置](../../../apps/server/src/application/ai-player/config/timing.json)。当时的[计划](../archive/ai-speech-pacing-261203/plan.md)与[设计](../archive/ai-speech-pacing-261203/design.md)已归档。
+这份记录保留 2026 年 12 月 3 日实施时的参数和观测结果。当前行为见[发言调度](../../design/ai/player-refactor-architecture.md)和[运行配置](../../../apps/server/src/application/ai-player/config/timing.json)。当时的[计划](https://github.com/ClockwiseDisguise/The-TickTale/blob/368210b99ec511b095e6ddcde5e9c0fac2b6da66/docs/records/archive/ai-speech-pacing-261203/plan.md)与[设计](https://github.com/ClockwiseDisguise/The-TickTale/blob/368210b99ec511b095e6ddcde5e9c0fac2b6da66/docs/records/archive/ai-speech-pacing-261203/design.md)已归档。
 
 ## 实施进度
 
