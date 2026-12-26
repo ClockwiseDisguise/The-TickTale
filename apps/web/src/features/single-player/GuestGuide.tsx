@@ -7,19 +7,19 @@ import { previewSnapshot } from './GuestTourPreview';
 
 type TutorialMode = 'guest' | 'live' | 'manual';
 
-const hintSeenKey = 'ticktale.guest.tutorialHintSeen';
-
-export function GuestTutorialHint({ start, menu }: { start(): void; menu: RefObject<HTMLButtonElement | null> }) {
+export function StorytellingDemoHint({ ownerId, start, menu }: { ownerId?: string; start(): void; menu: RefObject<HTMLButtonElement | null> }) {
   const [visible, setVisible] = useState(false);
   const hint = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    // 工作台成功打开才记录。用户即使直接刷新，下次也不再提示。
+    // 只在工作台可用时记录，游客与每个登录账号分别提示一次。
+    const hintSeenKey = ownerId ? `ticktale.live.tutorialHintSeen:${ownerId}` : 'ticktale.guest.tutorialHintSeen';
+    const hiddenKey = ownerId ? `ticktale.live.hideTutorial:${ownerId}` : 'ticktale.guest.hideTutorial';
     try {
-      if (localStorage.getItem(hintSeenKey) === '1' || localStorage.getItem('ticktale.guest.hideTutorial') === '1') return;
+      if (localStorage.getItem(hintSeenKey) === '1' || localStorage.getItem(hiddenKey) === '1') return;
       localStorage.setItem(hintSeenKey, '1');
       setVisible(true);
     } catch { /* 无法保存时只保留菜单里的教程，避免反复打扰。 */ }
-  }, []);
+  }, [ownerId]);
 
   function dismiss() {
     setVisible(false);

@@ -185,6 +185,46 @@ it('首次进入游客模式只提示一次，刷新不再提示，仍可从菜�
   } finally { localStorage.removeItem(key); }
 });
 
+it('登录账号首次打开空白线下说书时独立提示一次，换存档不重复，换账号仍可提示', async () => {
+  const snapshot = structuredClone(state.snapshot);
+  snapshot.setup.script = null;
+  snapshot.configuration!.script = null;
+  state = { ...state, snapshot, mode: 'live-storytelling', liveSave: { ...current, scriptName: null } };
+  const original = fetch;
+  let ownerId = 'owner-a';
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => input === '/api/auth/me'
+    ? json({ ...profile, id: ownerId, avatar: null }) : original(input, init));
+  const open = () => render(<StrictMode><SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} /></StrictMode>);
+  const hint = { name: '操作演示提示' };
+  localStorage.setItem('ticktale.guest.tutorialHintSeen', '1');
+  try {
+    const first = open();
+    const prompt = await screen.findByRole('group', hint);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(prompt).getByRole('button', { name: '查看操作演示' }));
+    expect(screen.getByRole('dialog', { name: '操作演示' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '跳过演示' }));
+    expect(screen.queryByRole('group', hint)).toBeNull();
+    first.unmount();
+
+    state = { ...state, id: 'simulation-two', liveSave: { ...state.liveSave!, id: 'save-b', name: '新存档' } };
+    const reopened = open();
+    await screen.findByRole('button', { name: '新存档 切换存档' });
+    expect(screen.queryByRole('group', hint)).toBeNull();
+    expect(openLiveOptions().getByRole('button', { name: '操作演示' })).toBeTruthy();
+    reopened.unmount();
+
+    ownerId = 'owner-b';
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: '关闭操作演示提示' }));
+    expect(screen.queryByRole('group', hint)).toBeNull();
+  } finally {
+    localStorage.removeItem('ticktale.guest.tutorialHintSeen');
+    localStorage.removeItem('ticktale.live.tutorialHintSeen:owner-a');
+    localStorage.removeItem('ticktale.live.tutorialHintSeen:owner-b');
+  }
+});
+
 it('游客只点下一步就能从开局看到计票，结束即移除演示且不发出对局操作', async () => {
   history.replaceState({}, '', '/storyteller/');
   state = { ...state, mode: 'live-storytelling', liveSave: current };
@@ -345,7 +385,7 @@ it('opens the current live save directly without loading the simulation or switc
   expect(requests.mock.calls.filter(([path]) => String(path).startsWith('/api/single-player')))
     .toEqual([['/api/single-player', expect.objectContaining({ method: 'POST', body: JSON.stringify({ mode: 'live-storytelling' }) })]]);
   expect(screen.getByRole('button', { name: '周末场 切换存档' }).closest('.room-heading__title')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /查看(新手)?教程/ })).toBeNull();
+  expect(screen.queryByRole('group', { name: '操作演示提示' })).toBeNull();
   expect(screen.queryByRole('radiogroup', { name: '界面主题' })).toBeNull();
   expect(screen.queryByRole('button', { name: '继续上局' })).toBeNull();
   expect(location.hash).toBe('#single-player/live-storytelling/simulation-one');

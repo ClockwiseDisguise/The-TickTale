@@ -353,6 +353,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   </div> : undefined;
 
   const startTutorial = canShowTutorial && !selection ? () => setTourIndex(0) : undefined;
+  const tutorialHint = exitGuest ? {} : mobileAccount && { ownerId: mobileAccount.profile.id };
   const guestMenu = isCompactViewport && !!exitGuest;
   const shieldInMenu = guestMenu && !displayed.rolesDealt;
   const ShieldIcon = guestMenu ? EyeClosed : EyeOff;
@@ -388,7 +389,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           avatars, onAvatarsChange: setAvatars, seatView, onSeatViewChange: setSeatView, seatCount: snapshot.seats.length,
           liveActions: live ? {
             shield: shieldInMenu ? live.shield : undefined,
-            suggestTutorial: !!exitGuest && preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected',
+            tutorialHint: preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected' ? tutorialHint : undefined,
             tutorial: startTutorial, help: exitGuest ? () => setGuestHelpOpen(true) : undefined,
             restart: onRestart, restartDisabled: endBlocked, leave,
           } : undefined,
