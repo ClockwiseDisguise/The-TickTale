@@ -153,6 +153,36 @@ it.each(['manual', 'live-storytelling'] as const)('注册账号在 %s 可独立�
   } finally { localStorage.removeItem('ticktale.guest.hideTutorial'); }
 });
 
+it('首次进入游客模式只提示一次，刷新不再提示，仍可从菜单重看', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  history.replaceState({}, '', '/storyteller/');
+  const snapshot = structuredClone(state.snapshot);
+  snapshot.setup.script = null;
+  snapshot.configuration!.script = null;
+  state = { ...state, snapshot, mode: 'live-storytelling', liveSave: current };
+  const key = 'ticktale.guest.tutorialHintSeen';
+  localStorage.removeItem(key);
+  try {
+    const first = render(<StrictMode><GuestStorytellerPage /></StrictMode>);
+    await screen.findByRole('group', { name: '新手提示' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    first.unmount();
+    const refreshed = render(<GuestStorytellerPage />);
+    await screen.findByRole('button', { name: '菜单' });
+    expect(screen.queryByRole('group', { name: '新手提示' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '菜单' }));
+    expect(screen.getByRole('button', { name: '新手教程' })).toBeTruthy();
+    refreshed.unmount();
+
+    localStorage.removeItem(key);
+    render(<GuestStorytellerPage />);
+    fireEvent.click(await screen.findByRole('button', { name: '查看新手教程' }));
+    expect(screen.getByRole('dialog', { name: '新手教程' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '跳过教程' }));
+    expect(screen.queryByRole('group', { name: '新手提示' })).toBeNull();
+  } finally { localStorage.removeItem(key); }
+});
+
 it('游客只点下一步就能从开局看到计票，结束即移除演示且不发出对局操作', async () => {
   history.replaceState({}, '', '/storyteller/');
   state = { ...state, mode: 'live-storytelling', liveSave: current };
@@ -186,7 +216,7 @@ it('游客只点下一步就能从开局看到计票，结束即移除演示且�
     if (!nextButton) break;
     fireEvent.click(nextButton);
   }
-  expect(totalSteps).toBe(6);
+  expect(totalSteps).toBe(8);
   expect([...chapters]).toEqual(['setup', 'night', 'day']);
   expect([...new Set(roles)]).toEqual(['投毒者', '占卜师']);
   expect(sawBallot).toBe(true);
@@ -208,9 +238,11 @@ it('游客教程只由用户开启，收进更多后仍可从体验说明打开'
   fireEvent.click(start);
   const guide = within(screen.getByRole('dialog', { name: '新手教程' }));
   fireEvent.click(guide.getByRole('button', { name: '下一步' }));
+  expect(guide.getByRole('heading', { name: '给每个座位分配角色' })).toBeTruthy();
+  fireEvent.click(guide.getByRole('button', { name: '下一步' }));
   expect(guide.getByRole('heading', { name: '逐一给玩家看身份' })).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '上一步' }));
-  expect(guide.getByRole('heading', { name: '选本排座并分发' })).toBeTruthy();
+  expect(guide.getByRole('heading', { name: '给每个座位分配角色' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '跳过教程' }));
   expect(screen.queryByRole('button', { name: '新手教程' })).toBeNull();
   first.unmount();
@@ -220,7 +252,7 @@ it('游客教程只由用户开启，收进更多后仍可从体验说明打开'
   fireEvent.click(openLiveOptions().getByRole('button', { name: '体验说明' }));
   fireEvent.click(screen.getByRole('button', { name: '查看新手教程' }));
   const reopened = screen.getByRole('dialog', { name: '新手教程' });
-  expect(within(reopened).getByRole('heading', { name: '选本排座并分发' })).toBeTruthy();
+  expect(within(reopened).getByRole('heading', { name: '你来主持，先选剧本' })).toBeTruthy();
   fireEvent(reopened, new Event('cancel', { cancelable: true }));
   expect(reopened.isConnected).toBe(false);
   localStorage.removeItem('ticktale.guest.hideTutorial');
@@ -242,7 +274,7 @@ it('白天从体验说明打开完整演示，退出后保留原来的对局设�
   const requests = reads.length;
   fireEvent.click(screen.getByRole('button', { name: '查看新手教程' }));
   const guide = within(screen.getByRole('dialog', { name: '新手教程' }));
-  expect(guide.getByRole('heading', { name: '选本排座并分发' })).toBeTruthy();
+  expect(guide.getByRole('heading', { name: '你来主持，先选剧本' })).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '下一步' }));
   fireEvent.click(guide.getByRole('button', { name: '跳过教程' }));
   expect(screen.getByRole('button', { name: '关闭对局设置' })).toBeTruthy();

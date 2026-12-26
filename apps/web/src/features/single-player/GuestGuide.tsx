@@ -1,11 +1,55 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Modal } from '../../shared/ui/Modal';
 import type { RoomSnapshot } from '../game/model';
 import { previewSnapshot } from './GuestTourPreview';
 
 type TutorialMode = 'guest' | 'live' | 'manual';
+
+const hintSeenKey = 'ticktale.guest.tutorialHintSeen';
+
+export function GuestTutorialHint({ start, menu }: { start(): void; menu: RefObject<HTMLButtonElement | null> }) {
+  const [visible, setVisible] = useState(false);
+  const hint = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // 工作台成功打开才记录。用户即使直接刷新，下次也不再提示。
+    try {
+      if (localStorage.getItem(hintSeenKey) === '1' || localStorage.getItem('ticktale.guest.hideTutorial') === '1') return;
+      localStorage.setItem(hintSeenKey, '1');
+      setVisible(true);
+    } catch { /* 无法保存时只保留菜单里的教程，避免反复打扰。 */ }
+  }, []);
+
+  function dismiss() {
+    setVisible(false);
+    menu.current?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    if (!visible) return;
+    function outside(event: MouseEvent) {
+      if (!hint.current?.contains(event.target as Node)) setVisible(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') dismiss();
+    }
+    document.addEventListener('click', outside, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('click', outside, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [visible, menu]);
+
+  if (!visible) return null;
+  return <div className="guest-tutorial-hint" ref={hint} role="group" aria-label="新手提示">
+    <span>第一次使用？</span>
+    <button type="button" aria-haspopup="dialog" onClick={() => { dismiss(); start(); }}>
+      查看新手教程<ArrowRight size={16} aria-hidden="true" />
+    </button>
+    <button type="button" aria-label="关闭新手提示" onClick={dismiss}><X size={17} aria-hidden="true" /></button>
+  </div>;
+}
 
 export function TutorialButton({ start, mode, ownerId }: { start(): void; mode: TutorialMode; ownerId?: string }) {
   const hiddenKey = mode === 'guest' ? 'ticktale.guest.hideTutorial' : `ticktale.${mode}.hideTutorial:${ownerId}`;
@@ -25,19 +69,42 @@ export function TutorialButton({ start, mode, ownerId }: { start(): void; mode: 
   </span>;
 }
 
-const liveSteps = [
-  { scene: 'deal', target: '.setup-readiness > button', title: '选本排座并分发',
-    tip: '选内置剧本或自定义拼板，可一键随机预设，也能点圆桌座位微调，核对后点「核对并分发角色」。' },
+const playSteps = [
   { scene: 'identity', target: '.decisions-panel .live-tool', title: '逐一给玩家看身份',
-    tip: '分发后点「给玩家看」向每人展示身份。全员确认并闭眼后，点「进入首夜」。' },
-  { scene: 'poison', target: '.action-deck__tabs-row', title: '按夜序代录行动',
-    tip: '顶部是从左到右的夜晚顺序。唤醒对应座位，点选目标后点「记录选择」，右上角可查角色能力。' },
-  { scene: 'confirm', target: '.action-shell__choice', title: '核对参考并确认信息',
-    tip: '金色「真」标出系统算出的真实结果，留意醉毒等提示，选定后点「确认信息」生成展示卡。' },
-  { scene: 'show', target: '.action-shell__footer', title: '按住展示，松手遮屏',
-    tip: '按住给对应玩家看信息，松手自动遮屏；也可「交由玩家查看」。夜晚走完后点「进入白天」。' },
-  { scene: 'vote', target: '.live-vote-list', title: '白天提名与计票',
-    tip: '依次点选提名人和被提名人，点上方对应位置可重选。投票时点亮举手的座位，再点「完成计票」。' },
+    tip: '从 1 号开始。点「给玩家看」，选 1 号，按住「当前身份」旁的按钮，只给他看。',
+    action: '其他玩家也这样看牌。等大家都看完，请他们闭眼，再点「进入首夜」。' },
+  { scene: 'poison', target: '.action-shell__header', title: '按顺序叫醒玩家',
+    tip: '卡片上写着「唤醒 5 号」。只叫醒 5 号投毒者，让他指出今晚想给谁下毒。',
+    action: '如果他指向 1 号，你就选 1 号，点「记录选择」，再请他闭眼。' },
+  { scene: 'confirm', target: '.action-shell__choice', title: '核对占卜师的答案',
+    tip: '2 号占卜师选了 1 号和 4 号，想知道其中有没有恶魔。这局 4 号就是小恶魔。',
+    action: '所以「有」旁边标了「真」。选「有」，再点「确认信息」。' },
+  { scene: 'show', target: '.live-hold', title: '只让 2 号看到答案',
+    tip: '先按住高亮按钮，等答案出现，再给 2 号看。',
+    action: '他看完后，松开手指，答案就会自动隐藏。' },
+  { scene: 'nominations', target: '.live-nomination', title: '记下谁提名了谁',
+    tip: '白天讨论结束后，2 号说「我提名 5 号」。这时 2 号是提名人，5 号是被提名人。',
+    action: '先点 2 号，再点 5 号。核对顺序后，点「确认提名」。' },
+  { scene: 'vote', target: '.live-vote-list', title: '谁举手，就点谁的座位',
+    tip: '这次 1、2、3 号举手，你就点亮这三个座位。点错了可以「撤销」。',
+    action: '这次应该有 3 票。核对票数后，点「完成计票」。' },
+] as const;
+
+const guestSteps = [
+  { scene: 'script', target: '.pick-current', title: '你来主持，先选剧本',
+    tip: '你是说书人，负责用这台手机主持游戏。先点「选择剧本」，这次选《暗流涌动》。',
+    action: '只需点「下一步」，演示不会改动本局。' },
+  { scene: 'deal', target: '.setup-readiness > button', title: '给每个座位分配角色',
+    tip: '这桌有 5 名玩家，按座位顺序编为 1 到 5 号。说书人不占座，所以「座位人数」填 5。',
+    action: '点「随机预设角色」，再点「核对并分发角色」。检查名单后再确认。' },
+  ...playSteps,
+] as const;
+
+const liveSteps = [
+  { scene: 'deal', target: '.setup-readiness > button', title: '选择剧本，分配角色',
+    tip: '点「切换存档」可新建或继续对局。选好剧本，把座位人数设为玩家人数，不算说书人。',
+    action: '点「随机预设角色」，再点「核对并分发角色」。进度会自动保存到账号。' },
+  ...playSteps,
 ] as const;
 
 const manualSteps = [
@@ -54,14 +121,11 @@ const manualSteps = [
 ] as const;
 
 export function tutorialStep(index: number, room: RoomSnapshot, mode: TutorialMode) {
-  const steps = mode === 'manual' ? manualSteps : liveSteps;
+  const steps = mode === 'manual' ? manualSteps : mode === 'guest' ? guestSteps : liveSteps;
   const step = steps[index]!;
   const snapshot = previewSnapshot(step.scene, room);
   const tab = snapshot.phase === 'day' ? 'vote' : snapshot.phase === 'night' || step.scene === 'identity' ? 'decisions' : 'settings';
-  const tip = mode === 'live' && step.scene === 'deal'
-    ? '点「切换存档」可新建或继续对局。选择剧本和人数，随机预设或点座位单独选角，核对后分发。进度会自动保存到账号。'
-    : step.tip;
-  return { ...step, tip, index, total: steps.length, snapshot, tab, table: false } as const;
+  return { ...step, index, total: steps.length, snapshot, tab, table: false } as const;
 }
 
 type Tour = ReturnType<typeof tutorialStep>;
@@ -139,10 +203,14 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
     <div ref={ring} className="guest-tour__ring" aria-hidden="true" />
     <aside ref={card} className="guest-tour__note" aria-label="新手教程">
       <div className="guest-tour__progress">
-        <span><BookOpen size={16} />{phase} · {step.index + 1} / {step.total}</span>
+        <span><BookOpen size={16} />{phase}演示 · {step.index + 1} / {step.total}</span>
         <button type="button" onClick={() => navigate()}>跳过教程</button>
       </div>
-      <div aria-live="polite" aria-atomic="true"><h2>{step.title}</h2><p>{step.tip}</p></div>
+      <div aria-live="polite" aria-atomic="true">
+        <h2>{step.title}</h2>
+        <p>{step.tip}</p>
+        {'action' in step && <p className="guest-tour__action">{step.action}</p>}
+      </div>
       <div className="guest-tour__actions">
         {step.index > 0 && <button type="button" onClick={() => navigate(step.index - 1)}><ChevronLeft size={16} />上一步</button>}
         <button type="button" ref={next} onClick={() => navigate(last ? undefined : step.index + 1)}>

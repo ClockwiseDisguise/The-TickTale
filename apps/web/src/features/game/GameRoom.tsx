@@ -388,6 +388,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           avatars, onAvatarsChange: setAvatars, seatView, onSeatViewChange: setSeatView, seatCount: snapshot.seats.length,
           liveActions: live ? {
             shield: shieldInMenu ? live.shield : undefined,
+            suggestTutorial: !!exitGuest && preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected',
             tutorial: startTutorial, help: exitGuest ? () => setGuestHelpOpen(true) : undefined,
             restart: onRestart, restartDisabled: endBlocked, leave,
           } : undefined,
