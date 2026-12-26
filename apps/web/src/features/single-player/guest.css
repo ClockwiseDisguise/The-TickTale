@@ -56,7 +56,7 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
   .guest-table .guest-roles .role-icon { max-width: 25px; max-height: 25px; }
 }
 
-/* 首次提示指向菜单，给下方的剧本选择按钮留出完整的点击区域。 */
+/* 首次提示悬浮在菜单下方，不占用工作台的布局空间。 */
 .guest-tutorial-hint {
   position: absolute; top: calc(100% + 9px); right: 0; z-index: 1;
   display: flex; align-items: center; width: max-content; padding-left: 14px;
@@ -75,13 +75,14 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
 .guest-tutorial-hint button:last-child { color: inherit; }
 .guest-tutorial-hint button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
 .guest-tutorial-hint button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-.mobile-room-header:has(.guest-tutorial-hint) { margin-bottom: 52px; }
-.mobile-room-header:has(.guest-tutorial-hint)::before {
-  content: ''; position: absolute; inset: 100% 0 auto; height: 53px; background: var(--sheet); pointer-events: none;
-}
-.game-app[data-sky] .room-heading:has(.guest-tutorial-hint) { margin-bottom: 56px; }
 .mobile-room-header .guest-tutorial-hint { right: max(10px, env(safe-area-inset-right)); }
 .mobile-room-header .guest-tutorial-hint::before { right: 28px; }
+@media (max-width: 420px) {
+  .guest-tutorial-hint { display: grid; grid-template-columns: auto auto; }
+  .guest-tutorial-hint > span { padding-top: 7px; font-size: .8125rem; }
+  .guest-tutorial-hint button:first-of-type { min-height: 34px; padding: 0; }
+  .guest-tutorial-hint button:last-child { grid-column: 2; grid-row: 1 / 3; }
+}
 
 /* 单人模拟保留可收起的顶栏教程，线下说书从菜单进入。 */
 .guest-tutorial {
