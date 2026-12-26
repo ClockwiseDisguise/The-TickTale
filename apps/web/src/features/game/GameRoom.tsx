@@ -10,7 +10,7 @@ import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/Gr
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { EyeOff, Moon } from 'lucide-react';
+import { EyeClosed, EyeOff, Moon } from 'lucide-react';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
 import { GuestHelp, GuestTour, TutorialButton, tutorialStep } from '../single-player/GuestGuide';
@@ -353,9 +353,12 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   </div> : undefined;
 
   const startTutorial = canShowTutorial && !selection ? () => setTourIndex(0) : undefined;
+  const guestMenu = isCompactViewport && !!exitGuest;
+  const shieldInMenu = guestMenu && !displayed.rolesDealt;
+  const ShieldIcon = guestMenu ? EyeClosed : EyeOff;
   const headerAction = live
-    ? <button type="button" className="live-shield" aria-label="暂停并遮屏" title="暂停并遮屏" onClick={live.shield}>
-        <EyeOff size={17} aria-hidden="true" />{isCompactViewport ? '遮屏' : '暂停并遮屏'}
+    ? !shieldInMenu && <button type="button" className="live-shield" aria-label="暂停并遮屏" title="暂停并遮屏" onClick={live.shield}>
+        <ShieldIcon size={17} aria-hidden="true" />{isCompactViewport ? '遮屏' : '暂停并遮屏'}
       </button>
     : startTutorial && <TutorialButton start={startTutorial} mode={tutorialMode} ownerId={mobileAccount?.profile.id} />;
   const table = {
@@ -381,8 +384,10 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
         grouped: !!live || (isCompactViewport && !simulation),
         renderTitle: details => renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot), details),
         seatDisplay: {
+          showMenuLabel: guestMenu,
           avatars, onAvatarsChange: setAvatars, seatView, onSeatViewChange: setSeatView, seatCount: snapshot.seats.length,
           liveActions: live ? {
+            shield: shieldInMenu ? live.shield : undefined,
             tutorial: startTutorial, help: exitGuest ? () => setGuestHelpOpen(true) : undefined,
             restart: onRestart, restartDisabled: endBlocked, leave,
           } : undefined,

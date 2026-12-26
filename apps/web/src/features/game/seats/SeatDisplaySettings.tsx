@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, ChevronRight, CircleHelp, Ellipsis, Gamepad2, KeyRound, LogOut, PenLine, RotateCcw, UserPlus } from 'lucide-react';
+import { BookOpen, ChevronRight, CircleHelp, Ellipsis, EyeClosed, Gamepad2, KeyRound, LogOut, Menu, PenLine, RotateCcw, UserPlus } from 'lucide-react';
 import { RoomVoiceOptions } from '../voice/VoiceRoom';
 import { RoomEndControls, type RoomEndOptions } from '../room/RoomEndControls';
 import './room-options.css';
 import { seatListActive, type SeatView } from './seatView';
 
-export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, gameSettings, endOptions, liveActions }: {
+export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, gameSettings, endOptions, liveActions, showMenuLabel }: {
+  showMenuLabel?: boolean;
   endOptions?: RoomEndOptions;
-  liveActions?: { tutorial?(): void; help?(): void; restart?(): void; restartDisabled: boolean; leave(): void };
+  liveActions?: { shield?(): void; tutorial?(): void; help?(): void; restart?(): void; restartDisabled: boolean; leave(): void };
   gameSettings?: { label: string; open(): void };
   avatars: boolean; onAvatarsChange(value: boolean): void; seatView: SeatView | null; seatCount: number; onSeatViewChange(value: SeatView): void;
   canRename?: boolean; onRename?(): void; canSetRoomKey?: boolean; onSetRoomKey?(): void; onAccessSettings?(): void; themeSwitch?: ReactNode;
@@ -36,17 +37,20 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
       dismiss();
     }
   }}>
-    <button ref={trigger} type="button" className="icon-button" aria-label="更多设置"
+    <button ref={trigger} type="button" className={showMenuLabel ? 'table-config__menu' : 'icon-button'} aria-label={showMenuLabel ? undefined : '更多设置'}
       title="更多设置" aria-controls={settingsId} aria-expanded={settings} onClick={() => setSettings(value => !value)}>
-      <Ellipsis size={21} aria-hidden="true" />
+      {showMenuLabel ? <><Menu size={17} aria-hidden="true" />菜单</> : <Ellipsis size={21} aria-hidden="true" />}
     </button>
     {settings && <div id={settingsId} className="table-config__popover room-options" role="group" aria-label="房间选项">
-      {(canRename || canSetRoomKey || onAccessSettings || gameSettings || endOptions || liveActions?.tutorial || liveActions?.help) && <section>
+      {(canRename || canSetRoomKey || onAccessSettings || gameSettings || endOptions || liveActions?.shield || liveActions?.tutorial || liveActions?.help) && <section>
         {endOptions ? <RoomEndControls options={endOptions} onDismiss={dismiss} /> : <h3>房间与对局</h3>}
         {onAccessSettings && <button type="button" className="room-option" onClick={() => { dismiss(); onAccessSettings(); }}>
           <UserPlus size={16} />邀请与准入<ChevronRight size={15} /></button>}
         {gameSettings && <button type="button" className="room-option" onClick={() => { dismiss(); gameSettings.open(); }}>
           <Gamepad2 size={16} />{gameSettings.label}<ChevronRight size={15} /></button>}
+        {liveActions?.shield && <button type="button" className="room-option" aria-haspopup="dialog"
+          onClick={() => { dismiss(); liveActions.shield?.(); }}>
+          <EyeClosed size={16} /><span>暂停并遮屏</span></button>}
         {liveActions?.tutorial && <button type="button" className="room-option" aria-haspopup="dialog"
           onClick={() => { dismiss(); liveActions.tutorial?.(); }}>
           <BookOpen size={16} />新手教程<ChevronRight size={15} /></button>}
