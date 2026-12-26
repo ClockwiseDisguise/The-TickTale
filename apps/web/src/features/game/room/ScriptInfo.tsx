@@ -1,22 +1,15 @@
 import { useId, useMemo, useState } from 'react';
 import { Check, ChevronDown, CircleHelp } from 'lucide-react';
-import { officialCharacters } from '@ticktale/characters';
-import { normalizeRoleId, scriptInteractions } from '../../../shared/roles/scriptInteractions';
+import { scriptInteractions } from '../../../shared/roles/scriptInteractions';
+import { scriptNightOrder, type NightOrderNode } from '../../../shared/roles/scriptNightOrder';
 import { CATEGORY_NAMES, CUSTOM_SCRIPT_ICON, roleById, scriptById, type Role, type ScriptPreset } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
+import { ScriptImageExport } from '../../scripts/ScriptImageExport';
 import { ActionIcon } from '../night/ActionIcon';
 import { FactionRoleName, roleTone } from '../text/GameText';
 import type { Category, RoomSnapshot } from '../model';
 import { canPick, type Selection } from '../selection/types';
 import { TruthBadge } from '../selection/SelectionTokens';
-
-interface NightOrderNode {
-  id: string;
-  label: string;
-  order: number;
-  category?: Category;
-  tone?: 'good' | 'evil';
-}
 
 interface ScriptInfoSnapshot {
   script: Pick<ScriptPreset, 'id' | 'name' | 'minPlayers' | 'maxPlayers' | 'roles'> | null;
@@ -46,26 +39,8 @@ export function ScriptInfo<T extends ScriptInfoSnapshot>({ snapshot, selection, 
   const availableRoles = useMemo(() => snapshot.roles.map(role => 'category' in role ? role : roleById(role.icon)
     ?? { id: role.icon, name: role.name, category: role.team, text: '请按行动提示操作。', icon: `/char-avatar/${role.icon}.webp` }),
   [snapshot.roles]);
-  const nightOrder = useMemo(() => {
-    if (!script) return { firstNight: [] as NightOrderNode[], otherNights: [] as NightOrderNode[] };
-    const scriptRoles = availableRoles.filter(role => script.roles.includes(role.id));
-    const byKey = new Map(scriptRoles.map(role => [normalizeRoleId(role.id), role]));
-    const firstNight: NightOrderNode[] = [{ id: '__recognition', label: '邪恶互认', order: 15, tone: 'evil' }];
-    const otherNights: NightOrderNode[] = [];
-    for (const plugin of officialCharacters) {
-      const role = byKey.get(normalizeRoleId(plugin.id));
-      if (!role) continue;
-      if (plugin.firstNightOrder !== undefined && plugin.firstNightOrder > 0 && plugin.hooks.onFirstNight) {
-        firstNight.push({ id: role.id, label: role.name, order: plugin.firstNightOrder, category: role.category });
-      }
-      if (plugin.order !== undefined) {
-        otherNights.push({ id: role.id, label: role.name, order: plugin.order, category: role.category });
-      }
-    }
-    firstNight.sort((a, b) => a.order - b.order);
-    otherNights.sort((a, b) => a.order - b.order);
-    return { firstNight, otherNights };
-  }, [script, availableRoles]);
+  const nightOrder = useMemo(() => scriptNightOrder(availableRoles.filter(role => script?.roles.includes(role.id))),
+    [script, availableRoles]);
   const jinxes = useMemo(() => scriptInteractions(script?.roles ?? [], snapshot.interactionRules?.rules),
     [script, snapshot.interactionRules]);
   if (!script) return <div className="game-empty"><CircleHelp size={36} /><h3>剧本尚未选定</h3><p>说书人选定剧本后，角色与能力列表将在此展示。</p></div>;
@@ -102,6 +77,7 @@ export function ScriptInfo<T extends ScriptInfoSnapshot>({ snapshot, selection, 
     {!onOpenRole && <div className="script-info__heading">
       <img src={preset?.icon ?? CUSTOM_SCRIPT_ICON} alt="" />
       <div><h2>{script.name}</h2><p>{script.minPlayers === script.maxPlayers ? script.minPlayers : `${script.minPlayers}–${script.maxPlayers}`} 人</p></div>
+      <ScriptImageExport script={script} rules={snapshot.interactionRules?.rules} />
     </div>}
     {preset?.editionNote && <p className="muted">{preset.editionNote}</p>}
     {(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {

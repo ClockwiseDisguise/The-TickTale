@@ -47,10 +47,14 @@ export function parseScriptJson(text: string, filename = '') {
   return { name: [...title].slice(0, 64).join(''), roles: [...roles], duplicates };
 }
 
+export function scriptFileStem(name: string) {
+  const title = name.trim().replace(/[<>:"/\\|?*]/g, '_').replace(/[. ]+$/, '') || '未命名剧本';
+  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(title) ? `_${title}` : title;
+}
+
 /** 集石从文件名读取标题，文件内仅含角色 id，按原顺序写出。 */
 export function exportScriptJson({ name, roles }: ScriptRoster) {
-  const title = name.trim().replace(/[<>:"/\\|?*]/g, '_').replace(/[. ]+$/, '') || '未命名剧本';
-  const filename = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(title) ? `_${title}.json` : `${title}.json`;
+  const filename = `${scriptFileStem(name)}.json`;
   const entries = roles.map(role => {
     const id = publicRoleAssetId(role);
     return { id: gstoneIds.get(id) ?? id.toLowerCase() };

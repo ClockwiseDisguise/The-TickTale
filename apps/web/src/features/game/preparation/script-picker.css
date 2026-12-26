@@ -25,6 +25,10 @@
 .pick-current--empty { border-style: dashed; background: transparent; }
 .pick-current--empty > svg:first-child { justify-self: center; }
 .pick-quick .setup-actions { margin-top: 6px; }
+@container (max-width: 360px) {
+  .pick-quick .setup-actions:has(.script-image-button) > .button { font-size: .8125rem; padding-inline: 2px; }
+  .pick-quick .setup-actions:has(.script-image-button) > .button svg { display: none; }
+}
 .game-app .modal:has(.script-info) { width: min(720px, calc(100vw - 24px)); }
 .game-app .modal .script-info { padding: 0; }
 .room-script-footer { display: grid; width: 100%; gap: 8px; }
