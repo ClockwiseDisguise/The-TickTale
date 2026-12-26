@@ -21,7 +21,8 @@ export async function buildManifest(version: string, assetRoot = knowledgeDirect
   for (const entry of allRoleIndexEntries) {
     const path = 'roles/' + entry.id + '.json';
     const doc: RoleWikiDocument = await json(path);
-    if (!Number.isSafeInteger(doc.source?.revisionId) || doc.source.revisionId < 1) {
+    const revision = doc.source?.revisionId;
+    if (entry.edition !== 'custom' && (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1)) {
       throw Error('Invalid source revision: ' + entry.id);
     }
     roles[entry.id] = doc.source;

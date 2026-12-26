@@ -103,3 +103,13 @@ it('renders a delivered negative statement and an actual protection cause withou
   const protectedAction: NightAction = { ...targetAction('Monk'), stage: 'complete', cardStage: 'settled', cardActualResult: { type: 'death.resolved', seat: 2, outcome: 'prevented', sourceSeat: 7, tags: ['demon-ability'], preventedBy: [{ seat: 2, role: 'soldier' }] } };
   expect(roleReadOnlyPrompt(protectedAction, 'storyteller', hostSnapshot())).toBe('士兵凭自身能力免于死亡，2号 玩家2今晚不会死亡：');
 });
+
+it('死神夜间提示按继任后的上限显示可选人数', () => {
+  const action = targetAction('DeathRuler');
+  const prompt = (min: number, max: number) => roleActionPrompt({
+    ...action, decision: { ...action.decision!, roleId: 'deathruler', min, max },
+  });
+  expect(prompt(0, 2)).toContain('至多 2 名');
+  expect(prompt(0, 1)).toContain('至多 1 名');
+  expect(prompt(1, 1)).toContain('一名要杀害的玩家');
+});

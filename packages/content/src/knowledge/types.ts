@@ -12,7 +12,7 @@ export interface RuleArticle {
 export interface Paragraph { id: string; text: string }
 export interface RoleWikiSource {
   url?: string;
-  revisionId: number;
+  revisionId?: number;
   checkedAt?: string;
   sections: Partial<Record<RoleSectionKey, string>>;
 }

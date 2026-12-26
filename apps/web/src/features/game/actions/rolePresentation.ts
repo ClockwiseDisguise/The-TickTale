@@ -101,6 +101,9 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
     return { prompt: `请选择第 ${index} 名杀害目标${index > 1 ? '，不能与此前重复' : ''}。`,
       waitingPrompt: `等待{actor}选择第 ${index} 名杀害目标…`, submittedPrompt: `你今晚第 ${index} 次选择了杀害：` };
   }
+  if (id === 'deathruler' && optional) {
+    return { ...copy, prompt: `今天无人因处决死亡，可选择至多 ${count} 名玩家，也可不选。` };
+  }
   if (id === 'vizier' && optional && decision?.type === 'choosePlayer' && count === 1) {
     const nominee = snapshot?.seats.find(seat => decision.candidates.includes(seat.number));
     return { ...copy, prompt: `是否立即处决${nominee ? playerName(nominee.number, nominee.name) : '被提名者'}？`,

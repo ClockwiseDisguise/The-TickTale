@@ -184,6 +184,7 @@ export const roleLoaders: Record<string, () => Promise<{ default: unknown }>> = 
   Mengpo: () => import('../../knowledge/roles/Mengpo.json', { with: { type: 'json' } }),
   Niangjiushi: () => import('../../knowledge/roles/Niangjiushi.json', { with: { type: 'json' } }),
   Guhuoniao: () => import('../../knowledge/roles/Guhuoniao.json', { with: { type: 'json' } }),
+  DeathRuler: () => import('../../knowledge/roles/DeathRuler.json', { with: { type: 'json' } }),
 };
 
 export async function roleDocument(id: string): Promise<RoleWikiDocument> {

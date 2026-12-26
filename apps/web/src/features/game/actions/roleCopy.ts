@@ -366,6 +366,9 @@ export const rolePresentation: Record<string, RolePresentation> = {
     historyPrompt: '鹰身女妖依次选择的指认者和被指认者是：',
   }),
   imp: kill('小恶魔'),
+  deathruler: kill('死神', {
+    passLabel: '今晚不选', emptyChoiceText: '你今晚没有选择目标。', liveEmptyChoiceText: '死神今晚没有选择目标。',
+  }),
   pukka: active('普卡', '下毒', '请选择一名要下毒的玩家：', { historyPrompt: '普卡选择下毒：' }),
   zombuul: kill('僵怖', { targetPrompt: '今天白天无人死亡，请选择一名要杀害的玩家：' }),
   shabaloth: kill('沙巴洛斯', {

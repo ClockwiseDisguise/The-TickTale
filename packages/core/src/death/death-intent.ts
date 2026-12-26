@@ -17,6 +17,8 @@ export interface DeathIntent {
   readonly secret?: boolean;
   readonly secretBy?: import('../domain/player.js').Player['registeredAliveBy'];
   readonly beforeLethal?: () => Promise<void>;
+  /** Simultaneous hits commit before any of their death reactions run. */
+  readonly deferReactions?: (react: () => Promise<void>) => void;
   /** Internal causal snapshot, delivered at committed death before reactions. */
   readonly onDeathCommitted?: (identity: Readonly<{
     role: import('../domain/role.js').RoleId;

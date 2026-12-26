@@ -237,6 +237,8 @@ export interface PluginContext<S extends PluginState = PluginState> {
     /** 开局认知/互认通知，按目标私密送达；不属于会被醉毒篡改的能力输出。 */
     informPlayer(target: PlayerRef, info: GameInformation): Promise<void>;
     kill(target: PlayerRef, options?: KillOptions): Promise<DeathOutcome>;
+    /** Apply protection per target, then run death hooks after all hits have landed. */
+    killTogether(targets: readonly PlayerRef[]): Promise<boolean>;
     /**
      * 把一名已死亡的玩家复活。目标本来就活着时当无事发生。
      *

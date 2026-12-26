@@ -192,7 +192,8 @@ export function createDeathResolver(
             recordGameEvent(state, { audience: {kind:'truth'}, ...(intent.actionId ? {actionId:intent.actionId}:{}), event: {type:'life.changed',seat:target.seat,alive:false} });
             // Stage 4; chains submitted here re-enter `submit` and land on
             // this frame via `absorbChain` as they complete.
-            await runDeathTriggers(state, deps, intent, target);
+            if (intent.deferReactions) intent.deferReactions(() => runDeathTriggers(state, deps, intent, target));
+            else await runDeathTriggers(state, deps, intent, target);
           }
         }
       }

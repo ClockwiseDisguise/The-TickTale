@@ -187,8 +187,8 @@ let updated = 0;
 const missingPages: string[] = [];
 
 for (const [index, entry] of rolesIndex.entries()) {
-  // 华灯只随仓库发布原创摘要与固定修订链接，不从官网同步原文。
-  if (entry.edition === 'huadeng-1' || entry.edition === 'huadeng-2') continue;
+  // 华灯与自创角色只随仓库发布摘要与固定修订链接，不从官网同步原文。
+  if (entry.edition === 'huadeng-1' || entry.edition === 'huadeng-2' || entry.edition === 'custom') continue;
   if (onlyExperimental && entry.edition !== 'experimental') continue;
   if (filterIds.size && !filterIds.has(entry.id.toLowerCase())) continue;
 

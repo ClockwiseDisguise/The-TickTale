@@ -257,7 +257,7 @@ export function buildLifeSection(site: LifeSite) {
     },
   });
 
-  const kill: PluginContext['kill'] = async (target, killOptions) => {
+  const kill = async (target: PlayerRef, killOptions?: KillOptions, deferReactions?: DeathIntent['deferReactions']) => {
     if (!killOptions?.tags?.includes('pierce') && !hostTags.includes('pierce')
       && (interruption.value || await intercept([target], killOptions?.sourceSeat ?? seat, 'effect'))) {
       return { actuallyDied: [], preventedBy: [], chainTriggered: [] };
@@ -268,6 +268,7 @@ export function buildLifeSection(site: LifeSite) {
     ];
     return submitDeath({
       presentation,
+      ...(deferReactions ? { deferReactions } : {}),
       ...(killOptions?.replaceLethal ? { replaceLethal: killOptions.replaceLethal } : {}),
       ...(killOptions?.secret ? { secret: true } : {}),
       ...(killOptions?.beforeLethal ? { beforeLethal: killOptions.beforeLethal } : {}),
@@ -286,5 +287,21 @@ export function buildLifeSection(site: LifeSite) {
   return {
     nightDeathPolicy: buildNightDeathPolicy(site, submitDeath),
     preview, kill, revive: buildRevival(site),
+    async killTogether(targets: readonly PlayerRef[]) {
+      // Resolve protection for the entire group while the other targets are still alive.
+      // A prevented hit skips beforeLethal, so resume the remaining hits on return.
+      const pending = [...new Map(targets.map(target => [target.seat, target])).values()];
+      const reactions: Array<() => Promise<void>> = [];
+      let died = false;
+      const resolveRemaining = async (): Promise<void> => {
+        while (pending.length) {
+          const result = await kill(pending.pop()!, { beforeLethal: resolveRemaining }, react => reactions.push(react));
+          if (result.actuallyDied.length) died = true;
+        }
+      };
+      await resolveRemaining();
+      for (const react of reactions) await react();
+      return died;
+    },
   };
 }

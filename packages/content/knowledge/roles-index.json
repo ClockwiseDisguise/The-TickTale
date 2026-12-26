@@ -3131,5 +3131,17 @@
       "checkedAt": "2026-12-21",
       "sections": {}
     }
+  },
+  {
+    "id": "DeathRuler",
+    "name": "死神",
+    "englishName": "Death Ruler",
+    "category": "demon",
+    "text": "每个夜晚*，你要选择一名玩家：他死亡。如果今天白天无人因处决死亡，你可以改为选择至多两名玩家：他们死亡。自己死亡时，一名爪牙变成死神；该玩家此后每晚最多能选择的玩家数-1，可叠加。",
+    "edition": "custom",
+    "source": {
+      "checkedAt": "2026-12-25",
+      "sections": {}
+    }
   }
 ]

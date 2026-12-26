@@ -72,7 +72,7 @@ export const SCRIPTS: readonly ScriptPreset[] = builtInScripts.map(script => ({
 }));
 export const BASE_SCRIPTS = SCRIPTS.filter(script => script.kind === 'base');
 
-const editionNames = { experimental: '实验性角色', 'huadeng-1': '华灯初上', 'huadeng-2': '山雨欲来' };
+const editionNames = { experimental: '实验性角色', 'huadeng-1': '华灯初上', 'huadeng-2': '山雨欲来', custom: '自创' };
 const roleSources = new Map(allRoleIndexEntries.map(({ id, edition, englishName }) => {
   const label = edition === 'base'
     ? BASE_SCRIPTS.filter(script => script.roles.includes(id)).map(script => script.name).join(' / ')

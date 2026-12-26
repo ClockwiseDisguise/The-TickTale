@@ -162,7 +162,7 @@ export function playerChoiceVerb(roleName: string, targets: string, who: string)
     case '僧侣': case '旅店老板': return `${who}选择保护${targets}`;
     case '魔鬼代言人': return `${who}选择保护${targets}免于处决`;
     case '投毒者': case '普卡': return `${who}选择对${targets}下毒`;
-    case '小恶魔': case '僵怖': case '沙巴洛斯': case '珀': case '方古': case '亡骨魔': case '诺-达鲺': case '涡流': case '教父':
+    case '小恶魔': case '死神': case '僵怖': case '沙巴洛斯': case '珀': case '方古': case '亡骨魔': case '诺-达鲺': case '涡流': case '教父':
       return `${who}选择杀害${targets}`;
     case '占卜师': return `${who}选择占卜${targets}`;
     case '守鸦人': case '侍女': return `${who}选择查验${targets}`;

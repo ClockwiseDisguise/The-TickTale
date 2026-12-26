@@ -66,6 +66,6 @@ describe('unified versioned role knowledge', () => {
 
   it('rebuilds the same content hashes and coverage using only local inputs', async () => {
     const published = await verifyKnowledge();
-    expect(published.coverage).toMatchObject({ roles: 182, articles: 3, flavors: 182, examples: 182 });
+    expect(published.coverage).toMatchObject({ roles: 183, articles: 3, flavors: 183, examples: 183 });
   });
 });

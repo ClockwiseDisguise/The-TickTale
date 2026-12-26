@@ -14,7 +14,7 @@ export interface RoleDescription {
 }
 
 export interface RoleIndexEntry extends RoleDescription {
-  readonly edition: 'base' | 'experimental' | 'huadeng-1' | 'huadeng-2';
+  readonly edition: 'base' | 'experimental' | 'huadeng-1' | 'huadeng-2' | 'custom';
   readonly englishName?: string;
   readonly source: RoleWikiSource;
 }
@@ -38,13 +38,17 @@ const engineRoleIdOverrides = new Map([
   ['Nodashii', 'no-dashii'],
   ['Lilmonsta', 'lil-monsta'],
 ]);
-export const canonicalRoleIds: readonly string[] = Object.freeze(allRoleDescriptions.map(({ id }) =>
-  engineRoleIdOverrides.get(id) ?? id.toLowerCase(),
-));
+/** 自创来源用于百科展示，与游戏内注册独立。 */
+export const customRoleIds: ReadonlySet<string> = new Set(
+  allRoleIndexEntries.filter(entry => entry.edition === 'custom').map(entry => entry.id),
+);
+export const isCustomRole = (id: string): boolean => customRoleIds.has(publicRoleDescription(id)?.id ?? id);
+export const canonicalRoleIds: readonly string[] = Object.freeze(allRoleIndexEntries
+  .map(({ id }) => engineRoleIdOverrides.get(id) ?? id.toLowerCase()));
 
 export { editionRoles } from './edition-roles.js';
 export { baseScriptIds, builtInScripts, type BuiltInScript } from './built-in-scripts.js';
-export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-21.2';
+export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-25.1';
 
 /** Keep English script IDs such as mr_misfortune searchable as “Mr. Misfortune”. */
 export const normalizeRoleSearch = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s._·・-]/g, '');

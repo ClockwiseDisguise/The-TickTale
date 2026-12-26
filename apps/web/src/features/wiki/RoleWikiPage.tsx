@@ -5,6 +5,7 @@ import { CATEGORY_NAMES, roleSourceLabel } from '../../shared/roles/catalog';
 import type { Role } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { roleSourceUrl, sourceMetadata as ROLE_WIKI_SOURCES, wikiAbilityText, wikiRoleTitle } from '@ticktale/content/knowledge/full';
+import { isCustomRole } from '@ticktale/content/roles';
 import { wikiSectionUrl, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash } from './wikiLinks';
 import type { WikiRoleSection } from './wikiLinks';
@@ -43,6 +44,7 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
   }, [role.id, target]);
 
   const alignment = role.category === 'minion' || role.category === 'demon' ? 'evil' : 'good';
+  const custom = isCustomRole(role.id);
 
   return <main className="account-main wiki-page wiki-role-page" data-category={role.category} data-alignment={alignment}>
     <div className="wiki-role-nav">
@@ -80,12 +82,14 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
       </div>
     </div>
     <footer className="wiki-footer wiki-role-source">
-      <p>{source && !Object.keys(source.sections).length
-        ? '本站根据官网固定版本整理规则摘要，未收录的建议章节保留空白。'
-        : '本页内容整理自中文钟楼百科原文，未收录正文保留空白。'}</p>
-      <a className="button button--secondary" href={sourceUrl ?? wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
+      <p>{custom
+        ? '本站自创角色，能力文本与规则由作者维护。'
+        : source && !Object.keys(source.sections).length
+          ? '本站根据官网固定版本整理规则摘要，未收录的建议章节保留空白。'
+          : '本页内容整理自中文钟楼百科原文，未收录正文保留空白。'}</p>
+      {!custom && <a className="button button--secondary" href={sourceUrl ?? wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
         查看中文官网原文<ExternalLink size={16} aria-hidden="true" />
-      </a>
+      </a>}
     </footer>
   </main>;
 }

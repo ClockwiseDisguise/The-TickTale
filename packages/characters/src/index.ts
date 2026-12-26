@@ -115,6 +115,7 @@ export { goon } from './outsiders/goon.js';
 export { lunatic } from './outsiders/lunatic.js';
 export { zombuul } from './demons/zombuul.js';
 export { shabaloth } from './demons/shabaloth.js';
+export { deathRuler } from './demons/death-ruler.js';
 export { po } from './demons/po.js';
 export { sailor } from './townsfolk/sailor.js';
 export { innkeeper } from './townsfolk/innkeeper.js';

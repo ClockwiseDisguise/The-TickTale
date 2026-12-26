@@ -7,13 +7,14 @@ import type {
 import { impaired, playerRef } from '../ability/ability.js';
 import { chooseBluffs } from '../ability/bluffs.js';
 import { characterName, defineCharacter } from '../define-character.js';
+import { deathRuler } from '../demons/death-ruler.js';
 import { imp } from '../demons/imp.js';
 import { pukka } from '../demons/pukka.js';
 import { shabaloth } from '../demons/shabaloth.js';
 import { po } from '../demons/po.js';
 import { zombuul } from '../demons/zombuul.js';
 
-const DEMONS: readonly CharacterPlugin[] = [imp, pukka, zombuul, shabaloth, po, ojo, taowu];
+const DEMONS: readonly CharacterPlugin[] = [imp, deathRuler, pukka, zombuul, shabaloth, po, ojo, taowu];
 const DISGUISE_PROMPT = '疯子：选择他自以为是的恶魔角色';
 
 interface LunaticRecord {

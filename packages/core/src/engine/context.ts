@@ -357,6 +357,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
       announceLife: delivery.announceLife,
       informPlayer: delivery.informPlayer,
       kill: life.kill,
+      killTogether: life.killTogether,
       revive: life.revive,
       changeRole: async (target, nextRole) => (await roleLifecycle.changeRoles(
         context, [{ seat: target.seat, nextRole }], {}, night, true, granted, options.setupDependencies,

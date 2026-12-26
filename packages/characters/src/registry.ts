@@ -135,6 +135,7 @@ import { noDashii } from './demons/no-dashii.js';
 import { vortox } from './demons/vortox.js';
 import { zombuul } from './demons/zombuul.js';
 import { shabaloth } from './demons/shabaloth.js';
+import { deathRuler } from './demons/death-ruler.js';
 import { po } from './demons/po.js';
 import { assertCharacterContracts, type CharacterPlugin, type CharacterRegistry, type RoleId, type Team, } from '@ticktale/core';
 import { imp } from './demons/imp.js';
@@ -348,6 +349,7 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   pukka,
   zombuul,
   shabaloth,
+  deathRuler,
   po,
 ]);
 /**

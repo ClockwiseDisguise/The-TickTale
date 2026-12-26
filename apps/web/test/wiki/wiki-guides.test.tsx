@@ -87,3 +87,14 @@ it('opens Balloonist as an experimental role with repository advice and the offi
   expect(source.getAttribute('href')).toContain('https://clocktower-wiki.gstonegames.com/');
   expect(screen.queryByText('完整角色原文')).toBeNull();
 });
+
+it('opens the self-made role under the custom label without an official source link', async () => {
+  history.replaceState({}, '', '#wiki/DeathRuler');
+  render(<WikiPage onHome={() => {}} />);
+  expect(screen.getByRole('heading', { name: '死神' })).toBeTruthy();
+  expect(screen.getByText('恶魔 · 自创')).toBeTruthy();
+  expect(document.querySelector('.wiki-role-ability')?.textContent).toContain('自己死亡时');
+  expect(await within(screen.getByRole('region', { name: '规则细节' })).findByText(/说书人选择一名存活爪牙变成死神/)).toBeTruthy();
+  expect(screen.getByText('本站自创角色，能力文本与规则由作者维护。')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: '查看中文官网原文' })).toBeNull();
+});

@@ -1,5 +1,5 @@
 import { roleDocument, articleDocument } from './loaders.js';
-import { allRoleIndexEntries, publicRoleDescription } from '../role-catalogue.js';
+import { allRoleIndexEntries, isCustomRole, publicRoleDescription } from '../role-catalogue.js';
 import { wikiSectionUrl, wikiUrl } from '../wiki-reference.js';
 import manifest from '../../knowledge/manifest.json' with { type: 'json' };
 import { paragraphId, roleParagraphs, type FullSection, type RoleSectionKey, type RoleWikiDocument, type RoleWikiSource, type RuleArticle } from './types.js';
@@ -13,7 +13,10 @@ export const sourceMetadata: Readonly<Record<string, RoleWikiSource>> = Object.f
   allRoleIndexEntries.map(entry => [entry.id, entry.source]),
 );
 
-export const roleSourceUrl = (id: string) => sourceMetadata[publicRoleDescription(id)?.id ?? id]?.url;
+export const roleSourceUrl = (id: string) => {
+  const canonical = publicRoleDescription(id)?.id ?? id;
+  return isCustomRole(canonical) ? undefined : sourceMetadata[canonical]?.url;
+};
 
 const sectionLabels: Readonly<Record<RoleSectionKey | 'ability', string>> = {
   ability: '角色能力',
@@ -47,13 +50,16 @@ export async function readFull(version: string, subject: string, section: RoleSe
   const role = publicRoleDescription(subject);
   if (!role) return;
   const doc = await roleDocument(role.id);
+  const custom = isCustomRole(role.id);
   const original = Object.keys(doc.source.sections).length > 0;
   if (section === 'ability') {
     const blocks = [{ kind: 'p' as const, text: role.text }];
     const paragraphs = roleParagraphs(role.id, 'ability', blocks);
     return {
       version, section, title: sectionLabels.ability, status: 'available',
-      source: { origin: original ? 'wiki-original' : 'wiki-reference', revisionId: doc.source.revisionId, url: doc.source.url ?? wikiUrl(role) },
+      source: custom
+        ? { origin: 'repository' as const }
+        : { origin: original ? 'wiki-original' : 'wiki-reference', revisionId: doc.source.revisionId, url: doc.source.url ?? wikiUrl(role) },
       paragraphs, paragraphRefs: paragraphs.map(p => p.id), blocks,
     };
   }
@@ -65,11 +71,13 @@ export async function readFull(version: string, subject: string, section: RoleSe
     section,
     title: anchor ?? sectionLabels[section],
     status: blocks.length ? 'available' : 'absent',
-    source: {
-      origin: original && blocks.length ? 'wiki-original' : 'wiki-reference',
-      revisionId: doc.source.revisionId,
-      url: anchor ? wikiSectionUrl(role, anchor, doc.source.revisionId) : (doc.source.url ?? wikiUrl(role)),
-    },
+    source: custom
+      ? { origin: 'repository' as const }
+      : {
+        origin: original && blocks.length ? 'wiki-original' : 'wiki-reference',
+        revisionId: doc.source.revisionId,
+        url: anchor ? wikiSectionUrl(role, anchor, doc.source.revisionId) : (doc.source.url ?? wikiUrl(role)),
+      },
     paragraphs,
     paragraphRefs: paragraphs.map(p => p.id),
     blocks,

@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-26.1",
+  "version": "content-2026-12-25.1",
   "knowledge": {
-    "version": "wiki-2026-12-24.1",
-    "digest": "2d0ef736accaab0c88c644e313922e9bf015590f0bb0a014fb550f6fca4c9fc0"
+    "version": "wiki-2026-12-25.1",
+    "digest": "8ea936aa21cd006cd0767b2a0f45e0f952955a677a9d98a415b56cb1de054a16"
   },
-  "roleCatalogueVersion": "roles-2026-12-21.2",
+  "roleCatalogueVersion": "roles-2026-12-25.1",
   "roleActions": [
     "acrobat",
     "alchemist",
@@ -25,6 +25,7 @@
     "dagengren",
     "damsel",
     "daoshi",
+    "deathruler",
     "devilsadvocate",
     "dianyuzhang",
     "dreamer",
@@ -184,6 +185,7 @@
     "dagengren",
     "damsel",
     "daoshi",
+    "deathruler",
     "devilsadvocate",
     "dianxiaoer",
     "dianyuzhang",
