@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { L2D } from 'l2d';
+import { startInteractions, type MascotConfig } from './interactions';
 import { clampLayout, heightForWidth, readLayout, saveLayout, type Live2DLayout } from './layout';
 import { getLive2DModelOption, type Live2DModelId } from './models';
 
@@ -8,6 +9,7 @@ interface DragState {
   pointerId: number;
   startX: number;
   startY: number;
+  moved: boolean;
   origin: Live2DLayout;
 }
 
@@ -30,6 +32,7 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
+  const interactions = useRef<ReturnType<typeof startInteractions> | null>(null);
   const resizeRef = useRef<ResizeState | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -42,10 +45,14 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
     let disposed = false;
     let loaded = false;
     let instance: L2D | null = null;
+    const controller = new AbortController();
     // l2d 的 load() 对部分失败只打日志不 reject，甚至可能永不结算，用超时兜底收掉加载态
     const watchdog = window.setTimeout(fail, 15000);
     function dispose() {
       disposed = true;
+      controller.abort();
+      interactions.current?.dispose();
+      interactions.current = null;
       window.clearTimeout(watchdog);
       if (instance) releaseModel(instance);
       instance = null;
@@ -71,11 +78,15 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
           loaded = true;
           window.clearTimeout(watchdog);
           setReady(true);
-          const motions = live2d.getMotions();
-          const group = Object.keys(motions).find(name => name === 'AllMotions' && motions[name]?.length)
-            ?? Object.keys(motions).find(name => motions[name]?.length);
-          const files = group ? motions[group] : undefined;
-          if (group && files?.length) live2d.playMotion(group, Math.floor(Math.random() * files.length));
+          // l2d exposes filenames but not the exporter's hit-area commands.
+          void fetch(model.path, { signal: controller.signal })
+            .then(response => response.json() as Promise<MascotConfig>)
+            .then(config => {
+              if (!disposed) interactions.current = startInteractions(live2d, config);
+            })
+            .catch(error => {
+              if (!disposed) console.warn('Live2D interactions unavailable', error);
+            });
         });
         await live2d.load({ path: model.path, scale: model.scale });
         if (!loaded) fail();
@@ -111,7 +122,7 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
     if (!ready || event.button !== 0 || resizeRef.current) return;
     const origin = materialize();
     setLayout(origin);
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin };
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin, moved: false };
     setDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -131,6 +142,8 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (drag && drag.pointerId === event.pointerId) {
+      if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+      drag.moved = true;
       const next = {
         ...drag.origin,
         left: drag.origin.left + event.clientX - drag.startX,
@@ -162,6 +175,11 @@ export function Live2DMascot({ modelId }: { modelId: Live2DModelId }) {
 
     const rect = dockRef.current?.getBoundingClientRect();
     if (!rect) return;
+    if (event.type === 'pointerup' && drag && !drag.moved && rect.width && rect.height
+      && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) {
+      interactions.current?.tap((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
+      return;
+    }
     const moved = Math.abs(rect.left - origin.left) > 0.5
       || Math.abs(rect.top - origin.top) > 0.5
       || Math.abs(rect.width - origin.width) > 0.5;

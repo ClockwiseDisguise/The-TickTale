@@ -68,6 +68,24 @@ def strip_sound_references(model: dict) -> None:
                 motion.pop("Sound", None)
 
 
+def prepare_actions(model: dict) -> None:
+    # Cubism automatically plays Idle. Keep exporter commands outside its file loader.
+    motions = model["FileReferences"]["Motions"]
+    commands = {}
+    for group, entries in list(motions.items()):
+        if not any(entry.get("File") for entry in entries):
+            if not all(entry.get("Expression") or entry.get("VarFloats") for entry in entries):
+                raise ValueError(f"unsupported empty motion in {group}")
+            commands[group] = motions.pop(group)
+        elif not all(entry.get("File") for entry in entries):
+            raise ValueError(f"mixed command and file indices in {group}")
+        elif group in ("Tick2", "Tick3"):
+            if "Idle" in motions:
+                raise ValueError("multiple idle groups")
+            motions["Idle"] = motions.pop(group)
+    model["Commands"] = commands
+
+
 def resize_texture(source: Path, destination: Path, size: int, quality: int) -> None:
     with Image.open(source) as image:
         image = image.convert("RGBA")
@@ -87,6 +105,7 @@ def build_model(model_id: str, size: int, quality: int) -> None:
 
     model = json.loads(source_model.read_text(encoding="utf-8"))
     strip_sound_references(model)
+    prepare_actions(model)
     references = model.get("FileReferences") or {}
     textures = [value for value in references.get("Textures") or [] if isinstance(value, str) and value.strip()]
     if not textures:

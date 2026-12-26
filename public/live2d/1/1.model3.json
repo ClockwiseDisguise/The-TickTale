@@ -125,94 +125,7 @@
           ]
         }
       ],
-      "绳子开关#5": [
-        {
-          "Name": "开/回正",
-          "Expression": "开",
-          "VarFloats": [
-            {
-              "Name": "off/on",
-              "Type": 2,
-              "Code": "assign 1"
-            }
-          ]
-        },
-        {
-          "Name": "关",
-          "Expression": "关",
-          "VarFloats": [
-            {
-              "Name": "off/on",
-              "Type": 2,
-              "Code": "assign 0"
-            }
-          ]
-        }
-      ],
-      "表情3#4": [
-        {
-          "Name": "表情回正",
-          "Expression": "表情回正",
-          "NextMtn": "表情2#3:表情回正"
-        },
-        {
-          "Name": "闪耀",
-          "Expression": "闪耀"
-        }
-      ],
-      "表情2#3": [
-        {
-          "Name": "表情回正",
-          "Expression": "表情回正",
-          "NextMtn": "表情#2:表情回正"
-        },
-        {
-          "Name": "问号",
-          "Expression": "问号"
-        }
-      ],
-      "表情#2": [
-        {
-          "Name": "表情回正",
-          "Expression": "表情回正"
-        },
-        {
-          "Name": "墨镜",
-          "Expression": "墨镜"
-        },
-        {
-          "Name": "星星眼",
-          "Expression": "星星眼"
-        },
-        {
-          "Name": "圈圈眼",
-          "Expression": "圈圈眼"
-        },
-        {
-          "Name": "开心眼",
-          "Expression": "开心眼"
-        }
-      ],
-      "秋千#1": [
-        {
-          "Name": "拽秋千0",
-          "WrapMode": 2,
-          "Expression": "拽秋千回正"
-        },
-        {
-          "Name": "拽秋千1",
-          "WrapMode": 2,
-          "Expression": "拽秋千1",
-          "NextMtn": "秋千#1:拽秋千0"
-        },
-        {
-          "Name": "拽秋千2",
-          "WrapMode": 2,
-          "Expression": "拽秋千2",
-          "NextMtn": "秋千#1:拽秋千0"
-        }
-      ],
-      "Tick3": [
+      "Idle": [
         {
           "Name": "Wink（待机）",
           "File": "Motions_6_1_File_0.json",
@@ -258,24 +171,6 @@
               "Name": "off/on",
               "Type": 1,
               "Code": "equal 1"
-            }
-          ]
-        }
-      ],
-      "Start": [
-        {
-          "Name": "初始化",
-          "Expression": "开",
-          "VarFloats": [
-            {
-              "Name": "off/on",
-              "Type": 2,
-              "Code": "assign 1"
-            },
-            {
-              "Name": "OFF/ON",
-              "Type": 2,
-              "Code": "assign 0"
             }
           ]
         }
@@ -497,5 +392,112 @@
   "Options": {
     "TexFixed": true,
     "TexType": 0
+  },
+  "Commands": {
+    "绳子开关#5": [
+      {
+        "Name": "开/回正",
+        "Expression": "开",
+        "VarFloats": [
+          {
+            "Name": "off/on",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      },
+      {
+        "Name": "关",
+        "Expression": "关",
+        "VarFloats": [
+          {
+            "Name": "off/on",
+            "Type": 2,
+            "Code": "assign 0"
+          }
+        ]
+      }
+    ],
+    "表情3#4": [
+      {
+        "Name": "表情回正",
+        "Expression": "表情回正",
+        "NextMtn": "表情2#3:表情回正"
+      },
+      {
+        "Name": "闪耀",
+        "Expression": "闪耀"
+      }
+    ],
+    "表情2#3": [
+      {
+        "Name": "表情回正",
+        "Expression": "表情回正",
+        "NextMtn": "表情#2:表情回正"
+      },
+      {
+        "Name": "问号",
+        "Expression": "问号"
+      }
+    ],
+    "表情#2": [
+      {
+        "Name": "表情回正",
+        "Expression": "表情回正"
+      },
+      {
+        "Name": "墨镜",
+        "Expression": "墨镜"
+      },
+      {
+        "Name": "星星眼",
+        "Expression": "星星眼"
+      },
+      {
+        "Name": "圈圈眼",
+        "Expression": "圈圈眼"
+      },
+      {
+        "Name": "开心眼",
+        "Expression": "开心眼"
+      }
+    ],
+    "秋千#1": [
+      {
+        "Name": "拽秋千0",
+        "WrapMode": 2,
+        "Expression": "拽秋千回正"
+      },
+      {
+        "Name": "拽秋千1",
+        "WrapMode": 2,
+        "Expression": "拽秋千1",
+        "NextMtn": "秋千#1:拽秋千0"
+      },
+      {
+        "Name": "拽秋千2",
+        "WrapMode": 2,
+        "Expression": "拽秋千2",
+        "NextMtn": "秋千#1:拽秋千0"
+      }
+    ],
+    "Start": [
+      {
+        "Name": "初始化",
+        "Expression": "开",
+        "VarFloats": [
+          {
+            "Name": "off/on",
+            "Type": 2,
+            "Code": "assign 1"
+          },
+          {
+            "Name": "OFF/ON",
+            "Type": 2,
+            "Code": "assign 0"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -12,36 +12,6 @@
       "File": "Physics_0.json"
     },
     "Motions": {
-      "其他组#3": [
-        {
-          "Name": "回正",
-          "WrapMode": 2,
-          "Expression": "expression00.exp3",
-          "MotionDuration": 50,
-          "NextMtn": "其他组#2:回正"
-        },
-        {
-          "Name": "墨镜（点击）",
-          "WrapMode": 2,
-          "Expression": "expression1.exp3",
-          "Interruptable": true
-        }
-      ],
-      "其他组#2": [
-        {
-          "Name": "回正",
-          "WrapMode": 2,
-          "Expression": "expression00.exp3",
-          "MotionDuration": 50,
-          "NextMtn": "表情组:回正"
-        },
-        {
-          "Name": "猫耳（点击）",
-          "WrapMode": 2,
-          "Expression": "expression2.exp3",
-          "Interruptable": true
-        }
-      ],
       "表情组": [
         {
           "Name": "回正",
@@ -194,7 +164,7 @@
           ]
         }
       ],
-      "Tick2": [
+      "Idle": [
         {
           "Name": "笑一笑（待机）",
           "File": "Motions_Tick2_0_File_0.json",
@@ -231,19 +201,6 @@
               "Name": "stop",
               "Type": 1,
               "Code": "equal 1"
-            }
-          ]
-        }
-      ],
-      "Start": [
-        {
-          "Name": "初始化",
-          "WrapMode": 2,
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 1"
             }
           ]
         }
@@ -390,5 +347,50 @@
   "Options": {
     "TexFixed": true,
     "TexType": 0
+  },
+  "Commands": {
+    "其他组#3": [
+      {
+        "Name": "回正",
+        "WrapMode": 2,
+        "Expression": "expression00.exp3",
+        "MotionDuration": 50,
+        "NextMtn": "其他组#2:回正"
+      },
+      {
+        "Name": "墨镜（点击）",
+        "WrapMode": 2,
+        "Expression": "expression1.exp3",
+        "Interruptable": true
+      }
+    ],
+    "其他组#2": [
+      {
+        "Name": "回正",
+        "WrapMode": 2,
+        "Expression": "expression00.exp3",
+        "MotionDuration": 50,
+        "NextMtn": "表情组:回正"
+      },
+      {
+        "Name": "猫耳（点击）",
+        "WrapMode": 2,
+        "Expression": "expression2.exp3",
+        "Interruptable": true
+      }
+    ],
+    "Start": [
+      {
+        "Name": "初始化",
+        "WrapMode": 2,
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      }
+    ]
   }
 }

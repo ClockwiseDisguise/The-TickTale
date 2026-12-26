@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -108,4 +108,22 @@ test('finds model files recursively', async () => {
 
     assert.deepEqual(issues, [])
   })
+})
+
+test('web models retain resolvable expression, hit-area and follow-up commands', async () => {
+  for (const id of [1, 2, 3]) {
+    const url = new URL(`../../public/live2d/${id}/${id}.model3.json`, import.meta.url)
+    const { FileReferences, Commands, HitAreas } = JSON.parse(await readFile(url, 'utf8'))
+    const groups = { ...Commands, ...FileReferences.Motions }
+    const expressions = new Set(FileReferences.Expressions.map(entry => entry.Name))
+    function checkTarget(target) {
+      const [group, name] = target.split(':')
+      assert.ok(groups[group]?.some(action => !name || action.Name === name), `${id}: ${target}`)
+    }
+    for (const area of HitAreas) checkTarget(area.Motion)
+    for (const action of Object.values(groups).flat()) {
+      if (action.NextMtn) checkTarget(action.NextMtn)
+      if (action.Expression) assert.ok(expressions.has(action.Expression), action.Expression)
+    }
+  }
 })

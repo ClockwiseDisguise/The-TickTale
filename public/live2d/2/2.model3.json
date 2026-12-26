@@ -13,130 +13,6 @@
       "MaxWeight": 0.999
     },
     "Motions": {
-      "其他组#3": [
-        {
-          "Name": "回正",
-          "WrapMode": 2,
-          "Expression": "expression0.exp3",
-          "NextMtn": "动作组#2:回正"
-        },
-        {
-          "Name": "眼镜上（点击）",
-          "Expression": "expression0.exp3"
-        },
-        {
-          "Name": "眼镜下（点击）",
-          "Expression": "expression1.exp3"
-        },
-        {
-          "Name": "眼镜切换（点击）",
-          "Expression": "expression2.exp3"
-        }
-      ],
-      "动作组#2": [
-        {
-          "Name": "回正",
-          "WrapMode": 2,
-          "Expression": "expression0.exp3",
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 0"
-            }
-          ]
-        },
-        {
-          "Name": "抽卡（点击）",
-          "WrapMode": 2,
-          "Expression": "expression10.exp3",
-          "Priority": 6,
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 1"
-            }
-          ]
-        },
-        {
-          "Name": "问号（按键）",
-          "Expression": "expression3.exp3",
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 1"
-            }
-          ]
-        },
-        {
-          "Name": "鄙夷（按键）",
-          "Expression": "expression4.exp3",
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 1"
-            }
-          ]
-        },
-        {
-          "Name": "呆住（按键）",
-          "Expression": "expression5.exp3",
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 1"
-            }
-          ]
-        },
-        {
-          "Name": "挺好（按键）",
-          "Expression": "expression6.exp3",
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 1"
-            }
-          ]
-        },
-        {
-          "Name": "麦霸（按键）",
-          "Expression": "expression7.exp3",
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 1"
-            }
-          ]
-        },
-        {
-          "Name": "经典（按键）",
-          "Expression": "expression8.exp3",
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 1"
-            }
-          ]
-        },
-        {
-          "Name": "白眼（按键）",
-          "Expression": "expression9.exp3",
-          "VarFloats": [
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 1"
-            }
-          ]
-        }
-      ],
       "抽卡#8": [
         {
           "Name": "紫色",
@@ -409,7 +285,36 @@
           ]
         }
       ],
-      "Tick3": [
+      "Start": [
+        {
+          "Name": "初始化",
+          "File": "Motions_Start_0_File_0.json",
+          "WrapMode": 2,
+          "VarFloats": [
+            {
+              "Name": "Bdee",
+              "Type": 2,
+              "Code": "assign 1"
+            },
+            {
+              "Name": "Dbee",
+              "Type": 2,
+              "Code": "assign 1"
+            },
+            {
+              "Name": "stop",
+              "Type": 2,
+              "Code": "assign 0"
+            },
+            {
+              "Name": "benn",
+              "Type": 2,
+              "Code": "assign 0"
+            }
+          ]
+        }
+      ],
+      "Idle": [
         {
           "Name": "睡着了（待机）",
           "File": "Motions_Tick3_0_File_0.json",
@@ -466,35 +371,6 @@
               "Name": "benn",
               "Type": 2,
               "Code": "assign 1"
-            }
-          ]
-        }
-      ],
-      "Start": [
-        {
-          "Name": "初始化",
-          "File": "Motions_Start_0_File_0.json",
-          "WrapMode": 2,
-          "VarFloats": [
-            {
-              "Name": "Bdee",
-              "Type": 2,
-              "Code": "assign 1"
-            },
-            {
-              "Name": "Dbee",
-              "Type": 2,
-              "Code": "assign 1"
-            },
-            {
-              "Name": "stop",
-              "Type": 2,
-              "Code": "assign 0"
-            },
-            {
-              "Name": "benn",
-              "Type": 2,
-              "Code": "assign 0"
             }
           ]
         }
@@ -648,5 +524,131 @@
   "Options": {
     "TexFixed": true,
     "TexType": 0
+  },
+  "Commands": {
+    "其他组#3": [
+      {
+        "Name": "回正",
+        "WrapMode": 2,
+        "Expression": "expression0.exp3",
+        "NextMtn": "动作组#2:回正"
+      },
+      {
+        "Name": "眼镜上（点击）",
+        "Expression": "expression0.exp3"
+      },
+      {
+        "Name": "眼镜下（点击）",
+        "Expression": "expression1.exp3"
+      },
+      {
+        "Name": "眼镜切换（点击）",
+        "Expression": "expression2.exp3"
+      }
+    ],
+    "动作组#2": [
+      {
+        "Name": "回正",
+        "WrapMode": 2,
+        "Expression": "expression0.exp3",
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 0"
+          }
+        ]
+      },
+      {
+        "Name": "抽卡（点击）",
+        "WrapMode": 2,
+        "Expression": "expression10.exp3",
+        "Priority": 6,
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      },
+      {
+        "Name": "问号（按键）",
+        "Expression": "expression3.exp3",
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      },
+      {
+        "Name": "鄙夷（按键）",
+        "Expression": "expression4.exp3",
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      },
+      {
+        "Name": "呆住（按键）",
+        "Expression": "expression5.exp3",
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      },
+      {
+        "Name": "挺好（按键）",
+        "Expression": "expression6.exp3",
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      },
+      {
+        "Name": "麦霸（按键）",
+        "Expression": "expression7.exp3",
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      },
+      {
+        "Name": "经典（按键）",
+        "Expression": "expression8.exp3",
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      },
+      {
+        "Name": "白眼（按键）",
+        "Expression": "expression9.exp3",
+        "VarFloats": [
+          {
+            "Name": "stop",
+            "Type": 2,
+            "Code": "assign 1"
+          }
+        ]
+      }
+    ]
   }
 }
