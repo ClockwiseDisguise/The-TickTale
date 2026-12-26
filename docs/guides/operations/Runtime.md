@@ -1,259 +1,290 @@
-# 统一运行指南
+# 运行、配置与发布
 
-本文件是当前运行、初始化与部署边界的依据。服务端唯一产品入口为 `apps/server/src/main.ts`，组合工厂为 `createServer()`；账号、房间、准备、游戏和说书人控制共用该实例。浏览器只显示授权投影并提交命令。
+联机和单设备模式共用[服务入口](../../../apps/server/src/main.ts)及 [createServer](../../../apps/server/src/server.ts)。一个游戏服务进程拥有当前房间、对局和待答问题，网页负责显示获准的状态并提交操作。**重启会中断进行中的内存对局。** 计划维护时先安排结束或保存可保存的进度，发布脚本不会等玩家打完。
 
-普通联机房可选启用[公共语音](PublicVoice.md)，包含本机联调、双机配置、按房间放行和在线停用步骤。
-
-## 房主与说书人
-
-进入房间时，前端先等待服务器的首份授权状态。状态未到达只显示同步或重连提示；确认房间与主持身份后才显示对局工作台，避免建房后短暂跳到错误界面。
-
-在大厅选择新建或加入房间，未注册用户可以从登录页进入「游客联机」。创建房间后由建房者担任未入座的真人说书人。成功弹窗展示房间 ID，可点「邀请」分享，或等待片刻自动进入。注册账号担任房主时可将主持交给 AI，再自行入座或管理全 AI 对局。AI 说书人不占玩家座位，每个 AI 玩家各占一个玩家席。真人主持可转让给其他未入座成员。
-
-普通房间在准备期支持更换主持。房主可以在「房间成员」中收回主持、交给 AI，或转交给其他真人成员。现任真人说书人也可以将主持转交给另一位真人。接任真人说书人时会让出其玩家座位；选择 AI 主持时，房主可以自行决定是否入座。入口和权限可对照[成员面板](../../../apps/web/src/features/game/room/RoomMembersPanel.tsx)与[房间管理器](../../../packages/room/src/room-manager.ts)。
-
-房主管理房间成员。AI 房主还可以设置公开剧本、人数与准备期时间。AI 房由房主点击「开始对局」，服务端生成并校验随机角色配置。已入座的房主收到自己的角色、行动与日志。魔典、逐座角色配置和说书人裁决参考信息按说书人权限提供。
-
-AI 说书人使用选择主持时房主的账号模型配置，转让房主管理权后仍使用该账号配置。请先在账号设置中保存可用模型。每次裁决重新读取凭据，因此修改配置后可以在房间的「AI 主持」页重试。调用方应理解模型服务会接收裁决所需的隐藏信息，能够访问上游请求日志的人也能看到这些信息。
-
-AI 自动处理裁决，并在无待办时推进首夜、黎明、处决和入夜。讨论、提名、辩论与投票使用房间时间设置。公开能力声明由服务端允许进入既有规则校验。模型失败保留原问题并暂停主持，房主可以重试。玩家的夜间行动保留给本人，掉线后重连继续作答。
-
-房间 [WebSocket 协议](../../../packages/protocol/src/version.ts)为 v19，前后端需要一起发布。房间领域、公开投影和管理投影均使用必填的 `storyteller`：`{ kind: 'human', accountId }` 或 `{ kind: 'ai' }`。已删除 `storytellerId`、待选主持状态和旧身份回退分支。建房请求不接受主持类型，创建后房主即为真人说书人；`room.chooseStoryteller { roomId, kind: 'human' | 'ai' }` 用于切换主持方式，重复当前选择幂等。单人模拟的 AI 模式显式选择 AI 主持，手动模式与 room-lab 的真人选择已是幂等空操作，见[模拟器说明](../gameplay/simulator.md)。
-
-AI 重试使用独立的 `storyteller.retry { roomId }`，仅当前 AI 房主可在主持失败时调用。重试保留原问题和 AI 身份、递增控制版本并重新处理，不切换人工/自动模式；失败以外状态拒绝重试。`storyteller.control` 用于真人说书人的处理模式控制。
+| 任务 | 入口 |
+| --- | --- |
+| 新机器建号、运行或接数据库 | [首次启动](#首次启动) · [环境变量与存储](#环境变量与存储) · [服务端环境样例](../../../apps/server/.env.example) |
+| 开放注册或语音 | [注册准入](RegistrationAdmission.md) · [公聊和一对一语音](PublicVoice.md) |
+| 模型不可用、超时或超额 | [AI 模型配置](#ai-模型配置) · [请求和回合预算](#请求和回合预算) · [房间额度与免费体验](#房间额度与免费体验) |
+| 重启、档案、游客统计和战绩 | [生命周期与迁移边界](#生命周期与迁移边界) · [八类数据的恢复与保留](../../reference/platform/archives.md) |
+| 更新生产环境或处置失败 | [手动部署](#手动部署) · [失败与恢复](#失败与恢复) · [发布指纹不匹配](#发布指纹不匹配) |
 
 ## 首次启动
 
-准备阶段可设置“裁决结果随机延迟（秒）”，最短值与最长值一起保存。真人房由说书人设置，AI 房由房主设置。所有房间默认 `0–0`，也可设置例如 `10–30`。开局冻结该区间，合法结果就绪后每批抽取一次延迟，再将结果、日志及关联状态放行。单人模拟和手玩 CLI 使用同一规则。该公开设置独立于真人的私有角色草稿，保存成功后才可开局。
-
-使用 Node.js 22.12 或更高版本与 pnpm 10.8.1，在仓库根目录的交互终端执行以下命令。
+建议使用 Node.js 22.12 或以上和仓库指定的 pnpm 10.8.1。以下命令在仓库根目录、同一个交互式 PowerShell 中运行，使用默认持久存储。没有预置账号或共享密码。
 
 ```powershell
 pnpm install --frozen-lockfile
-pnpm account:create --username keeper --email keeper@example.com --display-name "说书人"
+$email = Read-Host '输入首个账号的邮箱'
+pnpm account:create --username keeper --email $email --display-name "说书人"
 pnpm dev
 ```
 
-账号命令会遮罩输入密码，密码需满足当前 accounts 策略（8–128 个 Unicode 码点）。用户名为字母开头的 3–32 位 ASCII 字母、数字或下划线。没有预置账号或共享密码。命令通过服务器的存储访问创建普通账号（`role=user`），使用领域校验并释放连接；它不授予后台管理权限，也不需要开放公开注册。为每个参与者分别创建账号。
+1. 创建命令在终端遮罩读取密码。用户名是以字母开头的 3–32 位 ASCII 字母、数字或下划线，密码 8–128 个 Unicode 码点。请用[受支持邮箱](../../../packages/accounts/src/policies/email.ts)，例如本人使用的 QQ、Outlook 或学校邮箱。CLI 也校验邮箱域名。自动化可短暂注入 `TICKTALE_ACCOUNT_PASSWORD`，命令结束后从环境移除，避免在命令行或日志留下密码。
+2. 命令创建普通账号，独立于公开注册。需要首位管理员时，先停服务，在相同存储环境执行 `pnpm account:role --username keeper --role admin`，再启动。改回普通权限用 `--role user`。网页不提供授予管理员角色的操作。
+3. 打开 `http://127.0.0.1:5173`，用用户名登录。检查 `http://127.0.0.1:8787/api/health` 返回 `ok: true` 且 `storage` 与预期一致。`GET /api/config` 返回注册入口和验证码状态。
+4. `pnpm dev` 启动 Vite 和一个后端。也可分两终端运行 `pnpm dev:server`、`pnpm dev:web`。语音联调用 `pnpm dev:voice` 并先按[语音手册](PublicVoice.md)安装原生 worker。三种启动方式选一套，避免端口和本地数据库冲突。
 
-后台管理接口要求账号 `role=admin`。提权与降权只在服务器上通过 CLI 完成：`pnpm account:role --username USER --role admin`（或 `--role user`），网页端不提供角色修改入口。角色变更在目标账号下一次 HTTP 请求时生效，无需重新登录。
-
-停用账号使用 `pnpm account:disable --username USER`（先停止正在使用同一存储的服务端）。命令把账号置为 disabled，并删除其收发的待处理好友申请；已有会话在下一次请求时失效，重新启用需再次登录。命令幂等，账号不存在时以 `account-not-found` 失败。恢复账号也可由管理员通过后台接口 `PATCH /api/admin/accounts/:id/status` 置回 `active`，旧会话同样需要重新登录。
-
-管理员还可在后台修改账号邮箱与重置密码：`PATCH /api/admin/accounts/:id/email`（请求体 `{ email }`，沿用注册时的邮箱规范化与服务商白名单，冲突返回 `409 email-taken`）与 `POST /api/admin/accounts/:id/reset-password`（请求体 `{ password }`，按注册密码策略校验后直接写入新摘要）。重置密码会撤销目标账号已有的全部登录会话（管理员重置自己的密码时当前会话同样失效），之后需要重新登录。为避免接管管理员身份，管理员不能重置其他管理员账号的密码（自己的密码可以重置）。
-
-默认 PGlite 目录为仓库 `.data/ticktale`，与启动时工作目录无关。**执行账号命令前先停止正在使用同一目录的服务端**，待命令退出再启动；不要由独立进程同时打开本地数据库。CLI 与服务端必须使用相同的存储配置。非交互环境可由秘密管理工具注入 `TICKTALE_ACCOUNT_PASSWORD`，命令结束后移除；不要把密码写入命令参数、仓库或共享日志。CLI 拒绝内存存储及临时 PGlite。
-
-`pnpm dev` 同时启动 Vite 与唯一后端，退出时清理所启动的子进程。浏览器访问 <http://127.0.0.1:5173>；后端默认 `127.0.0.1:8787`。也可在两个终端分别执行 `pnpm dev:server`、`pnpm dev:web`，两种方式运行相同入口。不要重复启动同一后端或同时打开同一 PGlite 目录。
+[开发脚本](../../../scripts/dev.mjs)监听服务端源码、各工作包的 `src` 和数据库迁移目录。变化会触发后端重启，开发中的房间也会结束。更改环境文件后重新运行启动命令。退出时等待后端关闭，PGlite 清理超过 10 秒会记录等待告警。
 
 ## 环境变量与存储
 
-`pnpm dev` 与 `pnpm dev:server` 会在 `apps/server/.env` 存在时自动载入（`--env-file-if-exists`，需 Node ≥ 22.9）；文件不存在时按纯进程环境启动。已设置的进程环境变量优先于文件值。`start` 与账号 CLI 不载入该文件。`apps/server/.env.example` 是配置参考。PowerShell 示例：
+`pnpm dev`、`pnpm dev:server`、`pnpm dev:voice` 在存在时加载 `apps/server/.env`，已有进程变量优先。生产 `start` 和账号 CLI 只看进程环境。仓库根的 `.env.example` 是说明入口。所有选项由[环境解析器](../../../apps/server/src/infrastructure/env.ts)在启动时读取。布尔值用小写 `true` 或 `false`。自定义数据目录建议显式使用绝对路径，确保 CLI 和服务进程命中同一份数据。
 
-```powershell
-$env:TICKTALE_STORAGE = 'pglite'
-$env:TICKTALE_PGLITE_DATA_DIR = 'D:/TickTaleData/accounts'
-# 先在此配置下执行 account:create，退出后再启动
-pnpm dev
-```
-
-| 适配器 | 配置 | 保留的数据 |
+| `TICKTALE_STORAGE` | 配置与初始化 | 重启后的结果 |
 | --- | --- | --- |
-| PGlite（默认） | `TICKTALE_STORAGE=pglite`；目录默认 `.data/ticktale`，可用 `TICKTALE_PGLITE_DATA_DIR` 覆盖 | 账号资料、档案、战绩与调试记录跨重启保留；会话在内存，重启后重新登录；启动自动迁移 |
-| 内存 | 显式 `TICKTALE_STORAGE=memory` | 账号和会话随进程丢失；仅用于临时开发或测试；不能用持久账号 CLI 初始化 |
-| PostgreSQL + Redis | `TICKTALE_STORAGE=database`、`DATABASE_URL`、`REDIS_URL` | PostgreSQL 保留账号资料、档案、战绩与调试记录，Redis 保留会话并应用有效期；按需以 `TICKTALE_MIGRATE_ON_START=true` 启动迁移 |
+| `pglite`，默认 | `TICKTALE_PGLITE_DATA_DIR` 省略或空时指向仓库 `.data/ticktale`，启动自动迁移 | 账号、持久设置、存档、档案、战绩和请求记录保留，登录会话丢失 |
+| `memory` | 显式临时开发或测试，账号 CLI 拒绝此模式及临时 PGlite 目录 | 进程内账号、会话、存档与记录均丢失 |
+| `database` | 必填 `DATABASE_URL`（`postgres:` 或 `postgresql:`）和 `REDIS_URL`（`redis:` 或 `rediss:`）。启动迁移默认关闭 | PostgreSQL 持久保存业务数据，Redis 按到期时间保存账号会话。房间和游客恢复令牌仍在进程内 |
 
-省略或留空 `TICKTALE_PGLITE_DATA_DIR` 均使用默认持久目录，并不切换为内存。相对自定义路径由运行进程解析，跨 CLI/服务端使用时优先指定相同绝对路径。首次使用新 PostgreSQL 数据库需先准备 schema，或在执行账号初始化前设置 `TICKTALE_MIGRATE_ON_START=true`；账号命令也使用相同迁移配置。数据库适配器是同一运行时的存储选择，不是另一套账号或游戏服务。外部 PostgreSQL/Redis 的连接与部署需在目标环境验收。
+**PGlite 同目录一次只允许一个进程。** [目录锁](../../../apps/server/src/infrastructure/pglite-lock.ts)按真实路径独占本机 IPC 地址。运行账号命令、离线复制或还原数据前，正常停止使用该目录的服务，等锁释放。见到“数据目录已被占用”先查重复启动的服务、开发终端或未退出的 CLI。
 
-`HOST`、`PORT` 可更改后端监听地址。Vite 当前将 `/api` 和 `/ws` 代理至固定的 `127.0.0.1:8787`，更改监听时需同步修改代理或部署转发配置。Cookie、CORS、限流和体积上限的变量见 `.env.example`。本地 HTTP 使用默认非 Secure Cookie。HTTPS 部署设置 `TICKTALE_SECURE_COOKIES=true`，前后端不同源时配置精确的 `TICKTALE_CORS_ORIGIN`。
+新 PostgreSQL 库先通过 `migratePostgresDatabase` 应用所需[迁移](../../../packages/persistence/migrations/)，或首次建号与启动时向相应进程提供 `TICKTALE_MIGRATE_ON_START=true`。已有库先在备份副本验证未应用的迁移，按顺序升级。账号 CLI 和服务共用[存储装配](../../../apps/server/src/infrastructure/account-container.ts)。外置数据库、Redis 及独立设置文件需要各自的备份和恢复流程。
 
-账号会话从登录时起默认有效 30 天，期间访问不会续期。部署环境可用 `TICKTALE_SESSION_TTL_MS` 覆盖默认值（单位毫秒，最长 365 天）。重启服务后，新登录使用新的有效期，Redis 中已有会话仍按原时间到期。PGlite 和内存模式的会话会在重启时丢失。
+### 网络与会话
 
-### AI 模型配置
+- `HOST=127.0.0.1`、`PORT=8787`。[Vite](../../../apps/web/vite.config.ts)严格使用 5173，将 `/api` 和 `/ws` 代理到固定的 `127.0.0.1:8787`。改端口后同步调整代理及健康检查。生产网页用独立静态服务器，API 与 WebSocket 转到同一个游戏进程，保留 Host、Origin 和 Cookie，支持 Upgrade。启用语音时也转发 `/ws/voice`。
+- `TICKTALE_COOKIE_NAME=ticktale_session`，`TICKTALE_SECURE_COOKIES` 默认 `false`，HTTPS 部署设为 `true`。`TICKTALE_CORS_ORIGIN` 默认空，允许额外网页来源时填逗号分隔的完整 HTTP(S) origin，包括必要端口，不能附路径、末尾斜杠、凭据、查询串或片段。
+- `TICKTALE_SESSION_TTL_MS=2592000000`，默认 30 天，范围为 1 毫秒至 365 天。账号令牌按签发时刻绝对到期，访问不续期，改配置只影响新登录。`TICKTALE_SESSION_KEY_PREFIX` 默认 `ticktale:session:`。浏览器登录有替换语义，同一浏览器的标签页共享，另一浏览器登录可能使前者收到 `session-replaced`。
+- 业务会话、房间身份和前端草稿分开。重连先取当前授权快照和 Journal，旧页面缓存不能证明任何管理权。游戏 WS 使用 [v19](../../../packages/protocol/src/version.ts)，前后端一起发布。旧页面刷新后再连接。`accepted: true` 仅表明已受理，后续看快照或 `operation.failed`，操作失败通知不参与序列 ACK。详见[通信契约](../../reference/platform/CommunicationAndStorytellerDevelopment.md)。
 
-[平台免费体验](../../../packages/accounts/src/ai-trial.ts)默认关闭。每个账号默认每天可调用 250 次，全站默认每天 3000 次，均在北京时间 04:00 自动刷新。管理员对单个账号的增减量每天生效，调整后最低为零。升级到 [0044](../../../packages/persistence/migrations/0044_account_ai_trial_daily.sql) 后，旧账号的累计次数不占用当日额度，全站当日用量和历史 Token 统计保留。
+### 限流与请求体
 
-提名与投票使用轻量决策：输出最多 512 tokens，同时遵守更小的宿主、账号与预设上限；预设声明支持思考开关时，这两类任务强制关闭思考，默认单次和回合时限为 30 秒。模型仍可读取已有笔记，决策契约禁止重写笔记；附带的违规笔记可由弹性校验舍弃，合法动作继续严格校验。决策请求精简人设话术字段，并保持同席位的 `system` 前缀一致。
+下表每一行的变量为 `TICKTALE_` 加表中前缀，再接 `_RATE_LIMIT` 或 `_RATE_WINDOW_MS`。默认固定窗口为 60000 毫秒，配置范围 1000–3600000，次数为 1–10000。不同限流键可以同时作用于一次请求。
 
-AI 玩家会先尝试在本地恢复回复格式：保留合法答案，按字段舍弃无效的记忆、策略或情绪更新；支持完整 JSON 围栏、误放在 `update.answer` 的唯一答案，以及完整答案之后漏写的外层对象右括号。无法明确恢复时才使用原有格式重试。请求详情中的解析结果以 `recovery.fixes` 记录恢复原因。恢复后的内容仍经过严格动作、候选和发言边界校验，过期或阶段不符的行为仍会拒绝。
+| 前缀 | 每窗口默认次数 | 主要计数对象 |
+| --- | ---: | --- |
+| `AUTH` | 20 | 验证码、登录、注册等认证请求的来源地址，按路由计键 |
+| `ADMISSION` | 10 | 注册来源地址与插件 ID |
+| `FRIENDS` | 30 | 账号的好友列表、搜索、请求与邀请 |
+| `ADMIN` | 60 | 管理员账号，房主语音控制另用独立键 |
+| `AI_SETTINGS` | 20 | 账号配置及预设列表，连接测试另计 |
+| `RECORDS` | 60 | 查看者读取战绩、对局列表、详情和事件 |
+| `SCRIPTS` | 60 | 账号的剧本接口 |
 
-每个账号可通过 `GET` / `PUT` / `DELETE /api/accounts/me/ai-settings` 保存最多 5 条 OpenAI 兼容模型条目（`presetId`、`model`、`apiKey`、`thinking`、`reasoningEffort`、`maxTokens`，顺序即回退顺序）。请求中的地址不再是账号输入，只能引用管理员维护的预设；已登录账号通过 `GET /api/ai-presets` 获取可选项。管理员通过 `GET` / `POST /api/admin/ai-presets`、`PATCH` / `DELETE /api/admin/ai-presets/:id` 与 `POST /api/admin/ai-presets/:id/disable`、`/enable` 管理预设：删除为物理删除且引用它的条目立即不可用，禁用可重新启用；`POST /api/admin/ai-presets/:id/cleanup` 在地址不变时强制清理账号侧旧 key。账号设置页支持保存配置与测试连接；AI 房间绑定选择 AI 时房主的模型配置。
-
-模型能力由管理员在“后台管理 → AI 服务预设”中声明，适用于引用该预设的所有模型；同一地址下的模型能力不同时，可以拆成多个预设。系统不再依据域名或模型名推断能力。`capabilities.thinking` 表示支持 `thinking.type` 开关；`capabilities.reasoningEfforts` 列出支持的 `low`、`high`、`max` 档位，可独立于开关配置；可选的 `capabilities.maxOutputTokens` 声明模型最大输出，范围 1–393216。创建或修改预设时可传完整 `capabilities` 对象，仅修改能力不递增地址修订号、不清除账号密钥。账号页、连接测试、AI 玩家与说书人请求都使用该预设的声明，账号不能自行提交能力覆盖。
-
-`thinking` 是账号条目的三态选择：`auto`（跟随默认）、`enabled`、`disabled`。只有预设声明支持思考开关时才发送对应 `thinking.type`，默认模式未选明确强度时使用 `disabled`；未支持开关时账号页禁用该控件，后端忽略保留的旧开关值。只有显式开关才写入账号加密载荷，`auto` 不落盘。
-
-`reasoningEffort` 是账号选择的思考强度：`auto`、`low`、`high`、`max`。只有所选档位包含在预设声明中才发送 `reasoning_effort`；未声明任何档位时禁用强度选择。支持开关时，显式关闭思考优先；仅支持强度参数时不发送 `thinking`，并忽略旧开关值。指定有效强度会启用思考预算，但强度不是独立思考 token 上限。修改预设后重新打开或刷新账号设置页，即可读取最新能力。
-
-`maxTokens` 是思考与最终答案共享的总输出上限，整数范围为 1–393216，仍受供应商实际模型限制；不会为最终 JSON 预留固定额度。省略新字段沿用同 id 的旧值；`reasoningEffort: 'auto'` 和 `maxTokens: null` 分别恢复默认。页面总输出上限留空会发送 null，连接测试使用相同设置且不修改已保存配置。显式上限不会因开启思考而自动抬高；宿主选项优先于账号条目。未显式设置时，任务默认预算按预设最大输出收紧；显式值超过预设上限则在请求发送前拒绝，账号页也会提示调整。旧账号加密载荷保持兼容。
-
-未设置输出上限时，AI 玩家首次思考请求默认 8192 tokens、普通请求默认 4096。预设支持思考开关时，格式修复关闭思考，默认 4096；仅支持强度参数时维持已声明强度，不发送不支持的开关。普通玩家回合默认总时限 30 秒，思考默认 60 秒，均受更早的阶段或送达截止时间约束；修复与首次请求共用原总时限，最多两次尝试。说书人默认普通输出 1024、思考输出 4096；连接测试默认普通输出 256、思考输出 4096，思考测试超时为 30 秒。上述默认预算都会受预设最大输出约束，真实额度预留按最终发送值计算。
-
-迁移 `0026_ai_preset_capabilities.sql` 为预设增加可空 JSONB 列，不推断、不回填旧服务能力。PGlite 沿用启动迁移，PostgreSQL 沿用 `migratePostgresDatabase` / `TICKTALE_MIGRATE_ON_START=true` 的部署流程。旧预设未声明时不发送扩展参数；部署后需在后台编辑相应预设，按服务实际能力勾选开关、强度档位和输出上限。单纯“测试连接”不会探测或改写能力声明。
-
-接口要求账号已登录，并按账号应用固定窗口限流。启用前必须设置主密钥；未设置时读取与保存返回 `503 ai-settings-unavailable`，不会退化为明文保存；`DELETE` 不需要解密，仍可清空配置以便恢复：
-
-```powershell
-$env:TICKTALE_AI_CREDENTIAL_KEY = (node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64'))")
-pnpm dev
-```
-
-| 变量 | 默认 | 说明 |
-| --- | --- | --- |
-| `TICKTALE_AI_CREDENTIAL_KEY` | 未设置 | 32 字节 base64 主密钥；缺失时 AI 配置接口不可用 |
-| `TICKTALE_AI_SETTINGS_RATE_LIMIT` | `20` | 每个账号在窗口内的配置请求上限 |
-| `TICKTALE_AI_SETTINGS_RATE_WINDOW_MS` | `60000` | 限流窗口（毫秒） |
-| `TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES` | `32768` | 配置请求体上限；按最多 5 条模型名/密钥放宽 |
-| `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` | 未设置 | 可选的正整数。限制玩家两条完整消息的内容总 UTF-16 长度，超限在发送前报告容量错误 |
-
-API key 使用 AES-256-GCM 加密，账号 id 作为 AAD，响应只返回 `hasKey` 布尔值。更换或丢失主密钥后旧密文无法解密，读取和更新返回 `409 ai-settings-unreadable`；此时需先清空配置，或整组重新填写全部 key 覆盖。配置写入 `account_ai_settings`，预设写入 `ai_presets`（PGlite/PostgreSQL）；`memory` 适配器同样只存密文，但随进程退出丢失。
-
-预设地址可指向本机或内网模型（如本地 Ollama），但必须是不含凭据、查询串或片段的绝对地址；明文 `http` 仅限回环/私网 IP、`localhost` 与内网域名（如单标签主机名或 `.local`/`.internal`/`.lan`/`.home.arpa`/`.corp`），公网主机必须使用 `https`。云元数据与链路本地地址始终拒绝。预设名称为 1–60 个可见字符，活跃预设最多 50 条，超限返回 `409 ai-preset-limit-reached`。禁用预设不再出现在账号可选列表中，引用它的既有条目保留但标记为 `available=false`（`baseUrl=null`）且不参与 provider 调用；已保存的 key 保留，地址未变更时重新启用后即可恢复。删除是物理删除，预设记录与地址从数据库移除，引用它的条目因预设缺失而标记为不可用，且不可恢复。同账号其他条目与整份配置的读取不受影响。禁用期间把预设用于新条目返回 `400 invalid-ai-settings`。禁用预设仍可由管理员修改名称或地址，修改不会解除禁用标记。每个预设带一个从 1 开始的地址修订号 `revision`：地址实际变化时递增，账号条目保存时记录当时的值；修订号不一致时，既有条目保留但读取到的 `hasKey=false`，旧 key 不再返回，避免把它发给新的模型提供商。需要在不改地址的情况下强制账号重新填写凭据时，管理员可调用 `POST /api/admin/ai-presets/:id/cleanup`，预设保持可选用、地址不变，仅递增修订号。需要暂时下线单个预设时，管理员可调用 `POST /api/admin/ai-presets/:id/disable`：预设记录 `disabledAt`，引用它的条目标记为不可用，配置本身仍可读取；再调用 `POST /api/admin/ai-presets/:id/enable` 清除标记后，修订号未变即可恢复。需要永久删除时使用 `DELETE /api/admin/ai-presets/:id`：记录被物理删除，引用它的条目不可用且不可恢复，重复删除返回 404。
-
-账号配置只接受已存在的 `presetId`；条目非法或重复 id 返回 `400 invalid-ai-settings`。省略或留空的 `apiKey` 仅在 `presetId` 未变时沿用同 id 的旧 key，更换预设后旧 key 自动失效（响应中该条 `hasKey=false`），新增条目必须提供 key。`thinking` 省略时沿用同 id 的旧值（与 `apiKey` 一致），传 `auto` 恢复跟随默认，显式 `enabled` / `disabled` 覆盖保存；响应中该字段总是有值。响应中的 `baseUrl` 由当前预设解析，管理员修改预设地址后账号侧自动生效；若地址修订号随之变化，该条 `hasKey` 变为 `false`，需重新填写 key。预设被禁用、删除或地址失效时，只有该条 `available=false` 且 `baseUrl=null`（`hasKey` 仍表示已保存 key），其余条目与整份配置仍正常返回；`ai-settings-unreadable` 只用于密文无法解密或载荷损坏。管理员清理凭据（`cleanup`）采用相同机制。
+普通 JSON 上限 `TICKTALE_BODY_LIMIT_BYTES=16384`，AI 设置 `TICKTALE_AI_SETTINGS_BODY_LIMIT_BYTES=32768`，头像 `TICKTALE_AVATAR_BODY_LIMIT_BYTES=3145728`，头像解码后还受 2 MiB 限制。遇到 413 同时查代理和应用上限。遇到 429 查实际计数键、来源地址和重试时间。反向代理后的多个访客可能共用服务端看到的地址。
 
 ## 账号与房间
 
-注册准入由插件决定：`TICKTALE_REGISTRATION_PLUGINS` 给出启动时装配的白名单，默认空即禁止注册；管理员可在后台对白名单内插件逐一启用或禁用，生效集合为「白名单 ∩ 已启用」。启用步骤、密钥、从旧 `TICKTALE_REGISTRATION_MODE` 的迁移和关闭注册的方式见[注册准入插件操作指南](RegistrationAdmission.md)。`GET /api/config` 返回生效插件的 `admissionPlugins` 描述，Web 据此渲染注册方式。白名单在启动时读取，修改后需重启；后台启停立即生效，重启后保留（memory 存储除外）。该配置同时影响账号 HTTP 与正在使用的游戏运行时，不另启账号服务。PGlite 下重启会丢失会话和全部房间/对局。
+### 注册与账号维护
 
-### 邀请注册
+`TICKTALE_REGISTRATION_PLUGINS` 默认空，注册关闭。启动时可装配 `invitation-code`、`ustc-qq-proof`、`open`，管理员在已装配集合中调整启停。`open` 生效即允许公开注册。验证站需要独立的 `TICKTALE_VERIFICATION_SUBJECT_KEY` 和至少 1000 毫秒的 `TICKTALE_VERIFICATION_OUTBOUND_INTERVAL_MS`。具体迁移、邀请码管理、限流和失败回收见[准入操作手册](RegistrationAdmission.md)。
 
-管理员登录后，从头像菜单进入「后台管理 → 注册准入」，在「邀请码注册」一行点「管理」打开邀请码管理，选择三类邀请码之一：**限次数**（可注册 1–10000 人，用完失效）、**限时间**（设定截止日期，截止前不限注册人数）、**永久**（不限人数及期限，直到撤销）。生成后复制 `#register?code=…` 链接并自行分享；受邀者打开时自动填入邀请码，也可手动填写。三类邀请码均可在启用 `invitation-code` 插件时使用，仍须填写账号信息，并在开启图形验证码时完成验证。
+图形验证码默认开启，登录和注册共用设置。`GET /api/auth/captcha` 签发挑战，5 分钟有效，验证一次即消耗。注册成功后仍需登录。邀请码供注册使用，好友邀请与普通或免密链接用于加入房间。
 
-此前发出的单次邀请记录已转换为普通 10 位邀请码，保留原期限、使用人、使用次数及撤销状态。旧令牌链接已经停用；管理员可从同一个列表复制对应邀请码并重新分享，不延长原有效期。邀请不授予管理员身份，注册成功后返回登录页、不自动登录；账号冲突等失败不会消耗邀请。
+停用示例为 `pnpm account:disable --username keeper`。操作前确保仍有可用的管理员。停用会清理相关待处理好友申请并使会话失效。管理员可在后台用 `PATCH /api/admin/accounts/:id/status` 恢复 `active`，恢复后需重新登录。`PATCH /api/admin/accounts/:id/email` 校验邮箱及唯一性，`POST /api/admin/accounts/:id/reset-password` 重置密码并撤销目标账号所有会话，包括管理员重置自己密码时的当前会话。后台禁止停用自己、停用其他管理员或修改其他管理员的邮箱和密码。
 
-管理记录显示创建人的昵称与用户名；有使用人审计信息的记录同时展示使用人的昵称、用户名及使用时间。账号不可用时显示占位，不展示长串账号 ID。统一列表展示人数、期限及可使用/已用完/已撤销/已过期状态；使用审计字段不代替次数与期限的有效性判断。PGlite/PostgreSQL 在同一个 `invitation_codes` 表持久保存邀请码，内存适配器使用同样的记录；PGlite 启动自动迁移，PostgreSQL 部署需应用新增迁移。
+### 房主与说书人
 
-邀请注册与好友的「邀请入房」是两套独立功能。当前不发送邀请邮件，管理员需要自行分享链接。
+1. 建房人默认兼任未入座的真人说书人。房主负责成员和准入，主持人负责准备与裁决。准备期可转交职务，接任真人说书人会让座。选择 AI 主持后，房主可入座，AI 主持不占玩家席。游客不能自行启用 AI。
+2. 房号为六位数字。无密钥房间可凭房号加入。有密钥时用 4–16 位无空白可见 ASCII，普通邀请仍验密钥。房主可单独分享免密链接。重置免密、改密钥或转让房主会撤销原免密凭证。关闭链接撤销两类链接，仍可用房号加入。停止接收游客保留已有成员。
+3. 新房初始 5 席，先选择剧本。真人说书人编辑的角色预设、选择和时间草稿保存在当前标签页，按账号、房号和房间创建时间隔离，依据 `seatIds` 对齐座位。分发时 `game.start` 提交完整 `configuration`，服务端复核席位、角色和设置。AI 主持房由房主提供房号开局，服务端生成随机配置。房主职务本身不授予魔典真相。
+4. 裁决结果随机延迟在准备期成对保存最短与最长秒数，默认 0–0，开局冻结。结果就绪后按批抽取延迟，相关状态与日志一起送达。模型响应时间和送达延迟须分开排查，见[公开时钟](../../reference/platform/Logging.md)。
+5. AI 主持使用选择 AI 时绑定的房主账号，转让房主不更换此绑定。AI 玩家使用开局时房主的账号配置。模型服务可能收到履行裁决所需的隐藏信息，开局前评估上游访问范围。自动主持失败会保留问题，先修复绑定账号的配置，再由现任有权限的房主触发 `storyteller.retry`。真人说书人的模式切换使用 `storyteller.control`，玩家本人夜间行动仍由本人回答。
 
-管理员通过 `POST /api/admin/invitations` 创建邀请码，分三种：`usage`（`maxUses` 次，`1`–`10000`）、`time`（`expiresAt` 毫秒时间戳，须为将来）、`permanent`（永久）。码为 10 位大写字母数字（排除 `I/O/0/1`），创建响应返回明文供复制。`GET /api/admin/invitations?offset&limit` 列出（含 `usedCount`，不返回派生状态），`POST /api/admin/invitations/:id/revoke` 撤销。一次成功注册消耗一次；用户名或邮箱已被占用等失败会归还该次消耗。
+### AI 模型配置
 
-启用 `invitation-code` 插件后，注册请求通过 `admission: { pluginId: 'invitation-code', credentials: { code } }` 提交邀请码；`#register?code=…` 链接自动选中该插件并填入同一字段。管理页仍统一使用 `/api/admin/invitations` 读写记录，已移除的管理和检查接口返回 404。
+先由部署方持久注入 `TICKTALE_AI_CREDENTIAL_KEY`。格式为 32 个随机字节的 base64，可在受控终端用 `openssl rand -base64 32` 生成一次，交给密钥管理器保管。与验证站的身份摘要密钥分开备份，重启沿用原值。账号密钥按账号 ID 绑定并以 AES-256-GCM 加密。接口仅返回 `hasKey`。缺少主密钥时账号配置读取、保存返回 503 `ai-settings-unavailable`。旧密文无法解密时返回 409 `ai-settings-unreadable`，先核对原密钥，再决定是否整组重填所有 key 或明确清空。DELETE 无需解密。
 
-### 图形验证码
-
-「后台管理 → 注册准入」的图形验证码默认开启，同时用于登录和注册。`/api/auth/captcha` 只返回图片、挑战 ID 和过期时间。挑战五分钟有效，验证一次即失效，答错也会消耗。关闭后不再签发或校验挑战，注册准入和请求限流继续生效。
-
-设置保存在 `auth_settings` 表。PGlite 启动时自动迁移。PostgreSQL 部署需先应用 `0041_auth_settings.sql`，或设置 `TICKTALE_MIGRATE_ON_START=true` 随服务启动迁移。
-
-注册不自动登录，也不发送验证邮件。Cookie 是身份依据，浏览器缓存的导航与准备草稿不能授予身份或成员权限；换浏览器登录可能替换旧会话。
-
-### AI 预设管理
-
-管理员登录后，从头像菜单进入「后台管理 → AI 预设」，维护可与 OpenAI Chat Completions 兼容的模型服务。预设包含名称与完整接口地址 `baseUrl`；地址规则（禁止凭据/查询串/片段、明文 `http` 仅限内网）与修订号 `revision` 见上文「AI 模型配置」。界面支持新增、编辑、禁用/启用与删除：
-
-- 编辑只修改名称与地址（已禁用预设仍可编辑）；保存地址变化会递增 `revision`，引用该预设的账号条目保留但旧 key 失效，需要账号重新填写。
-- 禁用后预设不再出现在账号可选列表，引用它的条目变为不可用；地址未变更时重新启用即可恢复。
-- 删除为物理删除，记录与地址不再保留，引用它的条目立即不可用且不能恢复。
-- `POST /api/admin/ai-presets/:id/cleanup`（地址不变，仅递增 `revision` 强制账号重填 key）目前只有接口，界面未提供入口。
-
-账号设置页提供模型条目配置和连通性检测。后台管理模型预设，账号密钥由加密存储处理。
-
-房间密钥可选，启用后使用 4–16 位无空白的可见 ASCII 字符。无密钥房间不列入公开列表，凭房号即可加入。手动加入和普通邀请均按当前设置校验。服务端只保存密钥摘要，缺少密钥时提示补填，输错密钥才计入冷却。已在房间的成员可用原会话免密重连。
-
-房主在准备期可以分享普通链接或免密链接。二维码随所选类型生成。重置免密链接、更改或移除密钥、转让房主会撤销此前的免密链接。关闭链接邀请会撤销两种链接，仍保留房号加入。暂停接收游客不影响已有成员。站内好友邀请与链接邀请分别管理。
-
-游客身份由服务端内存和独立的 HttpOnly 会话 Cookie 维持，连续 24 小时未活动、退出游客或重启服务后失效。每分钟清理失效身份，准备期优先交接房主和说书人。进行中的真人说书人身份失效或没有真人可继续时会回收房间。游客线下说书连续一小时未连接就清除临时进度。游客不能启用 AI 服务。创建游客和游客建房各按来源地址限制每分钟 30 次，游客加入每分钟 120 次。反向代理下服务端看到的来源可能是代理地址。
-
-后台「游客统计」按北京时间选择今天、昨天、近 7 天或近 30 天。联机与线下说书独立编号，点统计数字可查对应明细。
-
-| 统计项 | 计算方式 |
+| 使用者 | 操作与约束 |
 | --- | --- |
-| 成功进入或恢复次数 | 联机游客成功创建或恢复身份、线下游客成功打开或恢复说书助手，各计一次。刷新可能触发恢复。 |
-| 去重游客编号数 | 所选时段内有成功进入、恢复或手动操作的编号，每种模式跨日去重。退出、过期或重启后重进产生新编号。同一人可以对应多个编号。 |
-| 近 5 分钟有成功操作的有效编号数 | 以查询时刻回看 5 分钟，按未关闭且有成功操作的编号计数。建房、入座、调整配置、发牌、决策和投票等会更新最近成功操作。快照、日志读取、鉴权、重连、存档回放、失败请求及系统结算不更新它。 |
-| 建房与加入次数 | 各自统计游客成功执行建房、加入的次数。同一间房可以有多次加入。 |
-| 开局总数 | 游客线下说书或发牌时含游客的联机局，每个成功发牌的对局编号计一次。进行中、已完成、已中断三项之和等于开局总数，均按开局日归属。服务重启时遗留的进行中游客局计为中断。 |
+| 管理员 | `GET/POST /api/admin/ai-presets` 列表和创建，`PATCH/DELETE /api/admin/ai-presets/:id` 编辑或永久删除。创建时检查活跃预设上限 50，名称 1–60 字符。可设置文档地址、完整 Chat Completions 接口地址和模型能力 |
+| 管理员 | 在单项路径追加 `/disable`、`/enable`、`/cleanup` 并 POST。停用隐藏预设，原条目保留但 `available=false`、`baseUrl=null`。修订未变时重新启用可恢复。删除无法撤销。清理强制重填密钥 |
+| 登录账号 | `GET /api/ai-presets` 获取可选项。`GET/PUT/DELETE /api/accounts/me/ai-settings` 读取、整组写入 1–5 条或清空。条目用 `id/presetId/model/apiKey/thinking/reasoningEffort/maxTokens`，按保存顺序选取可用凭据 |
+| 登录账号 | `POST /api/accounts/me/ai-settings/test` 实际请求上游，使用单独限流键。检测不保存配置、不探测或改写预设能力。保存含可用个人密钥的配置后，来源切到 `personal` |
 
-「游客统计」的明细按编号列出最近一局，重新准备后仍可查看。未开局的编号在退出、失效或连续 1 小时无成功手动操作后隐藏。没有手动操作时从首次进入起算，轮询和恢复不延长显示时间。隐藏和搜索均不影响顶部统计。
+`baseUrl` 是请求的完整目标。按[地址策略](../../../packages/accounts/src/ai/base-url.ts)使用无凭据、查询或片段的绝对地址，公网用 HTTPS。明文 HTTP 限回环、私网 IP、localhost 和允许的内网域名，元数据和链路本地地址受阻。账号只能引用预设。地址修订 `revision` 从 1 开始，真实地址变化或执行 `cleanup` 会递增。仅更名、修改能力不改变地址修订。新增条目必须填 key，原条目留空只在同 ID、同预设且修订仍有效时沿用。修订不符后需重填，避免把旧密钥发往新端点。
 
-「房间管理」可查看当前对局或同房号对局。六位房号可以复用，需核对开局时间。「对局记录」支持按游客编号、房号、剧本、对局编号和开局人搜索。席位数取发牌时的配置，线下到场人数无法据此确认。
+**先确认请求参数，再判断是否超时。** 能力由[预设](../../../packages/accounts/src/ai-presets.ts)声明，账号不能覆盖。配置和运行时分别按以下规则处理。
 
-迁移 `0043_unified_archive` 将游客发牌摘要并入 `game_records`。游客和账号共用同一份对局档案、参与者和事件日志。管理员可查角色、昼夜进度、决策、提名、投票、结局和公开聊天。含游客的局仅供管理员查看，混合局中的账号也不会获得个人复盘或战绩。只有摘要的旧局标注为不完整。缺少单局明细的旧汇总差额保留在数据库中，游客统计页不展示。
+- `capabilities.thinking` 表示支持思考开关，`reasoningEfforts` 声明支持的 `low/high/max` 档位。条目 `thinking` 可取 `auto/enabled/disabled`。支持开关时显式值优先，其次看有效的 `reasoningEffort`，有有效强度会解析为思考。都未指定且支持开关时默认关闭。仅支持强度时不会发送开关。任务策略还会根据风险和剩余时间调整。
+- `maxTokens` 限制思考与最终答案共享的总输出，和预设可选的 `maxOutputTokens` 一样取 1–393216 的整数。省略条目选项沿用同 ID 的旧值，开关和强度用 `auto` 重置，输出用 `null` 重置。常规任务显式宿主值优先于账号值，未指定时默认值受预设上限收紧。显式值超过预设上限会在发送前失败。快速路径另取多个上限的最小值。
+- [请求适配器](../../../packages/llm/src/client/chat-completion.ts)对 `isOpenAiReasoningModel` 识别的推理系列（如 o1、o3、o4、GPT-5 系列）使用 `max_completion_tokens` 并省略 `temperature` 和 `thinking`。官方 OpenAI 地址也省略 `thinking`。其他模型走 `max_tokens`，按支持情况发送参数。只有思考或被识别为推理模型且强度受支持时才发 `reasoning_effort`。推理型号判断影响传输字段和特定预算，不能据此推定本次玩家或说书人的有效思考模式。
 
-系统不再单独采集说书和房间操作流水。旧操作流水按发生时间、已关闭的游客编号按最后记录时间、游客对局按结束时间保留 90 天，每日清理。账号对局保留规则不变。游客可恢复的进度仍只在内存中保存。
+### 请求和回合预算
 
-新房间默认 5 个座位，剧本保持未选择。未选剧本时不显示角色目录，不能随机预设或分发角色。座位人数在输入后点击“确认”（或回车）才提交，失焦不会提交；人数不能小于最高已占用座位。
+以下均为无覆盖时的值。先核对任务、风险提示和实际思考模式，再看发出的输出上限、单次超时、模型总预算和房间剩余时间。**单次请求不能超过剩余总预算，回合也不能越过更早的业务截止时间。** 修复和切换凭据沿用原起点。
 
-增加座位时保留原座位的角色预设及仍有效的角色配置，新增座位保持未预设。减少人数只删除末尾被移除座位的预设；删除指定座位时，其余预设及角色配置随座位编号顺移。前端按新人数重新计算角色配比和分发条件，配比错误显示在原侧边栏，不另弹提示，也不强制清空或改写保留的角色。补齐并满足配比后才能分发。
+| 调用 | 默认输出 tokens | 单次超时 | 总预算或其他限制 |
+| --- | ---: | ---: | --- |
+| 普通玩家发言、常规行动，未启用思考 | 4096 | 15 秒 | 模型层 30 秒 |
+| 玩家有效思考，常规路径 | 8192 | 60 秒 | 模型层默认 65 秒，计算式为 `max(60000, 思考单次毫秒数 + 5000)` |
+| 无风险提示的轻量提名、投票 | 512 或 2048 | 非思考 30 秒，思考按思考单次值 | 快速路径按下述条件取上限，受表决、候选和房间窗口限制 |
+| 带风险提示的提名、投票 | 常规路径 4096 或 8192 | 15 或 60 秒 | 有开关时启用思考，否则按可用强度等条件解析。不会统一限为 512 |
+| 公开指控或辩护，剩余不足 8 秒 | 512 或 2048 | 仍受当前窗口约束 | 进入快速路径。低于法庭发言下限直接放弃发送 |
+| 说书人普通 / 思考裁决 | 1024 / 4096 | 30 / 45 秒 | 同一次裁决总预算 60 / 90 秒，解析失败时可在该凭据上修复一次 |
+| 连接测试普通 / 思考或推理型号 | 256 / 4096 | 10 / 30 秒 | 一次测试，只验证能取得有效回复 |
 
-房主与说书人是不同权限。座位与成员由 `RoomManager` 管理；说书人的剧本、角色预设、准备期选择和时间配置保存在前端 `features/game/preparation` 草稿模块中。编辑、随机预设、候选范围与开场检查均在本地完成，不请求服务端校验；不可行选项直接禁用，不弹校验提示。前端复用 `@ticktale/core` 校验与 `@ticktale/characters` 角色声明，不执行角色运行时钩子。随机生成先确定设置修饰后的配比，再抽取角色与准备期选择。
+快速路径在支持开关时关闭思考。识别为 OpenAI 推理型号或本次实际仍启用思考时，决策上限 2048，其他为 512。再与显式宿主、账号、预设上限取最小值。紧急发言、推理型号、兜底提名、预取或不足 7 秒的投票等条件还可能选用已声明的 `low` 强度。带风险提示的决策走受保护的常规判断。详见[任务分类](../../../packages/llm/src/player/task-policy.ts)和[玩家 provider](../../../packages/llm/src/player/provider.ts)。
 
-真人主持正式分发必须发送完整的 `game.start { roomId, configuration: { seatCount, script, rolePresets, times } }`。服务端复查说书人权限、实际人数与入座情况，并用同一内核校验完整配置；检查通过才提交配置与启动状态。拒绝不会改写房间或清空本地草稿。`rolePresets[].choices` 一起提交，玩家不会收到其他人的预设。已移除 `room.presetRole`、`room.clearRolePreset`、`room.setRoleChoice`、`room.randomizeRoles` 及对应管理器方法，旧命令返回 `invalid-request`；真人主持省略 `configuration` 返回 `invalid-game-setup`。AI 房由房主发送 `game.start { roomId }`，服务端随机生成完整配置，拒绝客户端指定角色。发牌后的计时、角色能力、首夜和投票仍由服务器运行。
+玩家每次逻辑调用最多两轮尝试。能确定的格式错误先在本地恢复，动作、候选与可见边界仍须通过校验。需要模型修复时，支持开关且没有风险保护的思考请求会关闭思考，按当前任务重新选择输出上限，沿用原回合起点。网络或 HTTP 失败可尝试备用凭据。超时或预算拒绝直接结束。说书人逐条检查可用凭据，单条可在解析失败后修复一次，受同一裁决总时限约束。对照[说书人 provider](../../../packages/llm/src/storyteller/provider.ts)和[连接测试](../../../packages/llm/src/client/connection-test.ts)。
 
-本地草稿按房间创建时间、房号和账号隔离存入标签页 `sessionStorage`；刷新/返回房间时恢复并重新检查当前角色与座位。成员变化仅重算入座检查。公开房间快照的 `seatIds` 按当前编号列出稳定座位标识，草稿据此同步增删座位，即使离线期间删后补座、人数不变，也只移除已删除座位的预设；该标识不包含角色信息，不进入正式分发配置。旧房间与旧草稿兼容初始编号标识。分发成功、失去说书人权限或被移出房间后清除草稿；关闭标签页会丢失未分发草稿。
+#### 环境覆盖
+
+以下十项使用十进制整数毫秒，允许 1000–600000，留空用默认策略。显式普通超时也会作为未指定思考超时时的后备值。需要两种模式采用不同值时应同时配置。
+
+| 变量 | 默认与作用 |
+| --- | --- |
+| `TICKTALE_PLAYER_TIMEOUT_MS` | 常规非思考单次 15000，轻量决策 30000，显式值覆盖两者 |
+| `TICKTALE_PLAYER_THINKING_TIMEOUT_MS` | 思考单次，依次取此值、显式玩家普通超时、60000 |
+| `TICKTALE_PLAYER_TOTAL_BUDGET_MS` | 两种模式的模型总预算覆盖值。默认非思考 30000，思考按上式计算 |
+| `TICKTALE_PLAYER_SPEECH_MIN_REMAINING_MS` | 非思考发言所需的窗口余量，默认 4000 |
+| `TICKTALE_PLAYER_THINKING_SPEECH_MIN_REMAINING_MS` | 思考发言所需余量，默认 12000。公开指控和辩护另用 `courtSpeechMinRemainingMs`，默认 4500 |
+| `TICKTALE_STORYTELLER_TIMEOUT_MS` | 普通裁决单次，默认 30000 |
+| `TICKTALE_STORYTELLER_THINKING_TIMEOUT_MS` | 思考裁决单次，依次取此值、显式说书人普通超时、45000 |
+| `TICKTALE_STORYTELLER_TOTAL_BUDGET_MS` | 覆盖普通和思考裁决总预算，缺省分别 60000 和 90000 |
+| `TICKTALE_AI_ACTION_TURN_DEADLINE_MS` | 房间行动窗口初值 30000。显式配置会关闭行动窗口的思考自适应，即使写的也是 30000 |
+| `TICKTALE_AI_OPTIONAL_TURN_DEADLINE_MS` | 房间可选任务默认窗口 60000，仍受任务、讨论和投票截止约束 |
+
+未指定行动窗口时，非发言思考任务可在有效草稿期申请把窗口从原始起点延至至少「思考单次时限 + 5000 毫秒」，申请值也受显式总预算限制。实际取行动窗口、计划截止和其他硬截止的最早值。发言没有这一延长机制。例如默认思考发言的模型预算为 65 秒，只有 60 秒的可选窗口时会更早停止。剩余时间不足发言下限时不再发起请求。
+
+`TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 单独接受正安全整数。按完整 system 和 user 消息内容的 UTF-16 长度合计，超限报容量错误。留空关闭这项部署限制，仍受提示构造与上游容量约束。该项不能替代输出 token 上限。
+
+**带发布清单时注意两项房间时限。** `TICKTALE_AI_ACTION_TURN_DEADLINE_MS` 与 `TICKTALE_AI_OPTIONAL_TURN_DEADLINE_MS` 会进入启动时的有效 timing。盖章器从仓库 [timing.json](../../../apps/server/src/application/ai-player/config/timing.json)计算摘要。环境把值改成与发布产物不同的数值，可能导致启动时玩家资料指纹不匹配。需让受控构建的配置与部署一致，再生成并验收同一份产物。
+
+### 房间额度与免费体验
+
+[房间调度](../../../apps/server/src/application/ai-player/runtime/player-timing.ts)按本局实际入座 AI 玩家数 `n` 计算。下表为没有额外宿主覆盖时的结果。[准入计数](../../../apps/server/src/application/ai-player/runtime/room-ai-budget.ts)按物理请求预留，局内“每日”按游戏的 `dayNumber` 分组。
+
+| 限制 | 取值 |
+| --- | --- |
+| 全部玩家请求并发 | `min(12, max(6, n))`，同时至多一个提名请求 |
+| 可选请求并发 | `min(4, max(2, ceil(n / 3)))`，还受全局可用槽位限制 |
+| 可选请求数 / 游戏日 | `max(120, n × 25)` |
+| 可选 token 预留 / 游戏日 | `max(3000000, n × 500000)`。按最终序列化请求的 Unicode 码点数估算输入，加实际请求的最大输出 |
+| 主动私聊 | 每游戏日最多 5 组，同一对不重复开启，每组最多 2 次尝试，默认并发 1。另登记的阵营密谈每游戏日至多 2 个请求标识 |
+
+必需任务无槽位时可排队等候或被取消。可选任务无额度时直接拒绝，未实际发送的预留可退回。估算额度与上游真实用量回执分开看，缓存输入已包含在输入总数中。排查发言稀少还要看房间发言节奏、实际频道、剩余时间和资格。见[玩家运行时](../../design/ai/player-refactor-architecture.md)。
+
+[平台免费体验](../../../packages/accounts/src/ai-trial.ts)默认关闭。每个账号默认每天可调用 250 次，全站默认每天 3000 次，均在北京时间 04:00 自动刷新。管理员对单个账号的增减量每天生效，调整后最低为零。升级到 [0044](../../../packages/persistence/migrations/0044_account_ai_trial_daily.sql) 后，旧账号的累计次数不占用当日额度，全站当日用量和历史 Token 统计保留。
+
+`maxAiSeats=0` 表示不额外限制 AI 席位，正值在提供 AI 席位数时检查。体验请求在实际发起时计次，有 usage 回执再记 token。此额度独立于房间调度。
+
+- 管理员用 `GET/PUT /api/admin/ai-trial` 查看和保存通道、模型及额度，`POST /api/admin/ai-trial/test` 测试，`PATCH /api/admin/ai-trial/accounts/:id` 调整单个账号。预设可用、地址与修订有效、有模型名且能解密平台 key 时才能正常开通。
+- `PUT /api/accounts/me/ai-settings/mode` 选择来源。显式 `trial` 被阻止时停止该来源的请求，不会悄悄扣个人 key。`personal` 使用个人配置。自动选择优先个人条目，再考虑已就绪的体验通道。设置页还会检查 `hasKey`，地址变更后应先确认旧条目已重填。
+- 体验不可用时依次查总开关、预设修订、账号停用、账号余额、全站日额度及席位限制。AI 玩家上游持续出现 401、402、403 时查密钥、余额和模型访问权。[本局熔断](../../../apps/server/src/application/ai-player/runtime/room-ai-auth-breaker.ts)默认冷却 60 秒，凭据指纹变更可提前重置。避免连续点击重试。
 
 ## 生命周期与迁移边界
 
-房间、准备状态、引擎和待决策保存在单个权威服务进程。浏览器重连沿用 `session.get` 与 `session.journal`。服务重启时会话中的游戏无法续玩，持久化库中遗留的 running 档案标记为 interrupted，pending 模型调用标记为 cancelled。memory 适配器重启后清空所有记录。
+| 用户遇到的情况 | 可恢复范围与处理 |
+| --- | --- |
+| 联机掉线 | 原进程、房间与身份仍有效时重新订阅，取 `session.get` 和 `session.journal`。服务重启不能复原执行栈 |
+| 游客联机 | 原浏览器独立 Cookie 和内存令牌，成功解析刷新活动时间。连续 24 小时无活动、退出、撤销或重启后失效。开游客身份和建房按来源分别每分钟 30 次，加入每分钟 120 次 |
+| 游客线下说书 | 独立浏览器会话与临时进度，1 小时无活动或重启后释放，不能由游客编号恢复。两类游客按分钟清理 |
+| 账号线下说书 | `live-storytelling` 支持多存档及版本校验，未完成档上限 20。`manual` 是手动模拟。备份或迁移前确认所需进度已写入持久存储，详见[线下说书](../gameplay/live-storytelling.md)和[模拟器](../gameplay/simulator.md) |
+| 已结束或中断的对局 | 正式档案独立保存事件、参与信息、进度和结果。聊天只收录符合条件的开局后 `public` 消息。`direct`、`evil` 均不进入这条归档流，私聊内容也不能通过公共日志补读 |
+| 含游客的正式档案 | 只供管理员查询。启动时及此后每日清理结束时间早于 90 天截止点的游客局，未结束或正好在截止点的记录不在这一轮删除。普通账号档案不适用此期限 |
+| 胜率、角色统计与收藏 | 仅合资格的正式账号真人玩家局计分。最近 20 场及最多 20 场收藏是引用范围，裁剪引用不扣累计数据 |
+| 管理员模型调试 | `TICKTALE_LLM_TRACE_RETENTION_DAYS` 默认 7 天，取正整数，每天按 24 小时计算。按调用开始时间清请求、响应、解析、执行和错误正文，保留元数据及到期标记。含游客的联机局模型跟踪只用单局内存仓储 |
 
-PGlite 启动时自动迁移，外部 PostgreSQL 部署应依次执行该版本尚未应用的全部迁移。也可使用上文的启动迁移选项。其中 0020–0023 保留已有累计胜率、最近和收藏引用，按留存的玩家快照、战绩引用与日志回填 legacy 档案，以 incomplete 标记历史缺口。已裁剪的行无法重建。新档案从正式房间或单人模拟开局起保存，独立于房间回收和收藏窗口。事件包含正式日志及开局后公开聊天，私聊没有独立归档流。
+[终局处理](../../../apps/server/src/application/create-application.ts)先完成归档，随后判断计分资格。**开局成员含游客，哪怕是未入座观众，整局也没有普通账号个人复盘或个人战绩。** 真人账号和游客同桌也按此规则。含 AI 玩家、单设备模拟和线下说书不计战绩。仅主持为 AI、玩家全为真人账号的合资格正式局仍可计分。中断的对局不产生正常终局战绩。
 
-含 AI 玩家的对局和单人模拟只存档。全真人玩家正式对局继续计入胜率，真人或 AI 说书人均可主持。AI 玩家使用独立 actor ID。普通账号仅能查看自己参与的对局，管理员可在后台实时读取全部档案和模型调用。
+### 游客统计与档案排查
 
-`TICKTALE_LLM_TRACE_RETENTION_DAYS` 为调试正文保留天数，默认 7，须为正整数。到期清除完整请求、响应、解析、执行和错误正文，保留调用元数据、到期标记及对局档案。认证 header 和 API key 不进入调试记录。导出附件和查看正文均要求当前会话拥有管理员权限。
+- 后台按北京时间可选今天、昨天、近 7 天或近 30 天。联机与线下编号分开。打开或恢复成功次数可能因刷新增加，去重编号数按所选时段的进入、恢复或手动操作计算。同一人可能拥有多个编号。
+- 近 5 分钟活跃按查询时刻回看，要求编号未关闭且有成功操作。登录态校验、快照和日志读取、重连、回放、失败请求或系统结算不能据此算一次成功手动操作。未开局明细在关闭或距最后操作满 1 小时后隐藏，无操作时从创建起算。列表筛选与隐藏不改变顶部统计。
+- 建房、加入按成功次数。开局以实际发牌的对局编号计一次，按开局日归属，区分进行中、完成和中断。按游客编号、房号、剧本、开局人查找时再核对 `gameId` 和时间，房号可以复用。发牌席位数不能推定线下实际到场人数。
+- [0043_unified_archive.sql](../../../packages/persistence/migrations/0043_unified_archive.sql)将旧游客对局合入 `game_records`，旧摘要不足时保留不完整标记。先备份，迁移因身份、来源或结果冲突停止时核对两侧原记录，不能清库重试或编造缺失事件。更早的迁移负责历史档案回填、预设能力和验证码设置，不能仅应用最后一个 SQL。
+- 主服务启动会恢复游客统计状态，遗留 `running` 档案标记为 `interrupted`，遗留 `pending` 模型请求转为 `cancelled`。模型正文到期在启动和每分钟检查。管理员从 `/api/admin/llm-requests` 查同一 `requestId` 下各次 `attemptId`，区分网络、解析和执行结果。导出可能含隐藏身份与裁决资料，按受限数据保管。
 
-当前房间 WebSocket 消息使用 **v19** 信封。旧标签页、旧缓存页面与旧连接需刷新加载新客户端；前后端应同步更新。不兼容旧双宿主协议，也不保留旧业务缓存迁移。`{ accepted: true }` 只表示请求已接受，后续以授权快照为准；接受后的异步失败由 `operation.failed` 提供请求标识和错误，该事件不参与序列 ACK。
+底层条件、存档冲突、成员投影、管理员身份过滤和清理外键参见[档案与生命周期](../../reference/platform/archives.md)。访问量口径见[统计实现](../../../apps/server/src/application/records/mode-usage.ts)。
 
 ## 手动部署
 
-### 从旧实例直接升级
+### 发布前检查
 
-首次升级与后续发布使用同一个 deploy 工作流，无需清空部署目录或手工搬运账号库。适用于本机 PGlite 位于 `.data/ticktale` 的现有部署；自定义存储或外部数据库仍需对应的停写备份和恢复流程。
+生产使用 [deploy 工作流](../../../.github/workflows/deploy.yml)，触发器只有 `workflow_dispatch`。在 GitHub 的 Actions → deploy → Run workflow 选择目标分支和提交来源，确认最终运行的完整提交号。推送分支或标签不会自动部署。工作流使用 `deploy-production` 并发组，不取消正在进行的发布，作业上限 20 分钟。
 
-- **停收新局与配套快照。** 准备阶段持有单事务互斥锁，写入排空标记暂停新局（不等待既有内存对局结束），直接将当前代码和 Web 原样快照到 `/home/admin/backup/ticktale-previous-release/{server,web}`，停机后将 `.data` 打包备份为 `data-deploy-<deployment_id>.tgz`。不再校验旧实例的发布清单或公网页面，避免旧版本缺损或目录多出额外文件阻塞升级。环境配置继续保留原位；部署不改写账号密钥。
-- **新版本验收。** 同步使用按校验和比对的 `rsync -azc --delete`。`apply` 核对服务端与 Web 的 `release.json` 一致且对应本次 `revision`，启动新进程并在验收期间屏蔽业务流量，等待本机 `http://127.0.0.1:8787/api/health` 与 `/api/health?release=1` 返回匹配的运行版本后再开放新局。
+1. 确认本次是否适用默认布局。部署用户能写 `/home/admin/ticktale`、`/srv/ticktale/apps/web/dist` 和备份目录，能够非交互查询、停止和启动 systemd 服务 `ticktale`。两个部署目录都要存在。需要 Bash、Node、flock、rsync、tar、curl 等工具。当前脚本只为默认本地 `.data/ticktale` 提供配套数据恢复，运行实例缺此目录会拒绝准备。
+2. 核对工作流 Secrets 中的 `SSH_HOST`、`SSH_PORT`、`SSH_USER`、`SSH_KEY`。生产环境由服务管理器提供，保留原主密钥、验证摘要密钥、Cookie 与外置文件路径。检查可用空间能容纳代码和网页快照及停机后的数据包。备份可能包含旧配置、密文、账号资料和日志，应限制访问。
+3. 在目标主机查看当前健康和发布状态，安排停机窗口。先通知玩家、等待已有局结束或确认能接受中断。自定义存储、外置证书或媒体节点单独评估停写、备份和版本兼容。已有手动维护标记时记录归属。
 
-准备、同步、启动或验收失败时，工作流调用同一 helper 恢复本次代码、Web 和数据库，并逐文件核对恢复结果。原先运行中的服务恢复启动并等待本机健康检查通过；原先停机的实例维持停机。必要时可重试本次未提交事务：
-
-```bash
-bash /home/admin/.ticktale-deploy.sh rollback <deployment_id>
+```sh
+systemctl is-active ticktale
+curl -fsS http://127.0.0.1:8787/api/health
+curl -fsS 'http://127.0.0.1:8787/api/health?release=1'
 ```
 
-成功提交后，重复的 rollback 不会撤销已开放的新版本，避免 SSH 成功确认丢失导致误回退。之后如需人工整版本回退，应重新排空并停写，先保存当前整组恢复点，再按相同 deployment_id 的代码、Web 和数据库成套恢复、验收后开放；数据库会回到对应快照时刻。
-
-直接升级、故障回退与停机初始化由 `scripts/ai-release-remote.test.sh` 在 Linux 临时目录中演练；文件复制、锁、归档和发布校验使用真实工具，服务与 HTTP 使用夹具替身。
+[发布门禁](../../../apps/server/src/infrastructure/release-gate.ts)报告 `schema`、`processStartedAt`、`build`、`draining`、`verifying`、`drained` 和 `active.ordinary/simulator`。没有发布清单的开发进程可出现 `build: null`。`draining` 表示存在 `.data/.release-drain`，普通局和模拟器不能开新局。`drained` 要求同时处于排空状态且两类活动对局均为零。它不统计在途模型请求。`verifying` 只在带验收标记启动时生效，期间业务 HTTP 返回 503 `game-busy`，仅放行健康路由，已认证游戏与语音连接也不能正常建立。
 
 ### 运行 deploy 工作流
 
-本仓库部署不创建或依赖版本 tag。生产部署工作流 [deploy](../../../.github/workflows/deploy.yml) 仅通过 `workflow_dispatch` 手动触发，推送分支或 tag 均不会自动部署。
+| 步骤 | 实际执行与通过条件 |
+| --- | --- |
+| 构建与盖章 | Ubuntu 24.04 runner、Node 26、pnpm 10.8.1。在独立产物目录排除仓库元数据、本地数据、环境和旧依赖等，用冻结锁文件安装，`pnpm build` 校验 Wiki 并构建 Web。`node scripts/ai-release.mjs stamp "$GITHUB_SHA"` 写出服务端和 Web 两份清单 |
+| SSH 前验收 | [启动冒烟](../../../scripts/ai-release-smoke.mjs)通过 tsx 在随机环回端口启动真实 `createServer`，内存存储，不载入生产库或凭据。总超时 60 秒，健康请求超时 10 秒。要求 HTTP 200、`ok=true`、`storage=memory` 且 `release.build` 深度等于本次清单。再执行盖章器测试和远端脚本演练 |
+| 取得事务 | 上传[远端脚本](../../../scripts/ai-release-remote.sh)为 `/home/admin/.ticktale-deploy.sh`。`deployment_id` 由运行编号、短横线和尝试编号组成。每次调用取得文件锁，跨 SSH 调用由 `.ticktale-deploy-owner` 标识所有者，另有对应事务状态目录 |
+| `prepare` | 只接受 `active` 或 `inactive`。检查目录、事务、重复数据包和残留验收标记。记录原有运行状态，按需创建 `.data/.release-drain`，尊重已有排空标记。**不等待 drained，也不等待模型完成。** 原样快照服务器目录（排除 `.data`）和 Web，到 `/home/admin/backup/ticktale-previous-release/server`、`web`，写入 `deployment-id`。停服务后把 `.data` 打成 `/home/admin/backup/data-deploy-$deployment_id.tgz`，用 `tar tzf` 检查可读后标记 `prepared` |
+| 同步 | runner 分别用 `rsync -azc --delete` 同步服务器产物和独立静态目录。服务器同步排除 `.data`、`.env`、`.env.*` 等，Web 目录按本次产物镜像。发布目录外的独立文件不随这一步恢复 |
+| `apply` 启动前 | 确认事务归属和 `prepared`。`cmp -s` 要求 `apps/server/release.json` 与公开 Web 根的 `release.json` **逐字节相同**，`revision` 必须等于传入 SHA 且为 40 位小写十六进制。独占写入 `.data/.release-verify` 后启动服务 |
+| 进程启动 | 读取六字段清单，校验提交号、当前 `playerProtocol` 和四个 64 位小写十六进制摘要。服务实际加载玩家内容与有效 timing，复算 `playerBundleSha256` 并比对，失败则拒绝启动 |
+| `apply` 运行验收 | 循环请求本机 `/api/health`，至多 30 次，每次失败后等 2 秒。再以 3 秒超时请求 `/api/health?release=1`，要求 `release.schema === 1`、`draining === true`、`verifying === true`，以及 `release.build` 与服务端候选清单深度严格相等 |
+| 提交与开放 | 先落 `committed`，再仅解除本事务创建且内容匹配的排空标记、撤销本次验收标记、释放所有权。成功输出 `DEPLOYMENT_HEALTH_VERIFIED`。已有人工排空会保留，需由原维护方按计划解除 |
 
-1. 将待部署代码推送到目标分支；工作流配置需先合入仓库默认分支。
-2. 在 GitHub 仓库进入 **Actions → deploy → Run workflow**，选择待部署分支，再点击 **Run workflow**。
-3. 在本次运行中查看构建、同步、重启及健康检查结果；部署记录对应本次运行的提交，无需创建版本 tag。
+直接升级不要求旧实例的清单或公网预览先通过核验。远端验收**没有调用** `ai-release.mjs verify`，也不会全树重算服务器和公开 Web 摘要、请求公网站点或强制 `drained=true`。本机健康检查成功后，仍应复查 `verifying=false`、排空状态符合预期、提交号正确，并从实际网页验证静态资源、登录、刷新和 WS 重连。需要核实全树一致性时用下文的独立复算。
 
-工作流使用仓库 Secrets 中的 `SSH_HOST`、`SSH_PORT`、`SSH_USER` 和 `SSH_KEY` 连接服务器，沿用现有备份、发布及健康检查失败自动回滚流程。
+### 失败与恢复
 
-构建、盖章及启动冒烟检查在 GitHub runner 的产物目录中执行。盖章后通过 `scripts/ai-release-smoke.mjs` 启动真实 `createServer()`，使用独立内存存储和本机随机端口，核对 `/api/health?release=1` 返回的完整清单；超时或启动失败会在 SSH 部署前终止。启动检查直接覆盖资料加载，不再单独运行重复的 `content:check`；Wiki 资料校验由 `pnpm build` 执行。该检查不读取生产数据库或模型凭据。
+1. 在 runner 冒烟或测试失败时先修复候选。SSH 部署尚未开始，不需要恢复生产数据。若已进入 `prepare`、同步或 `apply`，查本次运行编号、尝试编号和远端事务所有者。runner 的退出处理覆盖准备、两次同步和启动，准备脚本本身还有失败恢复。
+2. 未到 `prepared` 时，恢复逻辑按原服务状态和本次标记收尾。已准备且未提交时，先核对快照 `deployment-id`、两个目录和数据包可读性，再停机，按配套快照恢复代码、网页和整个 `.data`。曾有本地数据库时检查目录存在。用 rsync 校验恢复后的代码树（排除 `.data`）与 Web 树。数据包的可读性和数据库目录检查不能证明每条业务数据正确。
+3. 原先运行的服务恢复启动并通过普通健康检查，原先停机则继续停机。只解除本事务持有的标记和所有权。恢复成功可见 `PAIRED_ROLLBACK_OR_UNCHANGED_SERVICE_VERIFIED`。再次查询健康状态、存储和关键账号、档案，确认人工维护状态符合预期。
+4. SSH 中断或自动恢复失败时，先确认没有 runner 仍在同步。以下命令仅用于已核对的、未提交且仍由本次 ID 拥有的事务。它会恢复配套数据，执行前核实时间点和备份，切勿混用不同次发布的目录和压缩包。
 
-随后 `ssh ... bash /home/admin/.ticktale-deploy.sh ...` 在生产服务器执行停收新局、备份、启动及验收，其中 `127.0.0.1:8787` 指向生产服务器自身。候选同步后只单独保留当前协议门槛，避免旧校验器自证旧格式成功；其余格式及配对指纹交给同一个 `verify` 入口，不另写一份字段校验。runner 不在盖章后立即重复验章，也不使用固定磁盘空闲阈值阻止部署。SSH 连接由实际上传命令验证，不另设空连接探测或仅打印密钥指纹的步骤。
+```bash
+cd /home/admin
+deployment_id=$(cat .ticktale-deploy-owner)
+printf '当前发布事务 %s\n' "$deployment_id"
+cat backup/ticktale-previous-release/deployment-id
+sudo systemctl show --property=ActiveState --value ticktale
+```
 
-工作流先写入排空标记，暂停普通房间与单人模拟开新局，但不等待既有对局或在途模型请求结算，直接快照并重启。接着验证服务器与 Web 产物的发布清单、协议、完整资料与玩家 bundle 指纹，成功后恢复新局。回退以整版本为单位。进行中的内存对局会随重启结束。
+确认上述 ID、运行日志和事务阶段一致后，在同一终端执行。
+
+```bash
+bash /home/admin/.ticktale-deploy.sh rollback "$deployment_id"
+```
+
+事务已提交时，重复 `rollback` 不会撤销已开放的版本。若必须回到上一版本，重新安排停写，先保全当前整组恢复点，再核对同一次的代码、Web、数据库和对应密钥，成套恢复并验收。数据库会退回快照时刻，之后的新写入可能丢失。远端固定目录仅保留一组上一版代码和网页，下一次准备会更新它。
 
 ### 发布指纹不匹配
 
-`scripts/ai-release.mjs verify` 失败时会列出不匹配字段及记录值、重算值。若公开 Web 的 `webSha256` 不一致，而部署目录内 `apps/web/dist` 仍匹配原清单，还会列出公开目录新增、缺失和内容变化的文件；参考副本本身不匹配时不作文件归因。诊断不会改写清单或放行失败的校验。
+[清单工具](../../../scripts/ai-release.mjs)的 `stamp` 用于受控构建。独立 `verify` 重新计算本地实际文件，再分别与服务器和指定 Web 目录的清单作结构化严格比较。下面在默认生产目录操作，输入来自本次成功构建记录的完整小写提交号。
 
-本地角色描述与文章统一存于 `packages/content/repository/roles.json`，运行时与独立盖章器都以相同的 JSON 序列化结果纳入玩家资料摘要。真实加载器与独立盖章器的摘要一致性由服务端回归测试覆盖。若静态校验通过而新进程报“已加载的玩家资料与发布指纹不一致”，仍须核对真实加载结果，不能通过重新盖章生产目录或跳过启动校验解决。
+```bash
+cd /home/admin/ticktale
+read -r -p '输入构建的完整提交号 ' revision
+node scripts/ai-release.mjs verify "$revision" /srv/ticktale/apps/web/dist
+```
 
-2026-11-30 排查的两次发布失败由正式 Web 根之外的手工上传引起：原产物有 437 个文件，公开目录多出 `new-lobby.html` 及 `lobby-demo/` 的 14 个预览文件。只有 `webSha256` 变化，服务器、知识与玩家 bundle 指纹均一致。这些额外文件被保留并移到 `/srv/ticktale/previews`，正式目录恢复原始指纹，未重新盖章。
+| 不匹配字段 | 核对对象 |
+| --- | --- |
+| `revision`、`playerProtocol` | 本次完整提交号和 `ticktale-ai-player`。玩家输入输出协议与游戏 WS v19 分开核对 |
+| `serverSha256` | 根和服务端包清单、锁文件、服务端源码、持久化迁移、说书人资料、工作包清单与源码、知识目录 |
+| `webSha256` | Web 根全部文件，排除根的 `release.json`。当独立参考副本 `apps/web/dist` 仍匹配原值时，诊断可列出新增、缺失及变化的文件 |
+| `knowledgeSha256` | [知识清单](../../../packages/content/knowledge/manifest.json)解析后重新序列化的摘要 |
+| `playerBundleSha256` | 玩家协议、提示摘要、资料摘要、规则摘要、规范化时序。检查[提示清单](../../../packages/llm/content/player/manifest.json)、[内容清单](../../../packages/content/manifest.json)、[角色索引](../../../packages/content/knowledge/roles-index.json)、[逐角色文章](../../../packages/content/knowledge/roles/)、交互规则、策略、行动、说书人资料及人设 |
 
-独立预览使用 [Nginx 预览片段](../../../deploy/nginx/ticktale-previews.conf)：在现有站点的 `server` 块内包含 `/etc/nginx/snippets/ticktale-previews.conf`，保留 `/new-lobby.html` 和 `/lobby-demo/` 原 URL。路由先检查正式发布目录，再读取独立预览目录；不遮蔽后续发布中同名的正式文件，也保留点文件拒绝规则。修改后先执行 `nginx -t`，再平滑重载并逐项核对预览响应内容。
+玩家知识索引的正式路径是 `packages/content/knowledge/roles-index.json`，逐项读取 `packages/content/knowledge/roles/` 下与角色 ID 同名的 JSON。追踪资料来源见[提示词文本来源](../../reference/ai/AIPromptTextSources.md)。静态复算成功而进程仍报玩家资料指纹不一致时，对照[实际加载器](../../../apps/server/src/application/ai-player/runtime/player-content.ts)、启动时序与环境覆盖。先保存差异，再从可信产物恢复一致的文件。禁止在生产目录重新盖章掩盖漂移。
 
-手工预览不得直接上传到 `/srv/ticktale/apps/web/dist`。发生漂移时先保留额外文件和站点配置的独立备份，核对原有正式文件均未变化，再恢复目录边界；不要通过重盖现有清单或排除未知文件来绕过校验。停收新局、候选验收和配套回滚流程保持原样。
+独立预览放在 `/srv/ticktale/previews`。在现有 Nginx 站点的 `server` 块引入[预览片段](../../../deploy/nginx/ticktale-previews.conf)，`/new-lobby.html`、`/lobby-demo/` 先查正式文件，再查预览目录。`/lobby-demo` 以 308 补尾斜杠。保留现有点文件拒绝规则，执行 `nginx -t` 后平滑重载并核对内容。手工上传到正式 Web 根会改变摘要，也可能在下次同步中被删除。
+
+### 单独使用 ZIP 脚本
+
+[deploy.sh](../../../deploy.sh)支持部署用户从完整仓库 ZIP 同步源码、安装、构建、发布 Web 并重启，运行 `bash deploy.sh --help` 查看选项。直接以部署用户执行，不能以 root 运行整个脚本。`--check` 增加类型检查，`--no-restart` 会留下新网页与旧服务进程并存。默认源目录和网页目录与工作流相同，`TICKTALE_REPO_DIR`、`TICKTALE_WEB_DIR`、`TICKTALE_SERVICE` 可覆盖。`TICKTALE_PORT` 只影响本机探测。
+
+该路径会先同步源码，镜像删除范围和排除项与工作流不同，尤其要把运行环境文件与秘密独立保管。它排除 `.data`，默认仅备份非空的旧静态目录到 `.deploy-backups/web-dist`。公网响应异常只告警，重启后检查 systemd 状态与本机 `/api/config`。脚本没有上述配对盖章、验收门禁或整套自动回退。需要这些保证时使用 deploy 工作流。两条路径的锁不同，避免同时执行。
 
 ## 检查与服务运行
 
-```powershell
-pnpm typecheck
-pnpm test
-pnpm test:web
-pnpm test:server
-pnpm build
-# 无 watch 的同一服务端入口（不提供静态文件托管）
-pnpm --filter @ticktale/server start
-```
+按影响范围从仓库根选择命令。下表中构建、测试和演练都应在开发或独立验收环境执行。
 
-`pnpm build` 仅构建 Web，输出 `apps/web/dist`。部署静态文件时，将 `/api` 和 `/ws` 转发到同一个服务端，并支持 WebSocket 升级；当前哈希路由不要求路径重写。`pnpm test:cli` 是开发角色规则的命令行工具；Vite `preview`、头像图片预览及 Live2D 资产与产品运行模式无关。
+| 场景 | 命令与检查点 |
+| --- | --- |
+| 服务启动 | `pnpm --filter @ticktale/server start`，使用进程环境，运行主入口，不监听源码变更，不提供静态文件 |
+| 内容与构建 | `pnpm content:check` 检查 Wiki 和服务端玩家内容。`pnpm build` 校验 Wiki 并构建 `apps/web/dist` |
+| 类型与行为 | `pnpm typecheck`、`pnpm test:server`、`pnpm test:web`，确需全工作区时用 `pnpm test` |
+| 发布演练 | `node --test scripts/ai-release.test.mjs` 检查清单工具。Linux 下 `pnpm test:deploy` 调用[远端演练](../../../scripts/ai-release-remote.test.sh)，覆盖旧版升级、清单分裂、健康失败、停机初始化和配套恢复。文件、锁和归档使用真实工具，服务与 HTTP 采用测试替身 |
+| 服务异常 | 先看 `systemctl status ticktale`、`journalctl -u ticktale -n 100 --no-pager`、本机健康与发布状态。再查目录锁、配置、迁移、资料摘要或代理。排查材料中隐去 Cookie、密钥、邀请码和未公开对局信息 |
 
-统一运行时把正式账号/存储/准备约束与在线投票、重连和脚本裁决放入同一权限、生命周期和协议入口，避免两个宿主各自维护状态。内部及网络 API 的破坏性收敛需要一次同步升级，代价是旧调用方必须迁移；收益是后续不必长期维护两份行为。更多接入边界见 [通信与说书人指南](../../reference/platform/CommunicationAndStorytellerDevelopment.md)。
+进一步定位可查[工程架构与导航](../../reference/platform/GameArchitecture.md)、[协议与主持恢复](../../reference/platform/CommunicationAndStorytellerDevelopment.md)及[AI 说书人](../../design/ai/storyteller.md)。

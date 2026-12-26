@@ -1,175 +1,164 @@
-# 通信与说书人接入开发指南
+# 通信契约与说书人接入
 
-当前运行方式以 [Runtime.md](../../guides/operations/Runtime.md) 为准。联机协议版本以 [PROTOCOL_VERSION](../../../packages/protocol/src/version.ts) 为准。旧双宿主接线方案的历史记录保留在 `docs/records/development/`。
+联机协议为 **v19**。客户端从 [version.ts](../../../packages/protocol/src/version.ts) 导入 `PROTOCOL_VERSION`，按[信封](../../../packages/protocol/src/envelope.ts)、[DTO](../../../packages/protocol/src/dto/) 和 [REST schema](../../../packages/protocol/src/rest/) 构造消息。服务端按 `Cookie → 操作者 → 房间成员 → 当前职务或座位 → 本次窗口` 逐层授权。`targetId`、`peerAccountId`、席位和问题编号都不能声明操作者身份。
 
-## 唯一权威链路
+## 选择通道
 
-```text
-Web → HTTP / WebSocket → server application → RoomManager → GameSession → core
-                                ↑                    ↓
-                         按查看者映射 DTO ← 领域投影与待决策
-```
+| 任务 | 使用入口 | 成功后还需要做什么 |
+| --- | --- | --- |
+| 登录、建房、邀请、好友、账号资料和档案 | [HTTP 路由](../../../apps/server/src/interfaces/http/routes/) | 保留会话 Cookie。进入房间要单独建立 WS 订阅 |
+| 联机准备、开局、待答、投票和聊天 | [游戏 WS](../../../packages/communication/src/ws.ts) `/ws` | 读最新快照，按查看者补 Journal 和聊天页 |
+| 模拟与线下说书 | [单设备路由](../../../apps/server/src/interfaces/http/routes/single-player.ts) | 从响应取得本实例的状态、操作结果及存档版本 |
+| 音频 | `/ws/voice` 信令和 WebRTC 媒体 | 单独授权、协商与释放，见[语音指南](../../guides/operations/PublicVoice.md) |
 
-| 模块 | 当前入口与职责 |
+[HTTP handler](../../../apps/server/src/interfaces/http/handler.ts) 对非 GET 请求检查来源，允许同主机或配置的完整 Origin。通用同源函数允许无 Origin 的非浏览器请求，语音升级另要求 Origin。浏览器跨源调用要同时满足允许列表和 Cookie 策略。JSON 业务失败形如 `{error:{code,message,retryAfterMs?}}`，有等待时间时另发按秒向上取整的 `Retry-After`。按 `code` 分支，保留 `message` 供用户阅读。请求体按对应 schema 构造，避免附带界面私有字段。
+
+### 账号与大厅 HTTP
+
+| 方法和路径 | 契约 |
 | --- | --- |
-| 组合根 | `apps/server/src/server.ts` 的异步 `createServer(options)`；`main.ts` 监听并处理退出 |
-| HTTP | `apps/server/src/interfaces/http/handler.ts`；生产和 handler 测试共用路由、Cookie、校验、限流与错误映射 |
-| WS | `packages/communication/src/ws.ts`；认证、严格信封、请求去重、订阅和按连接推送 |
-| 应用端口 | `apps/server/src/application/create-application.ts`；转交 RoomManager，不另存 games map 或直接构造游戏 |
-| 房间与对局 | `packages/room/src/room-manager.ts`、`game-session.ts`；准备、权限、唯一命令队列、生命周期与投票旁路 |
-| 领域与协议 | core 不依赖网络；server 的 `view-mapper.ts` 把领域投影转为 protocol 的白名单 DTO |
-| Web | `features/account/remoteTransport.ts`、`features/lobby/roomsApi.ts`、`shared/network.ts`、`features/game/adapter/createRemoteAdapter.ts`；一个真实服务路径，不导入核心引擎 |
-| 自动裁决 | 服务端裁决桥把本局的待决问题交给 `@ticktale/llm` 提供的模型适配器 |
+| `GET /api/health`、`GET /api/config` | 前者返回健康与存储状态，后者返回当前 `admissionPlugins` 和 `captchaEnabled` |
+| `GET /api/auth/captcha`、`POST /api/auth/register`、`POST /api/auth/login` | 注册、登录各自核销验证码。注册成功后须登录。入参、插件和错误见[注册准入](RegistrationAdmission.md) |
+| `POST /api/auth/guest` | `{displayName}`，返回 201 与 `guest: true` 的临时身份。有效账号会话不能直接切换为游客 |
+| `GET /api/auth/me`、`POST /api/auth/logout` | 前者读取当前联机身份，后者撤销账号会话并清 Cookie。联机游客、线下游客的恢复凭据各自独立 |
+| `PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`GET /api/accounts/:id/profile` | 资料编辑、头像及公开资料。好友、统计和个人设置使用正式账号鉴权 |
+| `GET /api/ai-presets`、`GET/PUT/DELETE /api/accounts/me/ai-settings` | 模型配置另有 `POST …/test` 与 `PUT …/mode`。凭据只交给设置接口，禁止放进房间载荷 |
+| `GET/POST /api/scripts`、`GET/PATCH/DELETE /api/scripts/:id` | 另有 `POST /api/scripts/:id/import`、`GET/PUT /api/scripts/preferences`。自定义剧本最多 100 个角色，见[剧本契约](../rules/scripts.md) |
+| `POST /api/rooms` | `{title,roomKey?,seatCount?,memberLimit?}` 返回 201 和房间视图。标题规范化后 1–64 码点，默认 5 席、容量 32，座位数 1–20、容量 2–64。能建房不保证配置能开局 |
+| `GET /api/rooms`、`GET /api/rooms/mine`、`GET /api/rooms/:id` | 列表 `offset` 默认 0、`limit` 默认 20 上限 100。仅列有密钥、处于准备期、未封禁查看者的房间。`mine` 返回 `{activeRoom}`，可为 `null`。详情校验成员 |
+| `POST /api/rooms/:id/join` | 正文 `{roomKey?,inviteToken?}`，房号只取路径。WS `room.join` 在 payload 中另带 `roomId`。已有成员可重入，新增成员要求准备期、未封禁、有容量且无其他活跃房间 |
 
-一个账号容器同时供 HTTP 和 WS 使用。`shutdown()` 负责网关、房间管理器/计时器、HTTP 连接与存储清理，即使某个清理步骤失败也继续尝试其余步骤。存储适配器不改变权限、房间行为或网络协议。
+[房间路由](../../../apps/server/src/interfaces/http/routes/rooms.ts)把常规大厅操作转为内部联机请求，HTTP 调用者不传 WS 信封。房号是六位数字字符串。密钥为 4–16 位无空格的可见 ASCII，准备期房主用 `room.setKey` 改密钥或传 `roomKey: null` 移除。[失败节流](../../../packages/room/src/memory/in-memory-join-throttle.ts)按房间和账号计算，60 秒窗口内连续失败达到 5 次触发 60 秒锁定，成功清除失败状态。
 
-## 邀请注册接口
+### 房间链接与好友邀请的区别
 
-注册邀请与好友邀请入房独立。后台主要创建三类邀请码（契约见 `rest/admin.ts`）：`usage` 请求 `{ kind, maxUses }`、`time` 请求 `{ kind, expiresAt }`、`permanent` 只请求 `{ kind }`。`POST /api/admin/invitations` 创建，`GET /api/admin/invitations?offset&limit` 分页，`POST /api/admin/invitations/:id/revoke` 撤销。分享链接为 `#register?code=…`，注册请求通过 `admission: { pluginId: 'invitation-code', credentials: { code } }` 提交；该通道需在 `TICKTALE_REGISTRATION_PLUGINS` 白名单中装配并启用。
+[邀请表](../../../packages/room/src/invitations.ts)按房间实例在内存中保存凭证，快照不含 token。链接和好友邀请各自有独立失效条件。
 
-统一管理接口返回 `createdByProfile: { username, displayName } | null`，并可携带 `usedAt`、`usedBy` 和 `usedByProfile` 审计字段。所有记录都有 10 位非空邀请码；此前的单次邀请保留原截止时间、使用次数、使用人及撤销时间，转换为普通 `usage` 码。参与者通过批量查询投影，包含仍存在的停用账号；无法找到时为 `null`，界面不使用账号 ID 作为名称。
+1. 准备期房主 `POST /api/rooms/:id/share`，提交 `{kind:"normal"}` 或 `{kind:"bypass"}`，返回 `{token}`。每种复用自己的 8 位码。普通链接保留房间密钥检查，免密链接仅能在有密钥时生成。协议兼容历史长度，格式合法仍须有服务端记录。
+2. 访问者用 `POST /api/room-invites/preview` 发送 `{token}`，无需登录。只返回 `id/title/status/memberCount/memberLimit/hasKey/allowGuests/bypass`，不会入房。加入时重新验证 token、房间实例及准入状态。普通链接缺密钥返回 `room-key-required`，失效链接返回 `invitation-not-available`。
+3. 准备期房主 `POST /api/rooms/:id/access`，至少提交一项 `allowGuests`、`linksEnabled`、`resetBypass: true`。禁游客只挡新增游客。关闭链接撤销两类凭据，重置免密、房主变化或密钥变化只撤销免密码，成功保存才生效。回收房间后全部失效。
+4. 带 `inviteToken` 的入房尝试按身份在 HTTP 和 WS 共用 20 次/60 秒，超限 `join-cooldown`。只输房号不占这项额度。好友邀请通过验证后由服务端走 `joinByInvitation` 免密入房，同样受成员、房态、容量和封禁检查。
 
-旧令牌管理和检查路由已移除，旧令牌链接不能再用于注册。注册准入由插件决定，邀请码是其中一个插件（`invitation-code`），契约与启停接口见[注册准入插件契约](RegistrationAdmission.md)。白名单为空或生效集合为空时注册返回 `403 registration-disabled`；插件不在白名单或已被后台禁用返回 `400 admission-plugin-not-found`；未知请求字段或凭据字段不符合插件描述返回 `400 invalid-request`；无效、用完、撤销或过期的邀请码返回 `400 invitation-invalid`，撤销未知 ID 返回 `404 invitation-not-found`。一次注册只走一个插件，不存在同时提交邀请码与证明码的组合。
+## 游戏 WS v19
 
-所有邀请码均由管理员生成，不能授予管理员权限。成功注册消耗一次；账号校验失败、用户名或邮箱冲突会保留或归还次数。注册成功只返回账号资料，不自动登录。HTTP 保留同源校验、验证码、限流和管理员鉴权。
+握手路径 `/ws`。非法来源或路径返回 403，缺有效身份返回 401，会话解析异常可返回 503。只收 JSON 文本，每帧载荷上限 16 KiB，每连接 60 秒窗口最多 180 条入站消息，含 ACK。二进制关闭码 1003，超频或会话失效可见 1008，非法服务端投影为 1011，发送缓冲超过 1 MiB 时按慢连接关闭 1013。
 
-## 通道与完成语义
-
-账号使用 `/api/auth/*`、`/api/accounts/me` 与 `GET /api/accounts/:accountId/stats`；`GET /api/config` 提供生效准入插件的 `admissionPlugins` 描述。大厅使用 `/api/rooms` 与子路径，好友使用 `/api/friends` 与子路径（申请、计数与邀请）。身份只从 Cookie 推导，不接受客户端声明操作者。注册和登录默认需要一次性图形验证码，开关见 `/api/config` 的 `captchaEnabled`。
-
-`POST /api/auth/guest { displayName }` 签发临时联机身份。本人资料及房间成员用 `guest: true` 标识。游戏与语音使用联机会话，账号专属接口仍需正式账号。创建房间可省略 `roomKey`，准备期房主通过 `room.setKey` 提交新密钥或用 `null` 明确移除。
-
-| 请求 | 用途 |
-| --- | --- |
-| `POST /api/rooms/:id/share` | 房主提交 `{ kind: 'normal' }` 或 `{ kind: 'bypass' }` 取得 `{ token }`。两种邀请各自复用独立的 8 位随机码。浏览器生成 `#i/<token>`，仍识别旧版 `#invite/<token>` |
-| `POST /api/room-invites/preview` | 仅提交 `{ token }`，无需登录。返回房名、房号、容量、人数和准入状态，不加入房间 |
-| `POST /api/rooms/:id/join` | 传 `{ roomKey?, inviteToken? }`。服务端决定是否免密，失效凭证拒绝加入。WS 的 `room.join` 另带 `roomId` |
-| `POST /api/rooms/:id/access` | 房主提交 `allowGuests`、`linksEnabled` 或 `resetBypass: true`，返回更新后的房间视图 |
-
-同一身份凭邀请链接入房时，HTTP 与 WebSocket 合计每分钟最多尝试 20 次。超限返回 `join-cooldown` 和 `retryAfterMs`。手动输入房号不占用这项额度。
-
-WS `/ws` 请求形状：
-
-```ts
-import { PROTOCOL_VERSION, type ClientRequest } from '@ticktale/protocol';
-
-const request: ClientRequest = {
-  version: PROTOCOL_VERSION,
-  kind: 'request',
-  requestId: 'read-room-1',
-  type: 'session.get',
-  payload: { roomId: '实际房号' },
-};
-```
-
-`session.get` 建立/恢复订阅并返回当前授权状态快照（不含日志内容，只带 `journalHead/journalEpoch`）。公共 `setup` 与仅真人说书人可见的 `configuration` 均由同一管理器生成。创建房间即由建房者担任未入座的真人说书人；房主可通过 `room.chooseStoryteller` 切换真人或 AI 主持，重复当前选择幂等。房间职务只使用必填的 `storyteller` 判定。真人角色预设及准备期选择保存在浏览器本地草稿，开局必须一次提交 `game.start { roomId, configuration: { seatCount, script, rolePresets, times } }`；服务器校验后原子提交。AI 房仅接受房主的 `game.start { roomId }`，角色由服务器随机生成；公开设置通过 `room.setScript`、座位与 `room.setTime` 命令管理。分步角色预设和准备期选择命令已删除。AI 失败保留原问题，当前房主通过独立的 `storyteller.retry { roomId }` 重试。`game.command`、`decision.answer`、`decision.abandon`、`vote.set`、`vote.advance` 使用协议主出口定义的严格载荷。
-
-推荐先读 [Logging.md](Logging.md) 的完整送达契约。session.journal 请求 { roomId, afterOffset, epoch }，响应 { entries: JournalEntry[], head, epoch, hasMore }；条目直接复用 core schema。服务端每页最多 500 条及 262144 UTF-8 字节页面 JSON，客户端不能传 limit。下一页 offset 加 entries.length，按 hasMore 继续；offset 是送达位置，不是原 seq，truth 页内原 seq 可倒序。game、权限或 epoch 变化立即清空缓存从零读；响应 epoch 不同视为新流第一页，跨代次不合并 ID。普通流的 seq/id/actionId 为查看者局部安全映射。读取绕过响应缓存，但仍鉴权和限流，不建立订阅或广播。
-
-房间内聊天在房间存续期间均可读写：大厅、对局中与结算后共用同一聊天记录，`game.start` 不清空、不重置 `seq`；房间记录删除后返回 `room-not-found` 错误。
-
-- `chat.send` 请求为 `{ roomId, channel: 'public', body }` 或 `{ roomId, channel: 'direct', peerAccountId, body }`，成功只返回 `{ accepted: true }`，不返回新建条目，也不写入快照。`body` 走可见文本规则：1–300 个码点、单行、NFC、禁控制符。私聊对端必须是当前房间成员（否则 `forbidden`），且不能是自己（`invalid-request`）。
-- `chat.history` 按频道分页：公聊 `{ roomId, channel: 'public', afterOffset }`，私聊 `{ roomId, channel: 'direct', peerAccountId, afterOffset }`；响应为 `{ entries, head, hasMore }`，私聊另带 `peerAccountId`。页大小由服务端固定为 100 条，客户端只能传 `afterOffset`，翻页方式与 `session.journal` 相同。`afterOffset` 是频道内位置下标，频道内 `seq` 从 1 严格递增。该读请求同样绕过请求缓存，但仍计入鉴权、成员校验与限流。
-- 私聊线程按参与者账号对存储且与方向无关，查看者只能读取自己参与的线程；对端离开房间后仍可回看历史，但不能继续发送。
-- `chat.message` 事件为 `{ roomId, sequence, payload: { channel, entry } }`，事件 `sequence` 属于房间级事件序，`entry.seq` 才是频道序号。公聊只投递给当前房间成员（观众可收发），私聊只投递给该对参与者；`entry.recipient` 仅私聊携带。
-- 推送按连接启用：连接必须先成功执行过一次同一房间的 `chat.history`，之后才会收到该房间的 `chat.message`。成功读取历史后建立该连接的聊天订阅；历史读取失败则不会启用，被踢出、房间移除或会话失效后停止投递，需要重新读历史恢复。
-- 每账号跨连接限流 30 条/60 秒（超出返回 `rate-limited`），单个房间所有频道合计最多 20000 条，耗尽后拒写。聊天仅存于内存，随房间记录一并丢弃，不做持久化或重放。
-
-`{ accepted: true }` 表示受理，不能当作命令已完成。接收 `session.updated` 获取实际进度；首夜发牌前也可能已有 `starting` 对局和待决策，不能因为玩家表为空而隐藏答案入口。普通写命令串行，答案、投票和控制权切换通过受控旁路解除等待，避免排在被挂起命令之后。
-
-接受后的失败通过发起者专属 `operation.failed` 返回 `{ roomId, requestId, error }`；它没有 sequence 或 payload，不发送 ACK。其他有序事件按协议 ACK，`room.removed` 应清除房间导航并回大厅，`session-replaced` 应结束被替换会话。重连后先用 `session.get` 恢复状态快照，再按 `journalHead/journalEpoch` / `afterOffset` 补日志页；当前没有按 ACK 持久化重放。稳定 requestId 防止重复写，重连后先核对状态，不能换 ID 盲目重试。
-
-## 好友接口与账号级事件
-
-好友接口都在 `/api/friends` 下，身份只从 Cookie 推导；该前缀按账号限流（`TICKTALE_FRIENDS_RATE_LIMIT`，默认 30 次/分钟），超限返回 `429` 与 `Retry-After`，未登录返回 `401`。请求与响应均使用 `@ticktale/protocol` 的严格 schema。
-
-| 方法 | 路径 | 请求 | 成功响应 |
-| --- | --- | --- | --- |
-| GET | `/api/friends` | — | `{ friends, total, limit }`，`total` 与 `limit` 同口径，均按好友关系条数计；`friends` 只含仍有效账号的资料 |
-| GET | `/api/friends/search?q=&limit=` | `q` 1–32；`limit` 1–20 | `{ results: [{ profile, relation }] }`，`relation` 为 `none` / `friend` / `incoming` / `outgoing` |
-| GET | `/api/friends/requests` | — | `{ incoming, outgoing, outgoingLimit, incomingLimit }`；只含双方都仍有效账号的申请 |
-| GET | `/api/friends/pending-count` | — | `{ requests, invitations }`；分别与申请列表、邀请列表同一口径 |
-| POST | `/api/friends/requests` | `{ accountId, message? }` | `201 { request }` |
-| POST | `/api/friends/requests/:id/accept` | — | `{ friend }` |
-| POST | `/api/friends/requests/:id/decline` | — | `{ ok: true }` |
-| DELETE | `/api/friends/requests/:id` | — | `{ ok: true }` |
-| PATCH | `/api/friends/:accountId/remark` | `{ remark: string \| null }` | `{ accountId, remark }`；查询者私有，`null` 清除 |
-| DELETE | `/api/friends/:accountId` | — | `{ ok: true }` |
-
-`GET /api/friends/pending-count` 是给红点用的检查点：一次返回待处理的**入站**申请数与对局邀请数，不返回申请人资料、附言或房间信息。`requests` 会批量读取申请人状态，只统计双方都 active 的申请——与 `GET /api/friends/requests` 的 `incoming` 完全同口径，停用账号的申请既不出现在列表也不计入红点；`invitations` 只统计未过期、邀请人仍在可加入房间中的邀请，与邀请列表同口径。账号停用命令会直接删除其双向待处理申请，因此这些申请也不会继续占用 `incomingLimit` / `outgoingLimit` 名额。当前 `incomingLimit` 为 100、`outgoingLimit` 为 20，达到上限时发送返回 `409 friend-request-limit-reached`。常见错误码：`400` 参数错误或自我申请、`404 account-not-found`、`409 already-friends` / `friend-request-exists` / `friend-request-limit-reached`；接受时另有 `404 friend-request-not-found` 与 `409 friend-limit-reached`。
-
-好友备注是**查看者私有**字段：`GET /api/friends` 返回的每一项都带查询者自己的 `remark`（`null` 表示未设置），`PATCH /api/friends/:accountId/remark` 只更新查询者所在的一列。备注按 NFC 规范化、去首尾空白后限 1–24 个码点，空串等同清除；超限或含控制字符返回 `400 invalid-friend-remark`，非好友关系返回 `409 not-friends`。该接口不产生账号级事件，对方无法感知。删除好友行会一并清除两个方向的备注。
-
-对局邀请同在 `/api/friends/invitations`：`GET` 列表、`POST { accountId }` 新建、`POST /:id/accept|decline`、`DELETE /:id`；只有好友可邀请，邀请 10 分钟过期，重复邀请复用原记录且不重复推送。邀请计数并入 `GET /api/friends/pending-count` 的 `invitations`，与列表共用可见性判断，只统计未过期、邀请人仍在可加入房间中的入站邀请。过期邀请在下次访问（列表、计数或任意邀请操作）时被清除，不再返回，也不会产生 `invitation.resolved` 事件；对已过期的邀请执行接受或拒绝按 `404 invitation-not-found` 处理。`invitation.resolved` 的 `status` 只有 `accepted` / `declined` / `cancelled`。
-
-账号级事件通过已有的 `/ws` 连接推送，不带 `roomId`，包括 `friend.requested`、`friend.request-resolved`、`friend.removed`、`invitation.received`、`invitation.resolved`。服务端按建连时解析的账号过滤连接，并在每次投递前复核 Cookie；离线期间不排队、不重放，恢复以 `GET /api/friends/requests`、`GET /api/friends/invitations` 或 `GET /api/friends/pending-count` 的结果为准。
-
-前端接入按“非实时通知”契约：
-
-- 好友搜索不做实时搜索：输入过程中不请求，只在用户显式提交（回车或点击搜索按钮）时用当前关键词请求一次；关键词未变时复用已有结果，不重复请求。
-- 不为好友通知单独保持账号级 WS，也不做后台轮询。
-- 顶栏只在挂载、窗口重新聚焦（距上次检查不足 30 秒时跳过）及本窗口 `ticktale:friends-changed` 时请求 `GET /api/friends/pending-count`；本窗口写入发出的事件不受间隔限制。只保留组合红点与入口合计，不额外缓存详情。
-- 完整申请与邀请列表只在打开好友页时请求。
-- 房间内现有 WS 的账号级事件不在前端处理，新邀请与好友申请一样等待上述检查点。
-- 不要把待处理计数塞进房间快照，避免每次快照都触发一次计数查询。
-
-## 战绩与胜率接口
-
-`GET /api/accounts/:accountId/stats` 返回该账号已结算的全真人玩家正式对局计数，AI 主持沿用同一口径；身份只从 Cookie 推导，未登录返回 `401`。路径段按账号 id 校验（百分号解码后须为 1–128 位字母/数字/下划线/连字符），格式非法返回 `400 invalid-request`，查无有效账号返回 `404 account-not-found`。响应按 `@ticktale/protocol` 的 `accountStatsSchema` 校验：
+以下为同一连接上可以发送的两条独立 JSON 消息。第二条只在收到对应有序事件后发送。
 
 ```json
-{
-  "total": { "games": 2, "wins": 1 },
-  "byAlignment": {
-    "good": { "games": 1, "wins": 1 },
-    "evil": { "games": 1, "wins": 0 }
-  },
-  "byRole": [{ "role": "washerwoman", "games": 1, "wins": 1 }]
-}
+{"version":19,"kind":"request","requestId":"room-read-1","type":"session.get","payload":{"roomId":"123456"}}
 ```
 
-接口只返回原始计数，胜率由前端按 `wins / games` 换算（`games` 为 0 时如何显示由前端约定）；`byAlignment` 两个阵营恒在，`byRole` 只列出实际玩过的角色，按对局数降序、角色 id 升序。每局每名入座玩家只记一条，键为 `(accountId, gameId)`，重复结束同一局不会重复计数；记录的是终局真实角色与阵营（酒鬼的伪装身份不进入统计），胜负按终局阵营判定。累计统计独立保存，不会因为对局引用被保留窗口裁剪而回退。战绩可见性为三档：`public` 对所有登录玩家可见，`friends` 仅好友可见，`private` 仅本人可见。查看者无权读取时返回 `403 forbidden`；本人始终可查看自己的统计。设置接口为 `PATCH /api/accounts/me/records-visibility`，请求体 `{ recordsVisibility }`。
+```json
+{"version":19,"kind":"ack","roomId":"123456","sequence":1}
+```
 
-### 对局档案与收藏
+线上 `clientRequestSchema` 和 `ackSchema` 都要求当前版本。非法 JSON、版本、额外字段或载荷会得到 `invalid-request`，尽量沿用合法的 `requestId`，否则用 `invalid-request` 作关联 ID。标识符匹配 `[A-Za-z0-9_-]{1,128}`。**只有读存档回放**的 `storedClientRequestSchema` 接受省略版本或任意正整数历史版本，并变换到当前版本。其他字段仍按当前联合类型解析，不能靠改版本号修复不兼容正文。
 
-`GET /api/games` 读取本人实际参与的档案。列表支持 `source`（room/simulation/legacy）、`roster`（human/mixed/ai）、`storytellerType`（human/ai/unknown）、`status`（running/finished/interrupted），以及普通账号的 `favorites=true`。响应包含 `items` 和可空的 `nextCursor`。默认每页 25 项，上限 100。后续页沿用筛选并同时传 `afterAt`、`afterGameId`。
-
-`GET /api/games/:gameId` 返回摘要和参与者快照，`GET /api/games/:gameId/events` 返回正式事件与开局后公开聊天。进行中和中断时按已公开或实际送达查看者的内容投影，真实终局揭示后才开放全流。事件支持 `limit`（默认 100，上限 200）。续读传 `scope`、`afterOrder`。读到当前末尾后可用最后一个可见序号增量刷新。服务返回的 scope 从 visible 变为 full 时，客户端替换事件列表。普通账号缺少参与关系时返回 404。账号统计可见性、好友关系和退出房间都不改变开局时登记的参与关系。
-
-收藏使用 `PUT` 或 `DELETE /api/accounts/me/games/:gameId/favorite`，每次校验参与关系及账号引用。列表返回 `favorited` 与 `canFavorite`。可收藏最近 20 场战绩引用，收藏最多 20 场，超出返回 `409 favorite-limit-reached`。引用滑出窗口后独立档案仍可读取。
-
-### 管理员对局记录与 AI 调试
-
-`/api/admin/games` 提供同形的列表、详情与事件 GET，按管理员身份读取全部对局和完整时间线。管理员在普通路径上仍按本人参与关系读取。调试接口每次重新鉴权，返回 `Cache-Control: no-store`。未登录返回 401，非管理员返回 403。
-
-| GET 路径 | 内容 |
+| 服务端消息 | 字段和处理 |
 | --- | --- |
-| `/api/admin/llm-requests` | 物理调用元数据，含逻辑 requestId、attemptId、初次/修复/备用类型、用量及三类状态 |
-| `/api/admin/llm-requests/:attemptId` | 完整请求、原始响应、回复文本、解析与执行结果、错误分类 |
-| `/api/admin/llm-requests/:attemptId/export` | 重新鉴权的单次调用 JSON 附件 |
+| `kind: "response"` | `version/requestId/ok`，成功携带 `result`，失败携带 `error`。用本地挂起请求表确定结果类型，响应不复述请求 `type` |
+| `session.updated`、`room.updated` | `kind: "event"`、版本、`roomId/sequence/payload`。协议定义两类，当前网关以完整 `session.updated` 推送变化。忽略仅 `serverTime` 有差异的重复快照 |
+| `chat.message` | 有序事件，`payload: {channel,entry}`。按频道维护进度 |
+| `room.removed` | 有序事件带 `reason: kicked / closed`，无可投影快照。清除订阅、缓存和房间入口，Web 直接结束此连接 |
+| `operation.failed` | `roomId/requestId/error`，只发给发起者账号的有效连接。无 `sequence`、无 `payload`，不 ACK。客户端按请求去重并重读快照 |
+| 好友与邀请事件 | 账号级 `type/payload`，无房号、序号或 ACK。离线不补推 |
 
-调试列表支持 `gameId`、`actorId`、`actorKind`、`roleId`、`seat`、`task`、`model`、`status`，以及毫秒时间戳 `startedFrom` 和 `startedTo`。单页默认 25 条，最大 100 条，用 `afterStartedAt` 和 `afterAttemptId` 继续。用量为空表示尚无实际回执。执行超时使用 `executionStatus=expired`，正文清理后使用独立的 `expired=true` 标记。仅选中详情读取正文，迟到的 HTTP 错误正文可在传输失败之后补入。
+`sequence` 在**每条连接、每个房间**内从 1 递增，有序事件共享计数。重连后重新建立基线。当前 Web 对常规有序消息发送 ACK，网关校验 ACK 后即返回，没有基于 ACK 的持久化补发。它不能证明某个席位已经收件或某条操作已完成。
 
-## 说书人适配器
+### 去重与完成时点
 
-`createServer({ storyteller: roomId => provider })` 为每局注入独立的 core `Storyteller` 实现，模型实现从 `@ticktale/llm` 导入，用法见 [LLM 接入说明](../../../packages/llm/README.md)。真人房默认人工裁决；AI 房从创建者的账号配置实例化 LLM 适配器并自动主持。真人房配置 provider 后，获授权的监督者可发送 `storyteller.control`，`mode` 为 `automated` 或 `human`。没有 provider 时自动模式不可用。监督者沿用本局绑定的人类说书人，不能把房主权限当作读取真相或接管对局的依据。
+- 网关按 `actor.id + requestId` 共享进程内缓存，保存类型和规范化 payload 指纹。在途复用同一 Promise，完成后默认保留 10 分钟，上限 10,000 项。相同键换内容返回 `invalid-request`。跨进程或过期后没有这项保障。
+- `session.get`、`session.journal`、`chat.history`、`grimoire.*` 直接执行，绕过缓存和指纹。`room.get/list/mine/getSetup/getConfiguration` 在同指纹重试时也重新投影。每个业务请求仍然复核 Cookie 并计入限流。
+- [应用分派](../../../apps/server/src/application/create-application.ts)对 `game.start`、`game.command` 先等待 `receipt.accepted`，随后返回 `{accepted:true}`。受理前失败走响应，受理后 `completed` 失败走 `operation.failed`。成功推进看当前快照、声明回执或阶段结果。存在原操作等待玩家、说书人或投票的时段。
+- `decision.answer` 等返回受理只说明该次提交处理完毕，后续引擎还可能提出新问题。实际信息到达看本席正式收件和送达游标。聊天成功也只返回 `{accepted:true}`，正文从推送或历史读取。
+- [Web 客户端](../../../apps/web/src/shared/network.ts)的请求超时为 20 秒。超时先核对当前游戏、意图回执、问题或票轮。重发同一意图保留相应标识，不可换 ID 盲发。`session-replaced` 结束旧会话，不能在旧连接上延续授权。
 
-`game.storytellerControl` 的 mode/version/available/status 仅对说书人可见。切换递增控制权版本，旧任务迟到结果失效；失败保留原待决策，可切回 human 作答。自动裁决只处理引擎提出的说书人问题。AI 主持房间已接通账号模型、随机发牌、裁决与阶段推进，运行规则见 Runtime 的“房主与说书人”。账号设置页可保存模型并测试连通性，检测与 AI 说书人使用同一套 [LLM 客户端](../../../packages/llm/README.md)。所需环境变量见 [Runtime.md](../../guides/operations/Runtime.md#ai-模型配置)，当前玩家与主持的代码入口见 [AI 文档](../ai/README.md)，早期主持方案见[归档](../../records/plans/AIStorytellerPlan.md)。
+### 恢复快照与重新授权
 
-继续开发适配器时保留这些边界：
+1. 连接后调用 `session.get {roomId}`。`room.get` 也建立房间订阅，但先返回房间视图再触发会话投影。网关先登记正在读取的订阅，成功后确认，失败回退。读取期间变化会重新投影，迟到的读取不能覆盖更新的推送。
+2. [快照](../../../packages/protocol/src/dto/game.ts)包含 `room/setup/roles/personas/game/serverTime`，`roles` 上限 200。只有绑定的真人说书人可得 `configuration`。`game` 可为空，生命周期有 `starting/ready/running/ended/failed`。`starting` 即使玩家表为空也可能有待答问题。
+3. 按 `game.id`、本人身份、席位和本次投影替换状态。重查 `decisions[].canAnswer`、截止时间、委托、群体选择、行动卡、`self`、投票光标和魔典授权。旧弹窗、过期候选、管理员权限和房主身份均不能代替新授权。
+4. 依据 `journalEpoch/journalHead` 调用 `session.journal {roomId,epoch,afterOffset}`，响应 `{entries,epoch,head,hasMore}`。按条数前移，改变流时清空，详见[日志同步](Logging.md)。再读各获准聊天流。两种读取均不能单独代替房间订阅。
+5. 失去成员资格或房间消失时同时停止房间与聊天推送。不要把上一局、上一席、上一条连接的序号交给新流。
 
-- `DecisionGateway.pending()` 是唯一待决策事实来源；桥只关联原 decisionId，不再建一份权威队列。
-- `onOpened` 同步登记并安排异步任务，不在挂点里等待模型；桥必须捕获异常并公布可接管状态。
-- characters 信息助手构造的 freeform 信息问题通过通用 `decide` 处理；桥只回答原问题，不重开另一条信息裁定。
-- 领域问题可能含函数、schema 与参考真相；发送浏览器或模型前提取必要的只读数据，禁止序列化整个引擎对象。
-- 外部答案先做结构/候选校验，再转换成领域答案，经当前控制权检查后交回原网关作最终校验。不能用随机答案掩盖失败。
-- 模型调用取消不等于放弃引擎决策。接管时保留问题，由控制权版本拒绝迟到结果。
-- 新角色先逐一核对领域问题、DTO、答案转换、投影与控件。静态目录存在角色名称不代表该角色已接通。
+## 房间动作与席位决策
 
-## 验证与后续边界
+[房间管理器](../../../packages/room/src/manager/)按状态校验动作。房主 `hostId` 和 `storyteller` 是两个职务。建房者默认兼任未入座的真人说书人。房主可以转交房主身份，准备期房主或现任真人说书人可把说书人交给其他真人，接任者自动让座。真人说书人不能占玩家席。
 
-受影响包可分别运行 `pnpm --filter @ticktale/protocol test`、`pnpm --filter @ticktale/room test`、`pnpm --filter @ticktale/llm test`、`pnpm test:server`、`pnpm test:web`；交付时运行 `pnpm typecheck`、`pnpm test`、`pnpm build`。
+| 动作 | 资格与载荷要点 |
+| --- | --- |
+| `room.sit/stand`、`assignSeat/removeFromSeat` | 准备期自行入座、起身，真人说书人可指定真人席位。目标账号用 `targetId` |
+| `room.transferHost/transferStoryteller`、`kick/ban/unban`、`leave/close` | 按对应职务执行。准备期有其他真人时，房主和真人说书人离开前先交接。移除 AI 可由准备控制者执行，不能封禁虚拟玩家。正常进行中的房间须先结束 |
+| `room.chooseStoryteller` | 房主提交 `kind: human / ai`。选择 AI 时验证可用模型，绑定当时的选择账号。选择本人真人主持会让座。重复当前选择保持原配置 |
+| `room.getSetup/getConfiguration`、`setScript`、`setSeatCount`、`addSeat/removeSeat`、`setTime`、`setDeliveryDelay`、`setRoutineConfirmation` | 真人主持由说书人控制准备，AI 主持由房主控制。公开设置与私有配置分开。`room.setVisibility` 由真人说书人设旁观范围，时间和常规确认另有局中守卫 |
+| `room.addAiAtSeat/fillAiSeats/clearAiSeats/setAiPersona`、`room.setAiSpeech` | 准备控制者管理 AI 席位，房主调整发言设置。需要 AI 权限的操作要求操作者和房主都是正式账号。开局重查玩家模型和主持模型 |
+| `game.start` | 真人说书人提交 `{roomId,configuration:{seatCount,script,rolePresets,times}}`，每席恰有一个预设，设置选择随预设提交。AI 主持仅接受房主的 `{roomId}`，服务端生成角色 |
+| `game.command` | `{roomId,command}`，按 `gameActionSchema` 区分阶段、提名、声明、审核、能力、强制结束等。声明类保留 `intentId`，有回执先核对，不能靠结果卡是否仍显示判断是否执行 |
+| `decision.answer/abandon` | 都带 `roomId/decisionId`，回答另带 JSON `answer`。房间复核问题、归属、委托和当前模式，网关验证候选。放弃对已不存在的问题幂等，不能用于替代普通回答 |
+| `vote.set/advance` | 都带 `roomId/voteId`。玩家提交非负 `votes` 或成对的 `raised/useDeadVote`，同时提供 `raised` 时须与票数一致。推进由说书人或单设备手动推进所授权的房主执行 |
+| `grimoire.open/close/finish/wait` | `{roomId,grantId}`，在原授权上打开、收起、结束或等待。重新连接后按当前展示授权决定是否仍能读 |
 
-真实多人整局覆盖在 `apps/server/test/transport/server.integration.test.ts`，涵盖 HTTP/WS、权限、首夜、玩家决策、投票与终局；协议测试在 `packages/protocol/test`，房间队列/生命周期在 `packages/room/test`，脚本裁决在 `apps/server/test/storyteller/scripted-storyteller.test.ts`，真实模型适配器与裁决桥的连接由 `apps/server/test/storyteller/storyteller-bridge.test.ts` 使用模拟响应验证。前端测试记录命令并接收显式快照，不复制领域规则。
+普通写入串行。回答、投票、主持控制和特定窗口内的声明中断走受控入口，防止排到等待它们的任务之后。约束见[游戏操作](../../../packages/room/src/manager/game.ts)与[决策投影](../../../packages/room/src/session/decisions.ts)。
 
-浏览器重连与服务重启恢复是不同验收项。当前所有房间和游戏均为进程内状态；若后续实现恢复，需要补齐命令、领域事件、随机结果、已接受答案与确定性重放。只保存 pending 列表无法恢复 Promise 或执行栈。事件溯源、多节点租约、跨节点自动主持属于后续工作，不是现有能力承诺。
+## 聊天的三个频道
+
+[聊天 DTO](../../../packages/protocol/src/dto/chat.ts) 和[房间授权](../../../packages/room/src/manager/chat.ts)共用 `chat.send {roomId,channel,body}` 与 `chat.history {roomId,channel,afterOffset}`。只有 `direct` 必须在两种请求中增加 `peerAccountId`。`body` 为 NFC 单行可见文本，1–300 个 Unicode 码点，无首尾空白、控制和格式字符。服务端拒绝不合格原文。[内存日志](../../../packages/room/src/chat-log.ts)按房内账号跨连接限 30 条/60 秒，全房频道合计 20,000 条，耗尽返回 `rate-limited`。
+
+| 频道 | 收件与读写边界 | 条目特征 |
+| --- | --- | --- |
+| `public` | 当前房间成员含旁观者。准备、对局和终局保留期间可使用，开局初始化中可返回 `game-busy` | 无 `recipient/group` |
+| `direct` | 仅本人与对端的无方向线程。不能发给自己，发送时要求对端仍是成员。对端离开后本人仍在房内可回看。说书人无第三方旁听权 | `recipient`，从发送者与接收者推导另一方 |
+| `evil` | [会话](../../../packages/room/src/session/journal.ts)按开局配置判断。非旅行者至少 7 人且剧本没有 `recognition.concealsTeam` 角色时，首次提交第 1 天或之后的白天状态时固定当时邪恶阵营的席位成员。名单成员和真人说书人可读写，后续换阵营不动态重算。服务端选收件人 | `group: "evil"`，无 `recipient`。不向其他成员开放名单 |
+
+历史响应为 `{channel,entries,head,hasMore}`，一对一另含 `peerAccountId`。从偏移 0 起每页最多 100 条，按 `entries.length` 前移。频道或线程内 `entry.seq` 从 1 递增，`at/sender/body` 是发送时快照，`game` 可带发送位置。房间日志跨开局保留。对每条连接须先建立房间订阅并成功读过该房的历史，才持续接收获准的 `chat.message`。读历史失败会撤销该房聊天推送资格。重连后补读并按线程序号去重。
+
+`chat.typing` 只发 `{roomId}` 或 `{roomId,channel:"direct",peerAccountId}`。不传草稿，没有邪恶群输入载荷。对局中真人的输入信号可影响 AI 发言调度。房间回收会丢弃内存聊天。正式档案仅接收有 `gameId`、有发布记录且归档器仍在跟踪的 `public` 条目，排除私聊与邪恶群聊。
+
+## 好友与对局邀请
+
+[好友路由](../../../apps/server/src/interfaces/http/routes/friends.ts)均需正式账号，默认每账号 30 次/60 秒。下表相对 `/api/friends`，所有目标与处理方向由服务端复核。
+
+| 操作 | 入参与返回 |
+| --- | --- |
+| `GET /api/friends`、`GET /search` | 列表 `{friends,total,limit}`，关系上限 100，资料仅列有效账号。搜索 `q` 1–32 码点、`limit` 1–20，结果关系 `none/friend/incoming/outgoing` |
+| `GET /requests`、`POST /requests` | 列表分 `incoming/outgoing`，上限 100/20。提交 `{accountId,message?}`，附言最多 80 码点，成功 201 `{request}` |
+| `POST /requests/:id/accept` 或 `/decline`、`DELETE /requests/:id` | 接收方同意返回 `{friend}`，拒绝或发送方撤回返回 `{ok:true}` |
+| `PATCH /:accountId/remark`、`DELETE /:accountId` | 私有备注 `{remark}`，NFC、去首尾空白、最多 24 码点，空串或 null 清除。备注不通知对方。删除关系同时移除双向备注 |
+| `GET /invitations`、`POST /invitations` | 提交 `{accountId}`，返回 201 `{invitation}`。仅在准备期邀请尚未入房的好友，发出上限 10、收到上限 50 |
+| `POST /invitations/:id/accept` 或 `/decline`、`DELETE /invitations/:id` | 接受返回 `{room}`，拒绝或撤销返回 `{ok:true}`。接受后撤销本人到该房的其余邀请 |
+| `GET /pending-count` | `{requests,invitations}` 只计有效入站项，口径与对应列表一致，不下发正文 |
+
+[好友邀请](../../../apps/server/src/application/friends/friend-invitations.ts)在进程内保存 10 分钟。同一发送方、接收方和房间的重复邀请复用记录。接受时重查好友关系、房间和邀请人。到期按访问清除，不补发解决事件。常见失败包括 404 `friend-request-not-found/invitation-not-found`、409 `already-friends/not-friends/friend-request-exists/friend-request-limit-reached/friend-limit-reached/invitation-limit-reached` 和 429 `rate-limited`。
+
+已有连接可收到 `friend.requested`、`friend.request-resolved`、`friend.removed`、`invitation.received`、`invitation.resolved`。按账号过滤后复核 Cookie。邀请解决状态为 `accepted/declined/cancelled`。离线或漏推后以列表和计数为准。Web 的红点、聚焦刷新和显式搜索见[好友界面](../ui/friends.md)。
+
+## 统计、档案与调试 HTTP
+
+- `GET /api/accounts/:accountId/stats` 返回 `total/byAlignment/byRole` 的局数与胜场。本人始终可查，其他正式账号按 `PATCH /api/accounts/me/records-visibility` 的 `recordsVisibility` 和好友关系判断，取 `public/friends/private`。不可见返回 403，目标无效返回 404。
+- 普通 `GET /api/games`、`GET /api/games/:gameId`、`GET /api/games/:gameId/events` 只读本人参与且非游客档案。普通路径上的管理员遵守同一规则。详情不可见按 404 处理。`PUT/DELETE /api/accounts/me/games/:gameId/favorite` 另查战绩引用。
+- 管理员把前缀换为 `/api/admin/games`，可读完整时间线。`identity` 省略表示全部，允许 `account/with-guests/guest/mixed`。`roomId/query/period` 也仅管理端可用。`period` 取 `today/yesterday/week/month`。普通列表独有 `favorites`。
+- 共同筛选 `source=room/simulation/live-storytelling/legacy`、`roster=human/mixed/ai`、`storytellerType=human/ai/unknown`、`status=running/finished/interrupted`。列表默认 25 项、最大 100，续页同时传 `afterAt/afterGameId`。事件默认 100 项、最大 200，同时传 `scope/afterOrder`，从 `visible` 转 `full` 必须替换整流。
+- `GET /api/admin/llm-requests`、`GET /api/admin/llm-requests/:attemptId` 和其 `/export` 子路径分别读调用元数据、详情和单次 JSON。每次重验管理员。档案权限、游客清理、调试正文保留与个人计分详见[生命周期](archives.md)。
+
+## 单设备协议与存档回放
+
+[单设备契约](../../../packages/protocol/src/rest/single-player.ts)使用 HTTP 外层操作和嵌套联机请求。`GET /api/single-player?mode=manual` 读当前实例，`POST /api/single-player` 传 `{mode}` 创建或取得实例，缺省 `manual`。`POST /api/single-player/:id` 提交操作。响应 `{state,result?}` 的 `state` 可空，存在时按 `id/mode/hostId/actors/snapshot/clockNow/tasks` 渲染，实例 ID 与内层房号各有用途。
+
+- `manual` 允许选本实例视角、`snapshot`、`request`、`nightEyes`、`progress`、`advance` 和重开等。模拟者不能指定其他实例的身份。`request` 包含 `actorId` 和完整 v19 `request`，房间必须匹配。夜间观察仅给当前观察者可见内容。
+- `live-storytelling` 支持 `prepare` 草稿、`rename`、`lock/unlock`、`reveal`、主持代录 `act`、群体 `group`、`finishVote` 等。使用 `expectedVersion` 及相应阶段、`voteId`、光标，按顺序提交举手变更。展示期间按授权限制操作，不能用 `nightEyes` 或手动快进真实计时。`wakeCues` 只供主持提醒。
+- `GET /api/single-player/saves` 返回 `{items}`。同路径 POST 使用 `type: new/open/copy/rename/delete`。除 `new` 外都带 `id/version`，重命名另带 `name`。版本冲突 409 后先重读列表和当前状态。写档移除嵌套请求版本，读档由 `simulationReplayOperationSchema` 归一化。账户存档与模拟实例详见[档案专题](archives.md)。
+- `POST /api/guest-storyteller` 必须明确传 `{"mode":"live-storytelling"}`。持独立 Cookie 调用 `POST /api/guest-storyteller/:id`，使用 `POST /api/guest-storyteller/:id/end` 结束。没有账号存档管理权限。操作和遮屏流程见[线下说书](../../guides/gameplay/live-storytelling.md)。
+
+## 真人监督、AI 主持与故障恢复
+
+[控制器](../../../packages/room/src/storyteller-control.ts)维护 `mode/version/available/status`。`idle/waiting/failed` 描述自动裁决。真人房由说书人看到控制状态，AI 主持房也向其他查看者投影控制状态，但隐藏计算等待，将 `waiting` 映射为 `idle`。这不会开放裁决内容。
+
+| 模式 | 如何接入 | 失败后如何继续 |
+| --- | --- | --- |
+| 真人说书 | 真人接收可答问题，用原 `decisionId` 回答。可在 `createServer({storyteller: roomId => provider})` 注入实现 `Storyteller.decide` 的适配器 | 已有 provider 且有权限时由真人说书人用 `storyteller.control {roomId,mode:"automated"}` 委托。失败后切回 `human` 接原问题 |
+| AI 主持 | 选择 AI 时绑定账号，后续转让房主不更换该绑定。房主负责开局，服务器生成角色，自动主持推进阶段并裁决。AI 玩家模型另按开局房主校验 | 保留原问题，排查模型与预算后由当前有 AI 权限的房主提交 `storyteller.retry {roomId}`。仅对失败的自动主持有效，不能以房主身份读取真相或直接代答 |
+
+开发[说书人桥](../../../apps/server/src/application/storyteller/storyteller-bridge.ts)时以 `DecisionGateway.pending()` 为准。异步处理无玩家归属的说书人问题，以及 `ownerSeat=0` 的主持群体选择。普通问题支持 `choosePlayer/chooseRole/chooseAlignment/registerPlayer/freeform`，群体题按原选项 ID 或单个候选席位还原。外部只传所需的只读投影。`freeform` 可先校验，但仍把原始答案交回网关，避免重复执行非幂等转换。
+
+切换模式、重试或释放会使旧代次结果失效。模型返回前后均检查模式、控制版本、问题仍在待答且归属不变。取消调用不能顺带放弃领域问题。具体模型上下文和恢复见[AI 说书人](../../design/ai/storyteller.md)。验证可从[传输集成](../../../apps/server/test/transport/server.integration.test.ts)、[真人与脚本裁决](../../../apps/server/test/storyteller/scripted-storyteller.test.ts)及[桥接测试](../../../apps/server/test/storyteller/storyteller-bridge.test.ts)入手。

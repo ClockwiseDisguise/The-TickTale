@@ -1,6 +1,6 @@
 # 华灯初上与山雨欲来 B01–B05 开发与验证记录
 
-[返回计划](README.md) · [角色规范](../../../guides/development/character-development.md) · [相克索引](interactions.md) · [角色注册](../../../../packages/characters/src/registry.ts) · [相克注册](../../../../packages/characters/src/interactions/huadeng.ts)
+[现行相克契约](../../../reference/rules/interactions.md) · [角色规范](../../../guides/development/character-development.md) · [相克索引](interactions.md) · [角色注册](../../../../packages/characters/src/registry.ts) · [相克注册](../../../../packages/characters/src/interactions/huadeng.ts)
 
 截至 2026-12-21，前五批已接入 **19 名角色、12 对相克**。在剧本工坊按「华灯初上」「山雨欲来」筛选，或用中英文名、拼音 ID 检索。可沿用自建剧本开房。[金戈铁马 V2.0 名单检查](../../../../packages/characters/test/huadeng-script.test.ts)通过，25 个角色配比为 13／4／4／4，剧本内只匹配召唤师与普卡、引路人与侍女。这次没有发布内置剧本，也未做整本多客户端通关。
 
@@ -34,7 +34,7 @@
 
 - 方士从当夜选到座位总数。若入场时已超过上限，提供当夜并要求主持决定展示全部可用标记或跳过，保留裁定。郎中校验长度、空格和标点，词义及与能力的关联由主持判断。
 - 入殓师在死亡结算时即接任以供胜负判断，通常在夜序 136 告知。接替小怪宝照看者时提前到夜序 1，以免先收到新角色的行动题。书生用夜序 202 处理额外选择。画皮夜里重新获能后排在当夜剩余行动之后，未穷举同夜反复获能与嵌套授能。
-- 依照[文案分工](../../../guides/development/character-development.md)，19 份策略、10 份行动卡已登记，正文待补。无新增导演卡，已有 41 张不变。新角色目前使用通用任务及已加载规则。
+- 依照[文案分工](../../../guides/development/character-development.md)，19 份策略、10 份行动卡已登记，正文为空。无新增导演卡，已有 41 张不变。新角色目前使用通用任务及已加载规则。
 
 **相关回归中另有三处既有问题，未改动原用例**
 

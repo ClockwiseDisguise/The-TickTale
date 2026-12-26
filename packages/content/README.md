@@ -1,32 +1,57 @@
-# 共享游戏资料
+# @ticktale/content · 共享游戏资料
 
-`@ticktale/content/roles` 提供公开角色名称、能力描述和图鉴剧本成员。`@ticktale/content/wiki-reference` 提供来源标题和固定修订链接。网页与宿主通过 `@ticktale/content/knowledge/full` 按需读取角色及规则文章，授权、校验与本机快照说明见 [离线角色资料](knowledge/README.md)。
+网页、房间宿主和模型使用同一套公开角色资料。查角色名称从[图鉴索引](knowledge/roles-index.json)开始，查已发布的卡片与版本看[内容清单](manifest.json)。能力由[角色插件](../characters/src/registry.ts)实现，文案只为阅读、选择和裁决提供参考。
 
-`@ticktale/content/interaction-rules` 提供 `interaction-rules/official.json` 中 196 组相克的公开台账和版本，支持数量由 `release-refresh` 按实际台账输出。台账包含双方角色 ID、固定来源、修订、核对日期、中文说明及支持状态。策略注册入口集中在 `characters/src/interactions/`，通用端口位于 `core/src/interactions/`；`unsupported` 项只登记条款并通过统一机制拒绝相关剧本开局，不代表已实现技能。根清单绑定相克资产的版本与摘要，资料加载器验证后将其纳入本次内容摘要；条款变更必须同步更新规则集和内容版本。
+## 角色目录与百科
 
-`@ticktale/content/ai-nicknames` 提供 36 个日常 AI 玩家昵称，均为 2–4 字，与人设及头像独立随机分配。补位优先避开房内真人与 AI 已使用的昵称，目录耗尽后才追加区分后缀；使用独立昵称池的房间在更换人设时保留玩家名称。人设卡的 `nickname` 仍用于人设选择器及未提供昵称池时的兼容回退。
+当前注册表和图鉴各有 **182 个角色**。按类型分为镇民 92、外来者 29、爪牙 34、恶魔 27。按来源分为基础 72、实验 63、华灯初上 25、山雨欲来 22。两季华灯的 `edition` 分别为 `huadeng-1`、`huadeng-2`，图鉴使用拼音 ID，英文名也可检索。
 
-`@ticktale/content/role-strategies` 和 `@ticktale/content/personas` 提供 Node 加载器。`loadRoleStrategies` 接收实际注册表的角色 ID，要求每个角色都有对应文件。策略文件名使用游戏注册表原 ID，例如 `scarlet-woman.md`。Wiki 文件沿用来源 ID，例如 `Scarletwoman.json`。`unknown.md` 专用于本席认知角色未知的情况。
+| 包导出 | 内容与用法 |
+| --- | --- |
+| `@ticktale/content/roles` | [目录与 ID 映射](src/role-catalogue.ts)提供公开名称、能力、别名和[基础剧本成员](src/edition-roles.ts)。查全量角色用 `allRoleDescriptions`，按输入查单个角色用 `publicRoleDescription`。 |
+| `@ticktale/content/wiki-reference` | [来源索引](src/wiki-reference.ts)提供标题和固定修订链接。 |
+| `@ticktale/content/knowledge/full` | [按需读取](src/knowledge/full.ts)通过 `readRoleDocument` 与 `readFull` 加载指定版本的角色、章节或规则文章。 |
+| `@ticktale/content/assets` | [Node 工具入口](src/assets.mjs)提供知识清单、角色资料、行动卡、导演卡与本机预览目录的位置。 |
 
-人设卡包含 `id`、`name`、`nickname`、`maxBubbles`、`temperament`、`rhythm`、`dramaFlavor`、`underPressure` 和 `dramaLevel`。界面显示昵称 `nickname`，至多 12 个码点。风格名 `name` 只供内容编辑使用。`maxBubbles` 为 1 或 2，`dramaLevel` 可选 `low`、`mid` 或 `high`。填写性格、节奏、戏剧偏好与受压反应时，避免固定台词和具体座号。加载器校验并冻结人设卡，紧凑 JSON 不超过 280 个码点。局内玩家状态只保存卡片 ID，发言时再结合局势与近期发言选择表达角度。
+写文件时先查 `publicRoleAssetId`。例如红唇女郎的策略文件是 [scarlet-woman.md](role-strategies/scarlet-woman.md)，百科文件是 [Scarletwoman.json](knowledge/roles/Scarletwoman.json)。页面从[角色图标目录](../../public/char-avatar/)取图。不要用显示名或简单的小写转换推算全部文件名。
 
-策略卡（除 `unknown.md` 外）和玩家行动卡允许文件留空，不需在 `manifest.json` 维护白名单；加载器返回的 `AiCopySnapshot` 保留 `cards[id] === ''`，并自动将空策略角色汇总到冻结的 `pendingAiCopy` 列表，不补写默认文案。导演卡和人设资产继续要求非空。
+[知识清单](knowledge/manifest.json)收录 182 个角色和 3 篇文章。角色 JSON 使用 `source`、`flavor` 和 `sections`，保留修订来源。清单统计的游玩、伪装、对抗建议覆盖数分别为 132、89、43，部分章节留空。阅读与搜索见[百科参考](../../docs/reference/ui/wiki.md)，旧版资料结构和来源审计见[项目演进与重大决策备忘录](../../docs/records/README.md)。
 
-`@ticktale/content/role-actions` 的 `loadRoleActions` 加载玩家行动卡，供选目标和可选技能决策使用。`@ticktale/content/storyteller-roles` 的 `loadStorytellerRoles` 加载说书人导演卡，供自由裁决使用。两者均接收完整的实际角色注册表 ID。清单中的 `roleActions` 和 `storytellerRoles` 各声明一个非空子集，只为有对应决策场景的角色建卡。文件按注册角色 ID 命名并保存为 Markdown。
+## 相克规则
 
-已完成的行动卡依次包含「硬红线」「目标优先级」「时机与特例」「昼夜联动」，每张 150–250 个非空白 Unicode 码点；pending 文件保持零字节。导演卡依次包含「裁决目标」「局势天平策略」「典型反例禁忌」，每张 120–200 个非空白 Unicode 码点。标题使用 `【】` 单独成行，计入字数。
+`@ticktale/content/interaction-rules` 公开[相克台账](interaction-rules/official.json)的版本、双方 ID、来源修订、核对日期、中文说明和支持状态。当前 `jinx-2026-12-21.3` 共 **196 条**唯一规则，均标为 `automatic`。其中华灯来源 75 对已接入 74 对，J17 戏子与无神论者仍待无神论者接入。
 
-当前目录共 182 个角色，含基础 72 个、实验性 63 个、华灯初上 25 个和山雨欲来 22 个。两季华灯分别标为 `huadeng-1` 和 `huadeng-2`，用拼音作为注册 ID，另收录英文名供检索。百科采用本站撰写的简介、背景、范例与规则摘要，保留官网固定修订链接和空白建议章节。头像沿用仓库中的[角色图标](../../public/char-avatar/README.md)。
+`automatic` 表示已注册自动处理策略，合法裁量和实际告知仍可能需要说书人选择。类型还允许 `assisted` 和 `unsupported`。变更条款时一并核对[策略注册](../characters/src/interactions/)和[核心端口](../core/src/interactions/)，按[交互规则](../../docs/reference/rules/interactions.md)验证触发、结算和各席收信。
 
-清单声明 183 个策略文件（含 `unknown`）、102 个行动文件和 41 张导演卡。华灯的 47 个策略文件和 27 个行动文件待补正文，导演卡有正文后再登记。历史清理记录见[调查清单](../../docs/records/archive/ai-copy-audit-20261209.md)。
+## 模型卡片与人设
 
-所有卡片加载器都检查 `manifest.json`、完整资料与公开角色表的版本和摘要，并返回冻结的卡片快照和同次读取的完整资料版本及摘要。同一套资产的摘要相同，按路径排序处理清单和卡片 UTF-8 文本，换行统一为 LF。加载器根据当前包的模块 URL 找文件。`@ticktale/content/assets` 为 Node 工具提供行动卡和导演卡目录、Wiki 清单、角色 JSON 和本机快照位置。
+| 目录 | 加载器 | 当前覆盖 |
+| --- | --- | --- |
+| [role-strategies](role-strategies/) | `loadRoleStrategies` | 183 份，含 182 个角色和 `unknown`，其中华灯 47 份为空 |
+| [role-actions](role-actions/) | `loadRoleActions` | 102 份，其中华灯 27 份为空 |
+| [storyteller-roles](storyteller-roles/) | `loadStorytellerRoles` | 41 张导演卡，均有正文 |
+| [personas](personas/) | `loadPersonas` | 16 张人设卡，均有正文 |
 
-修改卡片时更新根清单的内容版本。发布新版完整知识时同步更新根清单的知识版本及摘要。卡片文案用于模型判断，正式能力和操作由游戏引擎执行。
+以上加载器分别从对应的 `@ticktale/content/<目录名>` 子路径导入。宿主按[房间资料装配](../../apps/server/src/application/ai-player/runtime/player-content.ts)把注册 ID 映射到资产 ID。策略覆盖全表，`unknown.md` 只供本席认知角色未知时使用。行动与导演卡仅为有相应决策场景的角色登记，校验时传入完整注册集合。
 
-从仓库根目录使用项目锁定的 pnpm 检查和预览。服务器启动时验证并冻结资产，新局绑定该快照。变更随下一次部署和重启生效。
+已登记的普通策略卡和行动卡可保留零字节文件，读取结果为 `cards[id] === ''`。未登记的行动卡没有对应键。[加载器](src/card-assets.ts)根据空策略卡生成冻结的 `pendingAiCopy`，行动卡空缺按文件另计。无需另建待补白名单，也不会自动补写默认文案。`unknown.md`、导演卡和人设必须有内容。
+
+- 行动卡按「硬红线」「目标优先级」「时机与特例」「昼夜联动」编写，150–250 个非空白 Unicode 码点。见[小恶魔](role-actions/imp.md)。
+- 导演卡按「裁决目标」「局势天平策略」「典型反例禁忌」编写，120–200 个非空白 Unicode 码点。见[酒鬼](storyteller-roles/drunk.md)。两类卡的标题均用「【】」单独成行并计入字数。
+- 人设包含 `id`、`name`、`nickname`、`maxBubbles`、`temperament`、`rhythm`、`dramaFlavor`、`underPressure`、`dramaLevel`。风格名供编辑使用，昵称至多 12 个码点。气泡数为 1 或 2，戏剧程度取 `low`、`mid`、`high`。紧凑 JSON 至多 280 个码点，避免固定台词与具体座号。
+- [36 个日常昵称](src/ai-nicknames.ts)与[AI 头像](src/ai-avatars.ts)、人设独立分配。使用独立昵称池的房间换人设时保留玩家名，人设昵称供选择器和兼容回退使用。
+
+字段进入模型的条件见[提示词与资料来源](../../docs/reference/ai/AIPromptTextSources.md)。需要核对早期文案清理范围时，查[历史备忘录中的专题归档](../../docs/records/README.md)。
+
+## 更新与检查
+
+修改卡片时更新内容版本。变更知识或相克时同步调整对应版本，使用 `pnpm --filter @ticktale/content release:refresh` 从已审阅的本地输入重建知识清单及根清单中的版本与摘要。此命令会写文件，运行后检查差异。卡片快照按路径排序，读取 UTF-8 文本时统一 LF。同一发布的各类卡片应得到一致的内容摘要和知识来源。
+
+在仓库根目录校验资料，并用一个发言任务检查拼装结果。
 
 ```sh
-pnpm --filter @ticktale/server content:check
+pnpm content:check
 pnpm --filter @ticktale/server content:preview --role soldier --alignment good --persona pink-elf --task speech
 ```
+
+服务端启动时加载并冻结资料，新局绑定相应快照。发布时按[运行手册](../../docs/guides/operations/Runtime.md)同步更新并重启服务。

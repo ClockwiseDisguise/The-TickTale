@@ -1,155 +1,109 @@
-# 对局架构与维护指南
+# 工程架构与源码导航
 
-维护时先判断一次改动由谁负责。界面负责输入和展示，房间管理器判断谁可以操作，核心引擎裁定规则，角色插件描述能力。服务端按查看者生成快照。语音和模型调用都必须遵守房间授权。
+从一次“发牌后等待玩家选人”看分工。浏览器提交开局配置，主服务确认说书人和房间版本，房间会话运行规则。引擎提出问题后可以等待数分钟。期间其他人只能读取各自获准的状态，答题者可以唤醒原操作。选择结果、实际收到的消息和最终公开的事实可能在三个不同时间出现。
 
-## 1. 应用与共享包
+## 从问题找到入口
+
+| 要追查的现象 | 先读的实现 | 对应契约 |
+| --- | --- | --- |
+| 网页连接、回执、断线或看不到待答问题 | [联机适配器](../../../apps/web/src/features/game/adapter/createRemoteAdapter.ts) → [网络客户端](../../../apps/web/src/shared/network.ts) → [WS 网关](../../../packages/communication/src/ws.ts) | [通信与主持](CommunicationAndStorytellerDevelopment.md) |
+| 登录、注册、好友或权限 | [HTTP 路由](../../../apps/server/src/interfaces/http/routes/) → [账号服务装配](../../../apps/server/src/infrastructure/account-container.ts) → [账号域](../../../packages/accounts/src/) | [准入契约](RegistrationAdmission.md) · [好友界面](../ui/friends.md) |
+| 能进房但不能操作 | [房间管理器](../../../packages/room/src/room-manager.ts) → [房间职务](../../../packages/room/src/lobby.ts) → [会话](../../../packages/room/src/game-session.ts) | [房间与命令](CommunicationAndStorytellerDevelopment.md) |
+| 行动顺序、生死或能力问题 | [引擎入口](../../../packages/core/src/engine/game-engine.ts) → [阶段循环](../../../packages/core/src/engine/game-loop.ts) → [注册表](../../../packages/characters/src/registry.ts) | [引擎架构](../../design/engine/Architecture.md) · [可信插件](TrustedPluginArchitecture.md) |
+| 谁收到信息、为何暂时看不到死讯 | [领域事件](../../../packages/core/src/journal/) → [送达索引](../../../packages/room/src/session/journal.ts) → [视图映射](../../../apps/server/src/application/rooms/view-mapper.ts) | [Journal](Logging.md) · [日志文案](../../guides/development/journal-copy.md) |
+| 重启后能否找回、战绩为何没增加 | [记录器](../../../apps/server/src/application/records/) → [仓储](../../../packages/persistence/src/postgres/repositories/) | [存档、档案和战绩](archives.md) |
+| 语音、部署、环境或数据迁移 | [主服务](../../../apps/server/src/server.ts) · [媒体转发](../../../apps/voice-sfu/src/table.ts) · [配置解析](../../../apps/server/src/infrastructure/env.ts) | [语音](../../guides/operations/PublicVoice.md) · [运行与发布](../../guides/operations/Runtime.md) |
+
+## 三个应用和九个共享包
+
+[pnpm 工作区](../../../pnpm-workspace.yaml)收录 `apps/*` 和 `packages/*`。图中实线表示主要包依赖，虚线表示跨进程通信。协议负责约束数据，HTTP 处理器和 WS 网关分别调用应用端口。
 
 ```mermaid
 flowchart LR
-  Web["apps/web"] -->|HTTP 和 WebSocket| Server["apps/server"]
-  Web -->|WebRTC 音频| SFU["apps/voice-sfu"]
-  Server -->|准入与信令| SFU
-  Server --> Auth["accounts"]
-  Server --> DB["persistence"]
-  Server --> Wire["communication / protocol"]
-  Server --> Room["room"]
-  Server --> AI["llm"]
-  Room --> Core["core"]
-  Server --> Registry["characters"]
-  Registry --> Core
-  Web --> Content["content"]
-  Web --> WireSchema["protocol"]
-  Web -->|本地配角提示| Registry
+    Web["apps/web"] -. "HTTP、/ws、/ws/voice" .-> Server["apps/server"]
+    Web -. "WebRTC 音频" .-> SFU["apps/voice-sfu"]
+    Server -. "内部控制连接" .-> SFU
+    Web --> Protocol["protocol"]
+    Web --> Core["core"]
+    Web --> Characters["characters"]
+    Web --> Content["content"]
+    SFU --> Protocol
+    Server --> Transport["communication"]
+    Transport --> Protocol
+    Protocol --> Core
+    Server --> Accounts["accounts"]
+    Accounts --> Core
+    Server --> Room["room"]
+    Room --> Core
+    Server --> Characters
+    Characters --> Core
+    Characters --> Content
+    Server --> LLM["llm"]
+    LLM --> Content
+    LLM --> Core
+    Server --> DB["persistence"]
+    DB --> Accounts
+    DB --> Core
 ```
 
-箭头表示调用或使用关系。协议包在客户端和服务端共用。服务端使用角色注册表装配房间，工坊复用相同规则提供提示。正式开局仍由服务端校验。
+按各包 `package.json` 的 `dependencies` 列出全部**内部直接依赖**，省略第三方库、开发依赖和传递依赖。
 
-- [房间适配器](../../../apps/web/src/features/game/adapter/createRemoteAdapter.ts)管理网络交互与本地准备草稿。选中角色只改本地预设，发牌时才提交开局配置。
-- [应用装配](../../../apps/server/src/application/create-application.ts)连接账号、存储、网络、房间和模型服务。[视图映射](../../../apps/server/src/application/rooms/view-mapper.ts)控制对外字段。
-- [语音服务](../../../apps/server/src/application/voice/public-voice.ts)判断当前房间、身份和策略。[私聊状态](../../../apps/server/src/application/voice/conversations.ts)维护邀请、配对和订阅。[转发服务](../../../apps/voice-sfu/src/table.ts)管理媒体传输。游戏与语音连接有独立生命周期。
-
-## 2. 核心引擎
-
-```mermaid
-flowchart TD
-  Start["start / 校验开局与身份分发"] --> State["GameState 权威状态"]
-  Cmd["dispatch / 校验命令"] --> Loop["game-loop 组织昼夜与胜负检查"]
-  Loop --> Phase["phase-machine 校验阶段迁移"]
-  Loop --> Rules["夜间调度、白天提名投票、死亡结算"]
-  Rules --> Hooks["角色钩子与相克规则"]
-  Hooks --> Ctx["Context 提供只读视图和受控更新"]
-  Ctx --> State
-  Rules --> State
-  State --> Journal["按受众记录事件"]
-```
-
-[game-engine.ts](../../../packages/core/src/engine/game-engine.ts)负责启动和命令入口，[game-loop.ts](../../../packages/core/src/engine/game-loop.ts)推进阶段。[Context](../../../packages/core/src/engine/context.ts)隔离权威对象与插件可读视图。修改角色记忆、状态与效果时遵守[可信插件约束](TrustedPluginArchitecture.md)。单个更新成功后，后续钩子仍可能失败，房间层需要处理这种部分执行。
-
-### 插件上下文
-
-`context.ts` 保留工厂、`buildContextFor` 和公开接口。[context/](../../../packages/core/src/engine/context/) 的十个模块按职责协作。排查角色问题时，可以从下表选择入口。
-
-| 现象 | 先检查 | 需要保留的行为 |
+| 单元 | 内部直接依赖 | 维护边界 |
 | --- | --- | --- |
-| 决策编号、插件记忆与状态更新 | `runtime.ts` | 编号和行动索引归本局，模拟能力按路径读取对应记忆 |
-| 角色身份、能力失效、模拟或触发 | `ability.ts` | 视图只读，生效状态按读取时的局面计算 |
-| 行动嵌套、死亡与复活请求 | `actions.ts` | 关联父行动，恢复原行动，结算交回领域模块 |
-| 身份读数、登记计划与声明审核 | `registration.ts` | 按调用绑定查询来源与权限，避免提前消费其他行动的计划 |
-| 选人、选角、魔典、拦截与重选 | `choices.ts`、`player-choice.ts`、`parsing.ts` | 分别处理流程、向玩家提问、答复校验 |
-| 消息送达、公共公告与状态通知 | `delivery.ts` | 发送前校验受众，保留实际送达记录 |
-| 授予、撤销、换角与夜晚重新排期 | `grants.ts`、`role-lifecycle.ts` | 按顺序清理旧能力、初始化新能力并更新排期 |
+| [web](../../../apps/web/package.json) | characters、content、core、protocol | React 工作台、本地预设、规则预览、公开资料、网络和浏览器设备。正式状态以服务端授权响应为准 |
+| [server](../../../apps/server/package.json) | 下列全部九个包 | 组合根，装配存储、认证、房间、模型、语音控制、投影和清理任务 |
+| [voice-sfu](../../../apps/voice-sfu/package.json) | protocol | mediasoup 路由、收发传输和音频转发。成员资格由主服务判断 |
+| [core](../../../packages/core/package.json) | 无 | 阶段、决策端口、领域状态、插件契约、结算、Journal。游戏规则通过注入端口使用随机源、时间和外部裁决 |
+| [characters](../../../packages/characters/package.json) | content、core | 角色能力、相克处理、注册与公开展示辅助函数 |
+| [content](../../../packages/content/package.json) | 无 | 图鉴、剧本、交互条款、Wiki、策略、人设和导演资料。公开资料与模型专用资产按调用入口区分 |
+| [protocol](../../../packages/protocol/package.json) | core | Zod 信封、REST 和 DTO，复用领域文本约束和 Journal schema |
+| [communication](../../../packages/communication/package.json) | protocol | WS 升级、校验、去重、连接订阅、错误转换，依赖应用端口 |
+| [room](../../../packages/room/package.json) | core | 房间、席位、开局、单写队列、决策归属、公开投影和送达。宿主注入角色注册表 |
+| [accounts](../../../packages/accounts/package.json) | core | 账号、会话、准入、好友、外观、模型设置、战绩和仓储接口 |
+| [llm](../../../packages/llm/package.json) | content、core | 玩家输入、输出解析、说书人问题转换和模型客户端 |
+| [persistence](../../../packages/persistence/package.json) | accounts、core | 内存适配器、PGlite、PostgreSQL、Redis 会话、迁移和记录分页 |
 
-单局共享的对象在工厂内创建。每次构建玩家、授予或夜间上下文时重新绑定行动和登记范围。组装时显式转发 getter，直接展开带 getter 的对象会提早读取状态。
+跨包使用各包显式 `exports`。阅读源码时可沿实现文件追踪，新增调用应走包公开出口。浏览器可用公开规则计算候选，不能根据本地预览推断未投递的身份、夜间动作或模型输入。
 
-### 阶段推进
+## 服务如何装起来
 
-`game-loop.ts` 控制首夜、黎明、处决、黄昏和下一夜的顺序。[loop/](../../../packages/core/src/engine/loop/) 中的 `lifecycle.ts` 负责阶段守卫、夜间调度与胜负检查，`nominations.ts` 负责提名和表决，`declarations.ts` 负责声明审核与白天事件，`storyteller.ts` 负责说书人操作。规则算法继续归属 `day/`、`night/`、`death/` 和 `rules/`。
+1. [main.ts](../../../apps/server/src/main.ts) 读取配置、启动监听并处理退出。[server.ts](../../../apps/server/src/server.ts) 的 `createServer` 创建或接收容器，组织启动恢复、定时清理和关闭。账号维护 CLI 不接管运行房间的崩溃恢复。
+2. [账号容器](../../../apps/server/src/infrastructure/account-container.ts)选择存储、装配准入和仓储。[create-application.ts](../../../apps/server/src/application/create-application.ts)将注册表、房间仓库、模型、计时、记录器和订阅回调接到同一个 `RoomManager`。替换测试端口时保留这条调用链。
+3. [HTTP handler](../../../apps/server/src/interfaces/http/handler.ts)处理同源、路由、限流及公开错误。房间 HTTP 和 WS 共用应用操作及房间约束。WS 在每条业务请求和推送时重新检查身份，房间变更只通知需要重新投影的连接。
+4. [单设备服务](../../../apps/server/src/application/simulator/single-player.ts)为模拟和线下说书隔离运行实例，复用房间和规则端口。账号是控制者，操作中的 `actorId` 只在该实例内选视角。见[模拟](../../guides/gameplay/simulator.md)和[线下说书](../../guides/gameplay/live-storytelling.md)。
+5. [语音控制](../../../apps/server/src/application/voice/public-voice.ts)从房间读取当前语音窗口。游戏连接、语音信令与媒体各自释放。退出时先停止接入，清理单设备和联机运行时，等待房间任务与记录写入，最后关闭存储。
 
-### 插件契约
+## 跟踪一次命令
 
-| 修改内容 | 对应入口 |
-| --- | --- |
-| 角色字段、阵营、白天能力 | [contract/character.ts](../../../packages/core/src/plugin/contract/character.ts) |
-| 可用钩子、被动能力 | [contract/hooks.ts](../../../packages/core/src/plugin/contract/hooks.ts) |
-| 首夜与常规夜顺序、重复槽位 | [contract/scheduling.ts](../../../packages/core/src/plugin/contract/scheduling.ts) |
-| 开局偏移、前置选择、额外角色 | [contract/setup.ts](../../../packages/core/src/plugin/contract/setup.ts) |
-| 错误类型和基础校验 | [contract/shared.ts](../../../packages/core/src/plugin/contract/shared.ts) |
-| 公开校验函数、整表检查、插件状态 | [contract.ts](../../../packages/core/src/plugin/contract.ts) |
-
-原有导入路径和错误顺序保留。契约入口从 829 行缩至 184 行。拆分时对照了 36 个声明的内容和注释，运行时校验仍覆盖整张官方注册表。
-
-## 3. 一条房间命令如何完成
-
-```mermaid
-sequenceDiagram
-  participant W as Web
-  participant S as Server
-  participant R as RoomManager
-  participant G as GameSession
-  participant E as Engine
-  W->>S: 操作与房间标识
-  S->>R: 校验协议和会话
-  R->>G: 核对成员、权限和当前阶段，安排写入
-  G->>E: 派发规则命令
-  opt 等待玩家或说书人
-    G-->>W: 向对应身份发出待决策
-    W->>S: 提交决策标识和答案
-    S->>R: 复核归属和有效期
-    R->>G: 将答案交给当前决策
-  end
-  E-->>G: 返回结算结果或错误
-  G-->>R: 发布已提交状态或保留失败前快照
-  R-->>S: 按查看者生成快照与日志位置
-  S-->>W: 推送授权结果
-```
-
-- [命令队列](../../../packages/room/src/command-queue.ts)按房间串行执行。[房间管理器](../../../packages/room/src/room-manager.ts)为答复决策、定票和投票中允许的声明保留专门入口，防止答案排在等待它的任务后面。
-- [会话](../../../packages/room/src/game-session.ts)区分命令受理与结算完成。重连后按本人回执核对已完成的声明。投票阶段结束时旧的结果卡可以消失，重复提交仍不能产生第二条结算记录。
-- [失败判断](../../../packages/room/src/command-state.ts)比较可变状态、日志元数据和条目数。历史正文写入前冻结，权威日志只追加。若允许回写、替换或压缩已有条目，应先调整变更判断并补充同长度替换测试。日志权限、临时收件与断线补读详见[日志模型](Logging.md)。
-
-一个房间可先后承载多场游戏。排查重连、越权或旧对局资源残留时，先确认状态的所有者和失效时间。
-
-| 所属范围 | 代码位置 | 维护边界 |
+| 步骤 | 在哪里设断点 | 要核对的事实 |
 | --- | --- | --- |
-| 房间 | [manager/](../../../packages/room/src/manager/) | `lifecycle.ts` 持有事务、当前对局和回收逻辑。`access.ts` 处理准入与邀请，`preparation.ts` 管理成员、座位与配置，`chat.ts` 校验频道和收件人，`game.ts` 绑定调用身份、开局和命令 |
-| 单局 | [session/](../../../packages/room/src/session/) | `commands.ts` 处理命令和失败恢复，`day.ts` 管理阶段期限和投票，`decisions.ts` 接入决策与延迟送达，`declarations.ts` 处理声明中断与回执，`journal.ts` 管理日志和查看者可见状态 |
-| 类型与出口 | [room-manager.ts](../../../packages/room/src/room-manager.ts)、[game-session.ts](../../../packages/room/src/game-session.ts) | 两个入口装配各自模块并继续导出原有类型。内部类型集中在各目录的 `types.ts`。会话关闭时取消待发通知，并交由各模块清理本局资源 |
+| 选人、确认、提交 | [工作台](../../../apps/web/src/features/game/GameRoom.tsx)、[命令处理](../../../apps/web/src/features/game/adapter/commands/) | 选择来自最新快照。真人主持的角色草稿留在浏览器，发牌时一次提交 |
+| 信封和主体 | [envelope.ts](../../../packages/protocol/src/envelope.ts)、[ws.ts](../../../packages/communication/src/ws.ts) | 校验版本、类型、载荷、Cookie 与 `requestId`。客户端提交的目标账号不能替代操作者 |
+| 成员和准备 | [manager](../../../packages/room/src/manager/) 的 `access.ts`、`preparation.ts`、`lifecycle.ts` | 核实房间实例、成员、房主、说书人、座位、剧本、设置和版本。草稿校验后才提交变更 |
+| 调度 | [manager/game.ts](../../../packages/room/src/manager/game.ts)、[command-queue.ts](../../../packages/room/src/command-queue.ts) | 按房间串行运行普通引擎写操作。`accepted` 和 `completed` 是两个时点。受理后仍可能等待或失败 |
+| 暂停与回答 | [session/decisions.ts](../../../packages/room/src/session/decisions.ts)、[session/day.ts](../../../packages/room/src/session/day.ts)、[session/declarations.ts](../../../packages/room/src/session/declarations.ts) | 回答、表决、指定声明与审核等按当下问题或窗口走受控入口，避免答案排在等待自己的操作后。不能据此放开其他并发写入 |
+| 提交与失败 | [session/commands.ts](../../../packages/room/src/session/commands.ts)、[状态标记](../../../packages/room/src/command-state.ts) | 成功提交基线。失败要区分尚未改动、可沿提名回执继续、发生不可恢复变更。死亡结算失败等会关闭网关并标记中断。不能假设整条命令都能回滚 |
+| 展示与留存 | [session/journal.ts](../../../packages/room/src/session/journal.ts)、[记录器](../../../apps/server/src/application/records/game-archive-recorder.ts) | 对每位查看者分别计算可见状态。正式收件可早于整条命令完成。独立档案按业务事件写入，不能用浏览器快照代替 |
 
-### AI 发言与说书人裁决
+房间状态沿 `lobby → playing → finished → closed` 迁移，另有开局失败回退、空房清理及失去可运行会话后的回收分支，见[迁移守卫](../../../packages/room/src/room-state.ts)。房号可能复用，跨异步操作还要校验实例或 `gameId`。开局后的座位号承载邻座、选择、投票和收件语义。房主变更不能重排这些座位，也不转移玩家答案。
 
-房间、协议和 AI 玩家共用[聊天正文规则](../../../packages/core/src/domain/room.ts)。修改字数和字符限制时，核对三条入口对空白、控制字符和 Unicode 码点的处理。消息可见性仍由房间决定。
+## 从动作追到角色
 
-- [发言入口](../../../apps/server/src/application/ai-player/runtime/room-ai-delivery.ts)按对局订阅聊天，将回执送回队列。私聊到达时若座位还停在上一阶段，只记录用于核对的元数据。下次轮询重新检查收件座位、发送者、日期、阶段和时限，失效即丢弃回复机会。
-- [频道](../../../apps/server/src/application/ai-player/runtime/room-ai-channels.ts)检查座位和发送条件。[发言调度](../../../apps/server/src/application/ai-player/runtime/room-ai-speech-scheduler.ts)安排开场、点名响应和主动交流。[发言队列](../../../apps/server/src/application/ai-player/runtime/room-ai-speech-queue.ts)负责取消、送达与迟到回执。关闭时等队列清理后解除订阅。
-- [说书人投影](../../../packages/llm/src/storyteller/prompts/projection.ts)在大批双人候选中按角色、登记依据和默认值分组。模型仍需返回完整选项标识，服务端按原计划、版本和选项校验。变更时同时核对首次与纠错请求的长度、选项还原和查看权限。
+- **阶段与裁决**　[loop](../../../packages/core/src/engine/loop/) 中 `lifecycle.ts` 负责阶段和胜负检查，`nominations.ts` 组织提名表决，`declarations.ts` 管理声明，`storyteller.ts` 处理主持操作。生死、登记和夜序算法由对应领域模块维护。
+- **上下文**　[context.ts](../../../packages/core/src/engine/context.ts) 组装[上下文模块](../../../packages/core/src/engine/context/)。查记忆与能力来源看 `runtime.ts`、`ability.ts`，查嵌套行动和生死请求看 `actions.ts`，查读数看 `registration.ts`，查候选和答复看 `choices.ts`、`player-choice.ts`、`parsing.ts`，查送达看 `delivery.ts`，查授权与换角看 `grants.ts`、`role-lifecycle.ts`。转发 getter 时保持实时读取，模拟能力需绑定自己的记忆路径与来源。
+- **增加角色**　从[角色开发指南](../../guides/development/character-development.md)进入[插件契约](../../../packages/core/src/plugin/contract.ts)。核对角色 ID、登记、夜序槽位、设置条件、失效与相克，再检查[开局规则](../rules/SetupRules.md)、[夜序表](../rules/CharacterSkills.md)、[剧本](../rules/scripts.md)与[相克目录](../rules/interactions.md)。182 个角色注册、交互验收范围和 AI 文案覆盖是三项独立指标。
+- **客户端**　[角色目录](../../../apps/server/src/application/rooms/roles.ts)和本次待答问题决定可用信息。核对玩家和说书人两端的候选、撤回、失效、正式收件和公开结果。布局、适配器与行动卡分别见[前端](../ui/frontend.md)、[工作台](../../design/ui/workbench.md)和[行动卡](../../design/ui/action-cards.md)。
 
-### 浏览器工作台
+## 模型、通信和存储的边界
 
-[GameRoom](../../../apps/web/src/features/game/GameRoom.tsx)负责连接适配器和组合页面。场景状态与命令边界见[工作台说明](../../../apps/web/src/features/game/IMPLEMENTATION.md)。
+[AI 玩家运行时](../../../apps/server/src/application/ai-player/runtime/)读取获授权的席位事件。`room-ai-channels.ts` 检查频道，`room-ai-speech-scheduler.ts` 安排发言，`room-ai-speech-queue.ts` 管理排队与取消，`room-ai-delivery.ts` 处理送达。迟到任务要重新核实局、席位、目标、阶段和时间窗口。模型输出通过同一房间约束提交。普通聊天另由 [manager/chat.ts](../../../packages/room/src/manager/chat.ts)决定收件人。参见[玩家架构](../../design/ai/player-refactor-architecture.md)、[协议](../../design/ai/prompt.md)和[资料来源](../ai/AIPromptTextSources.md)。
 
-- [面板导航](../../../apps/web/src/features/game/room/useRoomPanels.ts)管理页签、移动端视图与焦点任务。[选择流程](../../../apps/web/src/features/game/selection/useRoomSelection.ts)管理候选范围、取消与返回位置。推送改变身份、权限或行动时重新核对选择来源。
-- [命令提交](../../../apps/web/src/features/game/room/useRoomCommands.ts)在确认时读取最新连接和占用状态。[弹窗](../../../apps/web/src/features/game/room/useRoomDialogs.ts)随权限与阶段变化收起。服务端对每次请求重新鉴权。
-- [命令类型](../../../apps/web/src/features/game/commands.ts)按操作约束载荷。[适配器](../../../apps/web/src/features/game/adapter/commands/index.ts)组合会话、房间、开局、决策和白天操作的处理函数，新增命令时由类型检查核对处理函数是否齐全。
-- [座位管理](../../../apps/web/src/features/game/seats/useSeatManagement.ts)负责座位、成员和 AI 操作。[布局](../../../apps/web/src/features/game/room/RoomWorkspaceLayout.tsx)维护桌面双栏、移动导航和面板挂载关系。
-- [游戏样式入口](../../../apps/web/src/features/game/game.css)按原层叠顺序引入六组规则。分端尺寸仍在 [layouts](../../../apps/web/src/styles/layouts/README.md) 中维护。[角色图标](../../../apps/web/src/shared/roles/RoleIcon.tsx)提供即时展示与列表按需展示两种方式。
+[说书人桥](../../../apps/server/src/application/storyteller/storyteller-bridge.ts)回答已有裁决问题。[控制权](../../../packages/room/src/storyteller-control.ts)通过版本拒绝过期返回。AI 主持还涉及随机配置和阶段推进，见[AI 说书人](../../design/ai/storyteller.md)。模型调用明细、游戏 Journal 和用户战绩各有权限与保留规则。
 
-### 大厅与后台
+联机游戏、命令队列、连接订阅和未完成的 Promise 依赖进程。数据库持有账号、正式记录和账号线下存档等长期数据，Redis 可承载账号会话。刷新浏览器可重新获授权，换进程后无法凭一份快照接续原联机执行栈。恢复需求应先分清[八类生命周期](archives.md)。
 
-- [大厅场景](../../../apps/web/src/features/lobby3d/scene.ts)持有渲染器、动画帧与资源清单。[转盘构建](../../../apps/web/src/features/lobby3d/wheelGeometry.ts)创建并登记资源，[转盘交互](../../../apps/web/src/features/lobby3d/wheelInteraction.ts)负责输入事件。初始化中断或退出页面都由场景释放资源。
-- [后台列表](../../../apps/web/src/features/admin/useAdminList.ts)区分读取顺序与权限有效期。刷新时只接受最新读取结果，离页或权限失效后忽略旧请求的回调。
+## 按改动选择验证
 
-## 4. 新增角色时走哪条路径
+协议变更从 [protocol 测试](../../../packages/protocol/test/)与[传输集成](../../../apps/server/test/transport/server.integration.test.ts)查起。队列、投影和重连查 [room 测试](../../../packages/room/test/)与[聊天集成](../../../apps/server/test/transport/chat.integration.test.ts)。主持适配查[裁决桥测试](../../../apps/server/test/storyteller/storyteller-bridge.test.ts)，档案查[对局档案测试](../../../apps/server/test/rooms/game-archive.test.ts)。可按影响范围选用 `pnpm --filter @ticktale/room test`、`pnpm test:server`、`pnpm test:web` 或 `pnpm typecheck`。性能复测方法和当时的测量范围见[评审验证记录](../../records/validation/release/runtime-20261222.md)。
 
-```mermaid
-flowchart LR
-  P["角色声明与钩子"] --> R["注册到官方列表"]
-  R --> V["字段与整表契约校验"]
-  V --> Test["开局、触发条件、失效和可见性测试"]
-  C["图鉴、ID 映射与头像"] --> UI["工坊、选角、日志与百科"]
-  Test --> UI
-  Test --> A["真人与 AI 使用相同合法动作"]
-```
-
-从[角色开发指南](../../guides/development/character-development.md)确定角色 ID、目录与相克规则。用[官方注册表](../../../packages/characters/src/registry.ts)校验重复 ID 和夜间槽位。覆盖角色正常生效、失去能力、隐私投影和至少一次合法开局。只有新增通用规则或交互类型时才扩展引擎、协议和前端输入组件。
-
-后续拆分引擎时，先核对远端 Context 的公开类型和调用者，再按职责处理读取、更新和决策。单独验证事务边界与信息可见性。将房间、会话和阶段推进的生命周期改动分开提交，便于定位行为差异。
+[返回文档导航](../../README.md)

@@ -1,216 +1,118 @@
-# 注册准入插件契约与启停接口
+# 注册准入插件与账号写入契约
 
-更新于 2026-12-11。本文记录「谁能注册」的插件契约、注册流程、HTTP 接口与持久化出处。操作步骤（白名单、密钥、关闭注册、旧配置迁移）见[启用注册准入插件](../../guides/operations/RegistrationAdmission.md)。
+一次注册只选择一个有效插件。白名单确定部署允许的入口，管理员决定哪些入口当前可用，插件校验自己的凭据，账号服务完成写入和补偿。部署、迁移、开关和故障处置见[注册准入运维手册](../../guides/operations/RegistrationAdmission.md)。
 
-## 分层与源码入口
+## 从构建到生效集合
 
-契约、注册表与内置的邀请码 / 公开插件在 `@ticktale/accounts`，不碰网络；需要出站请求的 USTC 插件在服务端基础设施层；启停状态与学号占用的仓库实现落在 `@ticktale/persistence`。
+1. [配置解析](../../../apps/server/src/infrastructure/env.ts)从 `TICKTALE_REGISTRATION_PLUGINS` 取得逗号分隔 ID，去首尾空白、丢弃空项、校验格式并去重。未配置即空列表。
+2. [账号容器](../../../apps/server/src/infrastructure/account-container.ts)的 `composeAdmissions` 先构造已知实现 `invitation-code`、`open`、`ustc-qq-proof`，再按白名单过滤，保留装配顺序。未知 ID 启动失败。后台不能上传、下载、替换或动态加载代码。
+3. [应用服务](../../../apps/server/src/application/accounts/services.ts)把选中的实现交给[静态注册表](../../../packages/accounts/src/admission/registry.ts)，再由[设置层](../../../packages/accounts/src/admission/settings.ts)叠加状态仓储。`list()` 返回已装配集合，`effective()` 只保留启用项，`resolve(id)` 只解析有效插件，`setEnabled(id, enabled, actorId)` 只能操作已装配项。
+4. 没有状态行或 `disabledAt === null` 即启用。有禁用时间即禁用。白名单外的旧行保留但不参与计算，重新加入后沿用原状态。存储读取失败向上抛错，禁止回退到全部启用。
 
-| 要查的内容 | 源码入口 |
+`GET /api/config` 只投影 `{admissionPlugins,captchaEnabled}`。插件公开描述只有 `id/title/fields/linkParam?`。即使一个实现随构建存在，未装配或被禁用时也不得作为公开选项。有效集合为空时，客户端关闭新注册入口，登录和已有账号不受此集合影响。
+
+## 插件接口
+
+[端口定义](../../../packages/accounts/src/admission/ports.ts)与[认证协议](../../../packages/protocol/src/rest/auth.ts)各自约束实现和网络输入。
+
+| 接口 | 约束 |
 | --- | --- |
-| 插件、grant、subject 与状态仓库端口 | `packages/accounts/src/admission/ports.ts` |
-| 静态注册表（构造期校验 id、版本、字段、linkParam） | `packages/accounts/src/admission/registry.ts` |
-| 白名单 ∩ 启用的设置层 | `packages/accounts/src/admission/settings.ts` |
-| 内置邀请码 / 公开注册插件 | `packages/accounts/src/admission/plugins/invitation-code.ts` · `plugins/open.ts` |
-| USTC 学号验证插件 | `apps/server/src/infrastructure/admission/ustc-qq-proof.ts` |
-| subject 摘要（HMAC-SHA256） | `apps/server/src/infrastructure/admission/subject-digest.ts` |
-| 注册用例（校验、admit、bind、insert、confirm / release） | `packages/accounts/src/account-service.ts` 的 `register` |
-| 注册 HTTP 路由与准入限流 | `apps/server/src/interfaces/http/routes/auth.ts` |
-| `/api/config` | `apps/server/src/interfaces/http/routes/system.ts` |
-| 后台启停接口 | `apps/server/src/interfaces/http/routes/admin.ts` |
-| 后台注册准入面板（列表、管理入口与插件管理页） | `apps/web/src/features/admin/AdmissionPanel.tsx` · `AdmissionPlugins.tsx` · `InvitationCodes.tsx` |
-| 协议 | `packages/protocol/src/rest/auth.ts` · `rest/admin.ts` |
-| 启停状态与 subject 的 Drizzle schema | `packages/persistence/src/postgres/schema/admission-plugin-states.ts` · `registration-subjects.ts` |
-| 内存 / PostgreSQL 仓库（pglite 复用 PostgreSQL） | `packages/persistence/src/memory/` · `packages/persistence/src/postgres/repositories/` |
-| 组合根装配 | `apps/server/src/application/accounts/services.ts` · `apps/server/src/infrastructure/account-container.ts` |
+| `AdmissionPlugin.descriptor` | 唯一 `id` 匹配 `^[a-z0-9][a-z0-9-]{1,63}$`。`version` 非空白且不超过 64，`title` 长度 1–64。静态注册表最多 64 项 |
+| `AdmissionField` | 最多 8 项，`name` 唯一且匹配 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`，`label` 1–64，`hint?` 1–256，`required` 为布尔值，`maxLength` 为 1–256 的整数，`inputMode?` 取 `text/numeric` |
+| `linkParam?` | `param` 与字段名使用相同字符规则，`field` 必须指向已声明字段。只负责链接预填 |
+| `AdmissionRequest` | `{pluginId,credentials}`。credentials 为最多 8 个字符串键值，值各不超过 256。账号域重新检查自有键、未声明字段、字段长度与必填项，必填值去空白后不得为空 |
+| `admit(request, context)` | 接收当前插件凭据和 `context.now()`。返回 `{status:"admitted",grant}` 或 `{status:"rejected",code}`。能识别的业务拒绝用稳定错误码，基础设施异常交给宿主 |
+| `AdmissionGrant` | `bind(accountId)` 在账号插入前绑定，`confirm()` 在插入后确认，`release()` 补偿尚未完成的占用。插件要为每次调用创建独立 grant，按端口约定处理幂等 |
 
-## 插件契约
+版本用于实现审计。修改身份语义需单独设计新 ID 和原有占用的迁移，不能通过递增版本重置唯一性。前端只能按描述渲染输入，`inputMode` 不承担服务端校验。
 
-```ts
-export interface AdmissionPlugin {
-  readonly descriptor: AdmissionPluginDescriptor;
-  admit(request: AdmissionRequest, context: AdmissionContext): Promise<AdmissionOutcome>;
-}
+## HTTP 与账号服务的实际顺序
 
-export interface AdmissionPluginDescriptor {
-  readonly id: string;          // ^[a-z0-9][a-z0-9-]{1,63}$
-  readonly version: string;     // 仅审计，不参与 subject 唯一键
-  readonly title: string;
-  readonly fields: readonly AdmissionField[]; // 空数组表示无需凭据
-  readonly linkParam?: { readonly param: string; readonly field: string };
-}
+[认证路由](../../../apps/server/src/interfaces/http/routes/auth.ts)接受 `POST /api/auth/register`。正文含 `username/email/displayName/password/admission`，开启验证码时还需 `captchaId/captcha`。三个合法的 `admission` 结构分别是 `{pluginId:"open",credentials:{}}`、`{pluginId:"invitation-code",credentials:{code}}`、`{pluginId:"ustc-qq-proof",credentials:{proofCode,qq,studentId}}`，字段值均为字符串。
 
-export interface AdmissionField {
-  readonly name: string;
-  readonly label: string;
-  readonly hint?: string;
-  readonly required: boolean;
-  readonly maxLength: number;
-  readonly inputMode?: 'text' | 'numeric';
-}
-
-export interface AdmissionRequest {
-  readonly pluginId: string;
-  readonly credentials: Readonly<Record<string, string>>;
-}
-
-export interface AdmissionOutcome =
-  | { readonly status: 'admitted'; readonly grant: AdmissionGrant }
-  | { readonly status: 'rejected'; readonly code: AdmissionRejectionCode };
-
-export interface AdmissionGrant {
-  bind(accountId: AccountId): Promise<void>; // 账号写入前
-  confirm(): Promise<void>;                  // 账号写入成功后转长期占用
-  release(): Promise<void>;                  // 写入失败回收
-}
-```
-
-`AdmissionRejectionCode`：`invitation-invalid`、`admission-invalid`、`admission-incomplete`、`admission-mismatch`、`admission-already-used`、`admission-rate-limited`、`admission-unavailable`。
-
-约定：
-
-- 插件不接收 HTTP 对象或账号资料，也不直接写账号表。审计只记录插件 id、结果、时间与 subject 摘要。
-- `credentials` 的键集合与长度在调用插件前由 `register` 按 `descriptor.fields` 校验：未知键、缺必填、超 `maxLength` 都是 `invalid-request`。
-- 需要「一人一身份」的插件在构造时注入 `RegistrationSubjectRepository` 与 `SubjectDigest`；`claim` 必须是 `admit` 的最后一步。
-- 插件配置在构造时注入，不读数据库。
-
-### subject 占用与摘要
-
-```ts
-export interface RegistrationSubjectRepository {
-  claim(pluginId: string, pluginVersion: string, digest: string, now: number, ttlMs: number): Promise<{ id: string }>;
-  bind(id: string, accountId: AccountId, now: number): Promise<void>;
-  confirm(id: string): Promise<void>;
-  release(id: string): Promise<void>;
-}
-
-export interface SubjectDigest {
-  compute(pluginId: string, subject: string): string;
-}
-```
-
-- 摘要为 `HMAC-SHA256(key, pluginId + '\0' + subject)` 的小写 hex，**不含插件版本**。密钥缺失时 USTC 插件照常装配，但 `admit` 返回 `admission-unavailable`，不降级为明文或无盐摘要。
-- 唯一键是 `(plugin_id, subject_digest)`；`plugin_version` 只作审计。身份语义变化应发布新插件 id，而不是递增版本。
-- `claim` 冲突时，若既有行占位窗口 `expires_at <= now` 则接管（改写 id、版本、`state='pending'`、清空 `account_id`、刷新窗口）；否则 `admission-already-used`。
-- `bind` 早于账号写入，保留占位窗口；`confirm` 在账号写入成功后把 `expires_at` 置 `NULL`；`release` 删除尚未确认的行。进程在 `bind` 与 `insert` 之间崩溃留下的带窗口 `bound` 行可在窗口过期后被接管。
-
-## 注册流程
-
-`POST /api/auth/register` 先按 `ip:path` 限流，再执行以下步骤。
-
-1. 路由读取一次生效集合 `effective()`。为空 → `403 registration-disabled`（仍先拒绝未知字段，不消耗验证码或准入资源）。
-2. 协议解析请求体；`pluginId` 不在生效集合 → `400 admission-plugin-not-found`。
-3. 按 `${ip}:${pluginId}` 消耗准入限流。
-4. 图形验证码开启时校验并消耗挑战。关闭时跳过此步。
-5. `accounts.register`：规范化用户名 / 邮箱 / 昵称、校验密码并散列 → `admissions.resolve(pluginId)` → 按 `descriptor.fields` 校验凭据 → `plugin.admit()`。
-6. `admitted` 后预生成 `accountId`，`grant.bind(accountId)`，再 `repository.insert` 原子判重。
-7. 绑定、插入或重名失败 → `grant.release()` 后上抛；插入成功 → `grant.confirm()`，失败只记 error 日志告警（账号已创建，不能回滚）。
-8. 成功返回账号资料，不自动登录。
-
-请求体形状：
-
-```ts
-{
-  username, email, displayName, password,
-  admission: { pluginId: string, credentials: Record<string, string> },
-  captchaId, captcha // 仅开启图形验证码时必填
-}
-```
-
-`GET /api/config` 返回图形验证码开关和当前生效插件的描述。
-
-```ts
-{ captchaEnabled: boolean, admissionPlugins: [{ id, title, fields, linkParam? }] }
-```
-
-插件描述只包含 `id` / `title` / `fields` / `linkParam`，不含版本、启停状态或配置。`#register?code=…` 由前端按 `linkParam` 预填并自动选中对应插件。
-
-`captchaEnabled` 同时控制登录和注册，默认开启。关闭时 `GET /api/auth/captcha` 返回 `{ "enabled": false }`，不签发挑战。两条提交路由都以服务端当前设置为准。重新开启后，未提交验证码的请求返回 `400 captcha-invalid`。
-
-## 后台启停接口
-
-| 方法 | 路径 | 说明 |
+| 阶段 | 成功推进 | 在这里失败会消耗什么 |
 | --- | --- | --- |
-| `GET` | `/api/admin/admission-plugins` | 返回 `captchaEnabled` 和 `plugins`。插件列表包含白名单内全部插件的描述、`version`、`enabled`、`updatedAt`、`updatedBy` 和用于展示昵称的 `updatedByProfile`。 |
-| `PATCH` | `/api/admin/captcha` | 请求和响应均为 `{ "enabled": boolean }`，与插件白名单独立。 |
-| `PATCH` | `/api/admin/admission-plugins/:id` | 请求体 `{ "enabled": boolean }`，返回更新后的单条状态；重复设置幂等返回 200。 |
+| 1. HTTP 外层 | 检查来源、认证路径频率、JSON 大小和格式，读取 `effective()` | 尚未核销验证码或插件资源 |
+| 2. 注册入口 | 空集合仍用部分 schema 拒绝未知字段或错误类型，合规请求返回 403。非空时解析严格正文并检查插件是否有效 | 未装配或已禁用在此返回 400，正常情况下不消耗验证码 |
+| 3. 频率与挑战 | 按 socket 来源地址和插件 ID 限流，再按全站开关验证图形验证码 | 超限不核销验证码。进入 `consume` 后无论答案是否正确都销毁挑战 |
+| 4. 账号校验 | [账号服务](../../../packages/accounts/src/account-service.ts)规范用户名、邮箱、昵称，检查并散列密码。重新 `resolve` 当前插件，按 descriptor 校验凭据 | 已使用的验证码不会退回。此时还没有消耗邀请码或认领学号。并发停用可能在第二次解析被发现 |
+| 5. 准入 | 插件 `admit`，成功才取得 grant | 预计的拒绝返回对应错误。外部证明须通过检查才可 `claim` |
+| 6. 绑定与写入 | 生成账号 ID、`bind`、构造账号、原子 `insert` | 生成 ID、绑定、读取时钟、构造、写入抛错或用户名/邮箱冲突均尝试 `release`，保留原始注册错误 |
+| 7. 确认 | `confirm`，201 返回账号资料本身，账号为 `active/user`，不签发登录 Cookie | 若确认失败，账号已存在。服务记录 `admission grant confirmation failed`，不会回滚账号或再释放 grant |
 
-- 所有接口均要求管理员并按 `admin:${actor.id}` 限流。修改操作记录 `captcha.enable` / `captcha.disable` 或 `admission-plugin.enable` / `admission-plugin.disable`。
-- 路径 id 不在白名单（或格式非法）返回 `400 admission-plugin-not-found`。
-- 默认启用：没有状态行即启用。后台只能操作白名单内插件，不能安装新插件。
-- 重新启用 `open` 会再次打公开注册 warning。
-- 前端在「后台管理 → 注册准入」标签页（`apps/web/src/features/admin/AdmissionPlugins.tsx`）调用上述接口。
-- 插件管理页不开独立页面：`AdmissionPanel.tsx` 在同一个 `admin-body panel` 内切换插件列表与插件自己的管理组件，登记表决定哪些插件行给出「管理」入口；目前只登记了 `invitation-code`（`InvitationCodes.tsx`）。
+这是分步写入和失败补偿。插件资源和账号插入没有共享一个跨服务数据库事务。`releaseGrantQuietly` 不用释放错误覆盖原失败，进程中断也可能留下临时占位。接到确认告警要检查绑定窗口和已写账号，不能把它当成一次未注册成功的请求重试。
 
-## 错误码
+### 账号与图形挑战
 
-| 码 | HTTP | 来源 / 含义 |
+- [用户名和密码策略](../../../packages/accounts/src/policies/registration.ts)要求用户名去空白后为 3–32 位 ASCII 字母、数字或下划线，以字母开头，存为小写。注册密码按 Unicode 码点计 8–128，原样保留空格，不做修剪或归一化。
+- [邮箱](../../../packages/accounts/src/policies/email.ts)校验形状、支持域和长度，规范为小写，参与唯一性和展示。登录使用用户名。注册流程没有邮箱激活步骤。[昵称](../../../packages/accounts/src/policies/display-name.ts)去首尾空白、NFC 后为 1–24 个可见码点。
+- [挑战服务](../../../apps/server/src/application/accounts/captcha/captcha-service.ts)默认 5 位、5 分钟、大小写不敏感、一次性。`GET /api/auth/captcha` 返回 `{id,image,expiresAt}` 或关闭时的 `{enabled:false}`。明文答案不在响应中。关闭时允许省略两项，仍对已带字段做网络层校验。`POST /api/auth/login` 单独验证挑战，成功返回 `{profile,expiresAt}` 并设 Cookie。
+- 冲突依赖仓储唯一约束，不能只先查用户名和邮箱。邀请码、学校证明、公开注册均不授予管理员角色。
+
+## 已知的三个插件
+
+### invitation-code · 1.0.0
+
+[插件](../../../packages/accounts/src/admission/plugins/invitation-code.ts)声明必填 `code`，上限 64，`linkParam` 把 `code` 预填到同名字段。[规范化](../../../packages/accounts/src/invitations/invitation-code.ts)转大写，移除空白与连字符后要求 10 位 `[A-HJ-NP-Z2-9]`。[邀请码服务](../../../packages/accounts/src/invitations/invitation-code-service.ts)支持次数、限时和永久三类。
+
+[仓储](../../../packages/persistence/src/postgres/repositories/invitation-code-repository.ts)用同一条件更新检查存在、未撤销、未过期及剩余次数，并增加 `usedCount`。`bind/confirm` 为空操作，写入失败由 `release` 回退计数。当前按码且计数大于零扣减，未记录独立消费令牌。调用方应只在本次失败路径补偿一次，不可对该码重复补偿其他请求的消费。
+
+### open · 1.0.0
+
+[公开注册](../../../packages/accounts/src/admission/plugins/open.ts)的 `fields` 为空，仍要求传 `credentials:{}`。每次创建独立的空 grant。所有基础字段、唯一性、验证码开关和注册限流仍生效。与其他插件同时启用时，申请者可以直接选择公开入口。
+
+### ustc-qq-proof · 1.0.0
+
+[USTC 实现](../../../apps/server/src/infrastructure/admission/ustc-qq-proof.ts)要求 `proofCode/qq/studentId`，描述长度上限分别为 10、12、32。插件按以下顺序处理凭据。
+
+1. 缺摘要密钥直接报依赖不可用。证明码必须为 10 位数字，6 位码在出站前拒绝。单进程控制相邻请求的出站时刻，至少相隔 1000 ms，最多一个等待者，需等待超过 5000 ms 时拒绝。
+2. 仅向固定模板 `https://qq.ustc.life/p/{proofCode}/` 发 GET，请求 HTML，手动处理跳转。超时 5 秒，响应体上限 64 KiB。只有 302 且 `Location` 精确为 `/` 归为无效，429 归为限流。其他非 200、非 HTML、无正文、超长或无法解析归为不可用。
+3. 解析证明码、学号和 QQ 行。页面证明码必须匹配请求，页面 QQ 必须为 5–12 位数字，否则视为异常响应。学号须匹配 `^[A-Za-z]{0,4}[0-9]{6,12}$`。掩码或不符合完整学号形态的教工号按证明不足处理。
+4. QQ 去首尾空白后精确比对，学号去首尾空白并转大写比对。全部通过才按规范学号计算摘要并认领 subject。插件记录结果和必要的摘要，不能把证明码、QQ 或学号明文放进本站 URL、数据库或日志。该流程验证所提交内容与证明页一致，不保证证明未被转交。
+
+## subject 与事务边界
+
+[摘要实现](../../../apps/server/src/infrastructure/admission/subject-digest.ts)先将 Base64 密钥解码为 32 字节，再对 `pluginId + NUL + 规范化学号` 的 UTF‑8 数据计算 HMAC-SHA256，写入 64 位小写十六进制。插件版本不进入摘要或唯一键。
+
+[注册占用表](../../../packages/persistence/migrations/0032_dazzling_leper_queen.sql)以 `id` 标识本次占用，以 `(plugin_id,subject_digest)` 唯一。`plugin_version`、`created_at` 用于审计。`account_id` 可空、唯一，绑定先于账号插入，因此没有账号外键。[PostgreSQL 与 PGlite 仓储](../../../packages/persistence/src/postgres/repositories/registration-subject-repository.ts)和[内存仓储](../../../packages/persistence/src/memory/registration-subject-repository.ts)遵循同一状态约定。
+
+| 操作 | 前置条件和结果 |
+| --- | --- |
+| `claim` | 原子插入 `pending`，`account_id=null`，默认 `expires_at=now+10 分钟`。冲突仅在旧窗口非空且已到期时可接管，改用新 ID，重置绑定并刷新时间。未到期或已长期确认则 409 |
+| `bind` | 当前 ID 的 `pending` 仍在窗口内才变为 `bound` 并填账号，保留截止时间。同一 ID 已绑定同一账号可重复调用。过期未绑定、已被接管、其他账号或账号已有占用均拒绝 |
+| `confirm` | 只对相同 ID 的 `bound` 将 `expires_at` 置空，重复确认成功。不存在、仍为 `pending` 或已被接管时抛错，交由账号层告警 |
+| `release` | 只删当前 ID 且截止时间非空的行。确认后、已被接管或已释放均不影响现有记录 |
+
+`pending` 和未确认的 `bound` 都有过期接管路径。窗口结束表示后续 `claim` 有资格接管，无需后台定时删除。停用账号、停用插件、移出白名单均不会释放已确认身份。
+
+## 后台接口与状态读取
+
+[管理路由](../../../apps/server/src/interfaces/http/routes/admin.ts)每次检查管理员与账号限流，返回结构遵守[管理协议](../../../packages/protocol/src/rest/admin.ts)。
+
+| 方法和路径 | 结果 |
+| --- | --- |
+| `GET /api/admin/admission-plugins` | `{plugins,captchaEnabled}`，每项在公开描述上增加 `version/enabled/updatedAt/updatedBy` 及可选 `updatedByProfile` |
+| `PATCH /api/admin/admission-plugins/:id` | `{enabled:boolean}`，成功 200 `{plugin}`。重复设置目标状态幂等，仍可刷新审计列。每次显式启用 `open` 都会告警 |
+| `PATCH /api/admin/captcha` | 请求与响应均为 `{enabled:boolean}`，同时作用于登录和注册 |
+| `POST /api/admin/invitations` | `usage` 带 `maxUses` 1–10000，`time` 带未来毫秒时间戳 `expiresAt`，`permanent` 不带限制。201 `{invitation}` |
+| `GET /api/admin/invitations`、`POST /api/admin/invitations/:id/revoke` | 查询 `offset/limit` 默认 0/20，上限 100，返回 `{invitations,total}`。撤销返回 `{invitation}` |
+
+[插件状态表](../../../packages/persistence/migrations/0031_heavy_longshot.sql)按 `plugin_id` upsert，记录 `disabled_at/updated_at/updated_by`。[进程快照](../../../packages/persistence/src/memory/admission-plugin-state-cache.ts)首次读取加载，失败可重试，写入先落库再更新缓存。加载途中发生写入时丢弃过时结果。验证码开关由[独立设置](../../../packages/persistence/src/captcha-settings.ts)保存，不能借关验证码开启注册。多进程不自动同步这些内存快照。
+
+## 稳定错误与回归入口
+
+| HTTP | `code` | 分流依据 |
 | --- | --- | --- |
-| `registration-disabled` | 403 | 生效集合为空。 |
-| `invitation-invalid` | 400 | 邀请码无效、已过期或已用完。 |
-| `admission-invalid` | 400 | 凭据无效、不存在或已过期（含 6 位证明码、`302 location: /`）。 |
-| `admission-incomplete` | 400 | 凭据不足以证明完整身份（掩码学号、教工号）。 |
-| `admission-mismatch` | 400 | 填写信息与证明页不一致。 |
-| `admission-plugin-not-found` | 400 | 插件不在白名单或已被后台禁用。 |
-| `admission-already-used` | 409 | 该学号已被占用。 |
-| `admission-rate-limited` | 429 | 入站限流、出站排队超限或上游限流。 |
-| `admission-unavailable` | 503 | 依赖不可用、超时、非预期响应，或缺摘要密钥。 |
-| `invalid-request` | 400 | 请求体或凭据字段不符合 descriptor。 |
+| 400 | `invalid-request`、`invalid-username`、`invalid-email`、`invalid-display-name`、`invalid-password` | 协议、凭据形状或账号策略失败 |
+| 400 | `captcha-invalid`、`captcha-expired` | 缺失或错误答案，或挑战无效、已消费、已过期 |
+| 400 | `admission-plugin-not-found` | 仍有其他有效插件但本项无效，或管理员操作白名单外的合法 ID |
+| 400 | `invitation-invalid`、`invalid-invitation-config` | 注册码不可用，或管理端创建参数冲突 |
+| 400 | `admission-invalid`、`admission-incomplete`、`admission-mismatch` | 分别为凭据失效、证明不足、复述不一致 |
+| 401 / 403 | `unauthenticated`、`forbidden` | 管理操作缺少账号会话或权限，来源不符也可能为 403 |
+| 403 | `registration-disabled` | 有效插件集合为空 |
+| 404 | `invitation-not-found` | 管理端撤销的记录不存在 |
+| 409 | `username-taken`、`email-taken`、`admission-already-used` | 唯一性冲突或 subject 已失去绑定资格 |
+| 429 | `rate-limited`、`admission-rate-limited` | 通用频率限制，或插件入站、出站等待和上游频率限制 |
+| 500 / 503 | `internal-error`、`invalid-configuration` / `admission-unavailable` | 状态仓储或内部错误，或外部验证依赖不可用 |
 
-四处需同步：`packages/accounts/src/errors.ts`、`packages/protocol/src/errors.ts`、`packages/communication/src/errors.ts`、`apps/server/src/interfaces/http/handler.ts`。
-
-## 数据模型
-
-### `admission_plugin_states`（迁移 `0031_heavy_longshot.sql`）
-
-| 列 | 类型 | 约束 |
-| --- | --- | --- |
-| `plugin_id` | text | 主键，CHECK `^[a-z0-9][a-z0-9-]{1,63}$` |
-| `disabled_at` | bigint | 可空；`NULL` = 启用，非空 = 禁用时间 |
-| `updated_at` | bigint | 非空 |
-| `updated_by` | text | 可空的管理员账号 id，仅审计，不设外键 |
-
-读取时与注册表取交集：白名单外的状态行被忽略；插件移出白名单再加回会沿用旧禁用状态。
-
-### `registration_subjects`（迁移 `0032_dazzling_leper_queen.sql`）
-
-| 列 | 类型 | 约束 |
-| --- | --- | --- |
-| `id` | text | 主键，服务端生成 |
-| `account_id` | text | 可空，唯一；**不设外键**（`bind` 早于账号写入） |
-| `plugin_id` | text | 非空，格式 CHECK |
-| `plugin_version` | text | 非空，仅审计 |
-| `subject_digest` | text | 非空，64 位小写 hex CHECK |
-| `state` | text | `'pending'` / `'bound'`，CHECK |
-| `expires_at` | bigint | 可空；非空表示占位窗口（默认 10 分钟），`NULL` 表示长期占用 |
-| `created_at` | bigint | 非空，0 – 9007199254740991 |
-
-- 唯一键 `(plugin_id, subject_digest)`。
-- CHECK：`state='bound'` 时 `account_id` 非空；`state='pending'` 时 `account_id` 为空且必须带 `expires_at`。
-- 停用账号不释放占用。一致性由 bind / confirm / release 顺序与占位窗口接管保证，不依赖外键。
-
-### 启停状态读取
-
-database / pglite 使用 `createCachedAdmissionPluginStateRepository` 包装 PostgreSQL 仓库：首次读取加载一次，请求期只读进程内快照；`setEnabled` 先写库再更新内存。加载失败按 500 处理且不缓存，下次请求重试，不回退为全部启用。memory 模式使用进程内仓库，重启恢复默认启用。多实例部署时各实例快照互不可见。
-
-## 内置插件
-
-| id | 版本 | 字段 | linkParam | 说明 |
-| --- | --- | --- | --- | --- |
-| `invitation-code` | 1.0.0 | `code`（必填，≤64） | `code` → `code` | 消耗邀请码，失败由 grant.release 归还。 |
-| `open` | 1.0.0 | 无 | — | 无凭据直接通过；装配与重新启用时告警。 |
-| `ustc-qq-proof` | 1.0.0 | `proofCode`（10 位数字）、`qq`（5–12 位数字）、`studentId`（学号形态） | — | 请求 `https://qq.ustc.life/p/{proofCode}/`，`redirect: 'manual'`，5 秒超时，64 KiB 上限，仅接受 `text/html`。 |
-
-USTC 插件顺序：缺摘要密钥 503 → 证明码必须 `^\d{10}$`（否则 `admission-invalid` 且不出站）→ 出站节流 → 请求 → 解析三行 → 完整学号判定（`^[A-Za-z]{0,4}\d{6,12}$`，含掩码或教工号则 `admission-incomplete`）→ QQ / 学号一致性（`admission-mismatch`）→ `claim` 最后。上游 `429` 映射 `admission-rate-limited`；`302` 只在 `location: /` 时映射 `admission-invalid`，其余状态与跳转映射 `admission-unavailable`。证明码、QQ、学号不进入日志、数据库或本站 URL。
-
-## 环境变量
-
-| 变量 | 默认 | 用途 |
-| --- | --- | --- |
-| `TICKTALE_REGISTRATION_PLUGINS` | 空 | 插件 id 白名单；为空即禁止注册，未知 id 启动失败。 |
-| `TICKTALE_VERIFICATION_SUBJECT_KEY` | 未设置 | 32 字节 base64 的 subject 摘要密钥；缺失时 USTC 通道一律 503。 |
-| `TICKTALE_VERIFICATION_OUTBOUND_INTERVAL_MS` | `1000` | 出站最小间隔，下限 1000。 |
-| `TICKTALE_ADMISSION_RATE_LIMIT` | `10` | 按 `${ip}:${pluginId}` 的次数上限。 |
-| `TICKTALE_ADMISSION_RATE_WINDOW_MS` | `60000` | 准入限流窗口。 |
-
-装配在 `composeAdmissions` 中完成：三个内置插件的实现始终构造，再按白名单过滤，因此白名单拼错会在注册表校验或启动阶段失败，而不是静默关闭注册。白名单含 `open` 时打公开注册 warning；含 `ustc-qq-proof` 但缺摘要密钥时打缺密钥 warning。
+验证新增入口时，按[账号服务测试](../../../packages/accounts/test/admission.test.ts)、[状态切换测试](../../../apps/server/test/accounts/admission-plugins.test.ts)、[subject 并发测试](../../../packages/persistence/test/registration-subject-repository.test.ts)和[证明页夹具](../../../apps/server/test/infrastructure/admission/ustc-qq-proof.test.ts)检查并发、回滚、越权、降级和日志脱敏。模拟上游的测试只能证明对所列样本的处理。

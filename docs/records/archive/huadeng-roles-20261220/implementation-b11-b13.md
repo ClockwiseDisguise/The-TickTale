@@ -1,10 +1,10 @@
 # 华灯两季 B11–B13 开发与验证记录
 
-[分批计划](README.md) · [角色规范](../../../guides/development/character-development.md) · [相克索引](interactions.md) · [前五批](implementation-b01-b05.md) · [第六至十批](implementation-b06-b10.md)
+[现行相克契约](../../../reference/rules/interactions.md) · [角色规范](../../../guides/development/character-development.md) · [相克索引](interactions.md) · [前五批](implementation-b01-b05.md) · [第六至十批](implementation-b06-b10.md)
 
 2026-12-21，后三批新增 **9 名角色和 48 对相克**。两季共 47 名角色，75 对相克已接入 74 对。[J17 戏子与无神论者](interactions.md#j17)需要无神论者和“处决说书人”这一独立胜因。当前未注册这对相克，也不会按某一方普通获胜推断该胜因。
 
-沿用[第一季](season-1.md)和[第二季](season-2.md)各角色页固定版本、[相克规则 6584](https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584)与[夜序 6544](https://clocktower-wiki.gstonegames.com/index.php?title=夜晚行动顺序一览&oldid=6544)。戏子和禁卫军采用第一季原版。全项目现有 [182 名角色](../../../../packages/content/knowledge/roles-index.json)及 [196 对相克](../../../../packages/content/interaction-rules/official.json)。资料、百科及角色目录使用 `2026-12-21.2`，相克使用 `jinx-2026-12-21.3`。
+沿用[第一季](https://github.com/ClockwiseDisguise/The-TickTale/blob/368210b99ec511b095e6ddcde5e9c0fac2b6da66/docs/records/archive/huadeng-roles-20261220/season-1.md)和[第二季](https://github.com/ClockwiseDisguise/The-TickTale/blob/368210b99ec511b095e6ddcde5e9c0fac2b6da66/docs/records/archive/huadeng-roles-20261220/season-2.md)各角色页固定版本、[相克规则 6584](https://clocktower-wiki.gstonegames.com/index.php?title=相克规则&oldid=6584)与[夜序 6544](https://clocktower-wiki.gstonegames.com/index.php?title=夜晚行动顺序一览&oldid=6544)。戏子和禁卫军采用第一季原版。全项目现有 [182 名角色](../../../../packages/content/knowledge/roles-index.json)及 [196 对相克](../../../../packages/content/interaction-rules/official.json)。资料、百科及角色目录使用 `2026-12-21.2`，相克使用 `jinx-2026-12-21.3`。
 
 ## B11
 
@@ -48,7 +48,7 @@
 
 ## 资料、前端与 AI
 
-- 两季 25 人和 22 人按同一目录加载。核对了仓库中的 47 张[图标](../../../../public/char-avatar/README.md)，每人一份 240 × 240 透明 WebP。百科可搜中文名和英文别名，剧本编辑器检索 `dragon_li` 后保存引擎 ID `limao`。《十三行》仍缺司民，杂技演员沿用本地分类，未新增内置剧本。
+- 两季 25 人和 22 人按同一目录加载。核对了仓库中的 47 张[图标](../../../../public/char-avatar/)，每人一份 240 × 240 透明 WebP。百科可搜中文名和英文别名，剧本编辑器检索 `dragon_li` 后保存引擎 ID `limao`。《十三行》仍缺司民，杂技演员沿用本地分类，未新增内置剧本。
 - [玩家房间测试](../../../../apps/server/test/ai-player/huadeng.test.ts)覆盖选择未入场角色、两端私密任务、处决后秘密授能、夜间驱魔、戏子在列和在场的不同终局。[主持测试](../../../../apps/server/test/storyteller/huadeng.test.ts)逐个读取 47 份规则。[禁卫军模型测试](../../../../packages/llm/test/jinweijun.test.ts)检查正常与纠错提示中的证据范围。
-- 按[角色规范](../../../guides/development/character-development.md)分开记录技术接入和文案。本批新增 9 份空策略、6 份空行动文件。两季累计 47 份策略、27 份行动正文待补，导演卡未新增。使用本地房间、脚本答案和模拟模型，未调用真实模型，未做多人多浏览器整局。
+- 按[角色规范](../../../guides/development/character-development.md)分开记录技术接入和文案。本批新增 9 份空策略、6 份空行动文件。两季累计 47 份策略、27 份行动正文为空，导演卡未新增。使用本地房间、脚本答案和模拟模型，未调用真实模型，未做多人多浏览器整局。
 - 三批角色专测合计 45 项。联跑华灯、数学家、哲学家、提线木偶等回归。房间 AI 与主持 14 项、网页信息提示及回看等 220 项通过。另验禁卫军跨包流程、图鉴和剧本工坊、内容清单、百科、AI 资料及相关包类型。按共用机制验证相克，未对每一对单独跑完整房间。
