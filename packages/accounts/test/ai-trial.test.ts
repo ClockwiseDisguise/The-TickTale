@@ -57,7 +57,7 @@ function createMemoryTrialRepository(): AiTrialRepository {
     const existing = accounts.get(accountId);
     if (existing) return existing;
     const created: AccountAiTrialRecord = {
-      accountId, mode: 'auto', usedRequests: 0, bonusRequests: 0, disabled: false,
+      accountId, mode: 'auto', periodKey: null, usedRequests: 0, bonusRequests: 0, disabled: false,
       inputTokens: 0, cachedTokens: 0, outputTokens: 0, updatedAt: at,
     };
     accounts.set(accountId, created);
@@ -108,7 +108,10 @@ function createMemoryTrialRepository(): AiTrialRepository {
     },
     async recordRequest(accountId, periodKey, at) {
       const base = ensureAccount(accountId, at);
-      accounts.set(accountId, { ...base, usedRequests: base.usedRequests + 1, updatedAt: at });
+      if (base.periodKey === null || base.periodKey <= periodKey) {
+        const usedRequests = base.periodKey === periodKey ? base.usedRequests + 1 : 1;
+        accounts.set(accountId, { ...base, periodKey, usedRequests, updatedAt: at });
+      }
       const day = daily.get(periodKey) ?? { periodKey, usedRequests: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, updatedAt: at };
       daily.set(periodKey, { ...day, usedRequests: day.usedRequests + 1, updatedAt: at });
     },
@@ -228,6 +231,38 @@ describe('AI trial service', () => {
     const explicitPersonalEmpty = await trial.resolveTrialCredentialForAccount(bob, { hasPersonalCredentials: false });
     expect(explicitPersonalEmpty.source).toBe('personal');
     expect(explicitPersonalEmpty.credentials).toHaveLength(0);
+  });
+
+  it('refreshes each account at 04:00 without changing its allowance, eligibility or chosen source', async () => {
+    const reset = Date.parse('2026-06-16T04:00:00+08:00');
+    const { trial, setNow } = setup(reset - 1);
+    await trial.updateAdminConfig({
+      enabled: true, presetId: 'openai', model: 'gpt-4.1-mini', apiKey: 'sk-platform-trial',
+      defaultAccountQuota: 1, dailySiteLimit: 10, maxAiSeats: 0,
+    });
+    await trial.setAccountMode(alice, 'trial');
+    await trial.adjustAccount(alice, { bonusRequests: 1 });
+    await trial.recordTrialRequest(alice);
+    await trial.recordTrialRequest(alice);
+    expect(await trial.getAccountView(alice, true)).toMatchObject({
+      accountRemaining: 0, unavailableReason: 'account-exhausted', nextResetAt: reset,
+    });
+    expect(await trial.getAccountView(bob, false)).toMatchObject({ accountRemaining: 1, available: true });
+    await trial.adjustAccount(bob, { disabled: true });
+
+    setNow(reset);
+    expect(await trial.getAccountView(alice, true)).toMatchObject({
+      mode: 'trial', accountUsed: 0, accountRemaining: 2, available: true, siteDailyUsed: 0,
+    });
+    const selection = await trial.resolveTrialCredentialForAccount(alice, { hasPersonalCredentials: true });
+    expect(selection.credentials).toHaveLength(1);
+    expect((await trial.resolveTrialCredentialForAccount(bob)).blockedReason).toBe('account-disabled');
+    const overview = await trial.getAdminOverview();
+    expect(overview.accounts.find(row => row.accountId === alice)).toMatchObject({ usedRequests: 0, remainingRequests: 2 });
+    expect(overview.totals.usedRequests).toBe(2);
+    expect(await trial.adjustAccount(alice, { bonusRequests: 2 })).toMatchObject({ usedRequests: 0, remainingRequests: 3 });
+    await trial.recordTrialRequest(alice, selection.periodKey);
+    expect(await trial.getAccountView(alice, true)).toMatchObject({ accountUsed: 1, accountRemaining: 2, siteDailyUsed: 1 });
   });
 
   it('enforces daily site limit, maxAiSeats, and admin per-account adjustments', async () => {

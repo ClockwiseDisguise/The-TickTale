@@ -30,6 +30,7 @@ export const accountAiTrialUsage = pgTable('account_ai_trial_usage', {
   accountId: text('account_id').$type<AccountId>().primaryKey()
     .references(() => accounts.id, { onDelete: 'cascade' }),
   mode: text('mode').$type<'auto' | 'trial' | 'personal'>().notNull().default('auto'),
+  periodKey: text('period_key'),
   usedRequests: integer('used_requests').notNull().default(0),
   bonusRequests: integer('bonus_requests').notNull().default(0),
   disabled: boolean('disabled').notNull().default(false),

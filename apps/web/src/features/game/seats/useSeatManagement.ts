@@ -4,6 +4,7 @@ import { HttpFailure } from '../../../shared/network';
 import type { RoomEntry } from '../../../shared/types';
 import { notify } from '../../../shared/ui/useToast';
 import { getAiSettings } from '../../account/remoteTransport';
+import { useAiTrialRefresh } from '../../account/useAiTrialRefresh';
 import { guestAiRestricted, isPreparing, isStoryteller, type RoomMember, type RoomSnapshot, type Seat } from '../model';
 import type { GrimoirePreview } from '../panels/GrimoirePanel';
 import type { AiConfigIssue } from '../preparation/SetupControls';
@@ -45,6 +46,7 @@ export function useRoomMemberAccess({ room, snapshot, active, roomManagement, si
 
   const [hostAiSettings, setHostAiSettings] = useState<AiSettingsResponseDto | null>(null);
   const [hostAiError, setHostAiError] = useState<'unavailable' | null>(null);
+  useAiTrialRefresh(shouldCheckHostAi ? hostAiSettings?.trial : null, setHostAiSettings);
   useEffect(() => {
     if (!shouldCheckHostAi) { setHostAiSettings(null); setHostAiError(null); return; }
     let mounted = true;
@@ -83,7 +85,7 @@ export function useRoomMemberAccess({ room, snapshot, active, roomManagement, si
       if (trial.maxAiSeats > 0 && aiSeatCount > trial.maxAiSeats) {
         return { aiConfigIssue: 'trial-seat-limit' };
       }
-      const remaining = `剩余 ${trial.accountRemaining} / ${trial.accountQuota} 次`;
+      const remaining = `今日剩余 ${trial.accountRemaining} / ${trial.accountQuota} 次`;
       return { aiSourceSummary: isCompactViewport ? `平台免费体验\n${remaining}` : `当前 AI 来源：平台免费体验（${remaining}）` };
     }
     const ready = hostAiSettings.entries.some(entry => entry.available && entry.hasKey);

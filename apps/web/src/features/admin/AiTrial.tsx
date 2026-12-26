@@ -25,7 +25,7 @@ function formatTokens(n: number) {
 
 function formatResetTime(ts: number) {
   return new Intl.DateTimeFormat('zh-CN', {
-    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+    timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(ts);
 }
 
@@ -137,7 +137,7 @@ export function AiTrial() {
     const maxSeats = Number(maxAiSeats.trim());
     const parsedMaxTokens = maxTokens.trim() ? Number(maxTokens.trim()) : null;
     if (!Number.isInteger(quota) || quota < 0 || !Number.isInteger(daily) || daily < 0 || !Number.isInteger(maxSeats) || maxSeats < 0) {
-      setSaveError('默认额度、全站日上限与单房最大 AI 席位必须为非负整数。');
+      setSaveError('账号每日默认额度、全站每日上限与单房最大 AI 席位必须为非负整数。');
       return;
     }
     if (parsedMaxTokens !== null && (!Number.isInteger(parsedMaxTokens) || parsedMaxTokens < 1 || parsedMaxTokens > MAX_AI_OUTPUT_TOKENS)) {
@@ -230,7 +230,7 @@ export function AiTrial() {
     if (!editingAccount || !overview || adjustBusy) return;
     const totalQuota = Number(bonusInput.trim());
     if (!Number.isInteger(totalQuota) || totalQuota < 0 || totalQuota > 1_000_000) {
-      notify('账号总额度必须为 0–1000000 之间的整数。', 'error');
+      notify('账号每日额度必须为 0–1000000 之间的整数。', 'error');
       return;
     }
     const bonus = totalQuota - overview.config.defaultAccountQuota;
@@ -246,7 +246,7 @@ export function AiTrial() {
         ...(resetUsedInput ? { resetUsed: true } : {}),
       });
       setEditingAccount(null);
-      notify(`已将「${editingAccount.displayName}」的体验总额度设为 ${totalQuota} 次。`, 'success');
+      notify(`已将「${editingAccount.displayName}」的每日体验额度设为 ${totalQuota} 次。`, 'success');
       setRevision(v => v + 1);
     } catch (error) {
       notify(error instanceof HttpFailure ? error.message : '更新账号额度失败，请重试。', 'error');
@@ -269,7 +269,7 @@ export function AiTrial() {
     <div className="invitation-toolbar">
       <div>
         <h2><Sparkles size={18} aria-hidden="true" /> 平台免费体验额度</h2>
-        <p className="muted">托管官方体验模型与额度上限，新用户可零配置直接体验 AI 说书人与 AI 玩家；全站日上限每天北京时间 04:00 自动刷新。</p>
+        <p className="muted">设置 AI 说书人和 AI 玩家的免费体验模型与调用上限。每个账号的额度和全站额度每天 04:00（北京时间）自动刷新。</p>
       </div>
       <div className="admin-row-actions">
         <button type="button" className="button button--ghost refresh-button" disabled={busy || loading} onClick={() => setRevision(v => v + 1)}>
@@ -282,7 +282,7 @@ export function AiTrial() {
       <div className="trial-stat-card">
         <span>今日全站调用（{overview.today.periodKey}）</span>
         <strong>{overview.today.usedRequests} / {overview.today.dailySiteLimit}</strong>
-        <small>下次刷新：{formatResetTime(overview.today.nextResetAt)}（UTC+8 04:00）</small>
+        <small>下次刷新 {formatResetTime(overview.today.nextResetAt)}（北京时间）</small>
       </div>
       <div className="trial-stat-card">
         <span>今日消耗 Token</span>
@@ -321,7 +321,7 @@ export function AiTrial() {
             placeholder={overview.config.hasKey && presetId === (overview.config.presetId ?? '') ? '留空沿用已保存 Key' : '输入平台体验 API Key'}
             onChange={event => { setApiKey(event.target.value); setSaveError(''); setTestResult(null); }} />
         </Field>
-        <Field label="单账号默认额度（次）" hint="所有账号默认享有的免费调用次数（如 250 次）。">
+        <Field label="单账号每日默认额度（次）" hint="每个账号单独计数，未用完的次数不累积。">
           <input inputMode="numeric" value={defaultAccountQuota} disabled={busy} onChange={event => setDefaultAccountQuota(event.target.value)} />
         </Field>
         <Field label="全站每日上限（次）" hint="每天北京时间 04:00 刷新，触顶自动暂停当日免费通道。">
@@ -369,8 +369,8 @@ export function AiTrial() {
     <section className="trial-accounts-section">
       <div className="trial-accounts-section__header">
         <div>
-          <h3>账号额度管理</h3>
-          <p className="muted">搜索任意账号可单独追加赠送次数（如给种子用户 +500）、重置已用次数或禁用其免费资格。</p>
+          <h3>账号每日额度管理</h3>
+          <p className="muted">可为单个账号增减每日额度、清零今日用量或禁用免费体验。每日刷新后保留额度调整。</p>
         </div>
         <form className="admin-search" onSubmit={event => { event.preventDefault(); void searchAccount(); }}>
           <input type="search" maxLength={64} placeholder="按用户名或昵称搜索账号" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} />
@@ -395,8 +395,8 @@ export function AiTrial() {
               <tr>
                 <th scope="col">账号</th>
                 <th scope="col">当前模式</th>
-                <th scope="col">已用 / 总额度</th>
-                <th scope="col">额外赠送</th>
+                <th scope="col">今日已用 / 每日上限</th>
+                <th scope="col">每日增减</th>
                 <th scope="col">累计 Token</th>
                 <th scope="col">状态</th>
                 <th scope="col" className="admin-table__actions">操作</th>
@@ -426,7 +426,7 @@ export function AiTrial() {
       const previewUsed = resetUsedInput ? 0 : editingAccount.usedRequests;
       const previewRemaining = validTotal ? Math.max(0, parsedTotal - previewUsed) : null;
       return <Modal
-        title={`调整「${editingAccount.displayName}」的体验额度`}
+        title={`调整「${editingAccount.displayName}」的每日体验额度`}
         dismissible={!adjustBusy}
         onClose={() => setEditingAccount(null)}
         footer={<>
@@ -434,15 +434,15 @@ export function AiTrial() {
           <button type="button" className="button button--primary" disabled={adjustBusy} onClick={() => void saveAccountAdjustment()}>{adjustBusy ? '正在保存…' : '保存调整'}</button>
         </>}>
         <div className="form-grid">
-          <p className="muted">@{editingAccount.username} · 当前已用 {editingAccount.usedRequests} 次 · 全站默认额度 {overview.config.defaultAccountQuota} 次。</p>
-          <Field label="该账号总额度（次）" hint={validTotal && previewDelta !== null && previewRemaining !== null
-            ? `相对默认额度 ${previewDelta >= 0 ? `+${previewDelta}` : previewDelta} 次；保存后剩余 ${previewRemaining} 次。`
-            : '直接填写该账号可使用的体验总次数（≥ 0 的整数）。'}>
+          <p className="muted">@{editingAccount.username} · 今日已用 {editingAccount.usedRequests} 次 · 每日默认额度 {overview.config.defaultAccountQuota} 次。</p>
+          <Field label="该账号每日额度（次）" hint={validTotal && previewDelta !== null && previewRemaining !== null
+            ? `相对每日默认额度 ${previewDelta >= 0 ? `+${previewDelta}` : previewDelta} 次，保存后今日剩余 ${previewRemaining} 次。`
+            : '填写该账号每天可使用的体验次数（非负整数）。'}>
             <input inputMode="numeric" value={bonusInput} disabled={adjustBusy} onChange={event => setBonusInput(event.target.value)} />
           </Field>
           <label className="trial-checkbox">
             <input type="checkbox" checked={resetUsedInput} disabled={adjustBusy} onChange={event => setResetUsedInput(event.target.checked)} />
-            <span>将已用次数清零（当前已用 {editingAccount.usedRequests} 次）</span>
+            <span>将该账号今日已用次数清零</span>
           </label>
           <label className="trial-checkbox">
             <input type="checkbox" checked={disabledInput} disabled={adjustBusy} onChange={event => setDisabledInput(event.target.checked)} />

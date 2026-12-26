@@ -13,6 +13,7 @@ export function createInMemoryAiTrialRepository(): AiTrialRepository {
     return accounts.get(accountId) ?? {
       accountId,
       mode: 'auto',
+      periodKey: null,
       usedRequests: 0,
       bonusRequests: 0,
       disabled: false,
@@ -75,7 +76,10 @@ export function createInMemoryAiTrialRepository(): AiTrialRepository {
     },
     async recordRequest(accountId, periodKey, at) {
       const acc = getOrInitAccount(accountId, at);
-      accounts.set(accountId, { ...acc, usedRequests: acc.usedRequests + 1, updatedAt: at });
+      if (acc.periodKey === null || acc.periodKey <= periodKey) {
+        const usedRequests = acc.periodKey === periodKey ? acc.usedRequests + 1 : 1;
+        accounts.set(accountId, { ...acc, periodKey, usedRequests, updatedAt: at });
+      }
       const day = daily.get(periodKey) ?? {
         periodKey, usedRequests: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, updatedAt: at,
       };

@@ -159,7 +159,7 @@ it('allows AI handover and AI game start without personal models when platform t
   }));
   const aiDispatchSpy = vi.spyOn(aiStore.adapter, 'dispatch');
   render(<GameRoom room={room} adapterFactory={() => aiStore.adapter} onLeave={() => {}} onProfile={() => {}} />);
-  await screen.findByText(/当前 AI 来源：平台免费体验（剩余 250 \/ 250 次）/);
+  await screen.findByText(/当前 AI 来源：平台免费体验（今日剩余 250 \/ 250 次）/);
   fireEvent.click(screen.getByRole('button', { name: '开始对局' }));
   expect(screen.queryByRole('dialog', { name: '需要先配置 AI 模型' })).toBeNull();
   expect(aiDispatchSpy).toHaveBeenCalledWith({ type: 'distribute' });

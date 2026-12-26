@@ -363,6 +363,8 @@ export interface AiTrialConfigRecord {
 export interface AccountAiTrialRecord {
   readonly accountId: AccountId;
   readonly mode: AiTrialPreferenceMode;
+  /** 仅标记 usedRequests 所属的额度周期。旧的累计记录或从未调用的账号为 null。 */
+  readonly periodKey: string | null;
   readonly usedRequests: number;
   readonly bonusRequests: number;
   readonly disabled: boolean;

@@ -6,9 +6,9 @@ import type { AccountServices } from '../../accounts/services.js';
 export function formatTrialBlockedMessage(reason: AiTrialUnavailableReason): string {
   switch (reason) {
     case 'account-exhausted':
-      return '平台免费体验额度已用完，已暂停 AI 请求；请前往「设置 → AI 配置」切换为自己的模型配置。';
+      return '当前账号的今日免费体验额度已用完，每天北京时间 04:00 自动刷新。你也可以前往「设置 → AI 配置」切换为自己的模型。';
     case 'site-daily-exhausted':
-      return '今日全站免费体验额度已达上限（次日 04:00 刷新），请前往「设置 → AI 配置」切换为自己的模型配置。';
+      return '全站今日免费体验额度已达上限，每天北京时间 04:00 自动刷新。你也可以前往「设置 → AI 配置」切换为自己的模型。';
     case 'account-disabled':
       return '当前账号暂不可使用平台免费体验，请前往「设置 → AI 配置」切换为自己的模型配置。';
     case 'seat-limit':

@@ -6,7 +6,7 @@ import type { AiModelEntry } from './ai-settings.js';
 import { normalizeBaseUrl } from './ai/base-url.js';
 import { AccountError } from './errors.js';
 import type {
-  AccountRepository, AiPresetRepository, AiTrialConfigRecord, AiTrialPreferenceMode, AiTrialRepository,
+  AccountAiTrialRecord, AccountRepository, AiPresetRepository, AiTrialConfigRecord, AiTrialPreferenceMode, AiTrialRepository,
   CredentialCipher,
 } from './ports.js';
 
@@ -197,6 +197,12 @@ function sanitizeConfig(record: AiTrialConfigRecord | undefined): AiTrialConfigR
   return record ?? { ...DEFAULT_CONFIG, updatedAt: 0 };
 }
 
+function dailyAccountQuota(config: AiTrialConfigRecord, usage: AccountAiTrialRecord | undefined, periodKey: string) {
+  const effectiveQuota = Math.max(0, config.defaultAccountQuota + (usage?.bonusRequests ?? 0));
+  const usedRequests = usage?.periodKey === periodKey ? usage.usedRequests : 0;
+  return { effectiveQuota, usedRequests, remainingRequests: Math.max(0, effectiveQuota - usedRequests) };
+}
+
 function validateModelId(model: string) {
   const trimmed = model.trim();
   if (!trimmed || trimmed.length > MAX_AI_MODEL_LENGTH) {
@@ -272,9 +278,7 @@ export function createAiTrialService(deps: AiTrialServiceDeps): AiTrialService {
       const { config, preset, channelReady } = resolved;
       const explicitMode = usage?.mode ?? 'auto';
       const mode = effectiveModeFor(explicitMode, hasPersonalCredentials, channelReady);
-      const accountQuota = Math.max(0, config.defaultAccountQuota + (usage?.bonusRequests ?? 0));
-      const accountUsed = usage?.usedRequests ?? 0;
-      const accountRemaining = Math.max(0, accountQuota - accountUsed);
+      const quota = dailyAccountQuota(config, usage, periodKey);
       const siteDailyLimit = config.dailySiteLimit;
       const siteDailyUsed = daily?.usedRequests ?? 0;
       const siteDailyRemaining = Math.max(0, siteDailyLimit - siteDailyUsed);
@@ -284,7 +288,7 @@ export function createAiTrialService(deps: AiTrialServiceDeps): AiTrialService {
       if (!config.enabled) unavailableReason = 'disabled';
       else if (!channelReady) unavailableReason = 'unconfigured';
       else if (!eligible) unavailableReason = 'account-disabled';
-      else if (accountRemaining <= 0) unavailableReason = 'account-exhausted';
+      else if (quota.remainingRequests <= 0) unavailableReason = 'account-exhausted';
       else if (siteDailyRemaining <= 0) unavailableReason = 'site-daily-exhausted';
 
       return {
@@ -293,9 +297,9 @@ export function createAiTrialService(deps: AiTrialServiceDeps): AiTrialService {
         mode,
         explicitMode,
         eligible,
-        accountQuota,
-        accountUsed,
-        accountRemaining,
+        accountQuota: quota.effectiveQuota,
+        accountUsed: quota.usedRequests,
+        accountRemaining: quota.remainingRequests,
         siteDailyLimit,
         siteDailyUsed,
         siteDailyRemaining,
@@ -327,9 +331,9 @@ export function createAiTrialService(deps: AiTrialServiceDeps): AiTrialService {
       if (!config.enabled) return { source: 'trial', credentials: [], blockedReason: 'disabled', periodKey };
       if (!channelReady) return { source: 'trial', credentials: [], blockedReason: 'unconfigured', periodKey };
       if (usage?.disabled) return { source: 'trial', credentials: [], blockedReason: 'account-disabled', periodKey };
-      const accountQuota = Math.max(0, config.defaultAccountQuota + (usage?.bonusRequests ?? 0));
-      const accountRemaining = Math.max(0, accountQuota - (usage?.usedRequests ?? 0));
-      if (accountRemaining <= 0) return { source: 'trial', credentials: [], blockedReason: 'account-exhausted', periodKey };
+      if (dailyAccountQuota(config, usage, periodKey).remainingRequests <= 0) {
+        return { source: 'trial', credentials: [], blockedReason: 'account-exhausted', periodKey };
+      }
       const siteDailyRemaining = Math.max(0, config.dailySiteLimit - (daily?.usedRequests ?? 0));
       if (siteDailyRemaining <= 0) return { source: 'trial', credentials: [], blockedReason: 'site-daily-exhausted', periodKey };
       if (config.maxAiSeats > 0 && options.aiSeatCount !== undefined && options.aiSeatCount > config.maxAiSeats) {
@@ -364,16 +368,13 @@ export function createAiTrialService(deps: AiTrialServiceDeps): AiTrialService {
       const profileMap = new Map(profiles.map(p => [p.id, p]));
       const accounts: AdminAiTrialAccountEntry[] = usages.map(row => {
         const profile = profileMap.get(row.accountId);
-        const effectiveQuota = Math.max(0, config.defaultAccountQuota + row.bonusRequests);
         return {
           accountId: row.accountId,
           username: profile?.username ?? row.accountId,
           displayName: profile?.displayName ?? row.accountId,
           mode: row.mode,
-          usedRequests: row.usedRequests,
           bonusRequests: row.bonusRequests,
-          effectiveQuota,
-          remainingRequests: Math.max(0, effectiveQuota - row.usedRequests),
+          ...dailyAccountQuota(config, row, periodKey),
           disabled: row.disabled,
           inputTokens: row.inputTokens,
           cachedTokens: row.cachedTokens,
@@ -534,18 +535,16 @@ export function createAiTrialService(deps: AiTrialServiceDeps): AiTrialService {
       if (input.bonusRequests !== undefined && (!Number.isSafeInteger(input.bonusRequests) || input.bonusRequests < -1_000_000 || input.bonusRequests > 1_000_000)) {
         throw new AccountError('invalid-ai-settings', 'Invalid bonusRequests');
       }
-      const updated = await deps.repository.adjustAccount(accountId, input, deps.now());
+      const nowMs = deps.now();
+      const updated = await deps.repository.adjustAccount(accountId, input, nowMs);
       const config = sanitizeConfig(await deps.repository.getConfig());
-      const effectiveQuota = Math.max(0, config.defaultAccountQuota + updated.bonusRequests);
       return {
         accountId: updated.accountId,
         username: account.username,
         displayName: account.displayName,
         mode: updated.mode,
-        usedRequests: updated.usedRequests,
         bonusRequests: updated.bonusRequests,
-        effectiveQuota,
-        remainingRequests: Math.max(0, effectiveQuota - updated.usedRequests),
+        ...dailyAccountQuota(config, updated, trialPeriodKey(nowMs)),
         disabled: updated.disabled,
         inputTokens: updated.inputTokens,
         cachedTokens: updated.cachedTokens,

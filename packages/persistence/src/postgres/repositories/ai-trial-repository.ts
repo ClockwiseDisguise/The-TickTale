@@ -2,7 +2,7 @@ import type {
   AccountAiTrialRecord, AiTrialConfigRecord, AiTrialDailyUsageRecord, AiTrialPreferenceMode, AiTrialRepository,
   AiTrialTotalsRecord,
 } from '@ticktale/accounts';
-import { desc, eq, or, ne, gt, sql } from 'drizzle-orm';
+import { desc, eq, or, ne, gt, isNull, lte, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from '../schema/index.js';
 
@@ -33,6 +33,7 @@ export function createPostgresAiTrialRepository<TResult extends PgQueryResultHKT
   const mapAccount = (row: typeof accountTable.$inferSelect): AccountAiTrialRecord => ({
     accountId: row.accountId,
     mode: row.mode,
+    periodKey: row.periodKey,
     usedRequests: row.usedRequests,
     bonusRequests: row.bonusRequests,
     disabled: row.disabled,
@@ -99,28 +100,15 @@ export function createPostgresAiTrialRepository<TResult extends PgQueryResultHKT
       return mapAccount(rows[0]!);
     },
     async adjustAccount(accountId, patch, at) {
-      const existing = await this.getAccountUsage(accountId);
-      const next: AccountAiTrialRecord = {
-        accountId,
-        mode: existing?.mode ?? 'auto',
-        usedRequests: patch.resetUsed ? 0 : (existing?.usedRequests ?? 0),
-        bonusRequests: patch.bonusRequests ?? (existing?.bonusRequests ?? 0),
-        disabled: patch.disabled ?? (existing?.disabled ?? false),
-        inputTokens: existing?.inputTokens ?? 0,
-        cachedTokens: existing?.cachedTokens ?? 0,
-        outputTokens: existing?.outputTokens ?? 0,
+      const changes = {
+        ...(patch.resetUsed ? { usedRequests: 0 } : {}),
+        ...(patch.bonusRequests !== undefined ? { bonusRequests: patch.bonusRequests } : {}),
+        ...(patch.disabled !== undefined ? { disabled: patch.disabled } : {}),
         updatedAt: at,
       };
-      await database.insert(accountTable).values(next).onConflictDoUpdate({
-        target: accountTable.accountId,
-        set: {
-          usedRequests: next.usedRequests,
-          bonusRequests: next.bonusRequests,
-          disabled: next.disabled,
-          updatedAt: at,
-        },
-      });
-      return next;
+      const [row] = await database.insert(accountTable).values({ accountId, ...changes })
+        .onConflictDoUpdate({ target: accountTable.accountId, set: changes }).returning();
+      return mapAccount(row!);
     },
     async getDailyUsage(periodKey) {
       const rows = await database.select().from(dailyTable).where(eq(dailyTable.periodKey, periodKey)).limit(1);
@@ -142,18 +130,21 @@ export function createPostgresAiTrialRepository<TResult extends PgQueryResultHKT
       };
     },
     async recordRequest(accountId, periodKey, at) {
-      await database.insert(accountTable).values({
-        accountId, mode: 'auto', usedRequests: 1, bonusRequests: 0, disabled: false,
-        inputTokens: 0, cachedTokens: 0, outputTokens: 0, updatedAt: at,
-      }).onConflictDoUpdate({
-        target: accountTable.accountId,
-        set: { usedRequests: sql`${accountTable.usedRequests} + 1`, updatedAt: at },
-      });
-      await database.insert(dailyTable).values({
-        periodKey, usedRequests: 1, inputTokens: 0, cachedTokens: 0, outputTokens: 0, updatedAt: at,
-      }).onConflictDoUpdate({
-        target: dailyTable.periodKey,
-        set: { usedRequests: sql`${dailyTable.usedRequests} + 1`, updatedAt: at },
+      await database.transaction(async tx => {
+        await tx.insert(accountTable).values({ accountId, periodKey, usedRequests: 1, updatedAt: at }).onConflictDoUpdate({
+          target: accountTable.accountId,
+          set: {
+            periodKey,
+            usedRequests: sql`case when ${accountTable.periodKey} = ${periodKey} then ${accountTable.usedRequests} + 1 else 1 end`,
+            updatedAt: at,
+          },
+          // 迟到的旧周期请求仍计入对应的全站记录，不能覆盖账号新周期的用量。
+          setWhere: or(isNull(accountTable.periodKey), lte(accountTable.periodKey, periodKey)),
+        });
+        await tx.insert(dailyTable).values({ periodKey, usedRequests: 1, updatedAt: at }).onConflictDoUpdate({
+          target: dailyTable.periodKey,
+          set: { usedRequests: sql`${dailyTable.usedRequests} + 1`, updatedAt: at },
+        });
       });
     },
     async recordTokens(accountId, periodKey, tokens, at) {

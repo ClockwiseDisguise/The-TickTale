@@ -2,7 +2,7 @@
 import { mockDialogMethods } from '../fixtures/dialog';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { AiModelEntrySummaryDto, AiPresetDto, TestAiSettingsRequest, UpdateAiSettingsRequest } from '@ticktale/protocol';
+import type { AccountAiTrialViewDto, AiModelEntrySummaryDto, AiPresetDto, TestAiSettingsRequest, UpdateAiSettingsRequest } from '@ticktale/protocol';
 import { AiSettings } from '../../src/features/account/AiSettings';
 import { ToastViewport } from '../../src/shared/ui/ToastViewport';
 import { clearToasts } from '../../src/shared/ui/useToast';
@@ -23,7 +23,7 @@ const deepseekEntry: AiModelEntrySummaryDto = {
 };
 
 beforeEach(mockDialogMethods);
-afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 function apiFetcher({ initial = [savedEntry], availablePresets = presets, update, test }: {
   initial?: AiModelEntrySummaryDto[];
@@ -449,12 +449,12 @@ it('rejects Chinese or whitespace model names and explains HTTP 402 billing fail
   expect(await screen.findByText(/模型账户余额不足或额度已用完（HTTP 402）/)).toBeTruthy();
 });
 
-it('shows the platform trial source switcher and updates mode when toggled', async () => {
-  let trialState = {
+function trialView(): AccountAiTrialViewDto {
+  return {
     enabled: true,
     available: true,
-    mode: 'trial' as 'trial' | 'personal',
-    explicitMode: 'auto' as 'auto' | 'trial' | 'personal',
+    mode: 'trial',
+    explicitMode: 'auto',
     eligible: true,
     accountQuota: 250,
     accountUsed: 12,
@@ -467,6 +467,32 @@ it('shows the platform trial source switcher and updates mode when toggled', asy
     modelLabel: 'OpenAI · gpt-4.1-mini',
     unavailableReason: null,
   };
+}
+
+it('refreshes the trial balance at the server reset time without replacing unsaved model edits', async () => {
+  const trial = trialView();
+  vi.useFakeTimers({ now: trial.nextResetAt - 5_000 });
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path === '/api/ai-presets') return Response.json({ presets });
+    if (path !== '/api/accounts/me/ai-settings') throw new Error(`Unexpected endpoint ${path}`);
+    const balance = Date.now() < trial.nextResetAt
+      ? { ...trial, available: false, unavailableReason: 'account-exhausted', accountUsed: 250, accountRemaining: 0, siteDailyUsed: 300, siteDailyRemaining: 2700 }
+      : { ...trial, accountUsed: 1, accountRemaining: 249, siteDailyUsed: 1, siteDailyRemaining: 2999, nextResetAt: trial.nextResetAt + 86_400_000 };
+    return Response.json({ entries: [savedEntry], updatedAt: 1000, trial: balance });
+  });
+  render(<AiSettings />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  fireEvent.change(screen.getByLabelText(/^模型名/), { target: { value: 'unsaved-model' } });
+  await act(async () => { await vi.advanceTimersByTimeAsync(4_999); });
+  expect(screen.getByText(/本账号今日免费体验额度已用完/)).toBeTruthy();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(screen.getByText(/本账号今日剩余 249 \/ 250 次请求/)).toBeTruthy();
+  expect(screen.getByText(/全站今日剩余 2999 \/ 3000 次/)).toBeTruthy();
+  expect((screen.getByLabelText(/^模型名/) as HTMLInputElement).value).toBe('unsaved-model');
+});
+
+it('shows the platform trial source switcher and updates mode when toggled', async () => {
+  let trialState = trialView();
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/ai-presets') return Response.json({ presets });
     if (path === '/api/accounts/me/ai-settings/mode' && init?.method === 'PUT') {
@@ -485,7 +511,8 @@ it('shows the platform trial source switcher and updates mode when toggled', asy
   const trialRadio = screen.getByRole('radio', { name: /平台免费体验/ });
   const personalRadio = screen.getByRole('radio', { name: /使用我的模型配置/ });
   expect(trialRadio.getAttribute('aria-checked')).toBe('true');
-  expect(screen.getByText(/剩余 238 \/ 250 次请求/)).toBeTruthy();
+  expect(screen.getByText(/本账号今日剩余 238 \/ 250 次请求/)).toBeTruthy();
+  expect(screen.getByText(/账号和全站额度每天 04:00（北京时间）自动刷新/)).toBeTruthy();
 
   fireEvent.click(personalRadio);
   await screen.findByText('已切换为「使用我的模型配置」。');

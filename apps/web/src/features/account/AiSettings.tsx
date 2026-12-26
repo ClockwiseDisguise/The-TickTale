@@ -1,11 +1,11 @@
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { CompactGroup, CompactMenu } from '../../shared/ui/CompactControls';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ChevronDown, Cog, ExternalLink, Gift, KeyRound, LoaderCircle, PlugZap, Plus, Trash2, WandSparkles } from 'lucide-react';
 import {
   DEFAULT_AI_MODEL_CAPABILITIES, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_OUTPUT_TOKENS,
-  type AccountAiTrialViewDto, type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort,
+  type AccountAiTrialViewDto, type AiModelEntrySummaryDto, type AiPresetDto, type AiReasoningEffort, type AiSettingsResponseDto,
 } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
 import { aiConnectionResult } from '../../shared/ui/aiConnectionResult';
@@ -14,6 +14,7 @@ import { Field } from '../../shared/ui/Field';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
 import { notify } from '../../shared/ui/useToast';
 import { clearAiSettings, getAiSettings, listAvailableAiPresets, testAiSettings, updateAiSettings, updateAiTrialMode } from './remoteTransport';
+import { useAiTrialRefresh } from './useAiTrialRefresh';
 
 interface TestResult {
   readonly ok: boolean;
@@ -145,13 +146,13 @@ function ModelChoice<T extends string>({ label, value, options, disabled, change
 function trialStatusHint(trial: AccountAiTrialViewDto): string {
   if (trial.available) {
     const seatsNote = trial.maxAiSeats > 0 ? `；单局最多 ${trial.maxAiSeats} 位 AI 玩家` : '';
-    return `剩余 ${trial.accountRemaining} / ${trial.accountQuota} 次请求${trial.modelLabel ? ` · 当前模型：${trial.modelLabel}` : ''}${seatsNote}。`;
+    return `本账号今日剩余 ${trial.accountRemaining} / ${trial.accountQuota} 次请求${trial.modelLabel ? ` · 当前模型：${trial.modelLabel}` : ''}${seatsNote}。`;
   }
   switch (trial.unavailableReason) {
     case 'account-exhausted':
-      return `你的免费体验额度已用完（已用 ${trial.accountUsed} / ${trial.accountQuota} 次）。`;
+      return `本账号今日免费体验额度已用完（已用 ${trial.accountUsed} / ${trial.accountQuota} 次）。`;
     case 'site-daily-exhausted':
-      return '今日全站免费体验额度已用完，将于次日 04:00（北京时间）重置。';
+      return '今日全站免费体验额度已用完。';
     case 'account-disabled':
       return '当前账号暂不支持使用平台免费体验额度。';
     case 'disabled':
@@ -166,6 +167,8 @@ export function AiSettings() {
   const [presets, setPresets] = useState<AiPresetDto[]>([]);
   const [entries, setEntries] = useState<DraftEntry[] | null>(null);
   const [trial, setTrial] = useState<AccountAiTrialViewDto | null>(null);
+  const refreshTrial = useCallback((settings: AiSettingsResponseDto) => setTrial(settings.trial ?? null), []);
+  useAiTrialRefresh(trial, refreshTrial);
   const [switchingMode, setSwitchingMode] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -365,7 +368,7 @@ export function AiSettings() {
               : <em className="ai-source-badge ai-source-badge--warn">当前不可用</em>}
           </div>
           <p>{trialStatusHint(trial)}</p>
-          {trial.enabled && <small>全站今日剩余 {trial.siteDailyRemaining} / {trial.siteDailyLimit} 次 · 每日 04:00（北京时间）刷新全站池</small>}
+          {trial.enabled && <small>全站今日剩余 {trial.siteDailyRemaining} / {trial.siteDailyLimit} 次 · 账号和全站额度每天 04:00（北京时间）自动刷新</small>}
         </button>
         <button type="button" role="radio" aria-checked={trial.mode === 'personal'}
           className={`ai-source-option${trial.mode === 'personal' ? ' is-selected' : ''}`}
