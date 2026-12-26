@@ -2,11 +2,11 @@ import { RoomError } from './errors.js';
 import type { Room, RoomState } from './room.js';
 
 /**
- * 房间生命周期的五条迁移：开局、终局、关闭、首夜失败回滚与会话丢失回收。
+ * 房间生命周期的五条迁移：开局、终局、关闭、首夜失败回滚与进行中回收。
  *
  * `lobby → playing → finished → closed` 是正常路径；`playing → lobby` 只用于
- * 首夜失败后回滚配置，`playing → closed`（reclaim）只用于对局无法继续的房间
- * （会话缺失或网关已封）；`lobby → closed`（最后一名成员离开）与
+ * 首夜失败后回滚配置，`playing → closed`（reclaim）用于中止对局或回收无法继续的房间，
+ * 不经过终局结算。`lobby → closed`（最后一名成员离开）与
  * `finished → closed`（房主收场）共用关闭迁移。
  */
 export type RoomTransition = 'start' | 'finish' | 'close' | 'rollback' | 'reclaim';

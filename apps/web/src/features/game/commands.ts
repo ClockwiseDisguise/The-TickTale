@@ -27,6 +27,7 @@ export interface CommandMap {
   kick: { type: 'kick'; id: string };
   leave: { type: 'leave' };
   close: { type: 'close' };
+  abortRoom: { type: 'abortRoom'; gameId: string };
   addSeat: { type: 'addSeat' };
   setSeatCount: { type: 'setSeatCount'; value: number };
   removeSeat: { type: 'removeSeat'; id: string };

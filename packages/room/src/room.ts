@@ -123,7 +123,7 @@ export interface RoomMember extends RoomActor {
 /**
  * 服务端房间记录。房主和说书人是独立身份标记，不与“玩家/旁观者”拼成单一枚举。
  * `script` 与 `rolePresets` 是准备阶段配置：剧本公开，预设角色只说书人可见。
- * 开局后座位、剧本与预设一起冻结，房间只再迁移到 `finished`。
+ * 开局后座位、剧本与预设一起冻结，正常结算进入 `finished`，中止则直接关闭。
  */
 export interface Room {
   confirmRoutineActions?: boolean;

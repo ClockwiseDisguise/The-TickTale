@@ -6,7 +6,7 @@ import type { RoomEndAction } from './RoomEndDialog';
 
 type RoomDialog =
   | { kind: 'confirm'; title: string; body: string; action(): void }
-  | { kind: 'end'; action: RoomEndAction }
+  | { kind: 'end'; action: RoomEndAction; gameId?: string }
   | { kind: 'rename' }
   | { kind: 'roomKey' }
   | { kind: 'invite'; panel: 'share' | 'settings' }
@@ -20,7 +20,8 @@ type RoomDialog =
 interface Options {
   snapshot: RoomSnapshot;
   publicDeclarationOpen: boolean;
-  endAction: RoomEndAction | undefined;
+  roomAction: 'close' | 'abortRoom' | undefined;
+  canFinish: boolean;
   canManageAccess: boolean;
   shouldCheckHostAi: boolean;
   profileId: string;
@@ -29,7 +30,7 @@ interface Options {
 }
 
 export function useRoomDialogs({
-  snapshot, publicDeclarationOpen, endAction, canManageAccess, shouldCheckHostAi, profileId, aiConfigIssue, resetSelection,
+  snapshot, publicDeclarationOpen, roomAction, canFinish, canManageAccess, shouldCheckHostAi, profileId, aiConfigIssue, resetSelection,
 }: Options) {
   const [dialog, setDialog] = useState<RoomDialog | null>(null);
   const closeDialog = useCallback((...kinds: RoomDialog['kind'][]) => {
@@ -54,7 +55,7 @@ export function useRoomDialogs({
     closeDialog('confirm', 'aiPrompt', 'distribution', 'publicClaim', 'seat', 'member', 'rename', 'roomKey');
   }, [publicDeclarationOpen, resetSelection, closeDialog]);
   useEffect(() => { if (!showPublicClaimEntry) closeDialog('publicClaim'); }, [showPublicClaimEntry, closeDialog]);
-  useEffect(() => { closeDialog('end'); }, [endAction, snapshot.gameId, closeDialog]);
+  useEffect(() => { closeDialog('end'); }, [roomAction, canFinish, snapshot.gameId, publicDeclarationOpen, closeDialog]);
   useEffect(() => { if (!canManageAccess) closeDialog('invite', 'roomKey'); }, [canManageAccess, closeDialog]);
   useEffect(() => { if (!shouldCheckHostAi) closeDialog('aiPrompt'); }, [shouldCheckHostAi, profileId, closeDialog]);
   useEffect(() => { if (!aiConfigIssue) closeDialog('aiPrompt'); }, [aiConfigIssue, closeDialog]);

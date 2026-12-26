@@ -51,6 +51,7 @@ function createClientRequestSchema(version: z.ZodType<number>) {
   roomCommand('room.rename', renameRoomRequestSchema),
   roomCommand('room.setKey', setRoomKeyRequestSchema),
   roomCommand('room.close', roomRequestSchema),
+  roomCommand('room.abort', roomRequestSchema.extend({ gameId: identifierSchema })),
   roomCommand('room.getSetup', preparationRequestSchemas['room.getSetup']),
   roomCommand('room.getConfiguration', preparationRequestSchemas['room.getConfiguration']),
   roomCommand('room.setScript', preparationRequestSchemas['room.setScript']),

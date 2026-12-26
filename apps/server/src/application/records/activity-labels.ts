@@ -2,7 +2,7 @@ import type { ClientRequest, GameDto, SimulationOperation, SimulationState } fro
 
 // 只接受明确的手动写入。快照、消息历史、重连与回放不延长游客明细的展示时间。
 const manual = new Set<ClientRequest['type']>([
-  'room.create', 'room.join', 'room.leave', 'room.close',
+  'room.create', 'room.join', 'room.leave', 'room.close', 'room.abort',
   'room.sit', 'room.stand', 'room.assignSeat', 'room.removeFromSeat',
   'room.transferHost', 'room.transferStoryteller', 'room.chooseStoryteller', 'room.kick',
   'room.ban', 'room.unban', 'room.rename', 'room.setKey',

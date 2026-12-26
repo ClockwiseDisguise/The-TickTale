@@ -15,7 +15,7 @@ import type { RoomManager, RoomManagerDeps, RoomOperation } from './types.js';
 const DEFAULT_FINISHED_ROOM_TTL_MS = 30 * 60_000;
 const FINISHED_SWEEP_RETRY_MS = 60_000;
 
-type Maintenance = Pick<RoomManager, 'close' | 'reclaimFinishedRooms' | 'reclaimExpiredGuests' | 'drain' | 'dispose'>;
+type Maintenance = Pick<RoomManager, 'close' | 'abort' | 'reclaimFinishedRooms' | 'reclaimExpiredGuests' | 'drain' | 'dispose'>;
 type LifecycleDeps = Pick<RoomManagerDeps,
   'queue' | 'inviteToken' | 'finishedRoomTtlMs' | 'onChange' | 'onRoomDisposed' | 'repository' | 'liveStorytelling' |
   'now' | 'onGameFinished' | 'onRoomEnded' | 'flushArchive'>;
@@ -200,13 +200,26 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
     chats.delete(id);
     invitations.revoke(id);
   };
-  /** 关闭终局房间时丢弃进程内会话；网关已在对局结束时封闭，close 是幂等收尾。 */
+  /** 释放会话并关闭仍在等待的决策。已结算的会话可安全重复关闭网关。 */
   const reclaimSession = (id: RoomId): void => {
     const session = sessions.get(id);
     if (!session) return;
     sessions.delete(id);
     try { session.close(); }
     finally { disposeRoom(id, session.gameId); }
+  };
+  // 写队列可能正等待玩家或说书人决策。先按版本删除，只有删除成功才能打断会话，
+  // 这样并发结算、房主变化或删除失败时不会破坏仍有效的房间。
+  const discardPlayingRoom = async ({ id, version }: Room): Promise<boolean> => {
+    const gameId = sessions.get(id)?.gameId;
+    if (!await deps.repository.delete(id, version)) return false;
+    try { reclaimSession(id); }
+    finally {
+      releaseRoomState(id);
+      notify(id);
+      if (gameId) await deps.flushArchive?.(gameId);
+    }
+    return true;
   };
   /**
    * 按终局时间回收 finished 房间：客户端不会可靠地发送离开，所以不依赖任何
@@ -350,6 +363,23 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
   };
 
   const maintenance: Maintenance = {
+    async abort(id, actorId, gameId) {
+      const session = sessions.get(id);
+      const room = await find(id);
+      requireHost(room, actorId);
+      assertRoomAction(room, 'game');
+      if (disposed || !session || session !== sessions.get(id) || session.gameId !== gameId) {
+        throw new RoomError('invalid-game', 'game changed before abort');
+      }
+      if (session.lifecycle === 'ended') throw new RoomError('game-ended', 'game has ended');
+      const draft = cloneRoom(room);
+      transitionRoom(draft, 'reclaim');
+      draft.members = [];
+      if (!await discardPlayingRoom(room)) {
+        throw new RoomError('version-conflict', 'room changed; reload before retrying');
+      }
+      return roomView(draft);
+    },
     async close(id, actorId) {
       const gameId = sessions.get(id)?.gameId;
       const view = await changeIn(loadClosable, id, (room) => {
@@ -380,16 +410,10 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
         if (!expired.size) continue;
         const room = await deps.repository.find(snapshot.id);
         if (!room || room.instanceId !== snapshot.instanceId) continue;
-        // 已开局且失去唯一说书人或所有真人时，写队列可能正在等他们决策。用版本删除避免误关已经变化的房间。
+        // 已开局且失去唯一说书人或所有真人时，中止对局并解散房间。
         if (room.status === 'playing' && (room.members.every(m => m.ai || expired.has(m.accountId))
           || (room.storyteller.kind === 'human' && expired.has(room.storyteller.accountId)))) {
-          if (await deps.repository.delete(room.id, room.version)) {
-            const gameId = sessions.get(room.id)?.gameId;
-            reclaimSession(room.id);
-            releaseRoomState(room.id);
-            notify(room.id);
-            if (gameId) await deps.flushArchive?.(gameId);
-          }
+          await discardPlayingRoom(room);
           continue;
         }
         try {

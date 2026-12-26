@@ -196,6 +196,8 @@ export interface RoomManager {
    * 唯一例外是对局无法继续的 `playing` 房间（本地会话缺失或网关已封），允许房主回收。
    */
   close(roomId: RoomId, actorId: AccountId): Promise<RoomView>;
+  /** 房主中止指定的进行中对局并解散房间，不判胜负、不触发终局战绩。 */
+  abort(roomId: RoomId, actorId: AccountId, gameId: GameId): Promise<RoomView>;
 
   /** 所有成员可读的准备快照：剧本与进度聚合，不含角色预设与待办选择。 */
   getSetup(roomId: RoomId, actorId: AccountId): Promise<RoomSetupView>;

@@ -1182,8 +1182,63 @@ describe('room preparation and game start', () => {
       .rejects.toMatchObject({ code: 'room-not-found' });
   });
 
+  it('lets the host abort a dealt AI game with a guest without awarding a result', async () => {
+    const finished: FinishedGame[] = [];
+    const { manager, roomId } = await prepare({
+      players: [{ ...bob, guest: true }, ...FIVE.slice(1)],
+      deps: {
+        aiAvailable: async () => true,
+        decideStoryteller: () => async () => { throw new Error('unexpected decision'); },
+        onGameFinished: game => { finished.push(game); },
+      },
+    });
+    await manager.chooseStoryteller(roomId, host.accountId, 'ai');
+    const stale = createTestGameIds('previous')();
+    await expect(manager.abort(roomId, host.accountId, stale)).rejects.toMatchObject({ code: 'game-not-started' });
+    const { gameId } = await manager.startGame(roomId, host.accountId).completed;
+    await expect(manager.abort(roomId, host.accountId, stale)).rejects.toMatchObject({ code: 'invalid-game' });
+    await expect(manager.dispatch(roomId, host.accountId, {
+      type: 'forceEnd', winner: 'good', reason: '房主不能指定赢家',
+    }).completed).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(manager.abort(roomId, host.accountId, gameId)).resolves.toMatchObject({ status: 'closed', members: [] });
+    expect(await manager.active(bob.accountId)).toBeNull();
+    expect(finished).toEqual([]);
+  });
+
+  it('lets only the current host abort while another storyteller is waiting on a night decision', async () => {
+    const registry = createTestRegistry();
+    registry.register({ id: 'imp', team: 'demon', firstNightOrder: 1, hooks: {
+      onFirstNight: async ctx => { await ctx.storyteller.decide({ type: 'chooseAlignment', prompt: '裁决阵营' }); },
+    } });
+    const finished: FinishedGame[] = [];
+    const { manager, roomId } = await prepare({
+      presets: START_ROLES, deps: { registry, onGameFinished: game => { finished.push(game); } },
+    });
+    await manager.transferHost(roomId, host.accountId, bob.accountId);
+    const { gameId } = await startTestGame(manager, roomId, host.accountId).completed;
+    const night = manager.dispatch(roomId, host.accountId, { type: 'enterNight' });
+    await night.accepted;
+    await waitForPendingDecision(manager, roomId, host.accountId);
+    await expect(promptly(manager.abort(roomId, host.accountId, gameId))).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(promptly(manager.abort(roomId, bob.accountId, gameId))).resolves.toMatchObject({ status: 'closed', members: [] });
+    await expect(night.completed).rejects.toThrow();
+    await expect(manager.get(roomId, watcher.accountId)).rejects.toMatchObject({ code: 'room-not-found' });
+    expect(finished).toEqual([]);
+  });
+
+  it('keeps the daytime session usable if abort loses the room version check', async () => {
+    const repository = createInMemoryRoomRepository();
+    const { manager, roomId, started } = await startFiveSeatGame('day', { repository });
+    const remove = repository.delete;
+    repository.delete = async () => false;
+    await expect(manager.abort(roomId, host.accountId, started.gameId)).rejects.toMatchObject({ code: 'version-conflict' });
+    repository.delete = remove;
+    await manager.dispatch(roomId, host.accountId, { type: 'nominations' }).completed;
+    await expect(manager.abort(roomId, host.accountId, started.gameId)).resolves.toMatchObject({ status: 'closed' });
+  });
+
   it('closes a finished room and reclaims its in-process session', async () => {
-    const { manager, roomId } = await startFiveSeatGame('dealt');
+    const { manager, roomId, started } = await startFiveSeatGame('dealt');
 
     await expect(manager.close(roomId, host.accountId))
       .rejects.toMatchObject({ code: 'room-started' });
@@ -1192,6 +1247,8 @@ describe('room preparation and game start', () => {
       type: 'forceEnd', winner: 'good', reason: '测试终局',
     }).completed;
     expect((await manager.getGameView(roomId, host.accountId)).kind).toBe('storyteller');
+    await expect(manager.abort(roomId, host.accountId, started.gameId))
+      .rejects.toMatchObject({ code: 'game-ended' });
     await expect(manager.close(roomId, bob.accountId))
       .rejects.toMatchObject({ code: 'forbidden' });
 

@@ -95,6 +95,14 @@ export function createRoomHandlers(ctx: CommandContext) {
       }
       return ctx.send({ type: 'room.close', payload: { roomId: ctx.roomId } });
     },
+    abortRoom: ({ gameId }) => {
+      if (!ctx.roomHost()) throw new Error('仅房主可以中止对局并解散房间');
+      const latest = ctx.latest();
+      if (latest?.room.status !== 'playing' || latest.game?.id !== gameId || latest.game.lifecycle === 'ended') {
+        throw new Error('对局已变化，请重新核对房间状态');
+      }
+      return ctx.send({ type: 'room.abort', payload: { roomId: ctx.roomId, gameId } });
+    },
     addSeat: () => {
       ctx.requireSetup();
       return ctx.send({ type: 'room.addSeat', payload: { roomId: ctx.roomId } });

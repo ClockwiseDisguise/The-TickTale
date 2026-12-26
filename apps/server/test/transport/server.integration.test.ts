@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION, clientRequestSchema, serverMessageSchema, type ClientRequest, type DecisionDto, type JournalPageDto, type SnapshotDto, type ServerResponse } from '@ticktale/protocol';
 import { createTestServer, captchaInput, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
-import { type InformationPlan, type JournalEntry, createDecisionGateway } from '@ticktale/core';
+import { type AccountId, type GameId, type InformationPlan, type JournalEntry, createDecisionGateway } from '@ticktale/core';
 import { createOfficialRegistry, fortuneTeller, troubleBrewingCatalogue } from '@ticktale/characters';
 import { createScriptedStoryteller } from '../support/scripted-storyteller.js';
 
@@ -875,6 +875,33 @@ it('labels a dissolved room notification for remaining members', async () => {
   expect((await host.request('room.close', { roomId })).ok).toBe(true);
   expect(await removed).toBe('closed');
 });
+
+it('lets the current room host abort a pending night without awarding a win or recording stats', async () => {
+  const { server, host: storyteller, peers, roomId } = await preparedRoom();
+  const host = peers[1]!;
+  const room = await storyteller.snapshot(s => s.room.members.some(member => member.seat === 1));
+  const playerId = room.room.members.find(member => member.seat === 1)!.accountId as AccountId;
+  expect(await storyteller.request('room.transferHost', { roomId, targetId: playerId })).toMatchObject({ ok: true });
+  expect(await storyteller.request('game.start', { roomId, configuration: testSetup() })).toMatchObject({ ok: true });
+  const ready = await host.snapshot(s => s.game?.lifecycle === 'ready' && !s.game.busy);
+  const gameId = ready.game!.id as GameId;
+  expect(await storyteller.request('room.abort', { roomId, gameId })).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+  expect(await storyteller.request('game.command', { roomId, command: { type: 'enterNight' } })).toMatchObject({ ok: true });
+  await storyteller.snapshot(s => !!s.game?.decisions.length);
+
+  const removals = peers.map(peer => new Promise<string>(resolve => peer.socket.on('message', data => {
+    const message = JSON.parse(data.toString());
+    if (message.type === 'room.removed' && message.roomId === roomId) resolve(message.reason);
+  })));
+  expect(await host.request('room.abort', { roomId, gameId })).toMatchObject({ ok: true, result: { status: 'closed', members: [] } });
+  expect(await Promise.all(removals)).toEqual(peers.map(() => 'closed'));
+  expect(await host.request('room.mine', {})).toMatchObject({ ok: true, result: { activeRoom: null } });
+  expect(await server.services.gameArchive.detail({ kind: 'admin' }, gameId)).toMatchObject({
+    status: 'interrupted', winner: null, revealed: false,
+  });
+  expect(await server.services.gameStats.getStats(playerId)).toMatchObject({ total: { games: 0, wins: 0 } });
+  expect(await server.services.gameStats.getHistory(playerId)).toMatchObject({ recent: [] });
+}, 30_000);
 
 it('lets the host rename the room in the lobby and during play', async () => {
   const { host, peers, roomId } = await preparedRoom();

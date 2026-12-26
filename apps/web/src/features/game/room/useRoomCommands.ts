@@ -69,6 +69,12 @@ export function useRoomCommands({ adapter, active, draftNotices, departure, fini
     try {
       // 确认弹窗和选择器可能跨越多次快照更新，提交时重新检查连接与占用状态。
       const snapshot = adapter.getSnapshot();
+      // 上一项操作可能正等待玩家或 AI。中止不依赖其完成，仍须避免重复离房。
+      if (command.type === 'abortRoom') {
+        if (snapshot.network.connection !== 'connected' || departure.current !== 'idle') throw new Error(waitMessage);
+        void depart(command);
+        return true;
+      }
       const local = localCommands.has(command.type);
       if (!local && writeBlocked(snapshot)) throw new Error(waitMessage);
       const result = adapter.dispatch(bindCommand(command, snapshot));
@@ -89,16 +95,26 @@ export function useRoomCommands({ adapter, active, draftNotices, departure, fini
     }
   }
 
-  async function leaveRoom() {
-    if (writeBlocked(adapter.getSnapshot())) { notify(waitMessage, 'info'); return; }
+  function departureFailed(error: unknown) {
+    // room.removed 可能先于请求响应到达，连接关闭时已完成离房。
+    if (departure.current === 'done') return;
+    departure.current = 'idle';
+    reportError(error);
+  }
+
+  async function depart(command: Extract<Command, { type: 'leave' | 'abortRoom' }>) {
     departure.current = 'pending';
     try {
-      await adapter.dispatch({ type: 'leave' });
+      await adapter.dispatch(command);
       finishDeparture();
     } catch (error) {
-      departure.current = 'idle';
-      notify(error instanceof Error ? error.message : '离开房间失败，请重试', 'error');
+      departureFailed(error);
     }
+  }
+
+  function leaveRoom() {
+    if (writeBlocked(adapter.getSnapshot())) { notify(waitMessage, 'info'); return; }
+    return depart({ type: 'leave' });
   }
 
   return { send, leaveRoom };

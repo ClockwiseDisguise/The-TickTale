@@ -37,6 +37,16 @@ it.each([true, false])('lets the storyteller allow or block the current private 
   expect(game.commands).toEqual([{ type: 'reviewDeclaration', id: 'review-1', actorId: '1', value: 1, yes: allow }]);
 });
 
+it('keeps the host abort control accessible inside a blocking declaration review', () => {
+  const state = playerSnapshot({ phase: 'day', gameId: 'review-game', rolesDealt: true, isRoomHost: true, pendingDeclarationReview: review });
+  state.roomMembers[0] = { ...state.roomMembers[0]!, host: true };
+  const game = openRoom(state);
+  const waiting = within(screen.getByRole('dialog', { name: title }));
+  fireEvent.click(waiting.getByRole('button', { name: '中止并解散' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认中止并解散' }));
+  expect(game.commands).toEqual([{ type: 'abortRoom', gameId: state.gameId }]);
+});
+
 it('keeps the author waiting, acknowledges a block across refresh, and preserves the used daily chance', () => {
   const base = playerSnapshot({ phase: 'day', gameId: 'review-game', pendingDeclarationReview: review, usedDeclarationsToday: ['slayer', 'statement'] });
   const state = { ...base, script: { ...base.script!, roles: [...base.script!.roles, 'Slayer'] } };
@@ -46,6 +56,7 @@ it('keeps the author waiting, acknowledges a block across refresh, and preserves
   expect(waiting.textContent).toContain('请等说书人确认你的声明。');
   expect(within(waiting).queryByRole('button', { name: '确认声明' })).toBeNull();
   expect(within(waiting).queryByRole('button', { name: '继续' })).toBeNull();
+  expect(within(waiting).queryByRole('button', { name: '中止并解散' })).toBeNull();
   const blocked = { ...state, pendingDeclarationReview: undefined, declarationReviewResult: { id: review.id, actor: 1, day: 1, allowed: false } };
   game.update(blocked);
   expect(screen.getByRole('dialog', { name: title }).textContent).toContain('已驳回该声明');

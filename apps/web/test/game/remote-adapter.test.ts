@@ -1161,6 +1161,24 @@ it('lets only the room host dissolve a lobby or finished room', async()=>{
   expect(()=>player.dispatch({type:'close'})).toThrow('仅房主可以解散房间');
 });
 
+it('binds a room abort to the active game and room host independently of the storyteller', async () => {
+  const host = start(true);
+  const data = live([], true);
+  const command = { type: 'abortRoom', gameId: data.game!.id } as const;
+  transport.receive(data);
+  expect(() => host.dispatch(command)).toThrow('仅房主');
+  data.room.hostId = 'p1';
+  data.room.storyteller = { kind: 'ai' };
+  transport.receive(data);
+  expect(() => host.dispatch({ ...command, gameId: 'previous' })).toThrow('已变化');
+  await host.dispatch(command);
+  expect(transport.request).toHaveBeenCalledWith({ type: 'room.abort', payload: { roomId: room.id, gameId: data.game!.id } });
+  data.game!.lifecycle = 'ended';
+  transport.receive(data);
+  expect(() => host.dispatch(command)).toThrow('已变化');
+  expect(transport.request.mock.calls.filter(([request]) => request.type === 'room.abort')).toHaveLength(1);
+});
+
 it('lets a member leave the lobby but blocks hosts, storytellers and active games', async()=>{
   const player=start(true); const lobby=live([],true); lobby.game=null; lobby.room.status='lobby'; transport.receive(lobby);
   await player.dispatch({type:'leave'});

@@ -42,7 +42,7 @@ function navigate(name: string) { fireEvent.click(navigation().getByRole('button
 
 it.each([true, false])('offers separate end actions in the mobile menu or desktop management tab (compact=%s)', small => {
   compact = small;
-  const store = mount(hostSnapshot({ phase: small ? 'night' : 'day',
+  const store = mount(hostSnapshot({ phase: small ? 'night' : 'day', gameId: 'game-1', rolesDealt: true,
     roomMembers: [{ id: 'host', name: '房主', seat: null, host: true, storyteller: true, self: true }],
   }));
   expect(screen.queryByRole('button', { name: /结束对局|解散房间/ })).toBeNull();
@@ -54,7 +54,7 @@ it.each([true, false])('offers separate end actions in the mobile menu or deskto
   expect(panel.getByText(/房主.*所有成员返回大厅/)).toBeTruthy();
   fireEvent.keyDown(info, { key: 'Escape' });
   expect(info.getAttribute('aria-expanded')).toBe('false');
-  expect(panel.getByRole<HTMLButtonElement>('button', { name: '解散房间' }).disabled).toBe(true);
+  expect(panel.getByRole<HTMLButtonElement>('button', { name: '中止并解散' }).disabled).toBe(false);
   const finish = panel.getByRole('button', { name: '结束对局' });
   fireEvent.click(finish);
   if (small) expect(screen.queryByRole('group', { name: '房间选项' })).toBeNull();
@@ -66,7 +66,7 @@ it.each([true, false])('offers separate end actions in the mobile menu or deskto
   expect(store.commands).toContainEqual(expect.objectContaining({ type: 'forceFinish', faction: 'evil' }));
 });
 
-it('keeps disbanding limited to the room host before and after play and drops stale confirmations', () => {
+it('switches the room host between disbanding and aborting and drops stale confirmations', () => {
   const initial = playerSnapshot({ phase: 'setup', isRoomHost: true });
   initial.roomMembers[0] = { ...initial.roomMembers[0]!, host: true };
   const store = mount(initial);
@@ -74,14 +74,44 @@ it('keeps disbanding limited to the room host before and after play and drops st
   fireEvent.click(menu);
   expect(screen.queryByRole('button', { name: '结束对局' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '解散房间' }));
-  act(() => store.replace({ ...initial, phase: 'night', rolesDealt: true }));
+  const dealt = { ...initial, gameId: 'one', rolesDealt: true, lifecycle: 'ready' as const };
+  act(() => store.replace(dealt));
   expect(screen.queryByRole('dialog', { name: '解散房间' })).toBeNull();
   fireEvent.click(menu);
-  expect(screen.queryByRole('button', { name: /解散房间|结束对局/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '中止并解散' }));
+  expect(screen.getByRole('dialog', { name: '中止对局并解散房间' })).toBeTruthy();
+  act(() => store.replace({ ...dealt, gameId: 'two' }));
+  expect(screen.queryByRole('dialog', { name: '中止对局并解散房间' })).toBeNull();
+  fireEvent.click(menu);
+  fireEvent.click(screen.getByRole('button', { name: '中止并解散' }));
   act(() => store.replace({ ...initial, phase: 'finished', winner: 'good' }));
+  expect(screen.queryByRole('dialog', { name: '中止对局并解散房间' })).toBeNull();
+  fireEvent.click(menu);
   expect(screen.getByRole('button', { name: '解散房间' })).toBeTruthy();
   expect(screen.queryByRole('dialog', { name: '解散房间' })).toBeNull();
-  expect(store.commands.some(command => command.type === 'close')).toBe(false);
+  expect(store.commands).toEqual([]);
+});
+
+it.each([true, false])('lets a non-storyteller host abort without selecting a winner even while waiting (compact=%s)', small => {
+  compact = small;
+  const snapshot = playerSnapshot({ phase: small ? 'night' : 'day', storytellerKind: small ? 'ai' : 'human',
+    isRoomHost: true, gameId: 'current', rolesDealt: true, paused: true });
+  snapshot.roomMembers[0] = { ...snapshot.roomMembers[0]!, host: true };
+  snapshot.roomMembers[1] = { ...snapshot.roomMembers[1]!, guest: true };
+  const store = mount({ ...snapshot, network: { ...snapshot.network, busy: true } });
+  function open() {
+    fireEvent.click(small ? screen.getByRole('button', { name: '更多设置' }) : screen.getByRole('tab', { name: '房间管理' }));
+    expect(screen.queryByRole('button', { name: '结束对局' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '中止并解散' }));
+    return within(screen.getByRole('dialog', { name: '中止对局并解散房间' }));
+  }
+  fireEvent.click(open().getByRole('button', { name: '取消' }));
+  const dialog = open();
+  expect(dialog.getByText(/不判定胜负，不计入战绩/)).toBeTruthy();
+  expect(dialog.queryByRole('radio')).toBeNull();
+  expect(store.commands).toEqual([]);
+  fireEvent.click(dialog.getByRole('button', { name: '确认中止并解散' }));
+  expect(store.commands).toEqual([{ type: 'abortRoom', gameId: 'current' }]);
 });
 
 it('retains Dreamer role selection through mobile panel switches and live snapshots', () => {

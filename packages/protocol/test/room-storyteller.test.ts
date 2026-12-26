@@ -28,6 +28,17 @@ it('creates rooms without client-supplied storyteller identity or hosting defaul
   }
 });
 
+it('binds a room abort to one game without accepting a winner or host identity', () => {
+  const abort = (payload: object) => clientRequestSchema.safeParse({
+    version: PROTOCOL_VERSION, kind: 'request', type: 'room.abort', requestId: 'abort', payload,
+  }).success;
+  const target = { roomId: room.id, gameId: 'game-1' };
+  expect(abort(target)).toBe(true);
+  expect(abort({ roomId: room.id })).toBe(false);
+  expect(abort({ ...target, winner: 'good' })).toBe(false);
+  expect(abort({ ...target, actorId: 'host' })).toBe(false);
+});
+
 it('projects AI seats and rejects AI members that are unseated or own the room', () => {
   const ai = { accountId: 'ai_0123456789ab', displayName: 'AI 玩家 2号', seat: 2, joinedAt: 0, ai: true };
   const aiRoom = { ...room, members: [...room.members, ai] };

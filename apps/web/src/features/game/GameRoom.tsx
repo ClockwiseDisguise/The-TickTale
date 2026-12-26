@@ -184,12 +184,12 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   const preparing = isPreparing(snapshot);
   const managesRoom = roomManagement && roomHost;
   const managesGame = host && snapshot.storytellerKind === 'human';
-  const endAction = !active || tour || publicDeclarationOpen ? undefined
-    : managesRoom && (preparing || snapshot.phase === 'finished') ? 'close'
-    : managesGame && (snapshot.phase === 'day' || snapshot.phase === 'night') ? 'forceFinish'
-    : undefined;
+  const roomAction = !active || tour || !managesRoom ? undefined
+    : preparing || snapshot.phase === 'finished' ? 'close'
+    : !simulation && !live && snapshot.gameId ? 'abortRoom' : undefined;
+  const canFinish = active && !tour && !publicDeclarationOpen && managesGame && (snapshot.phase === 'day' || snapshot.phase === 'night');
   const dialogs = useRoomDialogs({
-    snapshot, publicDeclarationOpen, endAction, canManageAccess, shouldCheckHostAi, profileId: room.profile.id, aiConfigIssue, resetSelection,
+    snapshot, publicDeclarationOpen, roomAction, canFinish, canManageAccess, shouldCheckHostAi, profileId: room.profile.id, aiConfigIssue, resetSelection,
   });
   const {
     dialog, setDialog, closeDialog, confirm, managedSeat, noteSeat, seatNotesActive, showPublicClaimEntry, blockingDialog,
@@ -283,10 +283,13 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     onLogout: logout,
   };
   const endBlocked = remoteWriteBlocked(snapshot) || !!live?.busy || !!selection;
-  const endOptions: RoomEndOptions | undefined = endAction ? {
-    showDisband: managesRoom, showFinish: managesGame, action: endAction, disabled: endBlocked,
-    open: action => setDialog({ kind: 'end', action }),
+  const abortDisabled = snapshot.network.connection !== 'connected';
+  const endOptions: RoomEndOptions | undefined = roomAction || canFinish ? {
+    showFinish: managesGame, canFinish, roomAction, disabled: endBlocked, abortDisabled,
+    open: action => setDialog({ kind: 'end', action, gameId: snapshot.gameId }),
   } : undefined;
+  const declarationAbort = roomAction === 'abortRoom' && <button type="button" className="button button--secondary"
+    aria-haspopup="dialog" disabled={abortDisabled} onClick={() => endOptions?.open('abortRoom')}>中止并解散</button>;
 
   function openSeats() {
     showTable('status');
@@ -383,15 +386,16 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
             tutorial: startTutorial, help: exitGuest ? () => setGuestHelpOpen(true) : undefined,
             restart: onRestart, restartDisabled: endBlocked, leave,
           } : undefined,
-          endOptions: isCompactViewport ? endOptions : undefined,
+          endOptions: isCompactViewport || (selection && roomAction === 'abortRoom') ? endOptions : undefined,
           canRename: roomManagement && snapshot.isRoomHost === true, onRename: () => setDialog({ kind: 'rename' }),
           canSetRoomKey: canManageAccess, onSetRoomKey: () => setDialog({ kind: 'roomKey' }),
           onAccessSettings: canManageAccess ? () => setDialog({ kind: 'invite', panel: 'settings' }) : undefined,
         },
       }}
       actions={{ render: renderDynamicTab, chatUnread, storytellerHasPendingDecision }} />
-    {dialog?.kind === 'end' && dialog.action === endAction && <RoomEndDialog action={dialog.action} disabled={endBlocked}
-      send={send} onClose={() => closeDialog('end')} />}
+    {dialog?.kind === 'end' && dialog.gameId === snapshot.gameId && (dialog.action === 'forceFinish' ? canFinish : dialog.action === roomAction) &&
+      <RoomEndDialog action={dialog.action} gameId={dialog.gameId} disabled={dialog.action === 'abortRoom' ? abortDisabled : endBlocked}
+        send={send} onClose={() => closeDialog('end')} />}
     {active && isPhone && !tour && snapshot.network.connection === 'connected' &&
       <MobilePhaseTransition phase={snapshot.phase} />}
     {guestHelpOpen && <GuestHelp start={startTutorial} onClose={() => setGuestHelpOpen(false)} />}
@@ -442,13 +446,13 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       onClose={() => closeDialog('seat')} send={send} confirm={confirm} />}
     {!live && resultKey && <SettlementNotice key={resultKey} storageKey={resultKey} snapshot={snapshot}
       active={active && !publicDeclarationOpen} onViewSettlement={viewSettlement} />}
-    {active && publicDeclarationOpen && !publicDeclaration && <DeclarationFlowDialog
+    {active && publicDeclarationOpen && !publicDeclaration && <DeclarationFlowDialog abortControl={declarationAbort}
       key={declarationReview.review?.id ?? declarationReview.outcome?.id ?? snapshot.declarationReviewDetails?.id} snapshot={snapshot} review={declarationReview.review} outcome={declarationReview.outcome}
       presentation={declarationPublication.presentation} now={now}
       begin={begin} processingAction={privateDeclarationProcessing && host ? snapshot.queue.find(action => action.decision && ['active', 'delegated'].includes(action.status)) : undefined}
       picker={privateDeclarationProcessing ? declarationPicker : undefined}
       send={send} onContinue={declarationPublication.presentation ? declarationPublication.acknowledge : declarationReview.acknowledge} />}
-    {active && publicDeclarationOpen && publicDeclaration && <PublicDeclarationDialog key={(snapshot.gameId ?? snapshot.startedAt) + ':' + publicDeclaration.declaration.actor + ':' + publicDeclaration.declaration.intentId}
+    {active && publicDeclarationOpen && publicDeclaration && <PublicDeclarationDialog abortControl={declarationAbort} key={(snapshot.gameId ?? snapshot.startedAt) + ':' + publicDeclaration.declaration.actor + ':' + publicDeclaration.declaration.intentId}
       snapshot={snapshot} declaration={publicDeclaration.declaration} result={publicDeclaration.result} interrupted={publicDeclaration.interrupted}
       storytellerAction={declarationAction} send={send} begin={begin} now={now}
       onContinue={() => { cancelSelection(); continueDeclaration(); }}
