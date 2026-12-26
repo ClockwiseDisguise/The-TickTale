@@ -1,24 +1,47 @@
 import type { PlayerActionTask, PlayerContext } from './types.js';
 
+// informPlayer sends the twin's partner a setup receipt, without the sender's
+// display role. An ability result, quote or Savant statement is not that receipt.
+export function knownTwinPartner({ information, self }: PlayerContext): number | undefined {
+  for (let i = information.length - 1; i >= 0; i--) {
+    const text = information[i]!.text.trim();
+    const partner = /^收到设置信息：(\d+)号的角色是(?:镜像|邪恶)双子。$/u.exec(text)
+      ?? (self.role === 'eviltwin' && /^我当时是(?:镜像|邪恶)双子，收到设置信息：(\d+)号的角色是[^，。]+。$/u.exec(text));
+    if (partner && Number(partner[1]) !== self.seat) return Number(partner[1]);
+  }
+  return undefined;
+}
+
 // Keep the claimant attached to the words. A Dreamer result such as
 // "2号是博学者或邪恶双子" alone does not identify a pair.
 function twinClaims(text: string, from: number, twins: Set<number>) {
   if (!text.includes('双子')) return;
-  const pair = /(?<!\d)(\d+)号?(?:和|与|跟|、|\/)(\d+)号?(?:这对|是|为|互指|互认|对跳|是对|是一对)?(?:镜像|邪恶|善良)?双子/u.exec(text)
-    ?? /双子(?:是|为|[:：])(\d+)号?(?:和|与|跟|、|\/)(\d+)号/u.exec(text);
-  if (pair) {
-    twins.add(Number(pair[1]));
-    twins.add(Number(pair[2]));
-    return;
-  }
-  const claim = /(?<!\d)(\d+)号(?:的角色)?(?:就是|是|为|是我的|和我(?:是|互认)?)?(?:镜像|邪恶|善良|好|坏)?双子/u.exec(text)
-    ?? /(?:我的(?:镜像|邪恶|善良)?双子|我是(?:善良|好)双子[，,]?(?:另一半|对面)|邪恶双子)(?:就是|是|为)?(\d+)号/u.exec(text);
-  if (claim) {
-    twins.add(Number(claim[1]));
-    const reporter = /(?<!\d)(\d+)号(?:说|报|称|指|认|开局|告诉我)/u.exec(text);
-    twins.add(reporter ? Number(reporter[1]) : from);
-  } else if (/我(?:就是|是|认|跳)(?:镜像|邪恶|善良|好|坏)?双子/u.test(text)) {
-    twins.add(from);
+  for (const line of text.split(/[。！!；;]/u)) {
+    if (!line.includes('双子') || /双子(?:[，,、]?(?:或|还是|也可能)|[？?]|吗|么)|(?:或|还是)(?:镜像|邪恶|善良)?双子/u.test(line)) continue;
+    if (/(?:如果|假设|怀疑|猜测|也许|可能是?)\d+号?[^，,]{0,12}双子|双子[^，,]{0,12}二选一/u.test(line)) continue;
+    const pair = /(?<!\d)(\d+)号?(?:和|与|跟|、|\/)(\d+)号?(?:这对|是|为|互指|互认|对跳|是对|是一对|有)?(?:镜像|邪恶|善良)?双子/u.exec(line)
+      ?? /双子(?:是|为|[:：])(\d+)号?(?:和|与|跟|、|\/)(\d+)号/u.exec(line);
+    if (pair) {
+      twins.add(Number(pair[1]));
+      twins.add(Number(pair[2]));
+      continue;
+    }
+    const reporter = /(?<!\d)(\d+)号(?:说|报|称|指|认|开局|告诉我)/u.exec(line);
+    const claimant = reporter ? Number(reporter[1]) : from;
+    const namedRisk = /(?<![\d和跟与])(\d+)号(?:有|存在|涉及)(?:镜像|邪恶|善良)?双子风险/u.exec(line);
+    if (namedRisk) {
+      twins.add(Number(namedRisk[1]));
+      continue;
+    }
+    const claim = /我(?:和|跟|与)(\d+)号?(?:是|是一对|是对|互为|有|存在)?(?:镜像|邪恶|善良)?双子/u.exec(line)
+      ?? /(?<!\d)(\d+)号(?:的角色)?(?:就是|是|为|是我的|(?:和|跟|与)我(?:是|互认|有|是一对)?)?(?:镜像|邪恶|善良|好|坏)?双子/u.exec(line)
+      ?? /(?:我的(?:镜像|邪恶|善良)?双子|我是(?:善良|好)双子[，,]?(?:另一半|对面)|邪恶双子)(?:就是|是|为)?(\d+)号/u.exec(line);
+    if (claim) {
+      twins.add(Number(claim[1]));
+      twins.add(claimant);
+    } else if (/我(?:就是|是|认|跳)(?:镜像|邪恶|善良|好|坏)?双子|我(?:这边|身上)?(?:有|存在|涉及)(?:镜像|邪恶|善良)?双子风险/u.test(line)) {
+      twins.add(claimant);
+    }
   }
 }
 
@@ -43,8 +66,12 @@ export function detectVisibleRiskFlags(
     if (claim?.[1] === '圣徒') saints.add(from);
     if (claim?.[1] === '镇长') mayors.add(from);
   };
-  for (const rows of [context.publicChat, context.currentCourtSpeeches ?? [], context.privateChat]) {
+  for (const rows of [context.publicChat, context.currentCourtSpeeches ?? []]) {
     for (const row of rows) if (typeof row.from === 'number') scan(row.from, row.text);
+  }
+  for (const row of context.privateChat) {
+    if (row.channel === 'direct' && row.from !== self.seat && row.to !== self.seat) continue;
+    if (typeof row.from === 'number') scan(row.from, row.text);
   }
   for (const day of context.publicLedger.days) {
     for (const event of day.publicEvents ?? []) {
@@ -55,11 +82,17 @@ export function detectVisibleRiskFlags(
     }
   }
   if (roles.has('eviltwin')) {
+    const partner = knownTwinPartner(context);
+    if (partner !== undefined) {
+      twins.add(self.seat);
+      twins.add(partner);
+    }
+    // A direct ability reading warrants caution without establishing a formal pair.
     for (const receipt of context.information) {
-      twinClaims(receipt.text, self.seat, twins);
-      if (self.role === 'eviltwin') {
-        const partner = /(?<!\d)(\d+)号的角色是/u.exec(receipt.text);
-        if (partner) twins.add(Number(partner[1]));
+      const reading = /^收到能力信息：(\d+)号的角色是(?:镜像|邪恶)双子。$/u.exec(receipt.text.trim());
+      if (reading) {
+        twins.add(Number(reading[1]));
+        twins.add(self.seat);
       }
     }
   }

@@ -11,6 +11,7 @@ import {
   parseTurnOutput, type PlayerActionAnswer, type PlayerCallOptions, type PlayerRequestTask,
   type PlayerState, type PlayerStatePatch, type PlayerTask, type PlayerTurnResult, type SpeechAnswer, type StateScope,
 } from '@ticktale/llm/player';
+import type { TurnAudit } from './turn-audit.js';
 import { createSeatStateStore, type SeatStateSnapshot } from './room-ai-state.js';
 
 type Answer = SpeechAnswer | PlayerActionAnswer;
@@ -30,6 +31,7 @@ type Settlement = 'accepted' | 'discarded' | 'cancelled';
 const priority = { optional: 0, defense: 1, mandatory: 2 } as const;
 
 export interface SeatTurn {
+  readonly audit?: TurnAudit;
   readonly requestId: string;
   readonly requestTask: PlayerRequestTask;
   readonly priority: keyof typeof priority;
@@ -48,7 +50,7 @@ export interface SeatTurn {
   lookup(): Promise<Effect>;
 }
 
-export interface SeatEffect extends Pick<SeatTurn, 'requestId' | 'priority' | 'deadlineAt' | 'signal' | 'refresh' | 'valid' | 'lookup'> {
+export interface SeatEffect extends Pick<SeatTurn, 'audit' | 'requestId' | 'priority' | 'deadlineAt' | 'signal' | 'refresh' | 'valid' | 'lookup'> {
   write(canPublish: () => boolean): Promise<Effect>;
 }
 
@@ -96,6 +98,12 @@ export function createSeatTurns(options: {
       : 'unknown');
     try { options.onSettlement?.(job.turn.requestId, execution, evidence); } catch { /* Observation cannot affect settlement. */ }
     job.phase = 'done';
+    const audit = job.turn.audit;
+    if (audit) {
+      if (disposed) audit.cancel('disposed');
+      else if (execution === 'expired') audit.cancel('deadline_exceeded');
+      audit.finish(outcome);
+    }
     job.cleanup();
     if (owner === job) owner = undefined;
     else {
@@ -165,12 +173,15 @@ export function createSeatTurns(options: {
       job.revision = before.revision;
       const resolveThinkingDeadline = turn.resolveThinkingDeadline;
       const call = { gameId, playerId, requestId: turn.requestId, requestTask: turn.requestTask,
+        ...(turn.audit && { onPrompt: turn.audit.prompt }),
         get deadlineAt() { return job.deadlineAt; }, signal: job.controller.signal,
         ...(resolveThinkingDeadline && { requestThinkingWindow(minimumMs: number) {
           if (job.phase === 'draft' && eligible(job)) job.setDeadline(resolveThinkingDeadline(minimumMs));
         } }) };
       const turnScope = options.day ? { ...scope, day: options.day() } : scope;
+      turn.audit?.start();
       const result = await turn.generate(structuredClone(before), call);
+      turn.audit?.answer(result.answer, result.styleAngle);
       if (!eligible(job)) return finish(job, 'cancelled');
       if (result.gameId !== gameId || result.playerId !== playerId || result.requestId !== turn.requestId)
         return finish(job, 'discarded');
@@ -188,8 +199,9 @@ export function createSeatTurns(options: {
       try { effect = await turn.write(parsed.answer, () => eligible(job)); } catch { /* Reconcile before releasing ownership. */ }
       applyEffect(job, effect);
       if (owner === job) await lookup(job);
-    } catch {
+    } catch (failure) {
       if (job.phase === 'draft') {
+        turn.audit?.failure(failure);
         const expired = job.deadlineAt !== undefined && now() >= job.deadlineAt;
         finish(job, 'discarded', expired ? 'expired' : undefined);
       } else if (owner === job) await lookup(job);
@@ -197,7 +209,11 @@ export function createSeatTurns(options: {
   }
 
   function enqueue(turn: SeatTurn | SeatEffect): Promise<Outcome> {
-    if (disposed) return Promise.resolve('discarded');
+    if (disposed) {
+      turn.audit?.cancel('disposed');
+      turn.audit?.finish('cancelled');
+      return Promise.resolve('discarded');
+    }
     const existing = results.get(turn.requestId);
     if (existing) return existing.observed;
     let settle!: (outcome: Outcome) => void;
@@ -213,7 +229,10 @@ export function createSeatTurns(options: {
         timer = setTimeout(onAbort, Math.max(0, deadlineAt - now()));
       },
       cleanup() { clearTimeout(timer); turn.signal?.removeEventListener('abort', onAbort); } };
-    const onAbort = () => cancel(job);
+    const onAbort = () => {
+      if (turn.signal?.reason === 'disposed') turn.audit?.cancel('disposed');
+      cancel(job);
+    };
     if (turn.signal?.aborted || (turn.deadlineAt !== undefined && turn.deadlineAt <= now())) {
       finish(job, 'cancelled');
       return promise;

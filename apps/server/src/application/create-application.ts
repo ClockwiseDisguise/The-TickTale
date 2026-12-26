@@ -52,6 +52,8 @@ export interface ApplicationOptions {
   readonly releaseGames?: { start(gameId: string): void; stop(gameId: string): void };
   readonly playerContent?: RoomAiRuntimeOptions['content'];
   readonly createRoomPlayer?: RoomAiRuntimeOptions['createPlayer'];
+  readonly onDecisionTrace?: RoomAiRuntimeOptions['onDecisionTrace'];
+  readonly onSpeechTrace?: RoomAiRuntimeOptions['onSpeechTrace'];
   readonly onRoomUsage?: RoomAiRuntimeOptions['onUsage'];
   readonly playerTiming?: RoomAiRuntimeOptions['timing'];
   readonly playerRandom?: () => number;
@@ -446,7 +448,8 @@ export function createApplication(services: AccountServices, cookieName: string,
     },
   } : handlers;
   const publishUsage = options.onRoomUsage ?? (summary => logger.info(`room game usage ${JSON.stringify(summary)}`));
-  const roomAi = createRoomAiRuntime({ application, now, traces, content: options.playerContent, createPlayer: options.createRoomPlayer,
+  const roomAi = createRoomAiRuntime({ application, now, traces,
+    onDecisionTrace: options.onDecisionTrace, onSpeechTrace: options.onSpeechTrace, content: options.playerContent, createPlayer: options.createRoomPlayer,
     random: options.playerRandom, timing: options.playerTiming,
     onUsage: summary => publishUsage(options.releaseBuild ? { ...summary, build: options.releaseBuild } : summary),
     onFailure: message => logger.warn(message),

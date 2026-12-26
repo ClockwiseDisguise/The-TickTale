@@ -239,8 +239,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         }
         fixed = fixedPrompt(context);
         if (task.kind === 'vote' || task.kind === 'nominate') {
-          const visible = detectVisibleRiskFlags(context, task, fixed.scriptRoleIds,
-            task.kind === 'nominate' && task.nominationFallback);
+          const visible = detectVisibleRiskFlags(context, task, fixed.scriptRoleIds);
           if (visible.length) task = { ...task, riskAlerts: [...new Set([...task.riskAlerts ?? [], ...visible])] };
         }
         initialMessages = buildPlayerMessages(content, fixed, context, task, { onStyle: angle => { styleAngle = angle; } });
@@ -322,6 +321,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         const attemptTimeoutMs = attemptThinking === 'enabled' ? thinkingTimeoutMs : nonThinkingTimeoutMs;
         const attemptDeadline = Math.min(now() + attemptTimeoutMs, deadline);
         const minRemainingMs = court ? courtFloor : attemptThinking === 'enabled' ? thinkingSpeechMinRemainingMs : speechMinRemainingMs;
+        if (!court && task.kind === 'speech' && turn === 0 && call.onSpeechWindow) {
+          notifySafely(() => call.onSpeechWindow!(minRemainingMs));
+        }
         const speechWindowClosed = () => task.kind === 'speech' && deadlineAt !== undefined && deadlineAt - now() < minRemainingMs;
         if (speechWindowClosed()) throw error('timeout');
         const reserve: ModelAttemptGate | undefined = reserveAttempt && (async (weight, attemptSignal) => {
@@ -347,6 +349,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           }
           requests++;
           inputChars += size;
+          if (call.onPrompt) notifySafely(() => call.onPrompt!({ inputChars: size, fastPath: fastPath && !guarded }));
           try {
             return transport(url, init);
           } finally {

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Application, BoundSeatActions, ChatEvent, SeatActionCommand } from '@ticktale/communication';
 import type { LlmPlayer, PlayerActionAnswer, PlayerActionTask } from '@ticktale/llm/player';
-import type { GameDto } from '@ticktale/protocol';
+import type { GameDto, SnapshotDto } from '@ticktale/protocol';
 import { playerTiming } from './player-timing.js';
 import { challengeOnBlock, openNominationPriority, type NominationCase } from './nomination-gate.js';
 import { actionCommand, defaultAnswer, planPlayerActions, type ActionPlan } from './room-ai-actions.js';
@@ -9,6 +9,7 @@ import { createRoomAiDelivery, type RoomSpeechSeat } from './room-ai-delivery.js
 import { phaseKey, running } from './room-ai-player-reference.js';
 import type { SeatEffect } from './room-ai-turns.js';
 import { createVotePrefetchController, safeShortcut, withCourtRisks } from './vote-prefetch.js';
+import { createTurnAudit, type TurnObserver } from './turn-audit.js';
 import { randomIndex } from './speech-timing.js';
 
 export interface RoomActionSeat extends RoomSpeechSeat {
@@ -25,6 +26,7 @@ export interface RoomAiPlayersOptions extends Omit<DeliveryOptions, 'application
   seats: ReadonlyMap<string, RoomActionSeat>;
   /** A fully resolved room timing can contain a default or an operator's explicit action window. */
   adaptActionDeadline?: boolean;
+  onDecisionTrace?: TurnObserver;
 }
 
 interface Opportunity {
@@ -97,7 +99,14 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
   let disposed = false;
   const publicSpeechDays = new Map<string, number>();
   const mentionedOnDay = new Map<number, number>();
-  const prefetch = createVotePrefetchController(timing, now);
+  // An early fallback can reserve two asks in a short round. Only the last third
+  // of the actual nomination window signals a risk of running out of time.
+  function nearNominationEnd(view: SnapshotDto) {
+    const remaining = (view.game?.phaseDeadline ?? Infinity) - now();
+    const windowMs = Math.min(timing.nominationFallbackWindowMs, (view.setup.times?.nomination ?? Infinity) * 1000 / 3);
+    return remaining > 0 && remaining <= windowMs;
+  }
+  const prefetch = createVotePrefetchController(timing, now, options.onDecisionTrace);
   const delivery = createRoomAiDelivery({ ...options, isNominationActive: () => activeNomination !== undefined, application: {
     bindSeatChat: (...args) => options.application.bindSeatChat(...args),
     subscribeChatEvents: listener => options.application.subscribeChatEvents(event => {
@@ -159,12 +168,22 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     return !!candidate && (candidate.deadlineAt === undefined || candidate.deadlineAt > now())
       && JSON.stringify(candidate.task) === JSON.stringify(plan.task);
   }
+  function auditPlan(seat: RoomActionSeat, requestId: string, plan: ActionPlan, route: 'model' | 'shortcut' | 'fallback') {
+    if (!options.onDecisionTrace) return;
+    const game = current(seat)?.game;
+    if (!game) return;
+    return createTurnAudit({ requestId, seat: seat.seat, day: game.dayNumber,
+      stage: game.phase === 'day' ? game.dayStage : 'night', task: plan.task, now,
+      orderIndex: game.voting?.order.indexOf(seat.seat), route, trace: options.onDecisionTrace });
+  }
   async function runAnswer(host: Host, plan: ActionPlan, answer: PlayerActionAnswer, state: Opportunity, abort: AbortController,
-    stillApplies: (game?: GameDto) => boolean = () => true) {
+    stillApplies?: (game?: GameDto) => boolean) {
     const { seat } = host;
     const id = randomUUID();
-    const valid = (game?: GameDto) => !disposed && stillApplies(game) && matches(seat, plan, game);
-    const effect: SeatEffect = { requestId: id, signal: abort.signal, priority: 'mandatory', deadlineAt: plan.deadlineAt,
+    const valid = (game?: GameDto) => !disposed && (!stillApplies || stillApplies(game)) && matches(seat, plan, game);
+    const audit = auditPlan(seat, id, plan, stillApplies ? 'shortcut' : 'fallback');
+    audit?.answer(answer);
+    const effect: SeatEffect = { audit, requestId: id, signal: abort.signal, priority: 'mandatory', deadlineAt: plan.deadlineAt,
       refresh: () => seat.refresh(), valid: () => valid(), lookup: () => host.actions.lookup(id),
       write: canPublish => write(host, id, actionCommand(plan, answer, id), game => canPublish() && valid(game)) };
     const result = await settled(id, seat, seat.turns.runEffect(effect));
@@ -210,15 +229,20 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     // Resuming a paused ballot uses the new voting clock, while its model budget still starts at the first offer.
     const deadlineAt = () => Math.min(window.deadlineAt, plan.deadlineAt ?? Infinity, state.optional?.hardDeadlineAt ?? Infinity);
     const adaptDeadline = options.adaptActionDeadline ?? (options.timing === undefined);
+    const audit = auditPlan(seat, id, plan, 'model');
     const draft = new AbortController();
-    const stopDraft = () => draft.abort();
+    const stopDraft = () => draft.abort(abort.signal.reason);
     abort.signal.addEventListener('abort', stopDraft, { once: true });
     state.checkDraft = () => {
-      if (now() >= deadlineAt() || !match() || !currentRevision()) draft.abort();
+      if (now() < deadlineAt() && match() && currentRevision()) return;
+      const vote = plan.voteId && current(seat)?.game.voting;
+      if (now() >= deadlineAt()) audit?.cancel('deadline_exceeded');
+      else if (vote && vote.order.indexOf(seat.seat) < vote.cursor) audit?.cancel('cursor_passed');
+      draft.abort();
     };
     const common = { requestId: id, priority: forced(plan.task) ? 'mandatory' as const : 'optional' as const,
       signal: abort.signal, refresh: () => seat.refresh(), lookup: () => host.actions.lookup(id) };
-    const result = await settled(id, seat, seat.turns.run({ ...common, signal: draft.signal, task: plan.task, deadlineAt: deadlineAt(),
+    const result = await settled(id, seat, seat.turns.run({ ...common, audit, signal: draft.signal, task: plan.task, deadlineAt: deadlineAt(),
       ...(adaptDeadline && { resolveThinkingDeadline(minimumMs: number) {
         window.deadlineAt = Math.max(window.deadlineAt, window.startedAt + minimumMs);
         return deadlineAt();
@@ -240,9 +264,10 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
         const view = current(seat)!;
         const task = plan.task.kind === 'nominate' && nomination?.fallback
           ? { ...plan.task, nominationFallback: true } : plan.task;
-        const nearDeadline = task.kind === 'nominate'
-          ? (view.game!.phaseDeadline ?? Infinity) - now() <= timing.nominationFallbackWindowMs : !!host.lateNomination;
-        const request = seat.decide(context, withCourtRisks(context, task, view, nearDeadline), call);
+        const nearDeadline = task.kind === 'nominate' ? nearNominationEnd(view) : !!host.lateNomination;
+        const visible = withCourtRisks(context, task, view, nearDeadline);
+        audit?.task(visible);
+        const request = seat.decide(context, visible, call);
         if (nomination) nomination.providerDone = request.then(() => {}, () => {});
         return request;
       },
@@ -521,7 +546,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
         }
         for (const state of host.opportunities.values()) state.checkDraft?.();
         if (game.dayStage === 'nominations') {
-          host.lateNomination = (game.phaseDeadline ?? Infinity) - now() <= timing.nominationFallbackWindowMs;
+          host.lateNomination = nearNominationEnd(snapshot);
         } else if (game.dayStage === 'chat' || game.phase !== 'day') host.lateNomination = false;
         prefetch.update(host.seat, snapshot, {
           current: () => current(host.seat), matches: (plan, live) => matches(host.seat, plan, live),
@@ -552,7 +577,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     dispose() {
       if (drain) return drain;
       disposed = true;
-      for (const host of hosts) for (const state of host.opportunities.values()) state.active?.abort();
+      for (const host of hosts) for (const state of host.opportunities.values()) state.active?.abort('disposed');
       prefetch.dispose();
       const deliveryDrain = delivery.dispose();
       // Retirement can still recover if a previous live lookup never returns.

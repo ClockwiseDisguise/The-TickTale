@@ -35,6 +35,48 @@ it('recognizes an authorized twin receipt before either twin makes a public stat
   expect(detectVisibleRiskFlags(input, vote(4), script).join('')).toContain('镜像双子');
 });
 
+it('09 D1: only the recipient knows the pair until an explicit warning reaches a listener', () => {
+  const base = context();
+  const table: PlayerContext = {
+    ...base, board: [...base.board, { ...base.board[0]!, seat: 11 }], publicChat: [], information: [],
+  };
+  const self = { ...base.self, role: 'savant', madnessConstraint: '你必须疯狂地证明自己是筑梦师，违背可能被处决。' };
+  const receipt = { id: 'setup', day: 0, phase: 'night' as const, text: '收到设置信息：11号的角色是邪恶双子。' };
+  const recipient = { ...table, self, information: [receipt] };
+  const listener = { ...table, self: { ...base.self, seat: 3 } };
+  const riskSeats = (ctx: PlayerContext) => [1, 2, 3, 11].filter(seat => detectVisibleRiskFlags(ctx, vote(seat), script).length);
+  expect(riskSeats(recipient)).toEqual([2, 11]);
+  expect(riskSeats(listener)).toEqual([]);
+  expect(riskSeats({ ...listener, publicChat: [publicLine(2, '我是筑梦师，我有双子风险，处决我好人会输。')] })).toEqual([2]);
+  const warning = publicLine(2, '别处决我，我跟11号是双子。');
+  expect(riskSeats({ ...listener, currentCourtSpeeches: [warning] })).toEqual([2, 11]);
+  expect(riskSeats({ ...listener, publicChat: [publicLine(2, '我和11号有双子风险。')] })).toEqual([2, 11]);
+  expect(riskSeats({ ...listener, publicChat: [publicLine(1, '2号有双子风险，先别动。')] })).toEqual([2]);
+  expect(riskSeats({ ...listener, privateChat: [{ ...warning, channel: 'direct', to: 3 }] })).toEqual([2, 11]);
+  expect(riskSeats({ ...listener, privateChat: [{ ...warning, channel: 'direct', to: 4 }] })).toEqual([]);
+  const alerts = detectVisibleRiskFlags(recipient, { kind: 'nominate', candidates: [2, 11] }, script);
+  expect(alerts.join('')).toContain('2号、11号');
+  expect(alerts.join('')).not.toContain(receipt.text);
+});
+
+it('does not turn alternatives, questions or free-form receipts into twin recognition', () => {
+  const base = context();
+  const input: PlayerContext = {
+    ...base,
+    publicChat: [
+      publicLine(3, '我查到4号是邪恶双子或博学者。'),
+      publicLine(4, '2号和3号是双子吗？'),
+      publicLine(5, '我不是双子。'),
+      publicLine(1, '我怀疑3号是邪恶双子。'),
+    ],
+    information: [
+      { id: 'dreamer', day: 0, phase: 'night', text: '我当时是筑梦师，收到能力信息：5号是博学者或邪恶双子。' },
+      { id: 'savant', day: 1, phase: 'day', text: '我当时是博学者，收到能力信息：第一条：1号是邪恶双子；第二条：恶魔还活着。' },
+    ],
+  };
+  expect(detectVisibleRiskFlags(input, { kind: 'nominate', candidates: [1, 2, 3, 4, 5] }, script)).toEqual([]);
+});
+
 it('03: a private Saint claim warrants scrutiny without blocking a vote against an impostor', () => {
   const input = { ...context(),
     publicChat: [publicLine(1, '圣徒在场吗？'), publicLine(4, '我不是圣徒。'), publicLine(5, '1号和3号里有一人是圣徒。')],

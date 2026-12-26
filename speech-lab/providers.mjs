@@ -202,7 +202,11 @@ function safeError(error) {
   return error instanceof LabError ? error : new LabError('接口请求失败，请检查地址、网络和接口设置');
 }
 
-export function createProviders(dataDir, {allowNetwork = false, lookup = dnsLookup, request = httpsRequest, timeoutMs = 60_000} = {}) {
+// Gateways only use the all-address overload, including when a diagnostic resolver is injected.
+/** @type {(host: string, options: {all: true}) => Promise<import('node:dns').LookupAddress[]>} */
+const resolveAll = dnsLookup;
+
+export function createProviders(dataDir, {allowNetwork = false, lookup = resolveAll, request = httpsRequest, timeoutMs = 60_000} = {}) {
   const store = profileStore(dataDir);
   function save(input) {
     const rows = store.read();

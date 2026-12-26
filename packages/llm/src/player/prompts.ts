@@ -182,6 +182,7 @@ export function buildPlayerMessages(
   const todayEvents = today && (today.revivals || today.executed || today.publicEvents)
     ? { revivals: today.revivals, executed: today.executed, publicEvents: today.publicEvents } : undefined;
   const ledger = stableLedger(context);
+  const publicBoard = leanBoard(context, false);
   const chat = publicWindow(includePublicChat ? selectPublicChatForPrompt(publicChat, day) : [],
     Math.max(400, 4_500 - fixed.system.length - JSON.stringify(ledger).length));
   const privateGroups = selectPrivateChatForPrompt(privateChat, day);
@@ -195,17 +196,18 @@ export function buildPlayerMessages(
 
   // Never truncate serialized JSON or answer choices. Keep the same public prefix
   // while paying for current facts and instructions before older, subjective detail.
-  for (let level = 0; level <= 4; level++) {
-    const compact = level >= 1, tight = level >= 2, minimal = level >= 3, last = level === 4;
+  // A late ghost vote can run out of space even after folding history. Prefer dropping the
+  // static role action tip to dropping a receipt, an alert or the ballot's legal constraints.
+  for (let level = 0; level <= (task.kind === 'vote' ? 5 : 4); level++) {
+    const compact = level >= 1, tight = level >= 2, minimal = level >= 3, last = level >= 4;
+    const ballotOnly = level === 5;
     const keyAbilities = abilities.slice(0, last ? 0 : minimal ? 1 : tight ? 2 : 5);
     const hints = tight ? hintsWithoutBoard : candidateHints;
     const user = JSON.stringify({
       publicLedger: ledger,
       publicChat: includePublicChat ? chat.shared : undefined,
-      day, phase, dayStage, self, alignmentGuide: fixed.alignmentGuide,
-      ...(keyAbilities.length && { keyAbilities }),
-      board: compact ? leanBoard(context, minimal) : board,
-      dayCourt: tight ? leanCourt(dayCourt) : dayCourt,
+      // Extend the same-state prefix without moving mutable facts into the append-only ledger/chat.
+      day, phase, dayStage, board: minimal ? leanBoard(context, true) : publicBoard,
       todayEvents,
       ...(chat.overflow.length && { recentPublicChat: recentGroups(chat.overflow,
         last ? 1 : minimal ? 2 : tight ? 5 : compact ? 12 : 28, tight ? 64 : 120) }),
@@ -213,13 +215,18 @@ export function buildPlayerMessages(
         currentCourtSpeeches: currentCourtSpeeches.slice(-4).map(row =>
           ({ from: promptSpeaker(row.from), text: excerpt(row.text, minimal ? 72 : 300) })),
       }),
+      // active.myOrderIndex, remainingVotersAfterMe and restricted ballots are seat-specific.
+      self, alignmentGuide: fixed.alignmentGuide,
+      ...(keyAbilities.length && { keyAbilities }),
+      dayCourt: tight ? leanCourt(dayCourt) : dayCourt,
       dayPolicy, butlerVote,
       information: tight ? recentGroups(infoGroups, last ? 1 : minimal ? 3 : 6, minimal ? 120 : 300) : infoGroups,
       ...(isSpeech ? { roleStrategies: !tight ? fixed.roleStrategies : {
         own: { roleId: self.role, text: excerpt(fixed.roleStrategies.own.text, minimal ? 100 : 220) },
         bluff: fixed.roleStrategies.bluff && { roleId: fixed.roleStrategies.bluff.roleId,
           text: excerpt(fixed.roleStrategies.bluff.text, minimal ? 80 : 180) },
-      } } : { roleAction: roleAction && tight ? { ...roleAction, text: excerpt(roleAction.text, minimal ? 100 : 200) } : roleAction }),
+      } } : { roleAction: ballotOnly ? undefined : roleAction && tight
+        ? { ...roleAction, text: excerpt(roleAction.text, minimal ? 100 : 200) } : roleAction }),
       actions: compact ? recentGroups(operationGroups, last ? 0 : minimal ? 1 : tight ? 2 : 5, 100) : operationGroups,
       privateChat: compact ? recentGroups(privateGroups, last && !isSpeech ? 0 : minimal ? 1 : tight ? 3 : 8, 120) : privateGroups,
       myPastStatements: compact ? undefined : own,
@@ -234,7 +241,7 @@ export function buildPlayerMessages(
         thinkingBudgetHint,
       },
       contract,
-      ...(!isSpeech && options?.repair && { repair: tight ? shortRepair : repair }),
+      ...(!isSpeech && options?.repair && { repair: ballotOnly ? shared.repair : tight ? shortRepair : repair }),
     });
     const size = fixed.system.length + user.length;
     smallest = Math.min(size, smallest);

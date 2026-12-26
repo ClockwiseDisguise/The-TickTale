@@ -177,8 +177,9 @@ export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: S
 function turnAnswerChoices(task: PlayerTask, maxBubbles: number) {
   switch (task.kind) {
     case 'speech':
-      return [{ say: `1..${maxBubbles} 条短句`,
-        ...(task.channel === 'public' && { mentions: '可选 1..2 个互异在场座位号' }) }, { silent: true }];
+      // Keep the displayed answer shape consistent with the strict array parser, even for one bubble.
+      return [{ say: [`1..${maxBubbles} 条短句`],
+        ...(task.channel === 'public' && { mentions: ['可选 1..2 个互异在场座位号'] }) }, { silent: true }];
     case 'choosePlayers':
       return [{ kind: task.kind, seats: `从 task.candidates 选互异座位号，数量 ${task.min}..${task.max}`
         + (task.requiredSeats?.length ? `，必须包含 ${JSON.stringify(task.requiredSeats)}` : '')

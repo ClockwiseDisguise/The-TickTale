@@ -156,12 +156,12 @@ export function createPrivateFloor(options: {
     noteHuman(id: string) { humanActivity.set(id, now()); },
     noteDirect(day: number, sender: string, recipient: string) {
       discussed.add(key(day, sender, recipient));
-      if (humanPending?.recipient === sender && humanPending.sender === recipient) queue.cancel(humanPending.id);
+      if (humanPending?.recipient === sender && humanPending.sender === recipient) queue.cancel(humanPending.id, 'human_interrupt');
     },
     noteEvil(day: number) {
       huddled.add(day);
       if (huddle?.day !== day) return;
-      if (huddle.requestId) queue.cancel(huddle.requestId);
+      if (huddle.requestId) queue.cancel(huddle.requestId, 'human_interrupt');
       huddle = undefined;
     },
     complete(event: SpeechCompletion) {

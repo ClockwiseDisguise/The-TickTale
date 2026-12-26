@@ -1,6 +1,6 @@
 import type { PersonaCard } from '@ticktale/content/personas';
 import { extractRecentOpenings } from './history.js';
-import { detectVisibleRiskFlags } from './risk-guard.js';
+import { detectVisibleRiskFlags, knownTwinPartner } from './risk-guard.js';
 import type { PlayerContext, PlayerSpeechTask } from './types.js';
 
 // Directions describe what the next line should do, without handing the model a line to repeat.
@@ -87,6 +87,25 @@ export function directSpeechStyle(
   const turn = publicChat.filter(row => row.from === self.seat).length;
   const offset = self.seat + turn;
   const madness = self.madnessConstraint ?? (self.role === 'mutant' ? '切勿暗示自己是外来者，违背疯狂可能被处决。' : '');
+  // Announce a personal loss condition once per day, and repeat it in defense
+  // even when the first warning has already been published. Claims alone never
+  // entitle another seat to describe themselves as a twin.
+  if (task.channel === 'public' && task.trigger !== 'prosecute' && self.alive
+    && self.alignment === 'good' && scriptRoleIds.includes('eviltwin')) {
+    const partner = knownTwinPartner(context);
+    const defense = task.trigger === 'defense';
+    const warned = publicChat.some(row => row.from === self.seat && row.day === context.day
+      && row.text.includes('双子') && /处决|投我|票我|出我|输|败/u.test(row.text));
+    if (partner !== undefined && board.some(row => row.seat === partner && row.alive) && (defense || !warned)) {
+      const priority = defense ? '辩护先请大家放手，' : '主动提醒大家别投我，';
+      const cue = madness + (madness ? '别点破疯狂要求。' : '') + priority
+        + '说清我跟' + partner + '号有双子风险，处决我好人会立刻输。别泄露真身份或私密来源，别编查验。';
+      return {
+        styleCue: [...cue].slice(0, 90).join(''), angle: defense ? 'twin_defense' : 'twin_warning',
+        avoidOpeningPrefixes: extractRecentOpenings(publicChat, self.seat),
+      };
+    }
+  }
   // Only published lines advance the cadence, so a retry cannot reroll a performance.
   const interval = { low: 6, mid: 5, high: 4 }[card.dramaLevel];
   const drama = playful[scene];
@@ -106,7 +125,7 @@ export function directSpeechStyle(
     angle = demon ? 'split_bluffs' : 'check_cover';
   }
   const intent = task.trigger === 'proactive' && task.channel === 'public'
-    ? '没新线索、视角或有趣接茬就返回{"silent":true}。'
+    ? '找旁证、说改票条件或接茬，只剩复述才选 silent。'
     : task.channel === 'evil' ? '只说一句，20至40字。'
       : task.channel === 'direct' ? '围绕私聊目的说一句。' : '直接回应，一句说清。';
   const tone = perform ? card.dramaFlavor : scene === 'defense' ? card.underPressure : card.rhythm;

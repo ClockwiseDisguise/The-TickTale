@@ -32,10 +32,14 @@ export function stableLedger({ publicLedger, day }: PlayerContext) {
   const days = publicLedger.days.filter(row => row.day < day);
   const today = publicLedger.days.find(row => row.day === day);
   days.push({ day, nightDeaths: today?.nightDeaths ?? [] });
-  if (JSON.stringify({ days, yesterdayNominations }).length < 800) return { ...publicLedger, days };
+  const ledgerSize = JSON.stringify({ days, yesterdayNominations }).length;
+  const longHistory = ledgerSize >= 800;
+  // A late-game board can be large even when yesterday had only one or two votes.
+  // Use the same lossless ballot columns for every seat before trimming any public events.
+  if (!longHistory && (ledgerSize < 600 || !yesterdayNominations?.length)) return { ...publicLedger, days };
   // Long games retain every outcome and voter. The same encoding applies to every seat all day.
   return {
-    days: days.map(row => ({ ...row, publicEvents: row.publicEvents?.slice(-3).map(line => excerpt(line, 60)) })),
+    days: longHistory ? days.map(row => ({ ...row, publicEvents: row.publicEvents?.slice(-3).map(line => excerpt(line, 60)) })) : days,
     yesterdayColumns: '提名者,被提名者,票数,赞成者,结果',
     yesterdayRounds: yesterdayNominations?.map(row => [row.nominator, row.nominee, row.votes, row.yesVoters ?? null, row.outcome]),
   };
@@ -104,11 +108,12 @@ export function roleGuessMatrix(task: PlayerTask) {
   };
 }
 
-export function leanBoard(context: PlayerContext, minimal: boolean) {
-  return context.board.map(({ deadVoteUsed, nominatedToday, wasNominatedToday, name, diedOn, ...seat }) => ({
-    ...seat, ...(minimal ? { diedOn: diedOn && [diedOn.day, diedOn.cause] } : { name, diedOn }),
-    ...(deadVoteUsed && { deadVoteUsed }), ...(nominatedToday && { nominatedToday }),
-    ...(wasNominatedToday && { wasNominatedToday }),
+/** Public projection only. The acting seat is already anchored by self.seat later in the message. */
+export function leanBoard({ board }: PlayerContext, minimal: boolean) {
+  return board.map(({ seat, name, alive, deadVoteUsed, nominatedToday, wasNominatedToday, diedOn, revivedOnDay, publicFlags }) => ({
+    seat, alive, ...(minimal ? { diedOn: diedOn && [diedOn.day, diedOn.cause] } : { name, diedOn }),
+    revivedOnDay, publicFlags, ...(deadVoteUsed && { deadVoteUsed }),
+    ...(nominatedToday && { nominatedToday }), ...(wasNominatedToday && { wasNominatedToday }),
   }));
 }
 

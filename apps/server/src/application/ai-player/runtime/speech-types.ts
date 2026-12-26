@@ -2,6 +2,7 @@ import type { SeatChatRoute } from '@ticktale/communication';
 import type { PlayerCallOptions, PlayerRequestTask, PlayerSpeechTask, PlayerTurnResult, SpeechAnswer } from '@ticktale/llm/player';
 import type { SeatStateSnapshot } from './room-ai-state.js';
 import type { createSeatTurns, SeatTurn, TurnReceipt } from './room-ai-turns.js';
+import type { TurnAudit } from './turn-audit.js';
 
 export interface SpeechRequest {
   readonly opportunityId: string;
@@ -12,6 +13,7 @@ export interface SpeechRequest {
   readonly route: SeatChatRoute;
   readonly deadlineAt: number;
   readonly turns: ReturnType<typeof createSeatTurns>;
+  readonly audit?: TurnAudit;
   readonly debouncedHumanWake?: boolean;
   /** A prepared draft may wait for an earlier seat or a human response. */
   readyToPublish?(): boolean;

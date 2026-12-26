@@ -9,6 +9,7 @@ import type { SeatFacts } from './room-ai-context.js';
 import type { createRoomSpeechQueue } from './room-ai-speech-queue.js';
 import type { createSeatTurns } from './room-ai-turns.js';
 import type { SpeechScheduled } from './speech-types.js';
+import { createTurnAudit, type TurnObserver } from './turn-audit.js';
 
 export interface RoomSpeechSeat {
   readonly actor: ApplicationActor;
@@ -55,9 +56,14 @@ export function createRoomAiChannels(options: {
   budget: RoomAiBudget;
   now: () => number;
   timing: PlayerTiming;
+  onSpeechTrace?: TurnObserver;
   onSchedule(event: SpeechScheduled, day: number): void;
 }, queue: SpeechQueue) {
   const { application, roomId, gameId, budget, now, timing } = options;
+
+  // Share the provider's actual admission floor only within this seat, task and phase.
+  // A court turn has its own shorter floor and must never inherit the ordinary one.
+  const speechWindows = new Map<string, { phase: string; minimumMs: number }>();
 
   function active(seat: RoomSpeechSeat | undefined, snapshot = seat?.snapshot()): ActiveSeat | undefined {
     const game = snapshot?.game;
@@ -81,6 +87,9 @@ export function createRoomAiChannels(options: {
     const seatNumber = game.self.seat;
     const votingEndsAt = game.voting && game.voting.deadline + game.voting.order.length * (entry.snapshot.setup.times?.vote ?? 5) * 1000;
     const deadlineAt = Math.min(window.deadlineAt ?? now() + timing.optionalTurnDeadlineMs, game.phaseDeadline ?? votingEndsAt ?? Infinity);
+    const windowKey = JSON.stringify([playerId, requestTask]);
+    const known = speechWindows.get(windowKey);
+    if (!courtTrigger(task.trigger) && known?.phase === phase && deadlineAt - now() < known.minimumMs) return false;
     const eligibleGame = (current: GameDto | null | undefined) => !!current && current.self?.seat === seatNumber &&
       phaseKey(current) === phase && now() < (current.phaseDeadline ?? Infinity) &&
       (route.channel !== 'public' || publicWindow(current)) && (eligible?.(current) ?? true);
@@ -103,8 +112,10 @@ export function createRoomAiChannels(options: {
       bindings.set(operationId, bound);
       return bound;
     }
+    const audit = createTurnAudit({ requestId: id, seat: seatNumber, day: game.dayNumber,
+      stage: game.phase === 'night' ? 'night' : game.dayStage, task, now, trace: options.onSpeechTrace });
     const scheduled = queue.schedule({
-      opportunityId, requestId: id, playerId, task, route, requestTask, deadlineAt, turns: seat.turns, debouncedHumanWake,
+      opportunityId, requestId: id, playerId, task, route, requestTask, deadlineAt, turns: seat.turns, debouncedHumanWake, audit,
       refresh: () => seat.refresh(),
       valid,
       readyToPublish: window.readyToPublish ?? opening?.readyToPublish,
@@ -118,7 +129,8 @@ export function createRoomAiChannels(options: {
       generate(state, call) {
         const { revision: _revision, ...facts } = seat.facts();
         return seat.speak({ ...facts, ...state.state }, task, courtTrigger(task.trigger)
-          ? { ...call, courtSpeechMinRemainingMs: timing.courtSpeechMinRemainingMs } : call);
+          ? { ...call, courtSpeechMinRemainingMs: timing.courtSpeechMinRemainingMs }
+          : { ...call, onSpeechWindow: minimumMs => speechWindows.set(windowKey, { phase, minimumMs }) });
       },
       async write(say, canPublish, operationId) {
         let guardDenied = false;
@@ -129,7 +141,7 @@ export function createRoomAiChannels(options: {
                 if (canPublish()) return true;
                 // A human pause can still block the write after the human's wake has settled.
                 if (opening && operationId === id && now() < deadlineAt && valid()) opening.interrupted = true;
-              }
+              } else if (operationId === id) audit?.cancel(now() >= deadlineAt ? 'deadline_exceeded' : 'phase_changed');
             } catch { /* A local guard failure is a definitive pre-append denial. */ }
             guardDenied = true;
             return false;
@@ -149,7 +161,7 @@ export function createRoomAiChannels(options: {
     if ((route.channel === 'direct' && task.trigger === 'proactive' &&
       !budget.openWhisper(game.dayNumber, playerId, route.peerAccountId, id)) ||
       (route.channel === 'evil' && requestTask === 'ai-private-chat' && !budget.registerHuddle(game.dayNumber, playerId, id))) {
-      queue.cancel(id);
+      queue.cancel(id, 'budget_denied');
       return false;
     }
     onQueued?.(id);

@@ -11,6 +11,7 @@ import { createRoomAiAuthBreaker, type AiAuthTripEvent } from './room-ai-auth-br
 import { createRoomAiBudget } from './room-ai-budget.js';
 import { createSeatFactsStore } from './room-ai-context.js';
 import { createRoomAiPlayers, type RoomActionSeat } from './room-ai-players.js';
+import type { TurnObserver } from './turn-audit.js';
 import { createSeatTurns } from './room-ai-turns.js';
 import { randomIndex } from './speech-timing.js';
 
@@ -52,6 +53,8 @@ export interface RoomAiRuntimeOptions {
   content?: PlayerContent;
   traces?: LlmRequestRecorder;
   createPlayer?: (binding: RoomPlayerBinding) => LlmPlayer;
+  onDecisionTrace?: TurnObserver;
+  onSpeechTrace?: TurnObserver;
   onUsage?: (summary: RoomGameUsageSummary) => void;
   now: () => number;
   onFailure: (message: string) => void;
@@ -173,6 +176,7 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
       room.player = createRoomAiPlayers({ roomId: view.id, gameId, application: options.application, seats,
         adaptActionDeadline: overrides?.actionTurnDeadlineMs === undefined,
         budget, now: options.now, random: options.random, timing: roomTiming, onSchedule: usage.onSchedule, onComplete: usage.onComplete,
+        onDecisionTrace: options.onDecisionTrace, onSpeechTrace: options.onSpeechTrace,
         onFailure: options.onFailure });
     } catch (error) { void stop(view.id, gameId, 'shutdown'); throw error; }
   }

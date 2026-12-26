@@ -20,6 +20,7 @@ interface PublicGroup {
   phase: string;
   day: number;
   counted: boolean;
+  lastWords: boolean;
   trigger: PlayerSpeechTask['trigger'];
   opening?: OpeningAttempt;
   observed?: GroupObservation;
@@ -37,6 +38,7 @@ interface CourtSlot {
   state: CourtSlotState;
   attempts: number;
   requestId?: string;
+  publishedSeq?: number;
 }
 interface Court {
   key: string;
@@ -49,6 +51,16 @@ interface Court {
 }
 const finishedSlot = (slot: CourtSlot) => ['published', 'skipped_human', 'expired'].includes(slot.state);
 const maxCourtAttempts = 3;
+
+const asksForRound = (text: string) => /依次|轮流|挨个|接着说/u.test(text);
+function asksForReply({ ai, text }: Pick<SpeechWakeEvent, 'ai' | 'text'>) {
+  if (asksForRound(text) || /@|[？?]|吗[。！!]?\s*$|请|怎么|咋看|为啥|能否|可否|想听|(?<!我)先说|说说|报下/u.test(text)) return true;
+  if (/(?:回答|回应|解释)(?:一下|下)|问[一二两三四五六七八九十1-9]/u.test(text)) return true;
+  // Calling a seat by itself is a prompt. Reporting a result about that seat is not.
+  return !ai && /^[\d一二两三四五六七八九十号还有和、，,。\s]+$/u.test(text);
+}
+const directedWake = (event: SpeechWakeEvent, wake: SpeechWake) =>
+  (wake.reason === 'seat' || wake.reason === 'role') && asksForReply(event);
 
 const optionalPublicWindow = (game: GameDto) => game.phase === 'day' &&
   (game.dayStage === 'chat' || (game.dayStage === 'nominations' && !game.executionResolved && !game.executedToday)) && !game.busy &&
@@ -75,6 +87,7 @@ export function createRoomAiSpeechScheduler(options: {
   const lastSpeech = new Map<string, number>();
   const lastAttempt = new Map<string, number>();
   const spokenToday = new Set<string>();
+  const declinedLastWords = new Set<string>();
   const spokenCountTotal = new Map<string, number>();
   const attemptCountToday = new Map<string, number>();
   const attemptedToday = new Set<string>();
@@ -146,7 +159,7 @@ export function createRoomAiSpeechScheduler(options: {
       member.seat === null ? [] : [{ seat: member.seat, name: member.displayName, ai: member.ai }]);
     const { seats: targets, roles } = speechAnchors(line, roster);
     if (line.senderSeat !== undefined) floor.recordClaim(line.senderSeat, line.text, roles);
-    const directed = !line.ai || /@|问|[？?]|请|怎么|为啥|解释|回应|接着说/u.test(line.text);
+    const directed = asksForReply(line);
     const literal = line.mentions && directed ? speechAnchors({ ...line, mentions: undefined }, roster).seats : targets;
     const claimant = floor.uniqueClaimant(roles);
     const references = literal.length || claimant === undefined ? literal : [claimant];
@@ -155,7 +168,9 @@ export function createRoomAiSpeechScheduler(options: {
       targets: targets.length ? targets : references, addressed });
     // A direct question can displace an unpublished ambient draft, never an accepted write or court speech.
     if (floor.priority()?.seq === line.seq) {
-      for (const [id, group] of publicTurns) if (group.counted && group.trigger !== 'reply') queue.cancel(id);
+      for (const [id, group] of publicTurns) {
+        if (group.counted && group.trigger !== 'reply') queue.cancel(id, line.ai ? 'prefetch_superseded' : 'human_interrupt');
+      }
     }
   }
 
@@ -203,7 +218,7 @@ export function createRoomAiSpeechScheduler(options: {
     if (group && group.day === openingDay) finishOpeningSeat(playerId);
     // A newer day's turn can wait for this seat's write until its own deadline.
     for (const [id, pending] of publicTurns) {
-      if (pending.playerId === playerId && pending.day === day) queue.cancel(id);
+      if (pending.playerId === playerId && pending.day === day) queue.cancel(id, 'deadline_exceeded');
     }
   }
 
@@ -215,11 +230,16 @@ export function createRoomAiSpeechScheduler(options: {
     const slot = group && courtTrigger(group.trigger) ? court?.[group.trigger] : undefined;
     if (slot?.requestId === event.requestId) {
       slot.requestId = undefined;
-      if (event.kind === 'speech-ready') slot.state = 'published';
-      else if (slot.attempts >= maxCourtAttempts || event.kind === 'expired' ||
+      if (event.kind === 'speech-ready') {
+        slot.state = 'published';
+        slot.publishedSeq = event.lastSeq;
+      } else if (slot.attempts >= maxCourtAttempts || event.kind === 'expired' ||
         (slot === court?.prosecute && event.kind === 'silent')) slot.state = 'expired';
       else slot.state = 'idle';
     }
+    // Silence ends a dead player's voluntary opportunity for today, without
+    // counting it as published or taking away replies, defenses or a revival.
+    if (group?.lastWords && group.day === ambientDay && event.kind === 'silent') declinedLastWords.add(group.playerId);
     let finishedOpeningRound = false;
     if (group && !released && group.day === openingDay) {
       const opener = group.opening;
@@ -263,14 +283,16 @@ export function createRoomAiSpeechScheduler(options: {
     const { requiredPublic, counted = false, opening, debouncedHumanWake, eligible } = window;
     const playerId = seat.actor.id;
     const speaker = game.self.seat;
-    const prompt = [window.prompt, !courtTrigger(trigger) && floor.hint(speaker)].filter(Boolean).join(' ');
+    const prompt = [window.prompt, !courtTrigger(trigger) && floor.hint(speaker, trigger === 'proactive')].filter(Boolean).join(' ');
     const recentAngles = floor.angles(speaker);
     return schedule(entry, opportunityId, { kind: 'speech', channel: 'public', trigger,
       ...(prompt && { prompt }), ...(recentAngles && { recentAngles }) }, { channel: 'public' }, 'public-chat', {
       opening, debouncedHumanWake, eligible, deadlineAt: window.deadlineAt, readyToPublish: window.readyToPublish,
       onQueued(id) {
         if (requiredPublic) budget.registerRequiredPublic(playerId, game.dayNumber, id);
-        publicTurns.set(id, { playerId, speaker, phase: phaseKey(game), day: game.dayNumber, counted, trigger, opening });
+        const lastWords = (trigger === 'opening' || trigger === 'proactive')
+          && game.players.some(player => player.seat === speaker && !player.alive);
+        publicTurns.set(id, { playerId, speaker, phase: phaseKey(game), day: game.dayNumber, counted, trigger, opening, lastWords });
         lastAttempt.set(playerId, ++publicAttempt);
         attemptedToday.add(playerId);
         attemptCountToday.set(playerId, (attemptCountToday.get(playerId) ?? 0) + 1);
@@ -309,7 +331,7 @@ export function createRoomAiSpeechScheduler(options: {
   function canSpeak(entry: ActiveSeat, directlyAddressed = false, from?: number) {
     const { game } = entry.snapshot;
     const own = game.players.find(player => player.seat === game.self.seat);
-    if (!own) return false;
+    if (!own || (!own.alive && !directlyAddressed && declinedLastWords.has(entry.seat.actor.id))) return false;
     const fresh = entry.seat.diedToday?.(game.dayNumber) || (game.dawn?.day === game.dayNumber && game.dawn.deaths.includes(own.seat));
     const push = entry.seat.turns.read().state.strategy.push;
     return floor.canSpeak({
@@ -421,7 +443,7 @@ export function createRoomAiSpeechScheduler(options: {
         const stale = defense.requestId;
         defense.requestId = undefined;
         defense.state = 'idle';
-        queue.cancel(stale);
+        queue.cancel(stale, 'prefetch_superseded');
       } else defense.state = 'inflight';
     }
     offer('defense', defender, game.dayStage === 'debate' ? debateDeadline : undefined);
@@ -453,11 +475,26 @@ export function createRoomAiSpeechScheduler(options: {
     if (plan.anchored) {
       const allowed = plan.wakes.filter(wake => {
         const entry = audience.find(row => row.seat.actor.id === wake.playerId)!;
-        return canSpeak(entry, wake.reason === 'seat' || wake.reason === 'role', event.senderSeat);
+        const { game } = entry.snapshot;
+        const nomination = game.pendingNomination ?? game.voting;
+        if (nomination && court && court.key === nominationKey(game)) {
+          const beat = game.self.seat === nomination.nominee ? court.defense
+            : game.self.seat === nomination.nominator ? court.prosecute : undefined;
+          // A delivered court speech already answers the accusation that triggered it.
+          if (beat?.publishedSeq !== undefined && event.seq <= beat.publishedSeq) return false;
+        }
+        const directed = directedWake(event, wake);
+        return (directed || optionalPublicWindow(game)) && canSpeak(entry, directed, event.senderSeat);
       });
-      // A human gets a single answer. Only an explicit request for a round of responses queues multiple seats.
-      if (!event.ai && /依次|轮流|挨个/u.test(event.text)) return { wakes: allowed.filter(wake => wake.reason === 'seat') };
-      return { wakes: allowed.slice(0, event.ai ? 2 : 1) };
+      if (asksForRound(event.text)) {
+        const named = allowed.filter(wake => wake.reason === 'seat');
+        return { wakes: event.ai ? named.slice(0, 2) : named };
+      }
+      // Incidental references get one optional listener. An explicit question owns the next slot.
+      const token = floor.priority();
+      const targetId = token?.seq === event.seq && event.ai ? candidates.find(row => row.seat === token.target)?.playerId : undefined;
+      const target = allowed.find(wake => wake.playerId === targetId);
+      return { wakes: target ? [target] : allowed.slice(0, 1) };
     }
     const eligible = audience.filter(row => row.seat.actor.id !== event.senderId &&
       row.snapshot.game.self.seat !== event.senderSeat && canSpeak(row, false, event.senderSeat) &&
@@ -499,22 +536,22 @@ export function createRoomAiSpeechScheduler(options: {
       const wakes = plan.wakes.splice(0, 1);
       if (!plan.wakes.length) batches.splice(index, 1);
       for (const wake of wakes) {
-        if (addressedOnly && wake.reason !== 'seat' && wake.reason !== 'role') continue;
+        const directed = directedWake(event, wake);
+        if (addressedOnly && !directed) continue;
         if (event.ai && (recentPublicTurns.at(-1)?.playerId === wake.playerId ||
           (wake.reason !== 'cold' && !token && recentPublicTurns.filter(turn => turn.playerId === wake.playerId).length >= 2))) continue;
         const entry = entries.find(row => row.seat.actor.id === wake.playerId && phaseKey(row.snapshot.game) === event.phase);
         if (!entry) continue;
-        const directed = wake.reason === 'seat' || wake.reason === 'role';
         if (!canSpeak(entry, directed, event.senderSeat)) continue;
         const id = offerPublic(entry, JSON.stringify(['public', event.seq]), directed ? 'reply' : 'proactive', {
           prompt: directed && event.senderSeat ? `${event.senderSeat}号刚点到你，先回应这条发言，避免重问旧问题。` : undefined,
-          requiredPublic: !event.ai, counted: event.ai, eligible: event.ai ? optionalPublicWindow : undefined, debouncedHumanWake: !event.ai,
+          requiredPublic: !event.ai, counted: event.ai, eligible: directed && !event.ai ? undefined : optionalPublicWindow, debouncedHumanWake: !event.ai,
         });
         if (id && (!event.ai || token)) {
           for (const [requestId, group] of publicTurns) {
             if (!group.opening || group.playerId !== wake.playerId) continue;
             group.opening.interrupted = true;
-            queue.cancel(requestId);
+            queue.cancel(requestId, event.ai ? 'prefetch_superseded' : 'human_interrupt');
           }
         }
       }
@@ -634,6 +671,7 @@ export function createRoomAiSpeechScheduler(options: {
       ambientDay = day;
       enterSpeakerDay(day);
       spokenToday.clear();
+      declinedLastWords.clear();
       attemptCountToday.clear();
       attemptedToday.clear();
       ambientSpoken = ambientSequence = 0;

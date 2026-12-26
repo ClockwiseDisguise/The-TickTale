@@ -3,6 +3,7 @@ import { playerTiming, type PlayerTiming } from './player-timing.js';
 import type { TurnReceipt } from './room-ai-turns.js';
 import { sampleSpeechTime, speechOrder } from './speech-timing.js';
 import type { SpeechCompletion, SpeechRequest } from './speech-types.js';
+import type { CancelReason } from './turn-audit.js';
 
 type Failure = 'cancelled' | 'expired' | 'failed';
 type Job = {
@@ -86,22 +87,28 @@ export function createRoomSpeechQueue(options: {
     finishDrain();
   }
 
-  function stop(job: Job, kind: Failure) {
+  function stop(job: Job, kind: Failure, reason?: CancelReason) {
     if (job.first) return;
     job.failure ??= kind;
+    if (reason) job.request.audit?.cancel(reason);
     job.controller.abort();
-    // An active coordinator can already have adopted a silent result before its promise settles.
-    if (job.phase === 'waiting') complete(job, job.failure);
+    // Once handed to SeatTurns, only that owner can decide whether a late write was accepted.
+    if (job.phase === 'waiting') {
+      job.request.audit?.finish(job.failure === 'failed' ? 'discarded' : 'cancelled');
+      complete(job, job.failure);
+    }
   }
 
   function valid(job: Job) {
     if (job.controller.signal.aborted) return false;
     if (now() >= job.request.deadlineAt) {
       job.failure ??= 'expired';
+      job.request.audit?.cancel('deadline_exceeded');
       return false;
     }
     if (!job.request.valid()) {
       job.failure ??= 'cancelled';
+      job.request.audit?.cancel('phase_changed');
       return false;
     }
     return true;
@@ -264,6 +271,7 @@ export function createRoomSpeechQueue(options: {
     void request.turns.run({
       requestId: request.requestId,
       requestTask: request.requestTask,
+      audit: request.audit,
       priority: courtSpeech(job) ? 'defense' : 'optional',
       task: request.task,
       chat: request.route,
@@ -273,7 +281,9 @@ export function createRoomSpeechQueue(options: {
       valid: () => valid(job),
       async generate(snapshot, call) {
         job.signal = call.signal;
-        const result = structuredClone(await request.generate(snapshot, call));
+        // Keep provider hooks and AbortSignals out of the immutable draft and completion event.
+        const { gameId, playerId, requestId, answer, update, styleAngle } = await request.generate(snapshot, call);
+        const result = structuredClone({ gameId, playerId, requestId, answer, update, ...(styleAngle && { styleAngle }) });
         const single = courtSpeech(job) || request.task.channel === 'evil' ||
           (request.task.channel === 'direct' && request.task.trigger === 'proactive');
         const draft = single && 'say' in result.answer
@@ -287,7 +297,15 @@ export function createRoomSpeechQueue(options: {
       async write(answer, canPublish) {
         if (!('say' in answer)) return 'rejected';
         beginWrite(job, request.requestId);
-        const effect = await request.write(answer.say[0]!, () => !job.channelReleased && canPublish() && canSend(job), request.requestId);
+        const effect = await request.write(answer.say[0]!, () => {
+          if (job.channelReleased || !canPublish()) {
+            if (job.channelReleased || now() >= request.deadlineAt) request.audit?.cancel('deadline_exceeded');
+            return false;
+          }
+          if (canSend(job)) return true;
+          request.audit?.cancel(paused(job, now()) || request.task.channel === 'direct' ? 'human_interrupt' : 'phase_changed');
+          return false;
+        }, request.requestId);
         return firstEffect(job, effect);
       },
       async lookup() {
@@ -329,10 +347,10 @@ export function createRoomSpeechQueue(options: {
     },
     waitingForReceipt: (playerId: string) => releasedSeats.has(playerId),
     hasDraft: (requestId: string) => jobs.get(requestId)?.draft !== undefined,
-    cancel(requestId: string) {
+    cancel(requestId: string, reason: CancelReason = 'phase_changed') {
       const job = jobs.get(requestId);
       if (!job) return false;
-      stop(job, 'cancelled');
+      stop(job, 'cancelled', reason);
       return true;
     },
     noteHumanMessage(sender?: string, peer?: string) {
@@ -361,7 +379,7 @@ export function createRoomSpeechQueue(options: {
       for (const job of jobs.values()) {
         // A started write may have appended; leave its receipt path alive until settlement.
         if (job.phase === 'tail') endBurst(job);
-        else if (job.phase !== 'committing') stop(job, 'cancelled');
+        else if (job.phase !== 'committing') stop(job, 'cancelled', 'disposed');
       }
       finishDrain();
       return drained;

@@ -17,10 +17,10 @@ describe('buildDynamicTurnContract', () => {
     const state = applyStatePatch(initial(), { strategy: { bluff: planned } }, scope);
     const direct = buildDynamicTurnContract(speech, state, 1);
     expect(direct).toEqual({ allowMemory: true, priorBluffRole: 'empath', answer: { oneOf: [
-      { say: '1..1 条短句' }, { silent: true },
+      { say: ['1..1 条短句'] }, { silent: true },
     ] } });
     expect(buildDynamicTurnContract(publicSpeech, state).answer.oneOf[0]).toEqual({
-      say: '1..2 条短句', mentions: '可选 1..2 个互异在场座位号',
+      say: ['1..2 条短句'], mentions: ['可选 1..2 个互异在场座位号'],
     });
   });
 

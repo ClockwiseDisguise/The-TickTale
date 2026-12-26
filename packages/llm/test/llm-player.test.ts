@@ -76,9 +76,11 @@ it.each([
     clock = 20_000 - remaining;
     return [{ ...effortCredential, reasoningEffort: effort ? 'low' : undefined }];
   } });
-  const pending = provider.speak(context(), speech, { ...speechCall, deadlineAt: 20_000 });
+  const onSpeechWindow = vi.fn();
+  const pending = provider.speak(context(), speech, { ...speechCall, deadlineAt: 20_000, onSpeechWindow });
   if (sends) await expect(pending).resolves.toMatchObject(silent);
   else await expect(pending).rejects.toMatchObject({ reason: 'timeout', attempts: 0, requests: 0 });
+  expect(onSpeechWindow).toHaveBeenCalledWith(effort ? 12_000 : 4_000);
   expect(fake.calls).toHaveLength(Number(sends));
   expect(onRequest).toHaveBeenCalledTimes(Number(sends));
 });
@@ -198,7 +200,8 @@ it('sends two messages with bounded history, structured context and task contrac
   expect(avoidOpeningPrefixes).toEqual([]);
   expect(privateChat).toEqual([]);
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions) })
-    .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions).map(row => ({ ...row, actor: 'me' })) });
+    .toEqual({ ...stateBlocks, board: input.board.map(({ seat, alive, name }) => ({ seat, alive, name })),
+      information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions).map(row => ({ ...row, actor: 'me' })) });
   expect(publicScript.standardSetup).toEqual({ townsfolk: 3, outsider: 0, minion: 1, demon: 1 });
   expect(myPastStatements).toEqual([]);
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
@@ -208,7 +211,7 @@ it('sends two messages with bounded history, structured context and task contrac
   expect(taskGuide).toContain(content.prompts.speech.guide);
   expect(roleStrategies.own).toEqual({ roleId: 'empath', text: '共情者打法' });
   expect(task).toEqual(speech);
-  expect(contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
+  expect(contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: ['1..2 条短句'] }, { silent: true }] } });
 });
 
 it('accepts repeated and contradictory speech and preserves requested thesis text', async () => {
@@ -229,7 +232,7 @@ it('uses the selected persona limit for the speech contract and local recovery',
   });
   expect(fake.calls).toHaveLength(1);
   const { messages } = fake.calls[0]!;
-  expect(JSON.parse(messages[1]!.content).contract.answer.oneOf[0].say).toBe('1..1 条短句');
+  expect(JSON.parse(messages[1]!.content).contract.answer.oneOf[0].say).toEqual(['1..1 条短句']);
 });
 
 it.each(['prosecute', 'defense'] as const)('uses a single bubble and court-specific dispatch windows for %s', async trigger => {
@@ -243,17 +246,22 @@ it.each(['prosecute', 'defense'] as const)('uses a single bubble and court-speci
   const result = await provider.speak(context(), task, { ...speechCall, deadlineAt: 8_000 });
   expect(result.answer).toEqual({ say: ['从票型看。 请核对。'] });
   expect(fake.calls.map(call => call.thinking?.type)).toEqual(['disabled', 'disabled', 'enabled']);
-  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).contract.answer.oneOf[0].say).toBe('1..1 条短句');
+  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).contract.answer.oneOf[0].say).toEqual(['1..1 条短句']);
 });
 
 it('preserves reasoning for high-risk ballots, including a repair and a claim discovered locally', async () => {
   const fake = model(loweredVote, {}, loweredVote, loweredVote);
   const provider = player({ fetch: fake.fetch, scriptRoleIds: [...scriptRoleIds, 'eviltwin'], thinking: 'disabled' });
   const ballot = { ...vote, prefetched: true };
-  await provider.decide(context(), ballot, voteCall);
+  const prompts: { inputChars: number; fastPath: boolean }[] = [];
+  const audit = { ...voteCall, onPrompt: (row: typeof prompts[number]) => { prompts.push(row); } };
+  await provider.decide(context(), ballot, audit);
   const input = { ...context(), publicChat: [{ ...context().publicChat[0]!, text: '5号是邪恶双子。' }] };
-  await provider.decide(input, ballot, voteCall);
-  await provider.decide(context(), { ...ballot, riskAlerts: ['已声明哥布林'] }, voteCall);
+  await provider.decide(input, ballot, audit);
+  await provider.decide(context(), { ...ballot, riskAlerts: ['已声明哥布林'] }, audit);
+  expect(prompts).toEqual(fake.calls.map(({ messages }, index) => ({
+    inputChars: messages.reduce((total, row) => total + row.content.length, 0), fastPath: index === 0,
+  })));
   expect(fake.calls.map(call => call.thinking?.type)).toEqual(['disabled', 'enabled', 'enabled', 'enabled']);
   expect(JSON.parse(fake.calls[1]!.messages[1]!.content).task.riskAlerts[0]).toContain('镜像双子');
 });

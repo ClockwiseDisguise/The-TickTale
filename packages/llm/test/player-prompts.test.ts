@@ -222,6 +222,47 @@ it('shares system bytes and Block 1 publicLedger/publicChat bytes across all sea
   expect(evilMessages[1].content).not.toBe(goodMessages[1].content);
 });
 
+it('shares live board facts and public defense across seats without moving private vote state ahead of self', async () => {
+  const content = await playerContent();
+  const board = [
+    { seat: 1, name: '一号', alive: true, revivedOnDay: 1, deadVoteUsed: false, nominatedToday: true, wasNominatedToday: false },
+    { seat: 2, name: '二号', alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: true,
+      publicFlags: ['claimed_goblin'] },
+    { seat: 3, name: '三号', alive: false, deadVoteUsed: true, nominatedToday: false, wasNominatedToday: false,
+      diedOn: { day: 1, phase: 'night', cause: 'night' } },
+  ] as const;
+  const read = (actor: 1 | 2) => {
+    const alignment = actor === 1 ? 'good' : 'evil';
+    const role = actor === 1 ? 'soldier' : 'imp';
+    const input: PlayerContext = {
+      ...context, dayStage: 'vote',
+      board: board.map(row => row.seat === actor ? { ...row, isSelf: true } : row),
+      self: { ...context.self, seat: actor, name: board[actor - 1]!.name, role, alignment },
+      dayCourt: { ...context.dayCourt!, stage: 'vote',
+        active: { mode: 'vote', nominator: 1, nominee: 2, myOrderIndex: actor, remainingVotersAfterMe: 2 - actor } },
+      currentCourtSpeeches: [{ id: 'defense', day: 1, phase: 'day', from: 2, text: '庭审答辩' }],
+      privateChat: [{ id: 'p', channel: 'direct', day: 1, phase: 'day', from: 3, to: actor, text: '私信' + actor }],
+    };
+    const fixed = buildFixedPrompt(content, { ...seat, playerCount: 3, perceivedRole: role, perceivedAlignment: alignment });
+    const raw = buildPlayerMessages(content, fixed, input, vote)[1].content;
+    const payload = JSON.parse(raw);
+    expect(payload.self.seat).toBe(actor);
+    expect(payload.dayCourt.active.myOrderIndex).toBe(actor);
+    expect(payload.board).toEqual([
+      { seat: 1, name: '一号', alive: true, revivedOnDay: 1, nominatedToday: true },
+      { seat: 2, name: '二号', alive: true, wasNominatedToday: true, publicFlags: ['claimed_goblin'] },
+      { seat: 3, name: '三号', alive: false, deadVoteUsed: true, diedOn: board[2].diedOn },
+    ]);
+    expect(input.board.find(row => row.seat === actor)?.isSelf).toBe(true);
+    return raw.slice(0, raw.indexOf(',"self":'));
+  };
+  const shared = read(1);
+  expect(shared).toBe(read(2));
+  expect(shared).toContain('"board":');
+  expect(shared).toContain('庭审答辩');
+  expect(shared).not.toMatch(/私信|isSelf|myOrderIndex|remainingVotersAfterMe/);
+});
+
 it.each([1, 2])('preserves the existing public entry bytes when appending a public chat on day %i', async day => {
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, seat);
@@ -398,13 +439,13 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   const voteUser = JSON.parse(voteMessages[1].content);
   expect(Object.keys(user)).toEqual([
     'publicLedger', 'publicChat',
-    'day', 'phase', 'dayStage', 'self', 'alignmentGuide', 'board', 'dayCourt',
+    'day', 'phase', 'dayStage', 'board', 'self', 'alignmentGuide', 'dayCourt',
     'information', 'roleStrategies', 'actions', 'privateChat', 'myPastStatements',
     'memory', 'strategy', 'persona', 'taskGuide', 'styleCue', 'avoidOpeningPrefixes', 'task', 'contract',
   ]);
   expect(Object.keys(voteUser)).toEqual([
     'publicLedger',
-    'day', 'phase', 'dayStage', 'self', 'alignmentGuide', 'board', 'dayCourt',
+    'day', 'phase', 'dayStage', 'board', 'self', 'alignmentGuide', 'dayCourt',
     'information', 'actions', 'privateChat', 'myPastStatements',
     'memory', 'strategy', 'taskGuide', 'task', 'contract',
   ]);
@@ -424,7 +465,7 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   expect(voteUser.taskGuide).toContain(content.prompts.action.tasks.vote);
   expect(voteUser.taskGuide).toContain('恶魔世界线');
   expect(fixed.version).toBe('ticktale-ai-player');
-  expect(user.contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
+  expect(user.contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: ['1..2 条短句'] }, { silent: true }] } });
   expect(voteUser.contract).toMatchObject({ allowMemory: false, priorBluffRole: null, answer: { oneOf: [
     { kind: 'vote', raised: true, useDeadVote: false }, { kind: 'vote', raised: false, useDeadVote: false },
   ] } });
@@ -521,7 +562,7 @@ it.each([
   const user = JSON.parse(messages[1].content);
   expect(publicScript(messages[0].content).standardSetup).toEqual(expected);
   expect(user).not.toHaveProperty('standardSetup');
-  expect(user.board).toEqual(board);
+  expect(user.board).toEqual(board.map(({ seat, name, alive }) => ({ seat, name, alive })));
   expect(input).toEqual(before);
 });
 

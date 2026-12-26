@@ -10,6 +10,7 @@ import { createRoomAiBudget } from '../../src/application/ai-player/runtime/room
 import { createRoomAiDelivery, type RoomSpeechSeat } from '../../src/application/ai-player/runtime/room-ai-delivery.js';
 import { createSeatTurns } from '../../src/application/ai-player/runtime/room-ai-turns.js';
 import type { SpeechCompletion, SpeechScheduled } from '../../src/application/ai-player/runtime/speech-types.js';
+import type { AiTurnAuditEvent, TurnObserver } from '../../src/application/ai-player/runtime/turn-audit.js';
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const member = (accountId: string, seat: number | null, ai?: true) => ({ accountId, displayName: accountId, seat, joinedAt: 0, ...(ai ? { ai } : {}) });
@@ -17,8 +18,8 @@ const defaultMembers = [member('human', 1), member('a', 2, true), member('b', 3,
 const ambientOnlyTiming = { ...fixtureTiming, laterDayOpeningSeats: 0 };
 type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview' | 'evilChat' | 'executionResolved' | 'executedToday' | 'voting' | 'phaseDeadline' | 'journalHead' | 'dawn'>>;
 function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 0 }), members = defaultMembers,
-  { random = () => 0, timing = fixtureTiming, isNominationActive }: {
-    random?: () => number; timing?: typeof fixtureTiming; isNominationActive?: () => boolean;
+  { random = () => 0, timing = fixtureTiming, isNominationActive, onSpeechTrace }: {
+    random?: () => number; timing?: typeof fixtureTiming; isNominationActive?: () => boolean; onSpeechTrace?: TurnObserver;
   } = {}) {
   let clock = 0, day = 1, seq = 1, pastNominations = 0, closed = false, nomination: { nominator: number; nominee: number } | undefined;
   let roster = members;
@@ -81,7 +82,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming,
       turns: createSeatTurns({ gameId: 'g', playerId: row.accountId, scope: { seats: board.map(row => row.seat), selfSeat: seat, roleIds: ['imp'] },
         now: () => clock, initialState: createInitialPlayerState([1, seat === 2 ? 3 : 2], { cardId: 'pink-elf' }) }) });
   }
-  const delivery = createRoomAiDelivery({ application, roomId: 'room', gameId: 'g', seats, budget, isNominationActive,
+  const delivery = createRoomAiDelivery({ application, roomId: 'room', gameId: 'g', seats, budget, isNominationActive, onSpeechTrace,
     now: () => clock, random, timing, onFailure, onSchedule: item => scheduled.push(item), onComplete: item => completed.push(item) });
   const at = async (time: number) => { clock = time; delivery.tick(); await flush(); };
   return { delivery, onFailure, emit: (row: ChatEvent) => { seq = Math.max(seq, row.entry.seq + 1); emit(row); }, event, at, sends, scheduled, completed, spoke, seats,
@@ -103,6 +104,29 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming,
     nextDay: () => { day++; },
   };
 }
+
+it('stops requeuing optional speech below the learned window without blocking a short defense', async () => {
+  const f = fixture('chat', undefined, [member('human', 1), member('a', 2, true)]);
+  f.spoke.mockImplementationOnce(async (_, __, call) => {
+    call.onSpeechWindow?.(12_000);
+    return { ...call, answer: { silent: true }, update: {} };
+  });
+  try {
+    f.setWindowFlags({ phaseDeadline: 20_000 });
+    await f.at(0);
+    await f.at(100);
+    expect(f.spoke).toHaveBeenCalledOnce();
+    f.emit(f.event('2号，你怎么看？'));
+    await f.at(11_000);
+    await f.at(14_000);
+    await f.at(15_000);
+    expect(f.spoke).toHaveBeenCalledOnce();
+    f.setStage('debate');
+    f.setNomination(2);
+    await f.at(15_100);
+    expect(f.spoke.mock.calls.at(-1)?.[1].trigger).toBe('defense');
+  } finally { await f.delivery.dispose(); }
+});
 
 function privateRole(f: ReturnType<typeof fixture>, actor: string, role: string, alignment: 'good' | 'evil' = 'good') {
   const seat = f.seats.get(actor)!;
@@ -131,11 +155,118 @@ async function planWhisper(f: ReturnType<typeof fixture>, actor: string, target:
   expect(outcome).toBe('accepted');
 }
 
+describe('speech audit', () => {
+  function setup(stage = 'chat') {
+    const traces: AiTurnAuditEvent[] = [];
+    const f = fixture(stage, undefined, [member('human', 1), member('a', 2, true)], {
+      timing: { ...fixtureTiming, receiptUnknownTimeoutMs: 4000, ambientTurnsPerDay: 0 },
+      onSpeechTrace: event => traces.push(event),
+    });
+    return { ...f, traces };
+  }
+
+  it.each(['first', 'tail'])('waits for the late %s receipt after channel release and disposal, once per burst', async delayed => {
+    const f = setup();
+    f.disableLookup();
+    let pending!: ChatEvent;
+    f.spoke.mockImplementation(async (_, __, call) => {
+      call.onPrompt?.({ inputChars: 321, fastPath: false });
+      return { ...call, styleAngle: '追问', update: {}, answer: { say: ['一', '二'] } };
+    });
+    f.setAfterAppend(async event => {
+      if (delayed === 'tail' && event.entry.body === '一') return f.emit(event);
+      pending = event;
+      throw Error('lost acknowledgement');
+    });
+    await f.at(0); await f.at(1500);
+    if (delayed === 'tail') await f.at(2845);
+    expect(await f.delivery.reconcile(pending.receipt!.operationId)).toBe('unknown');
+    await f.at(7000);
+    expect(f.onFailure).toHaveBeenCalledOnce();
+    const drain = f.delivery.dispose();
+    expect(f.traces).toEqual([]);
+    f.emit(pending); f.emit(pending);
+    await drain;
+    expect(f.traces).toEqual([expect.objectContaining({
+      requestId: f.scheduled[0]!.requestId, seat: 2, day: 1, stage: 'chat', taskKind: 'speech',
+      channel: 'public', trigger: 'opening', styleAngle: '追问', inputChars: 321, attempts: 1, latencyMs: 7000,
+      modelOutcome: 'ok', acceptedOutcome: 'accepted', publishedOutcome: 'published',
+    })]);
+    expect(f.traces[0]).not.toHaveProperty('cancelReason');
+  });
+
+  it('keeps deliberate silence distinct from a rejected draft or failed dispatch', async () => {
+    const f = setup();
+    f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {}, answer: { silent: true } }));
+    await f.at(0);
+    await f.delivery.dispose();
+    expect(f.traces).toEqual([expect.objectContaining({
+      modelOutcome: 'silent', acceptedOutcome: 'skipped', publishedOutcome: 'not_applicable',
+    })]);
+    expect(f.sends).toEqual([]);
+  });
+
+  it.each(['phase_changed', 'deadline_exceeded', 'disposed', 'human_interrupt'] as const)(
+    'preserves the model response when an unpublished draft is cancelled by %s', async reason => {
+      const f = setup();
+      await f.at(0);
+      if (reason === 'phase_changed') f.setAppendFlags({ dayStage: 'nominations' });
+      if (reason === 'human_interrupt') f.setBeforeAppend(async () => f.emit(f.event('2号，先解释一下。')));
+      if (reason !== 'disposed') await f.at(reason === 'deadline_exceeded' ? f.scheduled[0]!.deadlineAt : 1500);
+      await f.delivery.dispose();
+      expect(f.traces).toEqual([expect.objectContaining({
+        modelOutcome: 'ok', acceptedOutcome: 'rejected', publishedOutcome: 'dropped', cancelReason: reason,
+      })]);
+      expect(f.sends).toEqual([]);
+    });
+
+  it('traces superseded and disposed whispers even before SeatTurns starts', async () => {
+    const f = setup('nominations');
+    f.emit(f.event('等等。', 'human', 'a', 7));
+    await f.at(0);
+    f.emit(f.event('我再补一条。', 'human', 'a', 8));
+    await f.at(1000);
+    await f.delivery.dispose();
+    expect(f.spoke).not.toHaveBeenCalled();
+    expect(f.traces).toEqual(['human_interrupt', 'disposed'].map((cancelReason, index) => expect.objectContaining({
+      requestId: f.scheduled[index]!.requestId, channel: 'direct', trigger: 'reply', cancelReason,
+      attempts: 0, modelOutcome: 'aborted', acceptedOutcome: 'rejected', publishedOutcome: 'dropped',
+    })));
+  });
+
+  it('records a provider budget refusal without misclassifying it as silence', async () => {
+    const f = setup();
+    f.spoke.mockRejectedValue({ reason: 'budget' });
+    await f.at(0);
+    await f.delivery.dispose();
+    expect(f.traces).toEqual([expect.objectContaining({
+      cancelReason: 'budget_denied', modelOutcome: 'aborted', acceptedOutcome: 'rejected', publishedOutcome: 'dropped',
+    })]);
+  });
+});
+
 describe('elastic opening round', () => {
   const members = [...defaultMembers, member('d', 6, true), member('human2', 4), member('c', 5, true)];
   const clockThrough = async (f: ReturnType<typeof fixture>, start: number, end: number) => {
     for (let t = start; t <= end; t += 100) await f.at(t);
   };
+
+  it('offers last words once when a dead seat stays silent, while still answering a new direct question', async () => {
+    const f = fixture('chat', undefined, [member('human', 1), member('a', 2, true)], { timing: ambientOnlyTiming });
+    f.nextDay();
+    f.markDead('a');
+    Object.assign(f.seats.get('a')!, { diedToday: () => true });
+    f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+    try {
+      await clockThrough(f, 0, 25_000);
+      expect(f.scheduled.map(row => row.task.trigger)).toEqual(['opening']);
+      expect(f.sends).toHaveLength(0);
+      f.emit(f.event('2号，昨天验的谁？'));
+      await clockThrough(f, 25_100, 30_000);
+      expect(f.scheduled.map(row => row.task.trigger)).toEqual(['opening', 'reply']);
+      expect(f.sends).toHaveLength(1);
+    } finally { await f.delivery.dispose(); }
+  });
 
   it('prefetches a capped day-two opening with newly dead seats first and pauses for a human wake', async () => {
     const timing = { ...fixtureTiming, ambientTurnsPerDay: 0, directStartDelayMs: 0 };
@@ -729,6 +860,37 @@ describe('public wake scheduling', () => {
   const members = [...defaultMembers, member('c', 4, true), member('d', 5, true), member('e', 6, true)];
   const wakeId = JSON.stringify(['public', 20]);
 
+  it.each(['human', 'e'])('treats reported seats from %s as one optional topic, not two demands for answers', async sender => {
+    const f = fixture('nominations', undefined, members);
+    f.spoke.mockImplementation(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+    f.emit(f.event('2号已经回应过，和3号的首夜信息对得上，但还需要独立印证。', sender, undefined, 20));
+    await f.at(1200); await f.at(1201);
+    expect(f.scheduled.filter(row => row.opportunityId === wakeId)).toMatchObject([{ seat: 2, task: { trigger: 'proactive' } }]);
+    expect(f.scheduled[0]!.task.prompt).toBeUndefined();
+    await f.delivery.dispose();
+  });
+
+  it('checks push cooldown on an incidental reference but still lets a human ask the seat directly', async () => {
+    const f = fixture('nominations', undefined, members);
+    const turns = f.seats.get('a')!.turns;
+    await turns.run({ requestId: 'push', requestTask: 'public-chat', priority: 'optional',
+      task: { kind: 'speech', channel: 'public', trigger: 'proactive' }, refresh: async () => {}, valid: () => true,
+      generate: async (_, call) => ({ ...call, update: { strategy: { push: { target: 1, day: 1 } } }, answer: { silent: true } }),
+      write: async () => 'rejected', lookup: async () => 'unknown' });
+    expect(turns.read().state.strategy.push).toMatchObject({ target: 1, day: 1 });
+    f.spoke.mockImplementation(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
+    for (const [i, speaker] of ['b', 'c', 'd'].entries()) {
+      f.emit({ ...f.event('1号已经解释过。', speaker, undefined, 17 + i), recipients: [speaker] });
+    }
+    f.emit(f.event('2号的厨师信息也要记下来。', 'e', undefined, 20));
+    await f.at(0);
+    expect(f.scheduled.filter(row => row.opportunityId === wakeId)).toEqual([]);
+    f.emit(f.event('2号，能解释一下吗？', 'human', undefined, 21));
+    await f.at(1200);
+    expect(f.scheduled.at(-1)).toMatchObject({ seat: 2, task: { trigger: 'reply' } });
+    await f.delivery.dispose();
+  });
+
   it.each([
     [25_000, [['a', 60_000], ['b', 85_000]]],
     [40_000, [['a', 60_000]]],
@@ -991,7 +1153,7 @@ it('freezes optional nominations chat during an active decision but permits a hu
 it('counts a two-bubble group once, including the first answer to a human question', async () => {
   const f = fixture('nominations', undefined, [...defaultMembers, member('c', 4, true)], { timing: { ...fixtureTiming, breatheChainLimit: 4 } });
   f.spoke.mockImplementation(async (_, __, call) => ({ ...call, update: {},
-    answer: { say: ['原话一', '原话二'], mentions: call.playerId === 'a' ? [3] : [2, 4] } }));
+    answer: { say: ['原话一', '请依次说说'], mentions: call.playerId === 'a' ? [3] : [2, 4] } }));
   f.emit(f.event('2号', 'human', undefined, 20));
   for (let t = 0; t <= 18_000; t += 100) await f.at(t);
   expect(f.completed.map(row => row.playerId)).toEqual(['a', 'b', 'a', 'c']);
@@ -1343,6 +1505,21 @@ it('caps autonomous speech at eighteen accepted groups per day and reopens on th
   f.nextDay();
   for (let t = 251_000; t <= 254_000; t += 500) await f.at(t);
   expect(f.sends).toHaveLength(2 + 19);
+  await f.delivery.dispose();
+});
+
+it.each(['prosecute', 'defense'] as const)('consumes a human court question answered by %s, then honors a later follow-up', async trigger => {
+  const f = fixture('debate');
+  if (trigger === 'defense') f.setNomination(2, 1);
+  else f.setNomination(1, 2);
+  f.emit(f.event('2号，能解释一下刚才的读数吗？', 'human', undefined, 7));
+  for (const t of [0, 1000, 1200, 4000]) await f.at(t);
+  expect(f.scheduled.map(row => row.task.trigger)).toEqual([trigger]);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a']);
+  f.emit(f.event('2号，接下来你准备查谁？', 'human', undefined, 10));
+  await f.at(5200); await f.at(7100);
+  expect(f.scheduled.map(row => row.task.trigger)).toEqual([trigger, 'reply']);
+  expect(f.sends).toHaveLength(2);
   await f.delivery.dispose();
 });
 

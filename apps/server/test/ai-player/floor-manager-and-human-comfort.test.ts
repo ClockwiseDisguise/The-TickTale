@@ -50,6 +50,18 @@ describe('floor manager and human comfort', () => {
     expect(floor.cooling(1)).toBe(false);
   });
 
+  it('redirects alternating daily focus only for proactive turns without suppressing answers', () => {
+    const { floor, say } = fixture();
+    say(2, 1); say(3); say(4, 1); say(5); say(6, 1); say(3);
+    expect(floor.cooling(1)).toBe(false);
+    expect(floor.hint(2, true)).toContain('1号');
+    expect(floor.hint(2)).toBeUndefined();
+    expect(floor.hint(1, true)).toBeUndefined();
+    expect(floor.canSpeak({ ...living, directlyAddressed: true, from: 1 })).toBe(true);
+    floor.beginDay(2);
+    expect(floor.hint(2, true)).toBeUndefined();
+  });
+
   it('breaks two reciprocal exchanges across six public turns and opens the floor to a third speaker', () => {
     const { floor, say } = fixture();
     say(1, 2, false); say(2, 1); say(4); say(1, 2, false); say(3); say(2, 1);

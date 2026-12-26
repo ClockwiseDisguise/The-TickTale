@@ -6,6 +6,7 @@ import { shortcutVoteAnswer, voteTask, type ActionPlan } from './room-ai-actions
 import { nominationKey } from './room-ai-channels.js';
 import { playerScriptRoleIds } from './room-ai-player-reference.js';
 import type { RoomActionSeat } from './room-ai-players.js';
+import { createTurnAudit, type CancelReason, type TurnAudit, type TurnObserver } from './turn-audit.js';
 import type { TurnReceipt } from './room-ai-turns.js';
 
 type Ballot = Extract<PlayerActionTask, { kind: 'vote' }>;
@@ -31,6 +32,7 @@ function latestDefense(context: PlayerContext, nominee: number) {
 }
 
 interface Draft {
+  audit?: TurnAudit;
   key: string;
   abort: AbortController;
   task: Ballot;
@@ -47,7 +49,7 @@ type Effect = TurnReceipt | 'unknown' | 'rejected';
  * Keep the parsed answer and uncommitted strategy in the existing seat coordinator.
  * Its prepare barrier opens only for a matching, writable, authoritative ballot.
  */
-export function createVotePrefetchController(timing: PlayerTiming, now: () => number) {
+export function createVotePrefetchController(timing: PlayerTiming, now: () => number, trace?: TurnObserver) {
   const drafts = new Map<number, Draft>();
   const attempts = new Map<number, string>();
   const starts = new Map<number, {
@@ -55,10 +57,11 @@ export function createVotePrefetchController(timing: PlayerTiming, now: () => nu
     scan?: { revision: string; defenseId?: string; risks: readonly string[] };
   }>();
 
-  function cancel(seat: number) {
+  function cancel(seat: number, reason: CancelReason = 'phase_changed') {
     const draft = drafts.get(seat);
     drafts.delete(seat);
-    draft?.abort.abort();
+    draft?.audit?.cancel(reason);
+    draft?.abort.abort(reason);
   }
 
   function update(seat: RoomActionSeat, snapshot: Active | undefined, io: {
@@ -75,7 +78,10 @@ export function createVotePrefetchController(timing: PlayerTiming, now: () => nu
     if (old && (!game || !key || key !== old.key || game.phase !== 'day' ||
       (game.dayStage !== 'debate' && game.dayStage !== 'vote') || game.pendingDeclaration || game.pendingDeclarationReview ||
       (game.dayStage === 'vote' && (!game.voting || game.voting.writePaused ||
-        game.voting.order.indexOf(seat.seat) < game.voting.cursor)))) cancel(seat.seat);
+        game.voting.order.indexOf(seat.seat) < game.voting.cursor)))) {
+      const vote = game?.voting;
+      cancel(seat.seat, vote && vote.order.indexOf(seat.seat) < vote.cursor ? 'cursor_passed' : 'phase_changed');
+    }
 
     if (!snapshot || !game || !key || game.phase !== 'day' || game.dayStage !== 'debate' || !game.pendingNomination ||
       !game.phaseDeadline || game.phaseDeadline <= now() || game.pendingDeclaration || game.pendingDeclarationReview ||
@@ -106,7 +112,9 @@ export function createVotePrefetchController(timing: PlayerTiming, now: () => nu
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
     const deadlineAt = game.phaseDeadline + (position + 1) * (snapshot.setup.times?.vote ?? 5) * 1000;
-    const draft: Draft = { key, task, abort, release, risks, defenseId, result: Promise.resolve('discarded') };
+    const audit = createTurnAudit({ requestId: id, seat: seat.seat, day: game.dayNumber, stage: 'debate',
+      task: { ...task, prefetched: true }, orderIndex: position, now, trace });
+    const draft: Draft = { key, task, audit, abort, release, risks, defenseId, result: Promise.resolve('discarded') };
     attempts.set(seat.seat, key);
     drafts.set(seat.seat, draft);
     const valid = (view?: GameDto) => {
@@ -117,7 +125,7 @@ export function createVotePrefetchController(timing: PlayerTiming, now: () => nu
       return active.dayStage === 'debate' || active.dayStage === 'vote';
     };
     const observation = seat.turns.run({
-      requestId: id, requestTask: 'vote', priority: 'optional', task, deadlineAt, signal: abort.signal,
+      audit, requestId: id, requestTask: 'vote', priority: 'optional', task, deadlineAt, signal: abort.signal,
       refresh: () => seat.refresh(), valid: () => valid(), lookup: () => io.lookup(id),
       generate(state, call) {
         const { revision: _, ...facts } = seat.facts();
@@ -125,6 +133,7 @@ export function createVotePrefetchController(timing: PlayerTiming, now: () => nu
         draft.defenseId = latestDefense(current, nominee);
         const visible = withCourtRisks(current, { ...task, prefetched: true }, snapshot, lateNomination) as Ballot;
         draft.risks = visible.riskAlerts ?? [];
+        audit?.task(visible);
         return seat.decide(current, visible, call);
       },
       async prepare(_, signal) {
@@ -149,7 +158,7 @@ export function createVotePrefetchController(timing: PlayerTiming, now: () => nu
     const risks = detectVisibleRiskFlags(context, plan.task, playerScriptRoleIds(snapshot), lateNomination);
     if (nominationKey(snapshot.game) !== draft.key || JSON.stringify(draft.task) !== JSON.stringify(plan.task) ||
       risks.some(risk => !draft.risks.includes(risk))) {
-      cancel(seat.seat);
+      cancel(seat.seat, 'prefetch_superseded');
       return;
     }
     const changed = draft.defenseId !== latestDefense(context, vote.nominee);
@@ -159,5 +168,5 @@ export function createVotePrefetchController(timing: PlayerTiming, now: () => nu
     return { abort: draft.abort, result: draft.result, review };
   }
 
-  return { update, consume, cancel, dispose() { for (const seat of drafts.keys()) cancel(seat); } };
+  return { update, consume, cancel, dispose() { for (const seat of drafts.keys()) cancel(seat, 'disposed'); } };
 }

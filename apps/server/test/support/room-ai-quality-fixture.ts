@@ -71,6 +71,8 @@ export function scriptPlayerTurn({ task }: QualityInput): QualityOutput {
 }
 
 export async function createQualityTable(options: {
+  onDecisionTrace?: NonNullable<Parameters<typeof createApplication>[2]>['onDecisionTrace'];
+  onSpeechTrace?: NonNullable<Parameters<typeof createApplication>[2]>['onSpeechTrace'];
   roles: readonly string[];
   humanSeats: readonly number[];
   model?: string;
@@ -157,6 +159,7 @@ export async function createQualityTable(options: {
       now, manualClock: true, random: options.automated?.random ?? random, registry, recordGame: false,
       playerRandom: options.automated?.playerRandom ?? (() => 0), logger, playerContent: content,
       storytellerFetch: options.automated?.storytellerFetch,
+      onDecisionTrace: options.onDecisionTrace, onSpeechTrace: options.onSpeechTrace,
       onRoomUsage: summary => output.summaries.push(summary),
       createRoomPlayer: binding => {
         const provider = createRoomPlayerModel({ now, fetch,

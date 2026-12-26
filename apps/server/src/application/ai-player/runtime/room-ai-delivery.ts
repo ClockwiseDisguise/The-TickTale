@@ -8,6 +8,7 @@ import { createRoomAiChannels, phaseKey, publicWindow, type RoomSpeechSeat } fro
 import { createRoomSpeechQueue } from './room-ai-speech-queue.js';
 import { createRoomAiSpeechScheduler } from './room-ai-speech-scheduler.js';
 import type { SpeechCompletion, SpeechScheduled } from './speech-types.js';
+import type { TurnObserver } from './turn-audit.js';
 
 export type { RoomSpeechSeat } from './room-ai-channels.js';
 
@@ -29,6 +30,7 @@ export function createRoomAiDelivery(options: {
   onFailure?: (message: string) => void;
   onSchedule?: (event: SpeechScheduled) => void;
   onComplete?: (event: SpeechCompletion) => void;
+  onSpeechTrace?: TurnObserver;
 }) {
   const { application, roomId, gameId, seats, budget, now = Date.now, random = Math.random, timing = playerTiming } = options;
   let disposed = false;
@@ -55,7 +57,7 @@ export function createRoomAiDelivery(options: {
     },
   });
   const channels = createRoomAiChannels({
-    application, roomId, gameId, budget, now, timing,
+    application, roomId, gameId, budget, now, timing, onSpeechTrace: options.onSpeechTrace,
     onSchedule(event, day) {
       requestDays.set(event.requestId, day);
       try { options.onSchedule?.(structuredClone(event)); }
@@ -146,7 +148,7 @@ export function createRoomAiDelivery(options: {
       { channel: 'evil' }, 'human-private-chat');
       if (id) {
         const previous = evilTurns.get(playerId);
-        if (previous) queue.cancel(previous);
+        if (previous) queue.cancel(previous, 'human_interrupt');
         evilTurns.set(playerId, id);
         break;
       }
@@ -174,7 +176,7 @@ export function createRoomAiDelivery(options: {
         { channel: 'direct', peerAccountId: event.senderId }, sender.ai ? 'ai-private-chat' : 'human-private-chat')) {
         const key = JSON.stringify([event.senderId, event.recipientId]);
         const previous = directTurns.get(key);
-        if (previous) queue.cancel(previous);
+        if (previous) queue.cancel(previous, sender.ai ? 'prefetch_superseded' : 'human_interrupt');
         directTurns.set(key, id);
       }
     }

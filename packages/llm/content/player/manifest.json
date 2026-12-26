@@ -1,6 +1,6 @@
 {
   "protocolVersion": "ticktale-ai-player",
-  "contentVersion": "player-2026-12-26.3",
+  "contentVersion": "player-2026-12-26.4",
   "shared": {
     "common": "shared/common.md",
     "output": "shared/output.md",

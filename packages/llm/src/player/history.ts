@@ -131,13 +131,22 @@ export function extractRecentOpenings(
   limit = 3,
 ): readonly string[] {
   const openings: string[] = [];
-  for (let i = publicChat.length - 1; i >= 0 && openings.length < limit; i--) {
+  const starts = new Map<string, number>();
+  for (let i = publicChat.length - 1; i >= 0; i--) {
     const row = publicChat[i]!;
     if (row.from !== selfSeat) continue;
-    const prefix = [...row.text.trim()].slice(0, 6).join('');
-    if (prefix && !openings.includes(prefix)) openings.push(prefix);
+    const chars = [...row.text.trim()];
+    const prefix = chars.slice(0, 6).join('');
+    if (openings.length < limit && prefix && !openings.includes(prefix)) openings.push(prefix);
+    if (chars.length >= 4) {
+      const start = chars.slice(0, 4).join('');
+      starts.set(start, (starts.get(start) ?? 0) + 1);
+    }
   }
-  return openings;
+  // Keep all recent six-character cues, plus up to two repeated stems even
+  // when only the ending changed or the speaker took a break.
+  const repeated = [...starts.keys()].filter(key => starts.get(key)! >= 2 && !openings.includes(key));
+  return limit > 0 ? [...openings, ...repeated.slice(0, 2)] : [];
 }
 
 /** Only adjacent records share a header: late deliveries must keep their original position. */

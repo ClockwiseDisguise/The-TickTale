@@ -4,6 +4,7 @@ import { createInitialPlayerState, type LlmPlayer, type PublicChatEntry } from '
 import type { GameDto, SnapshotDto } from '@ticktale/protocol';
 import { createRoomAiBudget } from '../../src/application/ai-player/runtime/room-ai-budget.js';
 import { createRoomAiPlayers, type RoomActionSeat } from '../../src/application/ai-player/runtime/room-ai-players.js';
+import type { AiTurnAuditEvent } from '../../src/application/ai-player/runtime/turn-audit.js';
 import { createSeatTurns } from '../../src/application/ai-player/runtime/room-ai-turns.js';
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
@@ -62,9 +63,11 @@ function table(nominator = 6) {
     }),
     bindSeatChat: () => { throw Error('unexpected speech'); }, subscribeChatEvents: () => () => {},
   };
-  const controller = createRoomAiPlayers({ application, roomId: 'r', gameId: 'g', seats, budget: createRoomAiBudget(), now });
+  const audit: AiTurnAuditEvent[] = [];
+  const controller = createRoomAiPlayers({ application, roomId: 'r', gameId: 'g', seats, budget: createRoomAiBudget(), now,
+    onDecisionTrace(event) { audit.push(event); } });
   return {
-    controller, seats, commands, decide, shared,
+    controller, seats, commands, decide, shared, audit,
     at: async (at: number) => { clock = at; await controller.tick(); await flush(); },
     speak(from: number, text: string) {
       court.push({ from, text, id: 'msg-' + court.length, day: 2, phase: 'day' });
@@ -100,6 +103,10 @@ it.each(['defense', 'clock'])('prefetches the next three seats on %s, then publi
       seat: 1, at: 30_000, command: { type: 'vote.set', voteId: 'official', raised: true, useDeadVote: false },
     });
     expect(f.seats.get('1')!.turns.read().state.strategy.note).toBe('我支持本轮');
+    expect(f.audit).toHaveLength(5);
+    expect(f.audit.find(row => row.seat === 1)).toMatchObject({ modelOutcome: 'ok', acceptedOutcome: 'accepted',
+      publishedOutcome: 'published', prefetched: true, route: 'model', stage: 'debate', finishedAt: 30_000, orderIndex: 0,
+      modelMs: 0, raised: true, useDeadVote: false });
   } finally { await f.controller.dispose(); }
 });
 
@@ -174,6 +181,12 @@ it('replaces a fast draft when a new public twin claim requires deliberation', a
     const first = f.decide.mock.calls.filter(([context]) => context.self.seat === 1);
     expect(first).toHaveLength(2);
     expect(first[1]![1]).toMatchObject({ riskAlerts: [expect.stringContaining('双子')] });
+    expect(f.audit.filter(event => event.seat === 1)).toMatchObject([
+      { prefetched: true, modelOutcome: 'ok', acceptedOutcome: 'rejected', publishedOutcome: 'dropped',
+        cancelReason: 'prefetch_superseded' },
+      { prefetched: false, modelOutcome: 'ok', acceptedOutcome: 'accepted', publishedOutcome: 'published',
+        riskAlerts: [expect.stringContaining('双子')] },
+    ]);
     expect(f.commands.filter(c => c.seat === 1)).toHaveLength(1);
     expect(f.seats.get('1')!.turns.read().revision).toBe(1);
   } finally { await f.controller.dispose(); }

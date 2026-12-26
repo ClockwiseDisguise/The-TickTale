@@ -343,6 +343,10 @@ export interface PlayerCallOptions extends PlayerTurnBinding {
   readonly deadlineAt?: number;
   /** Admission floor for a short public prosecution or defense, in milliseconds. */
   readonly courtSpeechMinRemainingMs?: number;
+  /** Effective time needed for ordinary speech after resolving the current credential. */
+  readonly onSpeechWindow?: (minimumMs: number) => void;
+  /** Per physical dispatch. Contains no message text or credentials. */
+  readonly onPrompt?: (info: { inputChars: number; fastPath: boolean }) => void;
   /** For adaptive action windows, the host synchronously updates deadlineAt within the original opportunity. */
   readonly requestThinkingWindow?: (minimumMs: number) => void;
 }

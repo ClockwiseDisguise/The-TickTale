@@ -96,6 +96,6 @@ describe('Alsaahir 通用类型猜测任务', () => {
     expect(payload.self.role).toBe('empath');
     expect(payload.board.find((player: { seat: number }) => player.seat === 4)).toMatchObject({ alive: false });
     expect(payload).not.toHaveProperty('roster');
-    expect(prompts.contentVersion).toBe('player-2026-12-26.3');
+    expect(prompts.contentVersion).toBe('player-2026-12-26.4');
   });
 });

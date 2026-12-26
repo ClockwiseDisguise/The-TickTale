@@ -34,6 +34,8 @@ export function createFloorManager(timing: PlayerTiming, now: () => number, rand
   let lastActivity = now();
   let token: AddressedToken | undefined;
   const recent: FloorTurn[] = [];
+  let aiTurns = 0;
+  const dailyTargets = new Map<number, number>();
   const targetUntil = new Map<number, number>();
   const pairUntil = new Map<string, number>();
   const pairSpeakersUntil = new Map<number, number>();
@@ -48,6 +50,8 @@ export function createFloorManager(timing: PlayerTiming, now: () => number, rand
     latest = -1;
     token = undefined;
     recent.length = 0;
+    aiTurns = 0;
+    dailyTargets.clear();
     targetUntil.clear();
     pairUntil.clear();
     pairSpeakersUntil.clear();
@@ -61,6 +65,7 @@ export function createFloorManager(timing: PlayerTiming, now: () => number, rand
     lastActivity = now();
     turn++;
     if (input.ai) {
+      aiTurns++;
       if (++chainDepth >= timing.breatheChainLimit) {
         chainDepth = 0;
         breatheUntil = now() + sampleSpeechTime(timing.breatheGapMs, random);
@@ -72,8 +77,9 @@ export function createFloorManager(timing: PlayerTiming, now: () => number, rand
     recent.push(input);
     if (recent.length > 6) recent.shift();
     if (token && (speaker === token.target || phase !== token.phase || turn - token.turn >= 2)) token = undefined;
-    for (const target of targets) {
+    for (const target of new Set(targets)) {
       if (speaker === target) continue;
+      if (input.ai) dailyTargets.set(target, (dailyTargets.get(target) ?? 0) + 1);
       if (recent.slice(-4).filter(row => row.speaker !== target && row.targets.includes(target)).length >= 3) {
         targetUntil.set(target, turn + 3);
       }
@@ -135,11 +141,18 @@ export function createFloorManager(timing: PlayerTiming, now: () => number, rand
       const matches = [...claims].filter(([, role]) => roles.has(role));
       return matches.length === 1 ? matches[0]![0] : undefined;
     },
-    hint(seat: number) {
+    hint(seat: number, proactive = false) {
       const avoid = [...targetUntil.keys()].filter(target => target !== seat && cooling(target));
       const blocked = [...new Set(recent.flatMap(row => row.speaker && pairCooling(row.speaker, seat) ? [row.speaker] : []))];
       const targets = [...new Set([...avoid, ...blocked])];
       if (targets.length) return `刚才已集中讨论${targets.join('、')}号，别再追问他们，转向其他未核对的线索。`;
+      // Alternating mentions can dominate a day without ever hitting the 3-in-4 cooldown.
+      // Give optional speakers a different angle. Never defer a direct reply or a defense.
+      if (proactive && aiTurns >= 6) {
+        const focus = [...dailyTargets].filter(([target, n]) => target !== seat && n / aiTurns >= 0.4)
+          .sort(([, a], [, b]) => b - a)[0];
+        if (focus) return `今天已多次讨论${focus[0]}号。除非有关键新证据，换一条线，找旁证或说说自己的判断变化。`;
+      }
     },
   };
 }

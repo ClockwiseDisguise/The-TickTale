@@ -1,10 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import { createOfficialRegistry } from '@ticktale/characters';
-import type { ChatFetch } from '@ticktale/llm';
+import { LlmPlayerCapacityError, type ChatFetch } from '@ticktale/llm';
 import type { Application, BoundSeatActions, ChatEvent, SeatActionCommand, SeatChatReceipt } from '@ticktale/communication';
 import { createInitialPlayerState, type LlmPlayer } from '@ticktale/llm/player';
 import type { GameDto, SnapshotDto } from '@ticktale/protocol';
 import { createRoomAiPlayers, type RoomActionSeat } from '../../src/application/ai-player/runtime/room-ai-players.js';
+import type { AiTurnAuditEvent } from '../../src/application/ai-player/runtime/turn-audit.js';
 import { createRoomAiBudget } from '../../src/application/ai-player/runtime/room-ai-budget.js';
 import { createSeatTurns } from '../../src/application/ai-player/runtime/room-ai-turns.js';
 import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
@@ -40,9 +41,10 @@ function fixture(decide: LlmPlayer['decide'], speech?: { bindSeatChat: Applicati
   const application: Pick<Application, 'bindSeatActions' | 'bindSeatChat' | 'subscribeChatEvents'> = {
     bindSeatActions: () => bound, bindSeatChat: speech?.bindSeatChat ?? (() => { throw Error('unexpected speech'); }),
     subscribeChatEvents(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; } };
-  const controller = createRoomAiPlayers({ seats: new Map([['a', seat]]), application, gameId: 'g', roomId: 'r', now: () => clock, random: () => 0, budget: createRoomAiBudget(),
+  const audit: AiTurnAuditEvent[] = [];
+  const controller = createRoomAiPlayers({ onDecisionTrace: event => audit.push(event), seats: new Map([['a', seat]]), application, gameId: 'g', roomId: 'r', now: () => clock, random: () => 0, budget: createRoomAiBudget(),
     ...(actionDeadlineMs === undefined ? {} : { timing: { ...playerTiming, actionTurnDeadlineMs: actionDeadlineMs } }) });
-  return { controller, game, seat, commands, log: publicChat, bound, chat(event: ChatEvent) { for (const listener of listeners) listener(event); },
+  return { controller, game, seat, commands, audit, log: publicChat, bound, chat(event: ChatEvent) { for (const listener of listeners) listener(event); },
     at: (n: number) => { clock = n; }, async tick() { await controller.tick(); await flush(); } };
 }
 
@@ -203,6 +205,49 @@ it.each(['open', 'phaseChanged', 'deadlinePassed'])('checks the current Moonchil
   await f.tick();
   expect(f.commands).toEqual(status === 'open' ? [{ type: 'publicClaim', claim: { type: 'moonchild', target: 2, intentId: expect.any(String) } }] : []);
   await f.controller.dispose();
+});
+
+it('distinguishes a local ballot from a model vote and emits no transport measurements for shortcuts', async () => {
+  const decide = vi.fn<LlmPlayer['decide']>();
+  const f = fixture(decide);
+  f.game.voting!.nominee = 1;
+  await f.tick();
+  expect(f.audit).toMatchObject([{ route: 'shortcut', taskKind: 'vote', seat: 1, orderIndex: 1, raised: false,
+    modelOutcome: 'skip', acceptedOutcome: 'accepted', publishedOutcome: 'published', inputChars: 0, attempts: 0 }]);
+  expect(decide).not.toHaveBeenCalled();
+  await f.controller.dispose();
+});
+
+it('separates model timeout from the accepted fallback and does not expose private model text', async () => {
+  const f = fixture(async (_, __, call) => {
+    call.onPrompt?.({ inputChars: 2000, fastPath: false });
+    call.onPrompt?.({ inputChars: 2450, fastPath: true });
+    throw Object.assign(Error('私密原文'), { reason: 'timeout' });
+  });
+  Object.assign(f.game, { dayStage: 'chat', voting: null });
+  Object.assign(f.game.self!, { role: 'klutz', dayAbilities: [{ role: 'klutz', epoch: 'announced-death', remaining: 1, publiclyDead: true }] });
+  await f.tick();
+  expect(f.audit).toMatchObject([
+    { route: 'model', inputChars: 2450, attempts: 2, fastPath: true, modelOutcome: 'timeout', acceptedOutcome: 'rejected',
+      publishedOutcome: 'dropped', cancelReason: 'deadline_exceeded' },
+    { route: 'fallback', inputChars: 0, attempts: 0, modelOutcome: 'skip', acceptedOutcome: 'accepted', publishedOutcome: 'published' },
+  ]);
+  expect(JSON.stringify(f.audit)).not.toContain('私密原文');
+  await f.controller.dispose();
+});
+
+it('records a pre-dispatch capacity rejection separately from actual network input and fallback', async () => {
+  const f = fixture(async () => { throw new LlmPlayerCapacityError(7006, 7000, 0, 0); });
+  try {
+    Object.assign(f.game, { dayStage: 'chat', voting: null });
+    Object.assign(f.game.self!, { role: 'klutz', dayAbilities: [{ role: 'klutz', epoch: 'announced-death', remaining: 1, publiclyDead: true }] });
+    await f.tick();
+    expect(f.audit).toMatchObject([
+      { route: 'model', attempts: 0, inputChars: 0, modelOutcome: 'error', modelFailure: 'capacity',
+        capacityRejection: { inputChars: 7006, capacityChars: 7000 }, publishedOutcome: 'dropped' },
+      { route: 'fallback', publishedOutcome: 'published' },
+    ]);
+  } finally { await f.controller.dispose(); }
 });
 
 it('completes a mandatory Klutz choice with a listed living target when generation fails', async () => {
@@ -611,7 +656,7 @@ it.each(['nominate', 'vote'] as const)('publishes a still-legal %s after public 
   await f.controller.dispose();
 });
 
-function nominationTable(decide: LlmPlayer['decide'], options: { maxAsks?: number; pushes?: (number | null)[]; random?: () => number;
+function nominationTable(decide: LlmPlayer['decide'], options: { maxAsks?: number; nominationSeconds?: number; pushes?: (number | null)[]; random?: () => number;
   speech?: LlmPlayer['speak']; onComplete?: (kind: string) => void; actionDeadlineMs?: number } = {}) {
   const { maxAsks = 3, pushes = [], random = () => 0 } = options;
   let clock = 0;
@@ -629,9 +674,12 @@ function nominationTable(decide: LlmPlayer['decide'], options: { maxAsks?: numbe
       initialState: { ...state, strategy: { ...state.strategy, push: target ? { target, day: 1 } : null } } });
     seats.set(actor.id, { actor, seat: n, turns, decide, speak: options.speech ?? (async (_, __, call) => ({ ...call, update: {}, answer: { silent: true } })),
       snapshot: () => ({ game: { ...game, self: { seat: n, role: roles.get(n) ?? 'chef' } },
-        setup: {}, room: { status: 'playing', members, storyteller: { kind: 'ai' } } }) as unknown as SnapshotDto,
+        setup: { times: { nomination: options.nominationSeconds }, script: { roles: ['vortox'] } },
+        room: { status: 'playing', members, storyteller: { kind: 'ai' } } }) as unknown as SnapshotDto,
       poll: async () => {}, refresh: async () => {}, revision: () => '0', publicCursor: () => undefined, diedToday: () => false,
       facts: () => ({ revision: '0', day: game.dayNumber, phase: 'day',
+        dayCourt: { day: game.dayNumber, stage: 'nominations', voteThreshold: 3, aliveCount: 5,
+          onBlock: null, highestVotesToBeat: null, votesNeededToLead: 3, executedToday: null, rounds: [] },
         self: { seat: n, name: actor.id, role: roles.get(n) ?? 'chef', alignment: 'good', alive: true, deadVoteAvailable: true },
         board: [], publicLedger: { days: [] }, publicChat: [], privateChat: [], information: [], actions: [] }) });
   }
@@ -645,6 +693,19 @@ function nominationTable(decide: LlmPlayer['decide'], options: { maxAsks?: numbe
       }) } });
   return { game, seats, controller, at: (value: number) => { clock = value; }, async tick() { await controller.tick(); await flush(); } };
 }
+
+it.each([[0, false], [14_000, true]] as const)('separates the Vortox warning from the fallback reserve at %i ms', async (at, warn) => {
+  const decide = vi.fn(skip);
+  const f = nominationTable(decide, { nominationSeconds: 20 });
+  try {
+    f.game.phaseDeadline = 20_000;
+    f.at(at);
+    await f.tick();
+    const task = decide.mock.calls[0]![1];
+    expect(task).toMatchObject({ kind: 'nominate', nominationFallback: true });
+    expect(task.kind === 'nominate' && !!task.riskAlerts?.some(text => text.includes('涡流'))).toBe(warn);
+  } finally { await f.controller.dispose(); }
+});
 
 it('prioritizes legal push, perceived undertaker and random ties, with an additional cold-room ask only once', async () => {
   const decide = vi.fn(skip);
