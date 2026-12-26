@@ -56,7 +56,34 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
   .guest-table .guest-roles .role-icon { max-width: 25px; max-height: 25px; }
 }
 
-/* 单人模拟保留可收起的顶栏教程，线下说书从更多设置进入。 */
+/* 首次提示指向菜单，给下方的剧本选择按钮留出完整的点击区域。 */
+.guest-tutorial-hint {
+  position: absolute; top: calc(100% + 9px); right: 0; z-index: 1;
+  display: flex; align-items: center; width: max-content; padding-left: 14px;
+  background: var(--frame); color: var(--frame-ink); border-radius: 9px;
+  box-shadow: 0 5px 16px #081c2d30; font: 500 .875rem/1.4 var(--font-body);
+}
+.guest-tutorial-hint::before {
+  content: ''; position: absolute; top: -5px; right: 13px;
+  width: 10px; height: 10px; transform: rotate(45deg); background: inherit;
+}
+.guest-tutorial-hint button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 44px; min-width: 44px; padding: 0 5px;
+  background: none; border: 0; border-radius: 6px; font: inherit; color: var(--gold-bright);
+}
+.guest-tutorial-hint button:last-child { color: inherit; }
+.guest-tutorial-hint button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.guest-tutorial-hint button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.mobile-room-header:has(.guest-tutorial-hint) { margin-bottom: 52px; }
+.mobile-room-header:has(.guest-tutorial-hint)::before {
+  content: ''; position: absolute; inset: 100% 0 auto; height: 53px; background: var(--sheet); pointer-events: none;
+}
+.game-app[data-sky] .room-heading:has(.guest-tutorial-hint) { margin-bottom: 56px; }
+.mobile-room-header .guest-tutorial-hint { right: max(10px, env(safe-area-inset-right)); }
+.mobile-room-header .guest-tutorial-hint::before { right: 28px; }
+
+/* 单人模拟保留可收起的顶栏教程，线下说书从菜单进入。 */
 .guest-tutorial {
   display: inline-flex; align-items: center; flex: none; border-radius: 18px;
   color: #fff8df; background: #176358; border: 1px solid #114d46;
@@ -103,6 +130,7 @@ html[data-theme=light] .guest-tutorial { color: #123d38; background: #aee9d6; bo
 [data-guest-preview="dynamic"]::after { content: ''; display: block; height: var(--tour-space, 0); }
 [data-guest-preview] .seat-position { transition: none; }
 [data-guest-preview] .action-deck__content > [data-axis] { animation: none; }
+.game-app [data-guest-preview] .action-card.action-shell { --action-choice-height: 112px; --action-effects-height: 20px; }
 [data-guest-preview] .round-options .round-option:disabled { filter: none; opacity: .75; }
 [data-guest-preview] .round-options .round-option[aria-pressed=true] { opacity: 1; }
 dialog.guest-tour {
@@ -124,7 +152,11 @@ dialog.guest-tour {
 .guest-tour__progress, .guest-tour__progress span, .guest-tour__actions { display: flex; align-items: center; gap: 8px; }
 .guest-tour__progress { justify-content: space-between; font-size: .85rem; color: var(--gold-bright); }
 .guest-tour__note h2 { margin: 5px 0 7px; font: 900 1.18rem/1.35 var(--font-display); }
-.guest-tour__note p { margin: 0; line-height: 1.6; color: var(--ink2); }
+.guest-tour__note p { margin: 0; line-height: 1.6; color: var(--ink2); text-wrap: pretty; }
+.guest-tour__note .guest-tour__action {
+  margin-top: 9px; padding-inline-start: 10px; border-inline-start: 2px solid var(--metal);
+  color: var(--ink1); font-weight: 500;
+}
 .guest-tour__actions { margin-top: 14px; justify-content: flex-end; gap: 16px; }
 .guest-tour__progress button { margin-right: -10px; color: var(--ink2); }
 .guest-tour__actions button:last-child {
