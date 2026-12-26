@@ -39,7 +39,7 @@ it.each(['password verification', 'session insertion'] as const)('rejects an old
   resume.release();
   await rejected;
   expect(await kit.sessions.resolve(current.token)).toEqual(current.profile);
-  expect(kit.sessions.wasReplaced(current.token)).toBe(false);
+  expect(await kit.sessions.wasReplaced(current.token)).toBe(false);
   expect(kit.sessionRows.size).toBe(1);
 });
 
@@ -63,6 +63,6 @@ it('does not publish a revoked pending session when its final account read retur
   resume.release();
   await rejected;
   expect(await kit.sessions.resolve(current.token)).toEqual(current.profile);
-  expect(kit.sessions.wasReplaced(current.token)).toBe(false);
+  expect(await kit.sessions.wasReplaced(current.token)).toBe(false);
   expect(kit.sessionRows.size).toBe(1);
 });

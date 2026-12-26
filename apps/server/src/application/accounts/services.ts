@@ -159,7 +159,7 @@ export function createAccountServices(
     now,
   });
   const aiTrial = createAiTrialService({
-    repository: options.aiTrialRepository ?? createInMemoryAiTrialRepository(),
+    repository: options.aiTrialRepository ?? createInMemoryAiTrialRepository(repository, options.aiPresetRepository),
     presets: options.aiPresetRepository,
     accounts: repository,
     ...(options.aiSettingsCipher ? { cipher: options.aiSettingsCipher } : {}),

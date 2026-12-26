@@ -5,6 +5,7 @@ import { createPostgresAccountRepository } from '../src/index.js';
 import { createPgliteTestDatabase, migratePgliteTestDatabase } from '../src/testing/index.js';
 
 const alice: Account = {
+  sessionEpoch: 0, browserEpoch: 0, browserId: null,
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
   avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000, lastActiveAt: null,
 };
@@ -31,6 +32,26 @@ describe('PostgreSQL account repository', () => {
     Object.assign(snapshot!, { displayName: 'tampered' });
     expect(await repository.findById(alice.id)).toEqual(alice);
     expect(await repository.findByUsername('nobody')).toBeUndefined();
+  });
+
+  it('并发签发复核浏览器代次，停用后即使重新启用也不能提交旧快照', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert(alice);
+    const a = { accountId: alice.id, expectedPasswordHash: alice.passwordHash, sessionEpoch: 0,
+      observedBrowserEpoch: 0, browserId: 'a'.repeat(16), browserEpoch: 1 };
+    const b = { ...a, browserId: 'b'.repeat(16) };
+    const tabs = await Promise.all([repository.commitSession(a), repository.commitSession(a)]);
+    expect(tabs.map(tab => tab?.browserEpoch)).toEqual([1, 1]);
+    expect(await repository.commitSession(b)).toBeUndefined();
+    expect(await repository.commitSession({ ...b, observedBrowserEpoch: 1, browserEpoch: 2 }))
+      .toMatchObject({ browserId: b.browserId, browserEpoch: 2 });
+    expect(await repository.commitSession(a)).toBeUndefined();
+    const unscoped = { ...a, browserId: null, browserEpoch: null };
+    expect(await repository.commitSession(unscoped)).toMatchObject({ browserId: b.browserId, browserEpoch: 2 });
+    await repository.disable(alice.id);
+    await repository.enable(alice.id);
+    expect(await repository.commitSession(unscoped)).toBeUndefined();
+    expect(await repository.commitSession({ ...unscoped, sessionEpoch: 1 })).toMatchObject({ sessionEpoch: 1 });
   });
 
   it('finds many accounts, skipping missing ids and keeping disabled rows', async () => {
@@ -177,18 +198,18 @@ describe('PostgreSQL account repository', () => {
   it('resets the password hash without requiring an active account', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await repository.insert(alice);
-    expect(await repository.updatePasswordHash(alice.id, '$argon2id$new')).toEqual({ ...alice, passwordHash: '$argon2id$new' });
+    expect(await repository.updatePasswordHash(alice.id, '$argon2id$new')).toEqual({ ...alice, sessionEpoch: 1, passwordHash: '$argon2id$new' });
     await database.client.query('UPDATE accounts SET status = $1 WHERE id = $2', ['disabled', alice.id]);
     expect(await repository.updatePasswordHash(alice.id, '$argon2id$disabled'))
-      .toEqual({ ...alice, passwordHash: '$argon2id$disabled', status: 'disabled' });
+      .toEqual({ ...alice, sessionEpoch: 2, passwordHash: '$argon2id$disabled', status: 'disabled' });
     expect(await repository.updatePasswordHash('missing' as AccountId, '$argon2id$x')).toBeUndefined();
   });
 
   it('disables an account idempotently without overwriting other fields', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await repository.insert(alice);
-    expect(await repository.disable(alice.id)).toEqual({ ...alice, status: 'disabled' });
-    expect(await repository.disable(alice.id)).toEqual({ ...alice, status: 'disabled' });
+    expect(await repository.disable(alice.id)).toEqual({ ...alice, sessionEpoch: 1, status: 'disabled' });
+    expect(await repository.disable(alice.id)).toEqual({ ...alice, sessionEpoch: 1, status: 'disabled' });
     expect(await repository.updateDisplayName(alice.id, '新昵称')).toBeUndefined();
     expect(await repository.disable('missing' as AccountId)).toBeUndefined();
   });

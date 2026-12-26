@@ -156,6 +156,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
           recordsVisibility: 'public',
           tutorialSeen: false,
           passwordHash,
+          sessionEpoch: 0, browserEpoch: 0, browserId: null,
           status: 'active',
           role: 'user',
           createdAt: readTime(deps.now),
@@ -168,7 +169,9 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       // 不先查重再写：两个注册同时到达时，唯一约束必须守在原子 insert 上。
       let inserted: Awaited<ReturnType<AccountRepository['insert']>>;
       try {
-        inserted = await deps.repository.insert(account);
+        inserted = grant.subjectId === undefined
+          ? await deps.repository.insert(account)
+          : await deps.repository.insertBound(account, grant.subjectId, deps.now);
       } catch (error) {
         await releaseGrantQuietly(grant);
         throw error;
@@ -180,7 +183,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
           inserted === 'username-taken' ? 'username is already taken' : 'email is already registered',
         );
       }
-      await confirmGrantQuietly(grant, deps.logger);
+      if (grant.subjectId === undefined) await confirmGrantQuietly(grant, deps.logger);
       return accountProfile(account);
     },
 
@@ -198,7 +201,9 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       const valid = await deps.passwords.verify(input.password, account?.passwordHash);
       if (!valid || !account || account.status !== 'active') throw invalidCredentials();
       try {
-        return await deps.sessions.create(account.id, { browserId: input.browserId, expectedPasswordHash: account.passwordHash });
+        return await deps.sessions.create(account.id, {
+          browserId: input.browserId, expectedPasswordHash: account.passwordHash, expectedSessionEpoch: account.sessionEpoch,
+        });
       } catch (error) {
         // 验证期间密码变更或账号被停用/删除，仍按凭据失败响应；存储故障不能被掩盖。
         if (error instanceof AccountError && error.code === 'account-unavailable') throw invalidCredentials();
@@ -321,13 +326,12 @@ async function releaseGrantQuietly(grant: AdmissionGrant): Promise<void> {
   } catch {}
 }
 
-/** 账号已写入；confirm 失败只能记日志，不能再回滚，占位窗口过期后可被接管。 */
+/** 通用插件确认失败时保留已创建账号，同时避免记录插件原始异常。 */
 async function confirmGrantQuietly(grant: AdmissionGrant, logger: AccountServiceLogger | undefined): Promise<void> {
   try {
     await grant.confirm();
-  } catch (error) {
-    // 占位窗口过期后同一身份可被再次注册，宿主必须能据此告警；缺失端口时退到进程日志。
-    (logger ?? console).error('admission grant confirmation failed', error);
+  } catch {
+    (logger ?? console).error('admission grant confirmation failed', { category: 'admission-confirmation' });
   }
 }
 

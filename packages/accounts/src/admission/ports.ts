@@ -42,6 +42,8 @@ export type AdmissionRejectionCode =
   | 'admission-unavailable';  // 依赖不可用、超时或响应无法解析
 
 export interface AdmissionGrant {
+  /** 仅由认证插件签发。同库主体与账号一起提交，无需另行确认。 */
+  readonly subjectId?: string;
   /** 账号写入前调用；写入失败调用 release()。两者都必须幂等。 */
   bind(accountId: AccountId): Promise<void>;
   /**

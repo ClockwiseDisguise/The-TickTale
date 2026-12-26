@@ -154,16 +154,15 @@ export function createFriendsService(deps: FriendsServiceDeps): FriendsService {
     },
 
     async acceptRequest(viewerId, requestId) {
-      const pending = await deps.friends.findRequest(requestId);
-      if (!pending || pending.toId !== viewerId) throw new AccountError('friend-request-not-found', 'friend request does not exist');
-      const requester = await deps.accounts.findById(pending.fromId);
-      if (!requester || requester.status !== 'active') throw new AccountError('account-not-found', 'account is unavailable');
       const createdAt = readTime(deps.now);
-      const result = await deps.friends.createFriendship(pending.fromId, viewerId, createdAt, MAX_FRIENDS);
-      if (result === 'limit-reached') throw new AccountError('friend-limit-reached', 'friend limit reached');
-      // 关系已存在或刚建立，申请都已被满足，不再留在双方的申请列表里。
-      await deps.friends.declineRequest(requestId, viewerId);
-      if (result === 'exists') throw new AccountError('already-friends', 'accounts are already friends');
+      const result = await deps.friends.acceptRequest(requestId, viewerId, createdAt, MAX_FRIENDS);
+      switch (result.status) {
+        case 'not-found': throw new AccountError('friend-request-not-found', 'friend request does not exist');
+        case 'account-not-found': throw new AccountError('account-not-found', 'account is unavailable');
+        case 'limit-reached': throw new AccountError('friend-limit-reached', 'friend limit reached');
+        case 'exists': throw new AccountError('already-friends', 'accounts are already friends');
+      }
+      const { requester } = result;
       return {
         profile: publicAccountProfile(requester), friendsSince: createdAt, remark: null,
         lastActiveAt: requester.lastActiveAt,

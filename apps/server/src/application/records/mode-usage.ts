@@ -1,7 +1,7 @@
 import type { ModeUsageRepository, UsageMetric } from '@ticktale/persistence';
 import type { AdminGuestUsageQuery, AdminUsageResponse } from '@ticktale/protocol';
 import { createGuestTracking } from './guest-usage.js';
-import type { Logger } from '../../infrastructure/logger.js';
+import { safeFailure, type Logger } from '../../infrastructure/logger.js';
 
 const dayKey = (at: number) => new Date(at + 8 * 3_600_000).toISOString().slice(0, 10);
 const dayMs = 86_400_000;
@@ -18,7 +18,7 @@ export function createModeUsage(repository: ModeUsageRepository, now: () => numb
   const tails = new Map<string, Promise<void>>();
   const tracking = createGuestTracking(repository, now, dayKey, (key, action) => {
     const task = (tails.get(key) ?? Promise.resolve()).then(action)
-      .catch(error => logger.error('guest usage write failed', error))
+      .catch(error => logger.error('guest usage write failed', safeFailure(error)))
       .finally(() => {
         if (tails.get(key) === task) tails.delete(key);
         pending.delete(task);
@@ -46,7 +46,7 @@ export function createModeUsage(repository: ModeUsageRepository, now: () => numb
     record(metric: Extract<UsageMetric, 'guestRooms' | 'guestJoins' | 'accountVisits' | 'accountDeals'
       | 'storyResumed' | 'storyMissing' | 'storyRestoreFailed'>) {
       const task = repository.increment(dayKey(now()), metric)
-        .catch(error => logger.error('mode usage write failed', error))
+        .catch(error => logger.error('mode usage write failed', safeFailure(error)))
         .finally(() => pending.delete(task));
       pending.add(task);
     },

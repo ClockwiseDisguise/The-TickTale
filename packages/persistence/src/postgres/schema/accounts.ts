@@ -28,12 +28,18 @@ export const accounts = pgTable('accounts', {
   /** 是否已完成首次新手教程；false 时登录后自动进入 #welcome。 */
   tutorialSeen: boolean('tutorial_seen').notNull().default(false),
   passwordHash: text('password_hash').notNull(),
+  sessionEpoch: bigint('session_epoch', { mode: 'number' }).notNull().default(0),
+  browserEpoch: bigint('browser_epoch', { mode: 'number' }).notNull().default(0),
+  browserId: text('browser_id'),
   status: text('status', { enum: ['active', 'disabled'] }).notNull(),
   role: text('role', { enum: ['user', 'admin'] }).notNull().default('user'),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
   /** 最近一次成功解析会话的时间；从未活跃为 null。 */
   lastActiveAt: bigint('last_active_at', { mode: 'number' }),
 }, (table) => [
+  check('accounts_session_epoch_safe', sql`${table.sessionEpoch} between 0 and 9007199254740991`),
+  check('accounts_browser_epoch_safe', sql`${table.browserEpoch} between 0 and 9007199254740991`),
+  check('accounts_browser_id_valid', sql`${table.browserId} is null or ${table.browserId} ~ '^[A-Za-z0-9_-]{16,128}$'`),
   check('accounts_id_nonempty', sql`length(${table.id}) > 0`),
   check('accounts_username_canonical', sql`${table.username} ~ '^[a-z][a-z0-9_]{2,31}$'`),
   check('accounts_email_canonical', sql`${table.email} = lower(${table.email}) and char_length(${table.email}) between 3 and 254`),

@@ -1,3 +1,4 @@
+import { modelFetch } from '../../../infrastructure/model-fetch.js';
 import type { AccountId } from '@ticktale/core';
 import { ChatCompletionError, testModelConnection } from '@ticktale/llm/client';
 import {
@@ -47,7 +48,7 @@ export async function handleAdminAiTrialRoutes(
     const startedAt = Date.now();
     let result: AiSettingsTestResponse;
     try {
-      await testModelConnection(target);
+      await testModelConnection({ ...target, fetch: modelFetch });
       result = { ok: true, latencyMs: Date.now() - startedAt };
     } catch (error) {
       if (!(error instanceof ChatCompletionError) || error.reason === 'budget') throw error;

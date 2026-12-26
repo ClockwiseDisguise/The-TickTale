@@ -24,7 +24,7 @@ export async function authenticate(req: IncomingMessage, deps: SessionAuthDeps):
   const token = readCookie(req.headers.cookie, deps.cookieName);
   if (!token) throw new HttpError(401, 'unauthenticated', 'authentication required');
   const profile = await deps.sessions.resolve(token);
-  if (!profile) throw new HttpError(401, deps.sessions.wasReplaced(token) ? 'session-replaced' : 'unauthenticated', 'authentication required');
+  if (!profile) throw new HttpError(401, await deps.sessions.wasReplaced(token) ? 'session-replaced' : 'unauthenticated', 'authentication required');
   return profile;
 }
 

@@ -1,3 +1,4 @@
+import { AccountError } from '@ticktale/accounts';
 import type { AccountRepository } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
@@ -80,6 +81,23 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
       ]);
       return { accounts: rows, total: counted[0]?.value ?? 0 };
     },
+    async insertBound(account, subjectId, now) {
+      return database.transaction(async tx => {
+        const subjects = schema.registrationSubjects;
+        const owned = and(eq(subjects.id, subjectId), eq(subjects.accountId, account.id), eq(subjects.state, 'bound'));
+        const [bound] = await tx.select().from(subjects).where(owned).for('update');
+        const at = now();
+        if (!bound || bound.expiresAt === null || !Number.isSafeInteger(at) || at < 0 || bound.expiresAt <= at) {
+          throw new AccountError('admission-already-used', 'registration subject is unavailable');
+        }
+        const result = await createPostgresAccountRepository(tx).insert(account);
+        if (result !== 'inserted') return result;
+        const confirmed = await tx.update(subjects).set({ expiresAt: null })
+          .where(and(owned, eq(subjects.expiresAt, bound.expiresAt))).returning({ id: subjects.id });
+        if (confirmed.length !== 1) throw new Error('registration subject commit failed');
+        return result;
+      });
+    },
     async insert(account) {
       const rows = await database.insert(table).values(account)
         .onConflictDoNothing().returning({ id: table.id });
@@ -144,13 +162,39 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
         throw error;
       }
     },
+    async commitSession(input) {
+      const valid = and(eq(table.id, input.accountId), eq(table.status, 'active'),
+        eq(table.passwordHash, input.expectedPasswordHash), eq(table.sessionEpoch, input.sessionEpoch));
+      const { browserId, browserEpoch, observedBrowserEpoch } = input;
+      if (browserId === null) {
+        if (browserEpoch !== null) return undefined;
+        return (await database.select().from(table).where(valid).limit(1))[0];
+      }
+      if (browserEpoch === null || !Number.isSafeInteger(browserEpoch)) return undefined;
+      // 同浏览器并发登录可共享刚提交的代次，其他浏览器只能从观察到的代次前进一步。
+      const matches = and(eq(table.browserId, browserId), eq(table.browserEpoch, browserEpoch));
+      const switching = browserEpoch === observedBrowserEpoch + 1;
+      if (!switching && browserEpoch !== observedBrowserEpoch) return undefined;
+      const [row] = await database.update(table).set({ browserId, browserEpoch })
+        .where(and(valid, switching ? or(matches, and(eq(table.browserEpoch, observedBrowserEpoch),
+          sql`${table.browserId} is distinct from ${browserId}`)) : matches)).returning();
+      return row;
+    },
+    async bumpSessionEpoch(id) {
+      const [row] = await database.update(table).set({ sessionEpoch: sql`${table.sessionEpoch} + 1`, browserId: null })
+        .where(eq(table.id, id)).returning();
+      return row;
+    },
     async updatePasswordHash(id, passwordHash) {
-      const rows = await database.update(table).set({ passwordHash })
+      const rows = await database.update(table).set({ passwordHash, sessionEpoch: sql`${table.sessionEpoch} + 1`, browserId: null })
         .where(eq(table.id, id)).returning();
       return rows[0];
     },
     async disable(id) {
-      const rows = await database.update(table).set({ status: 'disabled' })
+      const rows = await database.update(table).set({
+        status: 'disabled', browserId: null,
+        sessionEpoch: sql`case when ${table.status} = 'active' then ${table.sessionEpoch} + 1 else ${table.sessionEpoch} end`,
+      })
         .where(eq(table.id, id)).returning();
       return rows[0];
     },

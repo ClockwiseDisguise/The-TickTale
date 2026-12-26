@@ -1,5 +1,5 @@
 import { AccountError } from '@ticktale/accounts';
-import type { RegistrationSubjectRepository } from '@ticktale/accounts';
+import type { AccountInsertResult, RegistrationSubjectRepository } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { randomUUID } from 'node:crypto';
 import {
@@ -22,7 +22,10 @@ function alreadyUsed(): AccountError {
 }
 
 /** 单进程内存实现：占用只在进程内，重启即清空，这是 memory 模式的既定语义。 */
-export function createInMemoryRegistrationSubjectRepository(): RegistrationSubjectRepository {
+export function createInMemoryRegistrationSubjectRepository(hasAccount: (id: AccountId) => boolean = () => false):
+RegistrationSubjectRepository & {
+  commit(id: string, accountId: AccountId, at: number, insert: () => AccountInsertResult): AccountInsertResult;
+} {
   const rows = new Map<string, SubjectRow>();
   const idsBySubject = new Map<string, string>();
 
@@ -35,7 +38,8 @@ export function createInMemoryRegistrationSubjectRepository(): RegistrationSubje
     const existingId = idsBySubject.get(key);
     const existing = existingId === undefined ? undefined : rows.get(existingId);
     // expires_at 为 NULL 即已确认的长期占用，与未过期的窗口一样不能被接管。
-    if (existing && (existing.expiresAt === null || existing.expiresAt > now)) throw alreadyUsed();
+    if (existing && (existing.expiresAt === null || existing.expiresAt > now
+      || existing.accountId !== null && hasAccount(existing.accountId))) throw alreadyUsed();
     if (existing) rows.delete(existing.id);
 
     const row: SubjectRow = {
@@ -54,6 +58,15 @@ export function createInMemoryRegistrationSubjectRepository(): RegistrationSubje
   }
 
   return {
+    commit(id, accountId, at, insert) {
+      assertRegistrationSubjectNow(at);
+      const row = rows.get(id);
+      if (!row || row.state !== 'bound' || row.accountId !== accountId
+        || row.expiresAt === null || row.expiresAt <= at) throw alreadyUsed();
+      const result = insert();
+      if (result === 'inserted') rows.set(id, { ...row, expiresAt: null });
+      return result;
+    },
     async claim(pluginId, pluginVersion, digest, now, ttlMs) {
       return claimSubject(pluginId, pluginVersion, digest, now, ttlMs);
     },
@@ -79,7 +92,7 @@ export function createInMemoryRegistrationSubjectRepository(): RegistrationSubje
     async release(id) {
       const row = rows.get(id);
       // 行已被接管时 id 不匹配，接管者的新行不会被误删；已确认的长期占用行同样不能删。
-      if (!row || row.expiresAt === null) return;
+      if (!row || row.expiresAt === null || row.accountId !== null && hasAccount(row.accountId)) return;
       rows.delete(id);
       const key = `${row.pluginId}\u0000${row.subjectDigest}`;
       if (idsBySubject.get(key) === id) idsBySubject.delete(key);

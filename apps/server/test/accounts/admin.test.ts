@@ -365,6 +365,39 @@ describe('admin HTTP API', () => {
     expect(forged.status).toBe(400);
   });
 
+  it('停用期间静默的会话在重新启用后仍然失效', async () => {
+    const { server, admin } = await startAdminServer();
+
+    const a = await login(server, 'player1');
+    const silent = await login(server, 'player1');
+    const id = await accountId(server, 'player1');
+
+    const set = (status: string) =>
+      request(server, `/api/admin/accounts/${id}/status`, {
+        method: 'PATCH',
+        cookie: admin,
+        body: { status },
+      });
+
+    const me = (cookie: string) =>
+      request(server, '/api/auth/me', { cookie });
+
+    expect((await set('disabled')).status).toBe(200);
+
+    // 只访问第一个会话，第二个会话整个停用期间保持静默。
+    expect((await me(a)).status).toBe(401);
+
+    expect((await set('active')).status).toBe(200);
+
+    for (const cookie of [silent, a]) {
+      expect((await me(cookie)).status).toBe(401);
+    }
+
+    expect(
+      (await me(await login(server, 'player1'))).status,
+    ).toBe(200);
+  });
+
   it('disables and re-enables a target account through the API', async () => {
     const { server, admin } = await startAdminServer();
     const target = await login(server, 'player1');

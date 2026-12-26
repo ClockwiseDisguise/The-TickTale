@@ -1,9 +1,9 @@
 import type { AiPresetRecord, AiPresetRepository } from '@ticktale/accounts';
-import { asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from '../schema/index.js';
 
-function toRecord({ capabilities, docsUrl, ...row }: typeof schema.aiPresets.$inferSelect): AiPresetRecord {
+function toRecord({ capabilities, docsUrl, rowVersion: _version, ...row }: typeof schema.aiPresets.$inferSelect): AiPresetRecord {
   return {
     ...row,
     ...(docsUrl === null ? {} : { docsUrl }),
@@ -32,21 +32,24 @@ export function createPostgresAiPresetRepository<TResult extends PgQueryResultHK
     async insert(record) {
       await database.insert(table).values(record);
     },
-    async update(record: AiPresetRecord) {
-      await database.update(table)
-        .set({
-          name: record.name,
-          baseUrl: record.baseUrl,
-          docsUrl: record.docsUrl ?? null,
-          capabilities: record.capabilities ?? null,
-          revision: record.revision,
-          updatedAt: record.updatedAt,
-          disabledAt: record.disabledAt,
-        })
-        .where(eq(table.id, record.id));
+    async findVersioned(id) {
+      const [row] = await database.select().from(table).where(eq(table.id, id));
+      return row && { record: toRecord(row), rowVersion: row.rowVersion };
     },
-    async delete(id) {
-      await database.delete(table).where(eq(table.id, id));
+    async patch(id, expected, patch, at) {
+      const revision = patch.cleanup ? sql`${table.revision} + 1`
+        : patch.baseUrl === undefined ? undefined
+          : sql`case when ${table.baseUrl} <> ${patch.baseUrl} then ${table.revision} + 1 else ${table.revision} end`;
+      const [row] = await database.update(table).set({
+        name: patch.name, baseUrl: patch.baseUrl, docsUrl: patch.docsUrl, capabilities: patch.capabilities,
+        disabledAt: patch.disabledAt, revision, rowVersion: sql`${table.rowVersion} + 1`,
+        updatedAt: sql`greatest(${table.updatedAt}, ${at})`,
+      }).where(and(eq(table.id, id), eq(table.rowVersion, expected))).returning();
+      return row && toRecord(row);
+    },
+    async delete(id, expected) {
+      const [row] = await database.delete(table).where(and(eq(table.id, id), eq(table.rowVersion, expected))).returning();
+      return row && toRecord(row);
     },
   };
 }

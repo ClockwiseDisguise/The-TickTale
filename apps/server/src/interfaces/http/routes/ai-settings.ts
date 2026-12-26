@@ -1,3 +1,4 @@
+import { modelFetch } from '../../../infrastructure/model-fetch.js';
 import { AccountError } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
 import { ChatCompletionError, testModelConnection } from '@ticktale/llm/client';
@@ -116,6 +117,7 @@ async function testConnection(
   const maxTokens = input.maxTokens === undefined ? saved?.maxTokens : input.maxTokens ?? undefined;
   try {
     await testModelConnection({
+      fetch: modelFetch,
       baseUrl: preset.baseUrl, apiKey, model: input.model.trim(),
       ...(preset.capabilities === undefined ? {} : { capabilities: preset.capabilities }),
       ...(thinking === undefined ? {} : { thinking }),

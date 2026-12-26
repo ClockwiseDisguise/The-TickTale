@@ -43,7 +43,7 @@ export function createRedisSessionStore(
     async delete(tokenHash) {
       await deleteKey(key(tokenHash));
     },
-    async deleteByAccount(accountId) {
+    async deleteByAccount(accountId, beforeEpoch) {
       if (!isAccountId(accountId)) throw new Error('invalid account id');
       // 会话键按摘要命名，没有账号索引；仅在重置密码等低频操作时扫描本前缀。
       const pattern = `${escapeGlob(keyPrefix)}*`;
@@ -61,8 +61,17 @@ export function createRedisSessionStore(
           }
           const raw = await client.sendCommand(['GET', storedKey]);
           if (raw === null) continue;
-          if (decodeSession(raw, storedKey.slice(keyPrefix.length)).accountId !== accountId) continue;
-          await deleteKey(storedKey);
+          const record = decodeSession(raw, storedKey.slice(keyPrefix.length));
+          if (!record || record.accountId !== accountId) continue;
+          if (beforeEpoch === undefined) {
+            await deleteKey(storedKey);
+          } else if (record.sessionEpoch < beforeEpoch) {
+            // SCAN 与 GET 之间以及 GET 与删除之间均可能发生重新登录。
+            const deleted = await client.sendCommand(['EVAL',
+              "if redis.call('GET',KEYS[1]) == ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",
+              '1', storedKey, raw as string]);
+            if (deleted !== 0 && deleted !== 1) throw new Error('unexpected Redis delete reply');
+          }
         }
       } while (cursor !== '0');
     },
@@ -74,7 +83,7 @@ export function createRedisSessionStore(
   }
 }
 
-function decodeSession(raw: unknown, tokenHash: string): SessionRecord {
+function decodeSession(raw: unknown, tokenHash: string): SessionRecord | undefined {
   let value: unknown;
   try {
     if (typeof raw !== 'string') throw new Error();
@@ -83,6 +92,8 @@ function decodeSession(raw: unknown, tokenHash: string): SessionRecord {
     // 不附带解析器的原始错误，它可能把存储内容塞进消息。
     throw new Error('invalid stored session');
   }
+  // 仅完整、摘要匹配的历史四字段记录按过期处理，损坏记录仍报错。
+  if (validBase(value) && value.tokenHash === tokenHash && Object.keys(value).length === 4) return undefined;
   if (!isSessionRecord(value) || value.tokenHash !== tokenHash) throw new Error('invalid stored session');
   return value;
 }
@@ -100,13 +111,21 @@ function isDigest(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 }
 
-function isSessionRecord(value: unknown): value is SessionRecord {
+function validBase(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
-  return Object.keys(record).length === 4
-    && isDigest(record.tokenHash)
+  return isDigest(record.tokenHash)
     && typeof record.accountId === 'string' && record.accountId.length > 0
     && typeof record.createdAt === 'number' && Number.isSafeInteger(record.createdAt) && record.createdAt >= 0
     && typeof record.expiresAt === 'number' && Number.isSafeInteger(record.expiresAt)
     && record.expiresAt > record.createdAt;
+}
+
+const validEpoch = (value: unknown): boolean =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+function isSessionRecord(value: unknown): value is SessionRecord {
+  if (!validBase(value) || Object.keys(value).length !== 7 || !validEpoch(value.sessionEpoch)) return false;
+  return value.browserEpoch === null ? value.browserId === null
+    : validEpoch(value.browserEpoch) && typeof value.browserId === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(value.browserId);
 }

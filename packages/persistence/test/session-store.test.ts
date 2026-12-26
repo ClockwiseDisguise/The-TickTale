@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createRedisSessionStore } from '../src/redis/session-store.js';
 
 const tokenHash = 'a'.repeat(64);
-const record: SessionRecord = { tokenHash, accountId: 'account-1' as AccountId, createdAt: 1000, expiresAt: 6000 };
+const record: SessionRecord = { sessionEpoch: 0, browserEpoch: null, browserId: null, tokenHash, accountId: 'account-1' as AccountId, createdAt: 1000, expiresAt: 6000 };
 
 /** 只替换外部命令边界；断言适配器发出的命令，真实 Redis 的执行另由集成测试验证。 */
 function commandClient(replies: unknown[]) {
@@ -21,6 +21,23 @@ function commandClient(replies: unknown[]) {
 }
 
 describe('Redis session store', () => {
+  it('失效旧四字段记录但仍拒绝损坏的旧记录', async () => {
+    const old = { tokenHash, accountId: record.accountId, createdAt: 1000, expiresAt: 6000 };
+    const client = commandClient([JSON.stringify(old), JSON.stringify({ ...old, tokenHash: 'b'.repeat(64) })]);
+    const store = createRedisSessionStore(client);
+    expect(await store.find(tokenHash)).toBeUndefined();
+    await expect(store.find(tokenHash)).rejects.toThrow('invalid stored session');
+  });
+
+  it('按代次扫描只比较并删除旧值，保留新登录', async () => {
+    const fresh = { ...record, tokenHash: 'b'.repeat(64), sessionEpoch: 2 };
+    const client = commandClient([['0', [tokenHash, fresh.tokenHash].map(key => 's:' + key)],
+      JSON.stringify(record), 0, JSON.stringify(fresh)]);
+    await createRedisSessionStore(client, { keyPrefix: 's:' }).deleteByAccount(record.accountId, 2);
+    expect(client.commands.map(command => command[0])).toEqual(['SCAN', 'GET', 'EVAL', 'GET']);
+    expect(client.commands[2]?.slice(2)).toEqual(['1', 's:' + tokenHash, JSON.stringify(record)]);
+  });
+
   it('uses one atomic SET with NX and the original absolute deadline', async () => {
     const client = commandClient(['OK', null]);
     const store = createRedisSessionStore(client);

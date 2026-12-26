@@ -20,9 +20,9 @@ export function createInMemorySessionStore(): SessionStore {
     async delete(tokenHash) {
       sessions.delete(tokenHash);
     },
-    async deleteByAccount(accountId) {
+    async deleteByAccount(accountId, beforeEpoch) {
       for (const [tokenHash, session] of sessions) {
-        if (session.accountId === accountId) sessions.delete(tokenHash);
+        if (session.accountId === accountId && (beforeEpoch === undefined || session.sessionEpoch < beforeEpoch)) sessions.delete(tokenHash);
       }
     },
   };

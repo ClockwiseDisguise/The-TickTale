@@ -7,7 +7,7 @@ import { normalizeBaseUrl } from './ai/base-url.js';
 import { AccountError } from './errors.js';
 import type {
   AccountAiTrialRecord, AccountRepository, AiPresetRepository, AiTrialConfigRecord, AiTrialPreferenceMode, AiTrialRepository,
-  CredentialCipher,
+  CredentialCipher, TrialReservationInput, TrialTokenUsage,
 } from './ports.js';
 
 const TRIAL_KEY_AAD = 'ai-trial-config' as AccountId;
@@ -142,6 +142,7 @@ export interface ResolvedOwnerAiSelection {
   readonly credentials: readonly AiModelEntry[];
   readonly blockedReason?: AiTrialUnavailableReason;
   readonly periodKey?: string;
+  readonly reservation?: Omit<TrialReservationInput, 'attemptId'>;
 }
 
 export interface AiTrialServiceDeps {
@@ -159,6 +160,10 @@ export interface AiTrialService {
     accountId: AccountId,
     options?: { readonly aiSeatCount?: number; readonly hasPersonalCredentials?: boolean },
   ): Promise<ResolvedOwnerAiSelection>;
+  reserve(input: TrialReservationInput): Promise<boolean>;
+  dispatch(attemptId: string): Promise<boolean>;
+  cancel(attemptId: string): Promise<void>;
+  settle(attemptId: string, tokens: TrialTokenUsage): Promise<void>;
   recordTrialRequest(accountId: AccountId, periodKey?: string): Promise<void>;
   recordTrialTokens(
     accountId: AccountId,
@@ -180,6 +185,7 @@ export interface AiTrialService {
 }
 
 const DEFAULT_CONFIG: Omit<AiTrialConfigRecord, 'updatedAt'> = {
+  configVersion: 1,
   enabled: false,
   presetId: null,
   presetRevision: 1,
@@ -341,8 +347,18 @@ export function createAiTrialService(deps: AiTrialServiceDeps): AiTrialService {
       }
       const entry = buildTrialEntry(resolved);
       if (!entry) return { source: 'trial', credentials: [], blockedReason: 'unconfigured', periodKey };
-      return { source: 'trial', credentials: [entry], periodKey };
+      const reservation = Object.freeze({
+        accountId, periodKey, configVersion: config.configVersion,
+        presetId: entry.presetId, presetRevision: config.presetRevision,
+        aiSeatCount: options.aiSeatCount ?? 0, hasPersonalCredentials: options.hasPersonalCredentials ?? false,
+      });
+      return { source: 'trial', credentials: [entry], periodKey, reservation };
     },
+
+    reserve: input => deps.repository.reserve(input, deps.now),
+    dispatch: attemptId => deps.repository.dispatch(attemptId, deps.now()),
+    cancel: attemptId => deps.repository.cancel(attemptId, deps.now()),
+    settle: (attemptId, tokens) => deps.repository.settle(attemptId, tokens, deps.now()),
 
     async recordTrialRequest(accountId, periodKey) {
       const nowMs = deps.now();

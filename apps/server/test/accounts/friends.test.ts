@@ -215,6 +215,110 @@ describe('friend HTTP API and account events', () => {
     expect((await call(traveler, 'DELETE', '/api/friends/%E0%A4%A')).status).toBe(400);
   });
 
+  it.each(['cancel', 'decline', 'unfriend', 'double'] as const)(
+    '在好友查询期间竞争 %s',
+    async kind => {
+      const { server, call, login } = await startServer();
+
+      const a = await login('traveler');
+      const b = await login('player1');
+
+      const send = await call(
+        a,
+        'POST',
+        '/api/friends/requests',
+        { accountId: b.id },
+      );
+
+      const req = (send.body.request as { id: string }).id;
+
+      expect((await call(
+        b,
+        'POST',
+        `/api/friends/requests/${req}/accept`,
+      )).status).toBe(200);
+
+      expect((await call(a, 'POST', '/api/rooms', {
+        title: '并发局',
+        seatCount: 5,
+        roomKey: ROOM_KEY,
+      })).status).toBe(201);
+
+      const row = await call(
+        a,
+        'POST',
+        '/api/friends/invitations',
+        { accountId: b.id },
+      );
+
+      const url = '/api/friends/invitations/' +
+        (row.body.invitation as { id: string }).id;
+
+      const friends = server.services.friends;
+      const original = friends.areFriends;
+
+      let enter!: () => void;
+      let go!: () => void;
+
+      const entered = new Promise<void>(r => { enter = r; });
+      const pause = new Promise<void>(r => { go = r; });
+
+      friends.areFriends = async (x, y) => {
+        friends.areFriends = original;
+
+        const ok = await original.call(friends, x, y);
+
+        enter();
+        await pause;
+
+        return ok;
+      };
+
+      const accept = () => call(b, 'POST', url + '/accept');
+
+      const first = accept();
+
+      try {
+        await entered;
+
+        if (kind !== 'double') {
+          const revoked = kind === 'decline' ? await call(b, 'POST', url + '/decline')
+            : await call(a, 'DELETE', kind === 'unfriend' ? '/api/friends/' + b.id : url);
+          expect(revoked.status).toBe(200);
+
+          go();
+
+          expect((await first).status).toBe(404);
+
+          expect(
+            (await call(b, 'GET', '/api/rooms/mine'))
+              .body.activeRoom,
+          ).toBeNull();
+        } else {
+          const second = await accept();
+
+          go();
+
+          const responses = await Promise.all([first, second]);
+
+          expect(responses.map(x => x.status).sort())
+            .toEqual([200, 404]);
+
+          await a.events.wait('invitation.resolved');
+          await a.events.settle();
+
+          expect(
+            a.events.count('invitation.resolved'),
+          ).toBe(1);
+        }
+      } finally {
+        go();
+        friends.areFriends = original;
+      }
+    },
+    15000,
+  );
+
   it('invites a friend into a lobby and lets them accept without the room key', async () => {
     const { origin, login, call } = await startServer();
     const traveler = await login('traveler');

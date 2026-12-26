@@ -175,9 +175,13 @@ export async function handleFriendsRoutes(
     // 集合子路径不能被当作账号 id：否则 DELETE /api/friends/invitations 会被误判成删好友。
     if (FRIEND_SUBROUTES.has(friendId)) throw new HttpError(404, 'invalid-request', 'not found');
     const targetId = friendId as AccountId;
-    await deps.friends.removeFriend(actor.id, targetId);
-    // 关系解除后待处理邀请立即失效，不能靠 TTL 继续给予免密钥入房能力。
-    for (const invitation of deps.invitations?.cancelBetween(actor.id, targetId) ?? []) {
+    const invitations = deps.invitations;
+    const remove = async () => {
+      await deps.friends.removeFriend(actor.id, targetId);
+      return invitations?.cancelBetween(actor.id, targetId) ?? [];
+    };
+    const cancelled = invitations ? await invitations.withFriendship(actor.id, targetId, remove) : await remove();
+    for (const invitation of cancelled) {
       publish(invitation.fromId === actor.id ? invitation.toId : invitation.fromId, {
         version: PROTOCOL_VERSION, kind: 'event', type: 'invitation.resolved',
         payload: { invitationId: invitation.invitationId, status: 'cancelled' },

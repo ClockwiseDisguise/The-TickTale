@@ -7,6 +7,9 @@ export interface SessionRecord {
   readonly accountId: AccountId;
   readonly createdAt: number;
   readonly expiresAt: number;
+  readonly sessionEpoch: number;
+  readonly browserEpoch: number | null;
+  readonly browserId: string | null;
 }
 
 /** 仅在创建成功时返回原文；HTTP 宿主应写入安全 Cookie，且不记日志。 */

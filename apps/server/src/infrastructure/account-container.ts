@@ -10,7 +10,7 @@ import {
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
   createInMemoryCustomScriptRepository,
   createInMemoryFriendRepository,
-  createInMemoryInvitationCodeRepository, createInMemoryRegistrationSubjectRepository, createInMemorySessionStore,
+  createInMemoryInvitationCodeRepository, createInMemorySessionStore,
   createInMemoryStorySaveRepository, createInMemoryGuestStoryStore, createInMemoryModeUsageRepository,
   createPostgresAccountRepository, createPostgresAdmissionPluginStateRepository, createPostgresAiPresetRepository,
   createPostgresAiSettingsRepository, createPostgresAiTrialRepository, createPostgresCaptchaSettings,
@@ -28,7 +28,7 @@ import { lockPgliteDirectory } from './pglite-lock.js';
 import { createSubjectDigest } from './admission/subject-digest.js';
 import { createUstcQqProofAdmissionPlugin } from './admission/ustc-qq-proof.js';
 import { createDatabaseRecordRepositories, createMemoryRecordRepositories } from './record-repositories.js';
-import type { Logger } from './logger.js';
+import { safeFailure, type Logger } from './logger.js';
 import { createAccountServices } from '../application/accounts/services.js';
 import type { AccountServices } from '../application/accounts/services.js';
 
@@ -115,15 +115,16 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
   if (config.storage === 'memory') {
     logger.warn('TICKTALE_STORAGE=memory: accounts and sessions are lost on restart; use database for deployments');
     const accounts = createInMemoryAccountRepository();
+    const presets = createInMemoryAiPresetRepository();
     const records = createMemoryRecordRepositories(accounts);
     const invitationCodeRepository = createInMemoryInvitationCodeRepository();
     const { invitationCodes, admissionPlugins } = composeAdmissions(
-      config, invitationCodeRepository, createInMemoryRegistrationSubjectRepository(), now, logger, warnOnOpen,
+      config, invitationCodeRepository, accounts.subjects, now, logger, warnOnOpen,
     );
     return {
       ...createAccountServices(
         accounts,
-        createInMemoryFriendRepository(),
+        createInMemoryFriendRepository(accounts),
         records,
         invitationCodeRepository,
         createInMemorySessionStore(),
@@ -134,8 +135,8 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
           invitationCodes,
           logger,
           aiSettingsRepository: createInMemoryAiSettingsRepository(),
-          aiPresetRepository: createInMemoryAiPresetRepository(),
-          aiTrialRepository: createInMemoryAiTrialRepository(),
+          aiPresetRepository: presets,
+          aiTrialRepository: createInMemoryAiTrialRepository(accounts, presets),
           avatarFrameRepository: createInMemoryAvatarFrameRepository(),
           bubbleThemeRepository: createInMemoryBubbleThemeRepository(),
           cardBackRepository: createInMemoryCardBackRepository(),
@@ -211,12 +212,12 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
   }
 
   const pool = new PostgresPool({ connectionString: config.databaseUrl });
-  pool.on('error', (error) => logger.error('postgres pool error', error));
+  pool.on('error', (error) => logger.error('postgres pool error', safeFailure(error)));
   const database = createPostgresDatabase(pool);
   const records = createDatabaseRecordRepositories(database);
   const invitationCodeRepository = createPostgresInvitationCodeRepository(database);
   const redis = createRedisClient({ url: config.redisUrl });
-  redis.on('error', (error) => logger.error('redis client error', error));
+  redis.on('error', (error) => logger.error('redis client error', safeFailure(error)));
   try {
     const { invitationCodes, admissionPlugins } = composeAdmissions(
       config, invitationCodeRepository, createPostgresRegistrationSubjectRepository(database), now, logger, warnOnOpen,

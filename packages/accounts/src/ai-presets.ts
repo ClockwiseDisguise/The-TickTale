@@ -4,7 +4,7 @@ import {
 } from '@ticktale/core';
 import { normalizeBaseUrl } from './ai/base-url.js';
 import { AccountError } from './errors.js';
-import type { AiPresetRecord, AiPresetRepository } from './ports.js';
+import type { AiPresetPatch, AiPresetRecord, AiPresetRepository, VersionedAiPreset } from './ports.js';
 
 export { MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS };
 
@@ -69,10 +69,21 @@ export interface AiPresetService {
 export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetService {
   const presetId = deps.presetId ?? (() => randomUUID());
 
-  async function requirePreset(id: string): Promise<AiPresetRecord> {
-    const preset = await deps.repository.find(id);
+  async function requirePreset(id: string) {
+    const preset = await deps.repository.findVersioned(id);
     if (!preset) throw new AccountError('ai-preset-not-found', 'AI preset not found');
     return preset;
+  }
+
+  function committed(value: AiPresetRecord | undefined) {
+    if (!value) throw new AccountError('version-conflict', 'AI preset changed, reload before retrying');
+    return value;
+  }
+
+  async function commit({ record, rowVersion }: VersionedAiPreset, patch: AiPresetPatch, at = deps.now()) {
+    if ((patch.cleanup || patch.baseUrl !== undefined && patch.baseUrl !== record.baseUrl)
+      && record.revision >= Number.MAX_SAFE_INTEGER) throw invalidPreset();
+    return committed(await deps.repository.patch(record.id, rowVersion, patch, at));
   }
 
   return {
@@ -108,69 +119,36 @@ export function createAiPresetService(deps: AiPresetServiceDeps): AiPresetServic
       if (input.name === undefined && input.baseUrl === undefined
         && input.docsUrl === undefined && input.capabilities === undefined) throw invalidPreset();
       const current = await requirePreset(id);
-      // 禁用后仍允许修正名称与地址，但禁用标记原样保留，避免条目借修改重新回到账号可选列表。
-      const baseUrl = input.baseUrl === undefined ? current.baseUrl : normalizeBaseUrl(input.baseUrl);
-      const {
-        docsUrl: currentDocsUrl,
-        capabilities: currentCapabilities,
-        ...rest
-      } = current;
-      const docsUrl = input.docsUrl === undefined ? currentDocsUrl : normalizeDocsUrl(input.docsUrl);
-      const capabilities = input.capabilities === undefined ? currentCapabilities : normalizeCapabilities(input.capabilities);
-      const record: AiPresetRecord = {
-        ...rest,
-        name: input.name === undefined ? current.name : normalizePresetName(input.name),
-        baseUrl,
-        ...(docsUrl === undefined ? {} : { docsUrl }),
-        ...(capabilities === undefined ? {} : { capabilities }),
-        // 地址变化代表旧的第三方凭据不再可信：递增修订号，账号侧读取时据此清理旧 key。
-        revision: baseUrl === current.baseUrl ? current.revision : nextRevision(current.revision),
-        updatedAt: deps.now(),
-      };
-      await deps.repository.update(record);
-      return record;
+      return commit(current, {
+        ...(input.name === undefined ? {} : { name: normalizePresetName(input.name) }),
+        ...(input.baseUrl === undefined ? {} : { baseUrl: normalizeBaseUrl(input.baseUrl) }),
+        ...(input.docsUrl === undefined ? {} : { docsUrl: normalizeDocsUrl(input.docsUrl) ?? null }),
+        ...(input.capabilities === undefined ? {} : { capabilities: normalizeCapabilities(input.capabilities) }),
+      });
     },
 
     async cleanup(id) {
-      const current = await requirePreset(id);
-      // 只清理凭据，不改地址与状态：既可以让管理员在怀疑 key 泄露时强制重填。
-      const record: AiPresetRecord = {
-        ...current,
-        revision: nextRevision(current.revision),
-        updatedAt: deps.now(),
-      };
-      await deps.repository.update(record);
-      return record;
+      return commit(await requirePreset(id), { cleanup: true });
     },
 
     async disable(id) {
       const current = await requirePreset(id);
-      if (current.disabledAt !== null) return current;
+      if (current.record.disabledAt !== null) return current.record;
       const now = deps.now();
-      const record: AiPresetRecord = { ...current, disabledAt: now, updatedAt: now };
-      await deps.repository.update(record);
-      return record;
+      return commit(current, { disabledAt: now }, now);
     },
 
     async enable(id) {
       const current = await requirePreset(id);
-      if (current.disabledAt === null) return current;
-      const record: AiPresetRecord = { ...current, disabledAt: null, updatedAt: deps.now() };
-      await deps.repository.update(record);
-      return record;
+      if (current.record.disabledAt === null) return current.record;
+      return commit(current, { disabledAt: null });
     },
 
     async delete(id) {
       const current = await requirePreset(id);
-      await deps.repository.delete(id);
-      return current;
+      return committed(await deps.repository.delete(id, current.rowVersion));
     },
   };
-}
-
-function nextRevision(current: number): number {
-  if (current >= Number.MAX_SAFE_INTEGER) throw invalidPreset();
-  return current + 1;
 }
 
 function normalizePresetName(value: string): string {

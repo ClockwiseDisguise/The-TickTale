@@ -61,9 +61,10 @@ async function startServer(
     createInvitationCodeAdmissionPlugin({ invitationCodes }),
     createOpenAdmissionPlugin(),
   ];
+  const repository = createInMemoryAccountRepository();
   const services = createAccountServices(
-    createInMemoryAccountRepository(),
-    createInMemoryFriendRepository(),
+    repository,
+    createInMemoryFriendRepository(repository),
     createMemoryRecordRepositories(),
     invitationCodeRepository,
     createInMemorySessionStore(),
@@ -151,6 +152,71 @@ function register(server: TestServer, username = 'alice', email = `${username}@g
 }
 
 describe('account HTTP API', () => {
+  it('注册失败日志不包含查询、参数、栈和嵌套异常', async () => {
+    const { vi } = await import('vitest');
+    const { inspect } = await import('node:util');
+
+    const log = vi.spyOn(silentLogger, 'error')
+      .mockImplementation(() => {});
+
+    try {
+      const s = await startServer();
+
+      s.services.accounts.register = async () => {
+        throw Object.assign(
+          new Error('SQL_MARK hash_MARK', {
+            cause: Object.assign(
+              new Error('mail_MARK'),
+              {
+                code: '23505',
+                detail: 'detail_MARK',
+              },
+            ),
+          }),
+          {
+            params: ['params_MARK'],
+            query: 'query_MARK',
+          },
+        );
+      };
+
+      const response = await register(s);
+
+      expect(response.status).toBe(500);
+      expect(await response.text()).not.toContain('_MARK');
+
+      expect(log).toHaveBeenCalledWith(
+        'request failed',
+        expect.objectContaining({
+          sqlState: '23505',
+        }),
+      );
+
+      const output = inspect(log.mock.calls, {
+        depth: null,
+        showHidden: true,
+      });
+
+      expect(output).not.toContain('_MARK');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('默认日志只输出受信字段，不调用异常的 getter', async () => {
+    const { vi } = await import('vitest');
+    const { consoleLogger } = await import('../../src/infrastructure/logger.js');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cause = vi.fn(() => { throw new Error('unsafe'); });
+    try {
+      consoleLogger.error('request failed', { query: 'SQL_MARK', get cause() { return cause(); } });
+      expect(cause).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledWith('request failed', { category: 'internal', errorId: expect.any(String) });
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it('registers, logs in, reads and updates the profile, then logs out', async () => {
     const server = await startServer();
     const registered = await register(server);

@@ -6,6 +6,7 @@ import { createInMemoryFriendRepository } from '../src/memory/friend-repository.
 import { createInMemorySessionStore } from '../src/memory/session-store.js';
 
 const alice: Account = {
+  sessionEpoch: 0, browserEpoch: 0, browserId: null,
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
   avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000, lastActiveAt: null,
 };
@@ -131,7 +132,7 @@ describe('in-memory account repository', () => {
       ...alice, id: 'account-2' as AccountId, username: 'bob', email: 'bob@gmail.com', status: 'disabled',
     });
 
-    expect(await repository.updatePasswordHash(alice.id, '$argon2id$new')).toEqual({ ...alice, passwordHash: '$argon2id$new' });
+    expect(await repository.updatePasswordHash(alice.id, '$argon2id$new')).toEqual({ ...alice, sessionEpoch: 1, passwordHash: '$argon2id$new' });
     expect(await repository.updatePasswordHash('account-2' as AccountId, '$argon2id$bob'))
       .toMatchObject({ status: 'disabled', passwordHash: '$argon2id$bob' });
     expect(await repository.updatePasswordHash('missing' as AccountId, '$argon2id$x')).toBeUndefined();
@@ -140,8 +141,8 @@ describe('in-memory account repository', () => {
   it('disables an account idempotently without touching other fields', async () => {
     const repository = createInMemoryAccountRepository();
     await repository.insert(alice);
-    expect(await repository.disable(alice.id)).toEqual({ ...alice, status: 'disabled' });
-    expect(await repository.disable(alice.id)).toEqual({ ...alice, status: 'disabled' });
+    expect(await repository.disable(alice.id)).toEqual({ ...alice, sessionEpoch: 1, status: 'disabled' });
+    expect(await repository.disable(alice.id)).toEqual({ ...alice, sessionEpoch: 1, status: 'disabled' });
     expect(await repository.updateDisplayName(alice.id, '新昵称')).toBeUndefined();
     expect(await repository.disable('missing' as AccountId)).toBeUndefined();
   });
@@ -222,6 +223,7 @@ describe('in-memory friend repository', () => {
 
 describe('in-memory session store', () => {
   const record: SessionRecord = {
+    sessionEpoch: 0, browserEpoch: null, browserId: null,
     tokenHash: 'a'.repeat(64), accountId: 'account-1' as AccountId, createdAt: 1000, expiresAt: 6000,
   };
 

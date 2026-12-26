@@ -42,7 +42,7 @@ export async function createTestServer(
     createOpenAdmissionPlugin(),
   ];
   const services = createAccountServices(
-    accountRepository, createInMemoryFriendRepository(),
+    accountRepository, createInMemoryFriendRepository(accountRepository),
     { ...records, stats: overrides.gameStatsRepository ?? records.stats },
     invitationCodeRepository,
     createInMemorySessionStore(),
@@ -73,6 +73,7 @@ export async function createTestServer(
       cardBackId: null,
       recordsVisibility: 'public',
       tutorialSeen: false,
+      sessionEpoch: 0, browserEpoch: 0, browserId: null,
       passwordHash,
       status: 'active',
       role: 'user',

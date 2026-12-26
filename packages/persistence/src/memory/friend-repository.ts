@@ -14,7 +14,9 @@ const pairOf = (left: AccountId, right: AccountId): readonly [AccountId, Account
 const pairKey = (left: AccountId, right: AccountId): string => pairOf(left, right).join('\u0000');
 
 /** 单进程内存仓库；判重、计数与写入在同一同步段落内完成。 */
-export function createInMemoryFriendRepository(): FriendRepository {
+export function createInMemoryFriendRepository(
+  accounts?: Pick<ReturnType<typeof import('./account-repository.js').createInMemoryAccountRepository>, 'snapshot'>,
+): FriendRepository {
   const friendships = new Map<string, StoredFriendship>();
   const requests = new Map<string, FriendRequest>();
   const requestByPair = new Map<string, string>();
@@ -37,6 +39,15 @@ export function createInMemoryFriendRepository(): FriendRepository {
     requestByPair.delete(pairKey(request.fromId, request.toId));
   };
 
+  function create(left: AccountId, right: AccountId, createdAt: number, limit: number): CreateFriendshipResult {
+    const key = pairKey(left, right);
+    if (friendships.has(key)) return 'exists';
+    if (countFriends(left) >= limit || countFriends(right) >= limit) return 'limit-reached';
+    const [accountId, friendId] = pairOf(left, right);
+    friendships.set(key, { accountId, friendId, createdAt, remarkLow: null, remarkHigh: null });
+    return 'created';
+  }
+
   return {
     async listFriends(accountId) {
       return [...friendships.values()]
@@ -55,12 +66,7 @@ export function createInMemoryFriendRepository(): FriendRepository {
       return friendship && { accountId: friendship.accountId, friendId: friendship.friendId, createdAt: friendship.createdAt };
     },
     async createFriendship(left, right, createdAt, limit): Promise<CreateFriendshipResult> {
-      const key = pairKey(left, right);
-      if (friendships.has(key)) return 'exists';
-      if (countFriends(left) >= limit || countFriends(right) >= limit) return 'limit-reached';
-      const [accountId, friendId] = pairOf(left, right);
-      friendships.set(key, { accountId, friendId, createdAt, remarkLow: null, remarkHigh: null });
-      return 'created';
+      return create(left, right, createdAt, limit);
     },
     async deleteFriendship(left, right) {
       return friendships.delete(pairKey(left, right));
@@ -123,6 +129,19 @@ export function createInMemoryFriendRepository(): FriendRepository {
       requests.set(request.id, { ...request });
       requestByPair.set(key, request.id);
       return 'created';
+    },
+    async acceptRequest(requestId, toId, at, limit) {
+      const pending = requests.get(requestId);
+      if (!pending || pending.toId !== toId) return { status: 'not-found' };
+      if (!accounts) throw new Error('account snapshots required for accepting friend requests');
+      const requester = accounts.snapshot(pending.fromId);
+      if (requester?.status !== 'active' || accounts.snapshot(toId)?.status !== 'active') {
+        return { status: 'account-not-found' };
+      }
+      const status = create(pending.fromId, toId, at, limit);
+      if (status === 'limit-reached') return { status };
+      removeRequest(requestId);
+      return status === 'created' ? { status, requester } : { status };
     },
     async declineRequest(requestId, acceptorId) {
       const request = requests.get(requestId);

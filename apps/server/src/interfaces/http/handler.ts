@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { publicError, sameOrigin } from '@ticktale/communication';
-import { consoleLogger, type Logger } from '../../infrastructure/logger.js';
+import { consoleLogger, safeFailure, type Logger } from '../../infrastructure/logger.js';
 import { sendError, sendJson } from './context.js';
 import type { HttpDependencies } from './dependencies.js';
 import { HttpError } from './errors.js';
@@ -97,7 +97,7 @@ function fail(res: ServerResponse, error: unknown, logger: Logger): void {
     : safe.code === 'internal-error' || safe.code === 'invalid-configuration' ? 500 : 400;
   if (safe.retryAfterMs !== undefined) res.setHeader('Retry-After', String(Math.max(1, Math.ceil(safe.retryAfterMs / 1000))));
   // 主密钥缺失与准入依赖不可用都是部署/上游状态，启动时已告警；按请求重复记 error 会淹没真实故障。
-  if (status >= 500 && safe.code !== 'ai-settings-unavailable' && safe.code !== 'admission-unavailable') logger.error('request failed', error);
+  if (status >= 500 && safe.code !== 'ai-settings-unavailable' && safe.code !== 'admission-unavailable') logger.error('request failed', safeFailure(error));
   sendJson(res, status, { error: safe });
 }
 

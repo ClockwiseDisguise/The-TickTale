@@ -1,7 +1,8 @@
 import type { AccountProfile, AccountService, FriendsService, PublicAccountProfile } from '@ticktale/accounts';
 import { projectedPublicProfile } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
-import type { RoomManager, RoomView } from '@ticktale/room';
+import { createRoomCommandQueue, type RoomManager, type RoomView } from '@ticktale/room';
+import type { InvitationRoomRepository } from './invitation-room-repository.js';
 import type { ApiErrorCode } from '@ticktale/protocol';
 
 export const MAX_OUTGOING_INVITATIONS = 10;
@@ -13,6 +14,8 @@ interface InvitationRecord {
   readonly fromId: AccountId;
   readonly toId: AccountId;
   readonly roomId: RoomId;
+  readonly instanceId: number;
+  readonly membershipVersion: number;
   readonly createdAt: number;
   readonly expiresAt: number;
 }
@@ -42,8 +45,9 @@ export interface InvitationList {
 }
 
 export interface FriendInvitationServiceDeps {
-  readonly accounts: AccountService;
-  readonly friends: FriendsService;
+  readonly accounts: Pick<AccountService, 'getProfile'>;
+  readonly friends: Pick<FriendsService, 'areFriends'>;
+  readonly repository: InvitationRoomRepository;
   readonly rooms: RoomManager;
   readonly now: () => number;
   readonly invitationId: () => string;
@@ -85,6 +89,7 @@ export interface FriendInvitationService {
   decline(invitee: AccountProfile, invitationId: string): Promise<{ invitationId: string; inviterId: string }>;
   cancel(inviter: AccountProfile, invitationId: string): Promise<{ invitationId: string; inviteeId: string }>;
   /** 好友关系结束时撤销双方之间的全部待处理邀请；返回被撤销的记录供宿主发事件。 */
+  withFriendship<T>(a: AccountId, b: AccountId, action: () => Promise<T>): Promise<T>;
   cancelBetween(left: AccountId, right: AccountId): readonly CancelledInvitation[];
 }
 
@@ -114,16 +119,24 @@ export function createFriendInvitationService(deps: FriendInvitationServiceDeps)
   const maxOutgoing = deps.maxOutgoing ?? MAX_OUTGOING_INVITATIONS;
   const maxIncoming = deps.maxIncoming ?? MAX_INCOMING_INVITATIONS;
   const rows = new Map<string, InvitationRecord>();
-  const keyOf = (fromId: AccountId, toId: AccountId, roomId: RoomId): string => `${fromId}:${toId}:${roomId}`;
+  const relationshipQueue = createRoomCommandQueue();
+  function withFriendship<T>(a: AccountId, b: AccountId, action: () => Promise<T>): Promise<T> {
+    return relationshipQueue.run(JSON.stringify(a < b ? [a, b] : [b, a]) as RoomId, action);
+  }
+  const keyOf = (fromId: AccountId, toId: AccountId, roomId: RoomId) => JSON.stringify([fromId, toId, roomId]);
+  const currentInvitation = (r: InvitationRecord) =>
+    deps.repository.current(r.roomId, r.fromId, r.instanceId, r.membershipVersion);
+  const notFound = () => new FriendInvitationError('invitation-not-found', 'invitation does not exist');
   const byRelation = new Map<string, string>();
 
   const remove = (record: InvitationRecord): void => {
+    if (rows.get(record.id) !== record) return;
     rows.delete(record.id);
     const key = keyOf(record.fromId, record.toId, record.roomId);
     if (byRelation.get(key) === record.id) byRelation.delete(key);
   };
   const prune = (now: number): void => {
-    for (const record of rows.values()) if (record.expiresAt <= now) remove(record);
+    for (const record of rows.values()) if (record.expiresAt <= now || !currentInvitation(record)) remove(record);
   };
   const pendingFor = (accountId: AccountId, direction: 'from' | 'to'): InvitationRecord[] =>
     [...rows.values()].filter((record) => (direction === 'from' ? record.fromId : record.toId) === accountId);
@@ -135,7 +148,8 @@ export function createFriendInvitationService(deps: FriendInvitationServiceDeps)
     if (!current) {
       try { current = await deps.rooms.peek(record.roomId); } catch { return undefined; }
     }
-    if (current.status !== 'lobby' || !current.members.some((member) => member.accountId === record.fromId)) return undefined;
+    if (rows.get(record.id) !== record || record.expiresAt <= deps.now() || !currentInvitation(record)
+      || current.members.some(member => member.accountId === record.toId)) return undefined;
     return {
       id: record.id,
       from: projectedPublicProfile(from),
@@ -156,44 +170,51 @@ export function createFriendInvitationService(deps: FriendInvitationServiceDeps)
   };
 
   return {
-    async invite(inviter, targetId) {
-      if (inviter.id === targetId) throw new FriendInvitationError('cannot-add-self', 'cannot invite yourself');
-      if (!await deps.friends.areFriends(inviter.id, targetId)) {
-        throw new FriendInvitationError('not-friends', 'only friends can be invited');
-      }
-      const target = await deps.accounts.getProfile(targetId);
-      if (!target) throw new FriendInvitationError('account-not-found', 'account is unavailable');
-      const room = await deps.rooms.active(inviter.id);
-      if (!room) throw new FriendInvitationError('no-active-room', 'the inviter is not in a room');
-      if (room.status !== 'lobby' || room.members.some((member) => member.accountId === targetId)) {
-        throw new FriendInvitationError('invitation-not-available', 'room cannot accept this invitation');
-      }
-      const now = deps.now();
-      prune(now);
-      const existingId = byRelation.get(keyOf(inviter.id, targetId, room.id));
-      const existing = existingId === undefined ? undefined : rows.get(existingId);
-      if (existing) {
-        const view = await toView(existing, room);
-        if (view) return { invitation: view, recipientId: targetId, created: false };
-        remove(existing);
-      }
-      if (pendingFor(inviter.id, 'from').length >= maxOutgoing
-        || pendingFor(targetId, 'to').length >= maxIncoming) {
-        throw new FriendInvitationError('invitation-limit-reached', 'too many pending invitations');
-      }
-      const record: InvitationRecord = {
-        id: deps.invitationId(),
-        fromId: inviter.id,
-        toId: targetId,
-        roomId: room.id,
-        createdAt: now,
-        expiresAt: now + ttlMs,
-      };
-      rows.set(record.id, record);
-      byRelation.set(keyOf(record.fromId, record.toId, record.roomId), record.id);
-      const view = await toView(record, room);
-      if (!view) throw new FriendInvitationError('account-not-found', 'account is unavailable');
-      return { invitation: view, recipientId: targetId, created: true };
+    withFriendship,
+    invite(inviter, targetId) {
+      return withFriendship(inviter.id, targetId, async () => {
+        if (inviter.id === targetId) throw new FriendInvitationError('cannot-add-self', 'cannot invite yourself');
+        if (!await deps.friends.areFriends(inviter.id, targetId)) {
+          throw new FriendInvitationError('not-friends', 'only friends can be invited');
+        }
+        const target = await deps.accounts.getProfile(targetId);
+        if (!target) throw new FriendInvitationError('account-not-found', 'account is unavailable');
+        const room = await deps.rooms.active(inviter.id);
+        if (!room) throw new FriendInvitationError('no-active-room', 'the inviter is not in a room');
+        const membership = deps.repository.membership(room, inviter.id);
+        if (!membership || room.status !== 'lobby' || room.members.some((member) => member.accountId === targetId)) {
+          throw new FriendInvitationError('invitation-not-available', 'room cannot accept this invitation');
+        }
+        const now = deps.now();
+        prune(now);
+        const existingId = byRelation.get(keyOf(inviter.id, targetId, room.id));
+        const existing = existingId === undefined ? undefined : rows.get(existingId);
+        if (existing) {
+          const view = await toView(existing, room);
+          if (view) return { invitation: view, recipientId: targetId, created: false };
+          remove(existing);
+        }
+        if (pendingFor(inviter.id, 'from').length >= maxOutgoing
+          || pendingFor(targetId, 'to').length >= maxIncoming) {
+          throw new FriendInvitationError('invitation-limit-reached', 'too many pending invitations');
+        }
+        const record: InvitationRecord = {
+          id: deps.invitationId(),
+          fromId: inviter.id,
+          toId: targetId,
+          roomId: room.id, ...membership,
+          createdAt: now,
+          expiresAt: now + ttlMs,
+        };
+        rows.set(record.id, record);
+        byRelation.set(keyOf(record.fromId, record.toId, record.roomId), record.id);
+        const view = await toView(record, room);
+        if (!view) {
+          remove(record);
+          throw new FriendInvitationError('invitation-not-available', 'room cannot accept this invitation');
+        }
+        return { invitation: view, recipientId: targetId, created: true };
+      });
     },
 
     async list(accountId) {
@@ -221,34 +242,47 @@ export function createFriendInvitationService(deps: FriendInvitationServiceDeps)
         remove(record);
         throw new FriendInvitationError('not-friends', 'friendship ended before the invitation was accepted');
       }
-      let room: RoomView;
-      try { room = await deps.rooms.peek(record.roomId); } catch {
-        remove(record);
-        throw new FriendInvitationError('invitation-not-available', 'room is gone');
-      }
-      if (room.status !== 'lobby' || !room.members.some((member) => member.accountId === record.fromId)) {
-        remove(record);
-        throw new FriendInvitationError('invitation-not-available', 'room cannot accept this invitation');
-      }
-      const joined = await deps.rooms.joinByInvitation(record.roomId, {
-        accountId: invitee.id,
-        displayName: invitee.displayName,
-        ...(invitee.avatar ? { avatar: invitee.avatar } : {}),
-        ...(invitee.avatarFrameId ? { avatarFrameId: invitee.avatarFrameId } : {}),
-        ...(invitee.bubbleThemeId ? { bubbleThemeId: invitee.bubbleThemeId } : {}),
-        ...(invitee.cardBackId ? { cardBackId: invitee.cardBackId } : {}),
-      }).catch((error: unknown) => {
-        if (TERMINAL_JOIN_CODES.has(errorCode(error) ?? '')) remove(record);
-        throw error;
+      return withFriendship(record.fromId, invitee.id, async () => {
+        if (rows.get(record.id) !== record) throw notFound();
+        if (!await deps.friends.areFriends(record.fromId, invitee.id)) {
+          remove(record);
+          throw new FriendInvitationError('not-friends', 'friendship ended');
+        }
+        const superseded: { invitationId: string; inviterId: AccountId }[] = [];
+        const check = () => {
+          if (rows.get(record.id) !== record || record.expiresAt <= deps.now() || !currentInvitation(record)) {
+            remove(record);
+            throw notFound();
+          }
+        };
+        check();
+        const joined = await deps.repository.withPermit({
+          roomId: record.roomId, toId: invitee.id,
+          consume() {
+            check();
+            for (const other of rows.values()) {
+              if (other.toId !== invitee.id || other.roomId !== record.roomId || other.instanceId !== record.instanceId) continue;
+              if (other !== record) superseded.push({ invitationId: other.id, inviterId: other.fromId });
+              remove(other);
+            }
+          },
+        }, () => deps.rooms.joinByInvitation(record.roomId, {
+          accountId: invitee.id,
+          displayName: invitee.displayName,
+          ...(invitee.avatar ? { avatar: invitee.avatar } : {}),
+          ...(invitee.avatarFrameId ? { avatarFrameId: invitee.avatarFrameId } : {}),
+          ...(invitee.bubbleThemeId ? { bubbleThemeId: invitee.bubbleThemeId } : {}),
+          ...(invitee.cardBackId ? { cardBackId: invitee.cardBackId } : {}),
+        })).catch((error: unknown) => {
+          if (TERMINAL_JOIN_CODES.has(errorCode(error) ?? '')) remove(record);
+          throw error;
+        });
+        if (!joined) {
+          remove(record);
+          throw notFound();
+        }
+        return { room: joined, invitationId: record.id, inviterId: record.fromId, superseded };
       });
-      // 入房后同一房间的其他邀请一并失效；除自己外，邀请人需要收到撤销事件。
-      const superseded: { invitationId: string; inviterId: AccountId }[] = [];
-      for (const other of [...rows.values()]) {
-        if (other.toId !== invitee.id || other.roomId !== record.roomId) continue;
-        remove(other);
-        if (other.id !== record.id) superseded.push({ invitationId: other.id, inviterId: other.fromId });
-      }
-      return { room: joined, invitationId: record.id, inviterId: record.fromId, superseded };
     },
 
     async decline(invitee, invitationId) {

@@ -20,6 +20,7 @@ export interface SessionServiceDeps {
 export interface SessionCreateOptions {
   /** 本次登录实际验证的摘要，仅供服务端内部校验，不写入会话或返回给客户端。 */
   readonly expectedPasswordHash?: string;
+  readonly expectedSessionEpoch?: number;
   /**
    * 同一浏览器标签页组共享的稳定标识。提供时，最新登录的浏览器会顶替
    * 其他浏览器的旧会话；同一 browserId 的多个会话（多标签页）继续有效。
@@ -44,16 +45,11 @@ export interface SessionService {
   resolve(token: string): Promise<AccountProfile | undefined>;
   /** 只撤销这一枚令牌；重复退出是空操作，删除失败仍须通知调用方。 */
   revoke(token: string): Promise<void>;
-  /**
-   * 撤销该账号的全部会话（含本进程内记录的登录来源关联）。
-   * 重置密码后调用，删除失败仍须通知调用方；重复调用是空操作。
-   */
+  /** 先持久化撤销代次，再清理旧令牌。 */
   revokeAll(accountId: AccountId): Promise<void>;
-  /**
-   * resolve 失败后区分“被其他浏览器的新登录顶替”与普通失效。
-   * 关联表只在进程内维护，与单进程演示会话存储的生命周期一致。
-   */
-  wasReplaced(token: string): boolean;
+  purgeBefore(accountId: AccountId, epoch: number): Promise<void>;
+  /** 仅在账号代次仍有效时区分浏览器顶替和普通失效。 */
+  wasReplaced(token: string): Promise<boolean>;
 }
 
 /**
@@ -65,10 +61,6 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
   if (!Number.isSafeInteger(lifetimeMs) || lifetimeMs <= 0) {
     throw new AccountError('invalid-configuration', 'session lifetime must be a positive safe integer in milliseconds');
   }
-  // 只在进程内记录登录来源；不新增会话存储字段，旧适配器无需迁移。
-  const scopes = new Map<string, { accountId: AccountId; browserId: string }>();
-  const latestBrowser = new Map<AccountId, string>();
-  const revocationVersions = new Map<AccountId, symbol>();
   const activityWrites = new Map<AccountId, number>();
   const touchActivity = async (accountId: AccountId, at: number): Promise<void> => {
     const written = activityWrites.get(accountId);
@@ -79,14 +71,14 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
 
   return {
     async create(accountId, options) {
-      const revocationVersion = revocationVersions.get(accountId);
       const browserId = options?.browserId;
       if (browserId !== undefined && !isBrowserId(browserId)) {
         throw new AccountError('invalid-configuration', 'browser id must be 16 to 128 URL-safe characters');
       }
       const account = await deps.accounts.findById(accountId);
       if (!account || account.status !== 'active'
-        || options?.expectedPasswordHash !== undefined && account.passwordHash !== options.expectedPasswordHash) {
+        || options?.expectedPasswordHash !== undefined && account.passwordHash !== options.expectedPasswordHash
+        || options?.expectedSessionEpoch !== undefined && account.sessionEpoch !== options.expectedSessionEpoch) {
         throw new AccountError('account-unavailable', 'account is unavailable');
       }
       const createdAt = readTime(deps.now);
@@ -99,26 +91,36 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
         throw new AccountError('invalid-configuration', 'session generator must produce a 32-byte base64url token');
       }
       const tokenHash = deps.tokens.digest(token);
+      const browserEpoch = browserId === undefined ? null
+        : account.browserId === browserId ? account.browserEpoch : account.browserEpoch + 1;
+      if (browserEpoch !== null && !Number.isSafeInteger(browserEpoch)) {
+        throw new AccountError('invalid-configuration', 'browser epoch exhausted');
+      }
       const stored = await deps.store.insert({
         tokenHash, accountId, createdAt, expiresAt,
+        sessionEpoch: account.sessionEpoch, browserId: browserId ?? null, browserEpoch,
       });
       if (!stored) {
         // 生成器重复值也不能覆盖别人的会话；不把令牌原文或摘要放进错误。
         throw new AccountError('session-conflict', 'session token already exists');
       }
-      // 插入可能与密码重置交错。先复查凭据，再登记浏览器，避免旧登录顶替新会话。
-      const current = await deps.accounts.findById(accountId);
-      if (!current || current.status !== 'active' || current.passwordHash !== account.passwordHash
-        || revocationVersions.get(accountId) !== revocationVersion) {
+      // 插入失败不顶替已登录的浏览器。复查之后仍可能收到旧快照，最终由仓库条件提交。
+      try {
+        const current = await deps.accounts.findById(accountId);
+        if (!current || current.status !== 'active' || current.passwordHash !== account.passwordHash
+          || current.sessionEpoch !== account.sessionEpoch) {
+          throw new AccountError('account-unavailable', 'account is unavailable');
+        }
+        const committed = await deps.accounts.commitSession({
+          accountId, expectedPasswordHash: account.passwordHash, sessionEpoch: account.sessionEpoch,
+          observedBrowserEpoch: account.browserEpoch, browserId: browserId ?? null, browserEpoch,
+        });
+        if (!committed) throw new AccountError('account-unavailable', 'account is unavailable');
+        return { token, expiresAt, profile: accountProfile(committed) };
+      } catch (error) {
         await deps.store.delete(tokenHash);
-        throw new AccountError('account-unavailable', 'account is unavailable');
+        throw error;
       }
-      if (browserId !== undefined) {
-        scopes.set(tokenHash, { accountId, browserId });
-        // 最后一次登录的浏览器获胜；同一浏览器的其它标签页共享该值。
-        latestBrowser.set(accountId, browserId);
-      }
-      return { token, expiresAt, profile: accountProfile(current) };
     },
 
     async resolve(token) {
@@ -130,16 +132,16 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
       // 读完存储再取时间：I/O 跨过到期边界时，不把已过期会话交出去。
       const now = readTime(deps.now);
       if (!account || account.status !== 'active'
+        || !Number.isSafeInteger(session.sessionEpoch) || session.sessionEpoch < 0 || session.sessionEpoch !== account.sessionEpoch
         || !Number.isSafeInteger(session.createdAt) || session.createdAt < 0
         || !Number.isSafeInteger(session.expiresAt) || session.expiresAt <= session.createdAt
         || session.createdAt > now || session.expiresAt <= now) {
         await deps.store.delete(tokenHash);
-        scopes.delete(tokenHash);
         return undefined;
       }
-      const scope = scopes.get(tokenHash);
-      // 保留被顶替的会话记录，后续请求仍能据此给出明确提示。
-      if (scope && latestBrowser.get(scope.accountId) !== scope.browserId) return undefined;
+      // 保留被顶替的令牌以提供明确提示。无 browserId 的登录独立于浏览器代次。
+      if (session.browserEpoch === null ? session.browserId !== null
+        : session.browserEpoch !== account.browserEpoch || session.browserId !== account.browserId) return undefined;
       await touchActivity(account.id, now);
       return accountProfile(account);
     },
@@ -148,24 +150,23 @@ export function createSessionService(deps: SessionServiceDeps): SessionService {
       if (!isSessionToken(token)) return;
       const tokenHash = deps.tokens.digest(token);
       await deps.store.delete(tokenHash);
-      scopes.delete(tokenHash);
     },
 
     async revokeAll(accountId) {
-      await deps.store.deleteByAccount(accountId);
-      // 即便在途读取返回了撤销前的账号快照，也不能重新登记已撤销的浏览器会话。
-      revocationVersions.set(accountId, Symbol());
-      for (const [tokenHash, scope] of scopes) {
-        if (scope.accountId === accountId) scopes.delete(tokenHash);
-      }
-      // 账号级撤销不是“被其他浏览器顶替”，旧令牌不应再报 session-replaced。
-      latestBrowser.delete(accountId);
+      const account = await deps.accounts.bumpSessionEpoch(accountId);
+      if (account) await deps.store.deleteByAccount(accountId, account.sessionEpoch);
     },
 
-    wasReplaced(token) {
+    purgeBefore: (accountId, epoch) => deps.store.deleteByAccount(accountId, epoch),
+
+    async wasReplaced(token) {
       if (!isSessionToken(token)) return false;
-      const scope = scopes.get(deps.tokens.digest(token));
-      return scope !== undefined && latestBrowser.get(scope.accountId) !== scope.browserId;
+      const session = await deps.store.find(deps.tokens.digest(token));
+      if (!session || session.browserEpoch === null) return false;
+      const account = await deps.accounts.findById(session.accountId);
+      return !!account && account.status === 'active' && account.sessionEpoch === session.sessionEpoch
+        && session.expiresAt > readTime(deps.now)
+        && (session.browserEpoch !== account.browserEpoch || session.browserId !== account.browserId);
     },
   };
 }
