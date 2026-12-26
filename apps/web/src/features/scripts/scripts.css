@@ -427,7 +427,7 @@
   .script-editor__heading h2 { font-size: 1.125rem; }
   .script-cards { grid-template-columns: minmax(0, 1fr); }
   .script-editor__actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .script-editor__actions .button:first-child:nth-last-child(3) { grid-column: 1 / -1; }
+  .script-editor__actions .button:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
   .script-editor__actions .button { flex: 1; min-height: 38px; }
   .script-editor__main { gap: 12px; }
   .script-editor__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

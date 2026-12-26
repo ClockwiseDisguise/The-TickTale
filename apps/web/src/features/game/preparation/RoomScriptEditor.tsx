@@ -5,6 +5,7 @@ import type { CustomScriptDto, ScriptDto } from '@ticktale/protocol';
 import { CATEGORY_NAMES, matchesRoleSearch, roleById, scriptById, type Category } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
+import { ScriptImageExport } from '../../scripts/ScriptImageExport';
 import { ScriptJsonImport } from '../../scripts/ScriptJsonImport';
 import { ScriptJsonExport } from '../../scripts/ScriptJsonExport';
 import type { ScriptRoster } from '../../scripts/scriptJson';
@@ -33,6 +34,7 @@ export function RoomScriptTools(props: Props) {
       <button type="button" className="button button--secondary" disabled={props.disabled} onClick={() => setOpen('import')}>
         <FileUp size={16} />导入 JSON
       </button>
+      {script && <ScriptImageExport script={script} rules={props.snapshot.interactionRules?.rules} />}
     </div>
     {open && <div className="guest-table">
       <RoomScriptEditor {...props} title={title} importFirst={open === 'import'} onClose={() => setOpen(undefined)} />

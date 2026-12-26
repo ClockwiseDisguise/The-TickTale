@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { roleById, type Role, type ScriptPreset } from '../../shared/roles/catalog';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { hasPreviousView } from '../../shared/viewHistory';
+import { ScriptImageExport } from '../scripts/ScriptImageExport';
 import { ScriptJsonExport } from '../scripts/ScriptJsonExport';
 import { FavoriteError, scriptKinds, ScriptStar, type WikiFavorites } from './ScriptWikiIndex';
 
@@ -53,6 +54,7 @@ export function ScriptWikiPage({ script, favorites, onOpenRole, onBack, onHome }
           <h1>{script.name}</h1>
           <ScriptStar script={script} favorites={favorites} />
           {!script.previewOnly && <ScriptJsonExport script={script} />}
+          {!script.previewOnly && <ScriptImageExport script={script} />}
         </div>
         <p className="wiki-role-ability">{script.subtitle}</p>
         {missing.length > 0 && <p className="wiki-article__note">当前版本暂不支持{missing.join('、')}，仅供预览。</p>}

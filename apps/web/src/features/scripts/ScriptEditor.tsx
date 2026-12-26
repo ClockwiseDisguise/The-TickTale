@@ -9,6 +9,7 @@ import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
 import { ScriptRolePicker } from './ScriptRolePicker';
 import { ScriptHints } from './ScriptHints';
+import { ScriptImageExport } from './ScriptImageExport';
 import { ScriptJsonExport } from './ScriptJsonExport';
 import type { ScriptRoster } from './scriptJson';
 import { ScriptPreview } from './ScriptPreview';
@@ -145,6 +146,7 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
         </button>
         <button type="button" className="button button--secondary" disabled={!valid || busy} onClick={saveAs}><CopyPlus size={16} />另存为</button>
         <ScriptJsonExport script={request()} disabled={busy || !!nameProblem || !!roleProblem} />
+        <ScriptImageExport script={{ ...request(), maxPlayers }} disabled={busy || !valid || !!unavailable.length} />
         {script && <button type="button" className="button button--danger" disabled={busy} onClick={() => setDeleteConfirm(true)}><Trash2 size={16} />删除</button>}
       </div>
     </div>
