@@ -612,7 +612,7 @@ it.each(['nominate', 'vote'] as const)('publishes a still-legal %s after public 
 });
 
 function nominationTable(decide: LlmPlayer['decide'], options: { maxAsks?: number; pushes?: (number | null)[]; random?: () => number;
-  speech?: LlmPlayer['speak']; onComplete?: (kind: string) => void } = {}) {
+  speech?: LlmPlayer['speak']; onComplete?: (kind: string) => void; actionDeadlineMs?: number } = {}) {
   const { maxAsks = 3, pushes = [], random = () => 0 } = options;
   let clock = 0;
   const numbers = [1, 2, 3, 4, 5];
@@ -625,8 +625,8 @@ function nominationTable(decide: LlmPlayer['decide'], options: { maxAsks?: numbe
     const actor = { id: String(n), displayName: String(n) };
     const state = createInitialPlayerState(numbers.filter(i => i !== n), { cardId: 'pink-elf' });
     const target = pushes[n - 1];
-    const turns = createSeatTurns({ gameId: 'g', playerId: actor.id, now: () => clock, scope: { seats: numbers, roleIds: [] },
-      initialState: { ...state, strategy: { ...state.strategy, push: target ? { target } : null } } });
+    const turns = createSeatTurns({ gameId: 'g', playerId: actor.id, now: () => clock, day: () => game.dayNumber, scope: { seats: numbers, roleIds: [] },
+      initialState: { ...state, strategy: { ...state.strategy, push: target ? { target, day: 1 } : null } } });
     seats.set(actor.id, { actor, seat: n, turns, decide, speak: options.speech ?? (async (_, __, call) => ({ ...call, update: {}, answer: { silent: true } })),
       snapshot: () => ({ game: { ...game, self: { seat: n, role: roles.get(n) ?? 'chef' } },
         setup: {}, room: { status: 'playing', members, storyteller: { kind: 'ai' } } }) as unknown as SnapshotDto,
@@ -636,7 +636,8 @@ function nominationTable(decide: LlmPlayer['decide'], options: { maxAsks?: numbe
         board: [], publicLedger: { days: [] }, publicChat: [], privateChat: [], information: [], actions: [] }) });
   }
   const controller = createRoomAiPlayers({ gameId: 'g', roomId: 'r', seats, budget: createRoomAiBudget(), now: () => clock,
-    random, onComplete: event => options.onComplete?.(event.kind), timing: { ...playerTiming, nominationMaxAsksPerRound: maxAsks }, application: {
+    random, onComplete: event => options.onComplete?.(event.kind), timing: { ...playerTiming, nominationMaxAsksPerRound: maxAsks,
+      actionTurnDeadlineMs: options.actionDeadlineMs ?? playerTiming.actionTurnDeadlineMs }, application: {
       bindSeatActions: () => ({ execute() { throw Error('unexpected action'); }, lookup: async () => 'rejected' }),
       subscribeChatEvents: () => () => {}, bindSeatChat: (actor, _, operation) => ({
         send: async () => ({ gameId: 'g', playerId: actor.id, operationId: operation.operationId, accepted: true, channel: 'public', entryId: 'speech', seq: 1 }),
@@ -651,12 +652,59 @@ it('prioritizes legal push, perceived undertaker and random ties, with an additi
   for (let i = 0; i < 7; i++) await f.tick();
   const asked = () => decide.mock.calls.map(([ctx]) => ctx.self.seat);
   expect(asked()).toEqual([2, 3, 5]);
-  f.at(59999); await f.tick();
+  f.at(64999); await f.tick();
   expect(asked()).toHaveLength(3);
-  f.at(60000);
+  f.at(65000);
   for (let i = 0; i < 4; i++) await f.tick();
   expect(asked()).toHaveLength(4);
+  expect(decide.mock.calls.at(-1)![1]).toMatchObject({ kind: 'nominate', nominationFallback: true });
   await f.controller.dispose();
+});
+
+it('rotates immediately after an 18s first nomination timeout and only spends quota on answers', async () => {
+  const decide = vi.fn<LlmPlayer['decide']>().mockImplementationOnce(() => new Promise(() => {})).mockImplementation(skip);
+  const f = nominationTable(decide, { maxAsks: 1, actionDeadlineMs: 18_000 });
+  try {
+    await f.tick();
+    f.at(18_000); await f.tick();
+    expect(decide.mock.calls[0]![2].signal?.aborted).toBe(true);
+    expect(decide.mock.calls.map(([ctx]) => ctx.self.seat)).toEqual([3, 1]);
+    f.at(64_999); await f.tick();
+    expect(decide).toHaveBeenCalledTimes(2);
+    f.at(65_000); await f.tick(); await f.tick();
+    expect(decide.mock.calls.map(([ctx]) => ctx.self.seat)).toEqual([3, 1, 2]);
+    expect(decide.mock.calls.at(-1)![1]).toMatchObject({ nominationFallback: true });
+  } finally { await f.controller.dispose(); }
+});
+
+it('reserves time for two successful answers inside an empty day’s fallback window', async () => {
+  const decide = vi.fn<LlmPlayer['decide']>().mockRejectedValueOnce(Error('offline')).mockImplementation(skip);
+  const f = nominationTable(decide, { maxAsks: 1 });
+  try {
+    f.at(65_000);
+    await f.tick(); await f.tick(); await f.tick();
+    expect(decide.mock.calls.map(([ctx]) => ctx.self.seat)).toEqual([3, 1, 2]);
+    expect(decide.mock.calls[0]![2].deadlineAt).toBe(77_500);
+    expect(decide.mock.calls[2]![2].deadlineAt).toBe(90_000);
+  } finally { await f.controller.dispose(); }
+});
+
+it('does not revisit a Phase B skip for a failed ballot, but reopens when the block changes', async () => {
+  const decide = vi.fn(skip);
+  const f = nominationTable(decide);
+  try {
+    f.game.pendingExecution = 2;
+    f.game.nominations.push({ nominator: 4, nominee: 2, votes: 3, result: 'passed' });
+    for (let i = 0; i < 4; i++) await f.tick();
+    expect(decide.mock.calls.map(([ctx]) => ctx.self.seat)).toEqual([2]);
+    f.game.nominations.push({ nominator: 1, nominee: 5, votes: 1, result: 'rejected' });
+    await f.tick();
+    expect(decide).toHaveBeenCalledOnce();
+    f.game.pendingExecution = 3;
+    f.game.nominations.push({ nominator: 5, nominee: 3, votes: 4, result: 'passed' });
+    await f.tick(); await f.tick();
+    expect(decide.mock.calls.map(([ctx]) => ctx.self.seat)).toEqual([2, 3]);
+  } finally { await f.controller.dispose(); }
 });
 
 it('carries accepted skips across nomination rounds and reopens only on a changed legal push', async () => {
@@ -743,7 +791,7 @@ it.each(['ordinary', 'fallback'] as const)('keeps an unasked %s nomination avail
   if (kind === 'fallback') {
     await f.tick();
     expect(decide).toHaveBeenCalledTimes(1);
-    f.at(60000);
+    f.at(65000);
   }
   seat.refresh = async () => { seat.refresh = async () => {}; throw Error('temporary'); };
   // Only the undertaker has a legal offer, including a second offer from its earlier skip.

@@ -35,7 +35,13 @@
   "optionalRequestsPerDay": 120,
   "optionalTokensPerDay": 3000000,
   "nominationMaxAsksPerRound": 3,
-  "nominationFallbackWindowMs": 30000,
+  "nominationFallbackWindowMs": 25000,
+  "prosecuteMaxMs": 11000,
+  "defenseReserveMs": 14000,
+  "defenseSpeculativeDelayMs": 4000,
+  "courtSpeechMinRemainingMs": 4500,
+  "votePrefetchLeadMs": 9000,
+  "votePrefetchSeats": 3,
   "voteShortCircuitEarlyDeadVote": true,
   "voteEarlyDeadVoteMinAlive": 5
 }

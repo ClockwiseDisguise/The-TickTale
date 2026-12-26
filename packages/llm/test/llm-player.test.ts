@@ -228,6 +228,44 @@ it('uses the selected persona limit for the speech contract and local recovery',
   expect(JSON.parse(messages[1]!.content).contract.answer.oneOf[0].say).toBe('1..1 条短句');
 });
 
+it.each(['prosecute', 'defense'] as const)('uses a single bubble and court-specific dispatch windows for %s', async trigger => {
+  const fake = model({ update: {}, answer: { say: ['从票型看。', '请核对。'] } });
+  const provider = player({ fetch: fake.fetch, thinking: 'enabled', now: () => 0 });
+  const task = { ...speech, trigger };
+  await expect(provider.speak(context(), task, { ...speechCall, deadlineAt: 4_499 }))
+    .rejects.toMatchObject({ reason: 'timeout', requests: 0 });
+  await provider.speak(context(), task, { ...speechCall, deadlineAt: 4_500 });
+  await provider.speak(context(), task, { ...speechCall, deadlineAt: 7_999 });
+  const result = await provider.speak(context(), task, { ...speechCall, deadlineAt: 8_000 });
+  expect(result.answer).toEqual({ say: ['从票型看。 请核对。'] });
+  expect(fake.calls.map(call => call.thinking?.type)).toEqual(['disabled', 'disabled', 'enabled']);
+  expect(JSON.parse(fake.calls[0]!.messages[1]!.content).contract.answer.oneOf[0].say).toBe('1..1 条短句');
+});
+
+it('preserves reasoning for high-risk ballots, including a repair and a claim discovered locally', async () => {
+  const fake = model(loweredVote, {}, loweredVote, loweredVote);
+  const provider = player({ fetch: fake.fetch, scriptRoleIds: [...scriptRoleIds, 'eviltwin'], thinking: 'disabled' });
+  const ballot = { ...vote, prefetched: true };
+  await provider.decide(context(), ballot, voteCall);
+  const input = { ...context(), publicChat: [{ ...context().publicChat[0]!, text: '5号是邪恶双子。' }] };
+  await provider.decide(input, ballot, voteCall);
+  await provider.decide(context(), { ...ballot, riskAlerts: ['已声明哥布林'] }, voteCall);
+  expect(fake.calls.map(call => call.thinking?.type)).toEqual(['disabled', 'enabled', 'enabled', 'enabled']);
+  expect(JSON.parse(fake.calls[1]!.messages[1]!.content).task.riskAlerts[0]).toContain('镜像双子');
+});
+
+it('uses the supported low effort for an urgent defense or fallback unless a visible risk requires full effort', async () => {
+  const fake = model(silent, { update: {}, answer: { kind: 'skip' } }, loweredVote, loweredVote);
+  const provider = player({ fetch: fake.fetch, now: () => 0, loadCredentials: async () => [{
+    ...effortCredential, model: 'gpt-6-luna', reasoningEffort: 'high', capabilities: { thinking: false, reasoningEfforts: ['low', 'high'] },
+  }] });
+  await provider.speak(context(), { ...speech, trigger: 'defense' }, { ...speechCall, deadlineAt: 5_000 });
+  await provider.decide(context(), { ...nominate, nominationFallback: true }, nominationCall);
+  await provider.decide(context(), { ...vote, prefetched: true }, voteCall);
+  await provider.decide(context(), { ...vote, riskAlerts: ['风险'], prefetched: true }, voteCall);
+  expect(fake.calls.map(call => call.reasoning_effort)).toEqual(['low', 'low', 'low', 'high']);
+});
+
 it('carries a prosecution task to the model without changing the fixed system', async () => {
   const fake = model(silent);
   const provider = player({ fetch: fake.fetch });

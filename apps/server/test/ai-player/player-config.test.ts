@@ -14,7 +14,9 @@ it('defaults omitted nomination and vote policy fields and preserves explicit ro
   const legacy = { ...timing } as Record<string, unknown>;
   for (const key of ['nominationMaxAsksPerRound', 'nominationFallbackWindowMs', 'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive', 'actionTurnDeadlineMs']) delete legacy[key];
   expect(parsePlayerTiming(legacy)).toMatchObject({
-    nominationMaxAsksPerRound: 3, nominationFallbackWindowMs: 30000,
+    nominationMaxAsksPerRound: 3, nominationFallbackWindowMs: 25000,
+    prosecuteMaxMs: 11_000, defenseReserveMs: 14_000, defenseSpeculativeDelayMs: 4_000, courtSpeechMinRemainingMs: 4_500,
+    votePrefetchLeadMs: 9_000, votePrefetchSeats: 3,
     voteShortCircuitEarlyDeadVote: true, voteEarlyDeadVoteMinAlive: 5, actionTurnDeadlineMs: 30000,
   });
   const overrides = { nominationMaxAsksPerRound: 1, nominationFallbackWindowMs: 0,
@@ -26,6 +28,8 @@ it('defaults omitted nomination and vote policy fields and preserves explicit ro
 it.each([
   ['nominationMaxAsksPerRound', 0], ['nominationMaxAsksPerRound', 1.5],
   ['nominationFallbackWindowMs', -1], ['nominationFallbackWindowMs', null],
+  ['prosecuteMaxMs', 0], ['defenseReserveMs', -1], ['defenseSpeculativeDelayMs', 1.5],
+  ['courtSpeechMinRemainingMs', 0], ['votePrefetchLeadMs', -1], ['votePrefetchSeats', 21],
   ['voteShortCircuitEarlyDeadVote', 'true'], ['voteShortCircuitEarlyDeadVote', null],
   ['voteEarlyDeadVoteMinAlive', 0], ['voteEarlyDeadVoteMinAlive', Infinity],
   ['actionTurnDeadlineMs', 0], ['actionTurnDeadlineMs', 1.5],

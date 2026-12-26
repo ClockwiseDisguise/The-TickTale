@@ -177,6 +177,17 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
   return plans;
 }
 
+export function voteTask(game: NonNullable<SnapshotDto['game']>, nomination: { nominator: number; nominee: number }) {
+  const self = game.self!;
+  const own = game.players.find(player => player.seat === self.seat)!;
+  const deadVoteAvailable = own.deadVoteAvailable === true;
+  return {
+    kind: 'vote' as const, nominator: nomination.nominator, nominee: nomination.nominee, isDead: !own.alive, deadVoteAvailable,
+    ...(self.dayPolicy ? { maxVotes: self.dayPolicy.maxVotesPerNomination, consumeDeadVote: self.dayPolicy.consumeDeadVote } : {}),
+    canRaise: (own.alive || deadVoteAvailable || self.dayPolicy?.consumeDeadVote === false) && game.butlerVote?.unlocked !== false,
+  };
+}
+
 export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathToday: boolean, now: number): ActionPlan[] {
   if (!running(snapshot)) return [];
   const { game } = snapshot;
@@ -212,11 +223,7 @@ export function planPlayerActions(snapshot: SnapshotDto | undefined, ownDeathTod
     const index = vote.order.indexOf(self.seat);
     const deadlineAt = vote.deadline + (index - vote.cursor) * (snapshot.setup.times?.vote ?? 5) * 1000;
     if (index >= vote.cursor && deadlineAt > now) {
-      const deadVoteAvailable = own.deadVoteAvailable === true;
-      plans.push({ key: 'vote-' + vote.id, voteId: vote.id, deadlineAt,
-        task: { kind: 'vote', nominator: vote.nominator, nominee: vote.nominee, isDead: !own.alive, deadVoteAvailable,
-          ...(self.dayPolicy ? {maxVotes: self.dayPolicy.maxVotesPerNomination, consumeDeadVote: self.dayPolicy.consumeDeadVote} : {}),
-          canRaise: (own.alive || deadVoteAvailable || self.dayPolicy?.consumeDeadVote === false) && game.butlerVote?.unlocked !== false } });
+      plans.push({ key: 'vote-' + vote.id, voteId: vote.id, deadlineAt, task: voteTask(game, vote) });
     }
   }
   const nomination = game.pendingNomination;

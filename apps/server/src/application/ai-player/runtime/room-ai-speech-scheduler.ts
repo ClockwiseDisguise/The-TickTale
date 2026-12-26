@@ -27,7 +27,26 @@ interface PublicGroup {
 interface PublicOpportunity extends SpeechWindow {
   requiredPublic?: boolean;
   counted?: boolean;
+  prompt?: string;
 }
+
+type CourtSlotState = 'idle' | 'prefetching' | 'inflight' | 'published' | 'skipped_human' | 'expired';
+interface CourtSlot {
+  state: CourtSlotState;
+  attempts: number;
+  requestId?: string;
+}
+interface Court {
+  key: string;
+  sequence: number;
+  voteId?: string;
+  startedAt: number;
+  prosecutionDeadline: number;
+  prosecute: CourtSlot;
+  defense: CourtSlot;
+}
+const finishedSlot = (slot: CourtSlot) => ['published', 'skipped_human', 'expired'].includes(slot.state);
+const maxCourtAttempts = 3;
 
 const optionalPublicWindow = (game: GameDto) => game.phase === 'day' &&
   (game.dayStage === 'chat' || (game.dayStage === 'nominations' && !game.executionResolved && !game.executedToday)) && !game.busy &&
@@ -40,7 +59,8 @@ export function createRoomAiSpeechScheduler(options: {
   now: () => number;
   random: () => number;
   timing: PlayerTiming;
-}, channels: Pick<RoomAiChannels, 'active' | 'schedule'>, queue: Pick<SpeechQueue, 'cancel' | 'waitingForReceipt' | 'noteHumanMessage'>) {
+  isNominationActive?: () => boolean;
+}, channels: Pick<RoomAiChannels, 'active' | 'schedule'>, queue: Pick<SpeechQueue, 'cancel' | 'waitingForReceipt' | 'noteHumanMessage' | 'hasDraft'>) {
   const { seats, budget, now, random, timing } = options;
   const { active, schedule } = channels;
   const router = createSpeechWakeRouter({ now });
@@ -76,7 +96,10 @@ export function createRoomAiSpeechScheduler(options: {
   let recentDay = -1;
   let breatheUntil = 0;
   let courtSequence = 0;
-  let court: { key: string; voteId?: string; sequence: number; offered: Set<PlayerSpeechTask['trigger']> } | undefined;
+  let court: Court | undefined;
+  const humanSpeechPhase = new Map<number, string>();
+  let roundsToday = 0;
+  let nominationCooldownUntil = 0;
   const deferAmbient = (gap = timing.ambientGapMs) => { nextAmbientAt = now() + sampleSpeechTime(gap, random); };
   const ambientAtLimit = () => ambientSpoken + [...releasedGroups.values()].filter(group =>
     group.counted && group.day === ambientDay).length >= timing.ambientTurnsPerDay;
@@ -167,6 +190,14 @@ export function createRoomAiSpeechScheduler(options: {
     const group = released ?? publicTurns.get(event.requestId);
     releasedGroups.delete(event.requestId);
     publicTurns.delete(event.requestId);
+    const slot = group && courtTrigger(group.trigger) ? court?.[group.trigger] : undefined;
+    if (slot?.requestId === event.requestId) {
+      slot.requestId = undefined;
+      if (event.kind === 'speech-ready') slot.state = 'published';
+      else if (slot.attempts >= maxCourtAttempts || event.kind === 'expired' ||
+        (slot === court?.prosecute && event.kind === 'silent')) slot.state = 'expired';
+      else slot.state = 'idle';
+    }
     let finishedOpeningRound = false;
     if (group && !released && group.day === openingDay) {
       const opener = group.opening;
@@ -209,8 +240,9 @@ export function createRoomAiSpeechScheduler(options: {
     const { seat, snapshot: { game } } = entry;
     const { requiredPublic, counted = false, opening, debouncedHumanWake, eligible } = window;
     const playerId = seat.actor.id;
-    return schedule(entry, opportunityId, { kind: 'speech', channel: 'public', trigger }, { channel: 'public' }, 'public-chat', {
-      opening, debouncedHumanWake, eligible,
+    return schedule(entry, opportunityId, { kind: 'speech', channel: 'public', trigger,
+      ...(window.prompt && { prompt: window.prompt }) }, { channel: 'public' }, 'public-chat', {
+      opening, debouncedHumanWake, eligible, deadlineAt: window.deadlineAt, readyToPublish: window.readyToPublish,
       onQueued(id) {
         if (requiredPublic) budget.registerRequiredPublic(playerId, game.dayNumber, id);
         publicTurns.set(id, { playerId, phase: phaseKey(game), day: game.dayNumber, counted, trigger, opening });
@@ -242,6 +274,7 @@ export function createRoomAiSpeechScheduler(options: {
     if (wake.ai) {
       router.observe(wake);
     } else if (seq > newestHumanSeq && router.observe(wake)) {
+      if (wake.senderSeat !== undefined) humanSpeechPhase.set(wake.senderSeat, wake.phase);
       newestHumanSeq = seq;
       if (seq > lastCompletedPublicSeq) {
         chainDepth = 0;
@@ -304,26 +337,81 @@ export function createRoomAiSpeechScheduler(options: {
   }
 
   function scheduleCourt(entries: readonly ActiveSeat[]) {
-    const game = entries.find(row => publicWindow(row.snapshot.game) &&
-      ['debate', 'vote'].includes(row.snapshot.game.dayStage ?? ''))?.snapshot.game;
+    const view = entries.find(row => publicWindow(row.snapshot.game) &&
+      ['debate', 'vote'].includes(row.snapshot.game.dayStage ?? ''))?.snapshot;
+    const game = view?.game;
     const nomination = game?.pendingNomination ?? game?.voting;
-    if (!game || !nomination) { court = undefined; return false; }
+    if (!view || !game || !nomination) {
+      if (entries.length) court = undefined;
+      return false;
+    }
+    const at = now();
     const key = nominationKey(game)!;
     const voteId = game.voting?.id;
+    const debateDeadline = game.phaseDeadline ?? at + (view.setup.times?.debate ?? 30) * 1000;
+    const isAI = (seat: number) => view.room.members.some(member => member.seat === seat && member.ai);
     if (!court || court.key !== key || (voteId && court.voteId && court.voteId !== voteId)) {
-      court = { key, sequence: ++courtSequence, offered: new Set() };
+      court = {
+        key, sequence: ++courtSequence, startedAt: at,
+        prosecutionDeadline: Math.min(at + timing.prosecuteMaxMs, debateDeadline - timing.defenseReserveMs),
+        prosecute: { state: isAI(nomination.nominator) ? 'idle' : 'skipped_human', attempts: 0 },
+        defense: { state: isAI(nomination.nominee) ? 'idle' : 'skipped_human', attempts: 0 },
+      };
       for (const id of publicTurns.keys()) queue.cancel(id);
     }
     court.voteId = voteId;
-    if (publicTurns.size) return true;
-    for (const trigger of ['prosecute', 'defense'] as const) {
-      if (court.offered.has(trigger) || (trigger === 'prosecute' && game.dayStage !== 'debate')) continue;
-      court.offered.add(trigger);
-      const speaker = trigger === 'prosecute' ? nomination.nominator : nomination.nominee;
-      const entry = entries.find(row => phaseKey(row.snapshot.game) === phaseKey(game) && row.snapshot.game.self.seat === speaker);
-      if (entry && offerPublic(entry, JSON.stringify([trigger, key, court.sequence]), trigger, { requiredPublic: true })) return true;
+    const round = court;
+    const { prosecute, defense } = round;
+    const phase = phaseKey(game);
+    const participant = (speaker: number) => entries.find(row =>
+      phaseKey(row.snapshot.game) === phase && row.snapshot.game.self.seat === speaker);
+    const prosecutor = participant(nomination.nominator);
+    const defender = participant(nomination.nominee);
+
+    const offer = (trigger: 'prosecute' | 'defense', entry: ActiveSeat | undefined, deadlineAt?: number) => {
+      const slot = round[trigger];
+      if (slot.state !== 'idle') return;
+      if (slot.attempts >= maxCourtAttempts || (deadlineAt !== undefined && deadlineAt - at < timing.courtSpeechMinRemainingMs)) {
+        slot.state = 'expired';
+        return;
+      }
+      if (!entry || queue.waitingForReceipt(entry.seat.actor.id)) return;
+      const speculative = trigger === 'defense' && !finishedSlot(prosecute);
+      const opportunity = JSON.stringify([trigger, key, round.sequence, ++slot.attempts]);
+      const id = offerPublic(entry, opportunity, trigger, {
+        requiredPublic: true, deadlineAt,
+        readyToPublish: () => court === round && slot.state === 'inflight',
+        prompt: trigger === 'prosecute' ? '用一条不超过60字的短句说明提名理由。'
+          : '用一条短句为自己辩护。若已有指控，回应刚才的具体疑点。',
+      });
+      if (!id) return;
+      slot.requestId = id;
+      slot.state = speculative ? 'prefetching' : 'inflight';
+    };
+
+    if (prosecute.state === 'skipped_human') {
+      const waitUntil = Math.min(round.startedAt + 8_000, debateDeadline - timing.defenseReserveMs);
+      if (game.dayStage === 'debate' && at < waitUntil && humanSpeechPhase.get(nomination.nominator) !== phase &&
+        !defender?.seat.facts().currentCourtSpeeches?.some(line => line.from === nomination.nominator)) return true;
+    } else if (!finishedSlot(prosecute)) {
+      if (game.dayStage !== 'debate' || at >= round.prosecutionDeadline) prosecute.state = 'expired';
+      else offer('prosecute', prosecutor, round.prosecutionDeadline);
     }
-    return false;
+    if (!finishedSlot(prosecute) && at < round.startedAt + timing.defenseSpeculativeDelayMs && prosecute.attempts < 2) return true;
+
+    // A completed speculative draft can wait for the prosecutor's receipt without owning the channel.
+    // If the accusation beats the draft, refresh once with the new evidence when time allows.
+    if (defense.state === 'prefetching' && finishedSlot(prosecute)) {
+      if (prosecute.state === 'published' && defense.requestId && !queue.hasDraft(defense.requestId) &&
+        defense.attempts < maxCourtAttempts && debateDeadline - at >= 9_000) {
+        const stale = defense.requestId;
+        defense.requestId = undefined;
+        defense.state = 'idle';
+        queue.cancel(stale);
+      } else defense.state = 'inflight';
+    }
+    offer('defense', defender, game.dayStage === 'debate' ? debateDeadline : undefined);
+    return !finishedSlot(prosecute) || !finishedSlot(defense);
   }
 
   function collectWakes() {
@@ -359,7 +447,7 @@ export function createRoomAiSpeechScheduler(options: {
     return { ...plan, wakes };
   }
 
-  function scheduleWakes(entries: readonly ActiveSeat[], humanOnly = false) {
+  function scheduleWakes(entries: readonly ActiveSeat[], humanOnly = false, addressedOnly = false) {
     while (batches.length) {
       const index = humanOnly ? batches.findIndex(batch => !batch.event.ai) : 0;
       if (index < 0) return;
@@ -373,6 +461,7 @@ export function createRoomAiSpeechScheduler(options: {
       const wakes = plan.wakes.splice(0, plan.parallel ? plan.wakes.length : 1);
       if (!plan.wakes.length) batches.splice(index, 1);
       for (const wake of wakes) {
+        if (addressedOnly && wake.reason !== 'seat' && wake.reason !== 'role') continue;
         if (event.ai && (recentPublicTurns.at(-1)?.playerId === wake.playerId ||
           (wake.reason !== 'cold' && recentPublicTurns.filter(turn => turn.playerId === wake.playerId).length >= 2))) continue;
         const entry = entries.find(row => row.seat.actor.id === wake.playerId && phaseKey(row.snapshot.game) === event.phase);
@@ -492,11 +581,18 @@ export function createRoomAiSpeechScheduler(options: {
       attemptCountToday.clear();
       attemptedToday.clear();
       ambientSpoken = ambientSequence = chainDepth = 0;
+      roundsToday = 0;
+      nominationCooldownUntil = 0;
       nextAmbientAt = now();
       breatheUntil = 0;
     }
     const currentEntries = entries.filter(row => row.snapshot.game.dayNumber === day);
     const snapshot = currentEntries[0]?.snapshot;
+    const settled = Math.max(0, ...currentEntries.map(row => row.snapshot.game.nominations?.length ?? 0));
+    if (settled > roundsToday) {
+      roundsToday = settled;
+      nominationCooldownUntil = now() + 4_000;
+    }
     if (snapshot) updateOpening(snapshot);
     for (const [id, group] of lateGroups) {
       if (currentEntries.length && !currentEntries.some(row => phaseKey(row.snapshot.game) === group.phase)) lateGroups.delete(id);
@@ -504,6 +600,10 @@ export function createRoomAiSpeechScheduler(options: {
     }
     if (scheduleCourt(currentEntries)) return;
     collectWakes();
+    if (snapshot?.game.dayStage === 'nominations' && (options.isNominationActive?.() || now() < nominationCooldownUntil)) {
+      if (!publicTurns.size) scheduleWakes(currentEntries, true, true);
+      return;
+    }
     const today = currentEntries.filter(row => !queue.waitingForReceipt(row.seat.actor.id) && optionalPublicWindow(row.snapshot.game));
     if (openingQueue?.length) {
       if (!otherPublicTurnPending()) scheduleWakes(currentEntries, true);

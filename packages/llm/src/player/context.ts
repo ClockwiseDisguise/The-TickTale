@@ -318,11 +318,15 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
     case 'chooseAlignment':
       return { ...instruction, kind: task.kind, candidates: array(task.candidates, alignment => member(alignment, ['good', 'evil'] as const)) };
     case 'nominate':
-      return { ...instruction, kind: task.kind, candidates: array(task.candidates, seat => integer(seat)) };
+      return { ...instruction, kind: task.kind, candidates: array(task.candidates, seat => integer(seat)),
+        ...(task.riskAlerts === undefined ? {} : { riskAlerts: array(task.riskAlerts, text) }),
+        ...(task.nominationFallback === undefined ? {} : { nominationFallback: boolean(task.nominationFallback) }) };
     case 'teamGuess':
       return { ...instruction, kind: task.kind, candidates: snapshotSeats(task.candidates), allowSkip: member(task.allowSkip, [true] as const) };
     case 'vote':
       return { ...instruction, kind: task.kind, nominator: integer(task.nominator), nominee: integer(task.nominee),
+        ...(task.riskAlerts === undefined ? {} : { riskAlerts: array(task.riskAlerts, text) }),
+        ...(task.prefetched === undefined ? {} : { prefetched: boolean(task.prefetched) }),
         ...(task.maxVotes === undefined ? {} : { maxVotes: integer(task.maxVotes, 0) }),
         ...(task.consumeDeadVote === undefined ? {} : { consumeDeadVote: boolean(task.consumeDeadVote) }),
         canRaise: boolean(task.canRaise), isDead: boolean(task.isDead), deadVoteAvailable: boolean(task.deadVoteAvailable) };

@@ -1,5 +1,6 @@
 export * from './types.js';
 export { buildActionCandidateHints } from './candidate-hints.js';
+export { detectVisibleRiskFlags } from './risk-guard.js';
 export { parseDecisionAnswer } from './decision.js';
 export type {
   PlayerHistoryGroup, PlayerOwnStatement, PlayerPromptSpeaker, PromptPrivateChatEntry, PromptPublicChatEntry,

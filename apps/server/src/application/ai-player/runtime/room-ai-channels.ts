@@ -33,6 +33,8 @@ export interface SpeechWindow {
   opening?: OpeningAttempt;
   debouncedHumanWake?: boolean;
   eligible?: (game: GameDto) => boolean;
+  deadlineAt?: number;
+  readyToPublish?: () => boolean;
 }
 
 export const courtTrigger = (trigger: PlayerSpeechTask['trigger']) => trigger === 'prosecute' || trigger === 'defense';
@@ -78,7 +80,7 @@ export function createRoomAiChannels(options: {
     const phase = phaseKey(game);
     const seatNumber = game.self.seat;
     const votingEndsAt = game.voting && game.voting.deadline + game.voting.order.length * (entry.snapshot.setup.times?.vote ?? 5) * 1000;
-    const deadlineAt = Math.min(now() + timing.optionalTurnDeadlineMs, game.phaseDeadline ?? votingEndsAt ?? Infinity);
+    const deadlineAt = Math.min(window.deadlineAt ?? now() + timing.optionalTurnDeadlineMs, game.phaseDeadline ?? votingEndsAt ?? Infinity);
     const eligibleGame = (current: GameDto | null | undefined) => !!current && current.self?.seat === seatNumber &&
       phaseKey(current) === phase && now() < (current.phaseDeadline ?? Infinity) &&
       (route.channel !== 'public' || publicWindow(current)) && (eligible?.(current) ?? true);
@@ -105,7 +107,7 @@ export function createRoomAiChannels(options: {
       opportunityId, requestId: id, playerId, task, route, requestTask, deadlineAt, turns: seat.turns, debouncedHumanWake,
       refresh: () => seat.refresh(),
       valid,
-      readyToPublish: opening?.readyToPublish,
+      readyToPublish: window.readyToPublish ?? opening?.readyToPublish,
       tailValid() {
         const snapshot = seat.snapshot();
         // A failed refresh clears this cache. The bound chat operation still checks
@@ -115,7 +117,8 @@ export function createRoomAiChannels(options: {
       },
       generate(state, call) {
         const { revision: _revision, ...facts } = seat.facts();
-        return seat.speak({ ...facts, ...state.state }, task, call);
+        return seat.speak({ ...facts, ...state.state }, task, courtTrigger(task.trigger)
+          ? { ...call, courtSpeechMinRemainingMs: timing.courtSpeechMinRemainingMs } : call);
       },
       async write(say, canPublish, operationId) {
         let guardDenied = false;

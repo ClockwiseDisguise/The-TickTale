@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { Application, BoundSeatActions, ChatEvent, SeatActionCommand } from '@ticktale/communication';
 import type { LlmPlayer, PlayerActionAnswer, PlayerActionTask } from '@ticktale/llm/player';
-import type { GameDto, SnapshotDto } from '@ticktale/protocol';
+import type { GameDto } from '@ticktale/protocol';
 import { playerTiming } from './player-timing.js';
-import { actionCommand, defaultAnswer, planPlayerActions, shortcutVoteAnswer, type ActionPlan } from './room-ai-actions.js';
+import { challengeOnBlock, openNominationPriority, type NominationCase } from './nomination-gate.js';
+import { actionCommand, defaultAnswer, planPlayerActions, type ActionPlan } from './room-ai-actions.js';
 import { createRoomAiDelivery, type RoomSpeechSeat } from './room-ai-delivery.js';
 import { phaseKey, running } from './room-ai-player-reference.js';
 import type { SeatEffect } from './room-ai-turns.js';
+import { createVotePrefetchController, safeShortcut, withCourtRisks } from './vote-prefetch.js';
 import { randomIndex } from './speech-timing.js';
 
 export interface RoomActionSeat extends RoomSpeechSeat {
@@ -45,8 +47,12 @@ interface Opportunity {
   wasUnableToRaise?: boolean;
   nomineeSpeechSeq?: number;
   consideredSpeechSeq?: number;
+  reviewDefense?: boolean;
+  checkTally?: boolean;
   // The opportunity key already scopes this accepted skip to its game day.
-  lastSkip?: { at: number; pushTarget: number | null };
+  lastSkip?: { onBlock: number | null; pushTarget: number | null; conflicts: string[] };
+  nominationCase?: { key: string; value?: NominationCase };
+  retriedFallback?: boolean;
   cancelledNominationRound?: string;
   active?: AbortController;
   checkDraft?(): void;
@@ -55,11 +61,15 @@ interface Host {
   seat: RoomActionSeat;
   actions: BoundSeatActions;
   opportunities: Map<string, Opportunity>;
+  lateNomination?: boolean;
 }
 type Nomination = { host: Host; game: GameDto; plan: ActionPlan & { task: Extract<PlayerActionTask, { kind: 'nominate' }> } };
 interface NominationFlight {
   round: string;
+  fallback: boolean;
   beginAsk(): void;
+  accepted(submitted: boolean): void;
+  advance?: boolean;
   providerDone?: Promise<void>;
 }
 function shouldOfferOptionalPlan(host: Host, game: GameDto, plan: ActionPlan): boolean {
@@ -87,7 +97,8 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
   let disposed = false;
   const publicSpeechDays = new Map<string, number>();
   const mentionedOnDay = new Map<number, number>();
-  const delivery = createRoomAiDelivery({ ...options, application: {
+  const prefetch = createVotePrefetchController(timing, now);
+  const delivery = createRoomAiDelivery({ ...options, isNominationActive: () => activeNomination !== undefined, application: {
     bindSeatChat: (...args) => options.application.bindSeatChat(...args),
     subscribeChatEvents: listener => options.application.subscribeChatEvents(event => {
       if (!disposed) observeDefense(event);
@@ -118,7 +129,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
   let drain: Promise<void> | undefined;
 
   const report = (message: string) => { try { options.onFailure?.(message); } catch { /* Isolate observers. */ } };
-  function current(seat: RoomActionSeat, game?: GameDto): SnapshotDto | undefined {
+  function current(seat: RoomActionSeat, game?: GameDto) {
     const snapshot = seat.snapshot();
     const next = game && snapshot ? { ...snapshot, game } : snapshot;
     return running(next) && next.game.id === gameId && next.game.self.seat === seat.seat ? next : undefined;
@@ -225,7 +236,13 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
         }
         nomination?.beginAsk();
         startedModel = true;
-        const request = seat.decide({ ...facts, ...snapshot.state }, plan.task, call);
+        const context = { ...facts, ...snapshot.state };
+        const view = current(seat)!;
+        const task = plan.task.kind === 'nominate' && nomination?.fallback
+          ? { ...plan.task, nominationFallback: true } : plan.task;
+        const nearDeadline = task.kind === 'nominate'
+          ? (view.game!.phaseDeadline ?? Infinity) - now() <= timing.nominationFallbackWindowMs : !!host.lateNomination;
+        const request = seat.decide(context, withCourtRisks(context, task, view, nearDeadline), call);
         if (nomination) nomination.providerDone = request.then(() => {}, () => {});
         return request;
       },
@@ -240,10 +257,14 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     if (result === 'accepted') {
       state.window = undefined;
       if (plan.voteId) { state.acceptedVote = true; state.resume = false; }
-      if (nomination && !submitted) state.lastSkip = { at: now(), pushTarget: seat.turns.read().state.strategy.push?.target ?? null };
+      nomination?.accepted(submitted);
       return;
     }
-    if (nomination?.providerDone && result === 'cancelled') state.cancelledNominationRound = nomination.round;
+    if (nomination && startedModel) {
+      state.cancelledNominationRound = nomination.round;
+      state.window = undefined;
+      nomination.advance = !submitted && !disposed && !abort.signal.aborted && match();
+    }
     if (result === 'cancelled' && state.optional) state.optional.cancelled = true;
     if (deniedByPause) {
       state.resume = state.voteAttempt === 'initial' && !state.acceptedVote;
@@ -260,64 +281,97 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
     return state;
   }
   function scheduleNomination(entries: Nomination[]) {
-    if (activeNomination || !entries.length) return;
+    if (disposed || activeNomination || !entries.length) return;
     // Polls may straddle a transition. Only the newest observed window can compete.
     const newest = entries.reduce((a, b) => b.game.dayNumber > a.game.dayNumber ||
       (b.game.dayNumber === a.game.dayNumber && b.game.nominations.length > a.game.nominations.length) ? b : a);
     const { dayNumber, nominations, phaseDeadline } = newest.game;
-    const round = JSON.stringify([dayNumber, nominations.length]);
+    const onBlock = newest.game.pendingExecution ?? null;
+    const round = JSON.stringify([dayNumber, nominations.length, onBlock]);
     const count = nominationRounds.get(round) ?? { asks: 0, usedFallback: false };
-    const eligibleSeats = new Set(entries.filter(({game}) => game.dayNumber === dayNumber && game.nominations.length === nominations.length).map(({host}) => host.seat.seat));
-    const limit = Math.min(timing.nominationMaxAsksPerRound, eligibleSeats.size);
-    const fallback = !count.usedFallback && !nominations.length && phaseDeadline !== undefined &&
-      now() < phaseDeadline && phaseDeadline - now() <= timing.nominationFallbackWindowMs;
-    if (count.asks >= limit && !fallback) return;
+    const remaining = (phaseDeadline ?? Infinity) - now();
+    const fallback = onBlock === null && !nominations.length && remaining > 0
+      && remaining <= timing.nominationFallbackWindowMs && (!count.usedFallback || count.asks < 2);
+    const limit = onBlock === null ? timing.nominationMaxAsksPerRound : Infinity;
+    if (remaining <= 0 || (count.asks >= limit && !fallback)) return;
     const candidates = entries.flatMap(entry => {
       const { game, host, plan } = entry;
       if (game.dayNumber !== dayNumber || game.nominations.length !== nominations.length ||
-        (plan.deadlineAt !== undefined && plan.deadlineAt <= now())) return [];
+        (game.pendingExecution ?? null) !== onBlock || (plan.deadlineAt !== undefined && plan.deadlineAt <= now())) return [];
       const state = opportunity(host, plan.key);
       if (state.active || !host.seat.turns.canStartOptional()) return [];
       if (state.window?.nominationRound === round && now() >= state.window.deadlineAt) return [];
-      const push = host.seat.turns.read().state.strategy.push?.target;
-      const legalPush = push !== undefined && plan.task.candidates.includes(push);
-      const eligible = !state.tried || (state.lastSkip !== undefined && legalPush && push !== state.lastSkip.pushTarget)
-        || (state.cancelledNominationRound !== undefined && state.cancelledNominationRound !== round);
-      const extra = !eligible || count.asks >= limit;
-      if (extra && (!fallback || (!eligible && !state.lastSkip))) return [];
-      const priority = legalPush ? 0 : game.self?.role === 'undertaker' || mentionedOnDay.get(host.seat.seat) === dayNumber ? 1 : 2;
-      return [{ host, plan, state, extra, priority }];
+      const push = host.seat.turns.read().state.strategy.push;
+      const legalPush = push?.day === dayNumber && push.target !== onBlock && plan.task.candidates.includes(push.target)
+        && game.players.some(row => row.seat === push.target && row.alive) ? push : undefined;
+      const skip = state.lastSkip;
+      let eligible = !state.tried || (state.cancelledNominationRound !== undefined && state.cancelledNominationRound !== round);
+      let priority: number;
+      let conflicts: string[] = [];
+      if (onBlock === null) {
+        eligible ||= !!skip && (skip.onBlock !== null || (!!legalPush && legalPush.target !== skip.pushTarget));
+        priority = openNominationPriority(game.self?.role, mentionedOnDay.get(host.seat.seat) === dayNumber, legalPush);
+      } else {
+        // Projecting a long history on every idle tick would be wasteful. Reopen a skipped
+        // challenge only when the block changes or a new public conflict involves this seat.
+        const key = JSON.stringify([host.seat.revision(), onBlock, legalPush?.target, plan.task.candidates]);
+        if (state.nominationCase?.key !== key) {
+          const script = host.seat.snapshot()?.setup.script?.roles ?? [];
+          state.nominationCase = { key, value: challengeOnBlock(host.seat.facts(), onBlock, plan.task.candidates, script, legalPush) };
+        }
+        if (!state.nominationCase.value) return [];
+        ({ priority, conflicts } = state.nominationCase.value);
+        eligible ||= !!skip && (skip.onBlock !== onBlock || conflicts.some(id => !skip.conflicts.includes(id)));
+      }
+      if (!eligible && (!fallback || state.retriedFallback || (!skip && !state.cancelledNominationRound))) return [];
+      return [{ host, plan, state, retry: !eligible, priority, conflicts }];
     });
     if (!candidates.length) return;
-    // Exhaust ordinary opportunities before spending the day's single fallback.
-    const ordinary = candidates.filter(candidate => !candidate.extra);
+    // Give unasked seats the first chance, including when a previous provider timed out.
+    const ordinary = candidates.filter(candidate => !candidate.retry);
     const pool = ordinary.length ? ordinary : candidates;
     const priority = Math.min(...pool.map(candidate => candidate.priority));
     const peers = pool.filter(candidate => candidate.priority === priority);
-    const { host, plan, state, extra } = peers[randomIndex(peers.length, random)]!;
+    const { host, plan, state, retry, conflicts } = peers[randomIndex(peers.length, random)]!;
     const abort = new AbortController();
     state.active = abort;
-    const flight: NominationFlight = { round, beginAsk() {
-      if (extra) count.usedFallback = true;
-      else count.asks++;
-      nominationRounds.set(round, count);
-      state.tried = true;
-      state.lastSkip = undefined;
-      state.cancelledNominationRound = undefined;
-    } };
+    const flight: NominationFlight = {
+      round, fallback,
+      beginAsk() {
+        state.tried = true;
+        if (retry) state.retriedFallback = true;
+        state.lastSkip = undefined;
+        state.cancelledNominationRound = undefined;
+      },
+      accepted(submitted) {
+        if (retry || count.asks >= limit) count.usedFallback = true;
+        count.asks++;
+        nominationRounds.set(round, count);
+        if (!submitted) {
+          state.retriedFallback = false;
+          state.lastSkip = { onBlock, conflicts, pushTarget: host.seat.turns.read().state.strategy.push?.target ?? null };
+        }
+      },
+    };
     activeNomination = flight;
-    track(runPlan(host, plan, state, abort, flight).finally(() => {
+    // Leave enough time to ask another seat even if the first late attempt hangs.
+    const timedPlan = fallback && count.asks === 0 ? { ...plan, deadlineAt: now() + Math.floor(remaining / 2) } : plan;
+    track(runPlan(host, timedPlan, state, abort, flight).finally(() => {
       state.active = undefined;
-      // Seat settlement may precede an abort-ignoring provider's actual return.
-      if (flight.providerDone) void flight.providerDone.then(() => { activeNomination = undefined; });
-      else activeNomination = undefined;
+      if (flight.advance && !nominations.length) {
+        activeNomination = undefined;
+        scheduleNomination(entries);
+      } else if (flight.providerDone) {
+        // A phase cancellation still holds the physical slot until the old request ends.
+        void flight.providerDone.then(() => { activeNomination = undefined; });
+      } else activeNomination = undefined;
     }));
   }
   function offer(host: Host, plan: ActionPlan) {
     const state = opportunity(host, plan.key);
     if (state.active) return;
     let localVote: PlayerActionAnswer | undefined;
-    const shortcut = (game?: GameDto) => shortcutVoteAnswer(current(host.seat, game), plan);
+    const shortcut = (game?: GameDto) => safeShortcut(host.seat, current(host.seat, game), plan, !!host.lateNomination);
     const qualification = voteQualification(plan.task);
     if (qualification !== state.qualification) state.needsDefault = false;
     if (state.needsDefault) {
@@ -333,7 +387,18 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
           const justUnlocked = state.wasUnableToRaise && plan.task.canRaise;
           if (!justUnlocked && !beforeVoteCursor(current(host.seat)?.game, host.seat.seat)) return;
           if (state.qualification === qualification) {
-            if (state.nomineeSpeechSeq === state.consideredSpeechSeq) return;
+            // Later seats start together. Reconsider once if the public hands now put the outcome within one vote.
+            const tally = current(host.seat)?.game?.voting;
+            let pivotal = false;
+            if (state.checkTally && tally && tally.visibility !== 'blind' && tally.cursor > 0 &&
+              tally.order.indexOf(host.seat.seat) - tally.cursor <= 2) {
+              state.checkTally = false;
+              const court = host.seat.facts().dayCourt;
+              const yes = court?.active?.confirmedYesVotes;
+              pivotal = !!court && yes !== undefined && yes >= court.votesNeededToLead - 2 &&
+                yes <= court.votesNeededToLead && (plan.deadlineAt ?? 0) - now() >= 7_000;
+            }
+            if (!pivotal && !state.reviewDefense && state.nomineeSpeechSeq === state.consideredSpeechSeq) return;
             state.consideredSpeechSeq = state.nomineeSpeechSeq;
             // A deterministic ballot cannot change its answer to a speech.
             if (shortcut()) return;
@@ -349,16 +414,24 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
       state.wasUnableToRaise = !plan.task.canRaise;
       state.consideredSpeechSeq = state.nomineeSpeechSeq;
       localVote = shortcut();
-      if (!localVote && !state.tried) {
-        const voting = current(host.seat)?.game?.voting;
-        if (voting) {
-          const myIndex = voting.order.indexOf(host.seat.seat);
-          const stepsAhead = myIndex >= 0 ? myIndex - voting.cursor : 0;
-          const msUntilMyTurn = plan.deadlineAt !== undefined ? plan.deadlineAt - now() : 0;
-          // 顺时针看票再落票：顺位靠后的 AI 等指针临近自己（2 席内或 10 秒内）再调模型，
-          // 这样能真实看到前面已定格的举手票数，避免第 0 秒全员盲投。
-          if (stepsAhead > 2 && msUntilMyTurn > 10_000) return;
+      if (!state.tried && !localVote) {
+        const view = current(host.seat)!;
+        const cached = prefetch.consume(host.seat, view, plan, !!host.lateNomination);
+        if (cached) {
+          state.active = cached.abort;
+          track(cached.result.then(result => {
+            state.active = undefined;
+            if (result === 'accepted') {
+              state.tried = state.acceptedVote = true;
+              state.reviewDefense = cached.review;
+            } else if (!disposed && matches(host.seat, plan)) {
+              // An interrupted or invalid prefetch never spends the seat's live opportunity.
+              offer(host, plan);
+            }
+          }));
+          return;
         }
+        state.checkTally = (view.game?.voting?.order.indexOf(host.seat.seat) ?? -1) >= timing.votePrefetchSeats;
       }
     } else if (!forced(plan.task)) {
       const revision = host.seat.revision();
@@ -436,6 +509,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
         const snapshot = current(host.seat);
         if (disposed) return;
         if (!snapshot?.game) {
+          prefetch.cancel(host.seat.seat);
           for (const state of host.opportunities.values()) state.active?.abort();
           return;
         }
@@ -446,6 +520,15 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
           ballot.resume = ballot.voteAttempt === 'initial' && !ballot.acceptedVote;
         }
         for (const state of host.opportunities.values()) state.checkDraft?.();
+        if (game.dayStage === 'nominations') {
+          host.lateNomination = (game.phaseDeadline ?? Infinity) - now() <= timing.nominationFallbackWindowMs;
+        } else if (game.dayStage === 'chat' || game.phase !== 'day') host.lateNomination = false;
+        prefetch.update(host.seat, snapshot, {
+          current: () => current(host.seat), matches: (plan, live) => matches(host.seat, plan, live),
+          lookup: id => host.actions.lookup(id),
+          write: (id, plan, answer, valid) => write(host, id, actionCommand(plan, answer, id), valid),
+          settle: (id, observation) => settled(id, host.seat, observation), track,
+        }, !!host.lateNomination);
         grimoire(host, game);
         for (const plan of planPlayerActions(snapshot, host.seat.diedToday(), now())) {
           if (plan.task.kind === 'nominate') nominations.push({ host, game, plan: { ...plan, task: plan.task } });
@@ -470,6 +553,7 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
       if (drain) return drain;
       disposed = true;
       for (const host of hosts) for (const state of host.opportunities.values()) state.active?.abort();
+      prefetch.dispose();
       const deliveryDrain = delivery.dispose();
       // Retirement can still recover if a previous live lookup never returns.
       const retiringReads = new Set<string>();

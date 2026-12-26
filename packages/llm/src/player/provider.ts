@@ -9,7 +9,8 @@ import { parseTurnOutput } from './contract.js';
 import { DecisionCandidateError } from './decision.js';
 import { decodePlayerResponse, recoverTurnOutput } from './recovery.js';
 import { buildFixedPrompt, buildPlayerMessages, type FixedPrompt, type PlayerContent } from './prompts.js';
-import { isLightweightDecisionTask } from './task-policy.js';
+import { detectVisibleRiskFlags } from './risk-guard.js';
+import { isCourtSpeech, isLightweightDecisionTask } from './task-policy.js';
 import type {
   LlmPlayer, PlayerActionAnswer, PlayerActionTask, PlayerCallOptions, PlayerContext, PlayerRequestTask,
   PlayerSpeechTask, PlayerTask, PlayerTurnResult, PublicRoleCard, SpeechAnswer,
@@ -21,6 +22,8 @@ const DEFAULT_PLAYER_DECISION_MAX_TOKENS = 512;
 const DEFAULT_PLAYER_REASONING_DECISION_MAX_TOKENS = 2048;
 const DEFAULT_PLAYER_TURN_BUDGET_MS = 30_000;
 const DEFAULT_PLAYER_THINKING_TIMEOUT_MS = 60_000;
+const COURT_SPEECH_MIN_MS = 4_500;
+const COURT_URGENT_MS = 8_000;
 const THINKING_WINDOW_MARGIN_MS = 5_000;
 const NON_RETRYABLE_AUTH_STATUSES = new Set([401, 402, 403]);
 
@@ -215,7 +218,9 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       if (!call) throw error('invalid-request');
       const { gameId, playerId, requestId, requestTask } = call;
       let deadlineAt = call.deadlineAt;
+      const courtFloor = call.courtSpeechMinRemainingMs ?? COURT_SPEECH_MIN_MS;
       if ([gameId, playerId, requestId].some(id => typeof id !== 'string' || !id.length)
+        || !Number.isSafeInteger(courtFloor) || courtFloor < 1
         || (deadlineAt !== undefined && !Number.isFinite(deadlineAt))) throw error('invalid-request');
       const turnDeadlineFor = (mode: ChatThinkingMode | undefined) =>
         Math.min(started + (explicitTotalBudgetMs ?? (mode === 'enabled'
@@ -231,14 +236,21 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
           throw new Error('玩家任务与调用类型不匹配');
         }
         fixed = fixedPrompt(context);
+        if (task.kind === 'vote' || task.kind === 'nominate') {
+          const visible = detectVisibleRiskFlags(context, task, fixed.scriptRoleIds,
+            task.kind === 'nominate' && task.nominationFallback);
+          if (visible.length) task = { ...task, riskAlerts: [...new Set([...task.riskAlerts ?? [], ...visible])] };
+        }
         initialMessages = buildPlayerMessages(content, fixed, context, task);
       } catch { throw error('invalid-request'); }
       const lightweightDecision = isLightweightDecisionTask(task);
+      const court = isCourtSpeech(task);
+      const guarded = (task.kind === 'vote' || task.kind === 'nominate') && !!task.riskAlerts?.length;
       const initialDeadline = lightweightDecision ? turnDeadlineFor('disabled') : requestedDeadline;
       ensureActive(initialDeadline);
       const initialSize = checkCapacity(initialMessages);
       const scope = { seats: context.board.map(seat => seat.seat), selfSeat: context.self.seat, day: context.day, roleIds: fixed.scriptRoleIds,
-        maxBubbles: content.personas.cards[context.persona.cardId]!.maxBubbles };
+        maxBubbles: court ? 1 as const : content.personas.cards[context.persona.cardId]!.maxBubbles };
       const origin = { day: context.day, ...(task.kind === 'speech' && { speechOpportunityId: requestId }) };
 
       const traceOrigin = { task: requestTask, requestId, day: context.day, roleId: context.self.role,
@@ -267,8 +279,18 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       let deadline = initialDeadline;
       for (let turn = 0; turn < 2; turn++) {
         const canDisableThinking = credential.capabilities?.thinking;
+        const urgentSpeech = court && deadlineAt !== undefined && deadlineAt - now() < COURT_URGENT_MS;
+        const fastPath = lightweightDecision || urgentSpeech;
+        const lowerEffort = fastPath && (urgentSpeech || isOpenAiReasoningModel(credential.model)
+          || (task.kind === 'nominate' && task.nominationFallback)
+          || (task.kind === 'vote' && (task.prefetched || (deadlineAt !== undefined && deadlineAt - now() < 7_000))));
+        const efforts = credential.capabilities?.reasoningEfforts ?? [];
+        const attemptReasoningEffort = lowerEffort && efforts.includes('low') ? 'low'
+          : guarded && (!credential.reasoningEffort || !efforts.includes(credential.reasoningEffort))
+            ? efforts[0] : credential.reasoningEffort;
         const effectiveThinking = resolveChatThinking({ ...credential,
-          thinking: lightweightDecision && canDisableThinking ? 'disabled' : thinking ?? credential.thinking,
+          reasoningEffort: attemptReasoningEffort,
+          thinking: canDisableThinking && (guarded || fastPath) ? (guarded ? 'enabled' : 'disabled') : thinking ?? credential.thinking,
         });
         if (task.kind !== 'speech' && effectiveThinking === 'enabled' && call.requestThinkingWindow) {
           call.requestThinkingWindow(Math.min(thinkingWindowMs, explicitTotalBudgetMs ?? Infinity));
@@ -279,15 +301,11 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         const isRepair = attempt === 'repair';
         // A format retry needs final JSON, not a second full reasoning trace. Keep
         // the original turn deadline even though this physical attempt is faster.
-        const attemptThinking = isRepair && effectiveThinking === 'enabled' && canDisableThinking ? 'disabled' : effectiveThinking;
-        const attemptReasoningEffort = lightweightDecision && !canDisableThinking && isOpenAiReasoningModel(credential.model)
-          && (credential.capabilities?.reasoningEfforts.includes('low') ?? true)
-          ? 'low' as const
-          : credential.reasoningEffort;
+        const attemptThinking = isRepair && !guarded && effectiveThinking === 'enabled' && canDisableThinking ? 'disabled' : effectiveThinking;
         const decisionCeiling = isOpenAiReasoningModel(credential.model) || attemptThinking === 'enabled'
           ? DEFAULT_PLAYER_REASONING_DECISION_MAX_TOKENS
           : DEFAULT_PLAYER_DECISION_MAX_TOKENS;
-        const maxTokens = lightweightDecision ? Math.min(
+        const maxTokens = fastPath ? Math.min(
           decisionCeiling, explicitMaxTokens ?? Infinity,
           credential.maxTokens ?? Infinity, credential.capabilities?.maxOutputTokens ?? Infinity,
         ) : resolveMaxOutputTokens({ ...credential, maxTokens: explicitMaxTokens ?? credential.maxTokens },
@@ -298,7 +316,7 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
         const nonThinkingTimeoutMs = explicitTimeoutMs ?? (lightweightDecision ? DEFAULT_PLAYER_TURN_BUDGET_MS : DEFAULT_CHAT_TIMEOUT_MS);
         const attemptTimeoutMs = attemptThinking === 'enabled' ? thinkingTimeoutMs : nonThinkingTimeoutMs;
         const attemptDeadline = Math.min(now() + attemptTimeoutMs, deadline);
-        const minRemainingMs = attemptThinking === 'enabled' ? thinkingSpeechMinRemainingMs : speechMinRemainingMs;
+        const minRemainingMs = court ? courtFloor : attemptThinking === 'enabled' ? thinkingSpeechMinRemainingMs : speechMinRemainingMs;
         const speechWindowClosed = () => task.kind === 'speech' && deadlineAt !== undefined && deadlineAt - now() < minRemainingMs;
         if (speechWindowClosed()) throw error('timeout');
         const reserve: ModelAttemptGate | undefined = reserveAttempt && (async (weight, attemptSignal) => {

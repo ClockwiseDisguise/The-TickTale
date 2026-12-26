@@ -24,6 +24,7 @@ export function createRoomAiDelivery(options: {
   now?: () => number;
   random?: () => number;
   timing?: PlayerTiming;
+  isNominationActive?: () => boolean;
   onFailure?: (message: string) => void;
   onSchedule?: (event: SpeechScheduled) => void;
   onComplete?: (event: SpeechCompletion) => void;
@@ -59,7 +60,8 @@ export function createRoomAiDelivery(options: {
       catch { /* Observers cannot change scheduling. */ }
     },
   }, queue);
-  const scheduler = createRoomAiSpeechScheduler({ seats, budget, now, random, timing }, channels, queue);
+  const scheduler = createRoomAiSpeechScheduler({ seats, budget, now, random, timing,
+    isNominationActive: options.isNominationActive }, channels, queue);
   const { active, schedule, requestId } = channels;
 
   function speaker(snapshot: SnapshotDto, accountId: string, displayName: string): PlayerChatSpeaker {

@@ -15,6 +15,8 @@ const fields = [
 ] as const;
 const optionalFields = [
   'typingPauseMs', 'nominationMaxAsksPerRound', 'nominationFallbackWindowMs',
+  'prosecuteMaxMs', 'defenseReserveMs', 'defenseSpeculativeDelayMs', 'courtSpeechMinRemainingMs',
+  'votePrefetchLeadMs', 'votePrefetchSeats',
   'voteShortCircuitEarlyDeadVote', 'voteEarlyDeadVoteMinAlive', 'actionTurnDeadlineMs',
   'directStartDelayMs', 'directOpenGapMs', 'directMaxConcurrent', 'wakeStaleMs', 'laterDayOpeningSeats',
 ] as const;
@@ -99,7 +101,13 @@ export function parsePlayerTiming(value: unknown) {
     optionalRequestsPerDay: integer(raw.optionalRequestsPerDay, 'optionalRequestsPerDay'),
     optionalTokensPerDay: integer(raw.optionalTokensPerDay, 'optionalTokensPerDay'),
     nominationMaxAsksPerRound: integer(option('nominationMaxAsksPerRound', 3), 'nominationMaxAsksPerRound', 1),
-    nominationFallbackWindowMs: integer(option('nominationFallbackWindowMs', 30000), 'nominationFallbackWindowMs'),
+    nominationFallbackWindowMs: integer(option('nominationFallbackWindowMs', 25_000), 'nominationFallbackWindowMs'),
+    prosecuteMaxMs: integer(option('prosecuteMaxMs', 11_000), 'prosecuteMaxMs', 1),
+    defenseReserveMs: integer(option('defenseReserveMs', 14_000), 'defenseReserveMs'),
+    defenseSpeculativeDelayMs: integer(option('defenseSpeculativeDelayMs', 4_000), 'defenseSpeculativeDelayMs'),
+    courtSpeechMinRemainingMs: integer(option('courtSpeechMinRemainingMs', 4_500), 'courtSpeechMinRemainingMs', 1),
+    votePrefetchLeadMs: integer(option('votePrefetchLeadMs', 9_000), 'votePrefetchLeadMs'),
+    votePrefetchSeats: integer(option('votePrefetchSeats', 3), 'votePrefetchSeats', 0, 20),
     voteShortCircuitEarlyDeadVote: earlyDeadVote,
     voteEarlyDeadVoteMinAlive: integer(option('voteEarlyDeadVoteMinAlive', 5), 'voteEarlyDeadVoteMinAlive', 1),
     actionTurnDeadlineMs: integer(option('actionTurnDeadlineMs', 30000), 'actionTurnDeadlineMs', 1),

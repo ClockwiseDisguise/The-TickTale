@@ -293,9 +293,11 @@ export type PlayerActionTask = TaskInstruction & (
   | (PlayerChoiceOrigin & PlayerCountRange & { readonly kind: 'choosePlayers'; readonly candidates: readonly number[]; readonly requiredSeats?: readonly number[] })
   | (PlayerChoiceOrigin & { readonly kind: 'chooseRole'; readonly candidates: readonly string[]; readonly allowSkip?: boolean })
   | { readonly kind: 'chooseAlignment'; readonly candidates: readonly PlayerAlignment[] }
-  | { readonly kind: 'nominate'; readonly candidates: readonly number[] }
+  | { readonly kind: 'nominate'; readonly candidates: readonly number[];
+      readonly riskAlerts?: readonly string[]; readonly nominationFallback?: boolean }
   | { readonly kind: 'teamGuess'; readonly candidates: readonly number[]; readonly allowSkip: true }
   | { readonly kind: 'vote'; readonly nominator: number; readonly nominee: number; readonly canRaise: boolean;
+      readonly riskAlerts?: readonly string[]; readonly prefetched?: boolean;
       readonly isDead: boolean; readonly deadVoteAvailable: boolean; readonly maxVotes?: number; readonly consumeDeadVote?: boolean }
   | { readonly kind: 'ability'; readonly options: readonly { readonly id: string; readonly description: string; readonly targetSeats?: readonly number[] }[];
       readonly allowSkip?: boolean }
@@ -334,6 +336,8 @@ export interface PlayerCallOptions extends PlayerTurnBinding {
   readonly signal?: AbortSignalLike;
   /** Absolute milliseconds in the same clock as the provider's now(). */
   readonly deadlineAt?: number;
+  /** Admission floor for a short public prosecution or defense, in milliseconds. */
+  readonly courtSpeechMinRemainingMs?: number;
   /** For adaptive action windows, the host synchronously updates deadlineAt within the original opportunity. */
   readonly requestThinkingWindow?: (minimumMs: number) => void;
 }

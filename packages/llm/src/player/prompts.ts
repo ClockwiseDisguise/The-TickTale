@@ -4,6 +4,7 @@ import { baseSetupComposition } from '@ticktale/core';
 import { buildActionCandidateHints } from './candidate-hints.js';
 import { buildDynamicTurnContract, turnContractOutline } from './contract.js';
 import { DecisionCandidateError } from './decision.js';
+import { isCourtSpeech } from './task-policy.js';
 import {
   extractOwnStatements, groupPlayerHistory, promptSpeaker, selectPrivateChatForPrompt, selectPublicChatForPrompt,
 } from './history.js';
@@ -127,7 +128,8 @@ export function buildPlayerMessages(
     diagnostic = [...repairReason.replace(/[\s\u0085]+/gu, ' ').trim()].slice(0, 160).join('');
   }
   const repair = diagnostic ? `${shared.repair}\n校验错误：${diagnostic}` : shared.repair;
-  const { maxBubbles, summary, traits, style, stress, rewrites, avoid } = card;
+  const { summary, traits, style, stress, rewrites, avoid } = card;
+  const maxBubbles = isCourtSpeech(task) ? 1 : card.maxBubbles;
   const granted = (task.kind === 'choosePlayers' || task.kind === 'chooseRole') && task.grantedByOther;
   const roleAction = !isSpeech && task.kind !== 'teamGuess' && !granted && self.role !== null && Object.hasOwn(content.roleActions.cards, self.role)
     ? { roleId: self.role, text: content.roleActions.cards[self.role]! } : undefined;

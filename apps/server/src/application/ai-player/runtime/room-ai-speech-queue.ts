@@ -25,6 +25,7 @@ type Job = {
 
 const publicChannel = 'public';
 const directChannel = (left: string, right: string) => JSON.stringify([left, right].sort());
+const courtSpeech = (job: Job) => job.request.task.trigger === 'prosecute' || job.request.task.trigger === 'defense';
 
 export function createRoomSpeechQueue(options: {
   now?: () => number;
@@ -107,12 +108,14 @@ export function createRoomSpeechQueue(options: {
   }
 
   function paused(job: Job, at: number) {
-    return !job.request.debouncedHumanWake && at < (channelQuiet.get(job.channel) ?? 0);
+    return !courtSpeech(job) && !job.request.debouncedHumanWake && at < (channelQuiet.get(job.channel) ?? 0);
   }
 
   function canSend(job: Job) {
     const at = now();
-    if (at < job.notBefore || paused(job, at) || job.request.readyToPublish?.() === false) return false;
+    if (job.request.readyToPublish?.() === false) return false;
+    if (courtSpeech(job) && job.request.deadlineAt - at <= timing.courtSpeechMinRemainingMs) return true;
+    if (at < job.notBefore || paused(job, at)) return false;
     return job.channel === publicChannel
       ? at >= publicReadyAt
       : at >= (privateReadyAt.get(job.channel) ?? 0);
@@ -159,7 +162,8 @@ export function createRoomSpeechQueue(options: {
   }
 
   function checkReceiptTimeout(job: Job) {
-    if (job.channelReleased || job.committingAt === undefined || now() - job.committingAt < timing.receiptUnknownTimeoutMs) return;
+    if (job.channelReleased || job.committingAt === undefined) return;
+    if (now() - job.committingAt < timing.receiptUnknownTimeoutMs && !(courtSpeech(job) && now() >= job.request.deadlineAt)) return;
     // Only yield scheduling. The original seat, request and write remain owned until a definitive receipt.
     job.channelReleased = true;
     releasedSeats.add(job.request.playerId);
@@ -260,7 +264,7 @@ export function createRoomSpeechQueue(options: {
     void request.turns.run({
       requestId: request.requestId,
       requestTask: request.requestTask,
-      priority: ['prosecute', 'defense'].includes(request.task.trigger) ? 'defense' : 'optional',
+      priority: courtSpeech(job) ? 'defense' : 'optional',
       task: request.task,
       chat: request.route,
       deadlineAt: request.deadlineAt,
@@ -269,7 +273,9 @@ export function createRoomSpeechQueue(options: {
       valid: () => valid(job),
       async generate(snapshot, call) {
         job.signal = call.signal;
-        const draft = structuredClone(await request.generate(snapshot, call));
+        const result = structuredClone(await request.generate(snapshot, call));
+        const draft = courtSpeech(job) && 'say' in result.answer
+          ? { ...result, answer: { ...result.answer, say: result.answer.say.slice(0, 1) } } : result;
         if (!job.controller.signal.aborted && !call.signal?.aborted) job.draft = draft;
         return draft;
       },
@@ -320,6 +326,7 @@ export function createRoomSpeechQueue(options: {
       }
     },
     waitingForReceipt: (playerId: string) => releasedSeats.has(playerId),
+    hasDraft: (requestId: string) => jobs.get(requestId)?.draft !== undefined,
     cancel(requestId: string) {
       const job = jobs.get(requestId);
       if (!job) return false;

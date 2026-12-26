@@ -17,7 +17,9 @@ const defaultMembers = [member('human', 1), member('a', 2, true), member('b', 3,
 const ambientOnlyTiming = { ...fixtureTiming, laterDayOpeningSeats: 0 };
 type WindowFlags = Partial<Pick<GameDto, 'busy' | 'pendingDeclaration' | 'pendingDeclarationReview' | 'evilChat' | 'executionResolved' | 'executedToday' | 'voting' | 'phaseDeadline' | 'journalHead' | 'dawn'>>;
 function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming, directConversationsPerDay: 0 }), members = defaultMembers,
-  { random = () => 0, timing = fixtureTiming }: { random?: () => number; timing?: typeof fixtureTiming } = {}) {
+  { random = () => 0, timing = fixtureTiming, isNominationActive }: {
+    random?: () => number; timing?: typeof fixtureTiming; isNominationActive?: () => boolean;
+  } = {}) {
   let clock = 0, day = 1, seq = 1, pastNominations = 0, closed = false, nomination: { nominator: number; nominee: number } | undefined;
   let roster = members;
   const dead = new Set<string>();
@@ -79,7 +81,7 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming,
       turns: createSeatTurns({ gameId: 'g', playerId: row.accountId, scope: { seats: board.map(row => row.seat), selfSeat: seat, roleIds: ['imp'] },
         now: () => clock, initialState: createInitialPlayerState([1, seat === 2 ? 3 : 2], { cardId: 'pink-elf' }) }) });
   }
-  const delivery = createRoomAiDelivery({ application, roomId: 'room', gameId: 'g', seats, budget,
+  const delivery = createRoomAiDelivery({ application, roomId: 'room', gameId: 'g', seats, budget, isNominationActive,
     now: () => clock, random, timing, onFailure, onSchedule: item => scheduled.push(item), onComplete: item => completed.push(item) });
   const at = async (time: number) => { clock = time; delivery.tick(); await flush(); };
   return { delivery, onFailure, emit: (row: ChatEvent) => { seq = Math.max(seq, row.entry.seq + 1); emit(row); }, event, at, sends, scheduled, completed, spoke, seats,
@@ -826,13 +828,100 @@ it('publishes both human-woken drafts after a private message and the other publ
   await f.delivery.dispose();
 });
 
-it.each(['speech', 'silent', 'failure'])('schedules prosecution then defense once after %s from the nominator', async mode => {
+it.each(['speech', 'silent', 'failure'])('retries only transient prosecution failures and publishes one defense after %s', async mode => {
   const f = fixture('debate');
   f.setNomination(3, 2);
   if (mode === 'silent') f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { silent: true }, update: {} }));
   if (mode === 'failure') f.spoke.mockRejectedValueOnce(Error('offline'));
   await f.at(0); await f.at(500); await f.at(501); await f.at(2000); await f.at(2500); await f.at(9000);
-  expect(f.scheduled.map(({ seat, task }) => [seat, task.trigger])).toEqual([[2, 'prosecute'], [3, 'defense']]);
+  expect(f.scheduled.map(({ seat, task }) => [seat, task.trigger])).toEqual(mode === 'failure'
+    ? [[2, 'prosecute'], [2, 'prosecute'], [3, 'defense']] : [[2, 'prosecute'], [3, 'defense']]);
+  expect(f.sends.filter(row => row.receipt.playerId === 'b')).toHaveLength(1);
+  await f.delivery.dispose();
+});
+
+describe('court speech deadlines and confirmed publication', () => {
+  it('prepares a defense at 4s and releases it at the 11s prosecution cap even if the provider ignores abort', async () => {
+    const f = fixture('debate');
+    f.setNomination(3, 2);
+    f.setWindowFlags({ phaseDeadline: 30_000 });
+    f.spoke.mockImplementationOnce(() => new Promise(() => {}));
+    await f.at(0);
+    await f.at(3999);
+    expect(f.scheduled).toMatchObject([{ seat: 2, deadlineAt: 11_000 }]);
+    await f.at(4000);
+    expect(f.spoke.mock.calls[1]?.[2]).toMatchObject({ playerId: 'b', deadlineAt: 30_000, courtSpeechMinRemainingMs: 4500 });
+    await f.at(10_999);
+    expect(f.sends).toHaveLength(0);
+    expect(f.seats.get('b')!.turns.read().revision).toBe(0);
+    await f.at(11_000);
+    expect(f.spoke.mock.calls[0]?.[2].signal?.aborted).toBe(true);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b']);
+    expect(f.seats.get('b')!.turns.read().revision).toBe(1);
+    await f.delivery.dispose();
+  });
+
+  it('refreshes a still-running prefetch once when the prosecution publishes with time in hand', async () => {
+    const f = fixture('debate');
+    f.setNomination(3, 2);
+    f.setWindowFlags({ phaseDeadline: 30_000 });
+    let prosecute!: () => void;
+    f.spoke.mockImplementationOnce((_, __, call) => new Promise(resolve => {
+      prosecute = () => resolve({ ...call, answer: { say: ['你之前提过三号。'] }, update: {} });
+    })).mockImplementationOnce(() => new Promise(() => {}));
+    await f.at(0);
+    await f.at(4000);
+    prosecute();
+    await flush();
+    await f.at(4100);
+    expect(f.spoke.mock.calls[1]?.[2].signal?.aborted).toBe(true);
+    await f.at(7000);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['a', 'b']);
+    expect(f.scheduled.map(row => row.task.trigger)).toEqual(['prosecute', 'defense', 'defense']);
+    await f.delivery.dispose();
+  });
+
+  it('skips late prosecution, retries two failed defenses and still admits the final 4.5s window', async () => {
+    const f = fixture('debate');
+    f.setNomination(3, 2);
+    f.setWindowFlags({ phaseDeadline: 30_000 });
+    f.spoke.mockRejectedValueOnce(Error('busy')).mockRejectedValueOnce(Error('network'));
+    for (const t of [15_001, 20_000, 25_500, 28_000]) await f.at(t);
+    expect(f.scheduled.map(row => row.task.trigger)).toEqual(['defense', 'defense', 'defense']);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b']);
+    expect(f.seats.get('b')!.turns.read().revision).toBe(1);
+    await f.delivery.dispose();
+  });
+
+  it('starts the defense immediately upon a human accusation and waits for the first receipt before marking success', async () => {
+    const f = fixture('debate');
+    f.setNomination(3, 1);
+    f.setWindowFlags({ phaseDeadline: 30_000 });
+    await f.at(0);
+    await f.at(2500);
+    expect(f.spoke).not.toHaveBeenCalled();
+    f.emit(f.event('三号昨天交代的验人和今天不同。'));
+    await f.at(2501);
+    expect(f.spoke).toHaveBeenCalledTimes(1);
+    f.setBeforeAppend(async () => { throw new RoomError('rate-limited', 'chat is too frequent'); });
+    await f.at(4500);
+    expect(f.completed).toMatchObject([{ kind: 'failed' }]);
+    f.setBeforeAppend(async () => {});
+    await f.at(4501); await f.at(5600);
+    expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b']);
+    await f.delivery.dispose();
+  });
+});
+
+it('freezes optional nominations chat during an active decision but permits a human addressing one seat', async () => {
+  const f = fixture('nominations', undefined, defaultMembers, { isNominationActive: () => true });
+  await f.at(0);
+  f.emit(f.event('大家说说自己的看法'));
+  await f.at(1500);
+  expect(f.scheduled).toEqual([]);
+  f.emit(f.event('3号能对一下吗？', 'human', undefined, 10));
+  await f.at(3000); await f.at(5000);
+  expect(f.sends.map(row => row.receipt.playerId)).toEqual(['b']);
   await f.delivery.dispose();
 });
 
@@ -1158,14 +1247,14 @@ it.each(['day', 'night'] as const)('checks the live %s window before appending a
   await f.delivery.dispose();
 });
 
-it('finishes an accepted court group across the same nomination entering its public vote window', async () => {
+it('limits prosecution to one bubble without trailing into the vote window', async () => {
   const f = fixture('debate');
   f.setNomination(3, 2);
   f.spoke.mockImplementationOnce(async (_, __, call) => ({ ...call, answer: { say: ['理由一', '理由二'] }, update: {} }));
   await f.at(0); await f.at(1000);
   f.setStage('vote');
   await f.at(2435);
-  expect(f.sends.map(row => row.body)).toEqual(['理由一', '理由二']);
+  expect(f.sends.map(row => row.body)).toEqual(['理由一']);
   expect(f.seats.get('a')!.turns.read().revision).toBe(1);
   await f.delivery.dispose();
 });
@@ -1206,10 +1295,12 @@ it('answers a new human seat mention after the two court beats have finished', a
   await f.delivery.dispose();
 });
 
-it('uses structured nomination for defense with no message', async () => {
+it('uses structured nomination for defense after waiting at most 8s for a human accusation', async () => {
   const f = fixture('debate');
   f.setNomination(3);
-  await f.at(0); await f.at(2000);
+  await f.at(0); await f.at(7999);
+  expect(f.scheduled).toEqual([]);
+  await f.at(8000); await f.at(9000);
   expect(f.scheduled.map(({ seat, task }) => [seat, task.trigger])).toEqual([[3, 'defense']]);
   expect(f.sends).toHaveLength(1);
   f.delivery.dispose();
@@ -1269,9 +1360,12 @@ it('opens nominations for public discussion only while awaiting a nomination and
   expect(f.scheduled).toEqual([]);
   f.finishNomination();
   await f.at(4);
+  await f.at(4003);
+  expect(f.scheduled).toEqual([]);
+  await f.at(4004);
   expect(f.scheduled.map(row => row.task.channel)).toEqual(['public']);
   f.setAppendFlags({ executionResolved: true });
-  await f.at(2000);
+  await f.at(6000);
   expect(f.sends).toEqual([]);
   await f.delivery.dispose();
 });
