@@ -56,7 +56,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
           <EyeClosed size={16} /><span>暂停并遮屏</span></button>}
         {liveActions?.tutorial && <button type="button" className="room-option" aria-haspopup="dialog"
           onClick={() => { dismiss(); liveActions.tutorial?.(); }}>
-          <BookOpen size={16} />新手教程<ChevronRight size={15} /></button>}
+          <BookOpen size={16} />操作演示<ChevronRight size={15} /></button>}
         {liveActions?.help && <button type="button" className="room-option" aria-haspopup="dialog"
           onClick={() => { dismiss(); liveActions.help?.(); }}>
           <CircleHelp size={16} />体验说明<ChevronRight size={15} /></button>}

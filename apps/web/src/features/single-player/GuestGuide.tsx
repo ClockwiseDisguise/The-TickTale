@@ -42,12 +42,12 @@ export function GuestTutorialHint({ start, menu }: { start(): void; menu: RefObj
   }, [visible, menu]);
 
   if (!visible) return null;
-  return <div className="guest-tutorial-hint" ref={hint} role="group" aria-label="新手提示">
+  return <div className="guest-tutorial-hint" ref={hint} role="group" aria-label="操作演示提示">
     <span>第一次使用？</span>
     <button type="button" aria-haspopup="dialog" onClick={() => { dismiss(); start(); }}>
-      查看新手教程<ArrowRight size={16} aria-hidden="true" />
+      查看操作演示<ArrowRight size={16} aria-hidden="true" />
     </button>
-    <button type="button" aria-label="关闭新手提示" onClick={dismiss}><X size={17} aria-hidden="true" /></button>
+    <button type="button" aria-label="关闭操作演示提示" onClick={dismiss}><X size={17} aria-hidden="true" /></button>
   </div>;
 }
 
@@ -69,42 +69,25 @@ export function TutorialButton({ start, mode, ownerId }: { start(): void; mode: 
   </span>;
 }
 
-const playSteps = [
-  { scene: 'identity', target: '.decisions-panel .live-tool', title: '逐一给玩家看身份',
-    tip: '从 1 号开始。点「给玩家看」，选 1 号，按住「当前身份」旁的按钮，只给他看。',
-    action: '其他玩家也这样看牌。等大家都看完，请他们闭眼，再点「进入首夜」。' },
-  { scene: 'poison', target: '.action-shell__header', title: '按顺序叫醒玩家',
-    tip: '卡片上写着「唤醒 5 号」。只叫醒 5 号投毒者，让他指出今晚想给谁下毒。',
-    action: '如果他指向 1 号，你就选 1 号，点「记录选择」，再请他闭眼。' },
-  { scene: 'confirm', target: '.action-shell__choice', title: '核对占卜师的答案',
-    tip: '2 号占卜师选了 1 号和 4 号，想知道其中有没有恶魔。这局 4 号就是小恶魔。',
-    action: '所以「有」旁边标了「真」。选「有」，再点「确认信息」。' },
-  { scene: 'show', target: '.live-hold', title: '只让 2 号看到答案',
-    tip: '先按住高亮按钮，等答案出现，再给 2 号看。',
-    action: '他看完后，松开手指，答案就会自动隐藏。' },
-  { scene: 'nominations', target: '.live-nomination', title: '记下谁提名了谁',
-    tip: '白天讨论结束后，2 号说「我提名 5 号」。这时 2 号是提名人，5 号是被提名人。',
-    action: '先点 2 号，再点 5 号。核对顺序后，点「确认提名」。' },
-  { scene: 'vote', target: '.live-vote-list', title: '谁举手，就点谁的座位',
-    tip: '这次 1、2、3 号举手，你就点亮这三个座位。点错了可以「撤销」。',
-    action: '这次应该有 3 票。核对票数后，点「完成计票」。' },
-] as const;
-
-const guestSteps = [
-  { scene: 'script', target: '.pick-current', title: '你来主持，先选剧本',
-    tip: '你是说书人，负责用这台手机主持游戏。先点「选择剧本」，这次选《暗流涌动》。',
-    action: '只需点「下一步」，演示不会改动本局。' },
-  { scene: 'deal', target: '.setup-readiness > button', title: '给每个座位分配角色',
-    tip: '这桌有 5 名玩家，按座位顺序编为 1 到 5 号。说书人不占座，所以「座位人数」填 5。',
-    action: '点「随机预设角色」，再点「核对并分发角色」。检查名单后再确认。' },
-  ...playSteps,
-] as const;
-
-const liveSteps = [
-  { scene: 'deal', target: '.setup-readiness > button', title: '选择剧本，分配角色',
-    tip: '点「切换存档」可新建或继续对局。选好剧本，把座位人数设为玩家人数，不算说书人。',
-    action: '点「随机预设角色」，再点「核对并分发角色」。进度会自动保存到账号。' },
-  ...playSteps,
+const storytellingSteps = [
+  { scene: 'script', target: '.pick-current', title: '选择剧本',
+    tip: '本次演示以《暗流涌动》为例，展示如何用一台手机完成线下说书。',
+    detail: '演示过程不会影响实际对局。' },
+  { scene: 'deal', target: '.setup-readiness > button', title: '分配角色',
+    tip: '这是一场 5 人对局。系统已根据人数随机生成了一套角色配置，说书人也可以在分发前逐席调整。' },
+  { scene: 'identity', target: '.decisions-panel .live-tool', title: '查看身份',
+    tip: '角色分发后，「给玩家看」可以单独展示每位玩家的身份，其他玩家的信息始终保持隐藏。' },
+  { scene: 'poison', target: '.action-shell__header', title: '夜间行动',
+    tip: '系统会根据本局角色自动排列夜间行动顺序，并标明需要唤醒的玩家。',
+    detail: <>当前轮到 <strong>5 号投毒者</strong>，他选择了 <strong>1 号</strong> 作为今晚的投毒目标。</> },
+  { scene: 'confirm', target: '.action-shell__choice', title: '信息裁决',
+    tip: '2 号占卜师选择了 1 号和 4 号。系统计算出的真实结果会以「真」标记，最终告知的信息由说书人决定。' },
+  { scene: 'show', target: '.live-hold', title: '展示信息',
+    tip: '说书人按住展示按钮时，屏幕上只会显示需要告知 2 号的信息，松手后自动隐藏。' },
+  { scene: 'nominations', target: '.live-nomination', title: '发起提名',
+    tip: '白天讨论结束后，2 号提名了 5 号。画面上方分别显示提名人与被提名人，方便说书人在确认前核对。' },
+  { scene: 'vote', target: '.live-vote-list', title: '记录投票',
+    tip: '本轮有 3 名玩家举手，对应的座位已经点亮。系统会实时统计票数和处决门槛，也支持撤销误操作。' },
 ] as const;
 
 const manualSteps = [
@@ -121,11 +104,11 @@ const manualSteps = [
 ] as const;
 
 export function tutorialStep(index: number, room: RoomSnapshot, mode: TutorialMode) {
-  const steps = mode === 'manual' ? manualSteps : mode === 'guest' ? guestSteps : liveSteps;
+  const steps = mode === 'manual' ? manualSteps : storytellingSteps;
   const step = steps[index]!;
   const snapshot = previewSnapshot(step.scene, room);
   const tab = snapshot.phase === 'day' ? 'vote' : snapshot.phase === 'night' || step.scene === 'identity' ? 'decisions' : 'settings';
-  return { ...step, index, total: steps.length, snapshot, tab, table: false } as const;
+  return { ...step, mode, index, total: steps.length, snapshot, tab, table: false } as const;
 }
 
 type Tour = ReturnType<typeof tutorialStep>;
@@ -136,6 +119,8 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
   const card = useRef<HTMLElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const last = step.index === step.total - 1;
+  const manual = step.mode === 'manual';
+  const title = manual ? '新手教程' : '操作演示';
   const phase = step.snapshot.phase === 'setup' ? '开局' : step.snapshot.phase === 'night' ? '首夜' : '白天';
 
   useLayoutEffect(() => {
@@ -198,23 +183,24 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
   }, [step.index, step.table, step.target]);
 
   // 透明全屏层拦截全部点击和键盘焦点，包括高亮框内的示例控件。
-  return createPortal(<dialog ref={dialog} className="guest-tour" aria-label="新手教程"
+  return createPortal(<dialog ref={dialog} className="guest-tour" aria-label={title}
     onCancel={event => { event.preventDefault(); navigate(); }}>
     <div ref={ring} className="guest-tour__ring" aria-hidden="true" />
-    <aside ref={card} className="guest-tour__note" aria-label="新手教程">
+    <aside ref={card} className="guest-tour__note" aria-label={title}>
       <div className="guest-tour__progress">
         <span><BookOpen size={16} />{phase}演示 · {step.index + 1} / {step.total}</span>
-        <button type="button" onClick={() => navigate()}>跳过教程</button>
+        <button type="button" onClick={() => navigate()}>{manual ? '跳过教程' : '跳过演示'}</button>
       </div>
       <div aria-live="polite" aria-atomic="true">
         <h2>{step.title}</h2>
         <p>{step.tip}</p>
-        {'action' in step && <p className="guest-tour__action">{step.action}</p>}
+        {'detail' in step && <p>{step.detail}</p>}
+        {step.mode === 'live' && step.scene === 'script' && <p>「切换存档」可以新建或继续对局，进度自动保存到账号。</p>}
       </div>
       <div className="guest-tour__actions">
         {step.index > 0 && <button type="button" onClick={() => navigate(step.index - 1)}><ChevronLeft size={16} />上一步</button>}
         <button type="button" ref={next} onClick={() => navigate(last ? undefined : step.index + 1)}>
-          {last ? '完成教程' : '下一步'}{!last && <ChevronRight size={16} />}
+          {last ? (manual ? '完成教程' : '完成演示') : '下一步'}{!last && <ChevronRight size={16} />}
         </button>
       </div>
     </aside>
@@ -223,7 +209,7 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
 
 export function GuestHelp({ start, onClose }: { start?: () => void; onClose(): void }) {
   return <Modal title="游客体验说明" onClose={onClose}
-    footer={start && <button type="button" className="button button--primary" onClick={() => { onClose(); start(); }}>查看新手教程</button>}>
+    footer={start && <button type="button" className="button button--primary" onClick={() => { onClose(); start(); }}>查看操作演示</button>}>
     <div className="game-stack">
       <p>一台设备就能主持整桌游戏。请保持联网，其他玩家不用登录。</p>
       <p>您可以选择现有剧本，也可以自己搭配角色。自定义剧本会随本局一起保留。</p>

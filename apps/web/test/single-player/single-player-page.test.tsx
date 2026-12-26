@@ -105,13 +105,13 @@ it.each([false, true])('线下说书直接遮屏，重开和退出收进更多�
   render(guest ? <GuestStorytellerPage /> : <SinglePlayerPage initialMode="live-storytelling" onLeave={leave} />);
   await act(async () => { await vi.dynamicImportSettled(); });
   const shield = await screen.findByRole('button', { name: '暂停并遮屏' });
-  expect(screen.queryByRole('button', { name: /^(重新开始|退出对局|新手教程)$/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^(重新开始|退出对局|操作演示)$/ })).toBeNull();
   fireEvent.click(shield);
   expect(screen.queryByRole('button', { name: '更多设置' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '返回说书人' }));
   const menu = openLiveOptions();
   expect(menu.getByRole('button', { name: '对局设置' })).toBeTruthy();
-  expect(menu.getByRole('button', { name: '新手教程' })).toBeTruthy();
+  expect(menu.getByRole('button', { name: '操作演示' })).toBeTruthy();
   expect(!!menu.queryByRole('button', { name: '体验说明' })).toBe(guest);
   fireEvent.click(menu.getByRole('button', { name: '重新开始' }));
   expect(screen.queryByRole('group', { name: '房间选项' })).toBeNull();
@@ -123,7 +123,7 @@ it.each([false, true])('线下说书直接遮屏，重开和退出收进更多�
   history.replaceState({}, '', '/');
 });
 
-it.each(['manual', 'live-storytelling'] as const)('注册账号在 %s 可独立查看对应教程，结束后仍是原局', async mode => {
+it.each(['manual', 'live-storytelling'] as const)('注册账号在 %s 可独立查看对应演示，结束后仍是原局', async mode => {
   const live = mode === 'live-storytelling';
   state = { ...state, mode, ...(live && { liveSave: current }) };
   localStorage.setItem('ticktale.guest.hideTutorial', '1');
@@ -132,8 +132,9 @@ it.each(['manual', 'live-storytelling'] as const)('注册账号在 %s 可独立�
     await act(async () => { await vi.dynamicImportSettled(); });
     await screen.findByRole('button', { name: live ? '周末场 切换存档' : '切换到说书人' });
     if (live) openLiveOptions();
-    fireEvent.click(await screen.findByRole('button', { name: '新手教程' }));
-    const dialog = screen.getByRole('dialog', { name: '新手教程' });
+    const title = live ? '操作演示' : '新手教程';
+    fireEvent.click(await screen.findByRole('button', { name: title }));
+    const dialog = screen.getByRole('dialog', { name: title });
     const guide = within(dialog);
     const tips: string[] = [];
     for (let i = 0; i < 10; i++) {
@@ -143,10 +144,11 @@ it.each(['manual', 'live-storytelling'] as const)('注册账号在 %s 可独立�
       if (!next) break;
       fireEvent.click(next);
     }
+    if (live) expect(tips).toHaveLength(8);
     expect(tips.join('')).toContain(live ? '切换存档' : '切换身份');
     expect(tips.join('').includes('给玩家看')).toBe(live);
-    expect(tips.join('')).toContain(live ? '计票' : '待办');
-    fireEvent.click(guide.getByRole('button', { name: '完成教程' }));
+    expect(tips.join('')).toContain(live ? '记录投票' : '待办');
+    fireEvent.click(guide.getByRole('button', { name: live ? '完成演示' : '完成教程' }));
     expect(document.querySelector('[data-guest-preview]')).toBeNull();
     expect(operations.filter(op => op.type !== 'snapshot')).toEqual([]);
     expect(screen.getByRole('button', { name: live ? '周末场 切换存档' : '切换到说书人' })).toBeTruthy();
@@ -164,22 +166,22 @@ it('首次进入游客模式只提示一次，刷新不再提示，仍可从菜�
   localStorage.removeItem(key);
   try {
     const first = render(<StrictMode><GuestStorytellerPage /></StrictMode>);
-    await screen.findByRole('group', { name: '新手提示' });
+    await screen.findByRole('group', { name: '操作演示提示' });
     expect(screen.queryByRole('dialog')).toBeNull();
     first.unmount();
     const refreshed = render(<GuestStorytellerPage />);
     await screen.findByRole('button', { name: '菜单' });
-    expect(screen.queryByRole('group', { name: '新手提示' })).toBeNull();
+    expect(screen.queryByRole('group', { name: '操作演示提示' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '菜单' }));
-    expect(screen.getByRole('button', { name: '新手教程' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '操作演示' })).toBeTruthy();
     refreshed.unmount();
 
     localStorage.removeItem(key);
     render(<GuestStorytellerPage />);
-    fireEvent.click(await screen.findByRole('button', { name: '查看新手教程' }));
-    expect(screen.getByRole('dialog', { name: '新手教程' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '跳过教程' }));
-    expect(screen.queryByRole('group', { name: '新手提示' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: '查看操作演示' }));
+    expect(screen.getByRole('dialog', { name: '操作演示' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '跳过演示' }));
+    expect(screen.queryByRole('group', { name: '操作演示提示' })).toBeNull();
   } finally { localStorage.removeItem(key); }
 });
 
@@ -189,10 +191,10 @@ it('游客只点下一步就能从开局看到计票，结束即移除演示且�
   localStorage.removeItem('ticktale.guest.hideTutorial');
   render(<StrictMode><GuestStorytellerPage /></StrictMode>);
   await act(async () => { await vi.dynamicImportSettled(); });
-  const start = openLiveOptions().getByRole('button', { name: '新手教程' });
+  const start = openLiveOptions().getByRole('button', { name: '操作演示' });
   const beforeTour = operations.length;
   fireEvent.click(start);
-  const dialog = screen.getByRole('dialog', { name: '新手教程' });
+  const dialog = screen.getByRole('dialog', { name: '操作演示' });
   const guide = within(dialog);
   const next = guide.getByRole('button', { name: '下一步' });
   expect(document.activeElement).toBe(next);
@@ -220,39 +222,39 @@ it('游客只点下一步就能从开局看到计票，结束即移除演示且�
   expect([...chapters]).toEqual(['setup', 'night', 'day']);
   expect([...new Set(roles)]).toEqual(['投毒者', '占卜师']);
   expect(sawBallot).toBe(true);
-  fireEvent.click(guide.getByRole('button', { name: '完成教程' }));
+  fireEvent.click(guide.getByRole('button', { name: '完成演示' }));
   expect(dialog.isConnected).toBe(false);
   expect(document.querySelector('[data-guest-preview]')).toBeNull();
   expect(operations.slice(beforeTour)).toEqual([]);
   history.replaceState({}, '', '/');
 });
 
-it('游客教程只由用户开启，收进更多后仍可从体验说明打开', async () => {
+it('游客操作演示只由用户开启，收进更多后仍可从体验说明打开', async () => {
   history.replaceState({}, '', '/storyteller/');
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   localStorage.removeItem('ticktale.guest.hideTutorial');
   const first = render(<StrictMode><GuestStorytellerPage /></StrictMode>);
   await act(async () => { await vi.dynamicImportSettled(); });
-  const start = openLiveOptions().getByRole('button', { name: '新手教程' });
+  const start = openLiveOptions().getByRole('button', { name: '操作演示' });
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(start);
-  const guide = within(screen.getByRole('dialog', { name: '新手教程' }));
+  const guide = within(screen.getByRole('dialog', { name: '操作演示' }));
   fireEvent.click(guide.getByRole('button', { name: '下一步' }));
-  expect(guide.getByRole('heading', { name: '给每个座位分配角色' })).toBeTruthy();
+  expect(guide.getByRole('heading', { name: '分配角色' })).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '下一步' }));
-  expect(guide.getByRole('heading', { name: '逐一给玩家看身份' })).toBeTruthy();
+  expect(guide.getByRole('heading', { name: '查看身份' })).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '上一步' }));
-  expect(guide.getByRole('heading', { name: '给每个座位分配角色' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '跳过教程' }));
-  expect(screen.queryByRole('button', { name: '新手教程' })).toBeNull();
+  expect(guide.getByRole('heading', { name: '分配角色' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '跳过演示' }));
+  expect(screen.queryByRole('button', { name: '操作演示' })).toBeNull();
   first.unmount();
   render(<GuestStorytellerPage />);
   await screen.findByRole('button', { name: '更多设置' });
-  expect(screen.queryByRole('button', { name: '新手教程' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '操作演示' })).toBeNull();
   fireEvent.click(openLiveOptions().getByRole('button', { name: '体验说明' }));
-  fireEvent.click(screen.getByRole('button', { name: '查看新手教程' }));
-  const reopened = screen.getByRole('dialog', { name: '新手教程' });
-  expect(within(reopened).getByRole('heading', { name: '你来主持，先选剧本' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '查看操作演示' }));
+  const reopened = screen.getByRole('dialog', { name: '操作演示' });
+  expect(within(reopened).getByRole('heading', { name: '选择剧本' })).toBeTruthy();
   fireEvent(reopened, new Event('cancel', { cancelable: true }));
   expect(reopened.isConnected).toBe(false);
   localStorage.removeItem('ticktale.guest.hideTutorial');
@@ -272,11 +274,11 @@ it('白天从体验说明打开完整演示，退出后保留原来的对局设�
   fireEvent.click(openLiveOptions().getByRole('button', { name: '对局设置' }));
   fireEvent.click(openLiveOptions().getByRole('button', { name: '体验说明' }));
   const requests = reads.length;
-  fireEvent.click(screen.getByRole('button', { name: '查看新手教程' }));
-  const guide = within(screen.getByRole('dialog', { name: '新手教程' }));
-  expect(guide.getByRole('heading', { name: '你来主持，先选剧本' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '查看操作演示' }));
+  const guide = within(screen.getByRole('dialog', { name: '操作演示' }));
+  expect(guide.getByRole('heading', { name: '选择剧本' })).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '下一步' }));
-  fireEvent.click(guide.getByRole('button', { name: '跳过教程' }));
+  fireEvent.click(guide.getByRole('button', { name: '跳过演示' }));
   expect(screen.getByRole('button', { name: '关闭对局设置' })).toBeTruthy();
   expect(reads).toHaveLength(requests);
   history.replaceState({}, '', '/');

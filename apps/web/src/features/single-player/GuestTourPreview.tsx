@@ -114,7 +114,14 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
   const guest = useGuestExit();
   switch (scene) {
     case 'script': case 'seats': case 'table': case 'deal':
-      // 账号教程不挂载真实剧本库和常用剧本请求。
+      // 账号演示不挂载真实剧本库和常用剧本请求。
+      if (!guest && scene === 'script') return <div className="game-panel-body game-stack settings-panel">
+        <section className="game-section pick-quick">
+          <button type="button" className="pick-current pick-current--empty">
+            <BookOpen size={20} /><span>选择剧本</span><ChevronRight size={17} />
+          </button>
+        </section>
+      </div>;
       if (!guest) return <div className="game-panel-body game-stack settings-panel">
         <section className="game-section"><h3>选择剧本</h3><strong>{script.name}</strong></section>
         <section className="game-section setup-seats">

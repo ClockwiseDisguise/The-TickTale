@@ -153,10 +153,8 @@ dialog.guest-tour {
 .guest-tour__progress { justify-content: space-between; font-size: .85rem; color: var(--gold-bright); }
 .guest-tour__note h2 { margin: 5px 0 7px; font: 900 1.18rem/1.35 var(--font-display); }
 .guest-tour__note p { margin: 0; line-height: 1.6; color: var(--ink2); text-wrap: pretty; }
-.guest-tour__note .guest-tour__action {
-  margin-top: 9px; padding-inline-start: 10px; border-inline-start: 2px solid var(--metal);
-  color: var(--ink1); font-weight: 500;
-}
+.guest-tour__note p + p { margin-top: 8px; }
+.guest-tour__note strong { color: var(--ink1); }
 .guest-tour__actions { margin-top: 14px; justify-content: flex-end; gap: 16px; }
 .guest-tour__progress button { margin-right: -10px; color: var(--ink2); }
 .guest-tour__actions button:last-child {
