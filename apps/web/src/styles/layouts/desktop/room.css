@@ -166,6 +166,16 @@
 .game-app .field input, .game-app .field textarea, .game-app .field select { min-height: 42px; padding: 8px 10px; line-height: 1.5; }
 .settings-panel > .game-section:first-of-type { padding-top: 0; }
 .settings-panel > .game-section + .game-section { margin-top: 4px; }
+body.guest-table .setup-seats > .button-row:has(> button + button) {
+  container-type: inline-size;
+  gap: 8px 6px;
+  & > .setup-seat-editor { flex-basis: 100%; }
+  & > .button { flex: 1 0 0; min-width: 0; gap: 6px; padding-inline: 5px; }
+  @container (max-width: 404px) {
+    & > .button { gap: 4px; padding-inline: 2px; font-size: .8125rem; }
+    & > .button--wide { flex-grow: 1.5; }
+  }
+}
 .settings-panel .allocation-counts + .outsider-adjust-bar { margin-top: 12px; }
 .game-section > :last-child:not(dialog) { margin-bottom: 0; }
 .action-card .game-stack { gap: 12px; }

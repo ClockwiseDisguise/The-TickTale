@@ -1,4 +1,26 @@
 .pick-quick { container-type: inline-size; }
+.pick-quick:has(> .script-image-button) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+.pick-quick > .script-image-button ~ * { grid-column: 1 / -1; }
+.game-app .pick-quick > .script-image-button {
+  gap: 5px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: .875rem;
+  font-weight: 500;
+}
+.pick-quick > .script-image-button::after { inset: 0; }
+.game-app .pick-quick > .script-image-button svg { width: 17px; height: 17px; }
+.pick-current:has(+ .script-image-button) span {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: 0;
+  line-height: 1.35;
+}
+.pick-current:has(+ .script-image-button) small { margin-left: 0; }
 .pick-current {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) 17px;

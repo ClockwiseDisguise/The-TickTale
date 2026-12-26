@@ -6,16 +6,17 @@ import { scriptFileStem } from './scriptJson';
 import type { ScriptImageSource } from './scriptImageLayout';
 import './script-image.css';
 
-export function ScriptImageExport({ script, rules, disabled }: {
-  script: ScriptImageSource; rules?: ScriptImageSource['rules']; disabled?: boolean;
+export function ScriptImageExport({ script, rules, disabled, shortLabel }: {
+  script: ScriptImageSource; rules?: ScriptImageSource['rules']; disabled?: boolean; shortLabel?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { id, name, roles, minPlayers, maxPlayers } = script;
   const source = { id, name, roles, minPlayers, maxPlayers, rules };
   return <>
     <button className="button button--ghost button--small script-image-button" type="button"
+      title={shortLabel ? '预览并导出当前剧本图' : undefined}
       aria-haspopup="dialog" disabled={disabled || !roles.length} onClick={() => setOpen(true)}>
-      <ImageDown size={16} aria-hidden="true" />生成剧本图
+      <ImageDown size={16} aria-hidden="true" />{shortLabel ? '剧本图' : '生成剧本图'}
     </button>
     {open && <ScriptImageDialog key={JSON.stringify(source)} source={source} onClose={() => setOpen(false)} />}
   </>;

@@ -11,6 +11,7 @@ import { ScriptJsonExport } from '../../scripts/ScriptJsonExport';
 import type { ScriptRoster } from '../../scripts/scriptJson';
 import { playerRange } from '../../scripts/roles';
 import { scriptsApi } from '../../scripts/transport';
+import { useGuestExit } from '../../single-player/guest';
 import type { RoomSnapshot } from '../model';
 import { preparationRegistry } from './rules';
 
@@ -24,9 +25,13 @@ type Props = {
 
 export function RoomScriptTools(props: Props) {
   const [open, setOpen] = useState<'edit' | 'import'>();
+  const guestStoryteller = !!useGuestExit();
   const script = props.snapshot.script;
   const title = script && !scriptById(script.id) ? '编辑当前剧本' : '自定义剧本';
+  const imageButton = script && <ScriptImageExport script={script} rules={props.snapshot.interactionRules?.rules}
+    shortLabel={guestStoryteller} />;
   return <>
+    {guestStoryteller && imageButton}
     <div className="setup-actions" aria-hidden={!!open}>
       <button type="button" className="button button--secondary" disabled={props.disabled} onClick={() => setOpen('edit')}>
         <Feather size={16} />{title}
@@ -34,7 +39,7 @@ export function RoomScriptTools(props: Props) {
       <button type="button" className="button button--secondary" disabled={props.disabled} onClick={() => setOpen('import')}>
         <FileUp size={16} />导入 JSON
       </button>
-      {script && <ScriptImageExport script={script} rules={props.snapshot.interactionRules?.rules} />}
+      {!guestStoryteller && imageButton}
     </div>
     {open && <div className="guest-table">
       <RoomScriptEditor {...props} title={title} importFirst={open === 'import'} onClose={() => setOpen(undefined)} />
