@@ -32,6 +32,7 @@ describe('PGlite database', () => {
     try {
       await migratePgliteDatabase(first.db);
       expect(await createPostgresAccountRepository(first.db).insert(alice)).toBe('inserted');
+      expect(await createPostgresStorySaveRepository(first.db).claimDemoHint(alice.id)).toBe(true);
       expect(await createPostgresStorySaveRepository(first.db).put(alice.id, save, 0)).toBe('saved');
     } finally {
       await first.client.close();
@@ -41,6 +42,7 @@ describe('PGlite database', () => {
     try {
       await migratePgliteDatabase(second.db);
       expect(await createPostgresAccountRepository(second.db).findByUsername('alice')).toEqual(alice);
+      expect(await createPostgresStorySaveRepository(second.db).claimDemoHint(alice.id)).toBe(false);
       expect(await createPostgresStorySaveRepository(second.db).list(alice.id)).toEqual([save]);
     } finally {
       await second.client.close();

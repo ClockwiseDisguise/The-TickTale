@@ -1,21 +1,38 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { http } from '../../shared/http';
 import { Modal } from '../../shared/ui/Modal';
 import type { RoomSnapshot } from '../game/model';
 import { previewSnapshot } from './GuestTourPreview';
 
 type TutorialMode = 'guest' | 'live' | 'manual';
 
+function alreadyShownLocally(ownerId: string) {
+  // 旧版浏览器记录仅用于首次迁移。禁用本地存储时仍可按账号判断。
+  try {
+    return localStorage.getItem(`ticktale.live.tutorialHintSeen:${ownerId}`) === '1'
+      || localStorage.getItem(`ticktale.live.hideTutorial:${ownerId}`) === '1';
+  } catch { return false; }
+}
+
 export function StorytellingDemoHint({ ownerId, start, menu }: { ownerId?: string; start(): void; menu: RefObject<HTMLButtonElement | null> }) {
   const [visible, setVisible] = useState(false);
   const hint = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    // 只在工作台可用时记录，游客与每个登录账号分别提示一次。
-    const hintSeenKey = ownerId ? `ticktale.live.tutorialHintSeen:${ownerId}` : 'ticktale.guest.tutorialHintSeen';
-    const hiddenKey = ownerId ? `ticktale.live.hideTutorial:${ownerId}` : 'ticktale.guest.hideTutorial';
+    if (ownerId) {
+      let active = true;
+      // 跳过 StrictMode 的临时挂载。即使旧版已提示，也要将记录同步给账号。
+      void Promise.resolve().then(async () => {
+        if (!active) return;
+        const result = await http<{ show: boolean }>('/single-player/demo-hint', undefined, 'POST', false);
+        if (active && result.show === true && !alreadyShownLocally(ownerId)) setVisible(true);
+      }).catch(() => { /* 请求失败时保留菜单入口，不影响开局。 */ });
+      return () => { active = false; };
+    }
+    const hintSeenKey = 'ticktale.guest.tutorialHintSeen';
     try {
-      if (localStorage.getItem(hintSeenKey) === '1' || localStorage.getItem(hiddenKey) === '1') return;
+      if (localStorage.getItem(hintSeenKey) === '1' || localStorage.getItem('ticktale.guest.hideTutorial') === '1') return;
       localStorage.setItem(hintSeenKey, '1');
       setVisible(true);
     } catch { /* 无法保存时只保留菜单里的教程，避免反复打扰。 */ }

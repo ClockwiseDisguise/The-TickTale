@@ -3,6 +3,10 @@ import { bigint, boolean, check, integer, jsonb, pgTable, primaryKey, text } fro
 import { accounts } from './accounts.js';
 import type { StorySave } from '../../story-save.js';
 
+export const storyDemoHints = pgTable('story_demo_hints', {
+  ownerId: text('owner_id').primaryKey().references(() => accounts.id, { onDelete: 'cascade' }),
+});
+
 export const storySaves = pgTable('story_saves', {
   ownerId: text('owner_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   id: text('id').notNull(),

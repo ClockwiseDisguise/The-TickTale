@@ -16,6 +16,10 @@ export async function handleSinglePlayerRoutes({ req, res, path, url }: RouteReq
   const owner = accountProfileSchema.parse(await authenticate(req, deps));
   let response;
   try {
+    if (path === '/api/single-player/demo-hint' && req.method === 'POST') {
+      sendJson(res, 200, { show: await deps.singlePlayer.claimDemoHint(owner) });
+      return true;
+    }
     if (path === '/api/single-player/saves' && req.method === 'GET') {
       sendJson(res, 200, liveSaveListSchema.parse({ items: await deps.singlePlayer.listSaves(owner) }));
       return true;

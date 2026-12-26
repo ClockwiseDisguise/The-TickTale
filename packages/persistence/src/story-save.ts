@@ -20,6 +20,8 @@ export interface AdminStorySave extends Owner, Pick<StorySave, 'id' | 'name' | '
 }
 
 export interface StorySaveRepository {
+  /** 按账号原子记录操作演示提示，仅首次请求返回 true。 */
+  claimDemoHint(ownerId: string): Promise<boolean>;
   list(ownerId: string, limit?: number): Promise<StorySave[]>;
   /** 管理列表只投影摘要。内存模式按账号查询昵称，数据库直接关联账号表。 */
   listForAdmin(input: { query?: string; status?: 'unfinished' | 'finished'; offset: number; limit: number },

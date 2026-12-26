@@ -63,7 +63,7 @@ export function createSinglePlayerService(options: {
   createRuntime: (now: () => number, options: { manualProgression: true; recordingNow: () => number; simulationOwner: Pick<AccountProfileDto, 'id' | 'displayName'>;
     random?: RandomSource;
     liveStorytelling?: { memberName(id: string): string | undefined; saved?: { roomId: string; gameId: string; restoring(): boolean } } }) => SinglePlayerRuntime;
-  storySaves?: Pick<StorySaveRepository, 'list' | 'put' | 'remove'>;
+  storySaves?: Pick<StorySaveRepository, 'list' | 'put' | 'remove'> & Partial<Pick<StorySaveRepository, 'claimDemoHint'>>;
   guestSession?(gameId: string): { id: string; handoff: Handoff };
   onStoryOpen?(): void;
   onAction?(id: string): void;
@@ -384,9 +384,13 @@ export function createSinglePlayerService(options: {
     return { state: await snapshot(sim, actorId), result };
   }
 
-  const library = createStoryLibrary(options.storySaves ?? createInMemoryStorySaveRepository(),
+  const storySaves = options.storySaves ?? createInMemoryStorySaveRepository();
+  const library = createStoryLibrary(storySaves,
     { initialize, destroy, snapshot, settle, apply }, options.now ?? Date.now);
   return {
+    async claimDemoHint(owner: AccountProfileDto) {
+      return storySaves.claimDemoHint?.(owner.id) ?? false;
+    },
     listSaves(owner: AccountProfileDto) {
       return queue(owner, slot => library.list(owner, slot));
     },

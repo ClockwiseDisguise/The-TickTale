@@ -182,24 +182,34 @@ it('首次进入游客模式只提示一次，刷新不再提示，仍可从菜�
     expect(screen.getByRole('dialog', { name: '操作演示' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '跳过演示' }));
     expect(screen.queryByRole('group', { name: '操作演示提示' })).toBeNull();
+    expect(reads).not.toContain('/api/single-player/demo-hint');
   } finally { localStorage.removeItem(key); }
 });
 
-it('登录账号首次打开空白线下说书时独立提示一次，换存档不重复，换账号仍可提示', async () => {
+it('登录账号按服务端记录提示一次，换设备或存档不重复，换账号仍可提示', async () => {
   const snapshot = structuredClone(state.snapshot);
   snapshot.setup.script = null;
   snapshot.configuration!.script = null;
   state = { ...state, snapshot, mode: 'live-storytelling', liveSave: { ...current, scriptName: null } };
   const original = fetch;
   let ownerId = 'owner-a';
-  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => input === '/api/auth/me'
-    ? json({ ...profile, id: ownerId, avatar: null }) : original(input, init));
+  const claimed = new Set<string>();
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input === '/api/auth/me') return json({ ...profile, id: ownerId, avatar: null });
+    if (input === '/api/single-player/demo-hint' && init?.method === 'POST') {
+      const show = !claimed.has(ownerId);
+      claimed.add(ownerId);
+      return json({ show });
+    }
+    return original(input, init);
+  });
   const open = () => render(<StrictMode><SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} /></StrictMode>);
   const hint = { name: '操作演示提示' };
   localStorage.setItem('ticktale.guest.tutorialHintSeen', '1');
   try {
     const first = open();
     const prompt = await screen.findByRole('group', hint);
+    expect(localStorage.getItem('ticktale.live.tutorialHintSeen:owner-a')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(within(prompt).getByRole('button', { name: '查看操作演示' }));
     expect(screen.getByRole('dialog', { name: '操作演示' })).toBeTruthy();
@@ -210,18 +220,25 @@ it('登录账号首次打开空白线下说书时独立提示一次，换存档�
     state = { ...state, id: 'simulation-two', liveSave: { ...state.liveSave!, id: 'save-b', name: '新存档' } };
     const reopened = open();
     await screen.findByRole('button', { name: '新存档 切换存档' });
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(screen.queryByRole('group', hint)).toBeNull();
     expect(openLiveOptions().getByRole('button', { name: '操作演示' })).toBeTruthy();
     reopened.unmount();
 
     ownerId = 'owner-b';
-    open();
+    const second = open();
     fireEvent.click(await screen.findByRole('button', { name: '关闭操作演示提示' }));
+    expect(screen.queryByRole('group', hint)).toBeNull();
+    second.unmount();
+
+    ownerId = 'legacy';
+    localStorage.setItem('ticktale.live.tutorialHintSeen:legacy', '1');
+    open();
+    await waitFor(() => expect(claimed.has('legacy')).toBe(true));
     expect(screen.queryByRole('group', hint)).toBeNull();
   } finally {
     localStorage.removeItem('ticktale.guest.tutorialHintSeen');
-    localStorage.removeItem('ticktale.live.tutorialHintSeen:owner-a');
-    localStorage.removeItem('ticktale.live.tutorialHintSeen:owner-b');
+    localStorage.removeItem('ticktale.live.tutorialHintSeen:legacy');
   }
 });
 

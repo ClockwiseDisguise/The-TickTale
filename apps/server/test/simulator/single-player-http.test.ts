@@ -26,6 +26,13 @@ it('mounts authenticated simulation routes without creating public rooms or virt
     expect((await fetch(`${origin}/api/single-player`)).status).toBe(401);
     const cookie = await login('traveler');
     const other = await login('player1');
+    const claim = (session: string) => fetch(`${origin}/api/single-player/demo-hint`, {
+      method: 'POST', headers: { Cookie: session, Origin: origin },
+    });
+    expect((await claim('')).status).toBe(401);
+    expect(await (await claim(cookie)).json()).toEqual({ show: true });
+    expect(await (await claim(cookie)).json()).toEqual({ show: false });
+    expect(await (await claim(other)).json()).toEqual({ show: true });
     expect((await fetch(`${origin}/api/single-player?mode=unknown`, { headers: { Cookie: cookie } })).status).toBe(400);
     expect((await post('', cookie, { mode: 'unknown' })).status).toBe(400);
     const empty = simulationResponseSchema.parse(await fetch(`${origin}/api/single-player`, { headers: { Cookie: cookie } }).then(res => res.json()));

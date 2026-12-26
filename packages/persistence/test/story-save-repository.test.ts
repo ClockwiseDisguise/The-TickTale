@@ -46,13 +46,23 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
   afterAll(async () => { await database?.client.close(); });
   beforeEach(async () => {
     if (adapter === 'postgres') {
-      await database.client.exec('TRUNCATE story_saves, guest_visits, guest_entries, game_records CASCADE');
+      await database.client.exec('TRUNCATE story_saves, story_demo_hints, guest_visits, guest_entries, game_records CASCADE');
       archive = createPostgresGameArchiveRepository(database.db);
       repository = createPostgresStorySaveRepository(database.db);
     } else {
       repository = createInMemoryStorySaveRepository();
       archive = createInMemoryGameArchiveRepository();
     }
+  });
+
+  it('同一账号并发打开只有一端显示操作演示提示，删除存档不重置', async () => {
+    const other = adapter === 'postgres' ? createPostgresStorySaveRepository(database.db) : repository;
+    const claims = await Promise.all([repository.claimDemoHint('alice'), other.claimDemoHint('alice')]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    expect(await repository.put('alice', save('one'), 0)).toBe('saved');
+    expect(await repository.remove('alice', 'one', 1)).toBe(true);
+    expect(await other.claimDemoHint('alice')).toBe(false);
+    expect(await other.claimDemoHint('bob')).toBe(true);
   });
 
   if (adapter === 'postgres') it('并发累计每日次数，重新读取时不包含统计区间外的数据', async () => {

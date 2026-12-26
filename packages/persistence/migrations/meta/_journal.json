@@ -337,6 +337,13 @@
       "when": 1798304400000,
       "tag": "0047_server_consistency",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798304500000,
+      "tag": "0048_story_demo_hints",
+      "breakpoints": true
     }
   ]
 }
