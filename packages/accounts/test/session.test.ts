@@ -161,13 +161,16 @@ describe('session service', () => {
     expect(await sessions.resolve(first.token)).toEqual(first.profile);
   });
 
-  it('uses seven days when no lifetime is provided', async () => {
+  it('keeps a browser session valid for exactly 30 days by default without renewing it', async () => {
     const kit = createAccountTestKit();
     kit.seedAccount();
     const sessions = createSessionService({ ...kit.sessionDeps, lifetimeMs: undefined });
-    const grant = await sessions.create(accountId);
-    expect(grant.expiresAt).toBe(604801000);
-    kit.clock.time = 604801000;
+    const deadline = kit.clock.time + 30 * 86_400_000;
+    const grant = await sessions.create(accountId, { browserId: 'browser-a-0000000000' });
+    expect(grant.expiresAt).toBe(deadline);
+    kit.clock.time = deadline - 1;
+    expect(await sessions.resolve(grant.token)).toEqual(grant.profile);
+    kit.clock.time = deadline;
     expect(await sessions.resolve(grant.token)).toBeUndefined();
   });
 

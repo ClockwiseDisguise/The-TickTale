@@ -53,6 +53,41 @@ it('prefills a three-kind invitation code from a shared link while ordinary regi
   expect(submitted).not.toHaveProperty('invitationToken');
 });
 
+it.each(['before', 'after'])('submits silent browser autofill %s entering the captcha', async order => {
+  let submitted: Record<string, unknown> | undefined;
+  renderInvitation(async init => { submitted = JSON.parse(String(init.body)); return Response.json({ ...profile, avatar: null }, { status: 201 }); });
+  await screen.findByAltText('登录验证码');
+  const captcha = screen.getByLabelText('验证码');
+  if (order === 'after') fireEvent.change(captcha, { target: { value: 'ABCDE' } });
+  // 模拟密码管理器直接填入 DOM，未触发 input/change。
+  for (const [name, value] of Object.entries({
+    username: 'traveler', email: 'traveler@icloud.com', displayName: '旅人', password: 'long password ', confirmation: 'long password ',
+  })) {
+    const input = document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+    input.value = value;
+  }
+  if (order === 'before') fireEvent.change(captcha, { target: { value: 'ABCDE' } });
+  fireEvent.click(screen.getByRole('button', { name: '创建账号' }));
+  expect(submitted).toMatchObject({
+    username: 'traveler', email: 'traveler@icloud.com', displayName: '旅人', password: 'long password ',
+    captcha: 'ABCDE', admission: { pluginId: 'invitation-code', credentials: { code: 'ABCDEFGHJK' } },
+  });
+  expect(submitted).not.toHaveProperty('confirmation');
+  await screen.findByRole('heading', { name: '欢迎回到钟楼' });
+  expect(screen.getByLabelText('用户名')).toHaveProperty('value', 'traveler');
+  expect(screen.getByLabelText('密码')).toHaveProperty('value', '');
+});
+
+it('rejects a silent password mismatch even after a valid manual entry', async () => {
+  const fetcher = renderInvitation();
+  await screen.findByAltText('登录验证码');
+  fillRegistration();
+  (screen.getByPlaceholderText('再次输入密码') as HTMLInputElement).value = 'different password';
+  fireEvent.click(screen.getByRole('button', { name: '创建账号' }));
+  expect(fetcher.mock.calls.some(([path]) => path === '/api/auth/register')).toBe(false);
+  expect(screen.getByText('两次输入的密码不一致')).toBeTruthy();
+});
+
 it('keeps the code and field values after a captcha rejection', async () => {
   let submitted: Record<string, unknown> | undefined;
   renderInvitation(async init => { submitted = JSON.parse(String(init.body)); return Response.json({ error: { code: 'captcha-invalid', message: '验证码错误，请重试' } }, { status: 400 }); });

@@ -18,7 +18,7 @@ describe('server configuration', () => {
       registrationPlugins: [],
       host: '127.0.0.1',
       port: 8787,
-      sessionTtlMs: 7 * 24 * 60 * 60 * 1000,
+      sessionTtlMs: 30 * 86_400_000,
       sessionKeyPrefix: 'ticktale:session:',
       cookieName: 'ticktale_session',
       secureCookies: false,

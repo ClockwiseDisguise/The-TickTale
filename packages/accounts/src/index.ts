@@ -87,7 +87,7 @@ export { createCredentialCipher, CREDENTIAL_KEY_BYTES } from './ai/credential-ci
 export { createPasswordHasher } from './auth/password.js';
 export { createSessionTokens } from './auth/token.js';
 export { MAX_AVATAR_BYTES } from './policies/avatar.js';
-export { createSessionService } from './session/session-service.js';
+export { createSessionService, DEFAULT_SESSION_TTL_MS } from './session/session-service.js';
 export type { SessionService, SessionServiceDeps } from './session/session-service.js';
 export type { SessionGrant, SessionRecord } from './session/session.js';
 export {

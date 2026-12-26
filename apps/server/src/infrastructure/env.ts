@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_SESSION_TTL_MS } from '@ticktale/accounts';
+
 export type StorageKind = 'memory' | 'pglite' | 'database';
 
 export interface LlmTimeoutConfig {
@@ -78,7 +80,6 @@ export class ConfigurationError extends Error {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const DEFAULT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
 /** 启动配置只读一次；错误信息不包含连接串或任何凭据。 */

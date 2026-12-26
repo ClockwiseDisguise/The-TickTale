@@ -65,7 +65,9 @@ pnpm dev
 
 省略或留空 `TICKTALE_PGLITE_DATA_DIR` 均使用默认持久目录，并不切换为内存。相对自定义路径由运行进程解析，跨 CLI/服务端使用时优先指定相同绝对路径。首次使用新 PostgreSQL 数据库需先准备 schema，或在执行账号初始化前设置 `TICKTALE_MIGRATE_ON_START=true`；账号命令也使用相同迁移配置。数据库适配器是同一运行时的存储选择，不是另一套账号或游戏服务。外部 PostgreSQL/Redis 的连接与部署需在目标环境验收。
 
-`HOST`、`PORT` 可更改后端监听地址；Vite 当前将 `/api` 和 `/ws` 代理至固定的 `127.0.0.1:8787`，更改监听时需同步修改代理或部署转发配置。会话有效期默认 7 天；Cookie、CORS、限流和体积上限的变量见 `.env.example`。本地 HTTP 使用默认非 Secure Cookie；HTTPS 部署设置 `TICKTALE_SECURE_COOKIES=true`，前后端不同源时配置精确的 `TICKTALE_CORS_ORIGIN`。
+`HOST`、`PORT` 可更改后端监听地址。Vite 当前将 `/api` 和 `/ws` 代理至固定的 `127.0.0.1:8787`，更改监听时需同步修改代理或部署转发配置。Cookie、CORS、限流和体积上限的变量见 `.env.example`。本地 HTTP 使用默认非 Secure Cookie。HTTPS 部署设置 `TICKTALE_SECURE_COOKIES=true`，前后端不同源时配置精确的 `TICKTALE_CORS_ORIGIN`。
+
+账号会话从登录时起默认有效 30 天，期间访问不会续期。部署环境可用 `TICKTALE_SESSION_TTL_MS` 覆盖默认值（单位毫秒，最长 365 天）。重启服务后，新登录使用新的有效期，Redis 中已有会话仍按原时间到期。PGlite 和内存模式的会话会在重启时丢失。
 
 ### AI 模型配置
 

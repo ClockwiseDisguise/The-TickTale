@@ -42,10 +42,12 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
   onAbout?(): void;
   onNavigate: (page: 'login' | 'register') => void; notify: Notify;
 }) {
-  const [values, setValues] = useState({ username: '', email: '', displayName: '', password: '', confirmation: '', captcha: '' });
+  const [captchaText, setCaptchaText] = useState('');
+  const [passwordMismatch, setPasswordMismatch] = useState(false);
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [selectedPluginId, setSelectedPluginId] = useState('');
-  const [created, setCreated] = useState(false);
+  const [createdUsername, setCreatedUsername] = useState('');
+  const created = !!createdUsername;
   const [guest, setGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,13 +59,13 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
       const next = await getCaptcha();
       if (!next) setCaptchaEnabled(false);
       setChallenge(next);
-      setValues(v => ({ ...v, captcha: '' }));
+      setCaptchaText('');
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : '验证码加载失败，请重试';
       if (announceFailure) notify(message, 'error'); else setError(message);
     }
   }
-  useEffect(() => { setError(''); setGuest(false); if (registration) setCreated(false); }, [registration]);
+  useEffect(() => { setError(''); setGuest(false); setPasswordMismatch(false); if (registration) setCreatedUsername(''); }, [registration]);
   useEffect(() => { void refreshCaptcha(); }, [captchaEnabled]);
   const params: Record<string, string> = invitationParams ?? {};
   // 多个插件声明同名参数时，取 descriptor 顺序里的第一个。
@@ -77,11 +79,16 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
     : credentials;
   const admissionReady = selected !== null
     && selected.fields.every(field => !field.required || (filled[field.name] ?? '').trim().length > 0);
-  const valid = (captchaEnabled === false || (!!challenge && !!values.captcha.trim())) && !!values.username.trim() && !!values.password
-    && (!registration || (!!selected && admissionReady && !!values.email.trim() && !!values.displayName.trim()
-      && [...values.password].length >= 8 && values.password === values.confirmation));
-  const change = (field: keyof typeof values, value: string) => { setValues(current => ({ ...current, [field]: value })); setError(''); };
-  const changeCredential = (field: string, value: string) => { setCredentials(current => ({ ...current, [field]: value })); setError(''); };
+  // 密码管理器可能直接填入账号资料而不触发 change。让浏览器保留这些值，提交时再读表单校验。
+  const ready = (captchaEnabled === false || (!!challenge && !!captchaText.trim())) && (!registration || admissionReady);
+  function change(event: FormEvent<HTMLFormElement>) {
+    setError('');
+    if (registration) {
+      const data = new FormData(event.currentTarget);
+      setPasswordMismatch(!!data.get('confirmation') && data.get('password') !== data.get('confirmation'));
+    }
+  }
+  const changeCredential = (field: string, value: string) => setCredentials(current => ({ ...current, [field]: value }));
   function selectPlugin(plugin: AdmissionPluginDescriptorDto) {
     if (plugin.id === selected?.id) return;
     setSelectedPluginId(plugin.id);
@@ -104,22 +111,39 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
     }
     return result;
   }
-  async function authenticate(username: string, password: string, registering = false) {
-    if (busy) return;
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !ready) return;
+    const data = new FormData(event.currentTarget);
+    const username = String(data.get('username') ?? '').trim();
+    const password = String(data.get('password') ?? '');
+    const email = String(data.get('email') ?? '').trim();
+    const displayName = String(data.get('displayName') ?? '').trim();
+    if (!username) return setError('请输入用户名。');
+    if (registration && !displayName) return setError('请输入昵称。');
+    if (registration && !email) return setError('请输入邮箱。');
+    if (!password) return setError('请输入密码。');
+    if (registration) {
+      const length = [...password].length;
+      if (length < 8 || length > 128) return setError('密码须为 8–128 位字符。');
+      const mismatch = password !== data.get('confirmation');
+      setPasswordMismatch(mismatch);
+      if (mismatch) return;
+    }
     setBusy(true); setError('');
     try {
-      const captcha = captchaEnabled && challenge ? { captchaId: challenge.id, captcha: values.captcha } : undefined;
-      const profile = registering
+      const captcha = captchaEnabled && challenge ? { captchaId: challenge.id, captcha: captchaText } : undefined;
+      const profile = registration
         ? await remoteRegister({
-          username: username.trim(), email: values.email.trim(), displayName: values.displayName.trim(), password,
+          username, email, displayName, password,
           admission: { pluginId: selected!.id, credentials: submittedCredentials() },
           ...captcha,
         })
         : await remoteLogin(username, password, captcha?.captchaId, captcha?.captcha);
-      if (registering) {
-        setCreated(true);
+      if (registration) {
+        setCreatedUsername(username);
         setChallenge(null);
-        setValues({ username: username.trim(), email: '', displayName: '', password: '', confirmation: '', captcha: '' });
+        setCaptchaText('');
         setCredentials({});
         void refreshCaptcha();
         notify('账号已创建，请登录。', 'success');
@@ -137,7 +161,6 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
       void refreshCaptcha();
     } finally { setBusy(false); }
   }
-  function submit(event: FormEvent) { event.preventDefault(); if (valid) void authenticate(values.username, values.password, registration); }
   return <>
   <section className={'auth-scene' + (registration ? ' auth-scene--register' : '')} data-failed={!!error} data-created={created}>
     <div className="auth-form-wrap">
@@ -161,15 +184,15 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
           : plugins === null
             ? <p className="auth-privacy" role="status">正在加载注册配置…</p>
             : plugins.length === 0 && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>)}
-        <form onSubmit={submit} className="form-grid auth-form" aria-labelledby="auth-form-title" noValidate>
+        <form onSubmit={submit} onChange={change} className="form-grid auth-form" aria-labelledby="auth-form-title" noValidate>
           <div className="auth-form-pair">
-            <Field label="用户名" hint={registration ? '注册后不可修改' : undefined}><input name="username" autoFocus={!registration && !created && !onBackToInvite && allowPageAutoFocus()} autoComplete="username" value={values.username} placeholder="输入用户名" maxLength={32} onChange={event => change('username', event.target.value)} /></Field>
-            {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" value={values.displayName} placeholder="希望大家如何称呼你" maxLength={24} onChange={event => change('displayName', event.target.value)} /></Field>}
+            <Field label="用户名" hint={registration ? '注册后不可修改' : undefined}><input name="username" autoFocus={!registration && !created && !onBackToInvite && allowPageAutoFocus()} autoComplete="username" defaultValue={registration ? '' : createdUsername} placeholder="输入用户名" maxLength={32} /></Field>
+            {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" placeholder="希望大家如何称呼你" maxLength={24} /></Field>}
           </div>
-          {registration && <Field label="邮箱" hint="支持 QQ、163、Outlook 等常见邮箱"><input name="email" type="email" autoComplete="email" value={values.email} placeholder="输入常用邮箱" maxLength={254} onChange={event => change('email', event.target.value)} /></Field>}
+          {registration && <Field label="邮箱" hint="支持 QQ、163、Outlook 等常见邮箱"><input name="email" type="email" autoComplete="email" placeholder="输入常用邮箱" maxLength={254} /></Field>}
           <div className="auth-form-pair">
-            <Field label="密码" hint={registration ? '8–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} value={values.password} placeholder={registration ? '设置登录密码' : '输入密码'} onChange={event => change('password', event.target.value)} /></Field>
-            {registration && <Field label="确认密码" error={values.confirmation && values.password !== values.confirmation ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" value={values.confirmation} placeholder="再次输入密码" onChange={event => change('confirmation', event.target.value)} /></Field>}
+            <Field label="密码" hint={registration ? '8–128 位字符' : undefined}><PasswordInput name="password" autoComplete={registration ? 'new-password' : 'current-password'} placeholder={registration ? '设置登录密码' : '输入密码'} /></Field>
+            {registration && <Field label="确认密码" error={passwordMismatch ? '两次输入的密码不一致' : undefined}><PasswordInput name="confirmation" autoComplete="new-password" placeholder="再次输入密码" /></Field>}
           </div>
           {registration && plugins !== null && plugins.length > 1 && <div className="auth-admission-tabs" role="radiogroup" aria-label="注册方式">
             {plugins.map(plugin => <button key={plugin.id} type="button" role="radio" aria-checked={selected?.id === plugin.id} className={'button button--ghost' + (selected?.id === plugin.id ? ' is-active' : '')} onClick={() => selectPlugin(plugin)}>{plugin.title}</button>)}
@@ -178,12 +201,12 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
             <input aria-label={field.label} name={field.name} autoComplete="off" inputMode={field.inputMode} maxLength={field.maxLength} value={filled[field.name] ?? ''} placeholder={`输入${field.label}`} onChange={event => changeCredential(field.name, event.target.value)} />
           </Field>)}
           {captchaEnabled && <div className="auth-captcha">
-            <Field label="验证码"><input name="captcha" placeholder="输入验证码" value={values.captcha} autoComplete="off" maxLength={16} onChange={event => change('captcha', event.target.value)} /></Field>
+            <Field label="验证码"><input name="captcha" placeholder="输入验证码" value={captchaText} autoComplete="off" maxLength={16} onChange={event => setCaptchaText(event.target.value)} /></Field>
             <div className="captcha-image">{challenge && <img src={challenge.image} alt="登录验证码" />}</div>
             <button type="button" className="refresh-button" aria-label="刷新验证码" title="刷新验证码" disabled={busy} onClick={() => void refreshCaptcha(!!challenge)}><RefreshCw size={18} /></button>
           </div>}
           {error && <p className="inline-error" role="alert">{error}</p>}
-          <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
+          <button type="submit" className="button button--primary button--wide auth-submit" disabled={!ready || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
         </form>
         {!registration && !onBackToInvite && <p className="auth-switch">
           {(configError !== '' || (plugins?.length ?? 0) > 0) && <>

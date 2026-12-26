@@ -6,12 +6,14 @@ import type { AccountProfile } from '../profile.js';
 import { readTime } from '../time.js';
 import type { SessionGrant } from './session.js';
 
+export const DEFAULT_SESSION_TTL_MS = 30 * 86_400_000;
+
 export interface SessionServiceDeps {
   readonly accounts: AccountRepository;
   readonly store: SessionStore;
   readonly tokens: SessionTokens;
   readonly now: () => number;
-  /** 绝对有效期，单位毫秒；缺省七天。读取会话不续期。 */
+  /** 绝对有效期，单位毫秒。读取会话不续期。 */
   readonly lifetimeMs?: number;
 }
 
@@ -59,7 +61,7 @@ export interface SessionService {
  * 停用之后不能靠旧会话继续进入游戏；Cookie 与传输安全由 HTTP 宿主负责。
  */
 export function createSessionService(deps: SessionServiceDeps): SessionService {
-  const lifetimeMs = deps.lifetimeMs ?? 7 * 24 * 60 * 60 * 1000;
+  const lifetimeMs = deps.lifetimeMs ?? DEFAULT_SESSION_TTL_MS;
   if (!Number.isSafeInteger(lifetimeMs) || lifetimeMs <= 0) {
     throw new AccountError('invalid-configuration', 'session lifetime must be a positive safe integer in milliseconds');
   }
