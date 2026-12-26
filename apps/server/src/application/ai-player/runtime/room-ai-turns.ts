@@ -67,6 +67,7 @@ interface Job {
 
 export function createSeatTurns(options: {
   gameId: string; playerId: string; scope: StateScope; initialState: PlayerState; now?: () => number;
+  day?: () => number;
   onSettlement?: (requestId: string, status: LlmExecutionStatus, evidence?: unknown) => void;
 }) {
   const { gameId, playerId, now = Date.now } = options;
@@ -168,11 +169,12 @@ export function createSeatTurns(options: {
         ...(resolveThinkingDeadline && { requestThinkingWindow(minimumMs: number) {
           if (job.phase === 'draft' && eligible(job)) job.setDeadline(resolveThinkingDeadline(minimumMs));
         } }) };
+      const turnScope = options.day ? { ...scope, day: options.day() } : scope;
       const result = await turn.generate(structuredClone(before), call);
       if (!eligible(job)) return finish(job, 'cancelled');
       if (result.gameId !== gameId || result.playerId !== playerId || result.requestId !== turn.requestId)
         return finish(job, 'discarded');
-      const parsed = parseTurnOutput(structuredClone({ update: result.update, answer: result.answer }), turn.task, before.state, scope);
+      const parsed = parseTurnOutput(structuredClone({ update: result.update, answer: result.answer }), turn.task, before.state, turnScope);
       job.patch = parsed.update;
       if (turn.prepare) await turn.prepare(structuredClone(parsed.answer), job.controller.signal);
       if (!eligible(job)) return finish(job, 'cancelled');

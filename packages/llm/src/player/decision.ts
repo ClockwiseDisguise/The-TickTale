@@ -1,6 +1,6 @@
 import { allowsPlayerCount } from '@ticktale/core';
-import type { PlayerActionAnswer, PlayerActionTask } from './types.js';
-import { keys, object } from './validation.js';
+import { nominationMotives, type PlayerActionAnswer, type PlayerActionTask } from './types.js';
+import { keys, member, object } from './validation.js';
 
 type VoteTask = Extract<PlayerActionTask, { kind: 'vote' }>;
 type RoleTask = Extract<PlayerActionTask, { kind: 'chooseRole' }>;
@@ -91,9 +91,10 @@ export function parseDecisionAnswer(value: unknown, task: PlayerActionTask): Pla
       keys(answer, ['kind', 'alignment']);
       return { kind: 'chooseAlignment', alignment: decisionCandidate(answer.alignment, task.candidates, 'alignment') };
     case 'nominate': {
-      keys(answer, ['kind', 'targetSeat']);
+      keys(answer, ['kind', 'targetSeat', 'motive']);
       const targetSeat = decisionCandidate(answer.targetSeat, task.candidates, seatField('targetSeat', answer.targetSeat), skipCorrection);
-      return { kind: 'nominate', targetSeat };
+      const motive = answer.motive === undefined ? undefined : member(answer.motive, nominationMotives);
+      return { kind: 'nominate', targetSeat, ...(motive === undefined ? {} : { motive }) };
     }
     case 'vote': {
       keys(answer, ['kind', 'raised', 'useDeadVote', 'votes']);

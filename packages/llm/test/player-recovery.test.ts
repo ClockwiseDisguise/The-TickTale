@@ -135,8 +135,8 @@ describe('recoverTurnOutput', () => {
   });
 
   it('lifts only update.answer and preserves legal state beside it', () => {
-    expect(recover({ update: { memory: { notebook: '4号待查' }, answer: { say: ['甲'] } } }).output).toEqual({
-      update: { memory: { notebook: '4号待查' } }, answer: { say: ['甲'] },
+    expect(recover({ update: { memory: { thesis: '4号待查' }, answer: { say: ['甲'] } } }).output).toEqual({
+      update: { memory: { thesis: '4号待查' } }, answer: { say: ['甲'] },
     });
   });
 
@@ -286,23 +286,22 @@ describe('recoverTurnOutput', () => {
   it('keeps independently valid state fields and filters only allowed nested keys', () => {
     const result = recover({
       update: {
-        memory: { notebook: '线索', notebook_note: '旁注' },
+        memory: { thesis: '线索', reads: { '4': { lean: 'sus', extra: 1 } }, extra_note: '旁注' },
         strategy: {
           bluff: { roleId: 'empath', why: 'blend', stage: 'planned', extra: '说明', exit: { when: '被质疑', extra: 1 } },
           stance: 'unknown', disclose: 'half', push: { target: 4, extra: '说明' }, note: 1,
         },
-        persona: { cardId: 'host-only', mood: { kind: 'eager', intensity: 9, extra: 1 } },
+        persona: { cardId: 'host-only', mood: { kind: 'eager', intensity: 9 } },
         mood: 'calm',
       }, answer: { silent: true },
     });
     expect(result.output).toEqual({ update: {
-      memory: { notebook: '线索' },
+      memory: { thesis: '线索' },
       strategy: { bluff: { roleId: 'empath', why: 'blend', stage: 'planned', exit: { when: '被质疑' } },
         disclose: 'half', push: { target: 4 } },
-      persona: { mood: { kind: 'eager' } },
     }, answer: { silent: true } });
     expect(parseTurnOutput(result.output, speech, initial(), scope)).toEqual(result.output);
-    expect(initial().memory.notebook).toBe('');
+    expect(initial().memory.thesis).toBe('');
   });
 
   it.each([

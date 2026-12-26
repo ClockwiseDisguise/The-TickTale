@@ -8,8 +8,8 @@
 | 本席阵营、行动任务和格式重试 | [阵营](../../../packages/llm/content/player/shared/alignments/) · [任务](../../../packages/llm/content/player/action/) · [纠错](../../../packages/llm/content/player/shared/repair.md) |
 | 公开剧本的角色名和能力 | [公开角色目录](../../../packages/content/src/role-catalogue.ts) · [剧本投影](../../../apps/server/src/application/ai-player/runtime/player-content.ts) |
 | 发言时的本职与伪装打法，行动时的本职提示 | `user.roleStrategies` 读取[策略卡](../../../packages/content/role-strategies/)，`user.roleAction` 按任务读取[行动卡](../../../packages/content/role-actions/)。 |
-| 本席初始说话习惯与例句 | [人设卡](../../../packages/content/personas/) · [状态初始化](../../../packages/llm/src/player/state.ts) |
-| 运行中的原始记录与正式任务文字 | [本席事实](../../../apps/server/src/application/ai-player/runtime/room-ai-context.ts) · [操作任务](../../../apps/server/src/application/ai-player/runtime/room-ai-actions.ts) |
+| 本席说话习惯与气泡数量限制 | [人设卡](../../../packages/content/personas/) · [状态初始化](../../../packages/llm/src/player/state.ts) |
+| 公开账本、当日庭审、可见聊天与正式任务文字 | [本席事实](../../../apps/server/src/application/ai-player/runtime/room-ai-context.ts) · [聊天筛选](../../../packages/llm/src/player/history.ts) · [操作任务](../../../apps/server/src/application/ai-player/runtime/room-ai-actions.ts) |
 | 局部更新与答案的结构规则 | [动态 JSON Schema](../../../packages/llm/src/player/contract.ts) |
 
 [提示读取器](../../../packages/llm/src/player/content.ts)校验清单和摘要。[消息组装](../../../packages/llm/src/player/prompts.ts)根据本席可见记录生成两条消息，第三天起只保留今天和昨天的聊天原文。

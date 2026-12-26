@@ -4,7 +4,9 @@ import { baseSetupComposition } from '@ticktale/core';
 import { buildActionCandidateHints } from './candidate-hints.js';
 import { buildDynamicTurnContract, turnContractOutline } from './contract.js';
 import { DecisionCandidateError } from './decision.js';
-import { extractOwnStatements, groupPlayerHistory, promptSpeaker, splitPlayerLog } from './history.js';
+import {
+  extractOwnStatements, groupPlayerHistory, promptSpeaker, selectPrivateChatForPrompt, selectPublicChatForPrompt,
+} from './history.js';
 import type { PlayerActionTask, PlayerAlignment, PlayerContext, PlayerTask, PublicRoleCard } from './types.js';
 
 export interface PlayerPromptText {
@@ -77,8 +79,10 @@ export function buildFixedPrompt(content: PlayerContent, input: {
     }
     bluff = { roleId: bluffRoleId, text: strategies.cards[bluffRoleId]! };
   }
-  const roleStrategies = Object.freeze({ own: Object.freeze({ roleId: perceivedRole, text: strategies.cards[strategyId]! }),
-    bluff: bluff && Object.freeze(bluff) });
+  const roleStrategies = Object.freeze({
+    own: Object.freeze({ roleId: perceivedRole, text: strategies.cards[strategyId]! }),
+    bluff: bluff && Object.freeze(bluff),
+  });
   const standardSetup = baseSetupComposition(input.playerCount);
   const version = prompts.protocolVersion;
   const key = JSON.stringify([
@@ -102,17 +106,19 @@ export function buildPlayerMessages(
   content: PlayerContent, fixed: FixedPrompt, context: PlayerContext, task: PlayerTask,
   options?: { readonly repair?: boolean; readonly repairReason?: string | DecisionCandidateError },
 ): readonly [{ role: 'system'; content: string }, { role: 'user'; content: string }] {
-  const { self, information, actions, log, memory, strategy, persona } = context;
-  // 第 3 天起自动丢弃更早的旧聊天文本，只保留昨天+今天的聊天，所有天数的死亡/提名/处决硬事件永久保留。
-  const minChatDay = self.day >= 3 ? self.day - 1 : 0;
-  const { publicLog, privateLog } = splitPlayerLog(log, minChatDay);
+  const {
+    day, phase, dayStage, dayPolicy, butlerVote, self, board, dayCourt, publicLedger,
+    publicChat, currentCourtSpeeches, privateChat, information, actions, memory, strategy, persona,
+  } = context;
+  const minChatDay = day >= 3 ? day - 1 : 0;
   const card = content.personas.cards[persona.cardId];
   if (!card) throw Error('Missing persona card: personas/' + persona.cardId + '.json');
   const { shared, action } = content.prompts;
   const isSpeech = task.kind === 'speech';
+  const includePublicChat = isSpeech || task.kind === 'nominate';
   const includeOwnStatements = isSpeech || task.kind === 'vote' || task.kind === 'nominate';
   const promptTask = task.kind === 'speech' && task.channel === 'direct' ? { ...task, to: promptSpeaker(task.to) } : task;
-  const seats = self.table.map(seat => seat.seat);
+  const seats = board.map(seat => seat.seat);
   const ineligibleSeats = task.kind === 'nominate' ? seats.filter(seat => !task.candidates.includes(seat)) : [];
   const repairReason = options?.repair ? options.repairReason : undefined;
   let diagnostic: string | undefined;
@@ -129,28 +135,52 @@ export function buildPlayerMessages(
   const personaPayload = isSpeech
     ? { maxBubbles, summary, traits, style, stress, rewrites, avoid }
     : undefined;
-  const thinkingBudgetHint = isSpeech && self.day >= 3
-    ? '当前已进入中后期（第 3 天及以后），早期旧聊天已自动折叠：请优先核对 memory.board 座位账本与近两天硬冲突，同步更新有变化的座位与投票意愿，留足输出预算写出完整合法的 JSON。'
+  const pushStale = strategy.push !== null && (
+    (strategy.push.day !== undefined && strategy.push.day < day)
+    || board.find(row => row.seat === strategy.push!.target)?.alive === false
+    || dayCourt?.onBlock === strategy.push.target
+  );
+  const strategyPayload = pushStale && strategy.push !== null
+    ? { ...strategy, push: { ...strategy.push, stale: true as const } }
+    : strategy;
+  const thinkingBudgetHint = isSpeech && day >= 3
+    ? '当前已进入中后期（第 3 天及以后）：请优先核对 board / dayCourt 客观事实与 memory.reads 主观标注，只更新有变化的座位，留足输出预算写出完整合法的 JSON。'
     : undefined;
   return [
     { role: 'system', content: fixed.system },
     { role: 'user', content: JSON.stringify({
-      alignmentGuide: fixed.alignmentGuide,
-      publicLog,
+      // Block 1: Cross-seat shared append-only prefix for KV cache reuse
+      publicLedger,
+      ...(includePublicChat && { publicChat: selectPublicChatForPrompt(publicChat, day) }),
+      // Block 2: Seat perspective & current court state
+      day,
+      phase,
+      ...(dayStage !== undefined && { dayStage }),
       self,
+      alignmentGuide: fixed.alignmentGuide,
+      board,
+      ...(dayCourt !== undefined && { dayCourt }),
+      ...(task.kind === 'vote' && currentCourtSpeeches?.length && {
+        currentCourtSpeeches: currentCourtSpeeches.map(row => ({ from: promptSpeaker(row.from), text: row.text })),
+      }),
+      ...(dayPolicy !== undefined && { dayPolicy }),
+      ...(butlerVote !== undefined && { butlerVote }),
       information: groupPlayerHistory(information),
       ...(isSpeech ? { roleStrategies: fixed.roleStrategies } : roleAction ? { roleAction } : {}),
-      actions: groupPlayerHistory(actions),
-      privateLog,
-      ...(includeOwnStatements && { myPastStatements: extractOwnStatements(log, self.seat, minChatDay) }),
+      actions: groupPlayerHistory(actions.map(entry => ({ ...entry, actor: 'me' }))),
+      privateChat: selectPrivateChatForPrompt(privateChat, day),
+      ...(includeOwnStatements && { myPastStatements: extractOwnStatements(publicChat, privateChat, self.seat, minChatDay) }),
       memory,
-      strategy,
-      mood: persona.mood,
+      strategy: strategyPayload,
       ...(personaPayload && { persona: personaPayload }),
+      // Block 3: Turn-volatile tail
       ...(!isSpeech && { taskGuide: action.tasks[task.kind] }),
-      task: { ...promptTask, ...(candidateHints.length > 0 && { candidateHints }),
+      task: {
+        ...promptTask,
+        ...(candidateHints.length > 0 && { candidateHints }),
         ...(ineligibleSeats.length > 0 && { ineligibleSeats }),
-        ...(thinkingBudgetHint && { thinkingBudgetHint }) },
+        ...(thinkingBudgetHint && { thinkingBudgetHint }),
+      },
       contract: buildDynamicTurnContract(task, context, maxBubbles),
       ...(!isSpeech && options?.repair && { repair }),
     }) },

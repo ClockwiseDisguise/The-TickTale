@@ -114,8 +114,8 @@ export function createRoomAiChannels(options: {
         return !!active(seat, snapshot) && tailWindow(snapshot.game) && routeAvailable(snapshot);
       },
       generate(state, call) {
-        const { self, information, actions, log } = seat.facts();
-        return seat.speak({ self, information, actions, log, ...state.state }, task, call);
+        const { revision: _revision, ...facts } = seat.facts();
+        return seat.speak({ ...facts, ...state.state }, task, call);
       },
       async write(say, canPublish, operationId) {
         let guardDenied = false;

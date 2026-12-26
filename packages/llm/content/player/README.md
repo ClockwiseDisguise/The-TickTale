@@ -1,12 +1,12 @@
 # AI 玩家提示
 
-`shared/common.md`、`speech/guide.md`、`action/common-rules.md`、公开剧本角色卡与标准配比（`standardSetup`）、代码声明的输出 JSON 契约骨架及 `shared/output.md` 构成各席在各任务间共用的 system 消息。`shared/alignments/` 的认知阵营指引与 `publicLog` 排在 user 最前端，内容相同时可复用前缀。`shared/repair.md` 用于行动格式重试。
+`shared/common.md`、`speech/guide.md`、`action/common-rules.md`、公开剧本角色卡与标准配比（`standardSetup`）、代码声明的输出 JSON 契约骨架及 `shared/output.md` 构成各席在各任务间共用的 system 消息。`publicLedger` 与按任务提供的 `publicChat` 排在 user 最前端，内容相同时可复用前缀。`shared/repair.md` 用于行动格式重试。
 
 `speech/` 存放发言思路，`action/` 存放行动通则和每类任务的指引。行动子类型指引进入 `user.taskGuide`（紧邻 `task` 与 `contract`），角色专属行动卡位于 `user.roleAction`，游戏正式送达的原文保存在 `user.task.prompt`。
 
 修改提示后更新 `manifest.json` 的 `contentVersion`。`protocolVersion` 标明 `{ update, answer }` 回合契约，仅随代码协议升级。运行时摘要使用固定顺序的清单声明与 Markdown 正文，换行统一为 LF。README 不计入摘要。Node 加载器 `@ticktale/llm/player-content` 按模块 URL 定位文件。
 
-角色策略卡、行动卡和人设卡由 `@ticktale/content` 管理。卡片 ID 使用注册表原值，例如 `soldier`、`scarlet-woman`。角色策略的 `unknown` 卡对应尚未知晓角色的席位。人设卡使用十字段 `{ id, name, nickname, maxBubbles, summary, traits, style, stress, rewrites, avoid }`。发言载荷使用完整的风格与改写示范字段，行动载荷使用 `summary` 与 `traits`。`maxBubbles` 为 1 或 2，改写示范的 `say` 使用数组并受同一上限约束。运行时以 `persona.cardId` 读取卡面，另存当前 `mood`。认知阵营未知时在预览中使用 `--alignment unknown`。
+角色策略卡、行动卡和人设卡由 `@ticktale/content` 管理。卡片 ID 使用注册表原值，例如 `soldier`、`scarlet-woman`。角色策略的 `unknown` 卡对应尚未知晓角色的席位。人设卡使用十字段 `{ id, name, nickname, maxBubbles, summary, traits, style, stress, rewrites, avoid }`。发言载荷使用完整的风格与改写示范字段，行动载荷不带人设。`maxBubbles` 为 1 或 2，改写示范的 `say` 使用数组并受同一上限约束。运行时以 `persona.cardId` 读取卡面。认知阵营未知时在预览中使用 `--alignment unknown`。
 
 模型输入不含人设卡 ID、记录 ID 或账号追踪 ID。角色注册代码和正式能力选项标识继续保留；宿主内部仍使用原 ID 处理授权、去重、回执与调试。
 

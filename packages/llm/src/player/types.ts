@@ -1,12 +1,12 @@
 import type { PersonaCard } from '@ticktale/content/personas';
 import type { Category } from '@ticktale/content/roles';
-import type { PlayerChoiceOrigin, PlayerCountRange } from '@ticktale/core';
+import type { PlayerChoiceOrigin, PlayerCountRange, ResolvedDayPolicy } from '@ticktale/core';
 import type { AbortSignalLike, RequestTask } from '../client/chat-completion.js';
 
 export type PlayerPhase = 'setup' | 'night' | 'day';
 export type PlayerDayStage = 'chat' | 'nominations' | 'accepting' | 'debate' | 'vote' | 'execution' | 'complete';
 export type PlayerAlignment = 'good' | 'evil';
-export const PLAYER_TURN_PROTOCOL_VERSION = 'player-turn-v6';
+export const AI_PLAYER_PROTOCOL = 'ticktale-ai-player' as const;
 
 export interface PublicRoleCard {
   readonly id: string;
@@ -15,37 +15,109 @@ export interface PublicRoleCard {
   readonly category?: Category;
 }
 
-export interface PlayerSelf {
+export interface DeathRecord {
+  readonly day: number;
+  readonly phase: 'night' | 'day';
+  readonly cause: 'night' | 'execution' | 'ability';
+}
+
+export type FormalRecognition =
+  | { readonly demon: number; readonly minions: readonly number[] }
+  | { readonly audience: 'demon' | 'minions'; readonly demons: readonly number[]; readonly minions: readonly number[] };
+
+/** First-person identity anchor for the acting seat. */
+export interface SelfAnchor {
   readonly seat: number;
   readonly name: string;
   readonly role: string | null;
+  readonly roleName?: string | null;
   readonly alignment: PlayerAlignment | null;
   readonly alive: boolean;
-  readonly day: number;
-  readonly phase: PlayerPhase;
-  readonly dayStage?: PlayerDayStage;
-  readonly table: readonly { readonly seat: number; readonly name: string; readonly alive: boolean }[];
-  readonly pendingNomination?: { readonly nominator: number; readonly nominee: number };
-  readonly tallyConcealed?: true;
-  readonly dayPolicy?: import('@ticktale/core').ResolvedDayPolicy;
-  readonly voting?: {
-    readonly visibility?: 'blind' | 'public';
-    readonly nominator: number;
-    readonly nominee: number;
-    readonly threshold?: number;
-    readonly pendingExecution?: number | null;
-    readonly highestVotes?: number | null;
-    readonly votesToLead?: number;
-    readonly order?: readonly number[];
-    readonly cursor?: number;
-    readonly myOrderIndex?: number;
-    readonly confirmedYesVotes?: number;
-    readonly remainingVotersAfterMe?: number;
-    readonly ballots?: readonly { readonly seat: number; readonly raised: boolean; readonly votes?: number; readonly counted?: boolean }[];
-  };
-  readonly butlerVote?: { readonly master: number | null; readonly unlocked: boolean };
-  readonly deadVoteAvailable?: boolean;
+  readonly deadVoteAvailable: boolean;
+  readonly diedOn?: DeathRecord;
+  readonly recognition?: FormalRecognition;
+  readonly madnessConstraint?: string;
   readonly remaining?: 0 | 1;
+}
+
+/** Canonical read-only per-seat objective table state computed by the host. */
+export interface BoardSeatFacts {
+  readonly seat: number;
+  readonly name: string;
+  readonly isSelf?: true;
+  readonly alive: boolean;
+  readonly deadVoteUsed: boolean;
+  readonly diedOn?: DeathRecord;
+  readonly revivedOnDay?: number;
+  readonly nominatedToday: boolean;
+  readonly wasNominatedToday: boolean;
+  readonly publicFlags?: readonly string[];
+}
+
+export type DayCourtOutcome = 'on_block' | 'tied' | 'failed' | 'invalidated' | 'immediate_execution';
+
+export interface DayCourtRound {
+  readonly index: number;
+  readonly nominator: number;
+  readonly nominee: number;
+  readonly votes: number;
+  readonly threshold: number;
+  readonly yesVoters?: readonly number[];
+  readonly outcome: DayCourtOutcome;
+}
+
+export interface ActiveCourtView {
+  readonly mode: 'debate' | 'vote';
+  readonly nominator: number;
+  readonly nominee: number;
+  readonly visibility?: 'blind' | 'public';
+  readonly order?: readonly number[];
+  readonly cursor?: number;
+  readonly myOrderIndex?: number;
+  readonly confirmedYesVotes?: number;
+  readonly remainingVotersAfterMe?: number;
+  readonly yesVotersSoFar?: readonly number[];
+}
+
+/** Tie-safe, stage-unified court ledger available across speech, nominate, and vote. */
+export interface DayCourtView {
+  readonly day: number;
+  readonly stage: PlayerDayStage;
+  readonly aliveCount: number;
+  readonly voteThreshold: number;
+  readonly onBlock: number | null;
+  readonly highestVotesToBeat: number | null;
+  readonly votesNeededToLead: number;
+  readonly executedToday: number | null;
+  readonly tallyConcealed?: true;
+  readonly active?: ActiveCourtView;
+  readonly rounds: readonly DayCourtRound[];
+}
+
+export interface YesterdayNominationSummary {
+  readonly nominator: number;
+  readonly nominee: number;
+  readonly votes: number;
+  readonly yesVoters?: readonly number[];
+  readonly outcome: DayCourtOutcome;
+}
+
+export interface PublicLedgerDay {
+  readonly day: number;
+  readonly nightDeaths: readonly number[];
+  readonly revivals?: readonly number[];
+  readonly executed?: {
+    readonly seat: number;
+    readonly died: boolean;
+    readonly via?: 'vote' | 'virgin' | 'ability';
+  };
+  readonly publicEvents?: readonly string[];
+}
+
+/** Tiered historical public ledger: today is in dayCourt, yesterday keeps compact yes-voters, older keeps major outcomes. */
+export interface PublicLedger {
+  readonly yesterdayNominations?: readonly YesterdayNominationSummary[];
+  readonly days: readonly PublicLedgerDay[];
 }
 
 interface PlayerDeliveredText {
@@ -57,15 +129,15 @@ interface PlayerDeliveredText {
 
 export interface PlayerInformation extends PlayerDeliveredText {
   /** Formal recognition delivered to this seat, never inferred from prose. */
-  readonly recognition?:
-    | { readonly demon: number; readonly minions: readonly number[] }
-    | { readonly audience: 'demon' | 'minions'; readonly demons: readonly number[]; readonly minions: readonly number[] };
+  readonly recognition?: FormalRecognition;
   readonly roleInPlay?: string;
 }
+
 export interface PlayerActionRecord extends PlayerDeliveredText {
   readonly targetSeats?: readonly number[];
   readonly abilityRole?: string;
 }
+
 export interface ActionCandidateHint {
   readonly seat: number;
   readonly alive: boolean;
@@ -75,29 +147,37 @@ export interface ActionCandidateHint {
   readonly recognitionCandidate?: 'demon' | 'minion';
   readonly priorTargetDays?: readonly number[];
 }
+
 export type PlayerChatSpeaker = number | {
   readonly kind: 'storyteller' | 'spectator';
   readonly id: string;
   readonly name: string;
 };
-export type PlayerLogEntry = PlayerDeliveredText & (
-  | { readonly kind: 'chat'; readonly channel?: 'evil'; readonly from: PlayerChatSpeaker; readonly to?: PlayerChatSpeaker }
-  | { readonly kind: 'public' | 'death' }
-);
+
+export interface PublicChatEntry extends PlayerDeliveredText {
+  readonly from: PlayerChatSpeaker;
+}
+
+export interface PrivateChatEntry extends PlayerDeliveredText {
+  readonly channel: 'direct' | 'evil';
+  readonly from: PlayerChatSpeaker;
+  readonly to?: PlayerChatSpeaker;
+}
 
 export const bluffReasons = ['magnet', 'bait', 'cover', 'stall', 'blend', 'pollute', 'frame'] as const;
 export const bluffStages = ['planned', 'claimed', 'covering', 'dropped'] as const;
 export const bluffExitMethods = ['jam', 'counter', 'pass'] as const;
 export const strategyStances = ['push', 'watch', 'defend'] as const;
 export const disclosureModes = ['full', 'half', 'fake', 'others-only'] as const;
-export const moodKinds = ['calm', 'pressed', 'angry', 'eager', 'uneasy'] as const;
-export const moodIntensities = [1, 2, 3] as const;
 export const seatLeans = ['good', 'sus', 'evil', 'unknown'] as const;
 export type SeatLean = typeof seatLeans[number];
 export const voteIntents = ['push', 'willing', 'hold', 'avoid'] as const;
 export type VoteIntent = typeof voteIntents[number];
+export const nominationMotives = ['lead', 'self_defense', 'tie_save', 'virgin_test', 'overthrow'] as const;
+export type NominationMotive = typeof nominationMotives[number];
 
-export interface SeatBoardEntry {
+/** Subjective per-seat read maintained by the player (never stores objective alive/vote facts or self seat). */
+export interface SubjectiveSeatNote {
   readonly claim?: string;
   readonly info?: string;
   readonly lean?: SeatLean;
@@ -106,8 +186,10 @@ export interface SeatBoardEntry {
 }
 
 export interface PlayerMemory {
-  readonly notebook: string;
-  readonly board?: Readonly<Record<string, SeatBoardEntry>>;
+  /** First-person working thesis (<= 240 chars). */
+  readonly thesis: string;
+  /** Subjective per-seat reads keyed by seat number string (excluding self seat). */
+  readonly reads: Readonly<Record<string, SubjectiveSeatNote>>;
 }
 
 export interface PlayerBluff {
@@ -122,11 +204,24 @@ export interface PlayerBluff {
   };
 }
 
+export interface StrategyPush {
+  readonly target: number;
+  readonly day?: number;
+  readonly reason?: string;
+}
+
+export interface WhisperIntent {
+  readonly target: number;
+  readonly topic: string;
+  readonly day?: number;
+}
+
 export interface PlayerStrategy {
   readonly bluff: PlayerBluff | null;
   readonly stance: typeof strategyStances[number];
   readonly disclose: typeof disclosureModes[number];
-  readonly push: { readonly target: number } | null;
+  readonly push: StrategyPush | null;
+  readonly whisperIntent: WhisperIntent | null;
   readonly note: string;
 }
 
@@ -136,10 +231,6 @@ export interface PersonaSelection {
 
 export interface PlayerPersona {
   readonly cardId: string;
-  readonly mood: {
-    readonly kind: typeof moodKinds[number];
-    readonly intensity: typeof moodIntensities[number];
-  };
 }
 
 export interface PlayerState {
@@ -149,26 +240,38 @@ export interface PlayerState {
 }
 
 export interface PlayerContext extends PlayerState {
-  readonly self: PlayerSelf;
+  readonly day: number;
+  readonly phase: PlayerPhase;
+  readonly dayStage?: PlayerDayStage;
+  readonly dayPolicy?: ResolvedDayPolicy;
+  readonly butlerVote?: { readonly master: number | null; readonly unlocked: boolean };
+  readonly self: SelfAnchor;
+  readonly board: readonly BoardSeatFacts[];
+  readonly dayCourt?: DayCourtView;
+  readonly publicLedger: PublicLedger;
+  readonly publicChat: readonly PublicChatEntry[];
+  readonly currentCourtSpeeches?: readonly PublicChatEntry[];
+  readonly privateChat: readonly PrivateChatEntry[];
   readonly information: readonly PlayerInformation[];
   readonly actions: readonly PlayerActionRecord[];
-  readonly log: readonly PlayerLogEntry[];
 }
 
 export interface PlayerStatePatch {
   readonly memory?: {
-    readonly notebook?: string;
-    readonly board?: Readonly<Record<string, SeatBoardEntry | null>>;
+    readonly thesis?: string;
+    readonly reads?: Readonly<Record<string, SubjectiveSeatNote | null>>;
   };
   readonly strategy?: Partial<Omit<PlayerStrategy, 'bluff'>> & {
     readonly bluff?: Partial<PlayerBluff> | null;
   };
-  readonly persona?: { readonly mood?: Partial<PlayerPersona['mood']> };
 }
 
 export type StateScope = {
   readonly seats: readonly number[];
   readonly roleIds: readonly string[];
+  readonly selfSeat?: number;
+  /** The host's day at generation time, when validating a fresh model update. */
+  readonly day?: number;
   readonly maxBubbles?: PersonaCard['maxBubbles'];
 };
 
@@ -206,7 +309,7 @@ export type PlayerActionAnswer =
   | { readonly kind: 'choosePlayers'; readonly seats: readonly number[] }
   | { readonly kind: 'chooseRole'; readonly roleId: string | null }
   | { readonly kind: 'chooseAlignment'; readonly alignment: PlayerAlignment }
-  | { readonly kind: 'nominate'; readonly targetSeat: number }
+  | { readonly kind: 'nominate'; readonly targetSeat: number; readonly motive?: NominationMotive }
   | { readonly kind: 'teamGuess'; readonly guesses: readonly { readonly target: number; readonly team: 'minion' | 'demon' }[] }
   | { readonly kind: 'vote'; readonly raised: boolean; readonly useDeadVote: boolean; readonly votes?: number }
   | { readonly kind: 'ability'; readonly optionId: string }

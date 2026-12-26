@@ -1,64 +1,19 @@
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, seatLeans, strategyStances, voteIntents,
-  type PlayerActionRecord, type PlayerBluff, type PlayerChatSpeaker, type PlayerContext, type PlayerInformation, type PlayerLogEntry, type PlayerSelf, type PlayerState,
-  type PlayerTask, type SeatBoardEntry,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, seatLeans, strategyStances, voteIntents,
+  type ActiveCourtView, type BoardSeatFacts, type DayCourtOutcome, type DayCourtRound, type DayCourtView,
+  type DeathRecord, type FormalRecognition, type PlayerActionRecord, type PlayerBluff, type PlayerChatSpeaker,
+  type PlayerContext, type PlayerInformation, type PlayerState, type PlayerTask, type PrivateChatEntry,
+  type PublicChatEntry, type PublicLedger, type PublicLedgerDay, type SelfAnchor, type SubjectiveSeatNote,
+  type YesterdayNominationSummary,
 } from './types.js';
 import { array, boolean, integer, member, text, unique } from './validation.js';
 import { validPlayerCountRange } from '@ticktale/core';
 
 const phases = ['setup', 'night', 'day'] as const;
 const dayStages = ['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete'] as const;
-
-function snapshotSelf(self: PlayerSelf): PlayerSelf {
-  const { pendingNomination, voting, butlerVote } = self;
-  const seat = integer(self.seat);
-  const table = self.table.map(row => ({ seat: integer(row.seat), name: text(row.name), alive: boolean(row.alive) }));
-  unique(table.map(row => row.seat));
-  if (!table.some(row => row.seat === seat)) throw new Error('玩家和座位不匹配');
-  return {
-    seat, name: text(self.name), role: self.role === null ? null : text(self.role),
-    alignment: member(self.alignment, ['good', 'evil', null] as const), alive: boolean(self.alive),
-    day: integer(self.day, 0), phase: member(self.phase, phases),
-    ...(self.dayStage === undefined ? {} : { dayStage: member(self.dayStage, dayStages) }),
-    table,
-    ...(self.tallyConcealed ? {tallyConcealed: true} : {}),
-    ...(self.dayPolicy ? {dayPolicy: {
-      allowWhileDead: boolean(self.dayPolicy.allowWhileDead), consumeDeadVote: boolean(self.dayPolicy.consumeDeadVote),
-      maxVotesPerNomination: integer(self.dayPolicy.maxVotesPerNomination, 0), maxNominationsPerDay: integer(self.dayPolicy.maxNominationsPerDay, 0),
-      ...(self.dayPolicy.maxNominationsPerGame === undefined ? {} : {maxNominationsPerGame: integer(self.dayPolicy.maxNominationsPerGame, 0)}),
-    }} : {}),
-    ...(pendingNomination === undefined ? {} : { pendingNomination: {
-      nominator: integer(pendingNomination.nominator), nominee: integer(pendingNomination.nominee),
-    } }),
-    ...(voting === undefined ? {} : { voting: {
-      nominator: integer(voting.nominator), nominee: integer(voting.nominee),
-      ...(voting.visibility === undefined ? {} : {visibility: member(voting.visibility, ['public', 'blind'] as const)}),
-      ...(voting.threshold === undefined ? {} : { threshold: integer(voting.threshold, 0) }),
-      ...(voting.pendingExecution === undefined ? {} : { pendingExecution: voting.pendingExecution === null ? null : integer(voting.pendingExecution) }),
-      ...(voting.highestVotes === undefined ? {} : { highestVotes: voting.highestVotes === null ? null : integer(voting.highestVotes, 0) }),
-      ...(voting.votesToLead === undefined ? {} : { votesToLead: integer(voting.votesToLead, 0) }),
-      ...(voting.order === undefined ? {} : { order: snapshotSeats(voting.order) }),
-      ...(voting.cursor === undefined ? {} : { cursor: integer(voting.cursor, 0) }),
-      ...(voting.myOrderIndex === undefined ? {} : { myOrderIndex: integer(voting.myOrderIndex, 0) }),
-      ...(voting.confirmedYesVotes === undefined ? {} : { confirmedYesVotes: integer(voting.confirmedYesVotes, 0) }),
-      ...(voting.remainingVotersAfterMe === undefined ? {} : { remainingVotersAfterMe: integer(voting.remainingVotersAfterMe, 0) }),
-      ...(voting.ballots === undefined ? {} : { ballots: voting.ballots.map(ballot => ({
-        seat: integer(ballot.seat), raised: boolean(ballot.raised),
-        ...(ballot.votes === undefined ? {} : {votes: integer(ballot.votes, 0)}),
-        ...(ballot.counted === undefined ? {} : { counted: boolean(ballot.counted) }),
-      })) }),
-    } }),
-    ...(butlerVote === undefined ? {} : { butlerVote: {
-      master: butlerVote.master === null ? null : integer(butlerVote.master), unlocked: boolean(butlerVote.unlocked),
-    } }),
-    ...(self.deadVoteAvailable === undefined ? {} : { deadVoteAvailable: boolean(self.deadVoteAvailable) }),
-    ...(self.remaining === undefined ? {} : { remaining: member(self.remaining, [0, 1] as const) }),
-  };
-}
-
-function snapshotRecord(row: PlayerInformation): PlayerInformation {
-  return { id: text(row.id), day: integer(row.day, 0), phase: member(row.phase, phases), text: text(row.text) };
-}
+const deathCauses = ['night', 'execution', 'ability'] as const;
+const courtOutcomes: readonly DayCourtOutcome[] = ['on_block', 'tied', 'failed', 'invalidated', 'immediate_execution'];
+const executionVias = ['vote', 'virgin', 'ability'] as const;
 
 function snapshotSeats(seats: readonly number[]): number[] {
   const result = array(seats, seat => integer(seat));
@@ -66,19 +21,152 @@ function snapshotSeats(seats: readonly number[]): number[] {
   return result;
 }
 
+function snapshotDeath(death: DeathRecord): DeathRecord {
+  return {
+    day: integer(death.day, 0),
+    phase: member(death.phase, ['night', 'day'] as const),
+    cause: member(death.cause, deathCauses),
+  };
+}
+
+function snapshotRecognition(recognition: FormalRecognition): FormalRecognition {
+  return 'demons' in recognition ? {
+    audience: member(recognition.audience, ['demon', 'minions'] as const),
+    demons: snapshotSeats(recognition.demons),
+    minions: snapshotSeats(recognition.minions),
+  } : {
+    demon: integer(recognition.demon),
+    minions: snapshotSeats(recognition.minions),
+  };
+}
+
+function snapshotSelf(self: SelfAnchor, board: readonly BoardSeatFacts[]): SelfAnchor {
+  const seat = integer(self.seat);
+  if (!board.some(row => row.seat === seat)) throw new Error('玩家和座位不匹配');
+  return {
+    seat,
+    name: text(self.name),
+    role: self.role === null ? null : text(self.role),
+    ...(self.roleName === undefined ? {} : { roleName: self.roleName === null ? null : text(self.roleName) }),
+    alignment: member(self.alignment, ['good', 'evil', null] as const),
+    alive: boolean(self.alive),
+    deadVoteAvailable: boolean(self.deadVoteAvailable),
+    ...(self.diedOn === undefined ? {} : { diedOn: snapshotDeath(self.diedOn) }),
+    ...(self.recognition === undefined ? {} : { recognition: snapshotRecognition(self.recognition) }),
+    ...(self.madnessConstraint === undefined ? {} : { madnessConstraint: text(self.madnessConstraint) }),
+    ...(self.remaining === undefined ? {} : { remaining: member(self.remaining, [0, 1] as const) }),
+  };
+}
+
+function snapshotBoardSeat(row: BoardSeatFacts): BoardSeatFacts {
+  return {
+    seat: integer(row.seat),
+    name: text(row.name),
+    ...(row.isSelf ? { isSelf: true as const } : {}),
+    alive: boolean(row.alive),
+    deadVoteUsed: boolean(row.deadVoteUsed),
+    ...(row.diedOn === undefined ? {} : { diedOn: snapshotDeath(row.diedOn) }),
+    ...(row.revivedOnDay === undefined ? {} : { revivedOnDay: integer(row.revivedOnDay, 0) }),
+    nominatedToday: boolean(row.nominatedToday),
+    wasNominatedToday: boolean(row.wasNominatedToday),
+    ...(row.publicFlags === undefined ? {} : { publicFlags: array(row.publicFlags, text) }),
+  };
+}
+
+function snapshotRound(round: DayCourtRound): DayCourtRound {
+  return {
+    index: integer(round.index, 1),
+    nominator: integer(round.nominator),
+    nominee: integer(round.nominee),
+    // A settlement hook may count a raised hand as a negative vote.
+    votes: integer(round.votes, Number.MIN_SAFE_INTEGER),
+    threshold: integer(round.threshold, 0),
+    ...(round.yesVoters === undefined ? {} : { yesVoters: snapshotSeats(round.yesVoters) }),
+    outcome: member(round.outcome, courtOutcomes),
+  };
+}
+
+function snapshotActiveCourt(active: ActiveCourtView): ActiveCourtView {
+  return {
+    mode: member(active.mode, ['debate', 'vote'] as const),
+    nominator: integer(active.nominator),
+    nominee: integer(active.nominee),
+    ...(active.visibility === undefined ? {} : { visibility: member(active.visibility, ['blind', 'public'] as const) }),
+    ...(active.order === undefined ? {} : { order: snapshotSeats(active.order) }),
+    ...(active.cursor === undefined ? {} : { cursor: integer(active.cursor, 0) }),
+    ...(active.myOrderIndex === undefined ? {} : { myOrderIndex: integer(active.myOrderIndex, 0) }),
+    ...(active.confirmedYesVotes === undefined ? {} : { confirmedYesVotes: integer(active.confirmedYesVotes, 0) }),
+    ...(active.remainingVotersAfterMe === undefined ? {} : { remainingVotersAfterMe: integer(active.remainingVotersAfterMe, 0) }),
+    ...(active.yesVotersSoFar === undefined ? {} : { yesVotersSoFar: snapshotSeats(active.yesVotersSoFar) }),
+  };
+}
+
+function snapshotDayCourt(court: DayCourtView): DayCourtView {
+  return {
+    day: integer(court.day, 0),
+    stage: member(court.stage, dayStages),
+    aliveCount: integer(court.aliveCount, 0),
+    voteThreshold: integer(court.voteThreshold, 0),
+    onBlock: court.onBlock === null ? null : integer(court.onBlock),
+    highestVotesToBeat: court.highestVotesToBeat === null ? null : integer(court.highestVotesToBeat, 0),
+    votesNeededToLead: integer(court.votesNeededToLead, 0),
+    executedToday: court.executedToday === null ? null : integer(court.executedToday),
+    ...(court.tallyConcealed ? { tallyConcealed: true as const } : {}),
+    ...(court.active === undefined ? {} : { active: snapshotActiveCourt(court.active) }),
+    rounds: court.rounds.map(snapshotRound),
+  };
+}
+
+function snapshotYesterdayNomination(row: YesterdayNominationSummary): YesterdayNominationSummary {
+  return {
+    nominator: integer(row.nominator),
+    nominee: integer(row.nominee),
+    votes: integer(row.votes, Number.MIN_SAFE_INTEGER),
+    ...(row.yesVoters === undefined ? {} : { yesVoters: snapshotSeats(row.yesVoters) }),
+    outcome: member(row.outcome, courtOutcomes),
+  };
+}
+
+function snapshotLedgerDay(row: PublicLedgerDay): PublicLedgerDay {
+  return {
+    day: integer(row.day, 0),
+    nightDeaths: snapshotSeats(row.nightDeaths),
+    ...(row.revivals === undefined ? {} : { revivals: snapshotSeats(row.revivals) }),
+    ...(row.executed === undefined ? {} : {
+      executed: {
+        seat: integer(row.executed.seat),
+        died: boolean(row.executed.died),
+        ...(row.executed.via === undefined ? {} : { via: member(row.executed.via, executionVias) }),
+      },
+    }),
+    ...(row.publicEvents === undefined ? {} : { publicEvents: array(row.publicEvents, text) }),
+  };
+}
+
+function snapshotPublicLedger(ledger: PublicLedger): PublicLedger {
+  return {
+    ...(ledger.yesterdayNominations === undefined ? {} : {
+      yesterdayNominations: ledger.yesterdayNominations.map(snapshotYesterdayNomination),
+    }),
+    days: ledger.days.map(snapshotLedgerDay),
+  };
+}
+
+function snapshotRecord(row: PlayerInformation): PlayerInformation {
+  return { id: text(row.id), day: integer(row.day, 0), phase: member(row.phase, phases), text: text(row.text) };
+}
+
 function snapshotInformation(row: PlayerInformation): PlayerInformation {
-  const recognition = row.recognition;
-  return { ...snapshotRecord(row),
+  return {
+    ...snapshotRecord(row),
     ...(row.roleInPlay === undefined ? {} : { roleInPlay: text(row.roleInPlay) }),
-    ...(recognition === undefined ? {} : { recognition: 'demons' in recognition ? {
-      audience: member(recognition.audience, ['demon', 'minions'] as const),
-      demons: snapshotSeats(recognition.demons), minions: snapshotSeats(recognition.minions),
-    } : { demon: integer(recognition.demon), minions: snapshotSeats(recognition.minions) } }),
+    ...(row.recognition === undefined ? {} : { recognition: snapshotRecognition(row.recognition) }),
   };
 }
 
 function snapshotAction(row: PlayerActionRecord): PlayerActionRecord {
-  return { ...snapshotRecord(row),
+  return {
+    ...snapshotRecord(row),
     ...(row.targetSeats === undefined ? {} : { targetSeats: snapshotSeats(row.targetSeats) }),
     ...(row.abilityRole === undefined ? {} : { abilityRole: text(row.abilityRole) }),
   };
@@ -89,14 +177,26 @@ function snapshotSpeaker(speaker: PlayerChatSpeaker): PlayerChatSpeaker {
   return { kind: member(speaker.kind, ['storyteller', 'spectator'] as const), id: text(speaker.id), name: text(speaker.name) };
 }
 
-function snapshotLog(row: PlayerLogEntry): PlayerLogEntry {
-  const record = snapshotRecord(row);
-  if (row.kind === 'chat') {
-    return { ...record, kind: 'chat', from: snapshotSpeaker(row.from),
-      ...(row.channel === undefined ? {} : { channel: member(row.channel, ['evil'] as const) }),
-      ...(row.to === undefined ? {} : { to: snapshotSpeaker(row.to) }) };
-  }
-  return { ...record, kind: member(row.kind, ['public', 'death'] as const) };
+function snapshotPublicChat(row: PublicChatEntry): PublicChatEntry {
+  return {
+    id: text(row.id),
+    day: integer(row.day, 0),
+    phase: member(row.phase, phases),
+    from: snapshotSpeaker(row.from),
+    text: text(row.text),
+  };
+}
+
+function snapshotPrivateChat(row: PrivateChatEntry): PrivateChatEntry {
+  return {
+    id: text(row.id),
+    day: integer(row.day, 0),
+    phase: member(row.phase, phases),
+    channel: member(row.channel, ['direct', 'evil'] as const),
+    from: snapshotSpeaker(row.from),
+    ...(row.to === undefined ? {} : { to: snapshotSpeaker(row.to) }),
+    text: text(row.text),
+  };
 }
 
 function snapshotBluff(bluff: PlayerBluff): PlayerBluff {
@@ -112,10 +212,9 @@ function snapshotBluff(bluff: PlayerBluff): PlayerBluff {
   };
 }
 
-function snapshotBoard(board: Readonly<Record<string, SeatBoardEntry>> | undefined): Readonly<Record<string, SeatBoardEntry>> | undefined {
-  if (board === undefined) return undefined;
-  const copy: Record<string, SeatBoardEntry> = {};
-  for (const [seatKey, entry] of Object.entries(board)) {
+function snapshotReads(reads: Readonly<Record<string, SubjectiveSeatNote>>): Readonly<Record<string, SubjectiveSeatNote>> {
+  const copy: Record<string, SubjectiveSeatNote> = {};
+  for (const [seatKey, entry] of Object.entries(reads)) {
     copy[seatKey] = {
       ...(entry.claim === undefined ? {} : { claim: text(entry.claim) }),
       ...(entry.info === undefined ? {} : { info: text(entry.info) }),
@@ -128,27 +227,64 @@ function snapshotBoard(board: Readonly<Record<string, SeatBoardEntry>> | undefin
 }
 
 function snapshotState({ memory, strategy, persona }: PlayerState): PlayerState {
-  const board = snapshotBoard(memory.board);
   return {
-    memory: { notebook: text(memory.notebook), ...(board === undefined ? {} : { board }) },
+    memory: { thesis: text(memory.thesis), reads: snapshotReads(memory.reads) },
     strategy: {
       bluff: strategy.bluff === null ? null : snapshotBluff(strategy.bluff),
-      stance: member(strategy.stance, strategyStances), disclose: member(strategy.disclose, disclosureModes),
-      push: strategy.push === null ? null : { target: integer(strategy.push.target) }, note: text(strategy.note),
+      stance: member(strategy.stance, strategyStances),
+      disclose: member(strategy.disclose, disclosureModes),
+      push: strategy.push === null ? null : {
+        target: integer(strategy.push.target),
+        ...(strategy.push.day === undefined ? {} : { day: integer(strategy.push.day, 0) }),
+        ...(strategy.push.reason === undefined ? {} : { reason: text(strategy.push.reason) }),
+      },
+      whisperIntent: strategy.whisperIntent === null ? null : {
+        target: integer(strategy.whisperIntent.target),
+        topic: text(strategy.whisperIntent.topic),
+        ...(strategy.whisperIntent.day === undefined ? {} : { day: integer(strategy.whisperIntent.day, 0) }),
+      },
+      note: text(strategy.note),
     },
-    persona: { cardId: text(persona.cardId), mood: {
-      kind: member(persona.mood.kind, moodKinds), intensity: member(persona.mood.intensity, moodIntensities),
-    } },
+    persona: { cardId: text(persona.cardId) },
   };
 }
 
-/** Copy the seven authorized blocks without modifying accepted state, text, or history order. */
+/** Copy the authorized context blocks without modifying accepted state, text, or history order. */
 export function snapshotPlayerContext(input: PlayerContext): PlayerContext {
+  const board = input.board.map(snapshotBoardSeat);
+  unique(board.map(row => row.seat));
   return {
-    self: snapshotSelf(input.self),
+    day: integer(input.day, 0),
+    phase: member(input.phase, phases),
+    ...(input.dayStage === undefined ? {} : { dayStage: member(input.dayStage, dayStages) }),
+    ...(input.dayPolicy ? {
+      dayPolicy: {
+        allowWhileDead: boolean(input.dayPolicy.allowWhileDead),
+        consumeDeadVote: boolean(input.dayPolicy.consumeDeadVote),
+        maxVotesPerNomination: integer(input.dayPolicy.maxVotesPerNomination, 0),
+        maxNominationsPerDay: integer(input.dayPolicy.maxNominationsPerDay, 0),
+        ...(input.dayPolicy.maxNominationsPerGame === undefined ? {} : {
+          maxNominationsPerGame: integer(input.dayPolicy.maxNominationsPerGame, 0),
+        }),
+      },
+    } : {}),
+    ...(input.butlerVote === undefined ? {} : {
+      butlerVote: {
+        master: input.butlerVote.master === null ? null : integer(input.butlerVote.master),
+        unlocked: boolean(input.butlerVote.unlocked),
+      },
+    }),
+    self: snapshotSelf(input.self, board),
+    board,
+    ...(input.dayCourt === undefined ? {} : { dayCourt: snapshotDayCourt(input.dayCourt) }),
+    publicLedger: snapshotPublicLedger(input.publicLedger),
+    publicChat: input.publicChat.map(snapshotPublicChat),
+    ...(input.currentCourtSpeeches === undefined ? {} : {
+      currentCourtSpeeches: input.currentCourtSpeeches.map(snapshotPublicChat),
+    }),
+    privateChat: input.privateChat.map(snapshotPrivateChat),
     information: input.information.map(snapshotInformation),
     actions: input.actions.map(snapshotAction),
-    log: input.log.map(snapshotLog),
     ...snapshotState(input),
   };
 }
@@ -187,8 +323,8 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
       return { ...instruction, kind: task.kind, candidates: snapshotSeats(task.candidates), allowSkip: member(task.allowSkip, [true] as const) };
     case 'vote':
       return { ...instruction, kind: task.kind, nominator: integer(task.nominator), nominee: integer(task.nominee),
-        ...(task.maxVotes === undefined ? {} : {maxVotes: integer(task.maxVotes, 0)}),
-        ...(task.consumeDeadVote === undefined ? {} : {consumeDeadVote: boolean(task.consumeDeadVote)}),
+        ...(task.maxVotes === undefined ? {} : { maxVotes: integer(task.maxVotes, 0) }),
+        ...(task.consumeDeadVote === undefined ? {} : { consumeDeadVote: boolean(task.consumeDeadVote) }),
         canRaise: boolean(task.canRaise), isDead: boolean(task.isDead), deadVoteAvailable: boolean(task.deadVoteAvailable) };
     case 'ability':
       return { ...instruction, kind: task.kind, options: task.options.map(option => ({ id: text(option.id), description: text(option.description),

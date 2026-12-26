@@ -354,7 +354,7 @@ export function defaultAnswer(task: PlayerActionTask, context?: PlayerContext, r
         if (hostileFallbackRoles.has(context.self.role ?? '')) return self ? 4 + Number(dead)
           : hint?.knownTeammate ? (dead ? 2 : 3) : Number(dead);
         if (carefulFallbackRoles.has(context.self.role ?? '')) {
-          const previousNight = hint?.priorTargetDays?.includes(context.self.day) === true;
+          const previousNight = hint?.priorTargetDays?.includes(context.day) === true;
           return self ? 4 : Number(dead) * 2 + Number(previousNight);
         }
         return 0;

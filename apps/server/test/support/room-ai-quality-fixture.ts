@@ -6,7 +6,7 @@ import type { ApplicationActor, ChatEvent } from '@ticktale/communication';
 import type { PersonaCard } from '@ticktale/content/personas';
 import type { AccountId, RandomSource } from '@ticktale/core';
 import type { RoomStartConfiguration } from '@ticktale/room';
-import type { buildDynamicTurnContract, ChatFetch, PlayerActionAnswer, PlayerCallOptions, PlayerContext, PlayerPromptHistory, PlayerPromptSpeaker, PlayerTask, PromptMessage, SpeechAnswer, TurnOutput } from '@ticktale/llm';
+import type { buildDynamicTurnContract, ChatFetch, PlayerActionAnswer, PlayerCallOptions, PlayerContext, PlayerHistoryGroup, PlayerPromptSpeaker, PlayerTask, PromptMessage, PromptPrivateChatEntry, PromptPublicChatEntry, SpeechAnswer, TurnOutput } from '@ticktale/llm';
 import { clientRequestSchema, journalPageSchema, PROTOCOL_VERSION, type ClientRequest, type DecisionDto, type GameDto, type RoomViewDto } from '@ticktale/protocol';
 import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
 import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
@@ -23,10 +23,13 @@ const random: RandomSource = { next: () => 0, int: min => min, pick: rows => row
 
 type PromptTask = Exclude<PlayerTask, { kind: 'speech'; channel: 'direct' }>
   | Omit<Extract<PlayerTask, { kind: 'speech'; channel: 'direct' }>, 'to'> & { to: PlayerPromptSpeaker };
-export type QualityInput = Omit<PlayerContext, keyof PlayerPromptHistory | 'log' | 'persona'> & PlayerPromptHistory
+export type QualityInput = Omit<PlayerContext, 'information' | 'actions' | 'publicChat' | 'privateChat' | 'persona'>
   & {
-    persona: Pick<PersonaCard, 'summary' | 'traits'> & Partial<Omit<PersonaCard, 'id' | 'name' | 'nickname'>>;
-    mood: PlayerContext['persona']['mood'];
+    information: readonly PlayerHistoryGroup<unknown>[];
+    actions: readonly PlayerHistoryGroup<unknown>[];
+    publicChat?: readonly PlayerHistoryGroup<PromptPublicChatEntry>[];
+    privateChat: readonly PlayerHistoryGroup<PromptPrivateChatEntry>[];
+    persona?: Pick<PersonaCard, 'summary' | 'traits'> & Partial<Omit<PersonaCard, 'id' | 'name' | 'nickname'>>;
     taskGuide: string;
     roleAction?: { roleId: string; text: string };
     task: PromptTask;
@@ -165,8 +168,8 @@ export async function createQualityTable(options: {
           },
         }, content);
         return {
-          speak: (context, task, call) => bindingContext.run({ call, day: context.self.day }, () => provider.speak(context, task, call)),
-          decide: (context, task, call) => bindingContext.run({ call, day: context.self.day }, () => provider.decide(context, task, call)),
+          speak: (context, task, call) => bindingContext.run({ call, day: context.day }, () => provider.speak(context, task, call)),
+          decide: (context, task, call) => bindingContext.run({ call, day: context.day }, () => provider.decide(context, task, call)),
         };
       },
     });
@@ -292,12 +295,12 @@ export async function runFiveSeat() {
   const table = await createQualityTable({
     roles, humanSeats: [1],
     answer(input) {
-      const { self, task } = input;
-      if (task.kind === 'speech' && self.seat === 3 && self.day === 1 && self.dayStage === 'chat') {
+      const { self, task, day, dayStage, dayCourt } = input;
+      if (task.kind === 'speech' && self.seat === 3 && day === 1 && dayStage === 'chat') {
         return { update: {}, answer: { say: ['我先记下今天的发言，再看提名。'] } };
       }
-      if (task.kind === 'nominate' && self.seat === 3 && !self.pendingNomination) {
-        const targetSeat = self.day === 1 ? 2 : 5;
+      if (task.kind === 'nominate' && self.seat === 3 && !dayCourt?.active) {
+        const targetSeat = day === 1 ? 2 : 5;
         if (task.candidates.includes(targetSeat)) return { update: {}, answer: { kind: 'nominate', targetSeat } };
       }
       if (task.kind === 'choosePlayers' && self.seat === 5 && task.candidates.includes(4)) {
@@ -364,7 +367,7 @@ export async function runFiveSeat() {
     if (ended.lifecycle !== 'ended' || ended.verdict?.winner !== 'good' || !deadVote || !speech.length ||
       speech.some(event => !table.calls.some(call => call.input.task.kind === 'speech' &&
         call.binding.requestId === event.receipt?.operationId && call.binding.playerId === event.entry.sender.accountId)) ||
-      !table.calls.some(call => call.input.self.phase === 'night' && call.input.task.kind === 'choosePlayers') ||
+      !table.calls.some(call => call.input.phase === 'night' && call.input.task.kind === 'choosePlayers') ||
       table.failures.length || table.warnings.length || !summary || summary.pendingRequests ||
       summary.requests !== table.calls.length || summary.speechCost.unlinked.requests) {
       throw Error('The native trajectory did not prove all acceptance conditions: ' +

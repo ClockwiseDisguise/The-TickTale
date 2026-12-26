@@ -27,10 +27,10 @@ async function runTextVariant(body: string) {
     await table.pump(25);
 
     const publicCall = table.calls.find(call => call.input.task.kind === 'speech' && call.input.task.channel === 'public'
-      && call.input.publicLog.some(group => group.entries.some(entry => entry.text === body)));
-    expect(publicCall?.input.publicLog.flatMap(group => group.entries).filter(entry => entry.kind === 'chat' && entry.from === 1 && entry.text === body)).toHaveLength(2);
+      && call.input.publicChat?.some(group => group.entries.some(entry => entry.text === body)));
+    expect(publicCall?.input.publicChat?.flatMap(group => group.entries).filter(entry => entry.from === 1 && entry.text === body)).toHaveLength(2);
     const directCall = table.calls.find(call => call.input.task.kind === 'speech' && call.input.task.channel === 'direct');
-    expect(directCall?.input.privateLog.flatMap(group => group.entries)).toContainEqual(expect.objectContaining({ kind: 'chat', from: 1, to: 2, text: '仅一二号可见' }));
+    expect(directCall?.input.privateChat.flatMap(group => group.entries)).toContainEqual(expect.objectContaining({ channel: 'direct', from: 1, to: 2, text: '仅一二号可见' }));
     expect(table.chat.some(row => row.channel === 'public' && row.entry.body === claim),
       JSON.stringify({ metrics: table.metrics, warnings: table.warnings, calls: table.calls.map(call => [call.input.task, call.output]) })).toBe(true);
     const direct = table.chat.find(row => row.entry.body === secret);

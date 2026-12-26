@@ -6,7 +6,7 @@ import { get } from 'node:http';
 import { afterEach, expect, it } from 'vitest';
 import type { AccountId, GameId, RoleId } from '@ticktale/core';
 import { createOfficialRegistry } from '@ticktale/characters';
-import { PLAYER_TURN_PROTOCOL_VERSION } from '@ticktale/llm/player';
+import { AI_PLAYER_PROTOCOL } from '@ticktale/llm/player';
 import { loadRoomPlayerContent, roomPlayerBundle } from '../../src/application/ai-player/runtime/player-content.js';
 import { playerTiming } from '../../src/application/ai-player/runtime/player-timing.js';
 import { PROTOCOL_VERSION, simulationResponseSchema } from '@ticktale/protocol';
@@ -178,7 +178,7 @@ it('preserves an ordinary lobby, simulator and account history through an admiss
 });
 it('accepts a revision and four artifact hashes and rejects any missing or malformed hash', () => {
   const stamp = stage(), revision = 'f'.repeat(40), digest = 'a'.repeat(64);
-  const build = { revision, serverSha256: digest, webSha256: digest, knowledgeSha256: digest, playerProtocol: PLAYER_TURN_PROTOCOL_VERSION, playerBundleSha256: digest };
+  const build = { revision, serverSha256: digest, webSha256: digest, knowledgeSha256: digest, playerProtocol: AI_PLAYER_PROTOCOL, playerBundleSha256: digest };
   const boot = () => createReleaseGate({ now: () => 1000, stamp });
   writeFileSync(stamp, JSON.stringify(build));
   expect(boot().status().build).toEqual(build);

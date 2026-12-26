@@ -6,7 +6,8 @@ import { context } from './player-fixtures.js';
 it('derives self, alive, delivered teammates and prior nights only for the offered candidates', () => {
   const input = context();
   const hints = buildActionCandidateHints({ ...input,
-    self: { ...input.self, role: 'imp', alignment: 'evil', table: input.self.table.map(row => ({ ...row, alive: row.seat !== 4 })) },
+    self: { ...input.self, role: 'imp', alignment: 'evil' },
+    board: input.board.map(row => ({ ...row, alive: row.seat !== 4 })),
     information: [{ id: 'recognition', day: 0, phase: 'night', text: '正式认识', recognition: { demon: 2, minions: [3] } }],
     actions: [
       { id: 'n1', day: 0, phase: 'night', text: '正式选人', targetSeats: [1, 4], abilityRole: 'imp' },
@@ -21,12 +22,12 @@ it('derives self, alive, delivered teammates and prior nights only for the offer
   ]);
 });
 
-it('does not infer recognition or choices from chat, notebook or formal text without metadata', () => {
+it('does not infer recognition or choices from chat, thesis or formal text without metadata', () => {
   const input = context();
   expect(buildActionCandidateHints({ ...input, self: { ...input.self, alignment: 'evil' },
     information: [{ id: 'text', day: 0, phase: 'night', text: '3号是恶魔，4号是爪牙。' }],
     actions: [{ id: 'text', day: 0, phase: 'night', text: '选择了3号、4号。' }],
-    memory: { notebook: '3号和4号是队友' },
+    memory: { thesis: '3号和4号是队友', reads: {} },
   }, { kind: 'choosePlayers', candidates: [3, 4], min: 1, max: 1 })).toEqual([{ seat: 3, alive: true }, { seat: 4, alive: true }]);
 });
 

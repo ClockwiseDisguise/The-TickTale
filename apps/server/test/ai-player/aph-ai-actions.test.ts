@@ -83,9 +83,12 @@ describe('Alsaahir AI 公开伪装入口', () => {
 
 it('Harpy 复用有序 choosePlayers，存活敌人优先的失败恢复不选已知队友或自己', () => {
   const state = createInitialPlayerState([2, 3, 4, 5], { cardId: 'pink-elf' });
-  const context: PlayerContext = { ...state, self: { seat: 1, name: 'harpy', role: 'harpy', alignment: 'evil', alive: true, day: 1, phase: 'night',
-    table: [1, 2, 3, 4, 5].map(seat => ({ seat, name: String(seat), alive: true })) },
-    information: [{ id: 'recognition', day: 0, phase: 'night', text: '正式互认', recognition: { demon: 2, minions: [1, 3] } }], actions: [], log: [],
+  const context: PlayerContext = {
+    ...state, day: 1, phase: 'night',
+    self: { seat: 1, name: 'harpy', role: 'harpy', alignment: 'evil', alive: true, deadVoteAvailable: true },
+    board: [1, 2, 3, 4, 5].map(seat => ({ seat, name: String(seat), ...(seat === 1 ? { isSelf: true as const } : {}), alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false })),
+    publicLedger: { days: [] }, publicChat: [], privateChat: [],
+    information: [{ id: 'recognition', day: 0, phase: 'night', text: '正式互认', recognition: { demon: 2, minions: [1, 3] } }], actions: [],
   };
   const task = { kind: 'choosePlayers', candidates: [1, 2, 3, 4, 5], min: 2, max: 2 } as const;
   expect(defaultAnswer(task, context, () => 0)).toEqual({ kind: 'choosePlayers', seats: [4, 5] });
@@ -118,8 +121,10 @@ it('类型猜测是可被辩护发言打断的可选动作', async () => {
   let asked = false;
   const seat: RoomActionSeat = { seat: 1, actor: { id: 'p1', displayName: 'P1' }, turns,
     snapshot: () => current, poll: async () => {}, refresh: async () => {}, revision: () => '0', publicCursor: () => undefined, diedToday: () => false,
-    facts: () => ({ revision: '0', self: { seat: 1, name: 'P1', role: 'alsaahir', alignment: 'good', alive: true, day: 3, phase: 'day',
-      table: current.game!.players.map(player => ({ seat: player.seat, name: String(player.seat), alive: player.alive })) }, information: [], actions: [], log: [] }),
+    facts: () => ({ revision: '0', day: 3, phase: 'day',
+      self: { seat: 1, name: 'P1', role: 'alsaahir', alignment: 'good', alive: true, deadVoteAvailable: true },
+      board: current.game!.players.map(player => ({ seat: player.seat, name: String(player.seat), ...(player.seat === 1 ? { isSelf: true as const } : {}), alive: player.alive, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false })),
+      publicLedger: { days: [] }, publicChat: [], privateChat: [], information: [], actions: [] }),
     decide: async (_context, task, call) => { expect(task.kind).toBe('teamGuess'); asked = true; modelSignal = call.signal; return new Promise(() => {}); },
     speak: async (_context, _task, call) => ({ ...call, update: {}, answer: { silent: true } }),
   };

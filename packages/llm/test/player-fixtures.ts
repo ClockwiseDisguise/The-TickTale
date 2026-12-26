@@ -28,16 +28,25 @@ export const personaCard = Object.freeze({
 
 export function context(): PlayerContext {
   return {
+    day: 1,
+    phase: 'day',
+    dayStage: 'chat',
     self: {
-      seat: 2, name: '玩家2', role: 'empath', alignment: 'good', alive: true, day: 1, phase: 'day', dayStage: 'chat',
-      table: [1, 2, 3, 4, 5].map(seat => ({ seat, name: `玩家${seat}`, alive: true })),
+      seat: 2, name: '玩家2', role: 'empath', roleName: '共情者', alignment: 'good', alive: true, deadVoteAvailable: true,
     },
+    board: [1, 2, 3, 4, 5].map(seat => ({
+      seat, name: `玩家${seat}`, ...(seat === 2 ? { isSelf: true as const } : {}),
+      alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false,
+    })),
+    dayCourt: {
+      day: 1, stage: 'chat', aliveCount: 5, voteThreshold: 3, onBlock: null,
+      highestVotesToBeat: null, votesNeededToLead: 3, executedToday: null, rounds: [],
+    },
+    publicLedger: { days: [{ day: 1, nightDeaths: [] }] },
+    publicChat: [{ id: 'chat-1', day: 1, phase: 'day', from: 3, text: '  我是小恶魔。\n' }],
+    privateChat: [],
     information: [{ id: 'night-1', day: 1, phase: 'night', text: ' 首夜得知数字 1\n另有提示 ' }],
     actions: [{ id: 'action-1', day: 1, phase: 'night', text: ' 选择 3 号 ' }],
-    log: [
-      { id: 'dawn-1', day: 1, phase: 'day', kind: 'public', text: '首夜无人死亡' },
-      { id: 'chat-1', day: 1, phase: 'day', kind: 'chat', from: 3, text: '  我是小恶魔。\n' },
-    ],
     ...createInitialPlayerState([1, 3, 4, 5], { cardId: 'pink-elf' }),
   };
 }

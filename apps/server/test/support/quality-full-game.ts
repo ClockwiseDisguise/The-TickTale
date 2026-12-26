@@ -106,9 +106,9 @@ export async function runQualityGame(options: {
     elapsedMs: table.elapsed(), stages, attempts, transmissions, deniedTransmissions, statuses, metrics: table.metrics,
     bundle: table.bundle, summary: table.summaries[0], warnings: table.warnings, failures: table.failures,
     windows: table.calls.map(call => ({ requestId: call.binding.requestId, task: call.binding.requestTask,
-      day: call.input.self.day, remainingMs: call.remainingMs, durationMs: call.durationMs, status: call.httpStatus })),
+      day: call.input.day, remainingMs: call.remainingMs, durationMs: call.durationMs, status: call.httpStatus })),
     nominations: table.calls.filter(call => call.input.task.kind === 'nominate').map(call => ({
-      requestId: call.binding.requestId, day: call.input.self.day,
+      requestId: call.binding.requestId, day: call.input.day,
       candidates: call.input.task.kind === 'nominate' ? call.input.task.candidates : [],
       answerText: call.output, repairGuide: call.input.repair,
     })),

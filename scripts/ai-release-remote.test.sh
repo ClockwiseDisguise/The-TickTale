@@ -60,7 +60,7 @@ run() { bash "$helper" "$@"; }
 reject() { if "$@"; then echo "Unexpected success: $*" >&2; exit 1; fi; }
 write_stamp() {
   local rev=$1 body
-  body=$(printf '{"revision":"%s","serverSha256":"%064d","webSha256":"%064d","knowledgeSha256":"%064d","playerProtocol":"player-turn-v6","playerBundleSha256":"%064d"}\n' "$rev" 1 2 3 4)
+  body=$(printf '{"revision":"%s","serverSha256":"%064d","webSha256":"%064d","knowledgeSha256":"%064d","playerProtocol":"ticktale-ai-player","playerBundleSha256":"%064d"}\n' "$rev" 1 2 3 4)
   printf '%s' "$body" > "$root/apps/server/release.json"
   printf '%s' "$body" > "$root/apps/web/dist/release.json"
   rsync -ac --delete "$root/apps/web/dist/" "$web/"

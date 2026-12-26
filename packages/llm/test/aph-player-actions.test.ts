@@ -82,8 +82,7 @@ describe('Alsaahir 通用类型猜测任务', () => {
     };
     const fake = model({ update: {}, answer });
     const provider = createLlmPlayer({ content, scriptRoleIds, scriptRoles, loadCredentials: credentials, fetch: fake.fetch });
-    const current: PlayerContext = { ...context(), self: { ...context().self,
-      table: context().self.table.map(player => ({ ...player, alive: player.seat !== 4 })) } };
+    const current: PlayerContext = { ...context(), board: context().board.map(player => ({ ...player, alive: player.seat !== 4 })) };
     const result = await provider.decide(current, task, { gameId: 'g', playerId: 'p', requestId: 'r', requestTask: 'ability' });
     expect(result.answer).toEqual(answer);
     const payload = JSON.parse(fake.calls[0]!.messages[1]!.content);
@@ -95,8 +94,8 @@ describe('Alsaahir 通用类型猜测任务', () => {
     expect(payload.taskGuide).toMatch(/阵营/);
     expect(payload.taskGuide).toMatch(/伪装/);
     expect(payload.self.role).toBe('empath');
-    expect(payload.self.table.find((player: { seat: number }) => player.seat === 4)).toMatchObject({ alive: false });
+    expect(payload.board.find((player: { seat: number }) => player.seat === 4)).toMatchObject({ alive: false });
     expect(payload).not.toHaveProperty('roster');
-    expect(prompts.contentVersion).toBe('player-2026-12-19.1');
+    expect(prompts.contentVersion).toBe('player-2026-12-26.1');
   });
 });

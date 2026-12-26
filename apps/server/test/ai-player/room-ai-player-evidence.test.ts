@@ -174,13 +174,16 @@ it('recovers pre-startup chat and pushes only current-seat deliveries through th
     const input = () => JSON.stringify(snapshotPlayerContext({ ...store.read(), ...state }));
     const before = input();
     const revision = store.read().revision;
-    const original = store.read().log.filter(row => row.kind === 'chat');
-    expect(original).toMatchObject([
-      { from: { kind: 'spectator', id: spectator.id, name: spectator.displayName }, to: 1, text: quote },
+    const originalPrivate = store.read().privateChat;
+    const originalPublic = store.read().publicChat;
+    expect(originalPrivate).toMatchObject([
+      { channel: 'direct', from: { kind: 'spectator', id: spectator.id, name: spectator.displayName }, to: 1, text: quote },
+    ]);
+    expect(originalPublic).toMatchObject([
       { from: { kind: 'storyteller', id: host.id, name: host.displayName }, text: quote },
     ]);
-    expect(original[0]?.id).not.toBe(original[1]?.id);
-    expect(original[1]).not.toHaveProperty('to');
+    expect(originalPrivate[0]?.id).not.toBe(originalPublic[0]?.id);
+    expect(originalPublic[0]).not.toHaveProperty('to');
     expect(playerScriptRoleIds(snapshot)).toEqual(roles);
     const expectedCategories = ['townsfolk', 'townsfolk', 'townsfolk', 'minion', 'demon'];
     const expectedReferences = roles.map((id, index) => [id, expectedCategories[index]]);
@@ -210,7 +213,7 @@ it('recovers pre-startup chat and pushes only current-seat deliveries through th
     expect(live).toHaveLength(1);
     const replay = await binding.read();
     expect(replay.events).toContainEqual(live[0]);
-    expect(store.read().log.at(-1)).toMatchObject({ from: 1, to: { kind: 'storyteller', id: host.id }, text: '发送给说书人的回话。' });
+    expect(store.read().privateChat.at(-1)).toMatchObject({ from: 1, to: { kind: 'storyteller', id: host.id }, text: '发送给说书人的回话。' });
     await expect(app.bindSeatHistory(observer, roomId, gameId, 2).read()).rejects.toMatchObject({ code: 'forbidden' });
     await expect(app.bindSeatHistory(spectator, roomId, gameId, 1).read()).rejects.toMatchObject({ code: 'forbidden' });
     await expect(app.bindSeatHistory(observer, roomId, 'other-game', 1).read()).rejects.toMatchObject({ code: 'game-not-started' });
@@ -219,15 +222,16 @@ it('recovers pre-startup chat and pushes only current-seat deliveries through th
     unsubscribe();
     const rebuilt = createSeatFactsStore(binding);
     await rebuilt.initialize();
-    expect(rebuilt.read().log.filter(row => row.kind === 'chat')).toEqual([
-      ...original, expect.objectContaining({ id: expect.any(String), text: '发送给说书人的回话。' }),
+    expect(rebuilt.read().privateChat).toEqual([
+      ...originalPrivate, expect.objectContaining({ id: expect.any(String), text: '发送给说书人的回话。' }),
     ]);
+    expect(rebuilt.read().publicChat).toEqual(originalPublic);
     await direct(spectator, observer, '离开前送达。');
     await disconnected.poll();
-    expect(disconnected.read().log.at(-1)).toMatchObject({ from: { kind: 'spectator', id: spectator.id }, text: '离开前送达。' });
+    expect(disconnected.read().privateChat.at(-1)).toMatchObject({ from: { kind: 'spectator', id: spectator.id }, text: '离开前送达。' });
     await group(host, '随后公开送达。');
     await disconnected.poll();
-    expect(disconnected.read().log.at(-1)).toMatchObject({ text: '随后公开送达。' });
+    expect(disconnected.read().publicChat.at(-1)).toMatchObject({ text: '随后公开送达。' });
     disconnected.dispose();
     rebuilt.dispose();
   } finally { runtime.dispose(); }

@@ -136,12 +136,14 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
         const actor = { id: member.accountId, displayName: member.displayName };
         const persona = seatPersona(content.personas.cards, member.personaId, options.random ?? Math.random);
         const trace = options.traces?.bind({ gameId, roomId: view.id, actorId: actor.id, actorKind: 'player', seat });
-        const turns = createSeatTurns({ gameId, onSettlement: trace?.settle, playerId: actor.id, now: options.now, scope: { seats: table, roleIds: scriptRoleIds, maxBubbles: persona.maxBubbles },
+        let snapshot: SnapshotDto | undefined;
+        const day = () => snapshot?.game?.dayNumber ?? 0;
+        const turns = createSeatTurns({ gameId, onSettlement: trace?.settle, playerId: actor.id, now: options.now, day,
+          scope: { seats: table, selfSeat: seat, roleIds: scriptRoleIds, maxBubbles: persona.maxBubbles },
           initialState: createInitialPlayerState(table.filter(number => number !== seat), { cardId: persona.id }) });
         room.cleanup.push(turns.dispose);
         const facts = createSeatFactsStore(options.application.bindSeatHistory(actor, view.id, gameId, seat));
         room.cleanup.push(facts.dispose);
-        let snapshot: SnapshotDto | undefined;
         let refreshing: { full: boolean; done: Promise<void> } | undefined;
         function refresh(full: boolean): Promise<void> {
           if (refreshing) {
@@ -155,7 +157,6 @@ export function createRoomAiRuntime(options: RoomAiRuntimeOptions) {
           refreshing = { full, done };
           return done;
         }
-        const day = () => snapshot?.game?.dayNumber ?? 0;
         const provider = authBreaker.wrapPlayer(options.createPlayer({ roomId: view.id, gameId, memberId: actor.id, ownerId: view.hostId,
           aiSeatCount: bots.length,
           onTrace: trace?.observe, signal: usage.signal, scriptRoleIds, scriptRoles: cards,

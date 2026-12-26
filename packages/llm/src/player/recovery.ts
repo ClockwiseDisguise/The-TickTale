@@ -179,7 +179,7 @@ function recoverAnswer(value: unknown, task: PlayerTask, scope: StateScope, fixe
 
   if (Object.hasOwn(row, 'silent')) throw new Error('行动不可使用 silent');
   const fields = {
-    choosePlayers: ['seats'], chooseRole: ['roleId'], chooseAlignment: ['alignment'], nominate: ['targetSeat'],
+    choosePlayers: ['seats'], chooseRole: ['roleId'], chooseAlignment: ['alignment'], nominate: ['targetSeat', 'motive'],
     vote: ['raised', 'useDeadVote', 'votes'], ability: ['optionId'], teamGuess: ['guesses'], confirm: [],
   } as const;
   const allowed = row.kind === 'skip' ? ['kind'] : ['kind', ...fields[task.kind]];
@@ -189,7 +189,7 @@ function recoverAnswer(value: unknown, task: PlayerTask, scope: StateScope, fixe
 /** State is ancillary: validate each independent field with the existing parser. */
 function recoverPatch(value: unknown, state: PlayerState, scope: StateScope, fixes: Set<string>, allowMemory: boolean): PlayerStatePatch {
   if (!isRow(value)) { fixes.add('update'); return {}; }
-  const row = pick(value, ['memory', 'strategy', 'persona'], 'update', fixes);
+  const row = pick(value, ['memory', 'strategy'], 'update', fixes);
   const result: Row = {};
   const validate = (patch: Row, path: string): PlayerStatePatch | undefined => {
     try { return parseStatePatch(patch, state, scope); }
@@ -202,16 +202,33 @@ function recoverPatch(value: unknown, state: PlayerState, scope: StateScope, fix
   };
 
   if (!allowMemory && Object.hasOwn(row, 'memory')) fixes.add('update.memory');
-  const memory = allowMemory ? section('memory', ['notebook']) : undefined;
-  if (memory !== undefined && Object.hasOwn(memory, 'notebook')) {
-    const patch = validate({ memory: { notebook: memory.notebook } }, 'update.memory.notebook');
-    if (patch?.memory !== undefined) result.memory = patch.memory;
+  const memory = allowMemory ? section('memory', ['thesis', 'reads']) : undefined;
+  if (memory !== undefined) {
+    const accepted: Row = {};
+    if (Object.hasOwn(memory, 'thesis')) {
+      const patch = validate({ memory: { thesis: memory.thesis } }, 'update.memory.thesis');
+      if (patch?.memory?.thesis !== undefined) accepted.thesis = patch.memory.thesis;
+    }
+    if (Object.hasOwn(memory, 'reads')) {
+      if (!isRow(memory.reads)) fixes.add('update.memory.reads');
+      else {
+        const reads: Row = {};
+        for (const [seatKey, entry] of Object.entries(memory.reads)) {
+          const patch = validate({ memory: { reads: { [seatKey]: entry } } }, `update.memory.reads.${seatKey}`);
+          if (patch?.memory?.reads !== undefined && Object.hasOwn(patch.memory.reads, seatKey)) {
+            reads[seatKey] = patch.memory.reads[seatKey];
+          }
+        }
+        if (Object.keys(reads).length > 0) accepted.reads = reads;
+      }
+    }
+    if (Object.keys(accepted).length > 0) result.memory = accepted;
   }
 
-  const strategy = section('strategy', ['bluff', 'stance', 'disclose', 'push', 'note']);
+  const strategy = section('strategy', ['bluff', 'stance', 'disclose', 'push', 'whisperIntent', 'note']);
   if (strategy !== undefined) {
     const accepted: Row = {};
-    for (const key of ['bluff', 'stance', 'disclose', 'push', 'note'] as const) {
+    for (const key of ['bluff', 'stance', 'disclose', 'push', 'whisperIntent', 'note'] as const) {
       if (!Object.hasOwn(strategy, key)) continue;
       let candidate = strategy[key];
       if (key === 'bluff' && isRow(candidate)) {
@@ -219,27 +236,14 @@ function recoverPatch(value: unknown, state: PlayerState, scope: StateScope, fix
         const bluff = candidate as Row;
         if (isRow(bluff.exit)) bluff.exit = pick(bluff.exit, ['when', 'line', 'how'], 'update.strategy.bluff.exit', fixes);
       }
-      if (key === 'push' && isRow(candidate)) candidate = pick(candidate, ['target'], 'update.strategy.push', fixes);
+      if (key === 'push' && isRow(candidate)) candidate = pick(candidate, ['target', 'day', 'reason'], 'update.strategy.push', fixes);
+      if (key === 'whisperIntent' && isRow(candidate)) candidate = pick(candidate, ['target', 'topic', 'day'], 'update.strategy.whisperIntent', fixes);
       const patch = validate({ strategy: { [key]: candidate } }, `update.strategy.${key}`);
       if (patch?.strategy !== undefined) Object.assign(accepted, patch.strategy);
     }
     if (Object.keys(accepted).length > 0) result.strategy = accepted;
   }
 
-  const persona = section('persona', ['mood']);
-  if (persona !== undefined && Object.hasOwn(persona, 'mood')) {
-    if (!isRow(persona.mood)) fixes.add('update.persona.mood');
-    else {
-      const mood = pick(persona.mood, ['kind', 'intensity'], 'update.persona.mood', fixes);
-      const accepted: Row = {};
-      for (const key of ['kind', 'intensity'] as const) {
-        if (!Object.hasOwn(mood, key)) continue;
-        const patch = validate({ persona: { mood: { [key]: mood[key] } } }, `update.persona.mood.${key}`);
-        if (patch?.persona?.mood !== undefined) Object.assign(accepted, patch.persona.mood);
-      }
-      if (Object.keys(accepted).length > 0) result.persona = { mood: accepted };
-    }
-  }
   return parseStatePatch(result, state, scope);
 }
 

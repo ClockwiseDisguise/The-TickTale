@@ -11,7 +11,7 @@ const initialState = createInitialPlayerState([2, 3], { cardId: 'pink-elf' });
 const scope = { seats: [1, 2, 3], roleIds: ['imp'] };
 function output(call: PlayerCallOptions, answer: SpeechAnswer = { say: ['线索。'] }) {
   return { gameId: call.gameId, playerId: call.playerId, requestId: call.requestId, answer,
-    update: { strategy: { note: call.requestId }, persona: { mood: { kind: 'eager' as const } } } };
+    update: { strategy: { note: call.requestId }, memory: { thesis: '我先核对线索' } } };
 }
 function fixture(timing = fixtureTiming) {
   let now = 0, eligible = true;
@@ -53,8 +53,8 @@ it('prepares a full detached draft early and commits it once after the opening d
   expect(f.sends).toEqual([]);
   await f.at(1500);
   expect(f.sends).toEqual([{ id: 'open', at: 1500, say: '线索。' }]);
-  expect(f.completed).toMatchObject([{ kind: 'speech-ready', requestId: 'open', result: { update: { strategy: { note: 'open' }, persona: { mood: { kind: 'eager' } } } } }]);
-  expect(f.turns.get('a')!.read()).toMatchObject({ revision: 1, state: { strategy: { note: 'open' }, persona: { mood: { kind: 'eager' } } } });
+  expect(f.completed).toMatchObject([{ kind: 'speech-ready', requestId: 'open', result: { update: { strategy: { note: 'open' }, memory: { thesis: '我先核对线索' } } } }]);
+  expect(f.turns.get('a')!.read()).toMatchObject({ revision: 1, state: { strategy: { note: 'open' }, memory: { thesis: '我先核对线索' } } });
 });
 
 it('enforces opening and ordinary public spacing without a personal cooldown while allowing a silent update without cooldown', async () => {
@@ -131,7 +131,8 @@ it('discards a prepared draft when a mandatory operation acquires the same coord
   const outcome = await turns.run({
     task: { kind: 'vote', nominator: 1, nominee: 2, isDead: false, canRaise: true, deadVoteAvailable: false },
     requestId: 'ballot', requestTask: 'vote', priority: 'mandatory', refresh: async () => {}, valid: () => true,
-    generate: async (_, call) => ({ ...output(call), answer: { kind: 'vote', raised: false, useDeadVote: false } }),
+    generate: async (_, call) => ({ ...call, update: { strategy: { note: call.requestId } },
+      answer: { kind: 'vote', raised: false, useDeadVote: false } }),
     write: async () => ({ gameId: 'g', playerId: 'a', operationId: 'ballot', accepted: true }), lookup: async () => 'unknown',
   });
   await f.at(3000);

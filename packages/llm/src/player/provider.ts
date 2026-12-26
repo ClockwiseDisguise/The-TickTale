@@ -142,10 +142,10 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
   let cached: { role: PlayerContext['self']['role']; alignment: PlayerContext['self']['alignment'];
     bluffRoleId: string | null; playerCount: number; fixed: FixedPrompt } | undefined;
 
-  function fixedPrompt({ self: { role, alignment, table }, strategy }: PlayerContext): FixedPrompt {
+  function fixedPrompt({ self: { role, alignment }, board, strategy }: PlayerContext): FixedPrompt {
     const selected = strategy.bluff?.roleId ?? null;
     const bluffRoleId = selected === role ? null : selected;
-    const playerCount = table.length;
+    const playerCount = board.length;
     if (cached && cached.role === role && cached.alignment === alignment && cached.bluffRoleId === bluffRoleId
       && cached.playerCount === playerCount) return cached.fixed;
     const fixed = buildFixedPrompt(content, { ...script, perceivedRole: role, perceivedAlignment: alignment, bluffRoleId, playerCount });
@@ -237,11 +237,11 @@ export function createLlmPlayer(options: LlmPlayerOptions): LlmPlayer {
       const initialDeadline = lightweightDecision ? turnDeadlineFor('disabled') : requestedDeadline;
       ensureActive(initialDeadline);
       const initialSize = checkCapacity(initialMessages);
-      const scope = { seats: context.self.table.map(seat => seat.seat), roleIds: fixed.scriptRoleIds,
+      const scope = { seats: context.board.map(seat => seat.seat), selfSeat: context.self.seat, day: context.day, roleIds: fixed.scriptRoleIds,
         maxBubbles: content.personas.cards[context.persona.cardId]!.maxBubbles };
-      const origin = { day: context.self.day, ...(task.kind === 'speech' && { speechOpportunityId: requestId }) };
+      const origin = { day: context.day, ...(task.kind === 'speech' && { speechOpportunityId: requestId }) };
 
-      const traceOrigin = { task: requestTask, requestId, day: context.self.day, roleId: context.self.role,
+      const traceOrigin = { task: requestTask, requestId, day: context.day, roleId: context.self.role,
         promptDigest: content.prompts.digest, contentDigest: content.strategies.digest };
       let credentials: readonly LlmModelCredential[];
       try {

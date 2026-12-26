@@ -106,9 +106,13 @@ it('refunds an unsent whisper reservation, keeping the next dispatched request c
   const budget = createRoomAiBudget({ ...playerTiming, directRequestsPerConversation: 1, optionalRequestsPerDay: 1 });
   budget.openWhisper(1, 'a', 'b', 'first');
   const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
-  const ctx: PlayerContext = { self: { seat: 1, name: '甲', role: 'chef', alignment: 'good', alive: true, day: 1, phase: 'day',
-    table: [1, 2].map(seat => ({ seat, name: String(seat), alive: true })) }, information: [], actions: [], log: [],
-    ...createInitialPlayerState([2], { cardId: 'pink-elf' }) };
+  const ctx: PlayerContext = {
+    day: 1, phase: 'day',
+    self: { seat: 1, name: '甲', role: 'chef', alignment: 'good', alive: true, deadVoteAvailable: true },
+    board: [1, 2].map(seat => ({ seat, name: String(seat), ...(seat === 1 ? { isSelf: true as const } : {}), alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false })),
+    publicLedger: { days: [] }, publicChat: [], privateChat: [], information: [], actions: [],
+    ...createInitialPlayerState([2], { cardId: 'pink-elf' }),
+  };
   let clock = 0;
   const fetch = vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify({ update: {}, answer: { silent: true } }) } }] }));
   const player = createLlmPlayer({ content, now: () => clock, fetch, scriptRoleIds: ['chef'], scriptRoles: playerPublicRoleCards(['chef']),
@@ -157,9 +161,13 @@ it('retains the nomination reservation across an aborted createLlmPlayer call un
   const budget = createRoomAiBudget();
   const content = await loadRoomPlayerContent(createOfficialRegistry().all().map(role => role.id));
   const seats = [1, 2, 3];
-  const ctx: PlayerContext = { self: { seat: 1, name: '甲', role: 'chef', alignment: 'good', alive: true, day: 1, phase: 'day',
-    table: seats.map(seat => ({ seat, name: String(seat), alive: true })) }, information: [], actions: [], log: [],
-    ...createInitialPlayerState([2, 3], { cardId: 'pink-elf' }) };
+  const ctx: PlayerContext = {
+    day: 1, phase: 'day',
+    self: { seat: 1, name: '甲', role: 'chef', alignment: 'good', alive: true, deadVoteAvailable: true },
+    board: seats.map(seat => ({ seat, name: String(seat), ...(seat === 1 ? { isSelf: true as const } : {}), alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false })),
+    publicLedger: { days: [] }, publicChat: [], privateChat: [], information: [], actions: [],
+    ...createInitialPlayerState([2, 3], { cardId: 'pink-elf' }),
+  };
   let releaseBody!: () => void;
   const body = new Promise<void>(resolve => { releaseBody = resolve; });
   const payload = { choices: [{ message: { content: JSON.stringify({ update: {}, answer: { kind: 'skip' } }) } }] };

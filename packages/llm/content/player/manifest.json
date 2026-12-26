@@ -1,6 +1,6 @@
 {
-  "protocolVersion": "player-turn-v6",
-  "contentVersion": "player-2026-12-19.1",
+  "protocolVersion": "ticktale-ai-player",
+  "contentVersion": "player-2026-12-26.1",
   "shared": {
     "common": "shared/common.md",
     "output": "shared/output.md",

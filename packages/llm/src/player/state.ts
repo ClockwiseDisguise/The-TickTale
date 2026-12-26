@@ -1,38 +1,50 @@
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, seatLeans, voteIntents,
-  type PersonaSelection, type PlayerBluff, type PlayerState, type PlayerStatePatch, type SeatBoardEntry,
-  type StateScope, strategyStances,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, seatLeans, strategyStances, voteIntents,
+  type PersonaSelection, type PlayerBluff, type PlayerState, type PlayerStatePatch, type StateScope,
+  type SubjectiveSeatNote,
 } from './types.js';
-import { keys, member, object, optional, text } from './validation.js';
+import { integer, keys, member, object, optional, text } from './validation.js';
 
 type BluffPatch = NonNullable<NonNullable<PlayerStatePatch['strategy']>['bluff']>;
 
+const MAX_THESIS_CHARS = 240;
+const MAX_SEAT_NOTE_CHARS = 80;
+
+function trimChars(value: string, maxChars: number): string {
+  const points = [...value];
+  return points.length <= maxChars ? value : points.slice(-maxChars).join('');
+}
+
 export function createInitialPlayerState(_otherSeats: readonly number[], persona: PersonaSelection): PlayerState {
   return {
-    memory: { notebook: '', board: {} },
-    strategy: { bluff: null, stance: 'watch', disclose: 'others-only', push: null, note: '' },
-    persona: { cardId: persona.cardId, mood: { kind: 'calm', intensity: 1 } },
+    memory: { thesis: '', reads: {} },
+    strategy: { bluff: null, stance: 'watch', disclose: 'others-only', push: null, whisperIntent: null, note: '' },
+    persona: { cardId: persona.cardId },
   };
 }
 
-function parseBoard(value: unknown, scope: StateScope): Readonly<Record<string, SeatBoardEntry | null>> {
+function parseReads(value: unknown, scope: StateScope): Readonly<Record<string, SubjectiveSeatNote | null>> {
   const row = object(value);
   const validSeats = new Set(scope.seats.map(String));
-  const result: Record<string, SeatBoardEntry | null> = {};
+  const selfSeatKey = scope.selfSeat === undefined ? undefined : String(scope.selfSeat);
+  const result: Record<string, SubjectiveSeatNote | null> = {};
   for (const [seatKey, entry] of Object.entries(row)) {
-    if (!validSeats.has(seatKey)) throw new Error(`update.memory.board 含无效座号 ${seatKey}`);
+    if (!validSeats.has(seatKey)) throw new Error(`update.memory.reads 含无效座号 ${seatKey}`);
+    if (selfSeatKey !== undefined && seatKey === selfSeatKey) {
+      throw new Error(`update.memory.reads 不可记录自身座号 ${seatKey}`);
+    }
     if (entry === null) {
       result[seatKey] = null;
       continue;
     }
     const item = object(entry);
-    keys(item, ['claim', 'info', 'lean', 'vote', 'note'], `update.memory.board.${seatKey}`);
+    keys(item, ['claim', 'info', 'lean', 'vote', 'note'], `update.memory.reads.${seatKey}`);
     result[seatKey] = {
       ...optional(item, 'claim', text),
       ...optional(item, 'info', text),
       ...optional(item, 'lean', lean => member(lean, seatLeans)),
       ...optional(item, 'vote', vote => member(vote, voteIntents)),
-      ...optional(item, 'note', text),
+      ...optional(item, 'note', note => trimChars(text(note), MAX_SEAT_NOTE_CHARS)),
     };
   }
   return result;
@@ -40,10 +52,10 @@ function parseBoard(value: unknown, scope: StateScope): Readonly<Record<string, 
 
 function parseMemory(value: unknown, scope: StateScope): NonNullable<PlayerStatePatch['memory']> {
   const row = object(value);
-  keys(row, ['notebook', 'board'], 'update.memory');
+  keys(row, ['thesis', 'reads'], 'update.memory');
   return {
-    ...optional(row, 'notebook', text),
-    ...optional(row, 'board', board => parseBoard(board, scope)),
+    ...optional(row, 'thesis', value => trimChars(text(value), MAX_THESIS_CHARS)),
+    ...optional(row, 'reads', reads => parseReads(reads, scope)),
   };
 }
 
@@ -82,7 +94,10 @@ function parseBluff(value: unknown, before: PlayerBluff | null, scope: StateScop
 
 function parseStrategy(value: unknown, before: PlayerState, scope: StateScope): NonNullable<PlayerStatePatch['strategy']> {
   const row = object(value);
-  keys(row, ['bluff', 'stance', 'disclose', 'push', 'note'], 'update.strategy');
+  keys(row, ['bluff', 'stance', 'disclose', 'push', 'whisperIntent', 'note'], 'update.strategy');
+  // Stamp new intentions at generation time. Subsequent state-store validation preserves that stamp.
+  const recordedDay = (intent: Record<string, unknown>) => scope.day === undefined
+    ? optional(intent, 'day', day => integer(day, 0)) : { day: integer(scope.day, 0) };
   return {
     ...optional(row, 'bluff', value => parseBluff(value, before.strategy.bluff, scope)),
     ...optional(row, 'stance', stance => member(stance, strategyStances)),
@@ -90,45 +105,45 @@ function parseStrategy(value: unknown, before: PlayerState, scope: StateScope): 
     ...optional(row, 'push', value => {
       if (value === null) return null;
       const push = object(value);
-      keys(push, ['target'], 'update.strategy.push');
-      return { target: member(push.target, scope.seats) };
-    }),
-    ...optional(row, 'note', text),
-  };
-}
-
-function parsePersona(value: unknown): NonNullable<PlayerStatePatch['persona']> {
-  const row = object(value);
-  keys(row, ['mood'], 'update.persona');
-  return {
-    ...optional(row, 'mood', value => {
-      const mood = object(value);
-      keys(mood, ['kind', 'intensity'], 'update.persona.mood');
+      keys(push, ['target', 'day', 'reason'], 'update.strategy.push');
       return {
-        ...optional(mood, 'kind', kind => member(kind, moodKinds)),
-        ...optional(mood, 'intensity', intensity => member(intensity, moodIntensities)),
+        target: member(push.target, scope.seats),
+        ...recordedDay(push),
+        ...optional(push, 'reason', text),
       };
     }),
+    ...optional(row, 'whisperIntent', value => {
+      if (value === null) return null;
+      const intent = object(value);
+      keys(intent, ['target', 'topic', 'day'], 'update.strategy.whisperIntent');
+      const target = member(intent.target, scope.seats);
+      if (scope.selfSeat !== undefined && target === scope.selfSeat) {
+        throw new Error('update.strategy.whisperIntent.target 不可为自身座号');
+      }
+      const topic = text(intent.topic).trim();
+      if (!topic) throw new Error('update.strategy.whisperIntent.topic 不可为空');
+      return { target, topic: trimChars(topic, MAX_SEAT_NOTE_CHARS), ...recordedDay(intent) };
+    }),
+    ...optional(row, 'note', text),
   };
 }
 
 /** Validate and copy the model's requested labels without interpreting their meaning. */
 export function parseStatePatch(value: unknown, before: PlayerState, scope: StateScope): PlayerStatePatch {
   const row = object(value);
-  keys(row, ['memory', 'strategy', 'persona'], 'update');
+  keys(row, ['memory', 'strategy'], 'update');
   return {
     ...optional(row, 'memory', value => parseMemory(value, scope)),
     ...optional(row, 'strategy', value => parseStrategy(value, before, scope)),
-    ...optional(row, 'persona', parsePersona),
   };
 }
 
-function mergeBoard(
-  before: Readonly<Record<string, SeatBoardEntry>> | undefined,
-  patch: Readonly<Record<string, SeatBoardEntry | null>> | undefined,
-): Readonly<Record<string, SeatBoardEntry>> | undefined {
+function mergeReads(
+  before: Readonly<Record<string, SubjectiveSeatNote>>,
+  patch: Readonly<Record<string, SubjectiveSeatNote | null>> | undefined,
+): Readonly<Record<string, SubjectiveSeatNote>> {
   if (patch === undefined) return before;
-  const next: Record<string, SeatBoardEntry> = { ...(before ?? {}) };
+  const next: Record<string, SubjectiveSeatNote> = { ...before };
   for (const [seatKey, entry] of Object.entries(patch)) {
     if (entry === null) {
       delete next[seatKey];
@@ -140,10 +155,9 @@ function mergeBoard(
 }
 
 function mergeMemory(before: PlayerState['memory'], patch: NonNullable<PlayerStatePatch['memory']>): PlayerState['memory'] {
-  const board = mergeBoard(before.board, patch.board);
   return {
-    notebook: patch.notebook ?? before.notebook,
-    ...(board === undefined ? {} : { board }),
+    thesis: patch.thesis ?? before.thesis,
+    reads: mergeReads(before.reads, patch.reads),
   };
 }
 
@@ -160,14 +174,12 @@ function mergeBluff(before: PlayerBluff | null, patch: BluffPatch | null | undef
 }
 
 export function applyStatePatch(before: PlayerState, patch: PlayerStatePatch, scope: StateScope): PlayerState {
-  const { memory, strategy, persona } = parseStatePatch(patch, before, scope);
+  const { memory, strategy } = parseStatePatch(patch, before, scope);
   return {
     memory: memory === undefined ? before.memory : mergeMemory(before.memory, memory),
     strategy: strategy === undefined ? before.strategy : {
       ...before.strategy, ...strategy, bluff: mergeBluff(before.strategy.bluff, strategy.bluff),
     },
-    persona: persona === undefined ? before.persona : {
-      ...before.persona, ...persona, mood: { ...before.persona.mood, ...persona.mood },
-    },
+    persona: { cardId: before.persona.cardId },
   };
 }

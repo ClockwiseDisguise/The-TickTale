@@ -17,7 +17,7 @@ function loadCases(corpus: Corpus): readonly QualityCase[] {
 }
 
 function matches(item: QualityCase, { input }: QualityCall) {
-  return input.self.day === item.day && input.self.seat === item.seat && input.task.kind === item.task
+  return input.day === item.day && input.self.seat === item.seat && input.task.kind === item.task
     && (!item.channel || (input.task.kind === 'speech' && input.task.channel === item.channel));
 }
 

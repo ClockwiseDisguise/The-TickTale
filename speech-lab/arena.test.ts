@@ -8,16 +8,20 @@ test('同一公开前缀只增强指定发言任务，不引用私聊或未投�
   const wire = (task: object) => JSON.stringify({ messages: [
     { role: 'system', content: '原有规则' },
     { role: 'user', content: JSON.stringify({
-      self: { seat: 2, day: 2 },
+      day: 2, self: { seat: 2 },
       task,
-      publicLog: [
-        { day: 1, entries: [
-          { kind: 'chat', from: 2, text: '我还想等一轮' },
-          { kind: 'public', text: '处决4号：举手赞成 3号；未举手赞成 2号。' },
+      publicLedger: { days: [], yesterdayNominations: [
+        { nominator: 3, nominee: 4, votes: 1, yesVoters: [3], outcome: 'failed' },
+      ] },
+      publicChat: [
+        { day: 1, entries: [{ from: 2, text: '我还想等一轮' }] },
+        { day: 2, entries: [
+          { from: 1, text: '2 号，你会举手吗？' },
+          { from: 2, text: '11号，我听见了。' },
+          { from: 6, text: '12号，你会举手吗？' },
         ] },
-        { day: 2, entries: [{ kind: 'chat', from: 1, text: '2号，你会举手吗？' }] },
       ],
-      privateLog: [{ day: 2, entries: [{ kind: 'chat', from: 5, text: '2号，你的私聊呢？' }] }],
+      privateChat: [{ day: 2, entries: [{ channel: 'direct', from: 5, text: '2号，你的私聊呢？' }] }],
       persona: { style: ['直率'], stress: '说短句' },
     }) },
   ] });
@@ -32,7 +36,8 @@ test('同一公开前缀只增强指定发言任务，不引用私聊或未投�
   assert.equal(request('reply').task.prompt, '轮到你了\n想想前面的发言。');
   assert.equal(request('reply').publicContext.最近点名提问.seat, 1);
   assert.equal(request('memory').publicContext.本席公开原话.text, '我还想等一轮');
-  assert.match(request('memory').publicContext.公开票型.text, /未举手赞成 2号/u);
+  assert.deepEqual(request('memory').publicContext.公开票型,
+    { day: 1, nominator: 3, nominee: 4, votes: 1, yesVoters: [3], outcome: 'failed' });
   assert.deepEqual(request('style').publicContext.本席表达习惯, ['直率']);
   for (const focus of ['reply', 'memory', 'style'] as const) {
     assert.doesNotMatch(JSON.stringify(request(focus).publicContext), /私聊/u);
@@ -127,7 +132,7 @@ test('短题只给模拟网关发送同一公开前缀，逐侧检查暂停，�
     const wire = JSON.parse(init.body);
     assert.equal(wire.max_tokens, 768);
     const prompt = wire.messages[1].content;
-    assert.doesNotMatch(prompt, /不可见的未来回答|privateLog|roleId|winner|variant/u);
+    assert.doesNotMatch(prompt, /不可见的未来回答|privateChat|roleId|winner|variant/u);
     requests.push(prompt);
     const answer = requests.length % 2 ? { silent: true } : { say: ['先听我旁边的。'] };
     return Response.json({ choices: [{ message: { content: JSON.stringify({ update: {}, answer }) } }] });
@@ -136,7 +141,11 @@ test('短题只给模拟网关发送同一公开前缀，逐侧检查暂停，�
   for (let i = 0; i < requests.length; i += 2) {
     const a = JSON.parse(requests[i]!);
     const b = JSON.parse(requests[i + 1]!);
-    assert.deepEqual(a.publicLog, b.publicLog);
+    assert.ok(a.publicChat.length);
+    assert.deepEqual(a.publicChat, b.publicChat);
+    assert.deepEqual(a.publicLedger, b.publicLedger);
+    assert.deepEqual(a.dayCourt, b.dayCourt);
+    assert.deepEqual(a.board, b.board);
     assert.deepEqual(a.self, b.self);
     assert.deepEqual(a.persona, b.persona);
     assert.equal(a.task.prompt, undefined);

@@ -3,11 +3,21 @@ import { createInitialPlayerState, type PlayerContext } from '@ticktale/llm/play
 import { defaultAnswer } from '../../src/application/ai-player/runtime/room-ai-actions.js';
 
 function context(role: string, seat = 1, alignment: 'good' | 'evil' = 'evil'): PlayerContext {
-  return { self: { seat, name: '本席', role, alignment, alive: true, day: 1, phase: 'night',
-    table: [1, 2, 3, 4, 5].map(seat => ({ seat, name: String(seat), alive: seat !== 4 })) },
+  return {
+    day: 1,
+    phase: 'night',
+    self: { seat, name: '本席', role, alignment, alive: true, deadVoteAvailable: true },
+    board: [1, 2, 3, 4, 5].map(s => ({
+      seat: s, name: String(s), ...(s === seat ? { isSelf: true as const } : {}),
+      alive: s !== 4, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false,
+    })),
+    publicLedger: { days: [] },
+    publicChat: [],
+    privateChat: [],
     information: [{ id: 'r', day: 0, phase: 'night', text: '正式认识', recognition: { demon: 1, minions: [2] } }],
-    actions: [{ id: 'choice', day: 0, phase: 'night', text: '上夜选择', targetSeats: [3] }], log: [],
-    ...createInitialPlayerState([2, 3, 4, 5], { cardId: 'test' }) };
+    actions: [{ id: 'choice', day: 0, phase: 'night', text: '上夜选择', targetSeats: [3] }],
+    ...createInitialPlayerState([2, 3, 4, 5], { cardId: 'test' }),
+  };
 }
 const one = { kind: 'choosePlayers', candidates: [1, 2, 4, 3, 5], min: 1, max: 1 } as const;
 

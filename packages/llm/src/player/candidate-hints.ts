@@ -3,8 +3,8 @@ import type { ActionCandidateHint, PlayerActionTask, PlayerContext } from './typ
 export function buildActionCandidateHints(context: PlayerContext, task: PlayerActionTask): ActionCandidateHint[] {
   const candidates = task.kind === 'choosePlayers' ? task.candidates : task.kind === 'ability'
     ? task.options.flatMap(option => option.targetSeats ?? []) : [];
-  const table = new Map(context.self.table.map(row => [row.seat, row]));
-  const recognition = context.information.findLast(row => row.recognition)?.recognition;
+  const boardBySeat = new Map(context.board.map(row => [row.seat, row]));
+  const recognition = context.self.recognition ?? context.information.findLast(row => row.recognition)?.recognition;
   const teammates = new Map<number, 'demon' | 'minion'>();
   const recognitionCandidates = new Map<number, 'demon' | 'minion'>();
   if (context.self.alignment === 'evil' && recognition && 'demons' in recognition) {
@@ -27,12 +27,14 @@ export function buildActionCandidateHints(context: PlayerContext, task: PlayerAc
     }
   }
   return [...new Set(candidates)].flatMap(seat => {
-    const player = table.get(seat);
+    const player = boardBySeat.get(seat);
     if (!player) return [];
     const knownTeammate = teammates.get(seat);
     const recognitionCandidate = recognitionCandidates.get(seat);
     const days = previous.get(seat);
-    return [{ seat, alive: player.alive,
+    return [{
+      seat,
+      alive: player.alive,
       ...(seat === context.self.seat ? { isSelf: true as const } : {}),
       ...(knownTeammate ? { knownTeammate } : {}),
       ...(recognitionCandidate ? { recognitionCandidate } : {}),

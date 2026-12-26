@@ -2,22 +2,60 @@ import { describe, expect, it } from 'vitest';
 import { journalCategory, type JournalEntry, type JournalEvent, type StorytellerQuestion } from '@ticktale/core';
 import { buildStorytellerContext, projectPromptContext, type StorytellerPromptContext } from '../src/storyteller/prompts/context.js';
 import { buildStorytellerPrompt, MAX_STORYTELLER_PROMPT_CHARS } from '../src/storyteller/prompts/prompt.js';
-import { splitPlayerLog } from '../src/player/history.js';
+import { extractOwnStatements, selectPrivateChatForPrompt, selectPublicChatForPrompt } from '../src/player/history.js';
+import { snapshotPlayerContext } from '../src/player/context.js';
+import { context as playerContext } from './player-fixtures.js';
 
-it('keeps directed chats and evil chats in the private history projection', () => {
-  const entries = [
-    { id: '1', kind: 'public', text: '公开事件' },
-    { id: '2', kind: 'chat', from: 1, to: 0, text: '私聊' },
-    { id: '3', kind: 'chat', from: 2, text: '公聊' },
-    { id: '4', kind: 'chat', channel: 'evil', from: 1, text: '邪恶密谈' },
-    { id: '5', kind: 'death', text: '死亡事件' },
-  ] as const;
-  const { publicLog, privateLog } = splitPlayerLog(entries.map(row => ({ ...row, day: 1, phase: 'day' })));
-  expect(publicLog).toEqual([{ day: 1, phase: 'day', entries: [
-    { kind: 'public', text: '公开事件' }, { kind: 'chat', from: 2, text: '公聊' }, { kind: 'death', text: '死亡事件' },
+it('retains signed settled totals for both today and yesterday', () => {
+  const input = playerContext();
+  const round = { nominator: 1, nominee: 2, votes: -1, yesVoters: [4], outcome: 'failed' as const };
+  const snapshot = snapshotPlayerContext({
+    ...input, day: 2, dayCourt: { ...input.dayCourt!, day: 2, rounds: [{ ...round, index: 1, threshold: 3 }] },
+    publicLedger: { days: [], yesterdayNominations: [round] },
+  });
+  expect(snapshot.dayCourt?.rounds[0]?.votes).toBe(-1);
+  expect(snapshot.publicLedger.yesterdayNominations?.[0]?.votes).toBe(-1);
+});
+
+it('folds only the day exceeding 60 lines in 25-line increments', () => {
+  const rows = (day: number, length: number) => Array.from({ length }, (_, index) => ({
+    day, phase: 'day' as const, from: 1, id: `${day}-${index}`, text: String(index),
+  }));
+  const today = (count: number) => selectPublicChatForPrompt([...rows(2, 40), ...rows(3, count)], 3);
+  expect(today(60).map(group => group.entries.length)).toEqual([40, 60]);
+  expect(today(61)[0]).toEqual(today(60)[0]);
+  expect(today(61)[1]?.entries[0]?.text).toBe('25');
+  expect(today(85)[1]?.entries[0]?.text).toBe('25');
+  expect(today(86)[1]?.entries[0]?.text).toBe('50');
+});
+
+it('limits each direct conversation and the evil channel separately including own statements', () => {
+  const chat = Array.from({ length: 13 }, (_, index) => {
+    const row = { day: 3, phase: 'day' as const, id: String(index), text: String(index) };
+    return [
+      { ...row, channel: 'direct' as const, from: index % 2 ? 2 : 1, to: index % 2 ? 1 : 2 },
+      { ...row, channel: 'evil' as const, from: 1 },
+    ];
+  }).flat();
+  chat.splice(1, 0, { ...chat[0]!, from: 1, to: 3, channel: 'direct', text: '另一人' });
+  const entries = selectPrivateChatForPrompt(chat, 3)[0]!.entries;
+  expect(entries).toHaveLength(25);
+  expect(entries.slice(0, 3).map(entry => entry.text)).toEqual(['另一人', '1', '1']);
+  expect(extractOwnStatements([], chat, 1).some(row => row.text === '0')).toBe(false);
+});
+
+it('groups public chat and private/evil chat separately with append-only day retention', () => {
+  const publicChat = [{ id: '3', day: 1, phase: 'day' as const, from: 2, text: '公聊' }];
+  const privateChat = [
+    { id: '2', day: 1, phase: 'day' as const, channel: 'direct' as const, from: 1, to: 0, text: '私聊' },
+    { id: '4', day: 1, phase: 'day' as const, channel: 'evil' as const, from: 1, text: '邪恶密谈' },
+  ];
+  expect(selectPublicChatForPrompt(publicChat, 1)).toEqual([{ day: 1, phase: 'day', entries: [
+    { from: 2, text: '公聊' },
   ] }]);
-  expect(privateLog).toEqual([{ day: 1, phase: 'day', entries: [
-    { kind: 'chat', from: 1, to: 0, text: '私聊' }, { kind: 'chat', channel: 'evil', from: 1, text: '邪恶密谈' },
+  expect(selectPrivateChatForPrompt(privateChat, 1)).toEqual([{ day: 1, phase: 'day', entries: [
+    { channel: 'direct', from: 1, to: 0, text: '私聊' },
+    { channel: 'evil', from: 1, text: '邪恶密谈' },
   ] }]);
 });
 

@@ -174,32 +174,32 @@ it.each([
   expect(fake.calls).toHaveLength(1);
 });
 
-it('sends two messages with the complete log and task contract, then binds returned IDs locally', async () => {
+it('sends two messages with the complete structured context and task contract, then binds returned IDs locally', async () => {
   const base = context();
   const long = Array.from({ length: 23 }, (_, i) => ({
-    ...base.log[1]!, id: `line-${i}`, text: ` ${i} ${'未删节的历史\n'.repeat(160)} `,
+    ...base.publicChat[0]!, id: `line-${i}`, text: ` ${i} ${'未删节的历史\n'.repeat(160)} `,
   }));
-  const input = { ...base, log: [base.log[0]!, ...long, long[0]!] };
+  const input = { ...base, publicChat: [...base.publicChat, ...long] };
   const fake = model(silent);
   await expect(player({ fetch: fake.fetch }).speak(input, speech, speechCall)).resolves.toEqual({ ...silent, ...binding });
   const { messages } = fake.calls[0]!;
   expect(messages.map(message => message.role)).toEqual(['system', 'user']);
   expect(messages[1]!.content.length).toBeGreaterThan(16_000);
   expect(messages[1]!.content).not.toContain(binding.requestId);
-  const { task, contract, persona: personaBlock, mood: moodBlock, myPastStatements,
-    roleStrategies, alignmentGuide, publicLog, privateLog, ...blocks } = JSON.parse(messages[1]!.content);
-  const { persona: _statePersona, log, ...stateBlocks } = input;
+  const { task, contract, persona: personaBlock, myPastStatements,
+    roleStrategies, alignmentGuide, publicChat, privateChat, ...blocks } = JSON.parse(messages[1]!.content);
+  const { persona: _statePersona, publicChat: rawPublicChat, privateChat: _rawPrivateChat, ...stateBlocks } = input;
   const publicScript = JSON.parse(messages[0]!.content.split('## 本局公开剧本\n\n')[1]!.split('\n')[0]!);
   expect(alignmentGuide).toBe(content.prompts.shared.alignments.good);
-  expect(expandHistory(publicLog)).toEqual(withoutRecordIds(log));
-  expect(privateLog).toEqual([]);
+  expect(expandHistory(publicChat)).toEqual(withoutRecordIds(rawPublicChat));
+  expect(privateChat).toEqual([]);
   expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions) })
-    .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions) });
+    .toEqual({ ...stateBlocks, information: withoutRecordIds(input.information), actions: withoutRecordIds(input.actions).map(row => ({ ...row, actor: 'me' })) });
   expect(publicScript.standardSetup).toEqual({ townsfolk: 3, outsider: 0, minion: 1, demon: 1 });
   expect(myPastStatements).toEqual([]);
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
   expect(personaBlock).toEqual(cardProjection);
-  expect(moodBlock).toEqual(input.persona.mood);
+  expect(messages[1]!.content).not.toContain('"mood"');
   expect(messages[0]!.content).toContain(content.prompts.shared.output);
   expect(messages[0]!.content).toContain(content.prompts.speech.guide);
   expect(roleStrategies.own).toEqual({ roleId: 'empath', text: '共情者打法' });
@@ -207,9 +207,9 @@ it('sends two messages with the complete log and task contract, then binds retur
   expect(contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
 });
 
-it('accepts repeated and contradictory speech and preserves requested notebook text', async () => {
+it('accepts repeated and contradictory speech and preserves requested thesis text', async () => {
   const say = ['我是共情者，查到三名恶魔。', '我不是共情者，查到三名恶魔。查到三名恶魔。'];
-  const output = { update: { memory: { notebook: '[D1公聊] 3号发言相互矛盾' } }, answer: { say } };
+  const output = { update: { memory: { thesis: '我怀疑3号发言相互矛盾' } }, answer: { say } };
   const fake = model(output);
   await expect(player({ fetch: fake.fetch }).speak(context(), speech, speechCall)).resolves.toEqual({ ...output, ...binding });
   expect(fake.calls).toHaveLength(1);
@@ -244,7 +244,11 @@ it('omits internal record, account and persona IDs from every physical request w
     text: ' 原话里的 id=abc 不做改写。 ' };
   const input = { ...context(),
     information: [{ id: 'private-information-record-key', day: 1, phase: 'night' as const, text: '正式信息' }],
-    actions: [{ id: 'private-action-record-key', day: 1, phase: 'night' as const, text: '正式操作' }], log: [entry, entry] };
+    actions: [{ id: 'private-action-record-key', day: 1, phase: 'night' as const, text: '正式操作' }],
+    privateChat: [
+      { id: 'private-chat-record-key', day: 1, phase: 'day' as const, channel: 'direct' as const, from: entry.from, to: entry.to, text: entry.text },
+      { id: 'private-chat-record-key', day: 1, phase: 'day' as const, channel: 'direct' as const, from: entry.from, to: entry.to, text: entry.text },
+    ] };
   const saved = structuredClone(input);
   const task = { kind: 'speech', channel: 'direct', trigger: 'reply', to: peer } as const;
   const [primary] = await credentials();
@@ -258,8 +262,8 @@ it('omits internal record, account and persona IDs from every physical request w
     for (const value of ['private-peer-account-key','private-host-account-key','private-chat-record-key',
       'private-information-record-key','private-action-record-key','pink-elf']) expect(messages[1]!.content).not.toContain(value);
     expect(user.information[0].entries).toEqual([{ text: '正式信息' }]);
-    expect(user.actions[0].entries).toEqual([{ text: '正式操作' }]);
-    expect(user.privateLog[0].entries).toEqual(Array.from({ length: 2 }, () => ({ kind: 'chat',
+    expect(user.actions[0].entries).toEqual([{ actor: 'me', text: '正式操作' }]);
+    expect(user.privateChat[0].entries).toEqual(Array.from({ length: 2 }, () => ({ channel: 'direct',
       from: { kind: 'storyteller', name: '说书人' }, to: { kind: 'spectator', name: '观众' }, text: entry.text })));
     expect(user.task.to).toEqual({ kind: 'spectator', name: '观众' });
     expect(user.persona).not.toHaveProperty('cardId');
@@ -272,7 +276,7 @@ it('omits internal record, account and persona IDs from every physical request w
 });
 
 it('caps nomination and voting at 512 tokens while speech and confirmation keep their default budget', async () => {
-  const voting = { update: { persona: { mood: { kind: 'uneasy' } } }, answer: { kind: 'vote', raised: true, useDeadVote: false } };
+  const voting = { update: { strategy: { stance: 'watch' } }, answer: { kind: 'vote', raised: true, useDeadVote: false } };
   const nomination = { update: {}, answer: { kind: 'nominate', targetSeat: 4 } };
   const fake = model(silent, voting, nomination, confirm);
   const provider = player({ fetch: fake.fetch });
@@ -369,12 +373,12 @@ it('uses a 30-second non-thinking timeout for lightweight decisions even with ex
   }
 });
 
-it('keeps a legal decision and existing notebook when the model returns a well-formed forbidden memory patch', async () => {
-  const input = { ...context(), memory: { notebook: '已有线索' } };
-  const fake = model({ update: { memory: { notebook: '试图覆盖' }, strategy: { stance: 'watch' } }, answer: loweredVote.answer });
+it('keeps a legal decision and existing thesis when the model returns a well-formed forbidden memory patch', async () => {
+  const input = { ...context(), memory: { thesis: '已有线索', reads: {} } };
+  const fake = model({ update: { memory: { thesis: '试图覆盖' }, strategy: { stance: 'watch' } }, answer: loweredVote.answer });
   const output = await player({ fetch: fake.fetch }).decide(input, vote, voteCall);
   expect(output).toEqual({ ...binding, update: { strategy: { stance: 'watch' } }, answer: loweredVote.answer });
-  expect(applyStatePatch(input, output.update, { seats: [1, 2, 3, 4, 5], roleIds: scriptRoleIds }).memory.notebook).toBe('已有线索');
+  expect(applyStatePatch(input, output.update, { seats: [1, 2, 3, 4, 5], selfSeat: 2, roleIds: scriptRoleIds }).memory.thesis).toBe('已有线索');
   expect(fake.calls).toHaveLength(1);
 });
 
@@ -503,13 +507,13 @@ it('drops an incomplete advisory bluff instead of retrying a valid silent answer
 
 it('delivers a complete speech with a missing outer brace and records only canonical recovery diagnostics', async () => {
   const parsed: unknown[] = [];
-  const response = { update: { memory: { notebook: '保留的记录', notebook_note: 'discard-private-value' } }, answer: { say: ['合法发言。'] } };
+  const response = { update: { memory: { thesis: '保留的记录', notebook_note: 'discard-private-value' } }, answer: { say: ['合法发言。'] } };
   let calls = 0;
   const output = await player({ fetch: async () => {
     calls++;
     return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(response).slice(0, -1) } }] }));
   }, onTrace: () => ({ complete() {}, parsed(event) { parsed.push(event); } }) }).speak(context(), speech, speechCall);
-  expect(output).toEqual({ ...binding, update: { memory: { notebook: '保留的记录' } }, answer: { say: ['合法发言。'] } });
+  expect(output).toEqual({ ...binding, update: { memory: { thesis: '保留的记录' } }, answer: { say: ['合法发言。'] } });
   expect(calls).toBe(1);
   expect(parsed).toEqual([expect.objectContaining({ status: 'succeeded', result: expect.objectContaining({ recovery: expect.any(Object) }) })]);
   expect(JSON.stringify(parsed)).not.toContain('discard-private-value');
@@ -639,13 +643,13 @@ it('snapshots caller context, task, binding and script cards before same-tick mu
   ids.pop();
 
   const base = context();
-  const liveLog = base.log.map(row => ({ ...row, forbidden: 'host-only-log' }));
-  const input = { ...base, log: liveLog, forbidden: 'host-only-context' };
+  const liveChat = base.publicChat.map(row => ({ ...row, forbidden: 'host-only-log' }));
+  const input = { ...base, publicChat: liveChat, forbidden: 'host-only-context' };
   const candidates = [{ id: 'allowed', description: ' 原行动 ', forbidden: 'host-only-option' }];
   const task = { kind: 'ability' as const, options: candidates, forbidden: 'host-only-task' };
   const call = { ...abilityCall };
   const pending = provider.decide(input, task, call);
-  liveLog[0]!.text = ' 改写的日志 ';
+  liveChat[0]!.text = ' 改写的日志 ';
   candidates[0]!.id = 'changed';
   call.requestId = '改写的请求';
   waiting.resolve();
@@ -656,7 +660,7 @@ it('snapshots caller context, task, binding and script cards before same-tick mu
   expect(fixed.scriptRoleIds).toEqual(scriptRoleIds);
   expect(fixed.scriptRoles).toEqual(expectedRoles);
   const user = JSON.parse(messages[1]!.content);
-  expect(expandHistory(user.publicLog)).toEqual(withoutRecordIds(base.log));
+  expect(user.publicLedger).toEqual(base.publicLedger);
   expect(user.task.options).toEqual([{ id: 'allowed', description: ' 原行动 ' }]);
   expect(messages[1]!.content).not.toContain('host-only');
 });
@@ -669,7 +673,7 @@ it('reuses the shared system through task, history and perceived identity change
   const input = context();
   await provider.speak(input, speech, speechCall);
   await provider.decide(input, { kind: 'confirm' }, abilityCall);
-  await provider.speak({ ...input, log: [...input.log, { ...input.log[1]!, id: 'chat-extra' }] }, speech, speechCall);
+  await provider.speak({ ...input, publicChat: [...input.publicChat, { ...input.publicChat[0]!, id: 'chat-extra' }] }, speech, speechCall);
   await provider.speak({ ...input, self: { ...input.self, role: 'imp', alignment: 'evil' } }, speech, speechCall);
   const [initial, changedTask, changedLog, changedIdentity] = fake.calls.map(call => call.messages[0]!.content);
   expect(changedTask).toBe(initial);
@@ -687,8 +691,7 @@ it('sends only the perceived-role and current bluff cards as the host changes it
       cards: { ...content.strategies.cards, soldier: '士兵打法', chef: '厨师打法' } } } });
   const input = context();
   for (const [index, roleId] of [null, 'imp', 'imp', 'soldier', 'empath', null].entries()) {
-    await provider.speak({ ...input, log: [...input.log, { ...input.log[0]!, id: 'extra-' + index }],
-      persona: { ...input.persona, mood: { kind: index % 2 ? 'calm' : 'pressed', intensity: 1 } },
+    await provider.speak({ ...input, publicChat: [...input.publicChat, { ...input.publicChat[0]!, id: 'extra-' + index }],
       strategy: { ...input.strategy, note: '本轮笔记 ' + index, bluff: roleId === null ? null : {
         roleId, why: 'cover', stage: index % 2 ? 'planned' : 'claimed', exit: { when: '需要退水时', line: '我重新说明。' },
       } } }, speech, speechCall);

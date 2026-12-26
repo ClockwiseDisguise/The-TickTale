@@ -6,9 +6,9 @@ import { context } from './player-fixtures.js';
 it('preserves evil-group routing when copying a speech task and its authorized model history', () => {
   expect(snapshotPlayerTask({ kind: 'speech', channel: 'evil', trigger: 'reply' })).toEqual({ kind: 'speech', channel: 'evil', trigger: 'reply' });
   const input = context();
-  const line = { id: 'evil-1', day: 1, phase: 'day', kind: 'chat', channel: 'evil', from: 3, text: '群内计划' } as const;
-  const snapshot = snapshotPlayerContext({ ...input, log: [line] });
-  expect(snapshot.log).toEqual([line]);
+  const line = { id: 'evil-1', day: 1, phase: 'day', channel: 'evil', from: 3, text: '群内计划' } as const;
+  const snapshot = snapshotPlayerContext({ ...input, privateChat: [line] });
+  expect(snapshot.privateChat).toEqual([line]);
 });
 
 describe('parseSpeechAnswer', () => {

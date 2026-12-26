@@ -100,7 +100,7 @@ it('keeps evil-group messages labeled as private without advancing the public sp
   const store = createSeatFactsStore(fixture.binding);
   try {
     await store.initialize();
-    expect(store.read().log.at(-1)).toMatchObject({ channel: 'evil', text: '群内计划' });
+    expect(store.read().privateChat.at(-1)).toMatchObject({ channel: 'evil', text: '群内计划' });
     expect(store.publicCursor()).toBe(publicLine.id);
   } finally { store.dispose(); }
 });
@@ -136,14 +136,12 @@ it('merges concurrent history and live deliveries by publication order and stabl
   await initializing;
 
   const initial = store.read();
-  expect(initial.log.map(row => [row.kind, row.text])).toEqual([
-    ['chat', raw], ['death', expect.stringContaining('2号死亡')], ['chat', raw], ['chat', raw],
+  expect(initial.privateChat).toEqual([expect.objectContaining({ channel: 'direct', from: spectator, to: 1, text: raw })]);
+  expect(initial.publicChat.map(row => [row.from, row.text])).toEqual([
+    [storyteller, raw], [2, raw],
   ]);
-  expect(initial.log[0]).toMatchObject({ from: spectator, to: 1 });
-  expect(initial.log[2]).toMatchObject({ from: storyteller });
-  expect(initial.log[2]).not.toHaveProperty('to');
-  expect(new Set(initial.log.map(row => row.id)).size).toBe(4);
-  expect(initial.log.every(row => !('publishOrder' in row))).toBe(true);
+  expect(initial.board.find(row => row.seat === 2)).toMatchObject({ seat: 2 });
+  expect(initial.publicChat.every(row => !('publishOrder' in row))).toBe(true);
   fixture.send({ ...direct, entry: { ...direct.entry, body: '同一ID的重放' } });
   expect(store.read()).toEqual(initial);
 
@@ -152,7 +150,8 @@ it('merges concurrent history and live deliveries by publication order and stabl
   fixture.send(chat(8, 3, '关闭之后'));
   const rebuilt = createSeatFactsStore(fixture.binding);
   await rebuilt.initialize();
-  expect(rebuilt.read().log).toEqual(initial.log);
+  expect(rebuilt.read().publicChat).toEqual(initial.publicChat);
+  expect(rebuilt.read().privateChat).toEqual(initial.privateChat);
   rebuilt.dispose();
 });
 
@@ -192,7 +191,7 @@ it('polls an authorized head without rebuilding 20,000 rows, and recovers a miss
   await store.poll();
   expect(store.diedToday()).toBe(true);
   expect(store.publicCursor()).toBe(missed.entry.id);
-  expect(store.read().log.map(row => row.id)).toEqual([...history.map(row => row.id), missed.entry.id]);
+  expect(store.read().publicChat.map(row => row.id)).toEqual(history.map(row => row.id));
   await store.refresh();
   expect(fixture.binding.read).toHaveBeenLastCalledWith(undefined);
   store.dispose();
@@ -213,7 +212,7 @@ it('forces an authoritative read when a final refresh arrives during a condition
   await Promise.all([polling, finalRefresh]);
   expect(fixture.binding.read).toHaveBeenLastCalledWith(undefined);
   expect(store.revision()).not.toBe(originalRevision);
-  expect(store.read().log.map(row => row.text)).toEqual(['提交前到达']);
+  expect(store.read().publicChat.map(row => row.text)).toEqual(['提交前到达']);
   store.dispose();
 });
 
@@ -231,7 +230,7 @@ it('coalesces initialization, retries a failed read, and drains an invalidation 
   fixture.send();
   resolveRetry(seatHistory());
   await retry;
-  expect(store.read().log[0]?.text).toContain('后来。');
+  expect(store.read().publicLedger.days[0]?.publicEvents?.[0]).toContain('后来。');
   expect(fixture.binding.subscribe).toHaveBeenCalledOnce();
   store.dispose();
 });

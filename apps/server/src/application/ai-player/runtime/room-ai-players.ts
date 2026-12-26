@@ -215,18 +215,17 @@ export function createRoomAiPlayers(options: RoomAiPlayersOptions) {
       requestTask: plan.task.kind === 'vote' ? 'vote' : plan.task.kind === 'nominate' ? 'nomination' : 'ability',
       valid: () => !disposed && match() && currentRevision(),
       generate(snapshot, call) {
-        const facts = seat.facts();
+        const { revision: _revision, ...facts } = seat.facts();
         // Authorized seat facts receive committed chat before its room notification.
         if (plan.voteId) state.consideredSpeechSeq = state.nomineeSpeechSeq;
-        revision = facts.revision;
+        revision = _revision;
         if (state.optional) {
           state.optional.revision = revision;
           state.optional.phase = phaseKey(current(seat)!.game!);
         }
-        const { self, information, actions, log } = facts;
         nomination?.beginAsk();
         startedModel = true;
-        const request = seat.decide({ self, information, actions, log, ...snapshot.state }, plan.task, call);
+        const request = seat.decide({ ...facts, ...snapshot.state }, plan.task, call);
         if (nomination) nomination.providerDone = request.then(() => {}, () => {});
         return request;
       },

@@ -2,7 +2,7 @@ import { maxSpeechBubbles, maxSpeechCodePoints, parseSpeechAnswer, visibleSpeech
 import { allowsDecisionSkip, canRaiseVote, parseDecisionAnswer, roleChoices } from './decision.js';
 import { parseStatePatch } from './state.js';
 import {
-  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, moodIntensities, moodKinds, seatLeans, voteIntents,
+  bluffExitMethods, bluffReasons, bluffStages, disclosureModes, nominationMotives, seatLeans, voteIntents,
   type PlayerActionAnswer, type PlayerActionTask, type PlayerState, type PlayerTask, type SpeechAnswer,
   type StateScope, strategyStances, type TurnOutput,
 } from './types.js';
@@ -10,11 +10,10 @@ import { keys, object } from './validation.js';
 
 export const turnContractOutline = [
   '只输出 {"update":{…},"answer":{…}}，两键必填，所有对象禁止额外键。update 各项可省略，无变化用 {}。',
-  `座位号取自 self.table，角色 ID 取自 scriptRoleIds。contract.allowMemory 为 true 时才可写 memory:{notebook?:字符串,board?:{"座号":{claim?:字符串,info?:字符串,lean?:${seatLeans.join('|')},vote?:${voteIntents.join('|')},note?:字符串}|null}}（board 按座号与字段增量合并，只写有变化的座位与字段）。`,
-  `strategy 可含 stance（${strategyStances.join('|')}）、disclose（${disclosureModes.join('|')}）、push（null 或 {target:座位号}）、note（字符串）、bluff。`,
+  `座位号取自 board，角色 ID 取自 scriptRoleIds。contract.allowMemory 为 true 时才可写 memory:{thesis?:第一人称简短主线推理,reads?:{"他席座号":{claim?:字符串,info?:字符串,lean?:${seatLeans.join('|')},vote?:${voteIntents.join('|')},note?:短评}|null}}（reads 禁止写自身座号，按座号与字段增量合并）。`,
+  `strategy 可含 stance（${strategyStances.join('|')}）、disclose（${disclosureModes.join('|')}）、push（null 或 {target:座位号,day?:天,reason?:短因}）、whisperIntent（null 或 {target:他席座号,topic:私聊目的,day?:天}）、note（字符串）、bluff。`,
   `bluff 为 null 或对象。新建或更换伪装必填 roleId、why（${bluffReasons.join('|')}）、stage（${bluffStages.join('|')}）；延续 contract.priorBluffRole 可局部更新。`,
   `bluff 可选 reading（字符串或 null）、exit（null 或对象，可含 when、line 字符串及 how：${bluffExitMethods.join('|')}）。`,
-  `persona 仅含 mood 对象，其可选键为 kind（${moodKinds.join('|')}）、intensity（数字 ${moodIntensities.join('|')}）。`,
   'answer 选用 contract.answer.oneOf 中的一种形状。单值字段列出候选数组时只取其中一项。say、mentions、seats、guesses 返回数组。',
   `say 每条为非空单行 NFC 可见字符串，最多 ${maxSpeechCodePoints} 个 Unicode 码点，无首尾空白、控制字符或不可见格式字符。`,
 ].join('\n');
@@ -57,12 +56,14 @@ function alternatives(...variants: readonly JsonSchema[]): JsonSchema {
 }
 
 const stringSchema = { type: 'string' } as const;
+const intSchema = { type: 'integer', minimum: 0 } as const;
 const seatSchema = { $ref: '#/$defs/seat' } as const;
 const roleIdSchema = { $ref: '#/$defs/roleId' } as const;
 const nullSchema = { type: 'null' } as const;
 
-function patchSchema(state: PlayerState, roleIds: readonly string[], { allowMemory }: { allowMemory: boolean }) {
+function patchSchema(state: PlayerState, roleIds: readonly string[], scope: StateScope, allowMemory: boolean) {
   const priorRole = state.strategy.bluff?.roleId;
+  const peers = scope.seats.filter(seat => seat !== scope.selfSeat);
   const bluffFields = {
     why: choice(bluffReasons), stage: choice(bluffStages), reading: alternatives(nullSchema, stringSchema),
     exit: alternatives(nullSchema, shape({ when: stringSchema, line: stringSchema, how: choice(bluffExitMethods) })),
@@ -76,37 +77,44 @@ function patchSchema(state: PlayerState, roleIds: readonly string[], { allowMemo
   });
 
   const strategy = shape({
-    bluff: alternatives(nullSchema, sameRole, replacement), stance: choice(strategyStances),
-    disclose: choice(disclosureModes), push: alternatives(nullSchema, shape({ target: seatSchema }, ['target'])), note: stringSchema,
+    bluff: alternatives(nullSchema, sameRole, replacement),
+    stance: choice(strategyStances),
+    disclose: choice(disclosureModes),
+    push: alternatives(nullSchema, shape({ target: seatSchema, day: intSchema, reason: stringSchema }, ['target'])),
+    whisperIntent: alternatives(nullSchema, shape({
+      target: choice(peers), topic: { ...stringSchema, pattern: '\\S' }, day: intSchema,
+    }, ['target', 'topic'])),
+    note: stringSchema,
   });
-  const persona = shape({ mood: shape({ kind: choice(moodKinds), intensity: choice(moodIntensities) }) });
-  const boardEntry = alternatives(nullSchema, shape({
+  const readEntry = alternatives(nullSchema, shape({
     claim: stringSchema, info: stringSchema, lean: choice(seatLeans), vote: choice(voteIntents), note: stringSchema,
   }));
-  const boardSchema = { type: 'object', additionalProperties: boardEntry } as const;
-  return shape({ ...(allowMemory ? { memory: shape({ notebook: stringSchema, board: boardSchema }) } : {}), strategy, persona });
+  const readsSchema = { type: 'object', propertyNames: choice(peers.map(String)), additionalProperties: readEntry } as const;
+  return shape({ ...(allowMemory ? { memory: shape({ thesis: stringSchema, reads: readsSchema }) } : {}), strategy });
 }
 
-function actionShape(kind: PlayerActionAnswer['kind'], fields: Properties = {}): JsonSchema {
+function actionShape(kind: PlayerActionAnswer['kind'], fields: Properties = {}, requiredFields?: readonly string[]): JsonSchema {
   const properties: Properties = { kind: { const: kind }, ...fields };
-  return shape(properties, Object.keys(properties));
+  return shape(properties, requiredFields ?? Object.keys(properties));
 }
 
 function actionSchema(task: PlayerActionTask): JsonSchema {
   switch (task.kind) {
     case 'teamGuess':
       return alternatives(task.candidates.length > 0 && actionShape(task.kind, {
-        guesses: { type: 'array', minItems: 1, maxItems: task.candidates.length, uniqueItems: true,
+        guesses: {
+          type: 'array', minItems: 1, maxItems: task.candidates.length, uniqueItems: true,
           items: shape({ target: choice(task.candidates), team: choice(['minion', 'demon']) }, ['target', 'team']),
-          // Each public seat occurs at most once even when its proposed type differs.
           allOf: task.candidates.map(target => ({ contains: shape({ target: { const: target }, team: choice(['minion', 'demon']) }, ['target']), minContains: 0, maxContains: 1 })),
         },
       }), actionShape('skip'));
     case 'choosePlayers':
       return actionShape(task.kind, {
-        seats: { type: 'array', items: choice(task.candidates), minItems: task.min, maxItems: task.max, uniqueItems: true,
-            ...(task.requiredSeats?.length && { allOf: task.requiredSeats.map(seat => ({ contains: { const: seat } })) }),
-          ...(task.allowedCounts && { anyOf: task.allowedCounts.map(count => ({ minItems: count, maxItems: count })) }) },
+        seats: {
+          type: 'array', items: choice(task.candidates), minItems: task.min, maxItems: task.max, uniqueItems: true,
+          ...(task.requiredSeats?.length && { allOf: task.requiredSeats.map(seat => ({ contains: { const: seat } })) }),
+          ...(task.allowedCounts && { anyOf: task.allowedCounts.map(count => ({ minItems: count, maxItems: count })) }),
+        },
       });
     case 'chooseRole':
       return actionShape(task.kind, { roleId: choice(roleChoices(task)) });
@@ -114,18 +122,23 @@ function actionSchema(task: PlayerActionTask): JsonSchema {
       return actionShape(task.kind, { alignment: choice(task.candidates) });
     case 'nominate':
       return alternatives(
-        task.candidates.length > 0 && actionShape(task.kind, { targetSeat: choice(task.candidates) }),
+        task.candidates.length > 0 && actionShape(task.kind, {
+          targetSeat: choice(task.candidates),
+          motive: choice(nominationMotives),
+        }, ['kind', 'targetSeat']),
         allowsDecisionSkip(task) && actionShape('skip'),
       );
     case 'vote': {
       const needsConsent = task.isDead && task.consumeDeadVote !== false;
-      const numeric = (raised: boolean) => shape({kind: {const: 'vote'}, raised: {const: raised}, useDeadVote: {const: raised && needsConsent},
-        votes: raised ? {type: 'integer', minimum: 1, maximum: task.maxVotes ?? 1} : {const: 0}},
-        raised && needsConsent ? ['kind', 'votes', 'useDeadVote'] : ['kind', 'votes']);
+      const numeric = (raised: boolean) => shape({
+        kind: { const: 'vote' }, raised: { const: raised }, useDeadVote: { const: raised && needsConsent },
+        votes: raised ? { type: 'integer', minimum: 1, maximum: task.maxVotes ?? 1 } : { const: 0 },
+      }, raised && needsConsent ? ['kind', 'votes', 'useDeadVote'] : ['kind', 'votes']);
       return alternatives(
         canRaiseVote(task) && actionShape(task.kind, { raised: { const: true }, useDeadVote: { const: needsConsent } }),
         actionShape(task.kind, { raised: { const: false }, useDeadVote: { const: false } }),
-        task.maxVotes !== undefined && canRaiseVote(task) && numeric(true), task.maxVotes !== undefined && numeric(false),
+        task.maxVotes !== undefined && canRaiseVote(task) && numeric(true),
+        task.maxVotes !== undefined && numeric(false),
       );
     }
     case 'ability':
@@ -157,7 +170,7 @@ export function buildTurnContract(task: PlayerTask, state: PlayerState, scope: S
     $defs: {
       seat: choice(scope.seats), roleId: choice(roleIds),
     },
-    ...shape({ update: patchSchema(state, roleIds, { allowMemory: task.kind === 'speech' }), answer }, ['update', 'answer']),
+    ...shape({ update: patchSchema(state, roleIds, scope, task.kind === 'speech'), answer }, ['update', 'answer']),
   };
 }
 
@@ -178,11 +191,11 @@ function turnAnswerChoices(task: PlayerTask, maxBubbles: number) {
     case 'chooseAlignment':
       return [{ kind: task.kind, alignment: task.candidates }];
     case 'nominate':
-      return [...(task.candidates.length ? [{ kind: task.kind, targetSeat: task.candidates }] : []),
+      return [...(task.candidates.length ? [{ kind: task.kind, targetSeat: task.candidates, motive: `可选 ${nominationMotives.join('|')}` }] : []),
         ...(allowsDecisionSkip(task) ? [{ kind: 'skip' }] : [])];
     case 'vote':
       return [...(canRaiseVote(task) ? [{ kind: task.kind, raised: true, useDeadVote: task.isDead && task.consumeDeadVote !== false,
-        ...(task.maxVotes !== undefined && task.maxVotes > 1 ? {votes: {min: 1, max: task.maxVotes}} : {}) }] : []),
+        ...(task.maxVotes !== undefined && task.maxVotes > 1 ? { votes: { min: 1, max: task.maxVotes } } : {}) }] : []),
         { kind: task.kind, raised: false, useDeadVote: false }];
     case 'ability':
       return [...(task.options.length ? [{ kind: task.kind, optionId: task.options.map(option => option.id) }] : []),
@@ -193,6 +206,9 @@ function turnAnswerChoices(task: PlayerTask, maxBubbles: number) {
 }
 
 export function buildDynamicTurnContract(task: PlayerTask, state: PlayerState, maxBubbles = maxSpeechBubbles) {
-  return { allowMemory: task.kind === 'speech', priorBluffRole: state.strategy.bluff?.roleId ?? null,
-    answer: { oneOf: turnAnswerChoices(task, maxBubbles) } };
+  return {
+    allowMemory: task.kind === 'speech',
+    priorBluffRole: state.strategy.bluff?.roleId ?? null,
+    answer: { oneOf: turnAnswerChoices(task, maxBubbles) },
+  };
 }

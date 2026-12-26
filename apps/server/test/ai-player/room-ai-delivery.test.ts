@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Application, ChatEvent, SeatChatReceipt } from '@ticktale/communication';
 import { requestChatCompletion, type ChatFetch } from '@ticktale/llm';
-import { createInitialPlayerState, type LlmPlayer, type PlayerSelf } from '@ticktale/llm/player';
+import { createInitialPlayerState, type LlmPlayer, type SelfAnchor } from '@ticktale/llm/player';
 import { RoomError } from '@ticktale/room';
 import type { GameDto, SnapshotDto } from '@ticktale/protocol';
 import { fixtureTiming } from './scheduling-test-timing.js';
@@ -68,12 +68,15 @@ function fixture(stage = 'chat', budget = createRoomAiBudget({ ...fixtureTiming,
       setup: { times: { vote: 5 } }, game: { id: 'g', lifecycle: 'running', dayNumber: snapshotDays.get(row.accountId) ?? day, phase: 'day', dayStage: stage, self: { seat },
         players: roster.flatMap(member => member.seat === null ? [] : [{ seat: member.seat, alive: !dead.has(member.accountId) }]),
         journalHead: 0, phaseDeadline: 800_000, nominations: Array(pastNominations), pendingNomination: nomination, ...windowFlags } }) as unknown as SnapshotDto;
-    const self: PlayerSelf = { seat, name: row.displayName, role: null, alignment: null, alive: true, day: 1, phase: 'day',
-      table: members.flatMap(entry => entry.seat === null ? [] : [{ seat: entry.seat, name: entry.displayName, alive: true }]) };
+    const self: SelfAnchor = { seat, name: row.displayName, role: null, alignment: null, alive: true, deadVoteAvailable: true };
+    const board = members.flatMap(entry => entry.seat === null ? [] : [{
+      seat: entry.seat, name: entry.displayName, ...(entry.seat === seat ? { isSelf: true as const } : {}),
+      alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false,
+    }]);
     seats.set(row.accountId, { actor: { id: row.accountId, displayName: row.displayName }, snapshot,
-      facts: () => ({ revision: 'facts', self, information: [], actions: [], log: [] }),
+      facts: () => ({ revision: 'facts', day: 1, phase: 'day', self, board, publicLedger: { days: [] }, publicChat: [], privateChat: [], information: [], actions: [] }),
       refresh: async () => {}, speak: spoke,
-      turns: createSeatTurns({ gameId: 'g', playerId: row.accountId, scope: { seats: self.table.map(row => row.seat), roleIds: ['imp'] },
+      turns: createSeatTurns({ gameId: 'g', playerId: row.accountId, scope: { seats: board.map(row => row.seat), selfSeat: seat, roleIds: ['imp'] },
         now: () => clock, initialState: createInitialPlayerState([1, seat === 2 ? 3 : 2], { cardId: 'pink-elf' }) }) });
   }
   const delivery = createRoomAiDelivery({ application, roomId: 'room', gameId: 'g', seats, budget,
@@ -685,7 +688,9 @@ it('debounces human lines, wakes named listeners in order and keeps routing meta
   expect(f.sends.map(row => row.body)).toEqual(['我退水，还是刚才那句话。', '我退水，还是刚才那句话。']);
   const [context, task] = f.spoke.mock.calls[0]!;
   expect(task).toEqual({ kind: 'speech', channel: 'public', trigger: 'proactive' });
-  expect(Object.keys(context).sort()).toEqual(['actions', 'information', 'log', 'memory', 'persona', 'self', 'strategy']);
+  expect(Object.keys(context).sort()).toEqual([
+    'actions', 'board', 'day', 'information', 'memory', 'persona', 'phase', 'privateChat', 'publicChat', 'publicLedger', 'self', 'strategy',
+  ]);
   await f.delivery.dispose();
 });
 

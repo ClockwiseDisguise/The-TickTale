@@ -1,20 +1,24 @@
 # AI 玩家状态与局部更新
 
-每席拥有独立的 `PlayerState`，保存 `memory`、`strategy` 和 `persona`。[模型上下文](../../../packages/llm/src/player/types.ts)在此基础上补入 `self`、`information`、`actions` 和 `log`。这些对局事实来自服务端，模型没有改写接口。
+每席拥有独立的 `PlayerState`，保存 `memory`、`strategy` 和只读的 `persona.cardId`。[模型上下文](../../../packages/llm/src/player/types.ts)在此基础上补入本席身份 `self`、座位事实 `board`、当日庭审 `dayCourt`、公开账本 `publicLedger`、正式收件 `information`、本人操作 `actions` 和可见聊天。这些对局事实来自服务端，模型没有改写接口。
 
 ## 跨天保留线索
 
 白天讨论中，4 号先自称洗衣妇，第二天又改口。第三天的提示词已经收起第一天的聊天原文。此时模型可以对照自己此前记下的说法和最新发言，决定是否追问。若早先没有记录，模型不能假设自己仍然看得到整段原文。
 
-`memory.notebook` 适合记录全局判断。按座位维护的 `memory.board` 则把同一个人的线索放在一起，方便保留前几天的变化。
+`memory.thesis` 用第一人称记录自己的判断，超长时保留末尾 240 字。`memory.reads` 按其他玩家的座号保存线索，键为座号字符串，禁止填入自身座号。存活状态和实际票数以服务端提供的 `board` 和 `dayCourt` 为准。
 
 | 字段 | 用途 |
 | --- | --- |
 | `claim`、`info` | 对方声称的身份和报告过的信息 |
 | `lean`、`vote` | 本席对这个座位的判断和投票倾向 |
-| `note` | 有待复查的矛盾或上下文 |
+| `note` | 有待复查的矛盾或上下文，超长时保留末尾 80 字 |
 
 发言回合可以按字段更新记忆，未提及的字段沿用已有值。某个座位对应的更新为 `null` 时，移除这行笔记。选人、投票等行动可读取记忆，本轮契约关闭记忆回写。具体限制由[动态契约](../../../packages/llm/src/player/contract.ts)和[状态合并](../../../packages/llm/src/player/state.ts)共同执行。
+
+## 策略的时效
+
+发言与行动均可局部更新 `strategy`。主推目标 `push` 记录座号、日期和可选的理由。跨日、目标死亡或已经在待处决席时，模型输入会将这条建议标为 `stale: true`。私聊意图 `whisperIntent` 记录对方座号、主题和日期。两项均可用 `null` 清除。
 
 ## 草稿的生命周期
 

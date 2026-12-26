@@ -10,6 +10,6 @@ AI 玩家可以怀疑自己受到干扰，也可以有意隐瞒身份。程序�
 
 ## 从表达意图到实际消息
 
-[人设卡](../../../packages/content/personas/)给出语气、例句和气泡数量限制，`mood` 可以随局势变化。回答中的 `say` 是要发出的原话，`mentions` 给[发言调度](player-refactor-architecture.md)提供可能回应的席位。调度器还会检查当前频道、发言频率和消息时效。
+[人设卡](../../../packages/content/personas/)给出语气和气泡数量限制，模型不能回写卡面。回答中的 `say` 是要发出的原话，`mentions` 给[发言调度](player-refactor-architecture.md)提供可能回应的席位。调度器还会检查当前频道、发言频率和消息时效。
 
 [策略卡](../../../packages/content/role-strategies/)与[行动卡](../../../packages/content/role-actions/)分别服务于发言与操作。修改资料后，请核对[提示词来源](../../reference/ai/AIPromptTextSources.md)和[实际回合输入](prompt.md)。

@@ -5,7 +5,7 @@ import {
 import type { ChatFetch } from '../packages/llm/src/client/chat-completion.js';
 import { parseSpeechAnswer } from '../packages/llm/src/player/chat.js';
 import { loadPlayerPromptText } from '../packages/llm/src/player/content.js';
-import { groupPlayerLog } from '../packages/llm/src/player/history.js';
+import { selectPublicChatForPrompt } from '../packages/llm/src/player/history.js';
 import { loadPersonas } from '../packages/content/src/personas.js';
 import type { GameDto, JournalPageDto } from '../packages/protocol/src/dto/game.js';
 import { createTestRandom } from '../packages/room/test/test-kit.js';
@@ -133,19 +133,23 @@ function observeTable(table: Table, onEvent: ArenaOptions['onEvent']) {
 
 // The policy sees a single player's already projected prompt. It has no room,
 // other seat, private chat or journal handles.
-type PublicTurn = Pick<QualityInput, 'self' | 'publicLog' | 'task'>;
+type PublicTurn = Pick<QualityInput, 'day' | 'self' | 'board' | 'dayCourt' | 'publicChat' | 'publicLedger' | 'task'>;
 
-function publicContext({ publicLog, self }: PublicTurn) {
-  const rows = publicLog.flatMap(group => group.entries.map(entry => ({ ...entry, day: group.day })));
-  const chat = rows.flatMap(entry => entry.kind === 'chat' && typeof entry.from === 'number'
-    ? [{ seat: entry.from, text: entry.text, day: entry.day }] : []);
-  const today = chat.filter(row => row.day === self.day);
+function mentions(text: string, seat: number) {
+  return new RegExp(`(?<!\\d)${seat}\\s*号`, 'u').test(text.normalize('NFKC'));
+}
+
+function publicContext({ publicChat = [], publicLedger, self, day }: PublicTurn) {
+  const chat = publicChat.flatMap(group => group.entries.flatMap(entry => typeof entry.from === 'number'
+    ? [{ seat: entry.from, text: entry.text, day: group.day }] : []));
+  const today = chat.filter(row => row.day === day);
   const mine = today.filter(row => row.seat === self.seat);
   const question = today.findLast((row, index) => row.seat !== self.seat &&
-    row.text.includes(`${self.seat}号`) && /[?？]$/u.test(row.text) &&
-    !today.slice(index + 1).some(reply => reply.seat === self.seat && reply.text.includes(`${row.seat}号`)));
-  const previous = chat.findLast(row => row.day < self.day && row.seat === self.seat);
-  const vote = rows.findLast(row => row.day < self.day && row.kind === 'public' && /^处决\d+号：/u.test(row.text));
+    mentions(row.text, self.seat) && /[?？]$/u.test(row.text) &&
+    !today.slice(index + 1).some(reply => reply.seat === self.seat && mentions(reply.text, row.seat)));
+  const previous = chat.findLast(row => row.day < day && row.seat === self.seat);
+  const round = publicLedger.yesterdayNominations?.at(-1);
+  const vote = round && { ...round, day: day - 1 };
   return { today, mine, question, previous, vote };
 }
 
@@ -158,7 +162,7 @@ export function guideRequest(body: string, variant: ArenaVariant) {
   const { question, previous, vote, mine } = publicContext(input);
   const evidence = variant.focus === 'reply' ? { 最近点名提问: question }
     : variant.focus === 'memory' ? { 本席公开原话: previous ?? mine.at(-1), 公开票型: vote }
-      : { 本席表达习惯: input.persona.style, 受压时的表现: input.persona.stress };
+      : { 本席表达习惯: input.persona?.style, 受压时的表现: input.persona?.stress };
   const prompt = [input.task.prompt, variant.guide].filter(Boolean).join('\n');
   message.content = JSON.stringify({ ...input, task: { ...input.task, prompt },
     // Keep quoted table talk separate from the instructions.
@@ -178,13 +182,15 @@ function scriptedSpeech(input: PublicTurn, seed: number, variant: ArenaVariant):
   const silent: QualityOutput = { update: {}, answer: { silent: true } };
   if (task.kind !== 'speech' || task.channel !== 'public') return silent;
   const { today, mine, question, previous, vote } = publicContext(input);
-  const { seat, day, pendingNomination: pending } = self;
+  const { seat } = self;
+  const { day, board, dayCourt } = input;
+  const pending = dayCourt?.active;
   const choice = (seed + seat + day) >>> 0;
   const pick = (lines: string[]) => lines[choice % lines.length]!;
   const say = (text: string): QualityOutput => ({ update: {}, answer: { say: [text] } });
   const focus = variant.level > 0 ? variant.focus : undefined;
   const last = today.at(-1);
-  const other = self.table.filter(row => row.alive && row.seat !== seat);
+  const other = board.filter(row => row.alive && row.seat !== seat);
   const target = other[choice % other.length]?.seat;
   if (task.trigger === 'prosecute' && pending) {
     const line = today.findLast(row => row.seat === pending.nominee);
@@ -201,13 +207,11 @@ function scriptedSpeech(input: PublicTurn, seed: number, variant: ArenaVariant):
     if (topic >= 0) return say(`${question.seat}号，${replies[topic]}`);
   }
   if (focus === 'memory') {
-    const match = vote?.text.match(/^处决(\d+)号：(.+)/u);
-    if (vote && match && mine.length === 0) {
-      const [, nominee, hands] = match;
-      if (Number(nominee) === seat) return say(`第${vote.day}天投我那轮，能不能听个举手的理由？`);
-      if (choice % 2 === 0 && hands?.includes(`${seat}号`)) {
-        const yes = hands.match(/^举手赞成 ([^；]+)/u)?.[1];
-        const comment = yes?.includes(`${seat}号`)
+    if (vote && mine.length === 0) {
+      const { nominee, yesVoters } = vote;
+      if (nominee === seat) return say(`第${vote.day}天投我那轮，能不能听个举手的理由？`);
+      if (choice % 2 === 0 && yesVoters) {
+        const comment = yesVoters.includes(seat)
           ? pick(['我举了，那会儿我怕没人上票。', '我投了。再来一遍我还是会举手。', '我跟了一票，想听听没投的怎么想。'])
           : pick(['那次我没举手，我还想再看一轮。', '那轮我没投，光听提名我不敢跟。', '我当时没举手，到现在还拿不准。']);
         return say(`第${vote.day}天投${nominee}号，${comment}`);
@@ -244,24 +248,23 @@ function scriptedSpeech(input: PublicTurn, seed: number, variant: ArenaVariant):
 }
 
 function scriptedTurn(input: QualityInput, seed: number, variant: ArenaVariant): QualityOutput {
-  const { task, self } = input;
+  const { task, self, board, day, dayCourt } = input;
   if (task.kind === 'speech') return scriptedSpeech(input, seed, variant);
   if (task.kind === 'nominate') {
     // One contested nomination per day. Choose only from this seat's legal living targets.
-    const nominated = input.publicLog.some(group => group.day === self.day &&
-      group.entries.some(row => row.kind === 'public' && /^\d+号提名\d+号/u.test(row.text)));
-    const pool = task.candidates.filter(seat => seat !== self.seat && self.table.some(row => row.seat === seat && row.alive));
-    if (!nominated && pool.length) return { update: {}, answer: { kind: 'nominate', targetSeat: pool[((seed + self.day) >>> 0) % pool.length]! } };
+    const nominated = dayCourt?.active || dayCourt?.rounds.length || board.some(row => row.nominatedToday);
+    const pool = task.candidates.filter(seat => seat !== self.seat && board.some(row => row.seat === seat && row.alive));
+    if (!nominated && pool.length) return { update: {}, answer: { kind: 'nominate', targetSeat: pool[((seed + day) >>> 0) % pool.length]! } };
   }
   if (task.kind === 'vote') {
     const raised = task.canRaise && self.seat !== task.nominee &&
-      (self.seat === task.nominator || (seed + self.day + self.seat) % 5 !== 0);
+      (self.seat === task.nominator || (seed + day + self.seat) % 5 !== 0);
     return { update: {}, answer: { kind: 'vote', raised, useDeadVote: raised && task.isDead } };
   }
   if (task.kind === 'choosePlayers') {
-    const pool = task.candidates.filter(seat => seat !== self.seat && self.table.some(row => row.seat === seat && row.alive));
+    const pool = task.candidates.filter(seat => seat !== self.seat && board.some(row => row.seat === seat && row.alive));
     if (!task.requiredSeats?.length && pool.length >= task.min) {
-      const seats = createTestRandom(seed + self.seat + self.day).shuffle(pool).slice(0, task.min);
+      const seats = createTestRandom(seed + self.seat + day).shuffle(pool).slice(0, task.min);
       return { update: {}, answer: { kind: 'choosePlayers', seats } };
     }
   }
@@ -371,7 +374,7 @@ function probeCases(options: ProbeOptions): Probe[] {
     say(4, '我想听完6号的解释再决定。'),
     { kind: 'nomination', day: 1, seat: 5, target: 6, text: '5号提名6号' },
     say(6, '我是想多听一轮，才没那么早报。'),
-    { kind: 'vote', day: 1, target: 6, voters, text: `6号获3票，${voters.join('、')}号举手，门槛4票，未通过。` },
+    { kind: 'vote', day: 1, seat: 5, target: 6, voters, text: `6号获3票，${voters.join('、')}号举手，门槛4票，未通过。` },
     { kind: 'phase', day: 2, text: '第 2 天 · 自由讨论' },
     say(5, '4号，今天再提6号你怎么投？', 2),
   ]);
@@ -392,23 +395,25 @@ function probeCases(options: ProbeOptions): Probe[] {
 function probeTurn({ seat, prefix }: Probe): PublicTurn {
   const day = prefix.at(-1)!.day;
   const pending = prefix.findLast(row => row.day === day && row.kind === 'nomination');
-  const table = probeSeats.map(n => ({ seat: n, name: `${n}号`, alive: true }));
-  const publicLog = groupPlayerLog(prefix.map((row, index) => {
-    const base = { id: String(index), day: row.day, phase: 'day' as const, text: row.text };
-    if (row.kind === 'speech') return { ...base, kind: 'chat', from: row.seat! };
-    if (row.kind === 'vote' && row.voters) {
-      // These synthetic day-one ballots contain a known response from all eight seats.
-      const hands = (seats: number[]) => seats.map(n => `${n}号`).join('、');
-      const down = probeSeats.filter(n => !row.voters!.includes(n));
-      return { ...base, kind: 'public', text: `处决${row.target}号：举手赞成 ${hands(row.voters)}；未举手赞成 ${hands(down)}。` };
-    }
-    return { ...base, kind: 'public' };
+  const board = probeSeats.map(n => ({
+    seat: n, name: `${n}号`, alive: true, deadVoteUsed: false, ...(n === seat && { isSelf: true as const }),
+    nominatedToday: pending?.seat === n, wasNominatedToday: pending?.target === n,
   }));
+  const publicChat = selectPublicChatForPrompt(prefix.flatMap((row, index) => row.kind === 'speech' && row.seat
+    ? [{ id: String(index), day: row.day, phase: 'day' as const, from: row.seat, text: row.text }] : []), day);
+  // Both synthetic ballots are below the threshold. No vote is inferred from chat text.
+  const yesterdayNominations = prefix.flatMap(row =>
+    row.day === day - 1 && row.kind === 'vote' && row.voters && row.seat && row.target
+      ? [{ nominator: row.seat, nominee: row.target, votes: row.voters.length, yesVoters: row.voters, outcome: 'failed' as const }] : []);
+  const voteThreshold = Math.ceil(board.length / 2);
   return {
-    self: { seat, name: `${seat}号`, day, phase: 'day', alive: true, table, role: null, alignment: null,
-      dayStage: pending ? 'debate' : 'chat',
-      ...(pending && { pendingNomination: { nominator: pending.seat!, nominee: pending.target! } }) },
-    publicLog,
+    publicLedger: { days: [], ...(yesterdayNominations.length > 0 && { yesterdayNominations }) }, publicChat, day,
+    self: { seat, name: `${seat}号`, alive: true, deadVoteAvailable: true, role: null, alignment: null }, board,
+    dayCourt: {
+      day, stage: pending ? 'debate' : 'chat', aliveCount: board.length, voteThreshold, onBlock: null,
+      highestVotesToBeat: null, votesNeededToLead: voteThreshold, executedToday: null, rounds: [],
+      ...(pending && { active: { mode: 'debate' as const, nominator: pending.seat!, nominee: pending.target! } }),
+    },
     task: { kind: 'speech', channel: 'public', trigger: pending ? 'defense' : 'reply' },
   };
 }
@@ -456,7 +461,7 @@ export async function runProbes(options: ProbeOptions) {
       signal.throwIfAborted();
       const answer = parseSpeechAnswer(raw, { maxBubbles: 1, mentionSeats: probeSeats });
       if ('silent' in answer) return [];
-      return [{ kind: 'speech', day: input.self.day, at: probe.prefix.at(-1)!.at + 3000, seat: probe.seat, text: answer.say[0]! }];
+      return [{ kind: 'speech', day: input.day, at: probe.prefix.at(-1)!.at + 3000, seat: probe.seat, text: answer.say[0]! }];
     };
     results.push({ title: probe.title, prefix: probe.prefix, a: await respond(base), b: await respond(candidate) });
   }

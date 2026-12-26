@@ -6,9 +6,9 @@
 
 `createLlmPlayer(options)` 接收本局已加载的 `PlayerContent`、公开剧本角色 ID 和角色卡，从其绑定的账号加载模型凭据。普通房间使用 [createRoomPlayerModel](../../apps/server/src/application/ai-player/runtime/room-player-model.ts) 创建每席 provider。请求由 `speak(context, task, call)` 或 `decide(context, task, call)` 发出，返回带 `gameId`、`playerId`、`requestId` 的 `PlayerTurnResult`。
 
-- 每次请求包含两条消息。`system` 汇总规则、发言与行动通则、公开剧本、标准配比和输出契约。`user` 先给出阵营指引和公开记录，再补入本席可见的事实、角色资料和状态。发言时提供完整人设与打法卡，行动时按需提供本职行动卡与 `taskGuide`。第三天起聊天原文只保留近两天。详见[字段顺序](../../docs/reference/ai/AIPromptKeyGeneration.md)。
-- 当前协议 `player-turn-v6` 要求模型返回 `{ update, answer }`。发言为 `{ say: readonly string[]; mentions?: readonly number[] }` 或 `{ silent: true }`，每组条数由人设 `maxBubbles` 限制，`mentions` 仅用于公聊。操作值在正式候选和资格内解析。宿主在 [座位协调器](../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)内统一处理回执和状态提交。
-- 模型可以维护 `memory.notebook` 和 `memory.board`、调整 `strategy` 与 `persona.mood`。只有发言可更新笔记；全部行动任务（含确认）禁止 `update.memory`，可返回 `update: {}`。弹性恢复会丢弃行动中多余的笔记更新，保留合法答案。状态解析仍校验结构、枚举与注册范围，再按约定局部合并。
+- 每次请求包含两条消息。`system` 汇总规则、公开剧本、标准配比和输出契约。`user` 从 `publicLedger` 开始，发言和提名再附 `publicChat`。随后给出本席身份与阵营指引、座位事实 `board`、当日庭审 `dayCourt`、个人收件和状态。投票按需附本轮指控和辩护。详见[字段顺序](../../docs/reference/ai/AIPromptKeyGeneration.md)。
+- 当前协议 `ticktale-ai-player` 要求模型返回 `{ update, answer }`。发言为 `{ say: readonly string[]; mentions?: readonly number[] }` 或 `{ silent: true }`，每组条数由人设 `maxBubbles` 限制，`mentions` 仅用于公聊。操作值在正式候选和资格内解析。宿主在 [座位协调器](../../apps/server/src/application/ai-player/runtime/room-ai-turns.ts)内统一处理回执和状态提交。
+- 模型可以调整 `strategy`，仅发言时可更新第一人称判断 `memory.thesis` 和其他座位的笔记 `memory.reads`。人设由宿主指定。全部行动任务（含确认）禁止 `update.memory`，可返回 `update: {}`。弹性恢复会丢弃行动中多余的笔记更新，保留合法答案。状态解析仍校验结构、枚举与注册范围，再按约定局部合并。
 - 每泡聊天正文通过单行可见传输校验后原样交付。单次最多两泡；首泡接受后保留同席锁，尾泡在合法频道窗口内发完或结束后统一提交状态，并从结束时刻计算间隔与冷却。服务端根据公开座号、昵称、静态角色词和模型的 `mentions` 路由唤醒，语义与战术判断由模型完成。
 - 默认输出上限 4096 tokens。服务端可用 `TICKTALE_PLAYER_INPUT_CAPACITY_CHARS` 设置完整消息的 UTF-16 字符上限。超限会显式产生 `LlmPlayerCapacityError`。仅行动任务可因格式错误重试一次，保持两条消息，重试说明置于 `user.repair`。凭据回退、截止、取消与物理请求用量使用同一传输组件。
 

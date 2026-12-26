@@ -3,7 +3,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PlayerPromptText } from './prompts.js';
-import { PLAYER_TURN_PROTOCOL_VERSION, type PlayerActionTask } from './types.js';
+import { AI_PLAYER_PROTOCOL, type PlayerActionTask } from './types.js';
 
 const root = new URL('../../content/player/', import.meta.url);
 const manifestPath = 'manifest.json';
@@ -47,7 +47,7 @@ export async function loadPlayerPromptText(): Promise<PlayerPromptText> {
   const manifest = record(parseManifest(await readAsset(manifestPath)),
     ['protocolVersion', 'contentVersion', 'shared', 'speech', 'action'], manifestPath);
   const { protocolVersion, contentVersion } = manifest;
-  if (protocolVersion !== PLAYER_TURN_PROTOCOL_VERSION) throw Error(manifestPath + ' has an unsupported protocolVersion');
+  if (protocolVersion !== AI_PLAYER_PROTOCOL) throw Error(manifestPath + ' has an unsupported protocolVersion');
   if (typeof contentVersion !== 'string' || !/^player-\d{4}-\d{2}-\d{2}\.\d+$/.test(contentVersion)) {
     throw Error(manifestPath + ' has an invalid contentVersion');
   }

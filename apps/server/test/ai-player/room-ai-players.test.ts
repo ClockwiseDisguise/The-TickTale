@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createOfficialRegistry } from '@ticktale/characters';
 import type { ChatFetch } from '@ticktale/llm';
 import type { Application, BoundSeatActions, ChatEvent, SeatActionCommand, SeatChatReceipt } from '@ticktale/communication';
-import { createInitialPlayerState, type LlmPlayer, type PlayerLogEntry } from '@ticktale/llm/player';
+import { createInitialPlayerState, type LlmPlayer } from '@ticktale/llm/player';
 import type { GameDto, SnapshotDto } from '@ticktale/protocol';
 import { createRoomAiPlayers, type RoomActionSeat } from '../../src/application/ai-player/runtime/room-ai-players.js';
 import { createRoomAiBudget } from '../../src/application/ai-player/runtime/room-ai-budget.js';
@@ -22,7 +22,7 @@ function fixture(decide: LlmPlayer['decide'], speech?: { bindSeatChat: Applicati
   const snapshot = () => ({ game, setup: { times: { vote: 5 } }, room: { status: 'playing', members, storyteller: { kind: 'ai' } } }) as unknown as SnapshotDto;
   const turns = createSeatTurns({ gameId: 'g', playerId: 'a', now: () => clock, scope: { seats: [1, 2], roleIds: ['butler'] },
     initialState: createInitialPlayerState([2], { cardId: 'pink-elf' }) });
-  const log: PlayerLogEntry[] = [];
+  const publicChat: { id: string; day: number; phase: 'day'; from: number; text: string }[] = [];
   const commands: SeatActionCommand[] = [];
   const bound: BoundSeatActions = { execute(operationId, command, valid) {
     expect(valid(game)).toBe(true);
@@ -30,17 +30,19 @@ function fixture(decide: LlmPlayer['decide'], speech?: { bindSeatChat: Applicati
     return { accepted: Promise.resolve({ gameId: 'g', playerId: 'a', operationId, accepted: true }), completed: Promise.resolve() };
   }, lookup: async () => 'unknown' };
   const seat: RoomActionSeat = { seat: 1, actor: { id: 'a', displayName: 'A' }, decide, turns, snapshot,
-    poll: async () => {}, refresh: async () => {}, revision: () => String(log.length),
-    publicCursor: () => log.findLast(row => row.kind !== 'chat' || row.to === undefined)?.id, diedToday: () => false, speak: speech?.speak ?? (async (_, __, call) => ({ ...call, update: {}, answer: { silent: true } })),
-    facts: () => ({ revision: String(log.length), self: { seat: 1, name: 'A', role: 'butler', alignment: 'good', alive: false, day: 1, phase: 'day', table: [] },
-      information: [], actions: [], log }) };
+    poll: async () => {}, refresh: async () => {}, revision: () => String(publicChat.length),
+    publicCursor: () => publicChat.at(-1)?.id, diedToday: () => false, speak: speech?.speak ?? (async (_, __, call) => ({ ...call, update: {}, answer: { silent: true } })),
+    facts: () => ({ revision: String(publicChat.length), day: 1, phase: 'day',
+      self: { seat: 1, name: 'A', role: 'butler', alignment: 'good', alive: false, deadVoteAvailable: false },
+      board: [1, 2, 3].map(s => ({ seat: s, name: String(s), ...(s === 1 ? { isSelf: true as const } : {}), alive: s !== 1, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false })),
+      publicLedger: { days: [] }, publicChat, privateChat: [], information: [], actions: [] }) };
   const listeners = new Set<(event: ChatEvent) => void>();
   const application: Pick<Application, 'bindSeatActions' | 'bindSeatChat' | 'subscribeChatEvents'> = {
     bindSeatActions: () => bound, bindSeatChat: speech?.bindSeatChat ?? (() => { throw Error('unexpected speech'); }),
     subscribeChatEvents(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; } };
   const controller = createRoomAiPlayers({ seats: new Map([['a', seat]]), application, gameId: 'g', roomId: 'r', now: () => clock, random: () => 0, budget: createRoomAiBudget(),
     ...(actionDeadlineMs === undefined ? {} : { timing: { ...playerTiming, actionTurnDeadlineMs: actionDeadlineMs } }) });
-  return { controller, game, seat, commands, log, bound, chat(event: ChatEvent) { for (const listener of listeners) listener(event); },
+  return { controller, game, seat, commands, log: publicChat, bound, chat(event: ChatEvent) { for (const listener of listeners) listener(event); },
     at: (n: number) => { clock = n; }, async tick() { await controller.tick(); await flush(); } };
 }
 
@@ -123,8 +125,9 @@ it('uses delivered teammate hints when a failed mandatory Imp choice falls back'
   Object.assign(f.game, { phase: 'night', voting: null, dayStage: undefined, decisions: [{ kind: 'choose', id: 'imp-choice',
     ownerSeat: 1, canAnswer: true, type: 'choosePlayer', prompt: '选择', candidates: [1, 2, 3], min: 1, max: 1 }] });
   const read = f.seat.facts();
-  f.seat.facts = () => ({ ...read, self: { ...read.self, role: 'imp', alignment: 'evil', alive: true, phase: 'night',
-    table: [1, 2, 3].map(seat => ({ seat, name: String(seat), alive: true })) },
+  f.seat.facts = () => ({ ...read, phase: 'night',
+    self: { ...read.self, role: 'imp', alignment: 'evil', alive: true },
+    board: [1, 2, 3].map(seat => ({ seat, name: String(seat), ...(seat === 1 ? { isSelf: true as const } : {}), alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false })),
     information: [{ id: 'recognition', day: 0, phase: 'night', text: '正式认识', recognition: { demon: 1, minions: [2] } }] });
   await f.tick();
   expect(f.commands).toEqual([{ type: 'decision.answer', decisionId: 'imp-choice', answer: [3] }]);
@@ -138,7 +141,7 @@ it.each(['我退水', '普通消息'])('preserves an accepted dead vote without 
   const f = fixture(decide);
   await f.tick();
   for (let i = 0; i < 3; i++) {
-    f.log.push({ id: String(i), kind: 'chat', from: 2, text: body, day: 1, phase: 'day' });
+    f.log.push({ id: String(i), from: 2, text: body, day: 1, phase: 'day' });
     await f.tick();
   }
   expect(decide).toHaveBeenCalledTimes(1);
@@ -428,10 +431,10 @@ it('includes a defense already delivered to seat facts before initial generation
   await f.tick();
   expect(decide).not.toHaveBeenCalled();
   // Production delivers authorized history to each seat before the room chat notification.
-  f.log.push({ id: 'defense', kind: 'chat', from: 3, day: 1, phase: 'day', text: '辩护' });
+  f.log.push({ id: 'defense', from: 3, day: 1, phase: 'day', text: '辩护' });
   f.chat(voteChat('c', 1));
   release(); await flush(); await f.tick();
-  expect(decide.mock.calls[0]![0].log).toEqual(f.log);
+  expect(decide.mock.calls[0]![0].publicChat).toEqual(f.log);
   expect(decide).toHaveBeenCalledTimes(1);
   await f.controller.dispose();
 });
@@ -628,8 +631,9 @@ function nominationTable(decide: LlmPlayer['decide'], options: { maxAsks?: numbe
       snapshot: () => ({ game: { ...game, self: { seat: n, role: roles.get(n) ?? 'chef' } },
         setup: {}, room: { status: 'playing', members, storyteller: { kind: 'ai' } } }) as unknown as SnapshotDto,
       poll: async () => {}, refresh: async () => {}, revision: () => '0', publicCursor: () => undefined, diedToday: () => false,
-      facts: () => ({ revision: '0', self: { seat: n, name: actor.id, role: roles.get(n) ?? 'chef', alignment: 'good', alive: true,
-        day: game.dayNumber, phase: 'day', table: [] }, information: [], actions: [], log: [] }) });
+      facts: () => ({ revision: '0', day: game.dayNumber, phase: 'day',
+        self: { seat: n, name: actor.id, role: roles.get(n) ?? 'chef', alignment: 'good', alive: true, deadVoteAvailable: true },
+        board: [], publicLedger: { days: [] }, publicChat: [], privateChat: [], information: [], actions: [] }) });
   }
   const controller = createRoomAiPlayers({ gameId: 'g', roomId: 'r', seats, budget: createRoomAiBudget(), now: () => clock,
     random, onComplete: event => options.onComplete?.(event.kind), timing: { ...playerTiming, nominationMaxAsksPerRound: maxAsks }, application: {
@@ -762,7 +766,7 @@ function optionalSeat(decide: LlmPlayer['decide']) {
   return f;
 }
 function event(f: ReturnType<typeof fixture>) {
-  f.log.push({ kind: 'chat', id: String(f.log.length), from: 2, text: '消息', phase: 'day', day: 1 });
+  f.log.push({ id: String(f.log.length), from: 2, text: '消息', phase: 'day', day: 1 });
 }
 
 it.each(['accepted', 'rejected'] as const)('finishes retirement on late %s admission without a reconciliation caller', async outcome => {

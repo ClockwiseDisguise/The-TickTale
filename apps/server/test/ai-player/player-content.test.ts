@@ -37,9 +37,16 @@ it('passes cleared own, bluff and action cards to the model as empty while retai
   const scriptRoleIds = ['engineer', 'golem', 'imp'];
   const fixed = buildFixedPrompt(content, {perceivedRole: 'engineer', perceivedAlignment: 'good', bluffRoleId: 'golem',
     scriptRoleIds, scriptRoles: playerPublicRoleCards(scriptRoleIds), playerCount: 7});
-  const context: PlayerContext = {self: {seat: 1, name: '自己', role: 'engineer', alignment: 'good', alive: true, day: 1, phase: 'night',
-    table: [{seat: 1, name: '自己', alive: true}, {seat: 2, name: '对手', alive: true}]},
-    information: [], actions: [], log: [], ...createInitialPlayerState([2], {cardId: 'pink-elf'})};
+  const context: PlayerContext = {
+    day: 1, phase: 'night',
+    self: { seat: 1, name: '自己', role: 'engineer', alignment: 'good', alive: true, deadVoteAvailable: true },
+    board: [
+      { seat: 1, name: '自己', isSelf: true, alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false },
+      { seat: 2, name: '对手', alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false },
+    ],
+    publicLedger: { days: [] }, publicChat: [], privateChat: [],
+    information: [], actions: [], ...createInitialPlayerState([2], { cardId: 'pink-elf' }),
+  };
   const speech = JSON.parse(buildPlayerMessages(content, fixed, context, {kind: 'speech', channel: 'public', trigger: 'opening'})[1].content);
   expect(speech.roleStrategies).toEqual({own: {roleId: 'engineer', text: ''}, bluff: {roleId: 'golem', text: ''}});
   const action = JSON.parse(buildPlayerMessages(content, fixed, context, {kind: 'choosePlayers', prompt: '选择一名玩家', candidates: [2], min: 1, max: 1})[1].content);

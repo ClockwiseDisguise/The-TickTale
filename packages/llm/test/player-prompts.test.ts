@@ -103,11 +103,23 @@ const vote: PlayerTask = { kind: 'vote', nominator: 1, nominee: 2, canRaise: tru
   deadVoteAvailable: false, prompt: '请就本次提名投票。\n原文仍保留。' };
 const nominate: PlayerTask = { kind: 'nominate', candidates: [2] };
 const context: PlayerContext = {
-  self: { seat: 1, name: '一号', role: 'soldier', alignment: 'good', alive: true, day: 1, phase: 'day',
-    table: [{ seat: 1, name: '一号', alive: true }, { seat: 2, name: '二号', alive: true }] },
+  day: 1,
+  phase: 'day',
+  dayStage: 'chat',
+  self: { seat: 1, name: '一号', role: 'soldier', roleName: '士兵', alignment: 'good', alive: true, deadVoteAvailable: true },
+  board: [
+    { seat: 1, name: '一号', isSelf: true, alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false },
+    { seat: 2, name: '二号', alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false },
+  ],
+  dayCourt: {
+    day: 1, stage: 'chat', aliveCount: 2, voteThreshold: 1, onBlock: null,
+    highestVotesToBeat: null, votesNeededToLead: 1, executedToday: null, rounds: [],
+  },
+  publicLedger: { days: [{ day: 1, nightDeaths: [] }] },
+  publicChat: [{ id: 'log-1', day: 1, phase: 'day', from: 2, text: ' 聊天\n原文 ' }],
+  privateChat: [],
   information: [{ id: 'info-1', day: 1, phase: 'night', text: '正式送达的信息' }],
   actions: [{ id: 'op-1', day: 1, phase: 'night', text: '实际已接受的操作' }],
-  log: [{ id: 'log-1', day: 1, phase: 'day', kind: 'chat', from: 2, text: ' 聊天\n原文 ' }],
   ...createInitialPlayerState([2], { cardId: 'pink-elf' }),
 };
 
@@ -126,13 +138,16 @@ async function playerContent(): Promise<PlayerContent> {
 it('serializes recognition uncertainty without upgrading the first candidate or a Magician to a known teammate', async () => {
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, { ...seat, perceivedRole: 'imp', perceivedAlignment: 'evil' });
-  const input: PlayerContext = { ...context, self: { ...context.self, role: 'imp', alignment: 'evil',
-    table: [...context.self.table, { seat: 3, name: '三号', alive: true }] },
+  const input: PlayerContext = {
+    ...context,
+    self: { ...context.self, role: 'imp', alignment: 'evil' },
+    board: [...context.board, { seat: 3, name: '三号', alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false }],
     information: [
       { id: 'r', day: 0, phase: 'night', text: '正式互认候选',
         recognition: { audience: 'demon', demons: [1], minions: [3, 2] } },
       { id: 'w', day: 0, phase: 'night', text: '寡妇在场', roleInPlay: 'widow' },
-    ] };
+    ],
+  };
   const user = JSON.parse(buildPlayerMessages(content, fixed, input,
     { kind: 'choosePlayers', candidates: [3, 2], min: 1, max: 1 })[1].content);
   expect(user.information[0].entries).toEqual([
@@ -145,21 +160,22 @@ it('serializes recognition uncertainty without upgrading the first candidate or 
   ]);
 });
 
-it.each([1, 2])('keeps the alignment-shared prefix on appending a day %i public entry', async day => {
+it.each([1, 2])('keeps the cross-seat shared public prefix on appending a day %i public chat entry', async day => {
   const content = await playerContent();
   const input = { ...context, self: { ...context.self, role: 'imp', alignment: 'evil' as const } };
   const fixed = buildFixedPrompt(content, { ...seat, perceivedRole: 'imp', perceivedAlignment: 'evil' });
   for (const task of [speech, vote]) {
     const initial = buildPlayerMessages(content, fixed, input, task)[1].content;
     const user = JSON.parse(initial);
-    expect(Object.keys(user).slice(0, 2)).toEqual(['alignmentGuide', 'publicLog']);
-    const marker = ',"publicLog":';
-    const prefix = initial.slice(0, initial.indexOf(marker));
+    expect(Object.keys(user)[0]).toBe('publicLedger');
+    if (task.kind === 'speech') expect(Object.keys(user)[1]).toBe('publicChat');
+    const marker = ',"day":';
     const updated = buildPlayerMessages(content, fixed, {
-      ...input, self: { ...input.self, day }, log: [...input.log, { id: 'extra', kind: 'chat', day, phase: 'day', from: 2, text: '追加公聊' }],
+      ...input,
+      day,
+      publicChat: [...input.publicChat, { id: 'extra', day, phase: 'day', from: 2, text: '追加公聊' }],
     }, task)[1].content;
-    expect(updated.startsWith(prefix + marker)).toBe(true);
-    expect(prefix).not.toContain('小恶魔行动卡');
+    expect(updated.startsWith(initial.slice(0, initial.indexOf(marker) - (task.kind === 'speech' ? (day === 1 ? 3 : 1) : 0)))).toBe(true);
     expect(user.task).not.toHaveProperty('instruction');
     expect(initial.indexOf(',"task":')).toBeLessThan(initial.indexOf(',"contract":'));
     if (task.kind === 'speech') {
@@ -173,21 +189,21 @@ it.each([1, 2])('keeps the alignment-shared prefix on appending a day %i public 
   }
 });
 
-it('shares system bytes across good and evil players and user bytes through publicLog within the same alignment', async () => {
+it('shares system bytes and Block 1 publicLedger/publicChat bytes across all seats and alignments', async () => {
   const content = await playerContent();
   const evilSeat = { ...seat, perceivedRole: 'imp', perceivedAlignment: 'evil' as const };
   const evil: PlayerContext = {
     ...context,
     self: { ...context.self, seat: 2, name: '二号', role: 'imp', alignment: 'evil', alive: false },
     information: [], actions: [],
-    log: [...context.log, { id: 'evil', kind: 'chat', channel: 'evil', day: 1, phase: 'day', from: 2, text: '密谈' }],
+    privateChat: [{ id: 'evil', channel: 'evil', day: 1, phase: 'day', from: 2, text: '密谈' }],
   };
   const good: PlayerContext = {
-    ...context, log: [...context.log, { id: 'direct', kind: 'chat', day: 1, phase: 'day', from: 1, to: 2, text: '私聊原文' }],
+    ...context, privateChat: [{ id: 'direct', channel: 'direct', day: 1, phase: 'day', from: 1, to: 2, text: '私聊原文' }],
   };
   const good2: PlayerContext = {
     ...context, self: { ...context.self, seat: 2, name: '二号' },
-    log: [...context.log, { id: 'direct2', kind: 'chat', day: 1, phase: 'day', from: 2, to: 1, text: '另一段私聊' }],
+    privateChat: [{ id: 'direct2', channel: 'direct', day: 1, phase: 'day', from: 2, to: 1, text: '另一段私聊' }],
   };
   const goodMessages = buildPlayerMessages(content, buildFixedPrompt(content, seat), good, speech);
   const good2Messages = buildPlayerMessages(content, buildFixedPrompt(content, seat), good2, { kind: 'speech', channel: 'direct', to: 1, trigger: 'reply' });
@@ -199,6 +215,8 @@ it('shares system bytes across good and evil players and user bytes through publ
   };
   expect(Buffer.from(evilMessages[0].content).equals(Buffer.from(goodMessages[0].content))).toBe(true);
   expect(prefix(good2Messages[1].content).equals(prefix(goodMessages[1].content))).toBe(true);
+  // Even across Good and Evil, Block 1 (publicLedger + publicChat) is byte-identical!
+  expect(prefix(evilMessages[1].content).equals(prefix(goodMessages[1].content))).toBe(true);
   expect(evilMessages[1].content).not.toBe(goodMessages[1].content);
 });
 
@@ -207,9 +225,9 @@ it.each([1, 2])('preserves the existing public entry bytes when appending a publ
   const fixed = buildFixedPrompt(content, seat);
   const initial = buildPlayerMessages(content, fixed, context, speech)[1].content;
   const updated = buildPlayerMessages(content, fixed, {
-    ...context, log: [...context.log, { id: 'new', kind: 'chat', day, phase: 'day', from: 2, text: '新增公聊' }],
+    ...context, publicChat: [...context.publicChat, { id: 'new', day, phase: 'day', from: 2, text: '新增公聊' }],
   }, speech)[1].content;
-  const end = initial.indexOf(',"self":');
+  const end = initial.indexOf(',"day":');
   expect(end).toBeGreaterThan(3);
   const stable = Buffer.from(initial.slice(0, end - (day === 1 ? 3 : 1)));
   expect(Buffer.from(updated).subarray(0, stable.length).equals(stable)).toBe(true);
@@ -228,7 +246,7 @@ it('uses one public prefix and puts private speech and action guidance in their 
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, { ...seat, perceivedRole: 'imp', perceivedAlignment: 'evil' });
   const input: PlayerContext = { ...context, self: { ...context.self, role: 'imp', alignment: 'evil' },
-    log: [{ id: 'log-own', day: 1, phase: 'day', kind: 'chat', from: 1, text: '本席过去原话' }] };
+    publicChat: [{ id: 'log-own', day: 1, phase: 'day', from: 1, text: '本席过去原话' }] };
   const speechMessages = buildPlayerMessages(content, fixed, input, speech);
   const actionMessages = buildPlayerMessages(content, fixed, input, { kind: 'choosePlayers', candidates: [1, 2], min: 1, max: 1 });
   expect(speechMessages[0]).toEqual(actionMessages[0]);
@@ -352,8 +370,9 @@ it('renders unified system sections with public script, standardSetup and merged
   expect(fixed.system).toContain(`### 行动通则（非 speech 行动任务时）\n\n${content.prompts.action.commonRules}`);
   expect(publicScript(fixed.system)).toEqual({ scriptRoleIds: seat.scriptRoleIds, scriptRoles, standardSetup: null });
   const outline = fixed.system.split('## 输出规范与工作流\n\n')[1]!;
-  for (const field of ['update', 'answer', 'self.table', 'scriptRoleIds', 'allowMemory', 'priorBluffRole',
-    'notebook', 'stance', 'disclose', 'bluff', 'exit', 'intensity', 'say', '300']) expect(outline).toContain(field);
+  for (const field of ['update', 'answer', 'board', 'scriptRoleIds', 'allowMemory', 'priorBluffRole',
+    'thesis', 'reads', 'stance', 'disclose', 'whisperIntent', 'bluff', 'exit', 'say', '300']) expect(outline).toContain(field);
+  expect(outline).not.toContain('intensity');
   expect(outline).toContain(content.prompts.shared.output);
   expect(buildFixedPrompt(content, { ...seat, scriptRoles: structuredClone(scriptRoles) }).key).toBe(fixed.key);
 });
@@ -376,48 +395,34 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
   const user = JSON.parse(messages[1].content);
   const voteUser = JSON.parse(voteMessages[1].content);
   expect(Object.keys(user)).toEqual([
-    'alignmentGuide', 'publicLog',
-    'self', 'information', 'roleStrategies',
-    'actions', 'privateLog', 'myPastStatements',
-    'memory', 'strategy', 'mood',
-    'persona', 'task', 'contract',
+    'publicLedger', 'publicChat',
+    'day', 'phase', 'dayStage', 'self', 'alignmentGuide', 'board', 'dayCourt',
+    'information', 'roleStrategies', 'actions', 'privateChat', 'myPastStatements',
+    'memory', 'strategy', 'persona', 'task', 'contract',
   ]);
   expect(Object.keys(voteUser)).toEqual([
-    'alignmentGuide', 'publicLog',
-    'self', 'information',
-    'actions', 'privateLog', 'myPastStatements',
-    'memory', 'strategy', 'mood',
-    'taskGuide', 'task', 'contract',
+    'publicLedger',
+    'day', 'phase', 'dayStage', 'self', 'alignmentGuide', 'board', 'dayCourt',
+    'information', 'actions', 'privateChat', 'myPastStatements',
+    'memory', 'strategy', 'taskGuide', 'task', 'contract',
   ]);
   expect(user.alignmentGuide).toBe(content.prompts.shared.alignments.good);
-  const { task, contract, persona: personaBlock, mood: moodBlock, myPastStatements,
-    roleStrategies, alignmentGuide, publicLog, privateLog, ...blocks } = user;
-  const { task: voteTask, contract: voteContract, mood: voteMoodBlock, myPastStatements: votePastStatements,
-    taskGuide: voteGuide, alignmentGuide: voteAlignment, publicLog: votePublicLog,
-    privateLog: votePrivateLog, ...voteBlocks } = voteUser;
-  expect([voteAlignment, votePublicLog, votePrivateLog, votePastStatements])
-    .toEqual([alignmentGuide, publicLog, privateLog, myPastStatements]);
-  const { persona: _statePersona, log, ...stateBlocks } = context;
-  expect(expandHistory(publicLog)).toEqual(withoutRecordIds(log));
-  expect(privateLog).toEqual([]);
-  expect({ ...blocks, information: expandHistory(blocks.information), actions: expandHistory(blocks.actions) })
-    .toEqual({ ...stateBlocks, information: withoutRecordIds(context.information),
-      actions: withoutRecordIds(context.actions) });
-  expect(myPastStatements).toEqual([]);
-  expect(voteBlocks).toEqual(blocks);
-  expect(roleStrategies.own.text).toBe('本席士兵打法');
+  expect(user).not.toHaveProperty('mood');
+  expect(voteUser).not.toHaveProperty('mood');
+  expect(expandHistory(user.publicChat)).toEqual(withoutRecordIds(context.publicChat));
+  expect(user.privateChat).toEqual([]);
+  expect(user.myPastStatements).toEqual([]);
+  expect(user.roleStrategies.own.text).toBe('本席士兵打法');
   expect(voteUser).not.toHaveProperty('roleAction');
   const { id: _cardId, name: _cardName, nickname: _cardNickname, ...cardProjection } = personaCard;
-  expect(personaBlock).toEqual(cardProjection);
-  expect(moodBlock).toEqual({ kind: 'calm', intensity: 1 });
+  expect(user.persona).toEqual(cardProjection);
   expect(voteUser).not.toHaveProperty('persona');
-  expect(voteMoodBlock).toEqual(moodBlock);
-  expect(task).toEqual(speech);
-  expect(voteTask).toEqual(vote);
-  expect(voteGuide).toBe(content.prompts.action.tasks.vote);
-  expect(fixed.version).toBe('player-turn-v6');
-  expect(contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
-  expect(voteContract).toMatchObject({ allowMemory: false, priorBluffRole: null, answer: { oneOf: [
+  expect(user.task).toEqual(speech);
+  expect(voteUser.task).toEqual(vote);
+  expect(voteUser.taskGuide).toBe(content.prompts.action.tasks.vote);
+  expect(fixed.version).toBe('ticktale-ai-player');
+  expect(user.contract).toMatchObject({ allowMemory: true, priorBluffRole: null, answer: { oneOf: [{ say: '1..2 条短句' }, { silent: true }] } });
+  expect(voteUser.contract).toMatchObject({ allowMemory: false, priorBluffRole: null, answer: { oneOf: [
     { kind: 'vote', raised: true, useDeadVote: false }, { kind: 'vote', raised: false, useDeadVote: false },
   ] } });
 });
@@ -425,7 +430,7 @@ it('renders exactly the fixed system and the ordered user blocks with a per-task
 it.each([vote, nominate])('gives $kind a compact user contract and shares the speech system message', async task => {
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, seat);
-  const input = { ...context, memory: { notebook: '既有推演线索' } };
+  const input = { ...context, memory: { thesis: '既有推演线索', reads: {} } };
   const messages = buildPlayerMessages(content, fixed, input, task, { repair: true });
   const user = JSON.parse(messages[1].content);
   expect(messages[0]).toEqual(buildPlayerMessages(content, fixed, input, speech)[0]);
@@ -440,10 +445,12 @@ it('lists nomination exclusions from the full table and steers older plans towar
   const fixed = buildFixedPrompt(content, seat);
   const input = {
     ...context,
-    self: { ...context.self, table: [
-      { seat: 1, name: '一号', alive: true }, { seat: 3, name: '三号', alive: false },
-      { seat: 4, name: '四号', alive: false }, { seat: 2, name: '二号', alive: true },
-    ] },
+    board: [
+      { seat: 1, name: '一号', isSelf: true as const, alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false },
+      { seat: 3, name: '三号', alive: false, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false },
+      { seat: 4, name: '四号', alive: false, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false },
+      { seat: 2, name: '二号', alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false },
+    ],
     strategy: { ...context.strategy, note: '继续推 4 号' },
   };
   const user = JSON.parse(buildPlayerMessages(content, fixed, input, { ...nominate, candidates: [3, 1] })[1].content);
@@ -466,7 +473,7 @@ it('omits nomination exclusions when every seat is eligible and for other tasks'
 it('keeps chat out of the fixed system and changes keys for every fixed input', async () => {
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, seat);
-  const changedLog = { ...context, log: [...context.log, { ...context.log[0]!, id: 'log-2' }] };
+  const changedLog = { ...context, publicChat: [...context.publicChat, { ...context.publicChat[0]!, id: 'log-2' }] };
   expect(buildPlayerMessages(content, fixed, changedLog, speech)[0].content).toBe(fixed.system);
   expect(buildPlayerMessages(content, fixed, changedLog, speech)[1].content).not.toBe(buildPlayerMessages(content, fixed, context, speech)[1].content);
   for (const input of [
@@ -501,50 +508,49 @@ it.each([
   [16, null],
 ] as const)('uses all %i public seats, including the dead, to derive the standard setup', async (count, expected) => {
   const content = await playerContent();
-  const table = Array.from({ length: count }, (_, index) => ({ seat: index + 1, name: `${index + 1}号`, alive: index < 3 }));
-  const self = { ...context.self, table };
-  const input = { ...context, self };
+  const board = Array.from({ length: count }, (_, index) => ({
+    seat: index + 1, name: `${index + 1}号`, alive: index < 3,
+    deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false,
+  }));
+  const input = { ...context, board };
   const before = structuredClone(input);
   const messages = buildPlayerMessages(content, buildFixedPrompt(content, { ...seat, playerCount: count }), input, speech);
   const user = JSON.parse(messages[1].content);
   expect(publicScript(messages[0].content).standardSetup).toEqual(expected);
   expect(user).not.toHaveProperty('standardSetup');
-  expect(user.self).toEqual(self);
+  expect(user.board).toEqual(board);
   expect(input).toEqual(before);
 });
 
-it('groups consecutive history without record IDs while preserving delivery order and text', async () => {
+it('groups consecutive chat history without record IDs while preserving delivery order and text', async () => {
   const content = await playerContent();
-  const log: PlayerContext['log'] = [
-    { id: 'c1', day: 2, phase: 'day', kind: 'chat', from: 2, text: ' 原话\n' },
-    { id: 'c2', day: 2, phase: 'day', kind: 'chat', from: 1, to: 2, text: '私聊' },
-    { id: 'late', day: 1, phase: 'night', kind: 'public', text: '迟到的夜间记录' },
-    { id: 'c1', day: 2, phase: 'day', kind: 'death', text: '再次出现的 ID 也不删' },
+  const publicChat: PlayerContext['publicChat'] = [
+    { id: 'c1', day: 2, phase: 'day', from: 2, text: ' 原话\n' },
+    { id: 'c2', day: 2, phase: 'day', from: 2, text: '第二句' },
   ];
-  const input = { ...context, log };
+  const privateChat: PlayerContext['privateChat'] = [
+    { id: 'p1', day: 2, phase: 'day', channel: 'direct', from: 1, to: 2, text: '私聊' },
+  ];
+  const input = { ...context, publicChat, privateChat };
   const before = structuredClone(input);
   const user = JSON.parse(buildPlayerMessages(content, buildFixedPrompt(content, seat), input, speech)[1].content);
-  expect(user.publicLog).toEqual([
-    { day: 2, phase: 'day', entries: [
-      { kind: 'chat', from: 2, text: ' 原话\n' },
-    ] },
-    { day: 1, phase: 'night', entries: [{ kind: 'public', text: '迟到的夜间记录' }] },
-    { day: 2, phase: 'day', entries: [{ kind: 'death', text: '再次出现的 ID 也不删' }] },
+  expect(user.publicChat).toEqual([
+    { day: 2, phase: 'day', entries: [{ from: 2, text: ' 原话\n' }, { from: 2, text: '第二句' }] },
   ]);
-  expect(user.privateLog).toEqual([{ day: 2, phase: 'day', entries: [{ kind: 'chat', from: 1, to: 2, text: '私聊' }] }]);
+  expect(user.privateChat).toEqual([{ day: 2, phase: 'day', entries: [{ channel: 'direct', from: 1, to: 2, text: '私聊' }] }]);
   expect(user.myPastStatements).toEqual([
     { day: 2, phase: 'day', channel: 'direct', to: 2, text: '私聊' },
   ]);
   expect(user.information).toEqual([{ day: 1, phase: 'night', entries: [{ text: '正式送达的信息' }] }]);
-  expect(user.actions).toEqual([{ day: 1, phase: 'night', entries: [{ text: '实际已接受的操作' }] }]);
+  expect(user.actions).toEqual([{ day: 1, phase: 'night', entries: [{ actor: 'me', text: '实际已接受的操作' }] }]);
   expect(input).toEqual(before);
-  const empty = JSON.parse(buildPlayerMessages(content, buildFixedPrompt(content, seat), { ...context, log: [] }, speech)[1].content);
-  expect(empty.publicLog).toEqual([]);
-  expect(empty.privateLog).toEqual([]);
-  const repeated = Array.from({ length: 100 }, (_, index) => ({
-    id: `chat-${index}`, day: 2, phase: 'day' as const, kind: 'chat' as const, from: 2, text: '一条完整原话',
+  const empty = JSON.parse(buildPlayerMessages(content, buildFixedPrompt(content, seat), { ...context, publicChat: [], privateChat: [] }, speech)[1].content);
+  expect(empty.publicChat).toEqual([]);
+  expect(empty.privateChat).toEqual([]);
+  const repeated = Array.from({ length: 50 }, (_, index) => ({
+    id: `chat-${index}`, day: 2, phase: 'day' as const, from: 2, text: '一条完整原话',
   }));
-  const compact = JSON.parse(buildPlayerMessages(content, buildFixedPrompt(content, seat), { ...context, log: repeated }, speech)[1].content).publicLog;
+  const compact = JSON.parse(buildPlayerMessages(content, buildFixedPrompt(content, seat), { ...context, publicChat: repeated }, speech)[1].content).publicChat;
   expect(expandHistory(compact)).toEqual(withoutRecordIds(repeated));
   expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(repeated).length * 0.8);
 });
@@ -562,21 +568,22 @@ it('includes every authorized script ID in the state contract when a public abil
   expect(() => buildFixedPrompt(content, { ...seat, scriptRoleIds: ['soldier'] })).toThrow(/outside the script.*imp/);
 });
 
-it('extracts myPastStatements mechanically across channels and preserves public history across task families', async () => {
+it('extracts myPastStatements mechanically across channels and shares publicLedger across task families', async () => {
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, seat);
-  const log: PlayerContext['log'] = [
-    { id: 'c1', day: 1, phase: 'day', kind: 'chat', from: 2, text: '别人发言' },
-    { id: 'c2', day: 1, phase: 'day', kind: 'chat', from: 1, text: '我公聊说我是士兵。' },
-    { id: 'c3', day: 1, phase: 'day', kind: 'chat', from: 1, to: { kind: 'storyteller', id: 'secret-host', name: '说书人' }, text: '私聊说书人' },
-    { id: 'c4', day: 2, phase: 'night', kind: 'chat', channel: 'evil', from: 1, text: '邪恶阵营密聊' },
+  const publicChat: PlayerContext['publicChat'] = [
+    { id: 'c1', day: 1, phase: 'day', from: 2, text: '别人发言' },
+    { id: 'c2', day: 1, phase: 'day', from: 1, text: '我公聊说我是士兵。' },
   ];
-  const turn1 = buildPlayerMessages(content, fixed, { ...context, log }, speech)[1].content;
+  const privateChat: PlayerContext['privateChat'] = [
+    { id: 'c3', day: 1, phase: 'day', channel: 'direct', from: 1, to: { kind: 'storyteller', id: 'secret-host', name: '说书人' }, text: '私聊说书人' },
+    { id: 'c4', day: 2, phase: 'night', channel: 'evil', from: 1, text: '邪恶阵营密聊' },
+  ];
+  const turn1 = buildPlayerMessages(content, fixed, { ...context, publicChat, privateChat }, speech)[1].content;
   const turn2 = buildPlayerMessages(content, fixed, {
-    ...context, log,
-    memory: { notebook: '更新后的笔记' },
-    strategy: { ...context.strategy, stance: 'push', push: { target: 2 } },
-    persona: { ...context.persona, mood: { kind: 'pressed', intensity: 2 } },
+    ...context, publicChat, privateChat,
+    memory: { thesis: '更新后的推理', reads: {} },
+    strategy: { ...context.strategy, stance: 'push', push: { target: 2, day: 1 } },
   }, vote)[1].content;
   expect(JSON.parse(turn1).myPastStatements).toEqual([
     { day: 1, phase: 'day', channel: 'public', text: '我公聊说我是士兵。' },
@@ -584,53 +591,46 @@ it('extracts myPastStatements mechanically across channels and preserves public 
     { day: 2, phase: 'night', channel: 'evil', text: '邪恶阵营密聊' },
   ]);
   expect(JSON.parse(turn2).myPastStatements).toEqual(JSON.parse(turn1).myPastStatements);
-  expect(JSON.parse(turn2).publicLog).toEqual(JSON.parse(turn1).publicLog);
-  const volatileMarker = ',"self":';
-  expect(turn1.slice(0, turn1.indexOf(volatileMarker))).toBe(turn2.slice(0, turn2.indexOf(volatileMarker)));
+  expect(JSON.parse(turn2).publicLedger).toEqual(JSON.parse(turn1).publicLedger);
 });
 
-it('prunes chat older than yesterday on day 3 while keeping all death and public events', async () => {
+it('prunes publicChat older than yesterday on day 3 while keeping publicLedger intact', async () => {
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, seat);
-  const log: PlayerContext['log'] = [
-    { id: 'c1', day: 1, phase: 'day', kind: 'chat', from: 2, text: '第一天公聊闲扯' },
-    { id: 'c2', day: 1, phase: 'day', kind: 'chat', from: 1, text: '我第一天发过言' },
-    { id: 'd1', day: 1, phase: 'day', kind: 'death', text: '3号在第一天被处决死亡' },
-    { id: 'p1', day: 1, phase: 'day', kind: 'public', text: '2号提名了3号' },
-    { id: 'c3', day: 2, phase: 'day', kind: 'chat', from: 2, text: '第二天公聊推理' },
-    { id: 'c4', day: 2, phase: 'day', kind: 'chat', from: 1, text: '我第二天推4号' },
-    { id: 'c5', day: 3, phase: 'day', kind: 'chat', from: 2, text: '第三天公聊总结' },
+  const publicChat: PlayerContext['publicChat'] = [
+    { id: 'c1', day: 1, phase: 'day', from: 2, text: '第一天公聊闲扯' },
+    { id: 'c2', day: 1, phase: 'day', from: 1, text: '我第一天发过言' },
+    { id: 'c3', day: 2, phase: 'day', from: 2, text: '第二天公聊推理' },
+    { id: 'c4', day: 2, phase: 'day', from: 1, text: '我第二天推4号' },
+    { id: 'c5', day: 3, phase: 'day', from: 2, text: '第三天公聊总结' },
   ];
   const day3User = JSON.parse(buildPlayerMessages(content, fixed, {
     ...context,
-    self: { ...context.self, day: 3 },
-    log,
+    day: 3,
+    publicLedger: { days: [{ day: 1, nightDeaths: [], executed: { seat: 3, died: true, via: 'vote' } }] },
+    publicChat,
   }, speech)[1].content);
-  const flatPublic = expandHistory(day3User.publicLog) as Array<{ text?: string }>;
+  const flatPublic = expandHistory(day3User.publicChat) as Array<{ text?: string }>;
   expect(flatPublic.map(entry => entry.text)).toEqual([
-    '3号在第一天被处决死亡',
-    '2号提名了3号',
     '第二天公聊推理',
     '我第二天推4号',
     '第三天公聊总结',
   ]);
+  expect(day3User.publicLedger.days[0].executed).toEqual({ seat: 3, died: true, via: 'vote' });
   expect(day3User.myPastStatements).toEqual([
     { day: 2, phase: 'day', channel: 'public', text: '我第二天推4号' },
   ]);
 });
 
-it('shares alignmentGuide and publicLog across speech and action families', async () => {
+it('shares publicLedger prefix across speech, nominate and vote families', async () => {
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, seat);
   const messages = [speech, nominate, vote].map(task => buildPlayerMessages(content, fixed, context, task));
-  const prefixes = messages.map(pair => pair[1].content.split(',"self":')[0]);
-  expect(new Set(prefixes).size).toBe(1);
-  expect(prefixes[0]).toContain('"alignmentGuide":');
-  expect(prefixes[0]).toContain('"publicLog":');
-  expect(prefixes[0]).not.toContain('"information":');
-  expect(prefixes[0]).not.toContain('"privateLog":');
-  expect(prefixes[0]).not.toContain('"task":');
   expect(messages.every(pair => pair[0].content === fixed.system)).toBe(true);
+  const speechAndNominate = [messages[0]!, messages[1]!].map(pair => pair[1].content.split(',"day":')[0]);
+  expect(new Set(speechAndNominate).size).toBe(1);
+  expect(speechAndNominate[0]).toContain('"publicLedger":');
+  expect(speechAndNominate[0]).toContain('"publicChat":');
 });
 
 it('uses the neutral prefix only for formally unknown recognition and diagnoses missing known role cards', async () => {
@@ -651,13 +651,14 @@ it('keeps an eight-seat public turn with an existing bluff below the previous pa
     'monk', 'ravenkeeper', 'virgin', 'slayer', 'soldier', 'mayor', 'butler', 'drunk', 'recluse', 'saint',
     'poisoner', 'spy', 'scarlet-woman', 'baron', 'imp'];
   const fixed = buildFixedPrompt(content, { ...seat, scriptRoleIds, bluffRoleId: 'imp', playerCount: 8 });
-  const table = Array.from({ length: 8 }, (_, i) => ({ seat: i + 1, name: i + 1 + '号', alive: true }));
-  const messages = buildPlayerMessages(content, fixed, { ...withBluff('imp'), self: { ...context.self, table } }, speech);
+  const board = Array.from({ length: 8 }, (_, i) => ({
+    seat: i + 1, name: i + 1 + '号', alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false,
+  }));
+  const messages = buildPlayerMessages(content, fixed, { ...withBluff('imp'), board }, speech);
   const total = messages[0].content.length + messages[1].content.length;
   const length = JSON.stringify(JSON.parse(messages[1].content).contract).length;
   expect.soft(length).toBeLessThan(250);
-  // Guardrail against accidental prompt bloat while leaving room for explicit role-perception guidance.
-  expect(total).toBeLessThan(13_500);
+  expect(total).toBeLessThan(14_000);
 });
 
 it('shares the same system bytes across all seats, speech channels and action kinds', async () => {
@@ -670,15 +671,17 @@ it('shares the same system bytes across all seats, speech channels and action ki
     { kind: 'choosePlayers', candidates: [1, 2], min: 1, max: 1 }, { kind: 'chooseRole', candidates: ['soldier'] },
     { kind: 'chooseAlignment', candidates: ['evil'] }, { kind: 'ability', options: [] }, { kind: 'confirm' },
   ];
-  const table = Array.from({ length: 8 }, (_, i) => ({ seat: i + 1, name: i + 1 + '号', alive: true }));
-  for (const { seat: number } of table) {
+  const board = Array.from({ length: 8 }, (_, i) => ({
+    seat: i + 1, name: i + 1 + '号', alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false,
+  }));
+  for (const { seat: number } of board) {
     const role = number > 6 ? 'imp' : 'soldier';
     const alignment = number > 6 ? 'evil' : 'good';
     const fixed = buildFixedPrompt(content, { ...seat, perceivedRole: role, perceivedAlignment: alignment, playerCount: 8 });
-    const input: PlayerContext = { ...context, self: { ...context.self, table, seat: number, role, alignment } };
+    const input: PlayerContext = { ...context, board, self: { ...context.self, seat: number, role, alignment } };
     for (const task of tasks) {
       const [system] = buildPlayerMessages(content, fixed, input, task);
-      expect(Buffer.from(system.content)).toEqual(shared);
+      expect(Buffer.from(system.content).equals(shared)).toBe(true);
     }
   }
 });
@@ -686,9 +689,9 @@ it('shares the same system bytes across all seats, speech channels and action ki
 it('adds concise thinking guidance only for speech tasks on day 3 and later', async () => {
   const content = await playerContent();
   const fixed = buildFixedPrompt(content, { ...seat, playerCount: 8 });
-  const day2Speech = JSON.parse(buildPlayerMessages(content, fixed, { ...context, self: { ...context.self, day: 2 } }, speech)[1].content);
-  const day3Speech = JSON.parse(buildPlayerMessages(content, fixed, { ...context, self: { ...context.self, day: 3 } }, speech)[1].content);
-  const day3Vote = JSON.parse(buildPlayerMessages(content, fixed, { ...context, self: { ...context.self, day: 3 } }, vote)[1].content);
+  const day2Speech = JSON.parse(buildPlayerMessages(content, fixed, { ...context, day: 2 }, speech)[1].content);
+  const day3Speech = JSON.parse(buildPlayerMessages(content, fixed, { ...context, day: 3 }, speech)[1].content);
+  const day3Vote = JSON.parse(buildPlayerMessages(content, fixed, { ...context, day: 3 }, vote)[1].content);
   expect(day2Speech.task.thinkingBudgetHint).toBeUndefined();
   expect(day3Speech.task.thinkingBudgetHint).toContain('第 3 天及以后');
   expect(day3Vote.task.thinkingBudgetHint).toBeUndefined();

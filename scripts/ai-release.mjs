@@ -58,7 +58,7 @@ export async function describePlayerBundle(root) {
   const promptRoot = join(root, 'packages/llm/content/player');
   const prompt = JSON.parse(await assetText(promptRoot, 'manifest.json'));
   const playerProtocol = prompt.protocolVersion;
-  if (typeof playerProtocol !== 'string' || !/^player-turn-v\d+$/.test(playerProtocol)) {
+  if (playerProtocol !== 'ticktale-ai-player') {
     throw new Error('Unsupported player protocol');
   }
   const alignments = ['good', 'evil', 'unknown'].map(key => [key, prompt.shared.alignments[key]]);

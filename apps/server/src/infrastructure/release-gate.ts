@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { PLAYER_TURN_PROTOCOL_VERSION } from '@ticktale/llm/player';
+import { AI_PLAYER_PROTOCOL } from '@ticktale/llm/player';
 import { RoomError } from '@ticktale/room';
 
 type Scope = 'ordinary' | 'simulator';
@@ -22,13 +22,13 @@ function buildInfo(file: string | URL) {
   const data: Partial<Build> = JSON.parse(raw);
   if (typeof data?.revision !== 'string' || !/^[a-f\d]{40}$/u.test(data.revision))
     throw new Error('发布标识不完整');
-  if (data.playerProtocol !== PLAYER_TURN_PROTOCOL_VERSION || Object.keys(data).length !== 6) throw new Error('无效的玩家发布协议或字段');
+  if (data.playerProtocol !== AI_PLAYER_PROTOCOL || Object.keys(data).length !== 6) throw new Error('无效的玩家发布协议或字段');
   return Object.freeze({
     revision: data.revision,
     serverSha256: digest(data.serverSha256),
     webSha256: digest(data.webSha256),
     knowledgeSha256: digest(data.knowledgeSha256),
-    playerProtocol: PLAYER_TURN_PROTOCOL_VERSION,
+    playerProtocol: AI_PLAYER_PROTOCOL,
     playerBundleSha256: digest(data.playerBundleSha256),
   });
 }

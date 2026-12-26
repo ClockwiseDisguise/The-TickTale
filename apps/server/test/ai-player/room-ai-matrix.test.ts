@@ -106,7 +106,7 @@ function modelAnswer(context: PlayerContext, task: PlayerTask) {
     case 'chooseRole': return { kind: task.kind, roleId: task.candidates[0] };
     case 'chooseAlignment': return { kind: task.kind, alignment: task.candidates[0] };
     case 'nominate': {
-      const targetSeat = Math.max(...context.self.table.filter(player => player.alive).map(player => player.seat));
+      const targetSeat = Math.max(...context.board.filter(player => player.alive).map(player => player.seat));
       return task.candidates.includes(targetSeat) ? { kind: 'nominate', targetSeat } : { kind: 'skip' };
     }
     case 'vote': return { kind: 'vote', raised: task.canRaise, useDeadVote: task.canRaise && task.isDead };
@@ -132,7 +132,7 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
   function observe(context: PlayerContext, bindingId: string) {
     offered.add(bindingId);
     observedRoles.set(context.self.seat, context.self.role);
-    if (seatOwners.get(context.self.seat) !== bindingId || context.self.table.some(row => 'role' in row)) invalid.push('Cross-seat provider context');
+    if (seatOwners.get(context.self.seat) !== bindingId || context.board.some(row => 'role' in row)) invalid.push('Cross-seat provider context');
     if (context.information.some(row => row.text.startsWith('{"type":"grimoire.displayed",'))) spySeats.add(context.self.seat);
   }
   let playerPosts = 0, storytellerPosts = 0, postsAfterTransfer = 0;
@@ -150,7 +150,7 @@ async function runTrajectory({ n, a, hosting, transferBilling = false }: { n: nu
       const context = JSON.parse(prompt) as PlayerContext & { task: PlayerTask };
       const { task } = context;
       const id = seatOwners.get(context.self.seat);
-      if (!id || !aiIds.has(id) || context.self.table.some(player => 'role' in player)) invalid.push('Cross-seat wire projection');
+      if (!id || !aiIds.has(id) || context.board.some(player => 'role' in player)) invalid.push('Cross-seat wire projection');
       if (body.model !== (transferBilling ? 'player-only' : 'matrix')) invalid.push('Player billed to the wrong owner');
       if (transferredBack) postsAfterTransfer++;
       if (id) seenPlayers.add(id); playerPosts++;
@@ -355,12 +355,12 @@ it('opens the Spy grimoire on the authorized seat and changes its speech strateg
     expect(fromSpy[0]!.messages[0]!.content).toBe(fromSpy[1]!.messages[0]!.content);
     expect(fromSpy.map(call => JSON.parse(call.messages[1]!.content).roleStrategies.own.roleId)).toEqual(['spy', 'imp']);
     const seenGrimoire = (call: typeof fromSpy[number]) => call.input.information
-      .some(group => group.entries.some(entry => entry.text.startsWith('{"type":"grimoire.displayed",')));
+      .some(group => group.entries.some(entry => (entry as { text: string }).text.startsWith('{"type":"grimoire.displayed",')));
     expect(fromSpy.every(seenGrimoire)).toBe(true);
     const otherSeat = table.calls.filter(call => call.input.self.seat === 5);
     expect(otherSeat.length).toBeGreaterThan(0);
     expect(otherSeat.some(seenGrimoire)).toBe(false);
-    expect(otherSeat.every(call => [...call.input.publicLog, ...call.input.privateLog]
+    expect(otherSeat.every(call => [...(call.input.publicChat ?? []), ...call.input.privateChat]
       .every(group => group.entries.every(entry => entry.text !== '只给四号')))).toBe(true);
     expect(table.failures).toEqual([]);
   } finally { await table.close(); }

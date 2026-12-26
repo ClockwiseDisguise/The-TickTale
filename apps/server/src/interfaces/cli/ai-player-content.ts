@@ -48,13 +48,18 @@ async function main() {
   const perceivedRole = role === 'unknown' ? null : role;
   const perceivedAlignment = alignment === 'unknown' ? null : alignment;
   const card = content.personas.cards[persona]!;
-  const table = ['一号', '二号', '三号', '四号', '五号'].map((name, index) => ({ seat: index + 1, name, alive: true }));
+  const board = ['一号', '二号', '三号', '四号', '五号'].map((name, index) => ({
+    seat: index + 1, name, ...(index === 0 ? { isSelf: true as const } : {}),
+    alive: true, deadVoteUsed: false, nominatedToday: false, wasNominatedToday: false,
+  }));
   const context: PlayerContext = {
-    self: { ...table[0]!, role: perceivedRole, alignment: perceivedAlignment, day: 1, phase: 'day', table },
-    information: [], actions: [], log: [], ...createInitialPlayerState(table.slice(1).map(row => row.seat), { cardId: card.id }),
+    day: 1, phase: 'day', dayStage: 'chat',
+    self: { seat: 1, name: '一号', role: perceivedRole, alignment: perceivedAlignment, alive: true, deadVoteAvailable: true },
+    board, publicLedger: { days: [] }, publicChat: [], privateChat: [],
+    information: [], actions: [], ...createInitialPlayerState(board.slice(1).map(row => row.seat), { cardId: card.id }),
   };
   const fixed = buildFixedPrompt(content, { perceivedRole, perceivedAlignment, bluffRoleId: null, scriptRoleIds,
-    scriptRoles: playerPublicRoleCards(scriptRoleIds), playerCount: table.length });
+    scriptRoles: playerPublicRoleCards(scriptRoleIds), playerCount: board.length });
   const messages = buildPlayerMessages(content, fixed, context, previewTasks[task as keyof typeof previewTasks]);
   console.log(JSON.stringify({ ...metadata, messages }, null, 2));
 }

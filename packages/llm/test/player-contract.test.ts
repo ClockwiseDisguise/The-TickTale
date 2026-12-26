@@ -25,7 +25,7 @@ describe('buildDynamicTurnContract', () => {
   });
 
   it.each([
-    [nominate, [{ kind: 'nominate', targetSeat: [4] }, { kind: 'skip' }]],
+    [nominate, [{ kind: 'nominate', targetSeat: [4], motive: '可选 lead|self_defense|tie_save|virgin_test|overthrow' }, { kind: 'skip' }]],
     [{ ...nominate, candidates: [] }, [{ kind: 'skip' }]],
     [vote, [{ kind: 'vote', raised: true, useDeadVote: true }, { kind: 'vote', raised: false, useDeadVote: false }]],
     [{ ...vote, deadVoteAvailable: false }, [{ kind: 'vote', raised: false, useDeadVote: false }]],
@@ -65,16 +65,16 @@ describe('parseTurnOutput', () => {
   it('returns a detached draft without advancing any state', () => {
     const before = initial();
     const raw = {
-      update: { memory: { notebook: '[D1公聊] 4号认领小恶魔' } },
+      update: { memory: { thesis: '我怀疑4号认领小恶魔' } },
       answer: { silent: true },
     };
     const draft = parseTurnOutput(raw, speech, before, scope);
     expect(draft).toEqual(raw);
-    raw.update.memory.notebook = '已篡改';
+    raw.update.memory.thesis = '已篡改';
     expect(before).toEqual(initial());
     const committed = applyStatePatch(before, draft.update, scope);
-    expect(committed.memory.notebook).toBe('[D1公聊] 4号认领小恶魔');
-    expect(draft.update.memory?.notebook).toBe('[D1公聊] 4号认领小恶魔');
+    expect(committed.memory.thesis).toBe('我怀疑4号认领小恶魔');
+    expect(draft.update.memory?.thesis).toBe('我怀疑4号认领小恶魔');
   });
 
   it.each<{ task: PlayerActionTask; answer: object }>([
@@ -86,12 +86,12 @@ describe('parseTurnOutput', () => {
     { task: { kind: 'ability', options: [{ id: '4', description: '四号' }] }, answer: { kind: 'ability', optionId: '4' } },
     { task: { kind: 'confirm' }, answer: { kind: 'confirm' } },
   ])('allows an empty update and refuses memory changes for $task.kind', ({ task, answer }) => {
-    const before = { ...initial(), memory: { notebook: '旧笔记' } };
+    const before = { ...initial(), memory: { thesis: '旧推理', reads: {} } };
     expect(buildTurnContract(task, before, scope).properties.update.properties).not.toHaveProperty('memory');
     const draft = parseTurnOutput({ update: {}, answer }, task, before, scope);
     expect(draft).toStrictEqual({ update: {}, answer });
-    expect(applyStatePatch(before, draft.update, scope).memory.notebook).toBe('旧笔记');
-    for (const memory of [{ notebook: '新内容' }, {}]) {
+    expect(applyStatePatch(before, draft.update, scope).memory.thesis).toBe('旧推理');
+    for (const memory of [{ thesis: '新内容' }, {}]) {
       expect(() => parseTurnOutput({ update: { memory }, answer }, task, before, scope)).toThrow(/memory/);
     }
   });
@@ -183,6 +183,13 @@ describe('parseTurnOutput', () => {
 });
 
 describe('buildTurnContract', () => {
+  it('allows reads and whisper intents only for the other seated players', () => {
+    const schema = buildTurnContract(speech, initial(), { ...scope, selfSeat: 2 });
+    const fields = schema.properties.update.properties;
+    expect(fields.memory).toHaveProperty('properties.reads.propertyNames.enum', ['1', '4']);
+    expect(fields.strategy).toHaveProperty('properties.whisperIntent.oneOf.1.properties.target.enum', [1, 4]);
+  });
+
   it('advertises a strict JSON Schema with the two mandatory blocks and free-text notebook memory', () => {
     const schema = buildTurnContract(speech, initial(), scope);
     expect(JSON.parse(JSON.stringify(schema))).toMatchObject({
@@ -193,7 +200,8 @@ describe('buildTurnContract', () => {
       properties: {
         update: { properties: {
           memory: { type: 'object', additionalProperties: false, properties: {
-            notebook: { type: 'string' },
+            thesis: { type: 'string' },
+            reads: { type: 'object' },
           } },
           strategy: { properties: {
             bluff: { oneOf: [{ type: 'null' }, { properties: { roleId: { $ref: '#/$defs/roleId' } } }] },
@@ -231,8 +239,8 @@ describe('buildTurnContract', () => {
       type: 'object',
       additionalProperties: false,
       properties: {
-        notebook: { type: 'string' },
-        board: { type: 'object', additionalProperties: { oneOf: [{ type: 'null' }, { type: 'object' }] } },
+        thesis: { type: 'string' },
+        reads: { type: 'object', additionalProperties: { oneOf: [{ type: 'null' }, { type: 'object' }] } },
       },
     });
   });

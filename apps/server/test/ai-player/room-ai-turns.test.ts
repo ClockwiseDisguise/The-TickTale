@@ -25,6 +25,19 @@ function vote(id: string): SeatTurn {
     generate: async (_, call) => ({ ...draft(call), answer: { kind: 'vote', raised: false, useDeadVote: false } }),
     write: async () => ({ gameId: 'g', playerId: 'me', operationId: id, accepted: true }) };
 }
+it('binds strategy intentions to the originating day even when the model omits or invents one', async () => {
+  let day = 2;
+  const turns = createSeatTurns({ gameId: 'g', playerId: 'me', scope, initialState, day: () => day });
+  expect(await turns.run({ ...speech('intent'), generate: async (_, call) => {
+    day++;
+    return { ...draft(call), update: { strategy: {
+      push: { target: 2 }, whisperIntent: { target: 2, day: 100, topic: '核实信息' },
+    } } };
+  } })).toBe('accepted');
+  expect(turns.read().state.strategy).toMatchObject({ push: { day: 2 }, whisperIntent: { day: 2 } });
+  await turns.run(speech('followup'));
+  expect(turns.read().state.strategy.push?.day).toBe(2);
+});
 it('preempts uncooperative generation and serializes vote then whisper', async () => {
   const turns = seat(), started = defer<void>(), late = defer<void>();
   const old = turns.run({ ...speech('old'), generate: async (_, call) => { started.resolve(); await late.promise; return draft(call); } });
