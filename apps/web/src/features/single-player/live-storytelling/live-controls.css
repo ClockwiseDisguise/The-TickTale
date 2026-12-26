@@ -26,16 +26,9 @@
 }
 .live-shield:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--frame-ink) 20%, transparent); }
 .live-shield:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
-.mobile-room-header .live-shield { position: relative; padding-inline: 9px; gap: 5px; }
-.mobile-room-header .live-shield::after { content: ''; position: absolute; inset: -4px 0; }
-@media (max-width: 360px) {
-  .mobile-room-header:has(.live-shield) { gap: 3px; }
-  .mobile-room-header .live-shield { padding-inline: 6px; }
-}
-
-.guest-table .mobile-room-header__identity { flex: 0 1 auto; }
-.guest-table .mobile-room-header__phase { margin-right: auto; }
-.guest-table .mobile-room-header :is(.live-shield, .table-config__menu) {
+.single-player-layout[data-live="true"] .mobile-room-header__identity { flex: 0 1 auto; }
+.single-player-layout[data-live="true"] .mobile-room-header__phase { margin-right: auto; }
+.single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu) {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -49,25 +42,25 @@
   font: 500 .875rem/1.3 system-ui, "Microsoft YaHei", sans-serif;
   white-space: nowrap;
 }
-.guest-table .mobile-room-header .live-shield {
+.single-player-layout[data-live="true"] .mobile-room-header .live-shield {
   color: var(--gold-bright);
   background: color-mix(in srgb, var(--gold) 13%, transparent);
 }
-.guest-table .mobile-room-header :is(.live-shield, .table-config__menu)::after {
+.single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu)::after {
   content: '';
   position: absolute;
   inset: -6px 0;
 }
-.guest-table .mobile-room-header :is(.live-shield, .table-config__menu):is(:active, [aria-expanded=true]) {
+.single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu):is(:active, [aria-expanded=true]) {
   background: color-mix(in srgb, var(--frame-ink) 14%, transparent);
 }
-.guest-table .mobile-room-header :is(.live-shield, .table-config__menu):focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu):focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 @media (min-width: 360px) {
-  .guest-table .mobile-room-header { gap: 10px; }
-  .guest-table .mobile-room-header .live-shield { padding-inline: 11px; }
+  .single-player-layout[data-live="true"] .mobile-room-header { gap: 10px; }
+  .single-player-layout[data-live="true"] .mobile-room-header .live-shield { padding-inline: 11px; }
 }
 @media (max-width: 340px) {
-  .guest-table .mobile-room-header :is(.live-shield, .table-config__menu) { padding-inline: 5px; gap: 4px; }
+  .single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu) { padding-inline: 5px; gap: 4px; }
 }
 
 .live-tools { display: flex; gap: 8px; flex-wrap: wrap; }

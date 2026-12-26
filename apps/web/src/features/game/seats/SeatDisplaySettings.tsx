@@ -6,8 +6,10 @@ import { StorytellingDemoHint } from '../../single-player/GuestGuide';
 import './room-options.css';
 import { seatListActive, type SeatView } from './seatView';
 
-export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, gameSettings, endOptions, liveActions, showMenuLabel }: {
+export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, themeSwitch, gameSettings, endOptions, liveActions, showMenuLabel, saveSwitch, accountMenu }: {
   showMenuLabel?: boolean;
+  saveSwitch?: ReactNode;
+  accountMenu?: ReactNode;
   endOptions?: RoomEndOptions;
   liveActions?: { shield?(): void; tutorialHint?: { ownerId?: string }; tutorial?(): void; help?(): void; restart?(): void; restartDisabled: boolean; leave(): void };
   gameSettings?: { label: string; open(): void };
@@ -51,6 +53,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
           <UserPlus size={16} />邀请与准入<ChevronRight size={15} /></button>}
         {gameSettings && <button type="button" className="room-option" onClick={() => { dismiss(); gameSettings.open(); }}>
           <Gamepad2 size={16} />{gameSettings.label}<ChevronRight size={15} /></button>}
+        {saveSwitch}
         {liveActions?.shield && <button type="button" className="room-option" aria-haspopup="dialog"
           onClick={() => { dismiss(); liveActions.shield?.(); }}>
           <EyeClosed size={16} /><span>暂停并遮屏</span></button>}
@@ -75,6 +78,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
         <div className="table-config__row"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>
         {themeSwitch && <div className="table-config__row table-config__theme"><span>界面主题</span>{themeSwitch}</div>}
       </section>
+      {accountMenu && <section className="room-options__account"><h3>个人菜单</h3>{accountMenu}</section>}
       {liveActions && <section>
         {liveActions.restart && <button type="button" className="room-option" aria-haspopup="dialog" disabled={liveActions.restartDisabled}
           onClick={() => { dismiss(); liveActions.restart?.(); }}>
