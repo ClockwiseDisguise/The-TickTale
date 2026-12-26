@@ -135,7 +135,6 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     gameSettings={grouped && canOpenHeaderSettings ? {
       label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: openSettings,
     } : undefined}
-    saveSwitch={mobileLive && customTitle}
     accountMenu={mobileLive && mobileAccount && <AccountMenu {...mobileAccount} />}
     themeSwitch={exitGuest || room.profile.guest ? <GuestThemeSwitch /> : undefined} />;
   const displayedStaticTab = tour ? 'status' : staticTab;
@@ -145,7 +144,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   return <>
     {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '线下说书' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
-      customTitle={live ? undefined : customTitle} details={mobileDetails} settings={<>{headerAction}<VoiceBar mobile />{settings}</>}
+      customTitle={customTitle} details={mobileDetails} settings={<>{headerAction}<VoiceBar mobile />{settings}</>}
       onOpenRoomSettings={!grouped && canOpenHeaderSettings ? openSettings : undefined}
       roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={live ? undefined : mobileAccount ?? account} onLeave={leave} blocked={publicDeclarationOpen} />

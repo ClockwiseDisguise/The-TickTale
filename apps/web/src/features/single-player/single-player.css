@@ -102,9 +102,18 @@
 .live-save-title button:is(:hover,:focus-visible):enabled .live-save-switch {
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
-.room-options .room-option:has(.live-save-name) { white-space: nowrap; }
-.room-option .live-save-name { min-width: 0; margin-left: auto; color: var(--muted); font-size: .8125rem; }
-.room-options .room-option .live-save-name + svg { margin-left: 0; flex: none; }
+div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
+.mobile-room-header__info .live-save-title { max-width: 100%; }
+.mobile-room-header__info .live-save-title button {
+  flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+  min-height: 42px; line-height: 1.2;
+}
+.mobile-room-header__info .live-save-switch {
+  background: transparent; padding: 0; font-size: .75rem; line-height: 1.2;
+}
+@media (max-width: 360px) {
+  .mobile-room-header__info .live-save-switch svg { display: none; }
+}
 .room-options__account .account-menu__trigger { width: 100%; justify-content: flex-start; color: var(--text); min-height: 44px; }
 .room-options__account .account-menu__trigger:is(:hover,:focus-visible,[aria-expanded=true]) { background: var(--surface-soft); }
 .room-options__account .account-menu__name { display: block; }

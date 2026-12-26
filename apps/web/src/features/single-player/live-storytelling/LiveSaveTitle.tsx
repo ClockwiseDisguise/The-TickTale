@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { BookPlus, ChevronRight, Copy, FolderOpen, Pencil, Trash2 } from 'lucide-react';
+import { BookPlus, Copy, FolderOpen, Pencil, Trash2 } from 'lucide-react';
 import { liveSaveListSchema, simulationResponseSchema, type LiveSaveCommand, type LiveSaveSummary, type SimulationState } from '@ticktale/protocol';
 import { http } from '../../../shared/network';
 import { Modal } from '../../../shared/ui/Modal';
@@ -22,17 +22,6 @@ export function LiveSaveTitle(props: Props) {
   const live = useLive()!;
   const [open, setOpen] = useState(false);
   const disabled = props.blocked || live.busy || live.isShielded();
-  const dialog = open && !live.isShielded() && <div className="live-save-dialog">
-    <SaveDialog {...props} blocked={disabled} close={() => setOpen(false)} />
-  </div>;
-  // 手机上的存档入口位于菜单内，原生 dialog 保留在菜单下，避免操作弹窗被视为点到菜单外。
-  if (props.details) return <>
-    <button type="button" className="room-option" aria-haspopup="dialog" aria-label={`切换存档，当前为${props.current.name}`}
-      disabled={disabled} onClick={() => setOpen(true)}>
-      <FolderOpen size={16} /><span>切换存档</span><span className="live-save-name" title={props.current.name}>{props.current.name}</span><ChevronRight size={15} />
-    </button>
-    {dialog}
-  </>;
   return <>
     <h1 className="live-save-title"><button type="button" aria-haspopup="dialog"
       aria-label={`${props.current.name} 切换存档`}
@@ -40,7 +29,11 @@ export function LiveSaveTitle(props: Props) {
       <span className="live-save-name">{props.current.name}</span>
       <span className="live-save-switch"><FolderOpen size={15} aria-hidden="true" />切换存档</span>
     </button></h1>
-    {dialog && createPortal(dialog, document.body)}
+    {open && !live.isShielded() && createPortal(
+      <div className="live-save-dialog">
+        <SaveDialog {...props} blocked={disabled} close={() => setOpen(false)} />
+      </div>, document.body,
+    )}
   </>;
 }
 
