@@ -3,6 +3,7 @@
   --guest-edge: color-mix(in srgb, var(--metal) 32%, transparent);
   --guest-tint: color-mix(in srgb, var(--metal) 8%, transparent);
 }
+.guest-table .loading-screen { font-family: system-ui, sans-serif; }
 .room-theme {
   display: inline-flex; flex: none; padding: 2px; border-radius: 8px;
   background: color-mix(in srgb, currentColor 8%, transparent);

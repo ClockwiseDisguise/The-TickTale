@@ -4,6 +4,7 @@ import { installMobileInput } from '../../shared/mobileInput';
 import { installTheme } from '../../shared/theme';
 import { WikiPage } from './WikiPage';
 import '../../styles/app.css';
+import '../../styles/full-fonts.css';
 
 installTheme();
 applyReduceMotion();

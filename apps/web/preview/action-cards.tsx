@@ -5,6 +5,7 @@ import type { NightAction, RoomSnapshot } from '../src/features/game/model';
 import type { DecisionDto } from '@ticktale/protocol';
 import { hostSnapshot, playerSnapshot, room, snapshotStore, targetAction } from '../test/fixtures/snapshots';
 import '../src/styles/app.css';
+import '../src/styles/full-fonts.css';
 import './action-cards.css';
 
 // Development-only fixtures use the shipped GameRoom and its actual card components.

@@ -45,28 +45,30 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
     if (loaded) return;
     let active = true;
     setError('');
-    void (async () => {
-      // 跳过已在本轮卸载的入口，避免 StrictMode 重复请求开局。
-      await Promise.resolve();
-      if (!active) return;
+    async function openSession() {
       // 先核实联机身份，避免游客从旧书签触发账号存档请求。
       const owner = await remoteCurrentProfile();
       if (!active) return;
       saveSession(owner);
       if (owner.guest) { onLeave(); return; }
       // POST 会优先恢复账号的当前存档，仅在没有存档时新建。
-      const [response, { default: Workspace }] = await Promise.all([
-        live ? http('/single-player', { mode }) : http('/single-player'),
-        loadSimulationWorkspace(),
-      ]);
+      const response = await (live ? http('/single-player', { mode }) : http('/single-player'));
       if (!active) return;
       let { state } = simulationResponseSchema.parse(response);
       if (!state && !live) state = simulationResponseSchema.parse(await http('/single-player', { mode })).state;
       if (!active) return;
       if (!state) throw new Error('对局尚未创建，请重试');
-      enter(owner, state, Workspace);
+      return { owner, state };
+    }
+    void (async () => {
+      // 跳过 StrictMode 已卸载的入口。下载工作台无需等待身份核实。
+      await Promise.resolve();
+      if (!active) return;
+      const [session, { default: Workspace }] = await Promise.all([openSession(), loadSimulationWorkspace()]);
+      if (active && session) enter(session.owner, session.state, Workspace);
     })().catch(failure => {
       if (!active) return;
+      active = false;
       setError(failure instanceof Error ? failure.message : `${title}暂时无法打开`);
     });
     return () => { active = false; };

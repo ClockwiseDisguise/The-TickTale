@@ -2,10 +2,6 @@
 @import './base.css';
 @import './account.css';
 @import '../features/game/game.css';
-@import './fonts.css';
-@import './fonts-text-300.css' (max-width: 600px);
-@import './fonts-text-400.css';
-@import './fonts-text-500.css';
 @import './atmosphere.css';
 @import '../features/account/auth.css';
 @import '../features/account/authTransition.css';

@@ -1,0 +1,27 @@
+/* 游客页沿用界面字库。子集外的剧本名、昵称等回退到本机字体，避免逐字块下载。 */
+@font-face {
+  font-family: 'TickTale Display';
+  src: url('/fonts/ticktale-display-titles.woff2') format('woff2');
+  font-weight: 900;
+  font-display: swap;
+}
+@media (max-width: 600px) {
+  @font-face {
+    font-family: 'TickTale Text';
+    src: url('/fonts/ticktale-text-300-titles.woff2') format('woff2');
+    font-weight: 300;
+    font-display: swap;
+  }
+}
+@font-face {
+  font-family: 'TickTale Text';
+  src: url('/fonts/ticktale-text-400-titles.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'TickTale Text';
+  src: url('/fonts/ticktale-text-500-titles.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}

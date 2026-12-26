@@ -1,0 +1,4 @@
+@import './fonts.css';
+@import './fonts-text-300.css' (max-width: 600px);
+@import './fonts-text-400.css';
+@import './fonts-text-500.css';

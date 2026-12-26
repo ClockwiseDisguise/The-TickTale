@@ -3,16 +3,13 @@ import { simulationResponseSchema, type SimulationOperation } from '@ticktale/pr
 import { http, HttpFailure } from '../../shared/network';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Modal } from '../../shared/ui/Modal';
-import { loadSimulationWorkspace } from '../lobby/preloadPages';
 import { GuestExit } from './guest';
+import { guestBase as base, openGuestTable } from './guestApi';
 import { SimulationSession } from './session';
+import SimulationWorkspace from './SimulationWorkspace';
 
-const base = '/guest-storyteller';
-type Workspace = Awaited<ReturnType<typeof loadSimulationWorkspace>>['default'];
-type Loaded = { session: SimulationSession; Workspace: Workspace };
-
-export function GuestStorytellerPage() {
-  const [loaded, setLoaded] = useState<Loaded>();
+export function GuestStorytellerPage({ initialRequest }: { initialRequest?: ReturnType<typeof openGuestTable> }) {
+  const [loaded, setLoaded] = useState<SimulationSession>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [leaving, setLeaving] = useState(false);
@@ -37,27 +34,26 @@ export function GuestStorytellerPage() {
     void (async () => {
       await Promise.resolve();
       if (!active) return;
-      const [response, { default: Workspace }] = await Promise.all([
-        http(base, { mode: 'live-storytelling' }), loadSimulationWorkspace(),
-      ]);
+      const result = await (attempt === 0 && initialRequest ? initialRequest : openGuestTable());
       if (!active) return;
-      const { state } = simulationResponseSchema.parse(response);
+      if ('failure' in result) throw result.failure;
+      const { state } = simulationResponseSchema.parse(result.response);
       if (state?.mode !== 'live-storytelling') throw new Error('未能创建游客对局');
       session = new SimulationSession(state, execute);
-      setLoaded({ session, Workspace });
+      setLoaded(session);
     })().catch(failure => {
       if (active) setError(failure instanceof HttpFailure && failure.status === 429
         ? '当前体验人数较多，请稍后再试。' : '暂时无法打开线下说书，请检查网络后重试。');
     });
     return () => { active = false; session?.dispose(); };
-  }, [attempt]);
+  }, [attempt, initialRequest]);
 
   function leave() { setEndError(''); setLeaving(true); }
   async function end() {
     if (!loaded || ending) return;
     setEnding(true);
     try {
-      await http(`${base}/${encodeURIComponent(loaded.session.getSnapshot().state.id)}/end`, {});
+      await http(`${base}/${encodeURIComponent(loaded.getSnapshot().state.id)}/end`, {});
     } catch (failure) {
       if (!(failure instanceof HttpFailure && failure.status === 404)) {
         setEndError('暂时无法清除本局，请检查网络后重试。');
@@ -72,9 +68,9 @@ export function GuestStorytellerPage() {
       <a className="button button--secondary" href="/">返回首页</a>
       <button type="button" className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新进入</button>
     </div>
-  </main> : <main className="loading-screen"><LoadingDots label="正在准备线下说书…" /></main>;
+  </main> : <main className="loading-screen"><LoadingDots delayMs={0} label="正在连接对局…" /></main>;
   return <GuestExit.Provider value={leave}>
-    <loaded.Workspace session={loaded.session} onLeave={leave} onReconnect={() => setAttempt(value => value + 1)} />
+    <SimulationWorkspace session={loaded} onLeave={leave} onReconnect={() => setAttempt(value => value + 1)} />
     {leaving && <Modal title="结束游客体验？" dismissible={!ending} onClose={() => setLeaving(false)}
       footer={<><button type="button" className="button button--secondary" disabled={ending} onClick={() => setLeaving(false)}>继续体验</button>
         <button type="button" className="button button--danger" disabled={ending} onClick={() => void end()}>清除本局并返回首页</button></>}>

@@ -9,14 +9,43 @@
         const stored = localStorage.getItem('ticktale.theme');
         const dark = stored === 'dark' || (stored !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) document.documentElement.dataset.theme = 'dark';
+        if (localStorage.getItem('ticktale.reduce-motion') === 'on') document.documentElement.dataset.reduceMotion = 'true';
       } catch {}
     </script>
     <meta name="description" content="免注册即可使用血染钟楼线下说书工具。按现场座次分配角色、代录夜间行动、记录提名与投票。" />
     <link rel="icon" href="/compact/icon.webp" />
     <title>线下说书 · 游客体验 · The TickTale</title>
+    <style>
+      #guest-boot {
+        position: fixed; inset: 0; display: grid; place-content: center; gap: 12px;
+        text-align: center; font: 14px/1.6 system-ui, sans-serif;
+        background: #eee9d8; color: #695e4d;
+      }
+      [data-theme="dark"] #guest-boot { background: #20262a; color: #f2f3ef; }
+      #guest-boot a { color: inherit; padding: 10px; }
+      #guest-boot::before {
+        content: ""; justify-self: center; width: 6px; height: 6px; border-radius: 50%;
+        background: currentColor; box-shadow: -14px 0, 14px 0;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html:not([data-reduce-motion]) #guest-boot::before { animation: guest-pulse 1s ease-in-out infinite alternate; }
+      }
+      @keyframes guest-pulse { from { opacity: .35; } to { opacity: 1; } }
+    </style>
   </head>
   <body class="guest-table">
-    <div id="root"></div>
-    <script type="module" src="/src/storyteller.tsx"></script>
+    <div id="root">
+      <main id="guest-boot">
+        <span id="guest-status" role="status">正在准备线下说书…</span>
+        <a id="guest-retry" href="" hidden>重新加载</a>
+      </main>
+    </div>
+    <script>
+      setTimeout(() => {
+        const retry = document.getElementById('guest-retry');
+        if (retry) retry.hidden = false;
+      }, 10000);
+    </script>
+    <script type="module" src="/src/storyteller-entry.ts"></script>
   </body>
 </html>

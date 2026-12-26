@@ -150,7 +150,7 @@ export function ScriptPicker(props: PickerProps) {
                   aria-description={[option.unavailable || range, option.preset?.editionNote].filter(Boolean).join(' · ')}
                   aria-disabled={!active && option.unavailable ? true : undefined} disabled={disabled && !active}
                   onClick={() => choose(option)}>
-                  <img src={option.icon} alt="" />
+                  <img src={option.icon} alt="" loading="lazy" decoding="async" />
                   <span><strong>{option.name}</strong>
                     <small>{active && <Check size={14} aria-hidden="true" />}{range}</small>
                   </span>

@@ -12,6 +12,7 @@ import { SimulationSession } from '../../src/features/single-player/session';
 import { LiveProvider } from '../../src/features/single-player/live-storytelling/context';
 import { rehearsals, scriptOf, type Rehearsal, type Start } from './scripts';
 import '../../src/styles/app.css';
+import '../../src/styles/full-fonts.css';
 import '../../src/features/single-player/single-player.css';
 import './index.css';
 

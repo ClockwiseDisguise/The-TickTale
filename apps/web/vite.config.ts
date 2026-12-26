@@ -33,6 +33,13 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: 'es2022',
     rollupOptions: {
+      output: {
+        // 跨页面共用的图标原本会各自生成一个小文件，弱网开局要排队请求十几次。
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (normalizePath(id).includes('/node_modules/lucide-react/')) return 'icons';
+        },
+      },
       onwarn(warning, warn) {
         // Zod's prose mentions PURE markers; Rollup already removes these comments.
         const zodCore = /\/node_modules\/zod\/v4\/core\/(?:regexes|util)\.js$/.test(normalizePath(warning.id ?? ''));

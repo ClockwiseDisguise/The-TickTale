@@ -7,6 +7,7 @@ import { RoleName } from '../../src/features/game/text/GameText';
 import { roleById } from '../../src/shared/roles/catalog';
 import { hostSnapshot, targetAction } from '../../test/fixtures/snapshots';
 import '../../src/styles/app.css';
+import '../../src/styles/full-fonts.css';
 import '../../src/features/single-player/single-player.css';
 import '../../src/features/single-player/live-storytelling/presentation.css';
 import './choices.css';

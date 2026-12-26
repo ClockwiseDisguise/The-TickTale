@@ -5,6 +5,7 @@ import { ClockLobby } from '../../src/features/lobby/ClockLobby';
 import { applyTheme } from '../../src/shared/theme';
 import type { UserProfile } from '../../src/shared/types';
 import '../../src/styles/app.css';
+import '../../src/styles/full-fonts.css';
 
 applyTheme();
 

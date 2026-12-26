@@ -8,6 +8,7 @@ import { mockDialogMethods } from '../fixtures/dialog';
 import type { DecisionDto, GameDto, LiveSaveCommand, LiveSaveSummary, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { SinglePlayerPage } from '../../src/features/single-player/SinglePlayerPage';
 import { GuestStorytellerPage } from '../../src/features/single-player/GuestStorytellerPage';
+import { openGuestTable } from '../../src/features/single-player/guestApi';
 import { PrivacyScreen, type Presentation } from '../../src/features/single-player/live-storytelling/presentation';
 import { createPreparationDraft } from '../../src/features/game/preparation/draft';
 import { App } from '../../src/app/App';
@@ -252,7 +253,8 @@ it('白天从体验说明打开完整演示，退出后保留原来的对局设�
 it('游客入口只访问体验接口，不加载账号素材、好友、个人剧本或存档', async () => {
   history.replaceState({}, '', '/storyteller/');
   state = { ...state, mode: 'live-storytelling', liveSave: current };
-  render(<StrictMode><GuestStorytellerPage /></StrictMode>);
+  const initialRequest = openGuestTable();
+  render(<StrictMode><GuestStorytellerPage initialRequest={initialRequest} /></StrictMode>);
   await act(async () => { await vi.dynamicImportSettled(); });
   const heading = await screen.findByRole('heading', { name: '线下说书 · 游客' });
   expect(heading).toBeTruthy();
@@ -281,6 +283,19 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   expect(reads.every(path => path.startsWith('/api/guest-storyteller'))).toBe(true);
   expect(location.hash).toBe('');
   history.replaceState({}, '', '/');
+});
+
+it('工作台下载期间收到限流时保留错误，手动重试才重新请求游客对局', async () => {
+  state = { ...state, mode: 'live-storytelling', liveSave: current };
+  const requests = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status: 429 }));
+  const initialRequest = openGuestTable();
+  await initialRequest;
+  render(<StrictMode><GuestStorytellerPage initialRequest={initialRequest} /></StrictMode>);
+  expect((await screen.findByRole('alert')).textContent).toContain('当前体验人数较多');
+  expect(requests).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: '重新进入' }));
+  expect(await screen.findByRole('button', { name: '选择剧本' })).toBeTruthy();
+  expect(requests).toHaveBeenCalledTimes(2);
 });
 
 it('opens the current live save directly without loading the simulation or switching actors', async () => {
