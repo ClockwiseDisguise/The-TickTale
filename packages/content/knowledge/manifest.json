@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-25.1",
+  "version": "wiki-2026-12-27.1",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -1817,13 +1817,17 @@
     "DeathRuler": {
       "checkedAt": "2026-12-25",
       "sections": {}
+    },
+    "BaojunLegacy": {
+      "checkedAt": "2026-12-27",
+      "sections": {}
     }
   },
   "coverage": {
-    "roles": 183,
+    "roles": 184,
     "articles": 3,
-    "flavors": 183,
-    "examples": 183,
+    "flavors": 184,
+    "examples": 184,
     "plays": 132,
     "bluffs": 89,
     "counters": 43
@@ -2012,12 +2016,13 @@
     "roles/Niangjiushi.json": "0a475efcde3cc93c6899a4a05a052faa3ada741d61a82a4b1003d7546cc047bb",
     "roles/Guhuoniao.json": "f9ce4bf5f890e1d0d87916260842ba87ced8f2f34aeaaaf35c829deb67e6433e",
     "roles/DeathRuler.json": "3af19865b4705a35f449035a70537bd0dfa53c0b045d5a0c04227a8f09a5902f",
+    "roles/BaojunLegacy.json": "7105ed46fb9379d872c7aa67195166ee22958c77aa4cc6188e60b018222181dc",
     "articles/rules.json": "46888f65ab2008df9cacb6decbdd4408b5f56c1f63add80322f6b3395b343f19",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
     "articles/guide.json": "a1e82b28e9f78811dfb7b4b728de9b55342e35f669efa789b4968c8882876cf2",
-    "roles-index.json": "c26d933629e7a7875bbacefe4d346f96ab0f9deff04206725c667cce3ca6df02",
-    "role-catalogue": "d9b1f4ddb223b95a1a6163bf87df7be4c003568fb7809fba239d44de40f12d22",
+    "roles-index.json": "2f7fc9f1a1311300982ba476c51110711d54a3b0454d562cddfc73ff4cded010",
+    "role-catalogue": "0ae38958526b89117a469e9d475666a77f2d37c58f5d0602ea0bcf55a18dd5a8",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "8ea936aa21cd006cd0767b2a0f45e0f952955a677a9d98a415b56cb1de054a16"
+  "sha256": "72df6dec50b23ad6b3823cf9c5f63602193b9e3486a181eff627525028a0eda6"
 }

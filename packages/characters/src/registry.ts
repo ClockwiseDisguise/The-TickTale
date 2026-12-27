@@ -135,6 +135,7 @@ import { noDashii } from './demons/no-dashii.js';
 import { vortox } from './demons/vortox.js';
 import { zombuul } from './demons/zombuul.js';
 import { shabaloth } from './demons/shabaloth.js';
+import { baojunLegacy } from './demons/baojun-legacy.js';
 import { deathRuler } from './demons/death-ruler.js';
 import { po } from './demons/po.js';
 import { assertCharacterContracts, type CharacterPlugin, type CharacterRegistry, type RoleId, type Team, } from '@ticktale/core';
@@ -227,7 +228,7 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   bianlianshi,
   rulianshi,
   huapi,
-  yinluren, fangshi, zhen, baojun,
+  yinluren, fangshi, zhen, baojun, baojunLegacy,
   zhifu, bingbi, dianxiaoer, daoshi,
   cultLeader, psychopath, boomdandy, alHadikhia, legion, lilMonsta, summoner,
   engineer, hatter, kazali, golem, banshee, vizier, organGrinder, leviathan, riot,

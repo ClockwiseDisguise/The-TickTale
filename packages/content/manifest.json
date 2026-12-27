@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-25.1",
+  "version": "content-2026-12-27.1",
   "knowledge": {
-    "version": "wiki-2026-12-25.1",
-    "digest": "8ea936aa21cd006cd0767b2a0f45e0f952955a677a9d98a415b56cb1de054a16"
+    "version": "wiki-2026-12-27.1",
+    "digest": "72df6dec50b23ad6b3823cf9c5f63602193b9e3486a181eff627525028a0eda6"
   },
-  "roleCatalogueVersion": "roles-2026-12-25.1",
+  "roleCatalogueVersion": "roles-2026-12-27.1",
   "roleActions": [
     "acrobat",
     "alchemist",
@@ -15,6 +15,7 @@
     "assassin",
     "banshee",
     "baojun",
+    "baojunlegacy",
     "barber",
     "boomdandy",
     "butler",
@@ -165,6 +166,7 @@
     "banshee",
     "banxian",
     "baojun",
+    "baojunlegacy",
     "barber",
     "baron",
     "bianlianshi",

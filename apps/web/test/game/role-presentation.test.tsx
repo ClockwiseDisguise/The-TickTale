@@ -104,6 +104,16 @@ it('renders a delivered negative statement and an actual protection cause withou
   expect(roleReadOnlyPrompt(protectedAction, 'storyteller', hostSnapshot())).toBe('士兵凭自身能力免于死亡，2号 玩家2今晚不会死亡：');
 });
 
+it('旧版暴君按上一夜死亡人数提示合法目标数量', () => {
+  const action = targetAction('BaojunLegacy');
+  const prompt = (min: number, max: number) => roleActionPrompt({
+    ...action, decision: { ...action.decision!, roleId: 'baojunlegacy', min, max },
+  });
+  expect(prompt(1, 2)).toContain('一人或两人');
+  expect(prompt(0, 2)).toContain('零人或两人');
+  expect(prompt(0, 1)).toContain('零人或一人');
+});
+
 it('死神夜间提示按继任后的上限显示可选人数', () => {
   const action = targetAction('DeathRuler');
   const prompt = (min: number, max: number) => roleActionPrompt({
