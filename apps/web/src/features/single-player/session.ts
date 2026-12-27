@@ -5,7 +5,7 @@ export const actorStorageKey = (ownerId: string, id: string) => `ticktale.single
 
 type Execute = (id: string, operation: SimulationOperation) => Promise<SimulationResponse>;
 type Observer = { snapshot: (snapshot: SnapshotDto) => void; status: (status: 'connecting' | 'connected' | 'disconnected') => void };
-export interface SimulationView { state: SimulationState; selectedActorId: string; restarting: boolean; error: string }
+export interface SimulationView { state: SimulationState; selectedActorId: string; restarting: boolean; error: string; rewindVersion?: number }
 
 /** One polling owner; every original room adapter remains bound to its own actor. */
 export class SimulationSession {
@@ -55,8 +55,9 @@ export class SimulationSession {
   // sending a write and receiving its acknowledgement.
   private enqueueLive<T>(work: () => Promise<T>): Promise<T> {
     const id = this.view.state.id;
+    const generation = this.generation;
     const result = this.liveQueue.then(async () => {
-      if (this.disposed || id !== this.view.state.id) throw new Error('本局已更换');
+      if (this.disposed || id !== this.view.state.id || generation !== this.generation) throw new Error('对局进度已变更，请重新操作。');
       if (this.conflict) throw this.conflict;
       const draft = this.pendingDraft;
       if (draft) {
@@ -97,8 +98,9 @@ export class SimulationSession {
     const version = state.liveSave?.version;
     if (version === undefined || (operation.type === 'nightEyes' && state.mode === 'manual')) return this.transport(id, operation);
     if (operation.type === 'nightEyes') throw new Error('线下由玩家自行睁眼');
+    if (operation.type === 'undo' && version !== operation.expectedVersion) throw new Error('对局进度已变更，请重新选择回退位置。');
     try {
-      if (operation.type === 'snapshot' || operation.type === 'lock' || operation.type === 'unlock' || operation.type === 'reveal') {
+      if (operation.type === 'snapshot' || operation.type === 'unlock') {
         const response = await this.transport(id, operation);
         const next = response.state?.liveSave;
         if (next && next.version !== version) throw this.versionConflict();
@@ -114,7 +116,7 @@ export class SimulationSession {
       throw error;
     }
   }
-  async live(operation: Extract<SimulationOperation, { type: 'rename' | 'act' | 'group' | 'finishVote' | 'reveal' | 'request' | 'lock' | 'unlock' }>) {
+  async live(operation: Extract<SimulationOperation, { type: 'undo' | 'rename' | 'act' | 'group' | 'finishVote' | 'reveal' | 'request' | 'lock' | 'unlock' }>) {
     const { state } = this.view;
     if (state.mode !== 'live-storytelling') throw new Error('请先进入线下说书');
     const result = await this.operation(operation, state.hostId);
@@ -133,7 +135,19 @@ export class SimulationSession {
     try {
       const response = await this.execute(id, operation);
       if (operation.type === 'prepare' && response.state?.id !== id) throw new Error('开局配置保存失败，请重新加载。');
-      if (!this.disposed && generation === this.generation && response.state?.id === id) this.accept(response.state, actorId, ticket);
+      if (!this.disposed && generation === this.generation && operation.type === 'undo') {
+        const next = response.state;
+        if (!next?.liveSave || next.id !== id || next.liveSave.version !== operation.expectedVersion + 1) throw this.versionConflict();
+        // 原适配器按只增日志合并。旧监听器、排队中的写入和选人草稿都不能沿用。
+        this.generation++;
+        this.refreshes.clear();
+        this.snapshots.clear();
+        this.observers.clear();
+        this.snapshots.set(actorId, next.snapshot);
+        this.appliedTicket = ticket;
+        this.clockReceivedAt = this.clientNow();
+        this.publish({ rewindVersion: next.liveSave.version, state: next, error: '' });
+      } else if (!this.disposed && generation === this.generation && response.state?.id === id) this.accept(response.state, actorId, ticket);
       return response.result;
     } catch (error) {
       if (!this.disposed && generation === this.generation) {
@@ -215,22 +229,23 @@ export class SimulationSession {
   }
   connectionFactory(actorId: string): RemoteConnectionFactory {
     return (_roomId, snapshot, status) => {
+      const rewindVersion = this.view.rewindVersion;
       const observer: Observer = { snapshot, status };
       const observers = this.observers.get(actorId) ?? new Set<Observer>();
       this.observers.set(actorId, observers); observers.add(observer);
       let disposed = false;
       queueMicrotask(() => {
-        if (disposed || this.disposed) return;
+        if (disposed || this.disposed || rewindVersion !== this.view.rewindVersion) return;
         const cached = this.snapshots.get(actorId);
         status(cached ? 'connected' : 'connecting');
         if (cached) snapshot(cached);
       });
       return {
         request: request => {
-          if (disposed || this.disposed) return Promise.reject(new Error('已离开当前身份'));
+          if (disposed || this.disposed || rewindVersion !== this.view.rewindVersion) return Promise.reject(new Error('已离开当前身份'));
           return this.operation({ type: 'request', actorId, request: { ...request, kind: 'request', version: PROTOCOL_VERSION, requestId: crypto.randomUUID() } }, actorId);
         },
-        dispose: () => { disposed = true; observers.delete(observer); if (!observers.size) this.observers.delete(actorId); },
+        dispose: () => { disposed = true; observers.delete(observer); if (!observers.size && this.observers.get(actorId) === observers) this.observers.delete(actorId); },
       };
     };
   }

@@ -36,10 +36,11 @@ function mobileRoomDestinations(snapshot: RoomSnapshot, live: boolean): { main: 
   return { main: ['table', 'role', 'vote', 'chat', 'logs'] };
 }
 
-export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSelect, live = false }: {
+export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSelect, onOpenJournal, live = false }: {
   live?: boolean;
   snapshot: RoomSnapshot; current: Destination; unread: boolean; locked: boolean; panelId: string;
   onSelect(destination: Destination): void;
+  onOpenJournal?(): void;
 }) {
   const { main, more } = mobileRoomDestinations(snapshot, live);
   const [expanded, setExpanded] = useState(false);
@@ -88,9 +89,11 @@ export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSe
     {main.map(destination => {
       const Icon = icons[destination];
       const attention = pending[destination as keyof typeof pending];
+      const consult = destination === 'logs' ? onOpenJournal : undefined;
       return <button key={destination} id={`${panelId}-mobile-${destination}`} type="button" aria-current={current === destination ? 'page' : undefined}
-        aria-controls={`${panelId}-${destination === 'table' ? 'static' : 'dynamic'}`} disabled={locked && current !== destination}
-        aria-description={attention ? destination === 'chat' ? '有未读消息' : '有待办事项' : undefined} onClick={() => onSelect(destination)}>
+        aria-controls={consult ? undefined : `${panelId}-${destination === 'table' ? 'static' : 'dynamic'}`} aria-haspopup={consult ? 'dialog' : undefined}
+        disabled={locked && current !== destination && !consult}
+        aria-description={attention ? destination === 'chat' ? '有未读消息' : '有待办事项' : undefined} onClick={consult ?? (() => onSelect(destination))}>
         <Icon size={20} aria-hidden="true" /><span>{labelFor(destination)}</span>{attention && <i className="mobile-room-nav__dot" aria-hidden="true" />}
       </button>;
     })}

@@ -1,10 +1,11 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { ActionDeckView, type ActionDeckProps } from '../../game/actions/ActionDeck';
 import { HostWakeReminder } from '../../game/actions/ActionCardShell';
 import { useActionDeck } from '../../game/actions/useActionDeck';
 import type { NightAction } from '../../game/model';
 import { useLive } from './context';
+import { LiveUndo } from './LiveUndo';
 
 const LiveShownDeliveries = createContext<ReadonlySet<string> | undefined>(undefined);
 
@@ -20,18 +21,25 @@ export function useLiveDeliveryShown(action?: NightAction): boolean {
 }
 
 /** The server can finish several actions in one update. Only the host advances past a display. */
-export function LiveActionDeck<T extends { id: string; action?: NightAction }>(props: ActionDeckProps<T>) {
+export function LiveActionDeck<T extends { id: string; action?: NightAction }>(props: ActionDeckProps<T> & { historyBlocked?: boolean }) {
   const { groups, current } = props;
   const live = useLive()!;
   const steps = groups.flatMap(group => group.disabled ? [] : group.cards.map(({ id, action }) => ({
     groupId: group.id, cardId: id, label: group.label,
     delivery: deliveryKey(action), waiting: action?.status === 'waiting',
   })));
-  const [shown, setShown] = useState<Set<string>>(() => new Set());
+  const restored = live.rewindVersion !== undefined && live.rewindVersion === live.state.liveSave?.version;
+  // 只继承仍在本阶段、确实翻过的回执。撤销后重发可能复用旧 ID，不能沿用已展示状态。
+  const [shown, setShown] = useState(() => new Set(steps.flatMap(({ delivery }) =>
+    restored && delivery && live.shownDeliveries.current.has(delivery) ? [delivery] : [])));
+  useEffect(() => { live.shownDeliveries.current = shown; }, [live.shownDeliveries, shown]);
   const pending = steps.filter(step => step.delivery && !shown.has(step.delivery));
   const active = steps.find(step => step.cardId === current?.cardId);
-  const follow = pending[0] ?? active;
+  const follow = restored && active ? active : pending[0] ?? active;
   const deck = useActionDeck(groups, follow);
+  const card = deck.card?.action;
+  const target = card?.actionId && card.status === 'done' && live.state.liveUndo?.findLast(item =>
+    item.actionId === card.actionId && (item.stepIndex === card.stepIndex || card.cardStage === 'delivered'));
   const selected = steps.find(step => step.cardId === deck.cursor?.cardId);
   const adjacent = selected && steps.slice(steps.indexOf(selected) + 1).find(step => !step.waiting);
   const following = selected && selected === pending[0];
@@ -53,6 +61,7 @@ export function LiveActionDeck<T extends { id: string; action?: NightAction }>(p
   </button>;
   return <LiveShownDeliveries.Provider value={shown}>
     <ActionDeckView {...props} deck={deck} current={follow} pagingUnit="card"
+      historyControl={target ? <LiveUndo target={target} blocked={props.historyBlocked} /> : undefined}
       render={(item, controls) => {
         const action = item.action;
         const cue = action && item.id === follow?.cardId

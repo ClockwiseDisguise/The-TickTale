@@ -78,16 +78,29 @@ export const grimoirePlayerSchema = z.strictObject({
   seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable(), alive: z.boolean(),
   drunk: z.boolean(), poisoned: z.boolean(), perceivedRole: identifierSchema.nullable(), deadVoteAvailable: z.boolean(),
 });
-export const grimoireFormSchema = z.strictObject({ type: z.literal('grimoire'), editable: z.boolean(),
+export const grimoireFormSchema = z.strictObject({ type: z.literal('grimoire'), editable: z.boolean(), canShowBluffs: z.literal(true).optional(),
   players: z.array(grimoirePlayerSchema).max(20), roles: z.array(identifierSchema).max(200), perceivedRoles: z.array(identifierSchema).max(200), perceptionRoles: z.record(identifierSchema, z.array(identifierSchema).max(200)).optional() })
   .refine(form => form.players.every(player => player.role !== null && player.alignment !== null && (form.perceptionRoles?.[player.role]
     ? player.perceivedRole !== null && form.perceptionRoles[player.role]!.includes(player.perceivedRole)
     : player.perceivedRole === null)), 'invalid grimoire perception');
+const grimoireRecordSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('pair'), sourceSeat: seatSchema, targets: z.tuple([seatSchema, seatSchema]) }),
+  z.strictObject({ kind: z.enum(['redHerring', 'protection', 'master']), sourceSeat: seatSchema, targetSeat: seatSchema }),
+  z.strictObject({ kind: z.literal('bluffs'), sourceSeat: seatSchema, roles: z.array(identifierSchema).min(1).max(3) }),
+]);
 export const grimoireSchema = z.strictObject({ state: z.enum(['awaiting', 'ready', 'viewing']), actorSeat: seatSchema,
   id: identifierSchema.optional(), deadline: timestampSchema.optional(), players: z.array(grimoirePlayerSchema).max(20).optional(),
+  records: z.array(grimoireRecordSchema).max(100).optional(),
 }).superRefine((view, ctx) => {
   if ((view.state === 'awaiting' ? view.id !== undefined : view.id === undefined) || (view.players !== undefined && view.state !== 'viewing'))
     ctx.addIssue({ code: 'custom', message: 'invalid grimoire capability state' });
+  if (view.records) {
+    const visible = new Set(view.players?.filter(row => row.role !== null).map(row => row.seat));
+    if (!view.players || view.records.some(row => !visible.has(row.sourceSeat) || (row.kind === 'pair'
+      ? row.targets.some(target => !visible.has(target)) : row.kind !== 'bluffs' && !visible.has(row.targetSeat)))) {
+      ctx.addIssue({ code: 'custom', message: 'invalid grimoire record visibility' });
+    }
+  }
 });
 const registrationOptionSchema = z.strictObject({ role: identifierSchema.optional(), team: z.enum(['townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled']).optional(), alignment: z.enum(['good', 'evil']).optional() });
 export const groupChoiceViewSchema = z.strictObject({

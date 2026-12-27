@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Modal } from '../../../shared/ui/Modal';
 import { roleById } from '../../../shared/roles/catalog';
+import { SelectionJournalButton } from '../journal/SelectionJournal';
 import type { RoomSnapshot } from '../model';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
 import { CharacterToken } from '../selection/SelectionTokens';
@@ -65,7 +66,8 @@ export function JugglerFields({ snapshot, draft, limit, disabled, begin }: Props
       {!disabled && (row.id || row.roleId) && <button type="button" className="icon-button" aria-label={`移除第 ${i+1} 组`}
         onClick={() => setRows(rows.filter((_, index) => index !== i))}><X size={16} /></button>}
     </div>)}
-    {picker && <Modal period="day" title={picker.kind === 'players' ? '选择玩家' : '猜测角色'} onClose={() => setPicker(undefined)}>
+    {picker && <Modal period="day" title={picker.kind === 'players' ? '选择玩家' : '猜测角色'} onClose={() => setPicker(undefined)}
+      headingAction={<SelectionJournalButton title={picker.title} />}>
       {picker.kind === 'players'
         ? <DaySeats label="选择玩家" seats={seats} eligible={picker.eligible} selected={picker.initialSelected ?? []}
             disabled={disabled} onPick={id => { picker.complete([id]); setPicker(undefined); }} />

@@ -161,6 +161,8 @@ export interface GameArchiveRepository {
   update(gameId: GameId, changes: GameArchiveUpdate): Promise<void>;
   /** 以观察到的送达顺序提交。仅首次可见的事件占用该查看者的新位置。 */
   upsertEvents(gameId: GameId, events: readonly GameArchiveEventInput[]): Promise<void>;
+  /** 仅未终局的线下说书可撤销。按回放顺序原子替换完整事件、送达投影和玩家快照。 */
+  rewindLiveGame(gameId: GameId, events: readonly GameArchiveEventInput[], players: readonly GameArchiveParticipantUpdate[]): Promise<void>;
   list(viewer: GameArchiveViewer, query: GameArchiveListQuery): Promise<RecordsPage<GameArchiveSummary, GameArchiveCursor>>;
   detail(viewer: GameArchiveViewer, gameId: GameId): Promise<GameArchiveDetail | undefined>;
   /** 揭示后的全量流使用独立游标。游标的 scope 与当前授权视图不同时从头开始。 */

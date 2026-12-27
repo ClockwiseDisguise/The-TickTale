@@ -32,13 +32,21 @@ export function createRoomRecorders(services: AccountServices, now: () => number
       await Promise.all([persistent, ...temporary.values()].map(store => store.traces.flush()));
     },
   };
+  let rewindNextStart = false;
   const archive: ReturnType<typeof createGameArchiveRecorder> = {
     observer,
+    beginRewind() { rewindNextStart = true; },
+    commitRewind: id => forGame(id).archive.commitRewind(id),
     async start(room, id, starter) {
       if (room.members.some(member => member.guest)) temporary.set(id, create({
         gameArchive: services.gameArchive, llmRequests: createInMemoryLlmRequestRepository(services.gameArchive),
       }));
-      await forGame(id).archive.start(room, id, starter);
+      const target = forGame(id).archive;
+      if (rewindNextStart) {
+        target.beginRewind();
+        rewindNextStart = false;
+      }
+      await target.start(room, id, starter);
     },
     chat: event => { if (event.gameId) forGame(event.gameId).archive.chat(event); },
     dealt: (id, deal) => forGame(id).archive.dealt(id, deal),

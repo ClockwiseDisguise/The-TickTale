@@ -4,7 +4,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import type { StorySave, StorySaveRepository } from '@ticktale/persistence';
 import {
   liveDraftSchema, type LiveDraft, type LiveSaveSummary, type SimulationOperation, type SimulationState,
-  type StoredSimulationOperation,
+  type LiveUndoStep, type StoredSimulationOperation,
 } from '@ticktale/protocol';
 import { SinglePlayerError } from './error.js';
 import { gameRound } from '../records/activity-labels.js';
@@ -110,6 +110,7 @@ export async function writeStory(repository: Pick<StorySaveRepository, 'put'>, o
 }
 
 export class StoryProgress {
+  readonly undo: LiveUndoStep[] = [];
   readonly data: StoryData;
   private playerIndex = 0;
   replayAt?: number;
@@ -154,7 +155,22 @@ export class StoryProgress {
   }
   project(state: SimulationState): SimulationState {
     if (state.liveLocked) return state;
-    return { ...state, liveSave: summary(this.row), ...(!state.snapshot.game && this.data.draft ? { liveDraft: this.data.draft } : {}) };
+    const game = state.snapshot.game;
+    const liveUndo = state.mode === 'live-storytelling' && game && !this.row.finished
+      && (game.lifecycle === 'running' || game.lifecycle === 'ready') ? [...this.undo] : undefined;
+    return { ...state, liveSave: summary(this.row), ...(liveUndo && { liveUndo }), ...(!game && this.data.draft ? { liveDraft: this.data.draft } : {}) };
+  }
+  rewind(step: number) {
+    if (this.row.finished || !this.undo.some(item => item.step === step)) throw new SinglePlayerError(400, 'invalid-game');
+    const branch = new StoryProgress(structuredClone(this.row));
+    const removed = branch.data.steps.splice(step);
+    const at = removed[0]!.at;
+    branch.data.clock = at;
+    // 昵称不参与结算，沿用说书人最后修改的名字。
+    for (const { operation } of removed) {
+      if (operation.type === 'rename') branch.data.steps.push({ at, operation });
+    }
+    return branch;
   }
   checkDraft(draft: LiveDraft, state: SimulationState) {
     if (state.snapshot.game) throw new SinglePlayerError(409, 'game-already-started');

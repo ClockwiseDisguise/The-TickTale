@@ -140,7 +140,7 @@ export function LiveBallot({ snapshot }: { snapshot: RoomSnapshot }) {
       <span>门槛 {vote.threshold ?? '—'} 票</span>
       <button type="button" className="text-button" disabled={blocked || !last} aria-label="撤销误录"
         title={last ? '撤销 ' + last.seat + ' 号的操作' : undefined}
-        onClick={() => { day.undo(); setError(''); }}><Undo2 size={15} />撤销</button>
+        onClick={() => { day.undo(); setError(''); }}><Undo2 size={15} />撤销误录</button>
     </div>
     <div className="live-vote-list" role="group" aria-label="按座号记录举手">
       {ballots.map(({ seat, number, locked, votes, dead, max, reason, needsConsent }) => {

@@ -45,6 +45,8 @@ beforeAll(async () => {
 afterAll(async () => { await server?.shutdown(); await database?.client.close(); });
 const state = (result: unknown) => simulationResponseSchema.parse(result).state!;
 const key = (current: SimulationState) => ({ id: current.liveSave!.id, version: current.liveSave!.version });
+const undo = (current: SimulationState, item = current.liveUndo!.at(-1)!) =>
+  ({ type: 'undo' as const, step: item.step, expectedVersion: current.liveSave!.version });
 function request(current: SimulationState, type: string, fields: object) {
   return { type: 'request' as const, actorId: owner.id, expectedVersion: current.liveSave!.version,
     request: clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: randomUUID(),
@@ -110,6 +112,117 @@ it('keeps a locked game private through restart and resumes a confirmed night ac
   } finally { await service.dispose(); }
 }, 20000);
 
+it('撤销伪装后换一组角色，保留交接码与改名，旧版本不能改写新信息', async () => {
+  let service = start();
+  try {
+    let game = state(await service.manageSave(owner, { type: 'new' }));
+    const seats = ['librarian', 'fortuneteller', 'monk', 'soldier', 'mayor', 'butler', 'spy', 'imp'];
+    const configuration = { ...config, seatCount: seats.length,
+      script: { ...config.script, roles: [...seats, 'chef', 'washerwoman', 'empath', 'drunk'] },
+      rolePresets: seats.map((role, index) => ({ seat: index + 1, role })) };
+    async function send(type: string, fields: object) {
+      game = state(await service.operate(owner, game.id, request(game, type, fields)));
+    }
+    for (let i = game.snapshot.room.seatCount; i < seats.length; i++) await send('room.addSeat', {});
+    await send('game.start', { configuration });
+    await send('game.command', { command: { type: 'enterNight' } });
+    const answer = (value: unknown) => send('decision.answer', { decisionId: game.snapshot.game!.decisions[0]!.id, answer: value });
+    await answer(true);
+    await answer(true);
+    expect(game.snapshot.game!.decisions[0]?.type).toBe('bluffs');
+    await answer(['chef', 'washerwoman', 'drunk']);
+    expect(game.liveUndo!.at(-1)).toMatchObject({ label: '恶魔伪装', detail: expect.stringContaining('酒鬼') });
+    const before = game;
+    const masked = state(await service.operate(owner, game.id, { type: 'lock', pin: '1002' }));
+    expect(masked.liveUndo).toBeUndefined();
+    await expect(service.operate(owner, game.id, undo(game))).rejects.toMatchObject({ code: 'forbidden' });
+    game = state(await service.operate(owner, game.id, { type: 'unlock', pin: '1002' }));
+    game = state(await service.operate(owner, game.id, { type: 'rename', memberId: game.actors.find(m => m.seat === 1)!.id, name: '阿宁' }));
+    await expect(service.operate(owner, game.id, { ...undo(game), step: 0 })).rejects.toMatchObject({ code: 'invalid-game' });
+    const old = undo(game);
+    game = state(await service.operate(owner, game.id, old));
+    await expect(service.operate(owner, game.id, old)).rejects.toMatchObject({ code: 'version-conflict' });
+    expect(game.livePinSet).toBe(true);
+    expect(game.actors.find(m => m.seat === 1)?.name).toBe('阿宁');
+    expect(game.snapshot.game!.decisions[0]?.type).toBe('bluffs');
+    expect(game.snapshot.game!.id).toBe(before.snapshot.game!.id);
+    await answer(['chef', 'washerwoman', 'empath']);
+    await service.dispose();
+    service = start();
+    const restored = state(await service.mine(owner, mode));
+    expect(restored.liveUndo).toEqual(game.liveUndo);
+    const result = (await service.operate(owner, restored.id, { type: 'reveal', seat: 8 })).result;
+    expect(JSON.stringify(result)).toContain('empath');
+    expect(JSON.stringify(result)).not.toContain('drunk');
+  } finally { await service.dispose(); }
+}, 20000);
+
+it('回退处决和计票后可重新投票，也能跨白天回到原夜，终局禁止撤销', async () => {
+  const service = start();
+  try {
+    let game = state(await service.manageSave(owner, { type: 'new' }));
+    async function operate(op: Parameters<typeof service.operate>[2]) {
+      game = state(await service.operate(owner, game.id, op));
+    }
+    const host = (type: string) => operate(request(game, 'game.command', { command: { type } }));
+    await operate(request(game, 'game.start', { configuration: config }));
+    await host('enterNight');
+    const night = game.snapshot.game!;
+    await operate(request(game, 'decision.answer', { decisionId: night.decisions[0]!.id, answer: [2] }));
+    const poison = game.liveUndo!.at(-1)!;
+    await host('enterDay');
+    await host('nominations');
+    await operate({ type: 'act', seat: 1, request: request(game, 'game.command', { command: { type: 'nominate', nominee: 2 } }).request });
+    await host('startVote');
+    const vote = game.snapshot.game!.voting!;
+    const count = (seats: number[]) => operate({ type: 'finishVote', voteId: vote.id, expectedCursor: 0,
+      changes: seats.map(seat => ({ seat, votes: 1, useDeadVote: false })) });
+    await count([1, 2, 3]);
+    const tally = game.liveUndo!.at(-1)!;
+    expect(tally).toMatchObject({ caution: 'vote', detail: expect.stringContaining('3 票') });
+    await host('endNominations');
+    await host('execute');
+    expect(game.snapshot.game!.players[1]?.alive).toBe(false);
+    const execution = game.liveUndo!.at(-1)!;
+    expect(execution.caution).toBe('death');
+    await host('enterNight');
+    for (const target of [3, 1]) {
+      await operate(request(game, 'decision.answer', { decisionId: game.snapshot.game!.decisions[0]!.id, answer: [target] }));
+    }
+    await host('enterDay');
+    await host('nominations');
+    await operate({ type: 'act', seat: 3, request: request(game, 'game.command', { command: { type: 'nominate', nominee: 4 } }).request });
+    await host('startVote');
+    const secondVote = game.snapshot.game!.voting!;
+    await operate({ type: 'finishVote', voteId: secondVote.id, expectedCursor: 0, changes: [{ seat: 2, votes: 1, useDeadVote: true }] });
+    expect(game.snapshot.game!.players[1]?.deadVoteAvailable).toBe(false);
+    expect(game.liveUndo!.at(-1)?.detail).toContain('2 号 使用死票');
+    await operate(undo(game));
+    expect(game.snapshot.game!.voting?.id).toBe(secondVote.id);
+    expect(game.snapshot.game!.players[1]?.deadVoteAvailable).toBe(true);
+    await operate(undo(game, execution));
+    expect(game.snapshot.game!.players[1]?.alive).toBe(true);
+    expect(game.snapshot.game!.pendingExecution).toBe(2);
+    await operate(undo(game, tally));
+    expect(game.snapshot.game!.voting).toMatchObject({ id: vote.id, cursor: 0 });
+    expect(game.snapshot.game!.nominations).toEqual([]);
+    await count([1]);
+    expect(game.snapshot.game!.pendingExecution).toBeNull();
+    await operate(undo(game, poison));
+    expect(game.snapshot.game!.players).toEqual(night.players);
+    expect(game.snapshot.game!.journalHead).toBe(night.journalHead);
+    expect(game.snapshot.game!.decisions[0]?.id).toBe(night.decisions[0]!.id);
+    await operate(undo(game));
+    expect(game.snapshot.game!.lifecycle).toBe('ready');
+    expect(game.liveUndo).toEqual([]);
+    await host('enterNight');
+    await operate(request(game, 'decision.answer', { decisionId: night.decisions[0]!.id, answer: [3] }));
+    await operate(request(game, 'game.command', { command: { type: 'forceEnd', winner: 'good', reason: '结束测试' } }));
+    expect(game.liveUndo).toBeUndefined();
+    await expect(operate(undo(game, poison))).rejects.toMatchObject({ code: 'invalid-game' });
+  } finally { await service.dispose(); }
+}, 20000);
+
 it('restores after a spy display and a timed public declaration without reusing an old grant', async () => {
   let time = Date.now();
   const active: { tick?: () => void | Promise<void> } = {};
@@ -143,6 +256,14 @@ it('restores after a spy display and a timed public declaration without reusing 
     const restored = state(await service.mine(owner, mode));
     expect(restored.snapshot.game?.dayStage).toBe('nominations');
     expect(restored.snapshot.game?.grimoire).toBeUndefined();
+    const chat = state(await service.operate(owner, restored.id, undo(restored)));
+    expect(chat.snapshot.game?.dayStage).toBe('chat');
+    expect(chat.snapshot.game?.pendingDeclaration).toBeFalsy();
+    const review = state(await service.operate(owner, chat.id, undo(chat)));
+    expect(review.snapshot.game?.pendingDeclarationReview?.actor).toBe(1);
+    const display = state(await service.operate(owner, review.id, undo(review, review.liveUndo!.find(item => item.label.includes('结束魔典'))!)));
+    expect(display.snapshot.game?.grimoire?.state).toBe('ready');
+    expect(display.snapshot.game?.grimoire?.id).not.toBe(grantId);
   } finally { await service.dispose(); }
 }, 20000);
 

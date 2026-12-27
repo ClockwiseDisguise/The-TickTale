@@ -99,6 +99,43 @@ function archiveContract(repository: () => GameArchiveRepository, statsRepositor
     expect(await archive.detail(viewer(storyteller), gameId)).toMatchObject({ participants: [{ kind: 'controller' }] });
   });
 
+  it('线下说书撤销时原子替换完整事件、实际送达顺序和玩家状态，后续可复用事件编号', async () => {
+    const archive = repository();
+    await archive.start({ ...mixed, source: 'live-storytelling' });
+    await archive.update(gameId, { status: 'interrupted', interruptionReason: 'save-switch', endedAt: 1500,
+      participants: [{ actorId: human, role: 'imp', alignment: 'evil', alive: false }] });
+    await archive.upsertEvents(gameId, [privateEvent, truthEvent, { id: 'removed', order: 3, payload: chat, publicPayload: chat }]);
+    const changed = { ...truthEvent, id: privateEvent.id, order: 1 };
+    const players = [{ actorId: human, role: 'drunk', alignment: 'good', alive: true }] as const;
+    await expect(archive.rewindLiveGame(gameId, [changed, { ...truthEvent, order: 1 }], players)).rejects.toThrow();
+    const read = async (as: GameArchiveViewer) => (await archive.events(as, gameId, { limit: 10 }))!.items;
+    expect((await read(asAdmin)).map(event => event.id)).toEqual(['private', 'truth', 'removed']);
+    expect((await archive.detail(asAdmin, gameId))?.participants[0]).toMatchObject({ role: 'imp', alive: false });
+    const prefix = [changed, { id: 'new', order: 2, payload: chat, publicPayload: chat },
+      { ...changed, deliveries: [{ accountId: human, payload: truthEvent.payload }] }];
+    await archive.rewindLiveGame(gameId, prefix, players);
+    await archive.rewindLiveGame(gameId, prefix, players);
+    expect(await read(asAdmin)).toMatchObject([changed, { id: 'new', order: 2, payload: chat }]);
+    expect(await read(viewer(human))).toMatchObject([{ order: 1, payload: chat }, { order: 2, payload: truthEvent.payload }]);
+    expect(await read(viewer(storyteller))).toMatchObject([{ order: 1, payload: chat }]);
+    expect((await archive.detail(asAdmin, gameId))?.participants[0]).toMatchObject(players[0]);
+    await archive.upsertEvents(gameId, [{ ...truthEvent, id: 'removed', order: 3, publicPayload: truthEvent.payload }]);
+    expect((await read(viewer(human)))[2]).toMatchObject({ order: 3, payload: truthEvent.payload });
+  });
+
+  it('撤销不能改写联机、普通模拟或已结束的线下说书档案', async () => {
+    const archive = repository();
+    for (const source of ['room', 'simulation', 'live-storytelling'] as const) {
+      const id = source as GameId;
+      await archive.start({ ...mixed, gameId: id, source });
+      await archive.upsertEvents(id, [truthEvent]);
+      if (source === 'live-storytelling') await archive.update(id, { status: 'finished' });
+      await archive.rewindLiveGame(id, [], [{ actorId: human, alive: false }]);
+      expect((await archive.events(asAdmin, id, { limit: 10 }))?.items).toEqual([truthEvent]);
+      expect((await archive.detail(asAdmin, id))?.participants[0]?.alive).toBeNull();
+    }
+  });
+
   it('archives simulated manual seats without granting their temporary actor ids account access', async () => {
     const archive = repository();
     const seat = { ...mixed.participants[0]!, actorType: 'simulated' as const, accountId: null };

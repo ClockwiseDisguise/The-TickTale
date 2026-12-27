@@ -36,6 +36,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     accounts: Set<AccountId>;
     orders: Map<string, number>;
     players: Map<number, PlayerSnapshot>;
+    rewind?: GameArchiveEventInput[];
     finished: boolean;
     progress?: string;
   };
@@ -43,6 +44,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
   const tails = new Map<GameId, Promise<void>>();
   const missing = new Set<GameId>();
   const terminalRepairs = new Map<() => Promise<void>, GameId>();
+  let rewindNextStart = false;
   let disposalReason: GameInterruptionReason | 'preserve' | undefined = simulator ? 'server-restart' : undefined;
 
   function track(gameId: GameId, task: Promise<void>) {
@@ -103,7 +105,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
   function progress(id: string, label: string) {
     const gameId = id as GameId;
     const record = active.get(gameId);
-    if (!record || record.progress === label || simulator?.restoring?.()) return;
+    if (!record || record.rewind || record.progress === label || simulator?.restoring?.()) return;
     record.progress = label;
     return enqueue(gameId, () => repository.update(gameId, { progress: label }));
   }
@@ -119,8 +121,8 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     journal(gameId, entries) {
       const record = active.get(gameId);
       if (!record) return;
-      // 恢复时仅重建事件顺序。原记录已经持久化，不能把回放写成新事件。
-      if (simulator?.restoring?.()) {
+      // 普通读档只重建顺序。撤销还需保留原始事件和后续送达，待新存档落盘再替换旧分支。
+      if (!record.rewind && simulator?.restoring?.()) {
         for (const { entry } of entries) order(record, entry.id);
         return;
       }
@@ -133,7 +135,8 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
         ...(!record.guestArchive && publicEntry && { publicPayload: payload(publicEntry) }),
         ...(!record.guestArchive && deliveries && { deliveries: deliveries.filter(d => record.accounts.has(d.accountId)).map(d => ({ accountId: d.accountId, payload: payload(d.entry) })) }),
       }));
-      void enqueue(gameId, () => repository.upsertEvents(gameId, batch));
+      if (record.rewind) record.rewind.push(...batch);
+      else void enqueue(gameId, () => repository.upsertEvents(gameId, batch));
     },
     players(gameId, players) {
       const record = active.get(gameId);
@@ -148,7 +151,7 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
         changes.push(snapshot);
         record.players.set(seat, snapshot);
       }
-      if (changes.length && !simulator?.restoring?.()) void enqueue(gameId, () => repository.update(gameId, { participants: changes }));
+      if (changes.length && !record.rewind && !simulator?.restoring?.()) void enqueue(gameId, () => repository.update(gameId, { participants: changes }));
     },
   };
   async function flush(gameId?: GameId) {
@@ -172,16 +175,27 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     const record = active.get(gameId);
     if (!record) return;
     active.delete(gameId);
-    if (reason !== 'preserve' && !record.finished && !simulator?.restoring?.()) {
+    if (reason !== 'preserve' && !record.finished && !record.rewind && !simulator?.restoring?.()) {
       const endedAt = recordingNow();
       void terminal(gameId, { status: 'interrupted', endedAt, interruptionReason: reason });
     }
   }
   return {
     observer, flush, interrupt, progress,
+    beginRewind() { rewindNextStart = !!simulator?.live; },
+    async commitRewind(id: string) {
+      const gameId = id as GameId;
+      const record = active.get(gameId);
+      if (!record?.rewind || record.finished) return;
+      const events = record.rewind;
+      const players = [...record.players.values()];
+      record.rewind = undefined;
+      await enqueue(gameId, () => repository.rewindLiveGame(gameId, events, players));
+    },
     /** 每个模拟器独占记录器。先标记释放原因，避免回收回调抢先把可恢复的进度记为中断。 */
     setDisposalReason(reason: GameInterruptionReason | 'preserve') { disposalReason = reason; },
     dealt(gameId: GameId, deal: GameDeal) {
+      if (active.get(gameId)?.rewind) return Promise.resolve();
       const dealtAt = recordingNow();
       return enqueue(gameId, () => repository.update(gameId, { deal, dealtAt }));
     },
@@ -194,8 +208,10 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       const ai = players.filter(actor => actor.actorType === 'ai').length;
       const accounts = new Set(participants.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
       const guestArchive = !!simulator?.guest || room.members.some(member => member.guest);
-      active.set(gameId, { guestArchive, actors: participants, accounts, orders: new Map(), players: new Map(), finished: false });
-      if (simulator?.restoring?.()) return;
+      const rewind = rewindNextStart ? [] : undefined;
+      rewindNextStart = false;
+      active.set(gameId, { guestArchive, actors: participants, accounts, orders: new Map(), players: new Map(), finished: false, rewind });
+      if (rewind || simulator?.restoring?.()) return;
       await track(gameId, register({ gameId, roomId: simulator?.live ? null : room.id, title: room.title, startedAt: recordingNow(),
         ...(guestArchive && { guestArchive: true }),
         starter: { accountId: starter.accountId, displayName: simulator?.displayName ?? starter.displayName },
@@ -211,13 +227,13 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       const chat = { kind: 'chat', entry: { seq, at, sender, body } } as const;
       const id = event.publication.id;
       const input = { id, order: order(record, id), payload: chat, ...(!record.guestArchive && { publicPayload: chat }) };
-      if (simulator?.restoring?.()) return;
-      void enqueue(gameId, () => repository.upsertEvents(gameId, [input]));
+      if (record.rewind) record.rewind.push(input);
+      else if (!simulator?.restoring?.()) void enqueue(gameId, () => repository.upsertEvents(gameId, [input]));
     },
     async finish(result: FinishedGame) {
       const record = active.get(result.gameId);
       if (record) record.finished = true;
-      if (simulator?.restoring?.()) return;
+      if (record?.rewind || simulator?.restoring?.()) return;
       const { gameId, winner, revealed } = result;
       const participants = result.players.map(({ accountId, role, alignment, alive, won }) => ({ actorId: accountId, role, alignment, alive, won }));
       await terminal(gameId, { status: 'finished', endedAt: recordingNow(), winner, revealed, participants });

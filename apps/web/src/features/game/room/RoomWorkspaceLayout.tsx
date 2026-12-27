@@ -1,4 +1,4 @@
-import { useId, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { ArrowLeft, BookOpen, Copy, Eye, Moon, Shield, UserRoundCog, Users } from 'lucide-react';
 import { AccountMenu, AppHeader, type AccountMenuProps } from '../../../app/shell/AppHeader';
 import { MotionTabs, usePanelMotion } from '../../../shared/motion';
@@ -9,6 +9,8 @@ import { notify } from '../../../shared/ui/useToast';
 import { useGuestExit } from '../../single-player/guest';
 import type { tutorialStep } from '../../single-player/GuestGuide';
 import { GuestTourPanel } from '../../single-player/GuestTourPreview';
+import { useLive } from '../../single-player/live-storytelling/context';
+import { OpenSelectionJournal, SelectionJournal } from '../journal/SelectionJournal';
 import { MobileRoomHeader } from '../mobile/MobileRoomHeader';
 import { liveRoomTabs, MobileRoomNav, type RoomTab } from '../mobile/MobileRoomNav';
 import { MobileSelectionDock } from '../mobile/MobileSelectionDock';
@@ -84,6 +86,11 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   } = picker;
   const exitGuest = useGuestExit();
   const host = isStoryteller(snapshot);
+  const controls = useLive();
+  const journalEnabled = !!controls && host && active && !tour && !publicDeclarationOpen && !controls.isShielded();
+  const [journalSource, setJournalSource] = useState<string>();
+  useEffect(() => { if (!journalEnabled) setJournalSource(undefined); }, [journalEnabled]);
+  const openSelectionJournal = journalEnabled && selection ? () => setJournalSource(selection.title) : undefined;
   const backLabel = exitGuest ? '结束游客体验' : '返回大厅';
   const panelId = useId();
   const displayed = tour?.snapshot ?? snapshot;
@@ -141,7 +148,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   const displayedTab = tour?.tab ?? dynamicTab;
   const displayedTabs = !tour ? tabs : live ? liveRoomTabs(displayed).flatMap(id => storytellerTabs.filter(tab => tab.id === id)) : storytellerTabs;
 
-  return <>
+  return <OpenSelectionJournal.Provider value={journalEnabled ? setJournalSource : undefined}>
     {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest && live ? '线下说书' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
       customTitle={customTitle} details={mobileDetails} settings={<>{headerAction}<VoiceBar mobile />{settings}</>}
@@ -191,11 +198,15 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
         <section ref={dynamicPanel} hidden={dynamicHidden} className={`game-box game-box--dynamic${mobilePanelClass(dynamicHidden)}`} tabIndex={-1} aria-label="角色与对局操作">
           {!isCompactViewport && <MotionTabs activeKey={displayedTab} className="game-tabs game-tabs--dynamic"
             style={{ gridTemplateColumns: `repeat(${displayedTabs.length}, minmax(0, 1fr))` }} label="对局操作">
-            {displayedTabs.map(tab => <button type="button" disabled={publicDeclarationOpen || (!!live && !!selection)} key={tab.id} role="tab"
-              id={`${panelId}-tab-${tab.id}`} aria-selected={displayedTab === tab.id} aria-controls={`${panelId}-dynamic`}
-              className={displayedTab === tab.id ? 'is-active' : ''} onClick={() => showDynamic(tab.id)}>
-              {tab.name}{!tour && tab.id === 'decisions' && storytellerHasPendingDecision && <i className="game-tab-dot" aria-hidden="true" />}
-            </button>)}
+            {displayedTabs.map(tab => {
+              const consult = tab.id === 'logs' ? openSelectionJournal : undefined;
+              return <button type="button" key={tab.id} role="tab" disabled={publicDeclarationOpen || (live && !!selection && !consult)}
+                id={`${panelId}-tab-${tab.id}`} aria-selected={displayedTab === tab.id} aria-controls={consult ? undefined : `${panelId}-dynamic`}
+                aria-haspopup={consult ? 'dialog' : undefined} tabIndex={consult || displayedTab === tab.id ? 0 : -1}
+                className={displayedTab === tab.id ? 'is-active' : ''} onClick={consult ?? (() => showDynamic(tab.id))}>
+                {tab.name}{!tour && tab.id === 'decisions' && storytellerHasPendingDecision && <i className="game-tab-dot" aria-hidden="true" />}
+              </button>;
+            })}
           </MotionTabs>}
           {tour && <div className="game-box__content" data-guest-preview="dynamic" inert>
             <div className="game-dynamic-view"><GuestTourPanel scene={tour.scene} snapshot={tour.snapshot} room={room} /></div>
@@ -216,7 +227,11 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
       {active && isCompactViewport && <PrivateVoicePanel invitationsOnly />}
       {active && isCompactViewport && <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}
         current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
+        onOpenJournal={openSelectionJournal}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
-  </>;
+    {journalEnabled && journalSource && <SelectionJournal title={journalSource} onClose={() => setJournalSource(undefined)}>
+      {actions.render('logs', true)}
+    </SelectionJournal>}
+  </OpenSelectionJournal.Provider>;
 }

@@ -1,5 +1,5 @@
 import type {
-  AccountRepository, GameArchiveEvent, GameArchiveRepository, GameArchiveSummary,
+  AccountRepository, GameArchiveEvent, GameArchiveEventInput, GameArchiveRepository, GameArchiveSummary,
   GameArchiveViewer,
 } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
@@ -24,6 +24,27 @@ interface StoredArchive {
 
 function canView(game: StoredArchive, viewer: GameArchiveViewer): boolean {
   return viewer.kind === 'admin' || (!game.guestArchive && game.streams.has(viewer.accountId));
+}
+
+function appendEvents(game: StoredArchive, events: readonly GameArchiveEventInput[]) {
+  const orders = new Set([...game.events.values()].map(event => event.order));
+  const updated = new Map(game.events);
+  const inputs = structuredClone(events);
+  for (const event of inputs) {
+    if (!Number.isSafeInteger(event.order) || event.order < 1) throw new Error('invalid archive event order');
+    const first = updated.get(event.id);
+    if (!first && orders.has(event.order)) throw new Error('archive event order must be unique');
+    if (!first) updated.set(event.id, { id: event.id, order: event.order, payload: event.payload });
+    orders.add(first?.order ?? event.order);
+  }
+  game.events = updated;
+  const grants = archiveEventGrants(inputs, new Set(game.streams.keys()));
+  for (const grant of grants) {
+    const stream = game.streams.get(grant.accountId)!;
+    if (stream.seen.has(grant.eventId)) continue;
+    stream.events.push(visibleArchiveEvent(stream.events.length + 1, grant.payload));
+    stream.seen.add(grant.eventId);
+  }
 }
 
 export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepository, 'findById'>): GameArchiveRepository {
@@ -69,24 +90,25 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
       if (events.length === 0) return;
       const game = games.get(gameId);
       if (!game) throw new Error('game archive does not exist');
-      const orders = new Set([...game.events.values()].map(event => event.order));
-      const updated = new Map(game.events);
-      const inputs = structuredClone(events);
-      for (const event of inputs) {
-        if (!Number.isSafeInteger(event.order) || event.order < 1) throw new Error('invalid archive event order');
-        const first = updated.get(event.id);
-        if (!first && orders.has(event.order)) throw new Error('archive event order must be unique');
-        if (!first) updated.set(event.id, { id: event.id, order: event.order, payload: event.payload });
-        orders.add(first?.order ?? event.order);
+      appendEvents(game, events);
+    },
+    async rewindLiveGame(gameId, events, players) {
+      const game = games.get(gameId);
+      if (!game) throw new Error('game archive does not exist');
+      if (game.summary.source !== 'live-storytelling' || game.summary.status === 'finished') return;
+      const next: StoredArchive = {
+        ...game, events: new Map(), participants: new Map(game.participants),
+        streams: new Map([...game.streams.keys()].map(id => [id, { seen: new Set(), events: [] }])),
+      };
+      appendEvents(next, events);
+      const snapshots = new Map(players.map(player => [player.actorId, player]));
+      for (const [id, actor] of next.participants) {
+        if (actor.kind !== 'player') continue;
+        const snapshot = snapshots.get(id);
+        next.participants.set(id, { ...actor, role: snapshot?.role ?? null,
+          alignment: snapshot?.alignment ?? null, alive: snapshot?.alive ?? null });
       }
-      game.events = updated;
-      const grants = archiveEventGrants(inputs, new Set(game.streams.keys()));
-      for (const grant of grants) {
-        const stream = game.streams.get(grant.accountId)!;
-        if (stream.seen.has(grant.eventId)) continue;
-        stream.events.push(visibleArchiveEvent(stream.events.length + 1, grant.payload));
-        stream.seen.add(grant.eventId);
-      }
+      games.set(gameId, next);
     },
     async list(viewer, query) {
       const needle = query.query?.toLowerCase();

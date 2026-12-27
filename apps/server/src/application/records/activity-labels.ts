@@ -22,7 +22,7 @@ export function isManualOperation(operation: SimulationOperation) {
   switch (operation.type) {
     case 'request': case 'act': return isManualRequest(operation.request);
     case 'finishVote': case 'prepare': case 'rename': case 'group': case 'progress':
-    case 'restart': case 'lock': case 'unlock': return true;
+    case 'undo': case 'restart': case 'lock': case 'unlock': return true;
     default: return false;
   }
 }

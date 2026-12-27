@@ -8,6 +8,7 @@ import {
 import type { Simulation } from './single-player.js';
 import { PartialVoteError, SinglePlayerError } from './error.js';
 import { requiresSave, StoryProgress, summary, writeStory } from './story-progress.js';
+import { canResume, describeStep, isGameStep } from './live-storytelling/history.js';
 
 interface Runtime {
   initialize(owner: AccountProfileDto, mode: SimulationMode, story?: StoryProgress): Promise<Simulation>;
@@ -35,15 +36,33 @@ export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' 
     await runtime.destroy(sim, reason);
   }
 
-  async function activate(owner: AccountProfileDto, slot: Slot, story: StoryProgress, touch: boolean) {
+  async function applyStep(sim: Simulation, operation: SimulationOperation, index: number, view?: SnapshotDto) {
+    const before = mode === 'live-storytelling' && isGameStep(operation) ? view ?? await runtime.settle(sim) : undefined;
+    const duplicate = 'request' in operation && sim.receipts.has('request:' + operation.request.requestId);
+    const receipts = sim.receipts.size;
+    const response = await runtime.apply(sim, operation);
+    const repeated = duplicate || (operation.type === 'group' && receipts === sim.receipts.size);
+    if (!repeated && before && response.state) {
+      const item = describeStep(index, operation, before, response.state.snapshot.game);
+      if (item) sim.story!.undo.push(item);
+    }
+    return { response, repeated };
+  }
+
+  async function activate(owner: AccountProfileDto, slot: Slot, story: StoryProgress, touch: boolean, rewind?: SimulationOperation) {
     const old = slot.simulations.get(mode);
     story.replayAt = story.row.createdAt;
     const sim = await runtime.initialize(owner, mode, story);
     try {
-      for (const step of story.data.steps) {
+      if (rewind && old) {
+        sim.id = old.id;
+        sim.handoff = old.handoff;
+        sim.runtime.archive?.beginRewind?.();
+      }
+      for (const [index, step] of story.data.steps.entries()) {
         story.replayAt = step.at;
         const operation = parseReplayOperation(step.operation);
-        if (!requiresSave(operation) || ['lock', 'unlock', 'prepare', 'restart'].includes(operation.type)) {
+        if (!requiresSave(operation) || ['lock', 'unlock', 'prepare', 'restart', 'undo'].includes(operation.type)) {
           throw new SinglePlayerError(409, 'invalid-game');
         }
         // 恢复期间不会等真实的展示时间。用存档时钟释放前一步的计时结算。
@@ -54,24 +73,38 @@ export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' 
           if (!grantId) throw new SinglePlayerError(409, 'invalid-game');
           operation.request.payload.grantId = grantId;
         }
-        await runtime.apply(sim, operation);
+        await applyStep(sim, operation, index, view);
       }
       // 存档离线期间游戏时钟不走。跨进程不恢复临时展示权限。
       sim.clockNow = story.data.clock;
       sim.startedAt = now();
-      story.replayAt = undefined;
+      if (rewind) {
+        story.replayAt = story.data.clock;
+        await sim.runtime.tick();
+      } else story.replayAt = undefined;
       if (story.data.locked) sim.handoff!.restoreLock();
       const state = await runtime.snapshot(sim);
+      const game = state.snapshot.game;
+      if (rewind && (!game || game.id !== story.data.gameId || !['ready', 'running'].includes(game.lifecycle) || !canResume(rewind, game))) {
+        throw new SinglePlayerError(409, 'invalid-game');
+      }
       if (touch) {
         const row = story.record(state, undefined, Math.max(now(), (old?.story?.row.updatedAt ?? 0) + 1));
         await writeStory(repository, owner.id, row);
         story.row = row;
       }
+      // 写入成功前保留原实例，写入成功后只允许沿新进度继续。
       slot.simulations.set(mode, sim);
-      if (old) await retire(slot, old, old.story!.row.id === story.row.id ? 'restart' : 'save-switch');
+      if (old) await retire(slot, old, rewind ? 'preserve' : old.story!.row.id === story.row.id ? 'restart' : 'save-switch');
+      if (rewind) {
+        await sim.runtime.archive?.commitRewind?.(story.data.gameId);
+        sim.startedAt = now();
+        story.replayAt = undefined;
+      }
       return story.project(state);
     } catch (error) {
-      await retire(slot, sim, 'preserve');
+      if (slot.simulations.get(mode) !== sim) await retire(slot, sim, 'preserve');
+      else story.replayAt = undefined;
       throw error;
     }
   }
@@ -124,7 +157,7 @@ export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' 
 
   async function operate(owner: AccountProfileDto, slot: Slot, sim: Simulation, operation: SimulationOperation) {
     const story = sim.story!;
-    const write = requiresSave(operation);
+    let write = requiresSave(operation);
     if ('expectedVersion' in operation && operation.expectedVersion !== undefined && operation.expectedVersion !== story.row.version) {
       throw conflict();
     }
@@ -133,9 +166,19 @@ export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' 
       reset.row = { ...reset.row, id: story.row.id, version: story.row.version };
       return { state: await activate(owner, slot, reset, true) };
     }
+    if (operation.type === 'undo') {
+      const game = (await runtime.settle(sim)).game;
+      // 首夜行动尚在结算时，生命周期仍是 ready。
+      if (!game || !['ready', 'running'].includes(game.lifecycle)) throw new SinglePlayerError(400, 'invalid-game');
+      const branch = story.rewind(operation.step);
+      const target = parseReplayOperation(story.data.steps[operation.step]!.operation);
+      return { state: await activate(owner, slot, branch, true, target) };
+    }
     let response: SimulationResponse;
     try {
-      response = await runtime.apply(sim, operation);
+      const result = await applyStep(sim, operation, story.data.steps.length);
+      response = result.response;
+      if (result.repeated) write = false;
     } catch (error) {
       if (!(error instanceof PartialVoteError)) throw error;
       // 失败批次不进入回放日志。恢复同一局、同一交接状态，让说书人能原地改票重试。

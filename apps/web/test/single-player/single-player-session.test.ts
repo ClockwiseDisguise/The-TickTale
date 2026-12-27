@@ -8,6 +8,38 @@ function state(id = 'simulation-one', viewer = 'host', clockNow = 1_000): Simula
 function deferred() { let resolve!: (value: SimulationResponse) => void; const promise = new Promise<SimulationResponse>(done => { resolve = done; }); return { promise, resolve }; }
 
 describe('single-player identity transport', () => {
+  it('回退后拒绝排队的旧提交，重新连接只读取恢复后的日志', async () => {
+    const live = (version: number, journalHead: number): SimulationState => {
+      const current = state();
+      current.snapshot.game!.journalHead = journalHead;
+      return { ...current, mode: 'live-storytelling', liveSave: { id: 'save', version, name: '存档', phase: '第 1 夜',
+        seatCount: 5, scriptName: null, finished: false, createdAt: 1, updatedAt: 10 } };
+    };
+    const operations: SimulationOperation[] = [];
+    const session = new SimulationSession(live(8, 30), async (_, op) => {
+      operations.push(op);
+      return { state: live(9, 10) };
+    });
+    const old: number[] = [], current: number[] = [];
+    const connect = (heads: number[]) => session.connectionFactory('host')('123456',
+      next => heads.push(next.game!.journalHead), () => {}, () => {});
+    const previous = connect(old);
+    const request = { type: 'undo', step: 4, expectedVersion: 8 } as const;
+    const completed = session.live(request);
+    const queued = session.live({ type: 'lock' });
+    await completed;
+    await expect(queued).rejects.toThrow('进度已变更');
+    await expect(session.live(request)).rejects.toThrow('重新选择');
+    await expect(previous.request({ type: 'session.get', payload: { roomId: '123456' } })).rejects.toThrow();
+    connect(current);
+    previous.dispose();
+    await session.refresh();
+    expect(old).toEqual([30]);
+    expect(current).toEqual([10, 10]);
+    expect(operations).toEqual([request, { type: 'snapshot', actorId: 'host' }]);
+    session.dispose();
+  });
+
   it('returns user operation failures to their caller without replacing the persistent read status', async () => {
     const session = new SimulationSession(state(), async () => { throw new Error('推进失败'); });
     await expect(session.progress('task-one')).rejects.toThrow('推进失败');

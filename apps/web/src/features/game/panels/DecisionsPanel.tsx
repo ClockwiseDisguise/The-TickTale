@@ -1,6 +1,7 @@
 import { useLive } from '../../single-player/live-storytelling/context';
 import { LiveActionDeck } from '../../single-player/live-storytelling/LiveActionDeck';
 import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
+import { LiveUndo } from '../../single-player/live-storytelling/LiveUndo';
 import { LiveInitiative, LiveDayAbility, liveDayGroups, useLiveInitiatives, type LiveDayCard } from '../day/LiveInitiative';
 import { ArrowRight, Moon, Sun, Sunrise } from 'lucide-react';
 import { EmptyState } from '../../../shared/ui/EmptyState';
@@ -142,7 +143,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const dawnEntries = snapshot.journal.filter(entry => entry.phase === 'night' && entry.day + 1 === snapshot.round);
 
   const Deck = live ? LiveActionDeck : ActionDeck;
-  const nightDeck = !!nightGroups.length && <Deck key={live ? `N${snapshot.round}` : undefined} groups={nightGroups} current={nightCursor}
+  const nightDeck = !!nightGroups.length && <Deck key={live ? `N${snapshot.round}` : undefined} groups={nightGroups} current={nightCursor} historyBlocked={remoteWriteBlocked(snapshot)}
     returnHint={needsDecision(action) ? '有行动待你决策' : undefined} render={(item, controls) => {
     if (item.kind === 'speech') return speechCard;
     if (item.kind === 'yaggababble') {
@@ -279,7 +280,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const showDiscussionGuide = snapshot.dayStage === 'chat' && props.onOpenVote && !activeDayCard
     && !snapshot.pendingDeclaration && !snapshot.paused && !snapshot.resolving;
   const dayDeck = dayGroups.length > 0
-    ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor}
+    ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor} historyBlocked={remoteWriteBlocked(snapshot)}
         returnHint={dayNeedsDecision ? '有行动待你决策' : undefined} render={(item, controls) => {
         if (item.kind === 'initiative') return <LiveDayAbility item={item} begin={begin} />;
         if (item.kind === 'tinker') return <TinkerRulingCard seat={item.seat} snapshot={snapshot} send={send} confirm={confirm} />;
@@ -306,7 +307,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     {night && <>
       <div className="night-actions__heading">
         <div className="night-actions__title-row"><h2>夜晚行动</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
-        {live && <div className="live-night-tools"><PresentationButton snapshot={snapshot} /></div>}
+        {live && <div className="live-night-tools"><LiveUndo blocked={remoteWriteBlocked(snapshot)} /><PresentationButton snapshot={snapshot} /></div>}
         {!live && night && snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>逐项确认常规行动</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
       </div>
       {speech?.queued && action && action.decision?.type !== 'madness' && <p className="game-callout" role="status">已记录发言。请先完成当前行动，随后裁定仍有效的言论。</p>}
@@ -322,7 +323,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
             前往提名<ArrowRight size={16} aria-hidden="true" />
           </button>}
         </div>
-        {live && <div className="live-tools"><LiveInitiative snapshot={snapshot} begin={begin} choices={initiatives} /><PresentationButton snapshot={snapshot} /></div>}
+        {live && <div className="live-tools"><LiveUndo blocked={remoteWriteBlocked(snapshot)} /><LiveInitiative snapshot={snapshot} begin={begin} choices={initiatives} /><PresentationButton snapshot={snapshot} /></div>}
         {showDiscussionGuide && <p>
           <Sunrise size={16} aria-hidden="true" />
           {!live ? '自由讨论中，声明和私访会显示在这里。'

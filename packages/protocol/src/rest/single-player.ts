@@ -34,6 +34,12 @@ export const liveSaveCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('delete'), ...saveKey }),
 ]);
 export type LiveSaveCommand = z.infer<typeof liveSaveCommandSchema>;
+const liveUndoStepSchema = z.strictObject({
+  step: z.number().int().nonnegative(), phase: z.string(), label: z.string(), detail: z.string().optional(),
+  actionId: z.string().optional(), stepIndex: z.number().int().nonnegative().optional(),
+  caution: z.enum(['public', 'death', 'vote']).optional(),
+});
+export type LiveUndoStep = z.infer<typeof liveUndoStepSchema>;
 export const simulationStateSchema = z.strictObject({
   id: identifierSchema,
   mode: simulationModeSchema.default('manual'),
@@ -51,6 +57,7 @@ export const simulationStateSchema = z.strictObject({
     seen: z.array(z.strictObject({ seat: seatSchema, targets: z.array(seatSchema) })),
   }).optional(),
   liveSave: liveSaveSummarySchema.optional(),
+  liveUndo: z.array(liveUndoStepSchema).optional(),
   liveDraft: liveDraftSchema.optional(),
   liveLocked: z.boolean().optional(),
   livePinSet: z.boolean().optional(),
@@ -67,7 +74,8 @@ const version = { expectedVersion: z.number().int().positive().optional() };
 function createSimulationOperationSchema(requestSchema: typeof clientRequestSchema | typeof storedClientRequestSchema) {
   return z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('prepare'), draft: liveDraftSchema, ...version }),
-  z.strictObject({ type: z.literal('lock'), pin: pinSchema.optional() }),
+  z.strictObject({ type: z.literal('lock'), pin: pinSchema.optional(), ...version }),
+  z.strictObject({ type: z.literal('undo'), step: z.number().int().nonnegative(), expectedVersion: z.number().int().positive() }),
   z.strictObject({ type: z.literal('unlock'), pin: pinSchema.optional(), password: z.string().min(1).max(256).optional() })
     .refine(input => (input.pin === undefined) !== (input.password === undefined)),
   z.strictObject({ type: z.literal('snapshot'), actorId: identifierSchema.optional() }),
@@ -82,7 +90,7 @@ function createSimulationOperationSchema(requestSchema: typeof clientRequestSche
   z.strictObject({ type: z.literal('rename'), ...version, memberId: identifierSchema, name: z.string().max(256)
     .refine(value => !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value))
     .transform(value => value.trim().normalize('NFC')).pipe(visibleTextSchema(24).or(z.literal(''))) }),
-  z.strictObject({ type: z.literal('reveal'), seat: seatSchema }),
+  z.strictObject({ type: z.literal('reveal'), seat: seatSchema, ...version }),
   z.strictObject({
     type: z.literal('finishVote'), ...version, voteId: z.string().min(1).max(200),
     expectedCursor: z.number().int().min(0).max(19),

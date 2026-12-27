@@ -56,9 +56,35 @@
 .live-handoff .information-card__item:only-child .information-token { --information-token-size: clamp(76px, 20dvh, 124px); }
 .live-handoff .information-card__item:only-child .information-card__label { font-size: 1.25rem; }
 .live-handoff .information-card__item:only-child .information-token--value { font-size: 2rem; }
-.live-book { margin: 0; padding: 0; list-style: none; text-align: left; font-size: .9375rem; }
-.live-book li { display: grid; grid-template-columns: 36% 1fr; gap: 8px; padding-block: 10px; overflow-wrap: anywhere; }
+.game-app .live-book-bluffs { display: inline-flex; align-self: center; align-items: center; min-height: 42px; margin: 0; gap: 8px; cursor: pointer; }
+.live-book-bluffs input { width: 18px; height: 18px; accent-color: var(--cta); }
+.live-handoff[data-book=true] .modal { height: min(700px, calc(100dvh - 24px)); }
+.live-handoff[data-book=true] .modal__footer {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px;
+  padding-bottom: 6px;
+}
+.live-handoff[data-book=true] .modal__footer .button--ghost { grid-column: 1 / -1; }
+.live-book-page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.live-book-page > p { margin-top: 24px; }
+.live-book {
+  margin: 0; padding: 0; list-style: none; text-align: left;
+  font-size: .9375rem; line-height: 1.55; font-variant-numeric: tabular-nums;
+}
+.live-book li {
+  display: grid; grid-template-columns: 32% auto minmax(0, 1fr); align-items: center;
+  gap: 8px; padding-block: 9px; overflow-wrap: anywhere;
+}
 .live-book li + li { border-top: 1px solid var(--line); }
+.live-book strong { font-weight: 500; }
+.live-book--records li { grid-template-columns: 43% auto minmax(0, 1fr); min-height: 56px; }
+.live-book--records svg { color: var(--metal); }
+.live-book--records small { display: block; color: var(--muted); font-size: .8125rem; }
+.live-book--records li > span { color: var(--hot); font-size: 1.0625rem; font-weight: 500; }
+.live-book__roles { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+@media (max-height: 480px) {
+  .live-handoff[data-book=true] .modal__footer { display: flex; }
+  .live-handoff[data-book=true] .modal__footer .button svg { display: none; }
+}
 html:root body .live-privacy .modal:has(.live-passcode) {
   width: min(366px, calc(100% - 32px));
   border: 1px solid #625844;

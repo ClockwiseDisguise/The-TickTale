@@ -7,6 +7,7 @@ import { createDeliveryClock, DEFAULT_DELIVERY_DELAY } from '../delivery-clock.j
 import { RoomError } from '../errors.js';
 import type { RoomGameCommand } from '../game-command.js';
 import { createGrimoireAccess } from '../grimoire-access.js';
+import { demonBluffs } from '../grimoire-records.js';
 import { createRoutineConfirmationControl } from '../routine-confirmation.js';
 import { createStorytellerControl } from '../storyteller-control.js';
 import type { SessionDay } from './day.js';
@@ -153,12 +154,16 @@ export function createSessionDecisions(runtime: SessionRuntime, deps: GameSessio
     isGroupAbandoned: id => choiceGroups.get(id)?.frozen === true || source.isGroupAbandoned?.(id) === true,
     open(request) {
       journal.capture();
-      const question = request.question as { actorSeat?: number; form?: GrimoireForm };
-      const form = question?.form?.type === 'grimoire' ? { ...question.form, players: grimoire.truthfulPlayers() } : undefined;
+      const question = request.question as { actorSeat?: number; roleId?: string; form?: GrimoireForm };
+      const liveSpy = !!deps.liveStorytelling && question?.roleId === 'spy' && question.form?.type === 'grimoire' && !question.form.editable;
+      const players = question?.form?.type === 'grimoire' ? grimoire.truthfulPlayers() : undefined;
+      const canShowBluffs = liveSpy && players && demonBluffs(runtime.engine.state,
+        request.grimoireCapability?.project(players) ?? [], deps.registry).length > 0;
+      const form = players && question.form ? { ...question.form, players, ...(canShowBluffs ? { canShowBluffs: true as const } : {}) } : undefined;
       const result = source.open(form ? { ...request, question: { ...request.question, form } } : request);
       const decision = source.pending().find(decision => decision.id === request.id);
       if (decision && form && question.actorSeat !== undefined) {
-        grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer), request.grimoireCapability);
+        grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer), request.grimoireCapability, liveSpy);
       }
       if (decision) journal.opened(decision);
       const reference = (decision?.question as { reference?: { winner?: unknown } } | undefined)?.reference;

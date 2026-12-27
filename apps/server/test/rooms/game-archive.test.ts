@@ -1,8 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import { createInMemoryGameArchiveRepository } from '@ticktale/persistence';
+import { clientRequestSchema, PROTOCOL_VERSION, type AccountProfileDto } from '@ticktale/protocol';
 import type { RoomView } from '@ticktale/room';
+import { createApplication } from '../../src/application/create-application.js';
 import { createGameArchiveRecorder } from '../../src/application/records/game-archive-recorder.js';
+import { createSinglePlayerService } from '../../src/application/simulator/single-player.js';
+import { createAccountContainer } from '../../src/infrastructure/account-container.js';
+import { readServerConfig } from '../../src/infrastructure/env.js';
 import { createQualityTable } from '../support/room-ai-quality-fixture.js';
 
 it('archives the exact seat stream, public chat and fixed storyteller while interrupted', async () => {
@@ -111,6 +116,75 @@ const registrationRoom: RoomView = {
   members: [{ accountId: 'host' as AccountId, seat: 1, displayName: 'Host', joinedAt: 0 }],
   version: 1, createdAt: 1, updatedAt: 10,
 };
+
+it('线下说书撤销并改选后，同一局的管理和说书人复盘只保留新选择', async () => {
+  const owner: AccountProfileDto = { id: 'host', username: 'host', displayName: 'Host', email: 'host@test.invalid',
+    avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null,
+    createdAt: 1, recordsVisibility: 'private', tutorialSeen: true, role: 'user' };
+  const logger = { info() {}, warn() {}, error: vi.fn() };
+  const container = await createAccountContainer(readServerConfig({ TICKTALE_STORAGE: 'memory' }), logger);
+  const archive = container.gameArchive;
+  let flush: () => Promise<void>;
+  const service = createSinglePlayerService({
+    storySaves: container.storySaves,
+    createRuntime(now, progression) {
+      const runtime = createApplication(container, 'session', { ...progression, now, logger, manualClock: true, recordGame: false });
+      flush = runtime.archive.flush;
+      return runtime;
+    },
+  });
+  try {
+    let state = (await service.create(owner, { mode: 'live-storytelling' })).state!;
+    const send = async (type: string, fields: object) => {
+      const request = clientRequestSchema.parse({ version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(),
+        type, payload: { roomId: state.snapshot.room.id, ...fields } });
+      state = (await service.operate(owner, state.id, { type: 'request', actorId: owner.id, request })).state!;
+    };
+    const roles = ['slayer', 'soldier', 'mayor', 'poisoner', 'imp'];
+    await send('game.start', { configuration: {
+      seatCount: 5, script: { id: 'test', name: 'Test', roles, minPlayers: 5, maxPlayers: 15 },
+      times: { night: 15, chat: 60, nomination: 10, debate: 15, vote: 5 },
+      rolePresets: roles.map((role, index) => ({ seat: index + 1, role })),
+    } });
+    const id = state.snapshot.game!.id as GameId;
+    const answer = (seat: number) => send('decision.answer', { decisionId: state.snapshot.game!.decisions[0]!.id, answer: [seat] });
+    const undo = async () => {
+      state = (await service.operate(owner, state.id, { type: 'undo', step: state.liveUndo!.at(-1)!.step,
+        expectedVersion: state.liveSave!.version })).state!;
+    };
+    const admin = { kind: 'admin' } as const;
+    const read = async () => {
+      await flush();
+      return Promise.all([admin, { kind: 'participant', accountId: owner.id as AccountId } as const].map(async viewer =>
+        (await archive.events(viewer, id, { limit: 200 }))!.items.flatMap(({ payload }) => {
+          if (payload.kind !== 'journal') return [];
+          const event = payload.entry.event;
+          return event.type === 'choice.made' && event.chooserSeat === 4 ? [event.selection] : [];
+        })));
+    };
+    await send('game.command', { command: { type: 'enterNight' } });
+    await answer(2);
+    const first = [[{ seats: [2] }], [{ seats: [2] }]];
+    expect(await read()).toEqual(first);
+    vi.spyOn(container.storySaves!, 'put').mockResolvedValueOnce('conflict');
+    await expect(undo()).rejects.toMatchObject({ code: 'version-conflict' });
+    expect(await read()).toEqual(first);
+
+    const replace = vi.spyOn(archive, 'rewindLiveGame').mockRejectedValueOnce(Error('transient'));
+    await undo();
+    expect(replace).toHaveBeenCalledTimes(2);
+    expect(state.snapshot.game!.id).toBe(id);
+    expect(await read()).toEqual([[], []]);
+    await answer(3);
+    expect(await read()).toEqual([[{ seats: [3] }], [{ seats: [3] }]]);
+    expect(await archive.detail(admin, id)).toMatchObject({ status: 'running', incomplete: false });
+
+    replace.mockClear().mockRejectedValue(Error('storage unavailable'));
+    await undo();
+    expect(replace).toHaveBeenCalledTimes(3);
+    expect(await archive.detail(admin, id)).toMatchObject({ status: 'running', incomplete: true });
+  } finally { await service.dispose(); await container.close(); }
+});
 
 it('retries the identical registration after a lost commit acknowledgement', async () => {
   const archive = createInMemoryGameArchiveRepository();

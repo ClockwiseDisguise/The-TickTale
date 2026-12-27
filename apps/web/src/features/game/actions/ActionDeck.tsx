@@ -18,9 +18,10 @@ export function ActionDeck<T extends { id: string }>(props: ActionDeckProps<T>) 
   return <ActionDeckView {...props} deck={deck} />;
 }
 
-export function ActionDeckView<T extends { id: string }>({ groups, current, returnHint, render, empty, label = '行动时间线', onGroupChange, deck, footerControls, pagingUnit }: ActionDeckProps<T> & {
+export function ActionDeckView<T extends { id: string }>({ groups, current, returnHint, render, empty, label = '行动时间线', onGroupChange, deck, footerControls, historyControl, pagingUnit }: ActionDeckProps<T> & {
   deck: ReturnType<typeof useActionDeck<T>>;
   footerControls?: ReactNode;
+  historyControl?: ReactNode;
   pagingUnit?: 'card' | 'step';
 }) {
   const deckId = useId();
@@ -113,12 +114,13 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, retu
       </div>
       <button type="button" className="action-deck__scroll" aria-label="向右滑动" disabled={!edges.right} onClick={() => scrollTabs(1)}><ChevronRight size={16} aria-hidden="true" /></button>
     </div>
-    {(!deck.group?.seatNumber || deck.group.cards.length > 1 || hint) && <div className="action-deck__toolbar">
+    {(!deck.group?.seatNumber || deck.group.cards.length > 1 || hint || historyControl) && <div className="action-deck__toolbar">
       <nav className="action-deck__paging" aria-label={roleQueue ? '当前角色的行动步骤' : '当前阶段的卡片'}>
         <button type="button" className="button button--secondary" disabled={deck.index <= 0} onClick={() => deck.group && deck.browse({ groupId: deck.group.id, cardId: deck.group.cards[deck.index - 1]!.id })}><ChevronUp size={14} aria-hidden="true" />{roleSteps ? '上一步' : '上一张'}</button>
         <span className="action-deck__index" aria-label={roleQueue ? '当前步骤与总步骤' : '当前张数与总张数'}>{deck.card ? deck.index + 1 : 0} / {deck.group?.cards.length ?? 0}</span>
         <button type="button" className="button button--secondary" disabled={!deck.group || deck.index >= deck.group.cards.length - 1} onClick={() => deck.group && deck.browse({ groupId: deck.group.id, cardId: deck.group.cards[deck.index + 1]!.id })}>{roleSteps ? '下一步' : '下一张'}<ChevronDown size={14} aria-hidden="true" /></button>
       </nav>
+      {historyControl}
       <button type="button" className={`button action-deck__return ${hint ? 'button--primary' : 'button--ghost'}`}
         title={hint} aria-description={hint} disabled={!deck.away || !current}
         onClick={() => { deck.returnToCurrent(); if (current) tabs.current.get(current.groupId)?.focus(); }}>

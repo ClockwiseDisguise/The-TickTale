@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { animateModalExit } from './modalExit';
 
-export function Modal({ title, onClose, children, footer, period, dismissible = true }: {
-  title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; dismissible?: boolean; period?: 'day' | 'night';
+export function Modal({ title, headingAction, onClose, children, footer, period, dismissible = true }: {
+  title: string; headingAction?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; dismissible?: boolean; period?: 'day' | 'night';
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -26,6 +26,7 @@ export function Modal({ title, onClose, children, footer, period, dismissible = 
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
     }}>
     <div className="modal__heading"><h2 id={titleId}>{title}</h2>
+      {headingAction}
       {dismissible && <button type="button" className="icon-button" aria-label="关闭弹窗" onClick={onClose}><X size={20} /></button>}
     </div>
     <div className="modal__body">{children}</div>

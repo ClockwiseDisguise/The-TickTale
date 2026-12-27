@@ -56,7 +56,7 @@ function table(interrupt = false, nominations = false, decisions = false, group?
     game.decisions = owners.map(ownerSeat => ({ ...group, id: 'answer-' + ownerSeat, ownerSeat }));
   }
   const commands: SimulationOperation[] = [];
-  const session = new SimulationSession(state, async (_, operation) => {
+  const session: SimulationSession = new SimulationSession(state, async (_, operation) => {
     const vote = game.voting!;
     if (operation.type === 'finishVote') {
       vote.cursor = interrupt && vote.cursor === 0 ? 1 : vote.order.length;
@@ -68,6 +68,8 @@ function table(interrupt = false, nominations = false, decisions = false, group?
     }
     if (operation.type === 'snapshot') game.pendingDeclaration = undefined;
     else commands.push(operation);
+    if (operation.type === 'undo') return { state: { ...state, liveUndo: [],
+      liveSave: { ...session.getSnapshot().state.liveSave!, version: operation.expectedVersion + 1 } } };
     return { state: structuredClone(state) };
   });
   let selection: Parameters<BeginSelection>[0];
@@ -84,6 +86,32 @@ function table(interrupt = false, nominations = false, decisions = false, group?
   render(<Table />);
   return { session, commands, select: (id: string) => act(() => selection.complete([id])) };
 }
+
+it('预览白天回退不丢失暂记票数，确认后清掉草稿且只提交选中的历史步骤', async () => {
+  const { session, commands } = table();
+  const button = (name: string | RegExp) => screen.getByRole('button', { name });
+  await act(async () => {
+    await session.runLiveSave(async () => ({ state: { ...session.getSnapshot().state,
+      liveSave: { id: 'save', name: '本局', version: 9, phase: '第 1 天', finished: false, scriptName: null,
+        createdAt: 1, updatedAt: 10, seatCount: 5 },
+      liveUndo: [{ step: 3, phase: '第 1 天', label: '1 号 提名 2 号' }, { step: 5, phase: '第 1 天', label: '开始投票' }],
+    } }));
+  });
+  fireEvent.click(button(/1号 玩家1/));
+  fireEvent.click(button('回退'));
+  expect(screen.getByRole('dialog').textContent).toContain('未提交的 1 次举手变更');
+  fireEvent.click(button('取消'));
+  expect(screen.getByLabelText('暂记票数').textContent).toBe('1 票');
+  fireEvent.click(button('回退'));
+  fireEvent.click(button('选择其他步骤'));
+  fireEvent.click(button(/1 号 提名 2 号/));
+  expect(screen.getByRole('dialog').textContent).toContain('开始投票');
+  expect(commands).toEqual([]);
+  fireEvent.click(button('撤销这 2 步'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(commands).toEqual([{ type: 'undo', step: 3, expectedVersion: 9 }]);
+  expect(screen.getByLabelText('暂记票数').textContent).toBe('0 票');
+});
 
 it('线下按座位常驻展示已获能力，发起演出无需再选声明人，伪装和可选工具不计为事件', async () => {
   const { commands } = table(false, true, true);

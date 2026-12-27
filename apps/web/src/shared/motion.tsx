@@ -32,7 +32,9 @@ export function MotionTabs({ activeKey, label, className = '', style, children }
     const measure = () => {
       const active = root.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
       if (!active) { marker.style.opacity = '0'; return; }
-      root.querySelectorAll<HTMLElement>('[role="tab"]').forEach(tab => { tab.tabIndex = tab === active ? 0 : -1; });
+      // 选择期间当前页签可能被锁定，重新测量后仍应能用键盘进入可用的页签。
+      const fallback = active.matches(':disabled') ? root.querySelector('[role="tab"]:not(:disabled)') : null;
+      root.querySelectorAll<HTMLElement>('[role="tab"]').forEach(tab => { tab.tabIndex = tab === active || tab === fallback ? 0 : -1; });
       // A hidden room panel gets measured by ResizeObserver when it reappears.
       if (!marker.offsetParent) return;
       const { start, end, width } = positionTabIndicator(root, active, marker);

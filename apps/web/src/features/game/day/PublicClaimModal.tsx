@@ -3,6 +3,7 @@ import { ClaimCard } from './ClaimCard';
 import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
+import { SelectionJournalButton } from '../journal/SelectionJournal';
 import { type DayClaimCommand, type RoomSnapshot } from '../model';
 import type { DayRecording } from './DayForm';
 import { CLAIM_META, PUBLIC_CLAIM_ROLE_IDS, alchemistOptions, unavailableReason, usedToday, type PublicClaimRoleId } from './declarations';
@@ -33,6 +34,7 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
     : roles.find(role => !unavailableReason(snapshot, role, !!recording)) ?? roles[0];
 
   return <Modal period="day" title={recording ? `${recording.name} · 公开声明` : '发表公开声明'}
+    headingAction={recording && <SelectionJournalButton title={`${recording.name} · 公开声明`} />}
     dismissible={!recording?.busy} onClose={onClose}>
     <div className="public-claim-modal">
       <div className="public-claim-roles" role="tablist" hidden={!!recording && roles.length === 1}

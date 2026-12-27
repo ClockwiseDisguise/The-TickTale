@@ -10,6 +10,7 @@ import { PlayerSelection } from '../selection/SelectionChoices';
 import { playerName } from '../text/playerName';
 import { votingHistory } from './votingHistory';
 import { useLive } from '../../single-player/live-storytelling/context';
+import { LiveUndo } from '../../single-player/live-storytelling/LiveUndo';
 import { dayBlocked, useLiveDay } from './LiveDayProvider';
 import { LiveBallot, LiveNomination, LivePair } from './LiveVoting';
 import { LiveInitiative, useLiveInitiatives } from './LiveInitiative';
@@ -240,6 +241,7 @@ export function VotingPanel(props: VotingProps) {
       <h2>提名投票</h2>
       {timer ? <Clock deadline={snapshot.deadline} now={now} paused={false} disconnected={false} label={timer} />
         : <span role="status" className={`voting-stage${interrupted ? ' voting-stage--paused' : ''}`}>{interrupted ?? (stage ? (live && stage === 'chat' ? '自由讨论' : stages[stage]) : '暂未开放')}</span>}
+      {live && stage && <LiveUndo blocked={remoteWriteBlocked(snapshot)} ballot />}
       {live && stage && <LiveInitiative snapshot={snapshot} begin={props.begin} choices={initiatives} />}
     </header>
     <section className="voting-session" aria-label="提名投票进程">

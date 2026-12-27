@@ -1,6 +1,7 @@
 import { useDeadlinePassed, type RoomTime } from '../roomTime';
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
+import { SelectionJournalButton } from '../journal/SelectionJournal';
 import { RoundOptions } from '../night/RoundOptions';
 import type { DecisionDto } from '@ticktale/protocol';
 import type { NightAction, RoomSnapshot } from '../model';
@@ -45,6 +46,7 @@ export function GrimoirePreparation({ decision, snapshot, send, begin, action, n
   const form = decision.grimoire!;
   const current: NightAction = action ?? {id:decision.id,actorId:String(decision.actorSeat ?? ''),roleId:snapshot.roles.find(role=>role.id===decision.roleId)?.icon ?? '',mode:'M3',stage:'decision',status:'active',decision,targets:[],roleTargets:[],targetCount:0,roleCount:0,eligiblePlayers:[],eligibleRoles:[]};
   const [players, setPlayers] = useState(() => form.players.map(row => ({ ...row })));
+  const [showBluffs, setShowBluffs] = useState(false);
   const reference = decision.reference;
   const hiddenTokens = reference && typeof reference === 'object' && !Array.isArray(reference)
     && Array.isArray(reference.hiddenTokenSeats) ? reference.hiddenTokenSeats : [];
@@ -84,7 +86,10 @@ export function GrimoirePreparation({ decision, snapshot, send, begin, action, n
       {form.editable && <li>{condition}，可以修改展示内容。</li>}
       {!!maskedSeats.length && <li>玩家看不到{maskedSeats.map(seat => `${seat}号`).join('、')}的角色、认知角色和阵营。</li>}
     </ul> : undefined}
-    footer={<button className="button button--primary" data-selection-submit disabled={blocked || (form.editable && !validRoles)} onClick={() => submission.submit(() => send({ type: 'answer', actionId: decision.id, answer: { confirmed: true, ...(form.editable ? { players } : {}) } }))}>确认行动</button>}>
+    footer={<button className="button button--primary" data-selection-submit disabled={blocked || (form.editable && !validRoles)}
+      onClick={() => submission.submit(() => send({ type: 'answer', actionId: decision.id, answer: {
+        confirmed: true, ...(form.editable ? { players } : form.canShowBluffs && showBluffs ? { showBluffs } : {}),
+      } }))}>确认行动</button>}>
     <div className="action-shell__waiting">
       <span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span>
       {form.editable ? board
@@ -92,7 +97,12 @@ export function GrimoirePreparation({ decision, snapshot, send, begin, action, n
         : <div className="button-row">{players.map(p => <button key={p.seat} type="button" onClick={() => open(p.seat)}>编辑{p.seat}号</button>)}</div>
         : <p><GameText text={`将向 ${playerName(decision.actorSeat ?? 0,snapshot.seats.find(seat=>seat.number===decision.actorSeat)?.name)} 展示魔典`} seats={snapshot.seats} /></p>}
     </div>
+    {form.canShowBluffs && !form.editable && <label className="checkbox-row live-book-bluffs">
+      <input type="checkbox" checked={showBluffs} disabled={blocked} onChange={event => setShowBluffs(event.target.checked)} />
+      同时展示恶魔伪装
+    </label>}
     {form.editable && row && !selecting && !blocked && <Modal period="night" title={`展示魔典 · ${row.seat}号`} onClose={() => open(undefined)}
+      headingAction={<SelectionJournalButton title={`展示魔典 · ${row.seat}号`} />}
       footer={<div className="seat-note-dialog__footer">
         <button type="button" className="button button--ghost" onClick={() => edit(row.seat, form.players.find(p => p.seat === row.seat)!)}>恢复原样</button>
         <button type="button" className="button button--primary" onClick={() => open(undefined)}>完成</button>

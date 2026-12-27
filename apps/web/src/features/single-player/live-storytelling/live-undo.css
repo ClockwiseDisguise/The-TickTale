@@ -1,0 +1,75 @@
+.modal:has(.live-undo) { width: min(440px, calc(100% - 24px)); }
+.live-undo {
+  --undo-tint: color-mix(in srgb, var(--metal) 8%, var(--surface-soft));
+  display: grid;
+  gap: 12px;
+  font: 400 .875rem/1.55 var(--font-body);
+  color: var(--muted);
+}
+.modal .live-undo p { margin: 0; line-height: 1.6; }
+.live-undo__caption,
+.live-undo__caption button,
+.live-undo__phase { display: flex; gap: 6px; align-items: center; }
+.live-undo__caption { justify-content: space-between; margin-block: -6px; }
+.live-undo__caption button {
+  padding: 6px 0 6px 10px;
+  min-height: 36px;
+  color: var(--gold-bright);
+  border: 0;
+  background: transparent;
+  font-size: .875rem;
+}
+.live-undo__caption button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.live-undo__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  max-height: min(38dvh, 360px);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid color-mix(in srgb, var(--metal) 42%, var(--line));
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+.live-undo__list li + li { border-top: 1px solid var(--line); }
+.live-undo__row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  background: transparent;
+  text-align: left;
+  border: 0;
+  color: var(--muted);
+  font: inherit;
+}
+.live-undo__row:first-child:is(li),
+.live-undo__row[aria-current] { background: var(--undo-tint); box-shadow: inset 3px 0 var(--metal); }
+button.live-undo__row:is(:hover, :focus-visible) { background: var(--surface-hover); }
+button.live-undo__row:focus-visible { outline-offset: -3px; }
+.live-undo__phase { flex: none; font-size: .8125rem; color: var(--gold-bright); }
+.live-undo__copy { min-width: 0; flex: 1; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.live-undo__copy strong { font-size: .9375rem; font-weight: 600; color: var(--text); }
+.live-undo__copy small { font-size: .8125rem; }
+.live-undo__error { color: var(--danger); }
+.live-undo__notice { display: grid; gap: 5px; }
+.modal:has(.live-undo) .modal__footer .button { min-height: 44px; }
+.action-deck__toolbar:has(.live-undo-back) { container: rewind-tools / inline-size; }
+.action-deck__toolbar:has(.live-undo-back) .action-deck__paging:has(button:first-child:disabled + span + button:disabled) { display: none; }
+@container rewind-tools (width < 430px) {
+  .action-deck__paging .button { font-size: 0 !important; gap: 0 !important; min-width: 36px; }
+  .action-deck__paging .button > svg { display: block; width: 16px; height: 16px; }
+  .action-deck .action-deck__toolbar .button { padding-inline: 7px; }
+}
+@media (max-width: 720px) {
+  .live-undo__caption button { min-height: 44px; }
+  .live-undo__row { gap: 12px; padding: 12px; }
+  .live-tools:has(.live-undo-trigger) { gap: 6px; }
+  .live-tools:has(.live-undo-trigger) .live-tool { padding-inline: 7px; gap: 5px; }
+}
+@media (max-width: 380px) {
+  .live-night-tools .live-tool, .live-tools:has(.live-undo-trigger) .live-tool { padding-inline: 6px; font-size: .8125rem; }
+  .live-night-tools .live-tool svg, .live-tools:has(.live-undo-trigger) .live-tool svg { display: none; }
+}

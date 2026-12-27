@@ -7,14 +7,18 @@ import { LiveDayProvider } from '../../game/day/LiveDayProvider';
 import { PrivacyScreen, readPresentation, type Presentation } from './presentation';
 import controlsCss from './live-controls.css?inline';
 import presentationCss from './presentation.css?inline';
+import undoCss from './live-undo.css?inline';
 
-const liveStyles = controlsCss + '\n' + presentationCss;
+const liveStyles = [controlsCss, presentationCss, undoCss].join('\n');
 
 type Destination = 'decisions' | 'vote';
 type Answers = Extract<SimulationOperation, { type: 'group' }>['answers'];
 export interface LiveControls {
   state: SimulationState;
   busy: boolean;
+  rewindVersion?: number;
+  shownDeliveries: { current: ReadonlySet<string> };
+  undo(step: number, expectedVersion: number): Promise<void>;
   rename(memberId: string, name: string): Promise<void>;
   act(seat: number, type: ClientRequest['type'], payload: Record<string, unknown>): Promise<SimulationState>;
   finishVote(operation: Extract<SimulationOperation, { type: 'finishVote' }>): Promise<SimulationState>;
@@ -32,6 +36,7 @@ export const useLive = () => useContext(LiveContext);
 export function LiveProvider({ session, state, children }: { session: SimulationSession; state: SimulationState; children: ReactNode }) {
   const [focusRequest, setFocus] = useState<LiveControls['focusRequest']>();
   const [busy, setBusy] = useState(false);
+  const shownDeliveries = useRef<ReadonlySet<string>>(new Set());
   const sending = useRef(false);
   const [screen, setScreen] = useState<Presentation | null>();
   const [pending, setPending] = useState<Presentation>();
@@ -86,7 +91,14 @@ export function LiveProvider({ session, state, children }: { session: Simulation
   }
 
   const controls: LiveControls = {
-    state, busy, shield, isShielded, act, focusRequest,
+    state, busy, shield, isShielded, act, focusRequest, shownDeliveries,
+    rewindVersion: session.getSnapshot().rewindVersion,
+    undo: async (step, expectedVersion) => {
+      const { state: restored } = await request({ type: 'undo', step, expectedVersion });
+      const game = restored.snapshot.game;
+      const ballot = game?.phase === 'day' && game.dayStage !== 'chat' && !game.decisions.length && !game.pendingDeclarationReview;
+      setFocus(prev => ({ tab: ballot ? 'vote' : 'decisions', key: (prev?.key ?? 0) + 1 }));
+    },
     finishVote: async operation => (await request(operation)).state,
     focus: tab => setFocus(prev => ({ tab, key: (prev?.key ?? 0) + 1 })),
     rename: async (memberId, name) => { await request({ type: 'rename', memberId, name }); },
@@ -101,7 +113,7 @@ export function LiveProvider({ session, state, children }: { session: Simulation
   };
   return <LiveContext.Provider value={controls}>
     <style data-live-storytelling="">{liveStyles}</style>
-    <LiveDayProvider>
+    <LiveDayProvider key={controls.rewindVersion}>
       <div hidden={covered} inert={covered} style={{ display: covered ? 'none' : 'contents' }}>{children}</div>
       {pending && !state.liveLocked && <AccessCode session={session} setup onCancel={() => setPending(undefined)}
         onSuccess={() => present(pending)} />}

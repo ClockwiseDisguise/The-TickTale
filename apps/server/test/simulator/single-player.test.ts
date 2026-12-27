@@ -273,6 +273,86 @@ describe('live storytelling', () => {
     expect((await reveal(4)).result).not.toHaveProperty('grimoire.players');
   });
 
+  it.each([
+    { showBluffs: false, masked: false },
+    { showBluffs: true, masked: false },
+    { showBluffs: true, masked: true },
+  ])('线下间谍只获悉已授权的双目标和标记（伪装 $showBluffs，遮挡 $masked）', async ({ showBluffs, masked }) => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['librarian', 'fortuneteller', masked ? 'magician' : 'monk',
+      'soldier', 'mayor', 'butler', 'spy', 'imp'], mode);
+    let current = state(await run(owner.id, 'game.command', { command: { type: 'enterNight' } }));
+    const pending = () => current.snapshot.game!.decisions[0]!;
+    const answer = async (value: unknown) => {
+      current = state(await run(owner.id, 'decision.answer', { decisionId: pending().id, answer: value }));
+    };
+    const inform = async () => {
+      const plan = pending().informationPlan!.plan;
+      const choice = plan.options.find(({ message }) => message.type === 'twoPlayersOneRole'
+        ? message.role === 'butler' && message.players.map(row => row.seat).join(',') === '3,6'
+        : message.type === 'demonAmongTwo')!;
+      await answer({ planId: plan.id, revision: plan.revision, optionId: choice.id,
+        ...(choice.registrationVariantIds.length ? { registrationVariantId: choice.registrationVariantIds[0] } : {}) });
+    };
+    const bluffs = ['chef', 'empath', 'washerwoman'];
+    for (const value of [true, true, bluffs]) await answer(value);
+    await inform();
+    await answer([4]);
+    await answer([3, 5]);
+    await inform();
+    await answer([1]);
+    expect(pending().grimoire?.canShowBluffs).toBe(masked ? undefined : true);
+    await answer({ confirmed: true, ...(showBluffs ? { showBluffs } : {}) });
+    const grantId = current.snapshot.game!.grimoire!.id!;
+    const reveal = async (seat: number) => (await service.operate(owner, sim.id, { type: 'reveal', seat })).result;
+    expect(await reveal(7)).not.toHaveProperty('grimoire.records');
+    const operate = (type: 'grimoire.open' | 'grimoire.close') => service.operate(owner, sim.id, { type: 'act', seat: 7,
+      request: request(type, { roomId: sim.snapshot.room.id, grantId }) });
+    expect(state(await operate('grimoire.open')).snapshot.game!.grimoire?.records).toBeUndefined();
+    expect(await reveal(6)).not.toHaveProperty('grimoire.records');
+    expect(await reveal(7)).toHaveProperty('grimoire.records', [
+      ...(masked ? [] : [{ kind: 'pair', sourceSeat: 1, targets: [3, 6] }]),
+      { kind: 'redHerring', sourceSeat: 2, targetSeat: 4 },
+      { kind: 'master', sourceSeat: 6, targetSeat: 1 },
+      ...(showBluffs && !masked ? [{ kind: 'bluffs', sourceSeat: 8, roles: bluffs }] : []),
+    ]);
+    await operate('grimoire.close');
+    expect(await reveal(7)).not.toHaveProperty('grimoire.records');
+  });
+
+  it('中毒间谍的展示副本不混入真实记录，后续夜晚只展示当晚有效保护', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['monk', 'soldier', 'slayer', 'mayor', 'virgin', 'ravenkeeper', 'fool',
+      'poisoner', 'spy', 'imp'], mode);
+    const host = (type: string) => run(owner.id, 'game.command', { command: { type } }).then(state);
+    let current = await host('enterNight');
+    const answer = async (value: unknown) => {
+      current = state(await run(owner.id, 'decision.answer', { decisionId: current.snapshot.game!.decisions[0]!.id, answer: value }));
+    };
+    const display = async () => {
+      const grantId = current.snapshot.game!.grimoire!.id!;
+      await service.operate(owner, sim.id, { type: 'act', seat: 9,
+        request: request('grimoire.open', { roomId: sim.snapshot.room.id, grantId }) });
+      const { result } = await service.operate(owner, sim.id, { type: 'reveal', seat: 9 });
+      await run(owner.id, 'grimoire.finish', { grantId });
+      return result;
+    };
+    for (const value of [true, true, ['chef', 'empath', 'washerwoman'], [9]]) await answer(value);
+    const form = current.snapshot.game!.decisions[0]!.grimoire!;
+    expect(form.editable).toBe(true);
+    expect(form.canShowBluffs).toBeUndefined();
+    await answer({ confirmed: true, showBluffs: true, players: form.players.map(row => ({ ...row, poisoned: false })) });
+    const fake = await display();
+    expect(fake).not.toHaveProperty('grimoire.records');
+    expect(fake).toHaveProperty('grimoire.players.8.poisoned', false);
+    for (const impaired of [false, true]) {
+      for (const phase of ['enterDay', 'nominations', 'endNominations', 'execute', 'enterNight']) current = await host(phase);
+      for (const choice of [[impaired ? 1 : 3], [4], [2]]) await answer(choice);
+      await answer({ confirmed: true });
+      expect(await display()).toHaveProperty('grimoire.records', impaired ? [] : [{ kind: 'protection', sourceSeat: 1, targetSeat: 4 }]);
+    }
+  });
+
   it('一次提交线下举手和计票，拒绝过期与非法批次，恢复存档后仍保留结果', async () => {
     const service = fixture();
     const { sim, run } = await prepare(service, ['slayer', 'soldier', 'mayor', 'boomdandy', 'imp'], mode);
@@ -668,6 +748,7 @@ describe('single player runtime', () => {
     const grantId = sim.snapshot.game!.grimoire!.id!;
     sim = state(await run(spy.id, 'grimoire.open', { grantId }));
     expect(sim.snapshot.game?.grimoire?.players?.find(player => player.seat === 5)?.role).toBe('imp');
+    expect(sim.snapshot.game?.grimoire?.records).toBeUndefined();
     const outsider = sim.actors.find(actor => actor.seat === 1)!;
     await expect(run(outsider.id, 'grimoire.open', { grantId })).rejects.toMatchObject({ code: 'forbidden' });
     sim = state(await run(spy.id, 'grimoire.finish', { grantId }));

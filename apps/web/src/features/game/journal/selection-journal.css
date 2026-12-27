@@ -1,0 +1,47 @@
+.modal__heading .selection-journal-trigger {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 40px;
+  padding-inline: 10px;
+}
+.modal__heading .selection-journal-trigger:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.game-app .modal:has(.selection-journal) {
+  width: min(660px, calc(100% - 24px));
+}
+.game-app .modal:has(.selection-journal) .modal__heading h2 {
+  font: 900 1.25rem/1.4 var(--font-display);
+}
+.game-app .modal:has(.selection-journal) .modal__body {
+  background: var(--surface);
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+}
+.game-app .selection-journal > .game-panel-body {
+  padding: 0;
+}
+.game-app .modal:has(.selection-journal) .modal__footer {
+  padding-block: 12px;
+}
+.selection-journal-return {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  color: var(--gold);
+}
+.selection-journal-return > span {
+  flex: 1;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.5;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.selection-journal-return > :is(svg, button) { flex: none; }
+.game-app .modal .selection-journal-return > button { min-height: 44px; }

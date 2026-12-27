@@ -20,6 +20,8 @@ import { createHandoff, type Handoff } from './live-storytelling/handoff.js';
 export interface SinglePlayerRuntime {
   application: Application;
   archive?: {
+    beginRewind?(): void;
+    commitRewind?(id: string): void | Promise<void>;
     progress(id: string, phase: string): Promise<void> | undefined;
     setDisposalReason?(reason: GameInterruptionReason | 'preserve'): void;
   };
@@ -339,7 +341,7 @@ export function createSinglePlayerService(options: {
     if (operation.type === 'rename' || operation.type === 'group' || operation.type === 'reveal' || operation.type === 'finishVote') {
       return liveActions.record(sim, operation);
     }
-    if (operation.type === 'restart') throw new SinglePlayerError(400, 'invalid-request');
+    if (operation.type === 'restart' || operation.type === 'undo') throw new SinglePlayerError(400, 'invalid-request');
     if (operation.type === 'prepare') {
       if (!sim.story) throw new SinglePlayerError(403, 'forbidden');
       const state = await snapshot(sim);
@@ -446,7 +448,8 @@ export function createSinglePlayerService(options: {
         const repeated = replay || (operation.type === 'group' && previousReceipts === sim.receipts.size);
         if (!repeated && response.state) {
           const game = response.state.snapshot.game;
-          if (game) await sim.runtime.archive?.progress(game.id, phaseLabel(response.state, sim.story.data.phase));
+          const active = slot.simulations.get(sim.mode)!;
+          if (game) await active.runtime.archive?.progress(game.id, phaseLabel(response.state, active.story!.data.phase));
           options.onAction?.(owner.id);
         }
         return response;

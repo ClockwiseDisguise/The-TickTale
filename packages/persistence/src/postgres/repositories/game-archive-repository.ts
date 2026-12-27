@@ -1,4 +1,4 @@
-import type { GameArchiveEventInput, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
+import type { GameArchiveEventInput, GameArchiveParticipantUpdate, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
 import type { GameId, RoomId } from '@ticktale/core';
 import { and, asc, eq, exists, gt, gte, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
@@ -27,6 +27,86 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
     const [game] = await database.select().from(gameRecords).where(and(eq(gameRecords.gameId, gameId), scope(viewer))).limit(1);
     return game;
   };
+
+  async function writeEvents(gameId: GameId, inputs: readonly GameArchiveEventInput[], rewind?: readonly GameArchiveParticipantUpdate[]) {
+    if (inputs.length === 0 && !rewind) return;
+    const byId = new Map<string, GameArchiveEventInput>();
+    for (const input of inputs) {
+      const first = byId.get(input.id);
+      byId.set(input.id, first ? {
+        ...first, publicPayload: first.publicPayload ?? input.publicPayload,
+        deliveries: [...input.deliveries ?? [], ...first.deliveries ?? []],
+      } : input);
+    }
+    const rows = [...byId.values()].map(({ deliveries, ...event }) => ({
+      ...event, gameId, payload: storeEventPayload(event.payload),
+      publicPayload: event.publicPayload && storeEventPayload(event.publicPayload),
+      deliveries: Object.fromEntries(Object.entries(archiveDeliveryMap(deliveries)).map(([id, value]) => [id, storeEventPayload(value)])),
+    })).sort((left, right) => left.order - right.order);
+    await database.transaction(async tx => {
+      // 一个对局的公开和私人交付共用该行锁，保证并发重试不重分配已见位置。
+      const [game] = await tx.select({ source: gameRecords.source, status: gameRecords.status, guestArchive: gameRecords.guestArchive }).from(gameRecords)
+        .where(eq(gameRecords.gameId, gameId)).for('update');
+      if (!game) throw new Error('game archive does not exist');
+      if (rewind) {
+        if (game.source !== 'live-storytelling' || game.status === 'finished') return;
+        // 级联删除每个账号的送达顺序，再按重放观察到的顺序写回。
+        await tx.delete(events).where(eq(events.gameId, gameId));
+        await tx.execute(sql`
+          update ${participants} as p set (role, alignment, alive) = (
+            select snapshot.role, snapshot.alignment, snapshot.alive
+            from jsonb_to_recordset(${JSON.stringify(rewind)}::jsonb)
+              as snapshot("actorId" text, role text, alignment text, alive boolean)
+            where snapshot."actorId" = p.actor_id
+          )
+          where p.game_id = ${gameId} and p.kind = 'player'
+        `);
+      }
+      for (let index = 0; index < rows.length; index += EVENT_INSERT_BATCH) {
+        await tx.insert(events).values(rows.slice(index, index + EVENT_INSERT_BATCH)).onConflictDoUpdate({
+          target: [events.gameId, events.id],
+          set: {
+            publicPayload: sql`coalesce(${events.publicPayload}, excluded.public_payload)`,
+            deliveries: sql`excluded.deliveries || ${events.deliveries}`,
+          },
+        });
+      }
+      if (game.guestArchive || !inputs.some(input => input.publicPayload || input.deliveries?.length)) return;
+      const actors = await tx.select({ accountId: participants.accountId }).from(participants)
+        .where(and(eq(participants.gameId, gameId), isNotNull(participants.accountId)));
+      const accounts = new Set(actors.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
+      const grants = archiveEventGrants(inputs, accounts);
+      for (let index = 0; index < grants.length; index += VIEW_INSERT_BATCH) {
+        const batch = grants.slice(index, index + VIEW_INSERT_BATCH).map((grant, position) => ({
+          account_id: grant.accountId, event_id: grant.eventId, is_public: grant.isPublic, position,
+        }));
+        await tx.execute(sql`
+          with incoming as (
+            select * from jsonb_to_recordset(${JSON.stringify(batch)}::jsonb)
+              as grant_row(account_id text, event_id text, is_public boolean, position integer)
+          ), unseen as (
+            select incoming.* from incoming
+            where not exists (
+              select 1 from ${views}
+              where ${views.gameId} = ${gameId} and ${views.accountId} = incoming.account_id
+                and ${views.eventId} = incoming.event_id
+            )
+          ), viewer_heads as (
+            select viewer.account_id, coalesce((
+              select max(${views.order}) from ${views}
+              where ${views.gameId} = ${gameId} and ${views.accountId} = viewer.account_id
+            ), 0) as head
+            from (select distinct account_id from unseen) viewer
+          )
+          insert into ${views} (game_id, account_id, view_order, event_id, is_public)
+          select ${gameId}, unseen.account_id,
+            viewer_heads.head + row_number() over (partition by unseen.account_id order by unseen.position),
+            unseen.event_id, unseen.is_public
+          from unseen join viewer_heads using (account_id)
+        `);
+      }
+    });
+  }
 
   return {
     async start(input) {
@@ -62,71 +142,8 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
         }
       });
     },
-    async upsertEvents(gameId, inputs) {
-      if (inputs.length === 0) return;
-      const byId = new Map<string, GameArchiveEventInput>();
-      for (const input of inputs) {
-        const first = byId.get(input.id);
-        byId.set(input.id, first ? {
-          ...first, publicPayload: first.publicPayload ?? input.publicPayload,
-          deliveries: [...input.deliveries ?? [], ...first.deliveries ?? []],
-        } : input);
-      }
-      const rows = [...byId.values()].map(({ deliveries, ...event }) => ({
-        ...event, gameId, payload: storeEventPayload(event.payload),
-        publicPayload: event.publicPayload && storeEventPayload(event.publicPayload),
-        deliveries: Object.fromEntries(Object.entries(archiveDeliveryMap(deliveries)).map(([id, value]) => [id, storeEventPayload(value)])),
-      })).sort((left, right) => left.order - right.order);
-      await database.transaction(async tx => {
-        // 一个对局的公开和私人交付共用该行锁，保证并发重试不重分配已见位置。
-        const [game] = await tx.select({ gameId: gameRecords.gameId, guestArchive: gameRecords.guestArchive }).from(gameRecords)
-          .where(eq(gameRecords.gameId, gameId)).for('update');
-        if (!game) throw new Error('game archive does not exist');
-        for (let index = 0; index < rows.length; index += EVENT_INSERT_BATCH) {
-          await tx.insert(events).values(rows.slice(index, index + EVENT_INSERT_BATCH)).onConflictDoUpdate({
-            target: [events.gameId, events.id],
-            set: {
-              publicPayload: sql`coalesce(${events.publicPayload}, excluded.public_payload)`,
-              deliveries: sql`excluded.deliveries || ${events.deliveries}`,
-            },
-          });
-        }
-        if (game.guestArchive || !inputs.some(input => input.publicPayload || input.deliveries?.length)) return;
-        const actors = await tx.select({ accountId: participants.accountId }).from(participants)
-          .where(and(eq(participants.gameId, gameId), isNotNull(participants.accountId)));
-        const accounts = new Set(actors.flatMap(actor => actor.accountId === null ? [] : [actor.accountId]));
-        const grants = archiveEventGrants(inputs, accounts);
-        for (let index = 0; index < grants.length; index += VIEW_INSERT_BATCH) {
-          const batch = grants.slice(index, index + VIEW_INSERT_BATCH).map((grant, position) => ({
-            account_id: grant.accountId, event_id: grant.eventId, is_public: grant.isPublic, position,
-          }));
-          await tx.execute(sql`
-            with incoming as (
-              select * from jsonb_to_recordset(${JSON.stringify(batch)}::jsonb)
-                as grant_row(account_id text, event_id text, is_public boolean, position integer)
-            ), unseen as (
-              select incoming.* from incoming
-              where not exists (
-                select 1 from ${views}
-                where ${views.gameId} = ${gameId} and ${views.accountId} = incoming.account_id
-                  and ${views.eventId} = incoming.event_id
-              )
-            ), viewer_heads as (
-              select viewer.account_id, coalesce((
-                select max(${views.order}) from ${views}
-                where ${views.gameId} = ${gameId} and ${views.accountId} = viewer.account_id
-              ), 0) as head
-              from (select distinct account_id from unseen) viewer
-            )
-            insert into ${views} (game_id, account_id, view_order, event_id, is_public)
-            select ${gameId}, unseen.account_id,
-              viewer_heads.head + row_number() over (partition by unseen.account_id order by unseen.position),
-              unseen.event_id, unseen.is_public
-            from unseen join viewer_heads using (account_id)
-          `);
-        }
-      });
-    },
+    upsertEvents: (gameId, inputs) => writeEvents(gameId, inputs),
+    rewindLiveGame: writeEvents,
     async list(viewer, query) {
       const limit = recordPageSize(query.limit, 100);
       const needle = query.query;
