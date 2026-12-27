@@ -240,6 +240,41 @@ it('creates a script from the editor with the selected roles', async () => {
   expect((created.body as { roles: string[] }).roles).toEqual(expect.arrayContaining(['imp', 'fortuneteller', 'zhifu', 'dianxiaoer', 'shaxing', 'limao']));
 });
 
+it('从剧本图进入完整编辑页，跨类型调序能撤销重做，保存顺序但只在本机记住版式', async () => {
+  localStorage.clear();
+  scripts = [script({ roles: ['chef', 'empath', 'imp'] })];
+  open();
+  const button = (name: string) => screen.getByRole('button', { name });
+  fireEvent.click(await screen.findByRole('button', { name: '剧本图' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(button('角色排序'));
+  fireEvent.click(button('上移小恶魔'));
+  expect(button('自由混排').getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(button('撤销'));
+  expect(button('按类型分组').getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(button('重做'));
+  fireEvent.click(button('月夜星盘'));
+  fireEvent.change(screen.getByLabelText('署名'), { target: { value: '夜行客' } });
+  fireEvent.click(button('保存'));
+  await waitFor(() => expect((button('保存') as HTMLButtonElement).disabled).toBe(false));
+  expect(calls.find(call => call.method === 'PATCH')?.body).toEqual({
+    name: '鸦影镇', roles: ['chef', 'imp', 'empath'], minPlayers: 5, maxPlayers: 15,
+  });
+  fireEvent.click(button('返回剧本库'));
+  fireEvent.click(button('编辑'));
+  expect(button('月夜星盘').getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByLabelText('署名')).toHaveProperty('value', '夜行客');
+  fireEvent.click(button('返回剧本库'));
+  localStorage.clear();
+  fireEvent.click(button('编辑'));
+  expect(button('鸦影钟楼').getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(button('角色排序'));
+  expect(button('自由混排').getAttribute('aria-pressed')).toBe('true');
+  const order = within(screen.getByRole('list', { name: '角色顺序' })).getAllByRole('listitem');
+  expect(order[1]!.textContent).toContain('小恶魔');
+  localStorage.clear();
+});
+
 it('confirms the copy-on-write fork before saving a script other accounts still reference', async () => {
   scripts = [script({ refCount: 2 })];
   open();

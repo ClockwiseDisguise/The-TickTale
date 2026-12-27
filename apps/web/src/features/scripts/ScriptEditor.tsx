@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CopyPlus, Eye, LayoutGrid, LoaderCircle, Save, Search, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownUp, ArrowLeft, CopyPlus, Eye, ImageDown, LayoutGrid, LoaderCircle, Palette, Save, Search, Trash2, X } from 'lucide-react';
 import { scriptFeasibility } from '@ticktale/core';
 import type { CustomScriptDto } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
@@ -9,13 +9,18 @@ import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
 import { ScriptRolePicker } from './ScriptRolePicker';
 import { ScriptHints } from './ScriptHints';
-import { ScriptImageExport } from './ScriptImageExport';
+import { scriptInteractions } from '../../shared/roles/scriptInteractions';
+import { ImageStyles } from './ImageStyles';
+import { ScriptCanvas, useScriptCanvas } from './ScriptCanvas';
+import { ScriptRoleOrder } from './ScriptRoleOrder';
+import { useWorkshopRoster } from './useWorkshopRoster';
+import { readImageOptions, saveImageOptions } from './scriptImageOptions';
 import { ScriptJsonExport } from './ScriptJsonExport';
 import type { ScriptRoster } from './scriptJson';
-import { ScriptPreview } from './ScriptPreview';
-import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, playerRange, unavailableRoles, workshopRegistry, workshopRole } from './roles';
+import { CATEGORY_NAMES, SCRIPT_CATEGORIES, playerRange, unavailableRoles, workshopRegistry, workshopRole } from './roles';
 import { scriptsApi } from './transport';
 import { discardDraft, newLocalId, removeLocalScript, saveDraft, saveLocalScript, type LocalDraft } from './localScripts';
+import './workshop-image.css';
 
 const NAME_MAX_CODE_POINTS = 64;
 const UNSAFE_TEXT = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
@@ -32,26 +37,33 @@ function playersError(value: string): string {
   return /^\d+$/.test(value) && Number(value) >= MIN_PLAYERS && Number(value) <= MAX_PLAYERS ? '' : `人数需在 ${MIN_PLAYERS}–${MAX_PLAYERS} 之间`;
 }
 type Source = { state: 'loading' | 'found' | 'deleted' | 'unknown'; name?: string };
-type MobilePane = 'pick' | 'preview';
+type MobilePane = 'pick' | 'preview' | 'style';
 
-export function ScriptEditor({ script, draft, local = false, restored, defaultName, onBack, onSaved, onRemoved }: {
+export function ScriptEditor({ script, draft, local = false, restored, preview, defaultName, onBack, onSaved, onRemoved }: {
   script: CustomScriptDto | null;
   draft?: ScriptRoster;
   local?: boolean;
   restored?: LocalDraft;
+  preview?: boolean;
   defaultName: string;
   onBack(): void;
   onSaved(saved: CustomScriptDto, previousId?: string): void;
   onRemoved(scriptId: string): void;
 }) {
-  const [draftId] = useState(() => local ? restored?.id ?? script?.id ?? newLocalId() : '');
+  const [initialId] = useState(() => local ? restored?.id ?? script?.id ?? newLocalId() : '');
+  const draftId = script?.id ?? initialId;
   const [draftError, setDraftError] = useState('');
   const [name, setName] = useState(restored?.name ?? script?.name ?? draft?.name ?? '');
   const [minPlayers, setMinPlayers] = useState(restored?.minPlayers ?? String(script?.minPlayers ?? MIN_PLAYERS));
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(restored?.roles ?? script?.roles ?? draft?.roles));
-  const [preserveOrder] = useState(Boolean(script || draft || restored));
+  const title = useRef<HTMLInputElement>(null);
+  const [style, setStyle] = useState(() => readImageOptions(script?.id));
+  const roster = useWorkshopRoster(restored?.roles ?? script?.roles ?? draft?.roles ?? [], style.grouped);
+  const { roles, toggle } = roster;
+  const selected = useMemo(() => new Set(roles), [roles]);
+  const options = { ...style, grouped: roster.grouped };
   const [query, setQuery] = useState('');
-  const [mobilePane, setMobilePane] = useState<MobilePane>('pick');
+  const [ordering, setOrdering] = useState(false);
+  const [mobilePane, setMobilePane] = useState<MobilePane>(preview ? 'preview' : 'pick');
   const [busy, setBusy] = useState(false);
   const [forkConfirm, setForkConfirm] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
@@ -67,9 +79,6 @@ export function ScriptEditor({ script, draft, local = false, restored, defaultNa
     return () => { active = false; };
   }, [script?.derivedFromId, local]);
 
-  // 保留文件或已存剧本的角色顺序，手动新建时仍按工坊目录排列。
-  const roles = useMemo(() => preserveOrder ? [...selected] : WORKSHOP_ROLES
-    .filter(role => selected.has(role.id)).map(role => role.id), [selected, preserveOrder]);
   const dirty = name !== (script?.name ?? '') || minPlayers !== String(script?.minPlayers ?? MIN_PLAYERS)
     || roles.length !== (script?.roles.length ?? 0) || roles.some((role, index) => script?.roles[index] !== role);
   useEffect(() => {
@@ -81,6 +90,7 @@ export function ScriptEditor({ script, draft, local = false, restored, defaultNa
     } catch (failure) { setDraftError(errorText(failure)); }
   }, [local, dirty, draftId, name, roles, minPlayers, restored, script]);
   const unavailable = useMemo(() => unavailableRoles(roles), [roles]);
+  const hasJinxes = useMemo(() => scriptInteractions(roles).length > 0, [roles]);
   const counts = useMemo(() => {
     const tally = new Map(SCRIPT_CATEGORIES.map(category => [category, 0]));
     for (const id of roles) { const category = workshopRole(id).category; if (category) tally.set(category, (tally.get(category) ?? 0) + 1); }
@@ -97,13 +107,8 @@ export function ScriptEditor({ script, draft, local = false, restored, defaultNa
   const roleProblem = roles.length === 0 ? '至少选择一名角色' : roles.length > 100 ? '角色数量不能超过 100' : '';
   const valid = !nameProblem && !minProblem && !roleProblem;
 
-  const toggle = useCallback((id: string) => {
-    setSelected(current => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }, []);
+  const view = useScriptCanvas({ name: name.trim() || defaultName, minPlayers: hintMin, maxPlayers, roles },
+    options, roles.length > 0 && !unavailable.length && !roleProblem && !nameProblem);
   async function run(operation: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -117,6 +122,7 @@ export function ScriptEditor({ script, draft, local = false, restored, defaultNa
   }
   function finishSave(saved: CustomScriptDto, previousId?: string) {
     if (local) discardDraft(draftId);
+    if (!saveImageOptions(saved.id, options)) notify('剧本已保存，当前浏览器无法记住图片样式。', 'info');
     setName(current => current === name ? saved.name : current);
     onSaved(saved, previousId);
   }
@@ -147,30 +153,38 @@ export function ScriptEditor({ script, draft, local = false, restored, defaultNa
       else await scriptsApi.removeRef(script.id);
       setDeleteConfirm(false);
       notify('已从你的剧本库中移除', 'success');
+      saveImageOptions(script.id);
       onRemoved(script.id);
     });
   }
 
   return <section className="script-editor" aria-label={script ? '编辑剧本' : '新建剧本'}>
     <div className="script-editor__toolbar">
-      <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回剧本库</button>
-      <div className="script-editor__heading">
-        <img src="/workshop/quill.webp" alt="" aria-hidden="true" />
-        <h2>{script ? '编辑剧本' : '新建剧本'}</h2>
-      </div>
+      <button type="button" className="back-link" aria-label="返回剧本库" onClick={onBack}><ArrowLeft size={16} /><span>返回剧本库</span></button>
+      <label className="script-editor__field--name">
+        <img src="/workshop/quill.webp" alt="" />
+        <span className="sr-only">剧本名称（选填）</span>
+        <input ref={title} value={name} maxLength={NAME_MAX_CODE_POINTS * 2} aria-invalid={!!nameProblem}
+          placeholder={defaultName} onChange={event => setName(event.target.value)} />
+      </label>
+      {local && <span className="script-editor__saved" role="status">{dirty ? '草稿已自动保存在本机' : '仅保存在当前浏览器'}</span>}
       <div className="script-editor__actions">
-        <button type="button" className="button button--primary" disabled={!valid || busy} onClick={save}>
+        {script && <button type="button" className="icon-button" aria-label="删除" title="移除剧本" disabled={busy}
+          onClick={() => setDeleteConfirm(true)}><Trash2 size={16} /></button>}
+        <button type="button" className="button button--ghost" disabled={!valid || busy} onClick={saveAs}><CopyPlus size={16} />另存为</button>
+        <ScriptJsonExport script={request()} disabled={busy || !!nameProblem || !!roleProblem} />
+        <button type="button" className="button button--secondary" disabled={!valid || busy} onClick={save}>
           {busy ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />}保存
         </button>
-        <button type="button" className="button button--secondary" disabled={!valid || busy} onClick={saveAs}><CopyPlus size={16} />另存为</button>
-        <ScriptJsonExport script={request()} disabled={busy || !!nameProblem || !!roleProblem} />
-        <ScriptImageExport shortLabel={local} script={{ ...request(), maxPlayers }} disabled={busy || !valid || !!unavailable.length} />
-        {script && <button type="button" className="button button--danger" disabled={busy} onClick={() => setDeleteConfirm(true)}><Trash2 size={16} />删除</button>}
+        <button type="button" className="button button--primary" disabled={!valid || !view.ready || view.saving}
+          onClick={() => void view.download()}>
+          {view.saving ? <LoaderCircle size={16} className="spin" /> : <ImageDown size={16} />}
+          {(view.sheet?.count ?? 1) > 1 ? '下载本张' : '导出 PNG'}
+        </button>
       </div>
     </div>
-
-    {local && (draftError ? <p className="inline-error" role="alert">{draftError}</p> :
-      <p className="script-editor__source" role="status">{dirty ? '草稿已自动保存在本机。保存剧本后即可在对局中选用。' : '仅保存在当前浏览器中。可导出 JSON 备份。'}</p>)}
+    {nameProblem && <p className="inline-error" role="alert">{nameProblem}</p>}
+    {draftError && <p className="inline-error" role="alert">{draftError}</p>}
     {source && <p className="script-editor__source" role="status">
       {source.state === 'loading' ? '正在确认副本来源…' : source.state === 'deleted' ? '原剧本已被删除' : source.state === 'found' ? `副本来源：${source.name}` : '副本来源'}（来源 id {script?.derivedFromId}）
     </p>}
@@ -178,46 +192,30 @@ export function ScriptEditor({ script, draft, local = false, restored, defaultNa
 
     <MotionTabs activeKey={mobilePane} className="script-editor__mobile-tabs" label="编辑器视图切换">
       <button type="button" role="tab" aria-selected={mobilePane === 'pick'} onClick={() => setMobilePane('pick')}>
-        <LayoutGrid size={15} aria-hidden="true" />选角
+        <LayoutGrid size={15} aria-hidden="true" />选角<span>{roles.length}</span>
       </button>
       <button type="button" role="tab" aria-selected={mobilePane === 'preview'} onClick={() => setMobilePane('preview')}>
-        <Eye size={15} aria-hidden="true" />剧本预览<span>{roles.length}</span>
+        <Eye size={15} aria-hidden="true" />剧本图
+      </button>
+      <button type="button" role="tab" aria-selected={mobilePane === 'style'} onClick={() => setMobilePane('style')}>
+        <Palette size={15} aria-hidden="true" />版式
       </button>
     </MotionTabs>
 
     <div className="script-editor__layout" data-mobile-pane={mobilePane}>
-      <div className="script-editor__main">
-        <div className="script-editor__fields">
-          <div className="script-editor__field script-editor__field--name">
-            <Field label="剧本名称（选填）" error={nameProblem || undefined} hint={`${[...name.trim()].length}/${NAME_MAX_CODE_POINTS} 字`}>
-              <input value={name} maxLength={NAME_MAX_CODE_POINTS * 2} placeholder={`留空时使用「${defaultName}」`} onChange={event => setName(event.target.value)} />
-            </Field>
-          </div>
-          <div className="script-editor__field script-editor__field--min">
-            <Field label="最少人数" error={minProblem || undefined}>
-              <input type="number" inputMode="numeric" min={MIN_PLAYERS} max={MAX_PLAYERS} value={minPlayers} onChange={event => setMinPlayers(event.target.value)} />
-            </Field>
-          </div>
-          <div className="script-editor__field script-editor__field--max">
-            <Field label="最多人数" hint="自动计算">
-              <input type="number" readOnly value={maxPlayers ?? ''} placeholder="—" />
-            </Field>
-          </div>
-          <div className="script-editor__field script-editor__field--search">
-            <Field label="搜索角色" hint="按名称、来源或 id 过滤">
-              <div className="script-editor__search">
-                <Search size={15} className="script-editor__search-icon" aria-hidden="true" />
-                <input type="search" value={query} placeholder="搜索角色名称、来源或 id" onChange={event => setQuery(event.target.value)} />
-                {query && <button type="button" className="script-editor__search-clear" aria-label="清除搜索" onClick={() => setQuery('')}><X size={14} /></button>}
-              </div>
-            </Field>
-          </div>
+      <div className="script-editor__main script-design">
+        <div className="script-design__switch">
+          <button type="button" aria-pressed={!ordering} onClick={() => setOrdering(false)}><LayoutGrid size={15} />角色库</button>
+          <button type="button" aria-pressed={ordering} onClick={() => setOrdering(true)}><ArrowDownUp size={15} />角色排序</button>
         </div>
-
-        <ScriptRolePicker query={query} selected={selected} counts={counts} unavailable={unavailable} onToggle={toggle} />
-      </div>
-
-      <aside className="script-editor__side">
+        {ordering ? <ScriptRoleOrder roster={roster} /> : <>
+          <div className="script-editor__search">
+            <Search size={15} className="script-editor__search-icon" aria-hidden="true" />
+            <input type="search" aria-label="搜索角色" value={query} placeholder="搜索角色、能力、来源或 id" onChange={event => setQuery(event.target.value)} />
+            {query && <button type="button" className="script-editor__search-clear" aria-label="清除搜索" onClick={() => setQuery('')}><X size={14} /></button>}
+          </div>
+          <ScriptRolePicker query={query} selected={selected} counts={counts} unavailable={unavailable} onToggle={toggle} />
+        </>}
         <div className="script-summary">
           <div className="script-summary__top">
             <h3>剧本概览</h3>
@@ -226,8 +224,25 @@ export function ScriptEditor({ script, draft, local = false, restored, defaultNa
           <ul>{SCRIPT_CATEGORIES.map(category => <li key={category} data-category={category}><span>{CATEGORY_NAMES[category]}</span><strong>{counts.get(category) ?? 0}</strong></li>)}</ul>
           {roleProblem && <p className="inline-error" role="alert">{roleProblem}</p>}
         </div>
+      </div>
+
+      <ScriptCanvas view={view} roster={roster} onTitle={() => { title.current?.focus(); title.current?.select(); }} />
+
+      <aside className="script-editor__side">
+        <div className="script-design">
+          <h3><Palette size={16} />图面样式</h3>
+          <ImageStyles options={options} hasJinxes={hasJinxes} update={changes => setStyle(current => ({ ...current, ...changes }))} />
+          <p className="field__hint">保存剧本时，版式和署名会保存在本机。</p>
+        </div>
+        <div className="script-editor__fields">
+          <Field label="最少人数" error={minProblem || undefined}>
+            <input type="number" inputMode="numeric" min={MIN_PLAYERS} max={MAX_PLAYERS} value={minPlayers} onChange={event => setMinPlayers(event.target.value)} />
+          </Field>
+          <Field label="最多人数" hint="自动计算">
+            <input type="number" readOnly value={maxPlayers ?? ''} placeholder="—" />
+          </Field>
+        </div>
         <ScriptHints feasibility={feasibility} minPlayers={hintMin} maxPlayers={maxPlayers ?? MAX_PLAYERS} unavailable={unavailable} />
-        <ScriptPreview roles={roles} onRemove={toggle} />
       </aside>
     </div>
 

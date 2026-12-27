@@ -48,7 +48,7 @@ export function workshopRole(id: string): WorkshopRole {
   };
 }
 
-const categoryOrder = (role: WorkshopRole) => (role.category ? SCRIPT_CATEGORIES.indexOf(role.category) : SCRIPT_CATEGORIES.length);
+export const categoryOrder = (role: WorkshopRole) => (role.category ? SCRIPT_CATEGORIES.indexOf(role.category) : SCRIPT_CATEGORIES.length);
 
 /** 当前构建注册表里的四阵营角色；旅行者与传奇不在剧本范围内。 */
 export const WORKSHOP_ROLES: readonly WorkshopRole[] = officialCharacters

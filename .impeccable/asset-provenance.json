@@ -475,6 +475,22 @@
       "sha256": "0882eb50f5d1e363e6baaadf988334dbbd8f4ef5887ae461f0bfa87eb1179e4b"
     },
     {
+      "path": "public/art/script-astral.webp",
+      "originKind": "generated-image",
+      "source": "OpenAI built-in image_gen tool, layout from public/art/script-folio.webp",
+      "promptFile": "public/art/script-frames.json",
+      "modification": "Optimized to WebP quality 92 at original 1024 x 1536 resolution",
+      "sha256": "8adda1d656465c9099c1dc0ee263c4fa703db391338bb7d183cb36a6e347ecef"
+    },
+    {
+      "path": "public/art/script-wash.webp",
+      "originKind": "generated-image",
+      "source": "OpenAI built-in image_gen tool, layout from public/art/script-folio.webp",
+      "promptFile": "public/art/script-frames.json",
+      "modification": "Optimized to WebP quality 92 at original 1024 x 1536 resolution",
+      "sha256": "1b58e6e597f48c493159bd3821186f19d6ac2f2686b453a486609144e1c13d74"
+    },
+    {
       "path": "public/grimoire/clock-small.png",
       "source": "https://oss.gstonegames.com/data_file/clocktower/web/clock-small.png",
       "originKind": "official-grimoire-asset",

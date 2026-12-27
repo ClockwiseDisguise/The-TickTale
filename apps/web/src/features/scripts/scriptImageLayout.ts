@@ -3,6 +3,7 @@ import { CATEGORY_NAMES, roleById, type Category } from '../../shared/roles/cata
 import { scriptInteractions } from '../../shared/roles/scriptInteractions';
 import { scriptNightOrder, type NightOrderNode } from '../../shared/roles/scriptNightOrder';
 import type { ScriptRoster } from './scriptJson';
+import { defaultImageOptions, type ScriptImageOptions } from './scriptImageOptions';
 
 export type ScriptImageSource = ScriptRoster & {
   id?: string;
@@ -14,18 +15,25 @@ export type ScriptImageSource = ScriptRoster & {
 export const sheetWidth = 2048;
 export const nightWidth = 120;
 export const margin = 32;
-export const columnWidth = (sheetWidth - 2 * nightWidth - 3 * margin) / 2;
-export const iconSpace = 130;
-export const headingHeight = 84;
-export const leading = 46;
 const footerHeight = 234;
 // 限制手机上单张画布的面积。长剧本按完整条目分张，保持字号不变。
 export const maxHeight = 5376;
-export const bodyFont = '500 34px "TickTale Text", sans-serif';
 export const displayFont = (size: number) => `900 ${size}px "TickTale Display", "TickTale Text", sans-serif`;
 type Measure = (text: string, font: string) => number;
 
-interface Entry { name: string; icons: string[]; lines: string[] }
+export const lineLength = 21;
+// 单栏留给手机阅读，放大图标和正文。绘制和分页共用同一组尺寸。
+function imageMetrics(columns: 1 | 2) {
+  const sizes = columns === 1
+    ? { icon: 164, iconSpace: 176, headingHeight: 110, heading: 58, name: 56, body: 52, leading: 70, firstLine: 110, lineLength: 30 }
+    : { icon: 124, iconSpace: 130, headingHeight: 84, heading: 44, name: 40, body: 34, leading: 46, firstLine: 82, lineLength };
+  return {
+    ...sizes, bodyFont: `500 ${sizes.body}px "TickTale Text", sans-serif`,
+    columnWidth: (sheetWidth - 2 * nightWidth - (columns + 1) * margin) / columns,
+  };
+}
+
+interface Entry { name: string; icons: string[]; lines: string[]; category?: Category; roleIndex?: number }
 interface Section {
   title: string;
   count: number;
@@ -60,14 +68,12 @@ export type ScriptImageContent = ReturnType<typeof scriptImageContent>;
 
 const segments = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh') : undefined;
 const characters = (text: string) => segments ? Array.from(segments.segment(text), part => part.segment) : Array.from(text);
-export const lineLength = 21;
-
 // 每栏采用同一字格，不因技能长短均分行宽。行末标点随上一字排，避免下一行只有标点。
-function skillLines(text: string) {
+function skillLines(text: string, length: number) {
   const chars = characters(text);
   const lines: string[] = [];
   for (let start = 0; start < chars.length;) {
-    let end = Math.min(start + lineLength, chars.length);
+    let end = Math.min(start + length, chars.length);
     if (end < chars.length && /[（「“《\[]/u.test(chars[end - 1]!)) end--;
     while (end < chars.length && /^[，。！？：；、）」”》*\]]/u.test(chars[end]!)) end++;
     lines.push(chars.slice(start, end).join(''));
@@ -76,11 +82,11 @@ function skillLines(text: string) {
   return lines;
 }
 
-function titleLayout(name: string, measure: Measure) {
-  const width = 746;
+function titleLayout(name: string, measure: Measure, theme: ScriptImageOptions['theme']) {
+  const width = theme === 'print' ? 1500 : 746;
   const units = measure(name, displayFont(100)) / 100;
   const rows = Math.max(1, Math.ceil(units / 16));
-  const size = Math.min(148, Math.floor(width / Math.ceil(units / rows)));
+  const size = Math.min(theme === 'print' ? 112 : 148, Math.floor(width / Math.ceil(units / rows)));
   const font = displayFont(size);
   const lines: string[] = [];
   const target = Math.min(width, measure(name, font) / rows + size * .99);
@@ -93,11 +99,14 @@ function titleLayout(name: string, measure: Measure) {
     line += char;
   }
   if (line) lines.push(line);
-  return { font, lines, width, step: size * 1.25, height: Math.max(440, Math.ceil(188 + size * 1.25 * lines.length)) };
+  const extra = theme === 'print' ? -60 : theme === 'folio' ? 0 : 72;
+  const step = size * 1.25;
+  const height = Math.max(theme === 'print' ? 280 : 440, Math.ceil(188 + step * lines.length)) + extra;
+  return { font, lines, width, step, height, centerY: (height - 48 + extra) / 2 };
 }
 
 // 先按画布上限得到最少张数，再缩小分页高度，避免末张只剩一两行。
-function paginate(groups: Section[], fixed: number) {
+function paginate(groups: Section[], fixed: number, headingHeight: number) {
   function split(limit: number) {
     const pages: ScriptImagePage[] = [];
     function newPage(): ScriptImagePage {
@@ -143,28 +152,31 @@ function paginate(groups: Section[], fixed: number) {
   return pages;
 }
 
-export function layoutScriptImage(content: ScriptImageContent, measure: Measure) {
-  const title = titleLayout(content.name, measure);
+export function layoutScriptImage(content: ScriptImageContent, measure: Measure, options = defaultImageOptions) {
+  const title = titleLayout(content.name, measure, options.theme);
+  const metrics = imageMetrics(options.columns);
   const groups: Section[] = [];
-  function group(label: string, items: { name: string; text: string; icons: string[] }[], category?: Category) {
+  function group(label: string, items: (Omit<Entry, 'lines'> & { text: string })[], category?: Category) {
     if (!items.length) return;
     const rows: Section['rows'] = [];
-    // 同一行的两个角色共用标题、正文的基线和行高，落单的角色也保持相同的栏宽。
-    for (let index = 0; index < items.length; index += 2) {
-      const pair = items.slice(index, index + 2);
-      const entries = pair.map(({ name, text, icons }) => ({ name, icons, lines: skillLines(text) }));
-      const height = Math.max(140, 82 + Math.max(...entries.map(entry => entry.lines.length)) * leading);
+    for (let index = 0; index < items.length; index += options.columns) {
+      const entries = items.slice(index, index + options.columns).map(({ name, text, icons, category, roleIndex }) =>
+        ({ name, icons, category, roleIndex, lines: skillLines(text, metrics.lineLength) }));
+      const height = Math.max(metrics.icon + 16, metrics.firstLine + Math.max(...entries.map(entry => entry.lines.length)) * metrics.leading);
       rows.push({ entries, height });
     }
     groups.push({ title: label, count: items.length, category, rows });
   }
-  for (const category of Object.keys(CATEGORY_NAMES) as Category[]) {
-    const team = category === 'townsfolk' || category === 'outsider' ? '善良阵营' : '邪恶阵营';
-    group(`${team} · ${CATEGORY_NAMES[category]}`, content.roles.filter(role => role.category === category)
-      .map(role => ({ ...role, icons: [role.icon] })), category);
-  }
-  group('相克规则', content.jinxes);
-  const pages = paginate(groups, title.height + footerHeight);
+  const roles = content.roles.map((role, roleIndex) => ({ ...role, roleIndex, icons: [role.icon] }));
+  if (options.grouped) {
+    for (const category of Object.keys(CATEGORY_NAMES) as Category[]) {
+      const team = category === 'townsfolk' || category === 'outsider' ? '善良阵营' : '邪恶阵营';
+      group(`${team} · ${CATEGORY_NAMES[category]}`, roles.filter(role => role.category === category), category);
+    }
+  } else group('角色', roles);
+  if (options.showJinxes) group('相克规则', content.jinxes);
+  const pages = paginate(groups, title.height + footerHeight, metrics.headingHeight);
+  if (!options.showNights) return { title, pages, metrics };
   // 夜序集中在前几张，避免需要翻过整本相克规则才能查完一夜。
   const size = Math.max(content.order.firstNight.length, content.order.otherNights.length);
   const capacities = pages.map(part => Math.floor((part.height - 360) / 94));
@@ -181,5 +193,5 @@ export function layoutScriptImage(content: ScriptImageContent, measure: Measure)
     }
     start = end;
   }
-  return { title, pages };
+  return { title, pages, metrics };
 }

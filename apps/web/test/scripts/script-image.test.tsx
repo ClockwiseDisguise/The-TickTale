@@ -6,6 +6,7 @@ import { publicRoleAssetId } from '@ticktale/content/roles';
 import { ScriptInfo } from '../../src/features/game/room/ScriptInfo';
 import * as renderer from '../../src/features/scripts/scriptImage';
 import { layoutScriptImage, lineLength, maxHeight, scriptImageContent } from '../../src/features/scripts/scriptImageLayout';
+import { defaultImageOptions } from '../../src/features/scripts/scriptImageOptions';
 import { BASE_SCRIPTS, CATEGORY_NAMES, ROLES } from '../../src/shared/roles/catalog';
 import { mockDialogMethods } from '../fixtures/dialog';
 import { hostSnapshot } from '../fixtures/snapshots';
@@ -28,12 +29,28 @@ it('长短不同的技能都在同一个字位折行，单数末项也保持相�
   expect(skills[1]!.lines[1]!.length).toBe(lineLength);
 });
 
-it('百角色长标题剧本在分页后保留每一条技能、相克和两侧夜序', () => {
+it('工坊混排保留跨类型的落点，关闭夜序和相克不影响默认出图', () => {
+  const content = scriptImageContent({ name: '夜雨', minPlayers: 5, maxPlayers: 7, roles: ['Spy', 'Alchemist', 'Imp', 'Chef'] });
+  const { pages } = layoutScriptImage(content, measure, {
+    ...defaultImageOptions, columns: 1, theme: 'astral', grouped: false, showNights: false, showJinxes: false,
+  });
+  expect(pages[0]!.nights).toEqual([]);
+  expect(pages[0]!.sections).toHaveLength(1);
+  const rows = pages[0]!.sections[0]!.rows;
+  expect(rows.map(row => row.entries.map(item => [item.roleIndex, item.name, item.category]))).toEqual(
+    content.roles.map((role, index) => [[index, role.name, role.category]]));
+  const normal = layoutScriptImage(content, measure).pages[0]!;
+  expect(normal.sections[0]!.rows[0]!.entries.map(entry => entry.roleIndex)).toEqual([1, 3]);
+  expect(normal.sections.at(-1)!.title).toBe('相克规则');
+  expect(normal.nights[0]!.items).toEqual(content.order.firstNight);
+});
+
+it.each([1, 2] as const)('百角色长标题剧本排成 %i 栏，分页后保留每一条技能、相克和两侧夜序', columns => {
   const participants = new Set(interactionDescriptions.flatMap(rule => rule.participants));
   const hasRule = (id: string) => participants.has(publicRoleAssetId(id));
   const roles = ROLES.map(role => role.id).sort((a, b) => Number(hasRule(b)) - Number(hasRule(a))).slice(0, 100);
   const content = scriptImageContent({ name: '风雪夜归人月下客栈'.repeat(8).slice(0, 64), roles, minPlayers: 5, maxPlayers: 15 });
-  const { title, pages } = layoutScriptImage(content, measure);
+  const { title, pages } = layoutScriptImage(content, measure, { ...defaultImageOptions, columns });
   expect(title.lines.join('')).toBe(content.name);
   expect(title.lines.every(line => line.length > 1 && measure(line, title.font) <= title.width)).toBe(true);
   expect(pages.length).toBeGreaterThan(1);
@@ -62,6 +79,7 @@ it('只导出所选剧本和房间保存的公开相克，翻页后保存对应 
   }} />);
   fireEvent.click(screen.getByRole('button', { name: '生成剧本图' }));
   await screen.findByRole('button', { name: '下一张' });
+  expect(screen.queryByRole('group', { name: '图片主题' })).toBeNull();
   const [source] = generate.mock.calls[0]!;
   expect(source).toEqual({ id: script.id, name: script.name, minPlayers: script.minPlayers, maxPlayers: script.maxPlayers, roles: script.roles, rules });
   expect(scriptImageContent(source).jinxes.map(rule => rule.text)).toEqual(['本局保存的间谍规则']);

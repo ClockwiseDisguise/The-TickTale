@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Copy, Download, FileUp, LoaderCircle, PencilLine, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Copy, Download, FileUp, ImageDown, LoaderCircle, PencilLine, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import type { CustomScriptDto } from '@ticktale/protocol';
 import { SCRIPT_PAGE_LIMIT_MAX } from '@ticktale/protocol';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
@@ -15,7 +15,7 @@ import type { ScriptRoster } from './scriptJson';
 import { playerRange, unavailableRoles, workshopPlayerLimit, workshopRegistry } from './roles';
 import { scriptsApi } from './transport';
 import { discardDraft, localDrafts, localScripts, removeLocalScript, type LocalDraft } from './localScripts';
-import { ScriptImageExport } from './ScriptImageExport';
+import { saveImageOptions } from './scriptImageOptions';
 import './scripts.css';
 
 const SCRIPT_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -53,7 +53,7 @@ function Library({ onHome, local, onSwitch }: { onHome(): void; local: boolean; 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<{ script: CustomScriptDto | null; draft?: ScriptRoster; restored?: LocalDraft } | null>(null);
+  const [editing, setEditing] = useState<{ script: CustomScriptDto | null; draft?: ScriptRoster; restored?: LocalDraft; preview?: boolean } | null>(null);
   const [removing, setRemoving] = useState<CustomScriptDto>();
   const [importId, setImportId] = useState('');
   const [importError, setImportError] = useState('');
@@ -125,6 +125,7 @@ function Library({ onHome, local, onSwitch }: { onHome(): void; local: boolean; 
     try {
       if (local) removeLocalScript(script.id);
       else await scriptsApi.removeRef(script.id);
+      saveImageOptions(script.id);
       if (!alive.current) return;
       setRemoving(undefined);
       applyRemoved(script.id);
@@ -138,8 +139,8 @@ function Library({ onHome, local, onSwitch }: { onHome(): void; local: boolean; 
   }
 
   if (editing) return <main className="account-main scripts-page account-section-page">
-    <ScriptEditor key={local ? editing.script?.id ?? 'new' : 'account'} local={local} restored={editing.restored} script={editing.script} defaultName={nextScriptName(scripts ?? [])}
-      draft={editing.draft} onBack={() => { setEditing(null); if (local) void load(); }} onSaved={applySaved} onRemoved={applyRemoved} />
+    <ScriptEditor local={local} restored={editing.restored} script={editing.script} defaultName={nextScriptName(scripts ?? [])}
+      draft={editing.draft} preview={editing.preview} onBack={() => { setEditing(null); if (local) void load(); }} onSaved={applySaved} onRemoved={applyRemoved} />
   </main>;
 
   return <main className="account-main scripts-page account-section-page">
@@ -207,8 +208,10 @@ function Library({ onHome, local, onSwitch }: { onHome(): void; local: boolean; 
           {unavailable.length > 0 && <p className="script-card__warning">含当前不可用角色：{unavailable.map(role => role.name).join('、')}</p>}
           <div className="script-card__actions">
             <button type="button" className="button button--primary" onClick={() => setEditing({ script, restored })}><PencilLine size={16} />编辑</button>
-            {local ? <ScriptImageExport script={{ ...script, maxPlayers: workshopPlayerLimit(script) }} disabled={!!unavailable.length} shortLabel />
-              : <button type="button" className="button button--ghost" onClick={() => void copyId(script)} aria-label={`复制「${script.name}」的 id`}><Copy size={16} />复制 id</button>}
+            <button className="button button--ghost" type="button" disabled={!!unavailable.length} onClick={() => setEditing({ script, restored, preview: true })}>
+              <ImageDown size={16} />剧本图
+            </button>
+            {!local && <button type="button" className="button button--ghost" onClick={() => void copyId(script)} aria-label={`复制「${script.name}」的 id`}><Copy size={16} />复制 id</button>}
             {local && onSwitch && <button type="button" className="button button--secondary" onClick={() => setUploading(script)}>另存到账号</button>}
             <ScriptJsonExport script={script} label={`导出「${script.name}」的 JSON`} />
             <button type="button" className="button button--ghost" onClick={() => setRemoving(script)} aria-label={`从库中移除「${script.name}」`}><Trash2 size={16} />移除</button>
