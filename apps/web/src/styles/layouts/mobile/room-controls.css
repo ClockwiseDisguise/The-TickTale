@@ -19,9 +19,14 @@
 .game-app .game-panel-body .first-night-control h3 { font: 500 1rem/1.45 var(--font-body); }
 .game-app .game-panel-body .first-night-control > .button { min-height: 40px; padding-block: 5px; white-space: nowrap; }
 
-/* 夜间队列保留编号、图标、角色名三行，单卡且无可用操作时收起工具栏。 */
+/* 以实际面板高度为下限，保留底部安全区和长内容的整页滚动。 */
+.game-app[data-phase="night"] .game-dynamic-view:not([hidden]):has(> .decisions-panel > .action-deck--roles) {
+  display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100%;
+}
 .game-app[data-phase="night"] .decisions-panel { padding-top: 6px; gap: 6px; }
 .game-app[data-phase="night"] .decisions-panel > .action-deck--roles {
+  display: flex; flex-direction: column; flex: 1 0 auto;
+  /* 夜间队列保留编号、图标、角色名三行，单卡且无可用操作时收起工具栏。 */
   & .action-deck__tabs [role="tab"] {
     flex: none; width: auto; min-width: 54px; gap: 0; padding: 0 3px 5px;
   }
@@ -30,6 +35,19 @@
   & .action-deck__paging:not(:has(button:enabled)) { display: none; }
   @container rewind-tools (width < 330px) {
     & .action-deck__toolbar:has(.action-deck__paging button:enabled) > .button svg { display: none; }
+  }
+
+  /* 选择区接收队列与翻页栏下方的余高，提示和操作按钮按内容排布。 */
+  & .action-deck__body { flex: 1 0 auto; }
+  & .action-deck__body, & .action-deck__content, & .action-deck__content > [role="tabpanel"]:not([hidden]) {
+    display: grid; grid-template-columns: minmax(0, 1fr);
+  }
+  & .action-deck__content > [role="tabpanel"] > .action-shell {
+    --night-spacing: clamp(8px, 4dvh - 16px, 18px);
+    display: flex; flex-direction: column; height: auto; gap: var(--night-spacing); padding-block: var(--night-spacing);
+    & > .action-shell__choice.game-stack { flex: 1 0 auto; height: auto; min-height: 88px; }
+    & > .action-shell__choice:has(.choice-rows) { min-height: 176px; }
+    & > .action-shell__effects { height: auto; padding-block: var(--night-spacing); }
   }
 }
 
