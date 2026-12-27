@@ -389,6 +389,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   .game-app { --mobile-header-height: calc(44px + var(--mobile-header-inset)); }
   .mobile-room-header__info h1 { font: 500 .9375rem/1.4 var(--font-body); }
   .mobile-room-header__phase .game-clock > strong, .game-app .game-clock > strong { font-weight: 500; }
+  .game-box__heading .game-tabs--table > button { min-height: var(--mobile-button-height); }
   .game-panel-summary { font-size: .75rem; }
   .game-app .game-panel-body h2, .game-app .script-info__heading h2 {
     font: 500 1.0625rem/1.45 var(--font-body); letter-spacing: normal;
@@ -450,6 +451,23 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   }
   .role-group__roles .script-role > svg { top: 12px; right: 12px; width: 16px; height: 16px; }
   .role-group__roles .script-role[aria-pressed] .script-role__identity { padding-right: 20px; }
+
+  /* The room needs a quick reference grid. Wiki and script previews keep their reading layout. */
+  .game-box__content > .script-info {
+    & .role-group:not(:last-child) { margin-bottom: 4px; }
+    & .role-group__title { min-height: var(--mobile-button-height); padding-block: 4px; }
+    & .role-group__title[aria-expanded="false"] { border-bottom: 1px solid var(--phone-rule); }
+    & .role-group__roles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    & .script-role {
+      grid-template-columns: 24px minmax(0, 1fr); align-content: start; align-items: center;
+      gap: 4px 6px; padding: 8px;
+    }
+    & .script-role:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    & .script-role > .role-icon { grid-row: auto; width: 24px !important; height: 24px !important; }
+    & .script-role__identity strong { font-size: .875rem; }
+    & .script-role__text { grid-column: 1 / -1; font-size: .8125rem; }
+    & .script-role > svg { right: 8px; }
+  }
 
   /* Keep the role and its action readable without oversized nested frames. */
   .my-role-summary { margin-bottom: 14px; }
