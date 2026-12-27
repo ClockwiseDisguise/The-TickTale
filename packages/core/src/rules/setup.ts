@@ -463,6 +463,10 @@ export interface ScriptFeasibilityPlayerCount {
   readonly players: number;
   readonly playable: boolean;
   readonly reason?: string;
+  /** 处于手动配置范围内，但超出了自动规划的搜索上限。 */
+  readonly manualOnly?: boolean;
+  /** 直接用规划器的缺口，特殊设置和可重复角色都可能改变所需数量。 */
+  readonly shortages?: PoolPlanSearch['shortages'];
   readonly roles: readonly RoleId[];
 }
 
@@ -503,11 +507,15 @@ export function scriptFeasibility(script: SetupScript, registry: CharacterRegist
     const search = searchPoolPlans(script, count, registry);
     const supported = enough(count, search);
     if (supported) playerLimit = count;
-    players.push(search.plans.length === 0
-      ? { players: count, playable: false, reason: unplayableReason(search), roles: [] }
-      : !supported
-      ? { players: count, playable: false, reason: '场外善良角色不足 3 个', roles: [] }
-      : { players: count, playable: true, roles: [...rolesFromPlans(search.plans)] });
+    if (!search.plans.length && !search.tooManyModifiers) {
+      players.push({ players: count, playable: false, reason: unplayableReason(search), roles: [], shortages: search.shortages });
+    } else if (!supported) {
+      players.push({ players: count, playable: false, reason: '场外善良角色不足 3 个。请增加镇民或外来者，留出至少 3 个不同的场外善良身份。', roles: [] });
+    } else if (!search.plans.length) {
+      players.push({ players: count, playable: false, manualOnly: true, reason: unplayableReason(search), roles: [] });
+    } else {
+      players.push({ players: count, playable: true, roles: [...rolesFromPlans(search.plans)] });
+    }
   }
   return { playerLimit, players, requirementGaps: scriptRequirementGaps(script, registry) };
 }

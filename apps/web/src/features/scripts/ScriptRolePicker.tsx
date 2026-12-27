@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { Check } from 'lucide-react';
 import type { Category } from '../../shared/roles/catalog';
 import { ViewportRoleIcon } from '../../shared/roles/RoleIcon';
@@ -8,27 +8,30 @@ const groups = SCRIPT_CATEGORIES.map(category => ({
   category, roles: WORKSHOP_ROLES.filter(role => role.category === category),
 }));
 
-const RoleOption = memo(function RoleOption({ role, selected, onToggle }: {
+const RoleOption = memo(function RoleOption({ role, selected, onToggle, detailed }: {
   role: WorkshopRole;
   selected: boolean;
+  detailed: boolean;
   onToggle(id: string): void;
 }) {
   return <button type="button" className="script-role-option" data-category={role.category}
-    aria-pressed={selected} title={role.text || role.name} onClick={() => onToggle(role.id)}>
+    aria-label={role.name} aria-description={role.text} aria-pressed={selected} title={role.text || role.name} onClick={() => onToggle(role.id)}>
     {selected && <span className="script-role-option__check" aria-hidden="true"><Check size={12} /></span>}
     <ViewportRoleIcon role={iconRole(role)} size={42} />
-    <span>{role.name}</span>
+    <span>{role.name}{detailed && <small>{role.text}</small>}</span>
   </button>;
 });
 
-export const ScriptRolePicker = memo(function ScriptRolePicker({ query, selected, counts, unavailable, onToggle }: {
+export const ScriptRolePicker = memo(function ScriptRolePicker({ query, selected, counts, unavailable, onToggle, activeCategory, onFilter, detailed }: {
   query: string;
   selected: ReadonlySet<string>;
   counts: ReadonlyMap<Category, number>;
   unavailable: readonly WorkshopRole[];
+  activeCategory: 'all' | Category;
+  onFilter(category: 'all' | Category): void;
+  detailed: boolean;
   onToggle(id: string): void;
 }) {
-  const [activeCategory, setActiveCategory] = useState<'all' | Category>('all');
   const searching = query.trim().length > 0;
   const visibleGroups = useMemo(() => {
     const filtered = activeCategory === 'all' ? groups : groups.filter(group => group.category === activeCategory);
@@ -40,11 +43,11 @@ export const ScriptRolePicker = memo(function ScriptRolePicker({ query, selected
 
   return <>
     <div className="script-editor__filters" role="group" aria-label="按阵营筛选">
-      <button type="button" data-category="all" aria-pressed={activeCategory === 'all'} onClick={() => setActiveCategory('all')}>
+      <button type="button" data-category="all" aria-pressed={activeCategory === 'all'} onClick={() => onFilter('all')}>
         全部<span>{selected.size}</span>
       </button>
       {SCRIPT_CATEGORIES.map(category => <button key={category} type="button" data-category={category}
-        aria-pressed={activeCategory === category} onClick={() => setActiveCategory(category)}>
+        aria-pressed={activeCategory === category} onClick={() => onFilter(category)}>
         {CATEGORY_NAMES[category]}<span>{counts.get(category) ?? 0}</span>
       </button>)}
     </div>
@@ -53,8 +56,8 @@ export const ScriptRolePicker = memo(function ScriptRolePicker({ query, selected
       {visibleGroups.length === 0 && <p className="muted">没有匹配的角色。</p>}
       {visibleGroups.map(({ category, roles }) => <section className="script-role-group" data-category={category} key={category} aria-label={CATEGORY_NAMES[category]}>
         <h3>{CATEGORY_NAMES[category]}<span>{searching ? `匹配 ${roles.length}` : `已选 ${counts.get(category) ?? 0} / ${roles.length}`}</span></h3>
-        <div className="script-role-grid">
-          {roles.map(role => <RoleOption key={role.id} role={role} selected={selected.has(role.id)} onToggle={onToggle} />)}
+        <div className={detailed ? 'script-role-grid is-detailed' : 'script-role-grid'}>
+          {roles.map(role => <RoleOption key={role.id} role={role} selected={selected.has(role.id)} onToggle={onToggle} detailed={detailed} />)}
         </div>
       </section>)}
 

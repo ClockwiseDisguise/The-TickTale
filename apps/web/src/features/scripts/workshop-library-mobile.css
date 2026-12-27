@@ -1,0 +1,82 @@
+@media (max-width: 900px) {
+  .scripts-page .account-page-header { align-items: center; flex-wrap: nowrap; gap: 6px; }
+  .scripts-page .account-page-header__copy { flex: 1; }
+  .scripts-page .account-page-header__actions { max-width: none; gap: 4px; margin: 0; }
+  .scripts-page .account-page-header__actions .refresh-button { width: 40px; height: 40px; padding: 0; }
+
+  .scripts-hero {
+    grid-template-columns: minmax(0, 1fr) min(24%, 140px);
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .scripts-hero > img {
+    display: block;
+    grid-column: 2;
+    grid-row: 1 / 3;
+    justify-self: end;
+    height: 0;
+    min-height: 100%;
+    object-fit: cover;
+    object-position: 38% 34%;
+    border-radius: 0;
+    mask-image: linear-gradient(to right, transparent, black 38%);
+  }
+  .scripts-hero__body { display: contents; }
+  .scripts-hero h2, .scripts-hero__body > .muted { grid-column: 1; padding-left: 14px; }
+  .scripts-hero h2 { padding-block: 12px 4px; font-size: 1.125rem; }
+  .scripts-hero h2 small { margin-left: 10px; color: var(--muted); font: 400 .875rem var(--font-body); }
+  .scripts-hero__body > .muted { padding-bottom: 12px; font-size: .8125rem; line-height: 1.55; text-wrap: pretty; }
+  .scripts-import { grid-column: 1 / -1; max-width: none; margin: 0; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .scripts-import__row { gap: 8px; }
+  .scripts-page .scripts-import__input { height: 40px; min-height: 40px; font-size: 1rem; }
+  .scripts-page .scripts-import__submit { height: 36px; min-height: 36px; align-self: center; padding-inline: 10px; }
+  .scripts-library-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin: 10px 0 14px;
+  }
+  .account-main.scripts-page .scripts-library-actions .button { min-height: 34px; padding: 4px 12px; font-size: .8125rem; }
+  .scripts-empty { padding: 36px 16px; }
+  .scripts-empty > img { width: 144px; }
+  .scripts-page .scripts-empty h3 { font-size: 1.0625rem; }
+  .scripts-page .scripts-empty p { font-size: .875rem; text-wrap: pretty; }
+
+  .local-drafts { gap: 0; }
+  .local-drafts h2 { font-size: 1rem; }
+  .local-drafts__row { padding-block: 4px; gap: 10px; }
+  .local-drafts__row button { min-height: 40px; }
+  .local-drafts__row button:last-child { width: 40px; color: var(--danger); }
+  .local-drafts__row strong, .script-card h3 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .script-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+  .script-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: stretch;
+    gap: 4px 10px;
+    padding: 12px 14px 10px;
+    overflow-wrap: anywhere;
+  }
+  .script-card:hover { transform: none; box-shadow: none; }
+  .script-card__tokens { display: flex; grid-area: 1 / 2 / 3; align-self: center; }
+  .script-card__tokens .role-icon { background: var(--well); border: 1px solid var(--line); }
+  .script-card__tokens .role-icon + .role-icon { margin-left: -6px; }
+  .script-card__shared, .script-card__warning, .script-card__actions { grid-column: 1 / -1; }
+  .script-card__meta, .script-card__shared { font-size: .8125rem; opacity: 1; }
+  .script-card__actions { display: flex; align-items: center; justify-content: end; margin-top: 4px; align-self: end; gap: 10px; }
+  .account-main.scripts-page .script-card__actions > .button { min-height: 32px; padding: 4px 12px; font-size: .8125rem; }
+  .scripts-page .script-card__actions .compact-more { min-width: 36px; min-height: 36px; }
+  .scripts-page :is(.scripts-library-actions, .script-card__actions) > .button { position: relative; }
+  .scripts-page :is(.scripts-library-actions, .script-card__actions) > .button::after { content: ''; position: absolute; inset: -5px 0; }
+  .script-card__actions .modal { --panel-surface: var(--raised); }
+  .script-card__actions .modal__heading h2 { overflow-wrap: anywhere; }
+}

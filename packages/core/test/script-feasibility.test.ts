@@ -53,6 +53,7 @@ describe('scriptFeasibility', () => {
     const script = scriptOf(roles, 5, 7);
     const result = scriptFeasibility(script, makeRegistry(roles));
     expect(result.players.some(row => row.playable)).toBe(false);
+    expect(result.players.filter(row => row.manualOnly).map(row => row.players)).toEqual([5, 6, 7]);
     expect(result.playerLimit).toBe(7);
   });
 
@@ -85,6 +86,10 @@ describe('scriptFeasibility', () => {
     expect(ten.playable).toBe(false);
     expect(ten.reason).toContain('镇民角色不足（至少需要 7 名，可分配 3 名）');
     expect(ten.reason).toContain('爪牙角色不足（至少需要 2 名，可分配 1 名）');
+    expect(ten.shortages).toEqual([
+      { team: 'townsfolk', required: 7, available: 3 },
+      { team: 'minion', required: 2, available: 1 },
+    ]);
     expect(ten.roles).toEqual([]);
   });
 

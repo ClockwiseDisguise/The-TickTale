@@ -32,3 +32,23 @@ it('已配好角色的旧房间不再显示伪装提示', () => {
   const { container } = render(<SetupIssues snapshot={{ ...host, script: { ...host.script!, roles: occupied }, secretSeats }} />);
   expect(container.childElementCount).toBe(0);
 });
+
+it('分开显示有间隔的可配人数，按缺口返回角色库并保留正在试算的人数', () => {
+  const roles = [...occupied, 'Chef', 'Empath', 'Ravenkeeper'].map(id => id.toLowerCase());
+  render(<ScriptEditor script={null} draft={{ name: '小镇', roles }} defaultName="新剧本"
+    onBack={vi.fn()} onRemoved={vi.fn()} onSaved={vi.fn()} />);
+  const hints = within(screen.getByRole('region', { name: '开局提示' }));
+  expect(hints.getByText(/5、7 人可配/)).toBeTruthy();
+  fireEvent.click(hints.getByRole('button', { name: '补选外来者' }));
+  expect(screen.queryByRole('button', { name: '士兵' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '圣徒' }));
+  expect(hints.getByText(/5–8 人可配/)).toBeTruthy();
+  fireEvent.click(hints.getByRole('button', { name: /试算更多人数/ }));
+  fireEvent.click(hints.getByText('9 人'));
+  expect(hints.getByRole('button', { name: '补选外来者' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '陌客' }));
+  expect(hints.getByRole('button', { name: /9 人可配/ }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.change(screen.getByRole('spinbutton', { name: /最少人数/ }), { target: { value: '16' } });
+  expect(hints.queryByText(/人可配/)).toBeNull();
+  expect(hints.queryByText(/均可开局/)).toBeNull();
+});

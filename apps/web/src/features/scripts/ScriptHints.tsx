@@ -1,89 +1,103 @@
-import { useEffect, useState } from 'react';
-import { CircleAlert, CircleCheck } from 'lucide-react';
-import type { ScriptFeasibility } from '@ticktale/core';
-import type { WorkshopRole } from './roles';
+import { useState } from 'react';
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, Hand } from 'lucide-react';
+import { baseSetupComposition, SETUP_TEAMS, type ScriptFeasibility, type ScriptFeasibilityPlayerCount, type SetupTeam } from '@ticktale/core';
+import { CATEGORY_NAMES, workshopRole, type WorkshopRole } from './roles';
 
-function formatPlayerRanges(counts: readonly number[]): string {
-  if (!counts.length) return '';
+export function playableRange(feasibility: ScriptFeasibility | null) {
+  const counts = feasibility?.players.filter(entry => entry.playable).map(entry => entry.players) ?? [];
   const ranges: string[] = [];
-  let start = counts[0]!;
-  let prev = start;
-  for (let i = 1; i < counts.length; i++) {
-    const cur = counts[i]!;
-    if (cur === prev + 1) {
-      prev = cur;
-    } else {
-      ranges.push(start === prev ? `${start}` : `${start}–${prev}`);
-      start = prev = cur;
-    }
+  for (let i = 0; i < counts.length; i++) {
+    const start = counts[i];
+    while (i + 1 < counts.length && counts[i + 1] === counts[i]! + 1) i++;
+    ranges.push(start === counts[i] ? String(start) : `${start}–${counts[i]}`);
   }
-  ranges.push(start === prev ? `${start}` : `${start}–${prev}`);
-  return `${ranges.join('、')} 人`;
+  return ranges.length ? ranges.join('、') + ' 人' : '';
 }
 
-export function ScriptHints({ feasibility, minPlayers, maxPlayers, unavailable }: {
-  feasibility: ScriptFeasibility | null; minPlayers: number; maxPlayers: number; unavailable: readonly WorkshopRole[];
+type PickTeam = (team: SetupTeam) => void;
+
+function BaseComposition({ players }: { players: number }) {
+  const base = baseSetupComposition(players);
+  if (!base) return null;
+  return <div className="script-hints__base">
+    <span>{players} 人基础配比</span>
+    <dl>{SETUP_TEAMS.map(team => <div key={team} data-category={team}>
+      <dt>{CATEGORY_NAMES[team]}</dt><dd>{base[team]}</dd>
+    </div>)}</dl>
+  </div>;
+}
+
+function CountDetail({ entry, onPick }: { entry: ScriptFeasibilityPlayerCount; onPick: PickTeam }) {
+  const candidates = entry.roles.map(workshopRole);
+  return <div className="script-hints__detail">
+    <strong>{entry.players} 人局 · {entry.playable ? '配比可行' : entry.manualOnly ? '手动配角' : '角色缺口'}</strong>
+    {entry.playable ? <details className="script-hints__candidates">
+      <summary>查看候选角色（{candidates.length} 种）</summary>
+      {SETUP_TEAMS.map(team => {
+        const names = candidates.filter(role => role.category === team).map(role => role.name);
+        return names.length > 0 && <p key={team} data-category={team}><strong>{CATEGORY_NAMES[team]}</strong>{names.join('、')}</p>;
+      })}
+    </details>
+      : entry.shortages?.length ? <ul>{entry.shortages.map(({ team, available, required }) =>
+        <li key={team}>
+          <div><span>{CATEGORY_NAMES[team]}角色不足</span><small>可分配 {available} 名，至少还缺 {required - available} 名</small></div>
+          <button type="button" className="text-button" onClick={() => onPick(team)}>补选{CATEGORY_NAMES[team]}<ChevronRight size={15} /></button>
+        </li>)}</ul>
+      : !entry.manualOnly && <p>{entry.reason}</p>}
+    <BaseComposition players={entry.players} />
+  </div>;
+}
+
+export function ScriptHints({ feasibility, minPlayers, unavailable, onPick }: {
+  feasibility: ScriptFeasibility | null; minPlayers: number | null; unavailable: readonly WorkshopRole[]; onPick: PickTeam;
 }) {
-  const [inspected, setInspected] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (inspected === null) return;
-    if (!feasibility?.players.some(entry => entry.players === inspected)) setInspected(null);
-  }, [feasibility, inspected]);
-
-  const counts = feasibility?.players.filter(entry => entry.players >= minPlayers && entry.players <= maxPlayers) ?? [];
-  const playable = counts.filter(entry => entry.playable);
-  const blocked = counts.filter(entry => !entry.playable);
+  const [inspected, setInspected] = useState<number>();
+  const [expanded, setExpanded] = useState(false);
+  const limit = feasibility?.playerLimit;
+  const counts = feasibility?.players.filter(entry => minPlayers !== null && entry.players >= minPlayers) ?? [];
+  const ceiling = limit ?? minPlayers;
+  const more = ceiling !== null && counts.some(row => row.players > ceiling);
+  const showMore = expanded || (inspected !== undefined && ceiling !== null && inspected > ceiling);
+  const visible = counts.filter(row => showMore || ceiling === null || row.players <= ceiling);
+  const current = visible.find(row => row.players === inspected) ?? visible.find(row => !row.playable) ?? visible.at(-1);
+  const range = playableRange(feasibility);
   const gaps = feasibility?.requirementGaps ?? [];
-  const inspectedEntry = counts.find(entry => entry.players === inspected);
 
   return <section className="script-hints" aria-label="开局提示">
     <h3>开局提示</h3>
     {unavailable.length > 0 ? <p className="script-hints__blocked" role="status">
-      <strong>暂不可选用</strong>剧本含当前构建未注册的角色（{unavailable.map(role => role.name).join('、')}），移除后才能在房间中选用。
-    </p> : !feasibility ? <p className="muted">选择角色后，这里会显示每个人数能否开局。</p> : <>
-      <ol className="script-hints__counts">
-        {counts.map(entry => {
-          const active = inspected === entry.players;
-          return <li key={entry.players}>
-            <button
-              type="button"
-              className={`script-hints__pill ${entry.playable ? 'is-playable' : 'is-blocked'}${active ? ' is-active' : ''}`}
-              aria-pressed={active}
-              title={entry.playable ? `${entry.players} 人可开局，可落座 ${entry.roles.length} 个角色` : `${entry.players} 人：${entry.reason}`}
-              onClick={() => setInspected(cur => (cur === entry.players ? null : entry.players))}
-            >
-              <span>{entry.players} 人</span>
-              {entry.playable ? <CircleCheck size={13} aria-hidden="true" /> : <CircleAlert size={13} aria-hidden="true" />}
-              <span className="sr-only">{entry.playable ? '可开局' : `不可开局：${entry.reason}`}</span>
-            </button>
-          </li>;
-        })}
-      </ol>
-
-      {blocked.length === 0 && gaps.length === 0 ? (
-        <p className="script-hints__ok">{formatPlayerRanges(playable.map(e => e.players))}均可开局，无缺失角色依赖。</p>
-      ) : (
-        <p className="script-hints__summary">
-          {playable.length > 0
-            ? `${formatPlayerRanges(playable.map(e => e.players))}可开局；点击红标人数查看具体缺口。`
-            : `当前 ${formatPlayerRanges(blocked.map(e => e.players))}均未就绪，点击上方人数查看缺口。`}
-        </p>
-      )}
-
-      {inspectedEntry && (
-        <p className={`script-hints__detail ${inspectedEntry.playable ? 'is-playable' : 'is-blocked'}`} role="status">
-          <strong>{inspectedEntry.players} 人</strong>
-          {inspectedEntry.playable
-            ? `可正常开局（可落座 ${inspectedEntry.roles.length} 个角色）。`
-            : inspectedEntry.reason}
-        </p>
-      )}
-
-      {gaps.length > 0 && <ul className="script-hints__list script-hints__list--gap">
-        {gaps.map(gap => <li key={`${gap.role}:${gap.requirement}`}>{gap.prompt}</li>)}
-      </ul>}
-    </>}
-    <p className="script-hints__note">提示不影响保存，能否开局只由房间准备阶段校验。</p>
+      <strong>暂不可选用</strong>请先移除{unavailable.map(role => '「' + role.name + '」').join('、')}。
+    </p> : minPlayers === null ? <p>最少人数可填 5–15 人。</p>
+      : !current ? <>
+        <BaseComposition players={minPlayers} />
+        <button type="button" className="button button--secondary" onClick={() => onPick('townsfolk')}>从镇民开始选角</button>
+      </> : <>
+        {range && <p className="script-hints__summary" role="status">{range}可配</p>}
+        {gaps.length > 0 && <div className="script-hints__blocked">
+          <strong>以下角色缺少候选身份</strong>
+          <ul>{gaps.map(gap => <li key={gap.role + ':' + gap.requirement}>{gap.prompt}</li>)}</ul>
+        </div>}
+        <div className="script-hints__options">
+          <ol className="script-hints__counts" aria-label="按人数查看配比">
+            {visible.map(entry => {
+              const Icon = entry.playable ? CircleCheck : entry.manualOnly ? Hand : CircleAlert;
+              const label = entry.playable ? '可配' : entry.manualOnly ? '需手动核对' : '配比未就绪';
+              return <li key={entry.players}>
+                <button type="button" className={'script-hints__pill ' + (entry.playable ? 'is-playable' : entry.manualOnly ? 'is-manual' : 'is-blocked')}
+                  aria-pressed={current === entry} aria-label={entry.players + ' 人' + label}
+                  onClick={() => setInspected(entry.players)}>
+                  <span>{entry.players} 人</span><Icon size={14} aria-hidden="true" />
+                </button>
+              </li>;
+            })}
+          </ol>
+          {more && <button type="button" className="text-button script-hints__more" aria-expanded={showMore}
+            onClick={() => {
+              if (showMore && ceiling !== null && current.players > ceiling) setInspected(undefined);
+              setExpanded(!showMore);
+            }}>{showMore ? '收起更多人数' : '试算更多人数'}<ChevronDown size={15} /></button>}
+        </div>
+        <CountDetail entry={current} onPick={team => { setInspected(current.players); onPick(team); }} />
+      </>}
   </section>;
 }

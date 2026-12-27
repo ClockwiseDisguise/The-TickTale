@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Maximize, Minus, Plus, Redo2, Undo2, X } from 'lucide-react';
 import { publicRoleAssetId } from '@ticktale/content/roles';
 import { BASE_SCRIPTS } from '../../shared/roles/catalog';
@@ -66,8 +66,8 @@ export function useScriptCanvas(source: ScriptImageSource, options: ScriptImageO
   return { canvas, supported, sheet, ready, page, setPage, saving, download, failed: failure === key, retry: () => setRetry(retry + 1) };
 }
 
-export function ScriptCanvas({ view, roster, onTitle }: {
-  view: ReturnType<typeof useScriptCanvas>; roster: WorkshopRoster; onTitle(): void;
+export function ScriptCanvas({ view, roster, onTitle, download }: {
+  view: ReturnType<typeof useScriptCanvas>; roster: WorkshopRoster; onTitle(): void; download?: ReactNode;
 }) {
   const { canvas, sheet, ready, page, setPage } = view;
   const scroll = useRef<HTMLDivElement>(null);
@@ -151,7 +151,8 @@ export function ScriptCanvas({ view, roster, onTitle }: {
           <button className="icon-button" type="button" aria-label="后移一位" disabled={index === items.length - 1} onClick={() => move(selected.id, items[index + 1]!.id)}><ArrowDown size={16} /></button>
           <button className="text-button" type="button" onClick={() => { roster.toggle(selected.id); setSelection(undefined); }}>移除</button>
           <button className="icon-button" type="button" aria-label="取消选中" onClick={() => setSelection(undefined)}><X size={16} /></button>
-        </> : <span>{roles.length ? '拖动图标调序，点选角色可查看能力或移除' : '可以随时撤销选角和排序'}</span>}
+        </> : roles.length && download ? <><span>点选查看能力，拖动图标排序</span>{download}</>
+        : <span>{roles.length ? '拖动图标调序，点选角色可查看能力或移除' : '可以随时撤销选角和排序'}</span>}
     </div>
     {selected?.text && <p className="script-canvas__ability">{selected.text}</p>}
   </section>;

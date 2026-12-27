@@ -9,6 +9,7 @@ export type ScriptImageSource = ScriptRoster & {
   id?: string;
   minPlayers: number;
   maxPlayers: number | null;
+  playerLabel?: string;
   rules?: readonly InteractionDescription[];
 };
 
@@ -46,20 +47,20 @@ export interface ScriptImagePage {
   height: number;
 }
 
-export function scriptImageContent({ name, minPlayers, maxPlayers, roles: ids, rules }: ScriptImageSource) {
+export function scriptImageContent({ name, minPlayers, maxPlayers, playerLabel, roles: ids, rules }: ScriptImageSource) {
   const roles = ids.map(id => {
     const role = roleById(id);
     if (!role) throw new Error(`未收录角色「${id}」，请调整剧本后再生成。`);
     return role;
   });
-  const range = maxPlayers === null ? '' : (minPlayers === maxPlayers ? minPlayers : `${minPlayers}–${maxPlayers}`) + ' 人   ·   ';
+  const range = playerLabel ?? (maxPlayers === null ? '' : (minPlayers === maxPlayers ? minPlayers : `${minPlayers}–${maxPlayers}`) + ' 人');
   const jinxes = scriptInteractions(roles.map(role => role.id), rules).map(rule => ({
     name: rule.roles.map((role, index) => role?.name ?? rule.participantIds[index]).join(' × '),
     text: rule.text,
     icons: rule.roles.flatMap(role => role ? [role.icon] : []),
   }));
   return {
-    name: name.trim() || '未命名剧本', summary: `${range}${roles.length} 个角色`,
+    name: name.trim() || '未命名剧本', summary: `${range ? range + '   ·   ' : ''}${roles.length} 个角色`,
     roles, jinxes, order: scriptNightOrder(roles),
   };
 }
