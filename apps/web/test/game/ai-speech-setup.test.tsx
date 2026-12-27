@@ -26,10 +26,13 @@ it('keeps the normal start command available inside a maintenance window and cle
     outcome: 'planned', state: 'published', publishAt: now - 10000 };
   vi.spyOn(globalThis, 'fetch').mockImplementation(async url =>
     Response.json(String(url).startsWith('/api/notices') ? { now, notices: [notice] } : {}));
-  const store = snapshotStore(playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, canStartGame: true }));
-  render(<NoticeProvider><GameRoom room={{ ...room, viewer: 'player' }} adapterFactory={() => store.adapter}
+  const host = playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, canStartGame: true });
+  const store = snapshotStore({ ...host, roomMembers: host.roomMembers.map(member => ({ ...member, host: member.self })) });
+  const profile = { ...room.profile, id: host.roomMembers.find(member => member.self)!.id };
+  render(<NoticeProvider><GameRoom room={{ ...room, profile, viewer: 'player' }} adapterFactory={() => store.adapter}
     onLeave={() => {}} onProfile={() => {}} /></NoticeProvider>);
   expect(await screen.findByText(summary)).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: '主持方式' })).getByRole('button', { name: '由我主持' })).toBeTruthy();
   expect(store.commands).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: '开始对局' }));
   expect(store.commands).toEqual([{ type: 'distribute' }]);
