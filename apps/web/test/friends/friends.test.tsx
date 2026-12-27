@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { FriendsPage } from '../../src/features/friends/FriendsPage';
 import { clearRemarks } from '../../src/features/friends/remarkStore';
 import { App } from '../../src/app/App';
+import { BannerPanel } from '../../src/features/admin/BannerPanel';
 import { AppHeader } from '../../src/app/shell/AppHeader';
 import { networkSnapshot, profile } from '../fixtures/snapshots';
 import { deferredResponse } from '../fixtures/deferredResponse';
@@ -439,4 +440,54 @@ it('shows recent activity through the ten-minute boundary and treats older or mi
   await screen.findByText('@nightowl');
   const statuses = [...view.container.querySelectorAll('.friend-status')];
   expect(statuses.map(node => node.textContent)).toEqual(['10 分钟内活跃', '10 分钟内活跃', '离线', '离线']);
+});
+
+it('scrolls maintenance text only while it exceeds the available header width', async () => {
+  let resize = () => {};
+  const disconnect = vi.fn();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect = disconnect;
+  });
+  routes = path => path === '/api/friends/pending-count'
+    ? response({ requests: 0, invitations: 0, banner: { content: '停服维护，请提前结束对局', updatedAt: 456 } })
+    : undefined;
+  render(<AppHeader profile={profile} onHome={() => {}} onProfile={() => {}} onLogout={() => {}} onFriends={() => {}} />);
+  const frame = await screen.findByRole('status');
+  const text = screen.getByText('停服维护，请提前结束对局');
+  Object.defineProperty(text, 'offsetWidth', { value: 240 });
+  Object.defineProperty(frame, 'clientWidth', { value: 140, configurable: true });
+  resize();
+  expect(frame.classList.contains('is-scrolling')).toBe(true);
+  expect(text.style.getPropertyValue('--banner-shift')).toBe('-100px');
+  Object.defineProperty(frame, 'clientWidth', { value: 240 });
+  resize();
+  expect(frame.classList.contains('is-scrolling')).toBe(false);
+  cleanup();
+  expect(disconnect).toHaveBeenCalled();
+});
+
+it('shares the pending check, remembers dismissed versions and shows edits immediately', async () => {
+  let banner = { content: '今晚维护', updatedAt: 123 };
+  routes = (path, init) => {
+    if (path === '/api/friends/pending-count') return response({ requests: 1, invitations: 0, banner });
+    if (path === '/api/admin/banner') {
+      if (init?.method === 'PATCH') banner = { content: JSON.parse(String(init.body)).content, updatedAt: 124 };
+      return response(banner);
+    }
+  };
+  const header = <AppHeader profile={profile} onHome={() => {}} onProfile={() => {}} onLogout={() => {}} onFriends={() => {}} />;
+  const view = render(header);
+  fireEvent.click(await screen.findByRole('button', { name: '关闭站内提醒' }));
+  expect(screen.queryByText('今晚维护')).toBeNull();
+  view.unmount();
+  render(<>{header}<BannerPanel /></>);
+  await screen.findByRole('button', { name: /1 条好友申请/ });
+  expect(screen.queryByRole('status')).toBeNull();
+  const input = await screen.findByDisplayValue('今晚维护');
+  fireEvent.change(input, { target: { value: '维护结束' } });
+  fireEvent.click(screen.getByRole('button', { name: '发布提醒' }));
+  expect((await screen.findByRole('status')).textContent).toBe('维护结束');
+  localStorage.removeItem('ticktale:banner-closed:' + profile.id);
 });

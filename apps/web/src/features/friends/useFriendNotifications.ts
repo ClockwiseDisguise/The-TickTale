@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SiteBanner } from '@ticktale/protocol';
 import { friendsApi } from './remoteTransport';
 
-export type FriendNotifications = { requests: number; invitations: number };
+export type FriendNotifications = { requests: number; invitations: number; banner?: SiteBanner | undefined };
 const empty: FriendNotifications = { requests: 0, invitations: 0 };
 
 /** Shared wording for the badge tooltip and accessible names. */
@@ -31,7 +32,7 @@ export function useFriendNotifications(enabled: boolean): FriendNotifications {
     const current = ++sequence.current;
     void friendsApi.pendingCount().then(result => {
       if (!alive.current || current !== sequence.current) return;
-      setCounts({ requests: result.requests, invitations: result.invitations });
+      setCounts(result);
     }).catch(() => { /* Keep the previous counts; a failed attempt still fills the throttle window. */ });
   }, [enabled]);
   useEffect(() => {

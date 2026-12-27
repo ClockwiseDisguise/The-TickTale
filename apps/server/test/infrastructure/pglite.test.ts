@@ -87,6 +87,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       try {
         // A second server or account CLI must fail before it can touch the live WAL.
         await expect(createAccountContainer(cfg, silentLogger)).rejects.toThrow('PGlite 数据目录已被占用');
+        await first.siteBanner.update('维护提醒', 'admin-1' as AccountId);
         expect(first.captchaSettings.enabled).toBe(true);
         await first.captchaSettings.setEnabled(false, 'admin-1' as AccountId);
         await first.admissions.setEnabled('open', false, 'admin-1' as AccountId);
@@ -100,6 +101,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
         expect(await next.admissions.resolve('open')).toBeUndefined();
         await next.admissions.setEnabled('open', true, 'admin-2' as AccountId);
         expect((await next.admissions.effective()).map((plugin) => plugin.descriptor.id)).toEqual(['open']);
+        expect((await next.siteBanner.read()).content).toBe('维护提醒');
         expect(next.captchaSettings.enabled).toBe(false);
         await next.captchaSettings.setEnabled(true, 'admin-2' as AccountId);
         expect(next.captchaSettings.enabled).toBe(true);
@@ -151,6 +153,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       administration: container.administration,
       invitationCodes: container.invitationCodes,
       admissions: container.admissions,
+      siteBanner: container.siteBanner,
       captchaSettings: container.captchaSettings,
       aiPresets: container.aiPresets,
       aiSettings: container.aiSettings,

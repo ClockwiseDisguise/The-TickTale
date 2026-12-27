@@ -4,13 +4,13 @@ import type {
   AvatarFrameService, BubbleThemeService, CardBackService, InvitationCodeService,
 } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
-import type { CaptchaSettings } from '@ticktale/persistence';
+import type { CaptchaSettings, SiteBannerStore } from '@ticktale/persistence';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
   adminAdmissionPluginListResponseSchema, adminAdmissionPluginResponseSchema,
   adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema,
-  adminCaptchaSettingsSchema, adminCardBackListResponseSchema,
+  siteBannerSchema, updateSiteBannerSchema, adminCaptchaSettingsSchema, adminCardBackListResponseSchema,
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
   adminServerStatusResponseSchema, adminUsageQuerySchema, adminUsageResponseSchema,
   adminGuestUsageQuerySchema, adminGuestUsageResponseSchema, type AdminGuestUsageQuery, type AdminGuestUsageResponse,
@@ -48,6 +48,7 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
   readonly admissions: AdmissionSettings;
+  readonly siteBanner: SiteBannerStore;
   readonly captchaSettings: CaptchaSettings;
   readonly aiPresets: AiPresetService;
   readonly avatarFrames: AvatarFrameService;
@@ -500,6 +501,20 @@ export async function handleAdminRoutes(
     const invitation = await deps.invitationCodes.revoke(pathIdentifier(invitationMatch[1]!));
     logAction(deps.logger, actor.id, 'invitation.revoke', invitation.id);
     sendJson(res, 200, invitationCodeResponseSchema.parse({ invitation: (await invitationProfiles([invitation], deps.administration))[0] }));
+    return true;
+  }
+
+  if (path === '/api/admin/banner' && (method === 'GET' || method === 'PATCH')) {
+    const actor = await requireAdmin(req, deps);
+    guardRateLimitKey(limiter, `admin:${actor.id}`);
+    if (method === 'GET') {
+      sendJson(res, 200, siteBannerSchema.parse(await deps.siteBanner.read()));
+    } else {
+      const { content } = parseBody(updateSiteBannerSchema, await readJsonBody(req, deps.bodyLimitBytes));
+      const banner = await deps.siteBanner.update(content, actor.id);
+      logAction(deps.logger, actor.id, 'banner.update', 'site');
+      sendJson(res, 200, siteBannerSchema.parse(banner));
+    }
     return true;
   }
 

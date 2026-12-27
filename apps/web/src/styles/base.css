@@ -212,3 +212,33 @@ select { cursor: pointer; }
 html[data-reduce-motion] *, html[data-reduce-motion] *::before, html[data-reduce-motion] *::after {
   scroll-behavior: auto !important; animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important;
 }
+
+.header-banner {
+  display: flex; align-items: center; gap: .5rem; min-width: 0; max-width: 52rem;
+  padding-inline-start: .65rem; border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 8px; background: color-mix(in srgb, currentColor 7%, transparent);
+  color: var(--frame-ink, #f1d7a3); font: .875rem/1.35 var(--font-body);
+}
+.header-banner > svg, .app-header__right:has(.header-banner) .account-menu { flex: none; }
+.header-banner__viewport { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.header-banner__viewport > span { display: block; width: max-content; white-space: nowrap; }
+@keyframes banner-scroll {
+  0%, 10% { transform: translateX(0); }
+  90%, 100% { transform: translateX(var(--banner-shift)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion]) .header-banner__viewport.is-scrolling { overflow: clip; }
+  html:not([data-reduce-motion]) .header-banner__viewport.is-scrolling > span {
+    animation-name: banner-scroll; animation-timing-function: linear; animation-iteration-count: infinite;
+  }
+  .header-banner:is(:hover, :focus-within) .header-banner__viewport > span { animation-play-state: paused; }
+}
+.header-banner button {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px;
+  border: 0; border-radius: 6px; background: transparent; color: inherit;
+}
+.header-banner button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+@media (max-width: 760px) {
+  .app-header:has(.header-banner) :is(.brand span, .account-menu__name, .account-menu__trigger > svg, .header-banner > svg) { display: none; }
+  .header-banner { font-size: .8125rem; gap: .25rem; }
+}
