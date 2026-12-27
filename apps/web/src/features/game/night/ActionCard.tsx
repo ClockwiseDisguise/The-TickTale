@@ -129,10 +129,11 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
     const grimoirePrompt = live ? '请向玩家展示魔典。' : isHost ? '等待玩家查看魔典完毕：' : '说书人已向你展示今晚的魔典：';
     const grimoireBody = isHost
       ? live ? actorLabel : (liveGrimoire.state === 'viewing' ? `${actorLabel} 正在查看魔典` : `等待 ${actorLabel} 打开魔典`)
-      : (liveGrimoire.state === 'viewing' ? '魔典已在圆桌上展开，查看完毕后点击结束' : '点击下方按钮在圆桌上查看今晚的魔典');
+      : (liveGrimoire.state === 'viewing' ? '正在查看魔典' : '请确认只有你能看到屏幕');
     const grimoireFooter = isHost
       ? <div className="action-shell__footer-actions">{live && <PresentationButton snapshot={snapshot} />}{!live && timedOut && <button type="button" className="button button--secondary" disabled={grimoireBlocked} onClick={() => send({ type: 'grimoireWait', id: liveGrimoire.id! })}>继续等待</button>}<button type="button" className="button button--primary" disabled={grimoireBlocked} onClick={() => send({ type: 'grimoireFinish', id: liveGrimoire.id! })}>结束展示</button></div>
-      : <div className="action-shell__footer-actions"><button type="button" className="button button--secondary" disabled={grimoireBlocked || liveGrimoire.state === 'awaiting'} onClick={() => send({ type: liveGrimoire.state === 'viewing' ? 'grimoireClose' : 'grimoireOpen', id: liveGrimoire.id! })}>{liveGrimoire.state === 'viewing' ? '收起魔典' : '查看魔典'}</button><button type="button" className="button button--primary" disabled={grimoireBlocked} onClick={() => send({ type: 'grimoireFinish', id: liveGrimoire.id! })}>查看完毕</button></div>;
+      : <button type="button" className="button button--primary" disabled={grimoireBlocked || liveGrimoire.state !== 'ready'}
+          onClick={() => send({ type: 'grimoireOpen', id: liveGrimoire.id! })}>查看魔典</button>;
     const common = {
       header,
       abilityRoleId,

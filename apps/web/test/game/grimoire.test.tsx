@@ -32,7 +32,35 @@ function projection(state:'awaiting'|'ready'|'viewing'|undefined):SnapshotDto{
  const {configuration:_,...base}=networkSnapshot();
  return snapshotSchema.parse({...base,room:{...base.room,status:'playing'},roles:[...base.roles,{id:'spy',name:'间谍',icon:'Spy',team:'minion',enabled:true}],game:{id:'spy-game',lifecycle:'running',busy:true,phase:'night',dayNumber:0,players:Array.from({length:7},(_,i)=>({seat:i+1,alive:true})),self:{seat:1,role:'spy',alignment:'evil'},actions:[],decisions:[],journalHead:0,journalEpoch:'game:seat1',voting:null,nominations:[],pendingExecution:null,executionResolved:false,verdict:null,...(state?{grimoire:{state,actorSeat:1,...(state==='awaiting'?{}:{id:'grant-one',deadline:10000}),...(state==='viewing'?{players:Array.from({length:7},(_,i)=>({seat:i+1,role:i===6?'imp':'washerwoman',alignment:i===6?'evil':'good',alive:i!==6,drunk:false,poisoned:i===6,perceivedRole:null,deadVoteAvailable:i!==6}))}:{})}}:{})}});
 }
-it('opens the readonly left table only after server projection and clears secrets on collapse, revoke and disconnect',async()=>{
+it('keeps a mismatched grant closed and excludes hidden identities and status from both tabs', async () => {
+  render(<GameRoom room={{ ...room, viewer: 'player', profile: { ...room.profile, id: 'p1' } }} onLeave={() => {}} onProfile={() => {}} />);
+  const wrong = projection('viewing');
+  wrong.game!.grimoire!.actorSeat = 2;
+  await act(async () => { transport.status('connected'); transport.receive(wrong); });
+  expect(screen.queryByRole('dialog', { name: '魔典' })).toBeNull();
+  expect(screen.queryByLabelText('中毒')).toBeNull();
+
+  const masked = projection('viewing');
+  const grant = masked.game!.grimoire!;
+  const row = grant.players![6]!;
+  Object.assign(row, { role: null, alignment: null, perceivedRole: 'imp', alive: true });
+  grant.records = [{ kind: 'protection', sourceSeat: 2, targetSeat: 3 }];
+  await act(async () => transport.receive(masked));
+  const viewer = within(screen.getByRole('dialog', { name: '魔典' }));
+  expect(viewer.queryByLabelText('中毒')).toBeNull();
+  expect(viewer.queryByLabelText(/小恶魔/)).toBeNull();
+  fireEvent.click(viewer.getByRole('button', { name: '列表' }));
+  fireEvent.click(viewer.getByRole('button', { name: /7号，玩家7，身份已遮挡/ }));
+  fireEvent.click(viewer.getByRole('button', { name: '相关日志' }));
+  expect(viewer.getByText('暂无相关日志')).toBeTruthy();
+  fireEvent.click(viewer.getByRole('button', { name: /全部日志/ }));
+  expect(viewer.getByRole('tabpanel').textContent).toContain('正在保护3号');
+  expect(viewer.getByRole('tabpanel').textContent).not.toMatch(/中毒|小恶魔/);
+  await act(async () => transport.receive(projection(undefined)));
+  expect(screen.queryByRole('dialog', { name: '魔典' })).toBeNull();
+});
+
+it('opens an isolated grimoire only after authorization and clears secrets on cover, revoke and disconnect',async()=>{
  render(<GameRoom room={{...room,viewer:'player',profile:{...room.profile,id:'p1'}}} onLeave={()=>{}} onProfile={()=>{}}/>);
  await act(async()=>{transport.status('connected');transport.receive(projection('awaiting'));});
  expect(screen.queryByRole('button',{name:'查看魔典'})).toBeNull();
@@ -41,20 +69,28 @@ it('opens the readonly left table only after server projection and clears secret
  await vi.waitFor(()=>expect(transport.request).toHaveBeenCalledWith({type:'grimoire.open',payload:{roomId:room.id,grantId:'grant-one'}}));
  expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
  await act(async()=>transport.receive(projection('viewing')));
- expect(screen.getByText('魔典查看中 · 只读')).toBeTruthy();
- expect(screen.getByRole('button',{name:/7号，玩家7，小恶魔，死亡/})).toBeTruthy();
- const left=screen.getByLabelText('对局静态展示'); expect(within(left).getByLabelText('中毒')).toBeTruthy();
+ const viewer=within(screen.getByRole('dialog',{name:'魔典'}));
+ expect(viewer.getByRole('button',{name:/7号，玩家7，小恶魔，死亡/})).toBeTruthy();
+ const left=screen.getByLabelText('对局静态展示'); expect(within(left).queryByLabelText('中毒')).toBeNull();
+ expect(viewer.getByLabelText('中毒')).toBeTruthy();
+ fireEvent.click(viewer.getByRole('button',{name:/7号，玩家7，小恶魔/}));
+ fireEvent.click(viewer.getByRole('button',{name:'相关日志'}));
+ expect(viewer.getByRole('tabpanel').textContent).toMatch(/7号.*中毒/);
+ expect(viewer.getByRole('tabpanel').textContent).toContain('已用死亡票');
  expect(screen.queryByText('说书人裁定死亡')).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'收起魔典'}));
+ fireEvent.click(viewer.getByRole('button',{name:'遮屏'}));
+ expect(viewer.queryByRole('tabpanel')).toBeNull();
+ await vi.waitFor(()=>expect(transport.request).toHaveBeenCalledWith({type:'grimoire.close',payload:{roomId:room.id,grantId:'grant-one'}}));
  await act(async()=>transport.receive(projection('ready')));
  expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
  await act(async()=>transport.receive(projection('viewing')));
  await act(async()=>transport.status('disconnected'));
- expect(screen.queryByText('魔典查看中 · 只读')).toBeNull();
+ expect(screen.queryByRole('dialog',{name:'魔典'})).toBeNull();
  await act(async()=>transport.status('connected'));
  expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();
  await act(async()=>transport.receive(projection('viewing')));
- fireEvent.click(screen.getByRole('button',{name:'查看完毕'}));
+ fireEvent.click(within(screen.getByRole('dialog',{name:'魔典'})).getByRole('button',{name:'查看完毕'}));
+ await vi.waitFor(()=>expect(transport.request).toHaveBeenCalledWith({type:'grimoire.finish',payload:{roomId:room.id,grantId:'grant-one'}}));
  await act(async()=>transport.receive(projection(undefined)));
  expect(screen.queryByRole('button',{name:'查看完毕'})).toBeNull();
  expect(screen.queryByRole('button',{name:/7号，玩家7，小恶魔/})).toBeNull();

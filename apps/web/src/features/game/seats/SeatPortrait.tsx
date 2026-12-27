@@ -4,7 +4,7 @@ import type { Role } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import type { Seat } from '../model';
 
-export function SeatPortrait({ seat, role, avatars = true }: { seat: Seat; role?: Role; avatars?: boolean }) {
+export function SeatPortrait({ seat, role, avatars = true }: { seat: Pick<Seat, 'number' | 'name' | 'playerId' | 'avatar'>; role?: Role; avatars?: boolean }) {
   const [failedAvatar, setFailedAvatar] = useState<string>();
   if (avatars && seat.playerId) return seat.avatar && failedAvatar !== seat.avatar
     ? <img src={seat.avatar} alt="" onError={() => setFailedAvatar(seat.avatar)} />

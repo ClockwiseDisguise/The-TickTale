@@ -69,16 +69,19 @@ export function circularSeatLayout(count: number, availableWidth: number, availa
     const layout = attempt(size);
     if (layout) return layout;
   }
-  // Extremely small embedded views still receive a complete, uniformly scaled circle.
-  const larger = circularSeatLayout(count, Math.max(width, 360), Math.max(height, 420), mobile);
-  const scale = Math.min(width / larger.width, height / larger.height);
+  // 20 席在 360 × 420 仍可能放不下。每次扩大短边，避免以相同尺寸递归。
+  const side = Math.max(420, Math.ceil(Math.min(width, height) * 1.25));
+  const larger = circularSeatLayout(count, side, side, mobile);
+  const scale = Math.min(width, height) / side;
+  const x = (value: number) => value * scale + (width - side * scale) / 2;
+  const y = (value: number) => value * scale + (height - side * scale) / 2;
   return {
     ...larger, width, height, seatSize: larger.seatSize * scale, labelWidth: larger.labelWidth * scale,
-    center: { x: larger.center.x * scale, y: larger.center.y * scale }, numberRadius: larger.numberRadius * scale,
+    center: { x: x(larger.center.x), y: y(larger.center.y) }, numberRadius: larger.numberRadius * scale,
     labelHeight: larger.labelHeight * scale, nameFont: larger.nameFont * scale, roleFont: larger.roleFont * scale, numberFont: larger.numberFont * scale,
     positions: larger.positions.map(point => ({
-      x: point.x * scale, y: point.y * scale, labelX: point.labelX * scale, labelY: point.labelY * scale,
-      numberX: point.numberX * scale, numberY: point.numberY * scale,
+      x: x(point.x), y: y(point.y), labelX: x(point.labelX), labelY: y(point.labelY),
+      numberX: x(point.numberX), numberY: y(point.numberY),
     })),
   };
 }

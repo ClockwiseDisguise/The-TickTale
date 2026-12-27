@@ -1,5 +1,4 @@
 import type { RoomTime } from '../roomTime';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Armchair, Check, Megaphone, Trophy, WifiOff } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
@@ -9,7 +8,7 @@ import { Clock } from '../panels/Clock';
 import { phaseDeadline, phaseLabel } from '../room/phaseLabel';
 import { canPick, type Selection } from '../selection/types';
 import { TruthBadge } from '../selection/SelectionTokens';
-import { circularSeatLayout } from './seatLayout';
+import { SeatConditions, SeatNumbers, SeatViewToggle, useSeatBoard } from './SeatBoard';
 import { SeatPortrait } from './SeatPortrait';
 import { VoiceIndicator } from '../voice/VoiceRoom';
 import { SeatLabels } from './SeatLabels';
@@ -27,28 +26,8 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
   seatNotes?: SeatNotesMap;
   onOpenPublicClaim?(): void;
 }) {
-  const viewportRef = useRef<HTMLDivElement>(null);
   const mobileList = selection?.kind !== 'players' && seatListActive(seatView, snapshot.seats.length);
-  const [availableSize, setAvailableSize] = useState({ width: 600, height: 600 });
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-    const observer = new ResizeObserver(entries => {
-      const bounds = entries[0]?.contentRect;
-      if (!bounds || bounds.width <= 0) return;
-      // 列表网格由内容撑高，该高度不是圆桌画布，切换回圆桌时沿用此前的圆桌高度。
-      const ring = viewport.firstElementChild;
-      const listGrid = ring instanceof HTMLElement && getComputedStyle(ring).display === 'grid';
-      setAvailableSize(current => {
-        const height = !listGrid && bounds.height > 0 ? bounds.height : current.height;
-        return current.width === bounds.width && current.height === height ? current : { width: bounds.width, height };
-      });
-    });
-    observer.observe(viewport);
-    return () => observer.disconnect();
-  }, []);
-  const layout = useMemo(() => circularSeatLayout(snapshot.seats.length, availableSize.width, availableSize.height, compact), [snapshot.seats.length, availableSize.width, availableSize.height, compact]);
-  const ringStyle = { width: layout.width, height: layout.height, '--seat-size': `${layout.seatSize}px`, '--seat-label-width': `${layout.labelWidth}px`, '--seat-label-height': `${layout.labelHeight}px`, '--seat-name-font': `${layout.nameFont}px`, '--seat-role-font': `${layout.roleFont}px`, '--seat-name-line': `${layout.dense ? layout.labelHeight / 2 : 22}px`, '--seat-role-line': `${layout.dense ? layout.labelHeight / 2 : 20}px` } as CSSProperties;
+  const { viewportRef, layout, ringStyle } = useSeatBoard(snapshot.seats.length, compact);
   const host = isStoryteller(snapshot);
   const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
   const ballots = nomination?.votes ?? (snapshot.phase === 'day' && snapshot.dayStage !== 'chat' ? snapshot.voteResults.at(-1)?.ballots : undefined);
@@ -69,20 +48,13 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
       </div>
       {resultInHeader && result}
       {!compact && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
-      {selection?.kind !== 'players' && onSeatViewChange && <div className="table-quick-view" role="group" aria-label="座位布局快捷切换">
-        <button type="button" aria-pressed={!mobileList} onClick={() => onSeatViewChange('circle')}>圆桌</button>
-        <button type="button" aria-pressed={mobileList} onClick={() => onSeatViewChange('list')}>列表</button>
-      </div>}
+      {selection?.kind !== 'players' && onSeatViewChange && <SeatViewToggle list={mobileList} onChange={onSeatViewChange} />}
     </div>
     {mobileList && nomination && <p className="seat-list-nomination">{name(nomination.actorId)} 提名 {name(nomination.targetId)}{votingId ? ` · 正在为 ${name(votingId)} 计票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
     <div className="seat-ring" style={ringStyle}>
       <NominationDisplay snapshot={snapshot} layout={layout} />
-      {snapshot.seats.map((seat, index) => {
-        const { numberX, numberY } = layout.positions[index]!;
-        return <span key={seat.id} className="seat-ring__number" aria-hidden="true"
-          style={{ left: numberX, top: numberY, fontSize: layout.numberFont }}>{seat.number}</span>;
-      })}
+      <SeatNumbers numbers={snapshot.seats.map(seat => seat.number)} layout={layout} />
       {!resultInHeader && result}
       {snapshot.seats.map((seat, index) => {
         const choosing = selection?.kind === 'players'; const eligible = !choosing || canPick(selection, seat.id); const selected = selection?.selected.includes(seat.id);
@@ -132,11 +104,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
           <SeatLabels seat={seat} role={notedRoleLabel ? undefined : displayRole} roleLabel={notedRoleLabel} alignment={displayAlignment} me={me} disabled={disabled}
             onClick={() => choosing ? eligible && onChoose(seat.id) : onManage(seat)}
             style={{ left: layout.positions[index]!.labelX - layout.positions[index]!.x + layout.seatSize / 2, top: layout.positions[index]!.labelY - layout.positions[index]!.y + layout.seatSize / 2 }} />
-          {secret && (secret.drunk || secret.poisoned || secret.madness) ? <span className="seat-status-tags">
-            {secret.poisoned && <span className="seat-status-tag seat-status-tag--poisoned" role="img" aria-label="中毒" title="中毒">毒</span>}
-            {secret.drunk && <span className="seat-status-tag" role="img" aria-label="醉酒" title="醉酒">醉</span>}
-            {secret.madness && <span className="seat-status-tag" role="img" aria-label={`疯狂：${secret.madness}`} title={`疯狂：${secret.madness}`}>疯</span>}
-          </span> : note && (note.drunk || note.poisoned || note.mad) ? <span className="seat-status-tags">
+          {secret && (secret.drunk || secret.poisoned || secret.madness) ? <SeatConditions poisoned={secret.poisoned} drunk={secret.drunk} madness={secret.madness} /> : note && (note.drunk || note.poisoned || note.mad) ? <span className="seat-status-tags">
             {note.poisoned && <span className="seat-status-tag seat-status-tag--poisoned" role="img" aria-label="备注：中毒" title="备注：中毒">毒</span>}
             {note.drunk && <span className="seat-status-tag" role="img" aria-label="备注：醉酒" title="备注：醉酒">醉</span>}
             {note.mad && <span className="seat-status-tag" role="img" aria-label="备注：疯狂" title="备注：疯狂">疯</span>}

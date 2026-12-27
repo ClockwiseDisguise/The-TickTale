@@ -79,7 +79,12 @@ describe('temporary Spy authorization',()=>{
    game.answer(decision.id,{confirmed:true,...(impaired?{players:prepared}:{})},true);
    const id=game.snapshot({kind:'player',seat:1},owner).grimoire!.id!;
    game.grimoireOperation('open',id,{kind:'player',seat:1},owner);
-   const rows=game.snapshot({kind:'player',seat:1},owner).grimoire!.players!;
+   const display=game.snapshot({kind:'player',seat:1},owner).grimoire!;
+   const rows=display.players!;
+   if (impaired) expect(display.records).toBeUndefined();
+   else expect(display.records).toEqual(expect.any(Array));
+   expect(game.snapshot({kind:'storyteller'}).grimoire?.records).toBeUndefined();
+   expect(game.snapshot({kind:'player',seat:1},'other' as AccountId).grimoire).toBeUndefined();
    expect(rows[1]).toMatchObject({role:'drunk',perceivedRole:'washerwoman',deadVoteAvailable:false});
    expect(Object.keys(rows[1]!).sort()).toEqual(Object.keys(rows[0]!).sort());
    game.rememberIdentity(2,{role:'librarian',alignment:'good'});game.state.players[1]!.votes=1;

@@ -1,0 +1,143 @@
+.game-app .grimoire-bluffs { display: inline-flex; align-self: center; align-items: center; min-height: 42px; margin: 0; gap: 8px; cursor: pointer; }
+.grimoire-bluffs input { width: 18px; height: 18px; accent-color: var(--cta); }
+
+dialog.grimoire-viewer {
+  --brass: #f0ce93;
+  --paper-ink: #f4f4e9;
+  --soft-text: #b8c6ca;
+  --edge: rgb(197 216 219 / 16%);
+  color-scheme: dark;
+  --text: var(--paper-ink);
+  --muted: var(--paper-ink);
+  --line: #5d6d75;
+  --blue: #b0dfff;
+  --gold-bright: #fff1bf;
+  --gold: var(--brass);
+  --surface-soft: #142135;
+  --warning: var(--brass);
+  --game-good-text: #c9efff;
+  --game-evil-text: #ffe0b9;
+  --faction-townsfolk: #aedff8;
+  --faction-outsider: #9eebcf;
+  --faction-minion: #ff997d;
+  --faction-demon: #ff816d;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: env(safe-area-inset-top) 0 0;
+  width: min(100%, 610px);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: none;
+  outline: none;
+  background: #1f282f;
+  color: var(--paper-ink);
+  font: 500 15px/1.6 var(--font-body, serif);
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+.grimoire-viewer .game-text[data-role-kind=townsfolk] { color: var(--faction-townsfolk); }
+.grimoire-viewer .game-text[data-role-kind=outsider] { color: var(--faction-outsider); }
+.grimoire-viewer .game-text[data-role-kind=minion] { color: var(--faction-minion); }
+.grimoire-viewer .game-text[data-role-kind=demon] { color: var(--faction-demon); }
+.grimoire-viewer[open] { display: flex; flex-direction: column; }
+.grimoire-viewer::backdrop { background: #131a20; }
+.grimoire-viewer :is(h1, h2, h3, p) { margin: 0; }
+.grimoire-viewer button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.grimoire-viewer button:disabled { opacity: .6; cursor: wait; }
+.grimoire-header { flex: none; padding: 15px 19px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.grimoire-title { display: flex; align-items: center; gap: 9px; color: var(--brass); }
+.grimoire-title h1 { font: 900 23px/1.35 var(--font-display); letter-spacing: 1px; }
+.grimoire-title small { font: 400 13px/1.35 var(--font-body); color: var(--soft-text); padding-left: 11px; border-left: 1px solid var(--edge); margin-left: 2px; }
+.grimoire-header > button { display: flex; align-items: center; gap: 6px; background: transparent; border: 0; font: 500 14px/1 var(--font-body); color: var(--paper-ink); padding: 0 3px 0 12px; height: 43px; }
+.grimoire-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--edge); margin: 0 16px; }
+.grimoire-tabs button { background: transparent; color: var(--soft-text); border: none; display: flex; gap: 8px; align-items: center; justify-content: center; font: 500 16px/1.2 var(--font-body); height: 46px; position: relative; }
+.grimoire-tabs [aria-selected=true] { color: var(--brass); }
+.grimoire-tabs [aria-selected=true]::after { position: absolute; content: ''; left: calc(50% - 40px); height: 3px; border-radius: 3px 3px 0 0; background: var(--brass); bottom: -1px; width: 80px; }
+.grimoire-main { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.grimoire-intro { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; padding: 40px 18px; gap: 13px; overflow: auto; text-align: center; background: radial-gradient(closest-side, #2c3941, transparent); }
+.grimoire-handoff-exit {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  right: 12px;
+  min-height: 44px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--soft-text);
+  border: none;
+  font: 400 14px/1.4 var(--font-body);
+}
+.grimoire-emblem { border-radius: 50%; padding: 27px; color: var(--brass); border: 1px solid #cfa87080; display: grid; place-items: center; margin-bottom: 20px; outline: 1px solid #cfa87025; outline-offset: 7px; background: #2e373b; }
+.grimoire-intro h2 { font: 900 26px/1.5 var(--font-display); letter-spacing: 1px; }
+.grimoire-intro p { font: 400 15px/1.6 var(--font-body); color: var(--soft-text); }
+.grimoire-viewer footer { flex: none; padding: 14px 20px max(18px, env(safe-area-inset-bottom)); border-top: 1px solid var(--edge); display: grid; }
+.grimoire-cta { display: flex; align-items: center; justify-content: center; gap: 9px; border: 1px solid #fae4bd; color: #30251d; background: #f1ce96; border-radius: 9px; min-height: 50px; font: 500 17px/1 var(--font-body); }
+.grimoire-cta:active { background: #e2b879; }
+
+.grimoire-table { display: flex; flex-direction: column; padding: 0 12px 10px; height: 100%; min-height: 380px; box-sizing: border-box; }
+.grimoire-table .table-view { padding: 0; margin: 0; display: flex; flex: 1; flex-direction: column; min-height: 0; background: none; border: 0; gap: 0; }
+.grimoire-table .table-status { height: 52px; display: flex; align-items: center; justify-content: space-between; margin: 0 5px; flex-shrink: 0; }
+.grimoire-table .table-status h2 { font: 500 14px/1.3 var(--font-body); color: var(--soft-text); }
+.grimoire-table .table-quick-view { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.grimoire-table .table-quick-view button { min-height: 34px; padding: 0 10px; border: 0; background: transparent; color: var(--soft-text); font-size: 13px; }
+.grimoire-table .table-quick-view [aria-pressed=true] { background: #44555d; color: var(--brass); }
+.grimoire-table .seat-ring-viewport { display: grid; place-items: center; flex: 1; min-height: 0; width: 100%; margin: 0; }
+.grimoire-table .seat-ring { position: relative; flex-shrink: 0; }
+.grimoire-table .seat-labels { justify-content: center; }
+.grimoire-table .seat-name { font-weight: 500; }
+.grimoire-table:not(.grimoire-table--list) .seat-ring:not(:has(.seat-position:nth-of-type(9))) .seat-role { max-width: max(100%, 5em); }
+
+/* 魔典里的列表在桌面和手机都可用，独立于主圆桌的断点。 */
+.grimoire-table--list .seat-ring-viewport { display: block; place-items: normal; overflow: auto; padding: 0 4px; }
+.grimoire-table--list .seat-ring {
+  --seat-size: clamp(48px, 14vw, 68px);
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 6px;
+  padding: 6px 0;
+}
+@media (max-width: 415px) {
+  .grimoire-table--list .seat-ring { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.grimoire-table--list .seat-ring .seat-position { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: auto; transform: none; }
+.grimoire-table--list .seat-ring .seat-labels { position: static; width: 100%; height: auto; margin-top: 4px; }
+.grimoire-table--list .seat-ring :is(.seat-name, .seat-role) { margin: 0; font-size: 12px; line-height: 1.45; letter-spacing: 0; }
+.grimoire-table--list .seat-ring .seat-role { text-align: center; white-space: normal; text-wrap: balance; }
+.grimoire-table--list .seat-role .game-text { white-space: nowrap; }
+@media (max-width: 450px) {
+  .grimoire-table--list .seat-ring .seat-role { max-width: calc(100% + 2px); word-spacing: -.18em; }
+}
+.grimoire-table--list .seat-list-number { display: inline; flex: none; color: var(--brass); }
+.grimoire-table--list .seat-ring .seat-status-tags { top: 0; bottom: auto; right: calc(50% - var(--seat-size) / 2 - 6px); }
+.grimoire-table--list .seat-perceived-role { right: 0; left: auto; top: 22px; transform: none; }
+.grimoire-table--list .seat-perceived-role .game-seat { width: 24px; height: 24px; }
+.grimoire-table--list .seat-perceived-role .role-icon { width: 22px !important; height: 22px !important; }
+.grimoire-table--list .seat-perceived-role__name { display: none; }
+
+.grimoire-note { margin-top: 8px; flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding-bottom: 6px; color: var(--soft-text); font-size: 14px; }
+.grimoire-note > div { display: flex; justify-content: center; flex-wrap: wrap; column-gap: 10px; text-align: center; text-wrap: balance; }
+.grimoire-note b { color: var(--paper-ink); font-weight: 600; }
+.grimoire-note button, .grimoire-back { flex: none; background: none; color: var(--brass); border: none; font: 500 14px/1.3 var(--font-body); padding: 12px 6px; display: inline-flex; align-items: center; gap: 5px; }
+
+.grimoire-inside { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 16px 20px; }
+.grimoire-log h3 { display: flex; align-items: center; gap: 10px; font: 600 15px/1.4 var(--font-body); color: var(--brass); margin: 8px 0 4px; }
+.grimoire-log h3::after { content: ''; height: 1px; background: var(--edge); flex: 1; }
+.grimoire-log + .grimoire-log { margin-top: 16px; }
+.grimoire-line { padding: 12px 0; font: 400 16px/1.7 var(--font-body); color: var(--paper-ink); letter-spacing: .02em; text-wrap: pretty; }
+.grimoire-line + .grimoire-line { border-top: 1px solid #c4d8dd12; }
+.grimoire-line span { font-weight: 600; }
+.grimoire-line :is(.game-text--poisoned, .game-text--drunk) { color: #ddb5ff; }
+.grimoire-line .game-text--seat { color: #f5d5a7; }
+.grimoire-back { padding: 6px 0 15px; }
+.grimoire-empty { padding-block: 32px; color: var(--soft-text); text-align: center; }
+@media (max-height: 690px) {
+  .grimoire-header { padding-block: 7px 3px; }
+  .grimoire-viewer footer { padding-block: 9px max(12px, env(safe-area-inset-bottom)); }
+  .grimoire-note { min-height: 38px; }
+  .grimoire-line { padding: 9px 0; }
+}

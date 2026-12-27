@@ -6,6 +6,8 @@ import { useRoomDialogs } from './room/useRoomDialogs';
 import { RoomWorkspaceLayout } from './room/RoomWorkspaceLayout';
 import { useRoomMemberAccess, useSeatManagement } from './seats/useSeatManagement';
 import { GameSky, useSkyPhase } from './room/GameSky';
+import { GrimoireViewer } from '../grimoire/GrimoireViewer';
+import { canViewBook } from '../grimoire/grimoireEntries';
 import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/GrimoirePanel';
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
@@ -146,7 +148,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   );
   const viewRoom = { ...room, viewer: snapshot.viewer };
   const [preview, setPreview] = useState<GrimoirePreview>();
-  const tableSnapshot = grimoireTable(snapshot, preview);
+  const grant = snapshot.grimoire;
+  const tableSnapshot = host ? grimoireTable(snapshot, preview) : grant ? { ...snapshot, grimoire: undefined } : snapshot;
   const editingGrimoire = host && preview && tableSnapshot.grimoire?.players === preview.players ? preview : undefined;
   const sky = useSkyPhase(displayed.phase);
   const now = useMemo(() => createRoomTime(clock()), [clock]);
@@ -474,6 +477,11 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       storytellerAction={declarationAction} send={send} begin={begin} now={now}
       onContinue={() => { cancelSelection(); continueDeclaration(); }}
       picker={!publicDeclaration.result && !publicDeclaration.interrupted ? declarationPicker : undefined} />}
+    {active && snapshot.phase === 'night' && snapshot.viewer === 'player' && snapshot.network.connection === 'connected'
+      && canViewBook(grant, Number(snapshot.selfSeatId)) && <GrimoireViewer key={grant.id} book={grant}
+        names={snapshot.seats.map(({ number, name }) => ({ number, name }))} night={snapshot.round}
+        blocked={remoteWriteBlocked(snapshot)} onCover={() => send({ type: 'grimoireClose', id: grant.id })}
+        onFinish={() => send({ type: 'grimoireFinish', id: grant.id })} />}
     {!publicDeclarationOpen && snapshot.network.error && <div className="remote-game-notice" role="alert">{snapshot.network.error}</div>}
   </div></GrimoireEditor.Provider></DayDraftProvider></VoiceRoom>;
 }

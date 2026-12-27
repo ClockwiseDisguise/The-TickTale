@@ -198,6 +198,20 @@ describe('seat ring', () => {
     expect(layout.roleFont).toBeGreaterThanOrEqual(12);
   });
 
+  it('fits a 20-seat grimoire when measuring its narrow list or switching back to the circle', () => {
+    for (const height of [310, 600]) {
+      const layout = circularSeatLayout(20, 284, height, true);
+      expect(layout.positions).toHaveLength(20);
+      expect(layout.center.x).toBeCloseTo(142);
+      for (const { labelX, labelY } of layout.positions) {
+        expect(labelX).toBeGreaterThanOrEqual(0);
+        expect(labelX + layout.labelWidth).toBeLessThanOrEqual(284);
+        expect(labelY).toBeGreaterThanOrEqual(0);
+        expect(labelY + layout.labelHeight).toBeLessThanOrEqual(height);
+      }
+    }
+  });
+
   it('does not offer a horizontal scrolling view for a full narrow table', () => {
     viewport = { width: 297, height: 355 };
     const { container, queryByText } = renderRing(15);

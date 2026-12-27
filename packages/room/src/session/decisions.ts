@@ -155,15 +155,17 @@ export function createSessionDecisions(runtime: SessionRuntime, deps: GameSessio
     open(request) {
       journal.capture();
       const question = request.question as { actorSeat?: number; roleId?: string; form?: GrimoireForm };
-      const liveSpy = !!deps.liveStorytelling && question?.roleId === 'spy' && question.form?.type === 'grimoire' && !question.form.editable;
+      // 正式房间和线下交接使用同一份授权记录。单人推演沿用原有的座位投影。
+      const spyRecords = (!deps.manualProgression || !!deps.liveStorytelling)
+        && question?.roleId === 'spy' && question.form?.type === 'grimoire' && !question.form.editable;
       const players = question?.form?.type === 'grimoire' ? grimoire.truthfulPlayers() : undefined;
-      const canShowBluffs = liveSpy && players && demonBluffs(runtime.engine.state,
+      const canShowBluffs = spyRecords && players && demonBluffs(runtime.engine.state,
         request.grimoireCapability?.project(players) ?? [], deps.registry).length > 0;
       const form = players && question.form ? { ...question.form, players, ...(canShowBluffs ? { canShowBluffs: true as const } : {}) } : undefined;
       const result = source.open(form ? { ...request, question: { ...request.question, form } } : request);
       const decision = source.pending().find(decision => decision.id === request.id);
       if (decision && form && question.actorSeat !== undefined) {
-        grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer), request.grimoireCapability, liveSpy);
+        grimoire.begin(decision.id, question.actorSeat, form, request.parse, answer => source.answer(decision.id, answer), request.grimoireCapability, spyRecords);
       }
       if (decision) journal.opened(decision);
       const reference = (decision?.question as { reference?: { winner?: unknown } } | undefined)?.reference;

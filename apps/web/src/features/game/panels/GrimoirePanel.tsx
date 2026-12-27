@@ -97,7 +97,7 @@ export function GrimoirePreparation({ decision, snapshot, send, begin, action, n
         : <div className="button-row">{players.map(p => <button key={p.seat} type="button" onClick={() => open(p.seat)}>编辑{p.seat}号</button>)}</div>
         : <p><GameText text={`将向 ${playerName(decision.actorSeat ?? 0,snapshot.seats.find(seat=>seat.number===decision.actorSeat)?.name)} 展示魔典`} seats={snapshot.seats} /></p>}
     </div>
-    {form.canShowBluffs && !form.editable && <label className="checkbox-row live-book-bluffs">
+    {form.canShowBluffs && !form.editable && <label className="checkbox-row grimoire-bluffs">
       <input type="checkbox" checked={showBluffs} disabled={blocked} onChange={event => setShowBluffs(event.target.checked)} />
       同时展示恶魔伪装
     </label>}

@@ -27,7 +27,7 @@ export function createGrimoireAccess(deps: {
   let members: readonly Member[] = [];
   let active: { decisionId: DecisionId; gameId: string; night: number; role: string; incarnation: number | undefined;
     capability: GrimoireCapability; owner: AccountId; seat: number; form: DisplayForm; parse(answer: unknown): unknown; settle(answer: unknown): void;
-    liveSpy: boolean; showBluffs?: boolean;
+    spyRecords: boolean; showBluffs?: boolean;
     id?: string; mode?: 'live' | 'prepared'; answer?: unknown; prepared?: readonly GrimoireSeat[]; viewing: boolean; deadline?: number } | undefined;
   // Retain only the completion identity, never rows, prepared answers or capabilities.
   let completion: { gameId: string; night: number; role: string; incarnation: number | undefined; owner: AccountId; seat: number } | undefined;
@@ -70,13 +70,13 @@ export function createGrimoireAccess(deps: {
     truthfulPlayers,
     syncMembers(next: readonly Member[]) { members = next.map(member => ({ ...member })); validate(); },
     begin(decisionId: DecisionId, seat: number, form: DisplayForm, parse: (answer: unknown) => unknown, settle: (answer: unknown) => void,
-      capability?: GrimoireCapability, liveSpy = false) {
+      capability?: GrimoireCapability, spyRecords = false) {
       end(); completion = undefined;
       const state = deps.state(), player = state.players.find(row => row.seat === seat);
       const owner = members.find(member => member.seat === seat)?.accountId;
       if (!owner || !player || !abilityPresent(state, deps.registry, player) || !capability?.valid() || !capability.project(truthfulPlayers())) { settle({ confirmed: true, ...(form.editable ? { players: form.players } : {}) }); return; }
       active = { decisionId, gameId: state.gameId, night: state.dayNumber, role: player.role, incarnation: player.status.ability?.incarnation,
-        capability, owner, seat, form, parse, settle, liveSpy, viewing: false }; deps.changed();
+        capability, owner, seat, form, parse, settle, spyRecords, viewing: false }; deps.changed();
     },
     approve(id: DecisionId, answer: unknown): boolean {
       validate(); if (!active || active.decisionId !== id) return false;
@@ -85,7 +85,7 @@ export function createGrimoireAccess(deps: {
       try { parsed = active.parse(answer) as typeof parsed; }
       catch { throw new RoomError('invalid-decision-answer', '请检查本次展示内容'); }
       active.answer = parsed; active.mode = active.form.editable ? 'prepared' : 'live';
-      active.showBluffs = active.liveSpy && active.form.canShowBluffs && (answer as { showBluffs?: unknown }).showBluffs === true;
+      active.showBluffs = active.spyRecords && active.form.canShowBluffs && (answer as { showBluffs?: unknown }).showBluffs === true;
       if (active.mode === 'prepared') active.prepared = structuredClone(parsed.players!);
       const accepted = active;
       const release = () => {
@@ -124,7 +124,7 @@ export function createGrimoireAccess(deps: {
       const storyteller = viewer.kind === 'storyteller';
       if (!storyteller && !(viewer.kind === 'player' && viewer.seat === active.seat && account === active.owner)) return;
       const players = active.id && active.viewing && !storyteller ? visiblePlayers() : undefined;
-      const records = players && active.liveSpy && active.mode === 'live'
+      const records = players && active.spyRecords && active.mode === 'live'
         ? grimoireRecords(deps.state(), players, deps.registry, active.showBluffs === true) : undefined;
       return { state: !active.id ? 'awaiting' : active.viewing ? 'viewing' : 'ready', actorSeat: active.seat,
         ...(active.id ? { id: active.id, deadline: active.deadline } : {}), ...(players ? { players } : {}), ...(records ? { records } : {}) };
