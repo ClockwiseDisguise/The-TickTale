@@ -45,12 +45,11 @@ export async function handleFriendsRoutes(
   }
 
   if (path === '/api/friends/pending-count' && method === 'GET') {
-    const [banner, requests, invitations] = await Promise.all([
-      deps.siteBanner.read(),
+    const [requests, invitations] = await Promise.all([
       deps.friends.countIncomingRequests(actor.id),
       deps.invitations ? deps.invitations.countIncoming(actor.id) : 0,
     ]);
-    sendJson(res, 200, friendPendingCountResponseSchema.parse({ requests, invitations, ...(banner.content && { banner }) }));
+    sendJson(res, 200, friendPendingCountResponseSchema.parse({ requests, invitations }));
     return true;
   }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { canEditAiSpeech, guestAiRestricted, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
@@ -6,7 +6,8 @@ import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
 import { AiConfigAlert, AiPlayersLink, ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type AiConfigIssue, type StorytellerSwitchProps } from './SetupControls';
 
-export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryteller, onTakeStoryteller, aiConfigIssue, aiTrialMaxSeats, aiSourceSummary, onConfigureAi, onStartGame }: StorytellerSwitchProps & {
+export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryteller, onTakeStoryteller, aiConfigIssue, aiTrialMaxSeats, aiSourceSummary, onConfigureAi, onStartGame, notice }: StorytellerSwitchProps & {
+  notice?: ReactNode;
   snapshot: RoomSnapshot;
   send: SendCommand;
   onOpenMembers?(): void;
@@ -72,6 +73,7 @@ export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryte
     {canConfigure && <section className="setup-readiness">
       <h3>开场检查</h3>
       <ul>{checklist.map(item => <li key={item.text} className={item.done ? 'complete' : ''}><span>{item.done ? <Check size={13} /> : <span />}</span>{item.text}</li>)}</ul>
+      {notice}
       <button type="button" className="button button--primary button--wide"
         disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !snapshot.canStartGame}
         onClick={() => (onStartGame ? onStartGame() : send({ type: 'distribute' }))}>

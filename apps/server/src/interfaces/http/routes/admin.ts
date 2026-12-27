@@ -4,13 +4,13 @@ import type {
   AvatarFrameService, BubbleThemeService, CardBackService, InvitationCodeService,
 } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
-import type { CaptchaSettings, SiteBannerStore } from '@ticktale/persistence';
+import type { CaptchaSettings } from '@ticktale/persistence';
 import type { RoomAdministration } from '@ticktale/room';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
   adminAdmissionPluginListResponseSchema, adminAdmissionPluginResponseSchema,
   adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema,
-  siteBannerSchema, updateSiteBannerSchema, adminCaptchaSettingsSchema, adminCardBackListResponseSchema,
+  adminCaptchaSettingsSchema, adminCardBackListResponseSchema,
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
   adminServerStatusResponseSchema, adminUsageQuerySchema, adminUsageResponseSchema,
   adminGuestUsageQuerySchema, adminGuestUsageResponseSchema, type AdminGuestUsageQuery, type AdminGuestUsageResponse,
@@ -48,7 +48,6 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
   readonly admissions: AdmissionSettings;
-  readonly siteBanner: SiteBannerStore;
   readonly captchaSettings: CaptchaSettings;
   readonly aiPresets: AiPresetService;
   readonly avatarFrames: AvatarFrameService;
@@ -504,20 +503,6 @@ export async function handleAdminRoutes(
     return true;
   }
 
-  if (path === '/api/admin/banner' && (method === 'GET' || method === 'PATCH')) {
-    const actor = await requireAdmin(req, deps);
-    guardRateLimitKey(limiter, `admin:${actor.id}`);
-    if (method === 'GET') {
-      sendJson(res, 200, siteBannerSchema.parse(await deps.siteBanner.read()));
-    } else {
-      const { content } = parseBody(updateSiteBannerSchema, await readJsonBody(req, deps.bodyLimitBytes));
-      const banner = await deps.siteBanner.update(content, actor.id);
-      logAction(deps.logger, actor.id, 'banner.update', 'site');
-      sendJson(res, 200, siteBannerSchema.parse(banner));
-    }
-    return true;
-  }
-
   if (method === 'PATCH' && path === '/api/admin/captcha') {
     const actor = await requireAdmin(req, deps);
     guardRateLimitKey(limiter, `admin:${actor.id}`);
@@ -595,7 +580,7 @@ function queryObject(url: URL, numericKeys: readonly string[]): Record<string, u
   return output;
 }
 
-function logAction(logger: Logger | undefined, actorId: AccountId, action: string, targetId: string): void {
+export function logAction(logger: Logger | undefined, actorId: AccountId, action: string, targetId: string): void {
   (logger ?? consoleLogger).info(`admin action ${JSON.stringify({ actorId, action, targetId })}`);
 }
 

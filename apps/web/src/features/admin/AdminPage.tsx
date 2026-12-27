@@ -22,7 +22,7 @@ import { AiTrial } from './AiTrial';
 import { AvatarFrames } from './AvatarFrames';
 import { BubbleThemes } from './BubbleThemes';
 import { CardBacks } from './CardBacks';
-import { BannerPanel } from './BannerPanel';
+import { AdminNotices } from './AdminNotices';
 import { ServerStatus } from './ServerStatus';
 import { VoiceAdmin } from './VoiceAdmin';
 import { FilteredGames, GameArchive } from '../records/GameArchive';
@@ -243,7 +243,8 @@ function AdminWorkspace({ profile, onHome }: { profile: UserProfile; onHome(): v
         : tab === 'voice' ? <VoiceAdmin />
         : tab === 'games' ? <GameArchive key={gameId} initialGame={gameId || undefined} onDenied={revokeArchive} onDebug={openDebug} />
         : tab === 'traces' ? <LlmRequests key={gameId} gameId={gameId} onDenied={revokeArchive} onGame={openGame} />
-        : tab === 'admission' ? <AdmissionPanel /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'aiTrial' ? <AiTrial /> : tab === 'banner' ? <BannerPanel /> : tab === 'status' ? <ServerStatus /> : <>
+        : tab === 'notices' ? <AdminNotices />
+        : tab === 'admission' ? <AdmissionPanel /> : tab === 'avatarFrames' ? <AvatarFrames /> : tab === 'bubbleThemes' ? <BubbleThemes /> : tab === 'cardBacks' ? <CardBacks /> : tab === 'aiPresets' ? <AiPresets /> : tab === 'aiTrial' ? <AiTrial /> : tab === 'status' ? <ServerStatus /> : <>
       <div className="records-toolbar">
         <div className="admin-section-heading"><h2>{tab === 'accounts' ? '账号管理' : '房间管理'}</h2>
           <p>{tab === 'accounts' ? '检索账号并管理资料与登录状态。' : '当前联机房间按最近更新时间排序，时间为北京时间。'}</p>

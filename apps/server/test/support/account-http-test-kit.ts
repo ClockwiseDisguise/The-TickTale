@@ -20,6 +20,7 @@ import { createHttpHandler } from '../../src/interfaces/http/handler.js';
 import type { HttpConfig } from '../../src/interfaces/http/dependencies.js';
 
 export interface AccountHttpTestKitOptions {
+  readonly now?: () => number;
   /**
    * 覆盖默认白名单（仅 open）。回调拿到与 AccountServices 共用的邀请码服务实例，
    * 邀请码插件的消耗与回滚才会落在同一份仓库视图上。
@@ -33,7 +34,7 @@ export function createAccountHttpTestKit() {
   const running: { close(): Promise<void> }[] = [];
 
   async function startServer(overrides: Partial<HttpConfig> = {}, options: AccountHttpTestKitOptions = {}) {
-    const now = () => 1_000_000;
+    const now = options.now ?? (() => 1_000_000);
     const repository = createInMemoryAccountRepository();
     for (const role of ['admin', 'user'] as const) {
       await repository.insert({
@@ -71,7 +72,7 @@ export function createAccountHttpTestKit() {
       aiSettingsRateLimit: { max: 1_000, windowMs: 60_000 },
       recordsRateLimit: { max: 1_000, windowMs: 60_000 },
       aiSettingsBodyLimitBytes: 32 * 1024,
-      ...overrides, ...services, captcha,
+      ...overrides, ...services, captcha, now: options.now,
       scriptsRateLimit: overrides.scriptsRateLimit ?? { max: 1_000, windowMs: 60_000 },
       logger: { info() {}, warn() {}, error() {} },
     }));

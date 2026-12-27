@@ -1,4 +1,5 @@
-import { siteBannerSchema, adjustAccountAiTrialResponseSchema, adminAccountListResponseSchema, adminAccountResponseSchema, adminAdmissionPluginListResponseSchema, adminAdmissionPluginResponseSchema, adminAiPresetListResponseSchema, adminAiTrialOverviewSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema, adminCaptchaSettingsSchema, adminCardBackListResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, adminServerStatusResponseSchema, aiPresetResponseSchema, aiSettingsTestResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema, cardBackResponseSchema, deleteAiPresetResponseSchema, deleteAvatarFrameResponseSchema, deleteBubbleThemeResponseSchema, deleteCardBackResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
+import { adjustAccountAiTrialResponseSchema, adminAccountListResponseSchema, adminAccountResponseSchema, adminAdmissionPluginListResponseSchema, adminAdmissionPluginResponseSchema, adminAiPresetListResponseSchema, adminAiTrialOverviewSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema, adminCaptchaSettingsSchema, adminCardBackListResponseSchema, adminRoomListResponseSchema, adminRoomResponseSchema, adminServerStatusResponseSchema, aiPresetResponseSchema, aiSettingsTestResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema, cardBackResponseSchema, deleteAiPresetResponseSchema, deleteAvatarFrameResponseSchema, deleteBubbleThemeResponseSchema, deleteCardBackResponseSchema, invitationCodeListResponseSchema, invitationCodeResponseSchema } from '@ticktale/protocol';
+import { adminNoticeListSchema, adminNoticeSchema, type AdminNotice, type NoticeInput } from '@ticktale/protocol';
 import type { AdjustAccountAiTrialRequest, AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateAiPresetRequest, CreateAvatarFrameRequest, CreateBubbleThemeRequest, CreateCardBackRequest, CreateInvitationCodeRequest, ReplaceBubbleThemeImageRequest, ReplaceCardBackImageRequest, TestAdminAiTrialConfigRequest, UpdateAdmissionPluginRequest, UpdateAdminAiTrialConfigRequest, UpdateAiPresetRequest, UpdateAvatarFrameRequest, UpdateBubbleThemeRequest, UpdateCardBackRequest } from '@ticktale/protocol';
 import { http } from '../../shared/network';
 
@@ -44,5 +45,13 @@ export const updateAiTrialConfig = async (input: UpdateAdminAiTrialConfigRequest
 export const testAiTrialConfig = async (input: TestAdminAiTrialConfigRequest) => aiSettingsTestResponseSchema.parse(await http('/admin/ai-trial/test', input));
 export const adjustAccountAiTrial = async (accountId: string, input: AdjustAccountAiTrialRequest) => adjustAccountAiTrialResponseSchema.parse(await http(`/admin/ai-trial/accounts/${encodeURIComponent(accountId)}`, input, 'PATCH'));
 
-export const readBanner = async () => siteBannerSchema.parse(await http('/admin/banner'));
-export const updateBanner = async (content: string) => siteBannerSchema.parse(await http('/admin/banner', { content }, 'PATCH'));
+export const listNotices = async () => adminNoticeListSchema.parse(await http('/admin/notices'));
+export const noticeHistory = async (id: string) => adminNoticeListSchema.parse(await http(`/admin/notices/${encodeURIComponent(id)}/history`));
+export async function saveNotice(input: NoticeInput, previous?: AdminNotice) {
+  const result = previous
+    ? await http(`/admin/notices/${encodeURIComponent(previous.id)}`, { revision: previous.revision, input }, 'PATCH')
+    : await http('/admin/notices', input);
+  const saved = adminNoticeSchema.parse(result);
+  window.dispatchEvent(new Event('ticktale:notices-changed'));
+  return saved;
+}

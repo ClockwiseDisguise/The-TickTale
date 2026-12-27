@@ -1,5 +1,5 @@
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronRight, Dices, Moon, Users, X } from 'lucide-react';
 import { useLive } from '../../single-player/live-storytelling/context';
 import type { ScriptDto } from '@ticktale/protocol';
@@ -66,7 +66,7 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
   </div>;
 }
 
-export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onClose, onOpenSeats, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller }: PanelProps & StorytellerSwitchProps & { confirm: AskConfirm; distribute(): void; onClose?(): void; onOpenSeats?(): void; onOpenMembers?(): void }) {
+export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onClose, onOpenSeats, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller, notice }: PanelProps & StorytellerSwitchProps & { notice?: ReactNode; confirm: AskConfirm; distribute(): void; onClose?(): void; onOpenSeats?(): void; onOpenMembers?(): void }) {
   const live = useLive();
   const showSetup = !live || !!snapshot.script;
   const compact = useViewportMatch(compactViewportQuery);
@@ -131,6 +131,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onCl
     </ExtraSettings></>}
     {!locked && showSetup && <section className="setup-readiness">
       {(!live || hasPresets || snapshot.canRandomize === false) && <SetupIssues snapshot={snapshot} />}
+      {notice}
       <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button>
     </section>}
     {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}

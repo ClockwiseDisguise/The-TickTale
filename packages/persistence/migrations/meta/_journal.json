@@ -351,6 +351,13 @@
       "when": 1798304600000,
       "tag": "0049_site_banner",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798304700000,
+      "tag": "0050_notice_revisions",
+      "breakpoints": true
     }
   ]
 }

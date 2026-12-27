@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SiteBanner } from '@ticktale/protocol';
 import { friendsApi } from './remoteTransport';
 
-export type FriendNotifications = { requests: number; invitations: number; banner?: SiteBanner | undefined };
+export type FriendNotifications = { requests: number; invitations: number };
 const empty: FriendNotifications = { requests: 0, invitations: 0 };
 
 /** Shared wording for the badge tooltip and accessible names. */

@@ -15,6 +15,7 @@ import { notify } from '../shared/ui/useToast';
 import { ToastViewport } from '../shared/ui/ToastViewport';
 import { remoteLogout } from '../features/account/remoteTransport';
 import { MascotLayer } from '../features/live2d/MascotLayer';
+import { NoticeProvider, RoomNotice } from '../features/notices/Notices';
 import { checkRemoteRoom } from '../features/lobby/roomsApi';
 import { SinglePlayerPage, type SinglePlayerMode } from '../features/single-player/SinglePlayerPage';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
@@ -66,6 +67,7 @@ function RoomGate({ room, preparedStatus, onLeave, children }: { room: RoomEntry
   if (status === 'checking') return <LoadingScreen />;
   if (status !== 'ready') return <main className="fatal-error panel">
     <h1>{status === 'closed' ? '这场故事已经结束' : '暂时无法恢复房间'}</h1>
+    {status === 'error' && <RoomNotice mode="online" setup voice={false} ai={false} />}
     <p>{status === 'closed' ? '房间已解散、登录已失效，或你已离开。返回大厅即可重新创建或加入。' : '读取房间状态时遇到了问题，请返回大厅重试。'}</p>
     <button className="button button--primary" onClick={onLeave}>返回大厅</button>
   </main>;
@@ -204,7 +206,10 @@ export function App({ roomHeadingControl }: AppProps = {}) {
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {singlePlayer ? <SinglePlayerPage key={singlePlayer} initialMode={singlePlayer} onLeave={() => void leaveRoom()} /> : room ? <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFriends={() => {
+    {singlePlayer ? <NoticeProvider accountId={readSessionProfile()?.id}>
+      <SinglePlayerPage key={singlePlayer} initialMode={singlePlayer} onLeave={() => void leaveRoom()} />
+    </NoticeProvider> : room ? <NoticeProvider accountId={room.profile.guest ? undefined : room.profile.id}>
+      <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFriends={() => {
       pushView({ accountPage: 'friends' }, '#friends');
       setRoom(null); setPreparedRoom(null); setPage('friends'); window.scrollTo(0, 0);
     }} onProfile={() => {
@@ -216,7 +221,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     }} onAiSettings={() => {
       pushView({ accountPage: 'settings' }, '#settings/ai');
       setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
-    }} />}</RoomGate> : <AccountLobby key={sessionEpoch} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => {
+    }} />}</RoomGate></NoticeProvider> : <AccountLobby key={sessionEpoch} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => {
       entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null);
       setSinglePlayer(mode);
       pushView({ surface: 'single-player' }, `#single-player/${mode}`);

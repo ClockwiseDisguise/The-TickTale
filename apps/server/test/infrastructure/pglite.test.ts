@@ -87,7 +87,12 @@ describe('account HTTP API with the in-process PGlite database', () => {
       try {
         // A second server or account CLI must fail before it can touch the live WAL.
         await expect(createAccountContainer(cfg, silentLogger)).rejects.toThrow('PGlite 数据目录已被占用');
-        await first.siteBanner.update('维护提醒', 'admin-1' as AccountId);
+        const entry = { id: 'notice', revision: 1, document: { summary: '维护提醒' }, releaseVersion: null };
+        expect(await first.notices.append(entry)).toBe('saved');
+        expect(await first.notices.append({ ...entry, id: 'release', releaseVersion: '0.1.0' })).toBe('saved');
+        expect(await first.notices.append({ ...entry, revision: 2, releaseVersion: '0.1.0' })).toBe('duplicate-version');
+        expect(await first.notices.append({ ...entry, revision: 2, document: { summary: '已延期' } })).toBe('saved');
+        expect(await first.notices.append({ ...entry, revision: 2 })).toBe('conflict');
         expect(first.captchaSettings.enabled).toBe(true);
         await first.captchaSettings.setEnabled(false, 'admin-1' as AccountId);
         await first.admissions.setEnabled('open', false, 'admin-1' as AccountId);
@@ -101,7 +106,8 @@ describe('account HTTP API with the in-process PGlite database', () => {
         expect(await next.admissions.resolve('open')).toBeUndefined();
         await next.admissions.setEnabled('open', true, 'admin-2' as AccountId);
         expect((await next.admissions.effective()).map((plugin) => plugin.descriptor.id)).toEqual(['open']);
-        expect((await next.siteBanner.read()).content).toBe('维护提醒');
+        expect(await next.notices.history('notice')).toEqual([{ summary: '已延期' }, { summary: '维护提醒' }]);
+        expect(await next.notices.current()).toContainEqual({ summary: '已延期' });
         expect(next.captchaSettings.enabled).toBe(false);
         await next.captchaSettings.setEnabled(true, 'admin-2' as AccountId);
         expect(next.captchaSettings.enabled).toBe(true);
@@ -153,7 +159,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       administration: container.administration,
       invitationCodes: container.invitationCodes,
       admissions: container.admissions,
-      siteBanner: container.siteBanner,
+      notices: container.notices,
       captchaSettings: container.captchaSettings,
       aiPresets: container.aiPresets,
       aiSettings: container.aiSettings,

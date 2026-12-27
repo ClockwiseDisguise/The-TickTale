@@ -2,6 +2,7 @@ import { Activity, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, LogOut } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { AppHeader } from './AppHeader';
+import { LobbyNotice, NoticeProvider } from '../../features/notices/Notices';
 import { Modal } from '../../shared/ui/Modal';
 import { useToast } from '../../shared/ui/useToast';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
@@ -50,6 +51,7 @@ function pageHash(target: AccountPage, requestedHash?: string | null): string {
   const raw = location.hash.slice(1);
   const base = raw.split('?')[0] ?? '';
   if (target === 'invite' && readRoomInvite(location.hash) !== undefined) return location.hash;
+  if (target === 'lobby' && /^#notices(?:\/|$)/u.test(location.hash)) return location.hash;
   if (target === 'wiki' || target === 'settings' || target === 'admin') {
     if (base === target || base.startsWith(`${target}/`)) return `#${raw}`;
     if (requestedHash?.slice(1).split(/[/?]/)[0] === target) return requestedHash;
@@ -72,7 +74,7 @@ export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-2d' | 'lobby-3d' | '
 function welcomeTarget(target: AccountPage, current: UserProfile): AccountPage {
   if (current.guest) return needsLogin(target, current) ? 'login' : target;
   if (target !== 'lobby' || current.tutorialSeen !== false) return target;
-  if (location.hash.startsWith('#room/') || location.hash.startsWith('#single-player')) return target;
+  if (location.hash.startsWith('#room/') || location.hash.startsWith('#single-player') || /^#notices(?:\/|$)/u.test(location.hash)) return target;
   if (hashInvitationParams() !== null || readAuthorizedRoom()) return target;
   return 'welcome';
 }
@@ -286,11 +288,12 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     if (mode === 'live-storytelling') window.location.assign('/storyteller/');
     else onEnterSinglePlayer(mode);
   } : onEnterSinglePlayer;
-  return <div className="account-shell">
-    {page !== 'welcome' && !lobby3D && <AppHeader profile={account} onHome={() => navigate('lobby')}
+  return <NoticeProvider accountId={account?.id}><div className="account-shell">
+    {page !== 'welcome' && !lobby3D && <AppHeader notices profile={account} onHome={() => navigate('lobby')}
       onLogin={loginEntry ? openLogin : undefined} onReturn={authPage ? cancelLogin : undefined}
       returnLabel={!returnPage.current || returnPage.current === 'lobby' || returnPage.current === 'lobby-2d' ? '返回大厅' : '返回上页'}
       onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onWelcome={() => navigate('welcome')} onLogout={() => setLogoutStep(1)} />}
+    {(authPage || page === 'invite') && <LobbyNotice />}
     <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在加载…" fill /></main>}>
       {authPage || clockPage || page === 'invite' ? <LobbyHome profile={clockPage ? account : null} publicLobby={clockPage && !account} onNavigate={navigate} onEnterSinglePlayer={singlePlayer} activeRoom={activeRoom} onResume={resume}
         authForm={page === 'invite' ? <RoomInvitation key={inviteToken} token={inviteToken} profile={profile} activeRoom={activeRoom} onProfile={acceptIdentity}
@@ -322,5 +325,5 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
         : activeRoom?.viewer === 'storyteller' ? '你是说书人。如果已经开局，退出会解散房间。'
         : '想保留座位，请留在大厅。'}</p>}
     </Modal>}
-  </div>;
+  </div></NoticeProvider>;
 }

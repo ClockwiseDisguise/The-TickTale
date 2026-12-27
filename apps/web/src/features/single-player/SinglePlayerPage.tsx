@@ -8,6 +8,7 @@ import { saveSession } from '../../shared/session';
 import type { UserProfile } from '../../shared/types';
 import { actorStorageKey, SimulationSession } from './session';
 import { loadSimulationWorkspace } from '../lobby/preloadPages';
+import { RoomNotice } from '../notices/Notices';
 import { notify } from '../../shared/ui/useToast';
 
 const GuestTable = lazy(() => import('./GuestStorytellerPage').then(module => ({ default: module.GuestStorytellerPage })));
@@ -87,6 +88,7 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
   if (guest) return <GuestTable mode={mode} onHome={onLeave} />;
   if (!loaded && !error) return <main className="loading-screen"><LoadingDots label={`正在准备${title}…`} /></main>;
   if (!loaded) return <main className="single-player-loading panel"><BookOpen size={36} /><h1>{title}</h1>
+    <RoomNotice mode={live ? 'storyteller' : 'simulation'} setup voice={false} ai={false} />
     <p role="alert">{error}</p><div className="button-row">
       <button className="button button--secondary" onClick={onLeave}>返回大厅</button>
       <button className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新连接</button>

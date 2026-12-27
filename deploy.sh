@@ -215,7 +215,14 @@ if [[ "$RESTART" == 1 ]]; then
   }
   trap on_signal INT TERM HUP
   warn "注意：重启会清空当前所有房间和对局（账号数据保留）"
+  snapshot="$REPO_DIR/scripts/maintenance-snapshot.sh"
+  if [[ -f "$snapshot" ]]; then
+    bash "$snapshot" publish "$STAGING" "$PORT" || warn "未能保存维护快照，继续发布。"
+  fi
   restart_server || die "部署已完成，但服务启动失败，请查看 journalctl -u $SERVICE"
+  if [[ -f "$STAGING/maintenance-owner" ]]; then
+    bash "$snapshot" clear "$STAGING" || warn "维护快照清理失败，请检查静态目录。"
+  fi
 else
   warn "已跳过重启：服务仍在运行旧代码。需要时手动重启后生效（systemctl restart $SERVICE）。"
 fi

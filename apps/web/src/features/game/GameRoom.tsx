@@ -4,6 +4,7 @@ import { useRoomPanels } from './room/useRoomPanels';
 import { useRoomCommands, type DepartureState } from './room/useRoomCommands';
 import { useRoomDialogs } from './room/useRoomDialogs';
 import { RoomWorkspaceLayout } from './room/RoomWorkspaceLayout';
+import { RoomNotice } from '../notices/Notices';
 import { useRoomMemberAccess, useSeatManagement } from './seats/useSeatManagement';
 import { GameSky, useSkyPhase } from './room/GameSky';
 import { GrimoireViewer } from '../grimoire/GrimoireViewer';
@@ -302,6 +303,16 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     scheduleFocus(() => panels.staticPanel.current?.focus());
   }
 
+  // 提醒只参与排版。私密展示、操作和表决期间让出空间，开场检查中直接显示影响。
+  const allowNotice = active && !tour && !publicDeclarationOpen && !live?.isShielded() && !dealing
+    && !selection && !blockingDialog && !snapshot.myAction?.canAnswer && snapshot.phase !== 'finished'
+    && !(snapshot.phase === 'day' && snapshot.dayStage === 'vote');
+  const notice = allowNotice && <RoomNotice setup={preparing}
+    mode={live ? 'storyteller' : simulation ? 'simulation' : 'online'}
+    voice={!simulation && !live && !exitGuest}
+    ai={snapshot.storytellerKind === 'ai' || snapshot.roomMembers.some(member => member.aiControlled)} />;
+  const atStart = preparing && (host || (snapshot.storytellerKind === 'ai' && snapshot.isRoomHost));
+
   function renderDynamicTab(tab: RoomTab, visible: boolean) {
     // 隐藏面板保留表单草稿，恢复可见时再订阅实时倒计时。
     const tabTime = visible && !tour ? now : now.read();
@@ -313,10 +324,10 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           onClearSeat={seats.clearReviewSeat} />;
       case 'settings':
         return snapshot.storytellerKind === 'ai'
-          ? <PublicSetupPanel snapshot={snapshot} send={send} onOpenMembers={openAiPlayers}
+          ? <PublicSetupPanel snapshot={snapshot} send={send} onOpenMembers={openAiPlayers} notice={notice}
             aiConfigIssue={aiConfigIssue} aiTrialMaxSeats={aiTrialMaxSeats} aiSourceSummary={aiSourceSummary} onConfigureAi={openAiSettings}
             onStartGame={seats.startGame} canTakeStoryteller={storyteller.canTakeStoryteller} onTakeStoryteller={storyteller.onTakeStoryteller} />
-          : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDialog({ kind: 'distribution' })}
+          : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDialog({ kind: 'distribution' })} notice={notice}
             onOpenSeats={selection ? undefined : openSeats} onOpenMembers={openAiPlayers}
             onClose={liveSettingsOpen ? () => setLiveSettingsOpen(false) : undefined}
             {...storyteller} />
@@ -394,6 +405,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       tour={tour} panels={panels} picker={picker} table={table}
       header={{
         roomTitle, roomHeadingControl, account: hideHeader ? undefined : localAccount, mobileAccount, leave, headerAction,
+        notice: atStart && dynamicTab === 'settings' && (!isCompactViewport || mobileView === 'dynamic') ? null : notice,
         grouped: !!live || (isCompactViewport && !simulation),
         renderTitle: details => renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot), details),
         seatDisplay: {

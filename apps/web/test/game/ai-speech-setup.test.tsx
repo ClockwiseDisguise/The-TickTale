@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameRoom } from '../../src/features/game/GameRoom';
+import { NoticeProvider } from '../../src/features/notices/Notices';
 import { PublicSetupPanel } from '../../src/features/game/preparation/PublicSetupPanel';
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
 import { hostSnapshot, playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
@@ -14,6 +15,27 @@ const radio = (name: string) => section().getByRole<HTMLInputElement>('radio', {
 const input = (name: string) => section().getByLabelText<HTMLInputElement>(name);
 const save = () => section().getByRole<HTMLButtonElement>('button', { name: '保存' });
 const openAdvanced = () => fireEvent.click(section().getByText('高级设置'));
+
+it('keeps the normal start command available inside a maintenance window and clears the strip for voting', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  mockResizeObserver();
+  const now = Date.now();
+  const summary = '重启时可能中断联机对局';
+  const notice = { kind: 'maintenance', id: 'soft-maintenance', revision: 1, reminderRevision: 1, updatedAt: now,
+    title: '计划维护', body: '', summary, scopes: ['online'], startsAt: now - 1000, endsAt: now + 600000,
+    outcome: 'planned', state: 'published', publishAt: now - 10000 };
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async url =>
+    Response.json(String(url).startsWith('/api/notices') ? { now, notices: [notice] } : {}));
+  const store = snapshotStore(playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, canStartGame: true }));
+  render(<NoticeProvider><GameRoom room={{ ...room, viewer: 'player' }} adapterFactory={() => store.adapter}
+    onLeave={() => {}} onProfile={() => {}} /></NoticeProvider>);
+  expect(await screen.findByText(summary)).toBeTruthy();
+  expect(store.commands).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: '开始对局' }));
+  expect(store.commands).toEqual([{ type: 'distribute' }]);
+  act(() => store.replace(playerSnapshot({ phase: 'day', dayStage: 'vote', rolesDealt: true })));
+  expect(screen.queryByText('计划维护时段')).toBeNull();
+});
 
 it('blocks AI-led game start from the first unsaved edit until the server echoes the save', () => {
   const send = vi.fn(() => true);

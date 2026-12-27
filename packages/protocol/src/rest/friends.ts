@@ -3,7 +3,7 @@ import { roomViewSchema } from '../dto/room.js';
 import {
   friendInvitationViewSchema, friendRequestViewSchema, friendSearchResultSchema, friendViewSchema,
 } from '../dto/friend.js';
-import { identifierSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { identifierSchema, visibleTextSchema } from '../schemas/common.js';
 
 /** 搜索词由账号域再做 NFC/长度/控制符校验；网络层只限制原始体积。 */
 export const friendSearchRequestSchema = z.strictObject({
@@ -35,13 +35,7 @@ export const friendRequestListResponseSchema = z.strictObject({
   incomingLimit: z.number().int().positive(),
 });
 /** 红点检查点一次取两类计数；详情仍走各自的列表接口。 */
-export const SITE_BANNER_LIMIT = 160;
-export const updateSiteBannerSchema = z.strictObject({ content: z.string().trim().max(SITE_BANNER_LIMIT) });
-export const siteBannerSchema = updateSiteBannerSchema.extend({ updatedAt: timestampSchema });
-export type SiteBanner = z.infer<typeof siteBannerSchema>;
-
 export const friendPendingCountResponseSchema = z.strictObject({
-  banner: siteBannerSchema.optional(),
   requests: z.number().int().nonnegative(),
   invitations: z.number().int().nonnegative(),
 });

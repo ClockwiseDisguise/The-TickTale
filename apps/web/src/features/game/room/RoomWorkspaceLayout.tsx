@@ -49,6 +49,7 @@ interface Props {
     renderTitle?(mobileDetails?: ReactNode): ReactNode;
     leave(): void;
     headerAction?: ReactNode;
+    notice?: ReactNode;
     grouped: boolean;
     seatDisplay: ComponentProps<typeof SeatDisplaySettings>;
   };
@@ -167,6 +168,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
           {live ? <>{roomMeta}{headerAction}{settings}</> : <>{headerAction}{roomMeta}</>}
         </div>
       </div>}
+      {header.notice}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
         <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">
           <div className="game-box__heading">

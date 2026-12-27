@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GuestStorytellerPage } from './features/single-player/GuestStorytellerPage';
+import { NoticeProvider } from './features/notices/Notices';
 import type { openGuestTable } from './features/single-player/guestApi';
 import { installInteractionFeedback } from './shared/feedback';
 import { installMobileInput } from './shared/mobileInput';
@@ -17,6 +18,6 @@ export function mountStoryteller(initialRequest: ReturnType<typeof openGuestTabl
   installInteractionFeedback();
   installMobileInput();
   createRoot(document.getElementById('root')!).render(
-    <StrictMode><GuestStorytellerPage initialRequest={initialRequest} /><ToastViewport /></StrictMode>,
+    <StrictMode><NoticeProvider><GuestStorytellerPage initialRequest={initialRequest} /></NoticeProvider><ToastViewport /></StrictMode>,
   );
 }

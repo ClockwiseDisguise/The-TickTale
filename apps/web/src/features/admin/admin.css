@@ -312,7 +312,3 @@
 .trace-group__body { border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .trace-group__body .trace-results { border: 0; border-radius: 0; margin: 0; }
 .trace-row--issue { background: color-mix(in srgb, var(--danger) 8%, transparent); }
-
-.banner-editor { display: grid; gap: 12px; max-width: 40rem; }
-.banner-editor textarea { min-height: 7rem; resize: vertical; }
-.banner-editor button { justify-self: start; }

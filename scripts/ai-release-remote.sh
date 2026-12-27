@@ -10,6 +10,8 @@ owner="$deploy_home/.ticktale-deploy-owner"
 pair="$deploy_home/backup/ticktale-previous-release"
 before="$pair/server"
 web_before="$pair/web"
+# Use the same optional helper before and after rsync, including on rollback.
+snapshot="$before/scripts/maintenance-snapshot.sh"
 backup="$deploy_home/backup/data-deploy-$id.tgz"
 drain="$root/.data/.release-drain"
 verification="$root/.data/.release-verify"
@@ -17,7 +19,14 @@ release_url='http://127.0.0.1:8787/api/health?release=1'
 exec 9>"$deploy_home/.ticktale-deploy.lock"
 flock -x 9
 owns_transaction() { [ -f "$owner" ] && [ "$(cat "$owner")" = "$id" ]; }
-release_transaction() { if owns_transaction; then rm -- "$owner"; fi; }
+release_transaction() {
+  if owns_transaction; then
+    if [ -f "$state/maintenance-owner" ]; then
+      bash "$snapshot" clear "$state" || echo '维护快照清理失败，请检查静态目录。' >&2
+    fi
+    rm -- "$owner"
+  fi
+}
 health() {
   for attempt in $(seq 1 30); do
     if curl -fsS http://127.0.0.1:8787/api/health >/dev/null; then return 0; fi
@@ -129,6 +138,9 @@ case "$1" in
     rsync -ac --delete --exclude '.data/' "$root/" "$before/"
     rsync -ac --delete "$web/" "$web_before/"
     printf '%s\n' "$id" > "$pair/deployment-id"
+    if [ "$service_state" = active ] && [ -f "$snapshot" ]; then
+      bash "$snapshot" publish "$state" || echo '未能保存维护快照，继续发布。' >&2
+    fi
     sudo systemctl stop ticktale
     (umask 077; tar czf "$backup" -C "$root" .data)
     tar tzf "$backup" >/dev/null

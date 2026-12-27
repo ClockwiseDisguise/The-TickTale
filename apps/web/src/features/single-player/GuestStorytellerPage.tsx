@@ -5,6 +5,7 @@ import { http, HttpFailure } from '../../shared/network';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Modal } from '../../shared/ui/Modal';
 import { GuestExit } from './guest';
+import { RoomNotice } from '../notices/Notices';
 import { guestBase, guestSimulationBase, manualProgressKey, openGuestTable, previousKey as storyProgressKey } from './guestApi';
 import { SimulationSession } from './session';
 import SimulationWorkspace from './SimulationWorkspace';
@@ -147,7 +148,9 @@ export function GuestStorytellerPage({ initialRequest, mode = 'live-storytelling
     else location.replace('/');
   }
   if (!loaded) return error ? <main className="single-player-loading panel">
-    <h1>{title}</h1><p role="alert">{error}</p><div className="button-row">
+    <h1>{title}</h1>
+    <RoomNotice mode={manual ? 'simulation' : 'storyteller'} setup voice={false} ai={false} />
+    <p role="alert">{error}</p><div className="button-row">
       <a className="button button--secondary" href="/">返回首页</a>
       <button type="button" className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新进入</button>
     </div>

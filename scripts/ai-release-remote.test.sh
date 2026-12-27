@@ -6,6 +6,8 @@ helper="$scripts/ai-release-remote.sh"
 tmp=$(mktemp -d)
 trap 'chmod -R u+w "$tmp"; rm -rf -- "$tmp"' EXIT
 export TICKTALE_DEPLOY_HOME="$tmp/home" TICKTALE_DEPLOY_WEB="$tmp/site/dist"
+export TICKTALE_MAINTENANCE_DIR="$tmp/maintenance"
+snapshot="$TICKTALE_MAINTENANCE_DIR/maintenance.json"
 export FIXTURE="$tmp"
 root="$TICKTALE_DEPLOY_HOME/ticktale"
 web="$TICKTALE_DEPLOY_WEB"
@@ -41,6 +43,9 @@ systemctl() {
 curl() {
   [ "$(cat "$FIXTURE/service")" = active ] || return 1
   case "${!#}" in
+    */api/notices/maintenance)
+      [ -f "$FIXTURE/notices" ] || return 1
+      cat "$FIXTURE/notices" ;;
     */api/health)
       [ ! -f "$FIXTURE/fail-health" ] || return 1
       echo '{"ok":true}' ;;
@@ -76,6 +81,20 @@ check_old() {
   [ ! -e "$root/.data/.release-verify" ]
   [ "$(cat "$root/.env")" = fixture-environment ]
 }
+write_notices() {
+  node -e '
+    const now = Date.now();
+    const item = {
+      kind: "maintenance", title: "维护预告", summary: "预计短暂中断", body: "", id: "one",
+      state: "published", publishAt: null, startsAt: now, endsAt: now + 60000, scopes: ["online"],
+      outcome: "planned", revision: 1, reminderRevision: 1, updatedAt: now, updatedBy: "private"
+    };
+    console.log(JSON.stringify({ now, expiresAt: now + 60000, notices: [
+      item, { ...item, state: "draft" }, { ...item, outcome: "cancelled" },
+      { ...item, publishAt: now + 60000 }, { ...item, kind: "announcement" }
+    ] }));
+  ' > "$tmp/notices"
+}
 
 # 1. Active unstamped instance (including extra files in web dir) can prepare, reject concurrent runs, and commit.
 mkdir -p "$web/lobby-demo"
@@ -93,31 +112,46 @@ run rollback 12-1
 [ ! -e "$drain" ] && [ ! -e "$root/.data/.release-verify" ]
 
 # 2. Failed health/release verification rolls back code, web, and database together.
+mkdir -p "$root/scripts" "$TICKTALE_MAINTENANCE_DIR"
+cp "$scripts/maintenance-snapshot.sh" "$root/scripts/"
+write_notices
 echo old > "$root/apps/web/dist/index.html"
 write_stamp "$old"
 run prepare 15-1
+node -e '
+  const snapshot = require(process.argv[1]);
+  if (snapshot.notices.length !== 1 || snapshot.notices[0].id !== "one" || "updatedBy" in snapshot.notices[0]) process.exit(1);
+' "$snapshot"
 candidate_files
 echo migrated > "$root/.data/ticktale/record"
 touch "$tmp/fail-release"
 reject run apply 15-1 "$candidate"
+[ -f "$snapshot" ]
 rm "$tmp/fail-release"
 run rollback 15-1
+[ ! -e "$snapshot" ]
 check_old
 [ "$(cat "$tmp/service")" = active ]
 
 # 3. Mismatched candidate revision or split web/server release.json is rejected and rolled back cleanly.
 run prepare 16-1
+[ -f "$snapshot" ]
+echo '{"manual":true}' > "$TICKTALE_MAINTENANCE_DIR/manual"
+mv "$TICKTALE_MAINTENANCE_DIR/manual" "$snapshot"
 candidate_files
 reject run apply 16-1 "$old"
 echo '{"revision":"bad"}' > "$web/release.json"
 reject run apply 16-1 "$candidate"
 run rollback 16-1
+[ "$(cat "$snapshot")" = '{"manual":true}' ]
+rm "$snapshot"
 check_old
 
 # 4. A previously stopped instance stays stopped on failure and preserves manual drain holds.
 echo inactive > "$tmp/service"
 echo manual > "$drain"
 run prepare 17-1
+[ ! -e "$snapshot" ]
 candidate_files
 run rollback 17-1
 [ "$(cat "$tmp/service")" = inactive ]
@@ -143,11 +177,28 @@ rsync -ac --delete "$root/apps/web/dist/" "$web/"
 echo '{"revision":"broken","playerProtocol":"obsolete"}' > "$root/apps/server/release.json"
 cp "$root/apps/server/release.json" "$web/release.json"
 echo active > "$tmp/service"
+echo '{"expiresAt":1}' > "$snapshot"
 run prepare 19-1
+grep -q '维护预告' "$snapshot"
 candidate_files
 run apply 19-1 "$candidate"
+[ ! -e "$snapshot" ]
 [ "$(cat "$web/index.html")" = candidate ]
 [ "$(cat "$root/.data/ticktale/record")" = original ]
 [ "$(cat "$root/.env")" = fixture-environment ]
 
-echo 'Verified simplified release prepare, candidate stamp check, health verification, and paired rollback.'
+# 7. A legacy, empty or expired endpoint never prevents a release or leaves a new snapshot.
+rm "$tmp/notices"
+run prepare 20-1
+[ ! -e "$snapshot" ]
+run rollback 20-1
+echo '{"now":1,"expiresAt":2,"notices":[{}]}' > "$tmp/notices"
+run prepare 21-1
+[ ! -e "$snapshot" ]
+run rollback 21-1
+echo '{"now":1,"expiresAt":253402300799999,"notices":[]}' > "$tmp/notices"
+run prepare 22-1
+[ ! -e "$snapshot" ]
+run rollback 22-1
+
+echo 'Verified release prepare, maintenance snapshots, candidate stamp check, health verification, and paired rollback.'

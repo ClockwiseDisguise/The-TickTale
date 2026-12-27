@@ -270,6 +270,39 @@ node scripts/ai-release.mjs verify "$revision" /srv/ticktale/apps/web/dist
 
 独立预览放在 `/srv/ticktale/previews`。在现有 Nginx 站点的 `server` 块引入[预览片段](../../../deploy/nginx/ticktale-previews.conf)，`/new-lobby.html`、`/lobby-demo/` 先查正式文件，再查预览目录。`/lobby-demo` 以 308 补尾斜杠。保留现有点文件拒绝规则，执行 `nginx -t` 后平滑重载并核对内容。手工上传到正式 Web 根会改变摘要，也可能在下次同步中被删除。
 
+### 停服期间的维护公告
+
+管理员在「后台管理 → 站点内容 → 公告与更新」或 `#admin/notices` 新建维护、更新日志和站内公告。保存草稿后可继续编辑，预览并确认后立即或定时公开。第一次升级会将非空的原「站内提醒」保留为重要站内公告。撤下或归档会停止公开，已有操作仍可在历史中查看。
+
+维护改期、范围变更、取消或恢复后，已收起旧提醒的玩家会看到新状态。房间在计划开始前 60、15、5 分钟分段提醒。更新日志默认采用构建时的工程版本号，实际上线后再确认发布。通过已完成维护的操作菜单可以撰写关联日志。
+
+管理员先发布维护计划，写明北京时间、受影响的玩法、重启是否中断联机对局，以及玩家应提前完成的操作。恢复后确认业务可用，再将公告标记为已完成。预计结束时间只用来提醒，超时会显示「等待确认恢复」。公告和静态页均不控制开局、重启、重连或跳转。
+
+**一次性配置。** 将[独立页面](../../../deploy/nginx/maintenance.html)和[精确路径配置](../../../deploy/nginx/ticktale-maintenance.conf)安装在发布目录之外。下例从仓库根执行，假设部署用户为 `admin`。按实际环境调整用户、目录及站点配置。Nginx 只需读取，部署用户须能在该目录写入和替换文件。不要把整个目录映射到公网。
+
+```bash
+sudo install -d -o admin -m 0755 /srv/ticktale/maintenance
+sudo install -m 0644 deploy/nginx/maintenance.html /srv/ticktale/maintenance/maintenance.html
+sudo install -m 0644 deploy/nginx/ticktale-maintenance.conf /etc/nginx/snippets/ticktale-maintenance.conf
+```
+
+在现有站点的 `server` 块加入 `include /etc/nginx/snippets/ticktale-maintenance.conf;`，执行 `sudo nginx -t && sudo systemctl reload nginx`。保留站点原有的安全响应头和点文件保护。自定义外置目录时同步调整片段中的 `root` 和部署脚本环境变量 `TICKTALE_MAINTENANCE_DIR`。页面或配置更新后需重新安装对应文件。检查 `/maintenance.html` 返回 HTML，`/maintenance.json` 在没有快照时返回 404，有快照时返回 JSON，两者均带 `Cache-Control: no-store`。独立页面优先读取公开接口，接口不可用时再读取有效快照，均失败时提示暂时无法确认维护安排。
+
+**发布与回退。** 工作流在 `prepare` 完成代码备份、服务仍运行时，用上一版的[快照脚本](../../../scripts/maintenance-snapshot.sh)读取本机 `GET /api/notices/maintenance`，超时 2 秒。ZIP 脚本在重启前执行相同步骤，`--no-restart` 跳过。脚本只写入已公开、临近或正在维护的公告，先写同目录临时文件再原子替换。缺少目录、旧版本不支持、无匹配公告或取数失败均可继续部署。首次从不支持公告的版本升级时没有停机快照。部署成功或工作流回滚完成后，只清理本次写入且未被改动的文件。中断或恢复失败时，客户端按 `expiresAt` 忽略过期副本。下次保存可覆盖已过期快照。
+
+**验证。** 在独立验收站发布一条临近的维护公告，以部署用户执行下列命令。等待脚本写入后，核对内容没有草稿、撤下项、其他类型公告或操作人信息。在浏览器开发者工具中仅屏蔽 `/api/notices/maintenance` 请求并打开 `/maintenance.html`，应看到带保存时间的公告。清理后重新加载应提示暂时无法确认，解除屏蔽后应恢复实时公告。已有其他发布或手动快照时先等其结束。
+
+```bash
+read -r -p '输入验收站域名 ' site
+state=$(mktemp -d)
+bash scripts/maintenance-snapshot.sh publish "$state"
+curl -i "https://$site/maintenance.json"
+read -r -p '浏览器确认快照后按回车清理 ' _
+bash scripts/maintenance-snapshot.sh clear "$state"
+rm -f -- "${state:?}/maintenance-owner"
+rmdir -- "$state"
+```
+
 ### 单独使用 ZIP 脚本
 
 [deploy.sh](../../../deploy.sh)支持部署用户从完整仓库 ZIP 同步源码、安装、构建、发布 Web 并重启，运行 `bash deploy.sh --help` 查看选项。直接以部署用户执行，不能以 root 运行整个脚本。`--check` 增加类型检查，`--no-restart` 会留下新网页与旧服务进程并存。默认源目录和网页目录与工作流相同，`TICKTALE_REPO_DIR`、`TICKTALE_WEB_DIR`、`TICKTALE_SERVICE` 可覆盖。`TICKTALE_PORT` 只影响本机探测。
@@ -285,7 +318,7 @@ node scripts/ai-release.mjs verify "$revision" /srv/ticktale/apps/web/dist
 | 服务启动 | `pnpm --filter @ticktale/server start`，使用进程环境，运行主入口，不监听源码变更，不提供静态文件 |
 | 内容与构建 | `pnpm content:check` 检查 Wiki 和服务端玩家内容。`pnpm build` 校验 Wiki 并构建 `apps/web/dist` |
 | 类型与行为 | `pnpm typecheck`、`pnpm test:server`、`pnpm test:web`，确需全工作区时用 `pnpm test` |
-| 发布演练 | `node --test scripts/ai-release.test.mjs` 检查清单工具。Linux 下 `pnpm test:deploy` 调用[远端演练](../../../scripts/ai-release-remote.test.sh)，覆盖旧版升级、清单分裂、健康失败、停机初始化和配套恢复。文件、锁和归档使用真实工具，服务与 HTTP 采用测试替身 |
+| 发布演练 | `node --test scripts/ai-release.test.mjs` 检查清单工具。Linux 下 `pnpm test:deploy` 调用[远端演练](../../../scripts/ai-release-remote.test.sh)，覆盖旧版升级、维护快照的过滤与归属、清单分裂、健康失败、停机初始化和配套恢复。文件、锁和归档使用真实工具，服务与 HTTP 采用测试替身 |
 | 服务异常 | 先看 `systemctl status ticktale`、`journalctl -u ticktale -n 100 --no-pager`、本机健康与发布状态。再查目录锁、配置、迁移、资料摘要或代理。排查材料中隐去 Cookie、密钥、邀请码和未公开对局信息 |
 
 进一步定位可查[工程架构与导航](../../reference/platform/GameArchitecture.md)、[协议与主持恢复](../../reference/platform/CommunicationAndStorytellerDevelopment.md)及[AI 说书人](../../design/ai/storyteller.md)。

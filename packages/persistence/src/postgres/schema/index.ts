@@ -18,4 +18,4 @@ export { llmRequestRecords } from './llm-request-records.js';
 export { registrationSubjects } from './registration-subjects.js';
 export { storySaves, guestStorySaves, storyDemoHints } from './story-saves.js';
 export { modeUsage, guestVisits, guestEntries } from './mode-usage.js';
-export { siteBanner } from './site-banner.js';
+export { noticeRevisions } from './notices.js';

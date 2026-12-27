@@ -46,4 +46,4 @@ export { createInMemoryStorySaveRepository } from './memory/story-save-repositor
 export { MAX_UNFINISHED_STORY_SAVES, type StorySave, type StorySaveRepository } from './story-save.js';
 export { createRedisSessionStore } from './redis/session-store.js';
 export type { RedisCommands, RedisSessionStoreOptions } from './redis/session-store.js';
-export { createMemorySiteBanner, createPostgresSiteBanner, type SiteBannerStore } from './site-banner.js';
+export { createMemoryNotices, createPostgresNotices, type NoticeStore } from './notices.js';

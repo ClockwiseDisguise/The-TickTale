@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Bot, Compass, ScrollText, ShieldCheck, Trophy, Users } from 'lucide-react';
+import { APP_VERSION } from '../../shared/appVersion';
+import { VersionLink } from '../notices/Notices';
 import './about.css';
-
-const VERSION = 'v0.1';
 
 const features = [
   { icon: Users, title: '真人同桌', body: '创建房间并分享邀请链接，朋友填个昵称就能以游客身份同桌游玩。' },
@@ -33,7 +33,7 @@ export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome
         <p className="about-hero__lead">面向中文玩家的《血染钟楼》线上对局平台。无论好友同桌还是 AI 主持，皆可在此完成一场完整的昼夜推理。</p>
         <p className="about-hero__note">钟声之下，真假难辨。</p>
       </div>
-      <span className="about-hero__version">{VERSION}</span>
+      <VersionLink about />
     </header>
 
     <section className="about-section about-intro">
@@ -89,7 +89,7 @@ export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome
     <footer className="about-credits">
       <p>The TickTale 是非官方作品，与《血染钟楼》（Blood on the Clocktower）的出版方 The Pandemonium Institute 无隶属关系；角色名称与规则灵感归原作者所有。</p>
       <p>本站用于学习与娱乐，请支持正版游戏。</p>
-      <span>The TickTale · {VERSION}</span>
+      <span>The TickTale · v{APP_VERSION}</span>
     </footer>
   </main>;
 }

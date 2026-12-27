@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>维护公告 · The TickTale</title>
+  <style>
+    :root {
+      --ground:#111e27; --paper:#202c34; --ink:#fff8e6; --muted:#c8d2da;
+      --metal:#dfbd87; --line:#59626a; --button:#32291e;
+    }
+    @media (prefers-color-scheme:light) {
+      :root {
+        --ground:#eee9d8; --paper:#fbf6e7; --ink:#322e29; --muted:#5d5241;
+        --metal:#84582b; --line:#c9bfa4; --button:#fff9ea;
+      }
+    }
+    * { box-sizing:border-box }
+    body {
+      margin:0; padding:clamp(16px,5vw,56px) 16px;
+      min-height:100vh; min-height:100svh; display:grid; place-items:center;
+      color:var(--ink); background:radial-gradient(ellipse at 50% 15%,#b2854317,transparent 65%),var(--ground);
+      font:1rem/1.75 "Songti SC","SimSun",serif;
+    }
+    main {
+      width:min(100%,40rem); padding:clamp(20px,5vw,40px); border:1px solid var(--line);
+      outline:1px solid var(--line); outline-offset:-7px; background:var(--paper); border-radius:8px;
+      box-shadow:0 18px 60px #080f1626; overflow-wrap:anywhere;
+    }
+    header,footer,#status { text-align:center }
+    header { color:var(--metal); font:1.125rem Georgia,serif; letter-spacing:.08em }
+    svg { width:80px; display:block; margin:0 auto 12px }
+    h1 { font-size:1.75rem; color:var(--ink); letter-spacing:.12em; margin:10px 0 16px }
+    h2 { margin:4px 0; font-size:1.25rem; line-height:1.5 }
+    p { margin:8px 0 0; white-space:pre-wrap }
+    #status,.period { font-size:.9375rem; color:var(--muted) }
+    article { border-top:1px solid var(--line); margin-top:20px; padding-top:16px }
+    small { color:var(--metal); font-size:.9375rem }
+    .period { font-variant-numeric:tabular-nums }
+    footer { display:flex; justify-content:center; gap:12px; margin-top:24px; flex-wrap:wrap }
+    button,a {
+      border:1px solid var(--metal); border-radius:4px; font:inherit; line-height:1.5;
+      padding:10px 18px; text-decoration:none; cursor:pointer; color:var(--metal);
+    }
+    button { background:var(--metal); color:var(--button) }
+    :is(button,a):is(:hover,:focus-visible) { outline:2px solid var(--metal); outline-offset:3px }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor">
+        <circle cx="50" cy="50" r="48"/><circle cx="50" cy="50" r="44"/>
+        <circle cx="50" cy="50" r="39" stroke-width="6" stroke-dasharray="2 18.42" transform="rotate(-1.5 50 50)"/>
+        <path d="M30 38 50 50 76 35" stroke-width="3"/>
+        <path d="M50 21V79M21 50H79" opacity=".3"/>
+        <circle cx="50" cy="50" r="4" fill="currentColor"/>
+      </svg>
+      The TickTale
+      <h1>维护公告</h1>
+    </header>
+    <noscript>请启用 JavaScript 读取维护公告。</noscript>
+    <p id="status" role="status"></p>
+    <section id="notices" aria-label="维护安排"></section>
+    <footer><button type="button">重新查询</button><a href="/">返回游戏</a></footer>
+  </main>
+  <script>
+    const labels = { all:'全站', online:'联机对局', storyteller:'线下说书', simulation:'单人模拟', voice:'语音服务', ai:'AI 服务' };
+    const clock = new Intl.DateTimeFormat('zh-CN', {
+      timeZone:'Asia/Shanghai', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+    });
+    const message = document.querySelector('#status');
+    const list = document.querySelector('#notices');
+    const button = document.querySelector('button');
+    let timer;
+
+    async function read(staticCopy) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2500);
+      try {
+        const response = await fetch(staticCopy ? '/maintenance.json' : '/api/notices/maintenance', {
+          credentials:'omit', cache:'no-store', signal:controller.signal,
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        const now = staticCopy ? Date.parse(response.headers.get('Date')) || Date.now() : data.now;
+        if (!Number.isSafeInteger(now) || !Number.isSafeInteger(data.expiresAt) || now >= data.expiresAt
+          || !Array.isArray(data.notices) || (staticCopy && !data.notices.length)) return;
+        return { data, now, staticCopy };
+      } catch {
+        return;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    function render(item, now) {
+      const article = document.createElement('article');
+      function add(tag, text, className = '') {
+        const element = document.createElement(tag);
+        element.className = className;
+        element.textContent = text;
+        article.append(element);
+      }
+      const phase = now < item.startsAt ? '维护预告' : now < item.endsAt ? '计划维护时段' : '等待确认恢复';
+      add('small', phase + ' · ' + item.scopes.map(scope => labels[scope]).join('、'));
+      add('h2', item.title);
+      add('p', clock.format(item.startsAt) + ' 至 ' + clock.format(item.endsAt) + '（预计，北京时间）', 'period');
+      add('p', item.summary);
+      if (item.body) add('p', item.body);
+      return article;
+    }
+
+    async function refresh() {
+      if (button.disabled) return;
+      button.disabled = true;
+      clearTimeout(timer);
+      if (!message.textContent) message.textContent = '正在读取维护公告…';
+      let delay = 60000;
+      try {
+        const result = await read(false) || await read(true);
+        if (!result) throw new Error();
+        const { data, now, staticCopy } = result;
+        const items = data.notices.filter(item => item.kind === 'maintenance' && item.state === 'published'
+          && item.outcome === 'planned' && (item.publishAt === null || item.publishAt <= now));
+        list.replaceChildren(...items.map(item => render(item, now)));
+        message.textContent = staticCopy
+          ? '暂时无法读取最新公告。以下为 ' + clock.format(data.now) + '（北京时间）保存的维护计划。'
+          : items.length ? '实际恢复时间以最新公告为准。' : '暂无临近或进行中的维护公告。';
+        delay = Math.min(delay, data.expiresAt - now);
+      } catch {
+        list.replaceChildren();
+        message.textContent = '暂时无法确认维护安排，请稍后再试。';
+      } finally {
+        button.disabled = false;
+        timer = setTimeout(refresh, Math.max(1000, delay));
+      }
+    }
+    button.addEventListener('click', refresh);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    refresh();
+  </script>
+</body>
+</html>

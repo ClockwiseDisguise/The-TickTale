@@ -3,6 +3,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Clock3, Compass, Drama, Feather, ScrollText, VenetianMask } from 'lucide-react';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import type { SinglePlayerMode } from '../single-player/SinglePlayerPage';
+import { LobbyNotice, VersionLink } from '../notices/Notices';
 import { ClockDial } from './ClockDial';
 import { ClockHeading } from './ClockHeading';
 import { CLOCK_RIM_EXTENT } from './ClockRingArtwork';
@@ -139,6 +140,7 @@ export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeR
         <p>{profile && !profile.guest ? `欢迎回来，${profile.displayName}` : '欢迎来到钟楼'}</p>
         <ClockHeading />
         <p className="clock-lobby__intro">找到你的座位。让谎言与真相，在今夜相遇。</p>
+        <LobbyNotice />
       </div>
 
       <section className="clock-deck" style={deckStyle} role="region" aria-roledescription="轮播" aria-label="大厅卡片轮播" data-clock-gesture="cards">
@@ -226,7 +228,7 @@ export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeR
       </div>}
       <p className="clock-stage__signature" aria-hidden="true">CHOOSE YOUR STORY<span>转动此刻，赴约今夜。</span></p>
     </div>
-    {browsing && <footer className="clock-lobby__footer"><button type="button" onClick={() => leave(() => onNavigate('about'))}>关于本站</button></footer>}
+    {browsing && <footer className="clock-lobby__footer"><VersionLink /><button type="button" onClick={() => leave(() => onNavigate('about'))}>关于本站</button></footer>}
     {browsing && <span className="sr-only" role="status" aria-live="polite">当前入口：{entry.name}</span>}
   </main>;
 }

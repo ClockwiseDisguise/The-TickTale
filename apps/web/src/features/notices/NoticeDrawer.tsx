@@ -1,0 +1,102 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Link2, RefreshCw, ScrollText, X } from 'lucide-react';
+import { formatNoticeTime, type Notice } from '@ticktale/protocol';
+import { NoticeArticle, noticeLabels, NoticeMeta } from './NoticeArticle';
+import type { useNoticeMarks, useNotices } from './useNotices';
+
+const filters = { all: '全部', ...noticeLabels };
+type Filter = keyof typeof filters;
+export type NoticeView = { filter: Filter; id?: string; room?: boolean };
+
+function CopyLink({ id }: { id: string }) {
+  const [result, setResult] = useState<'copied' | 'manual'>();
+  const url = new URL('/#notices/' + encodeURIComponent(id), location.origin).href;
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); setResult('copied'); }
+    catch { setResult('manual'); }
+  }
+  return <div className="notice-copy">
+    <button type="button" onClick={() => void copy()}>{result === 'copied' ? <><Check size={16} />链接已复制</> : <><Link2 size={16} />复制链接</>}</button>
+    {result === 'manual' && <input type="text" value={url} aria-label="请手动复制此链接" readOnly onFocus={e => e.target.select()} />}
+  </div>;
+}
+
+function related(item: Notice, record: Notice) {
+  return (item.kind === 'release' && item.maintenanceId === record.id)
+    || (record.kind === 'release' && record.maintenanceId === item.id);
+}
+
+export function NoticeDrawer({ view, change, close, feed, marks }: {
+  view: NoticeView; change(next: NoticeView): void; close(): void;
+  feed: ReturnType<typeof useNotices>; marks: ReturnType<typeof useNoticeMarks>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const position = useRef(0);
+  const { notices, now, loading, failed, fallback, refresh } = feed;
+  const selected = notices.find(n => n.id === view.id);
+  const list = notices.filter(n => view.filter === 'all' || view.filter === n.kind)
+    .sort((a, b) => (b.publishAt ?? b.updatedAt) - (a.publishAt ?? a.updatedAt));
+  const unavailable = failed || fallback;
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    const previous = document.activeElement;
+    el.showModal();
+    return () => {
+      el.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
+  useLayoutEffect(() => {
+    scroll.current!.scrollTop = view.id ? 0 : position.current;
+    scroll.current!.focus({ preventScroll: true });
+  }, [view.id, view.filter]);
+  useEffect(() => {
+    if (selected) marks.markRead(selected);
+  }, [selected, marks.markRead]);
+
+  return <dialog ref={dialog} className="notice-drawer" aria-label="公告与更新"
+    onKeyDown={event => event.stopPropagation()}
+    onCancel={event => { event.preventDefault(); close(); }}
+    onClick={event => {
+      if (event.target === event.currentTarget && event.clientX < event.currentTarget.getBoundingClientRect().left) close();
+    }}>
+    <header className="notice-head">
+      {view.id ? <button type="button" className="notice-back" onClick={() => change({ ...view, id: undefined })}><ArrowLeft size={18} />返回列表</button>
+        : <h2>公告与更新</h2>}
+      <button type="button" className="notice-close" aria-label="关闭公告与更新" onClick={close}><X size={21} /></button>
+    </header>
+    {!view.id && <nav aria-label="筛选公告" className="notice-filters">
+      {(Object.keys(filters) as Filter[]).map(filter => <button key={filter} type="button" aria-pressed={filter === view.filter}
+        onClick={() => { position.current = 0; change({ ...view, filter }); }}>{filters[filter]}</button>)}
+    </nav>}
+    {unavailable && <div className="notice-failure" role="status">
+      <span>{fallback ? '暂时无法连接，以下为此前发布的维护安排。' : '公告暂时无法更新。'}</span>
+      <button type="button" onClick={refresh} disabled={loading}><RefreshCw size={15} />重试</button>
+    </div>}
+    <div className="notice-scroll" ref={scroll} tabIndex={-1}>
+      {view.id ? selected ? <>
+        <NoticeArticle notice={selected} now={now} />
+        {notices.filter(n => related(selected, n)).map(n => <button type="button" className="notice-related" key={n.id}
+          onClick={() => change({ ...view, id: n.id })}><span>{n.kind === 'maintenance' ? '相关维护' : '相关更新'} · {n.title}</span><ArrowRight size={17} /></button>)}
+        <CopyLink id={selected.id} key={selected.id} />
+      </> : <p className="notice-empty">{loading ? '正在读取公告…' : unavailable ? '暂时无法查看这条公告。' : '这条公告不存在或已撤下。'}</p>
+        : list.length ? <ol className="notice-timeline">
+          {list.map(n => <li key={n.id}>
+            <button type="button" onClick={() => {
+              position.current = scroll.current!.scrollTop;
+              change({ ...view, id: n.id });
+            }}>
+              <NoticeMeta notice={n} now={now} />
+              <strong>{marks.unread(n) && <i className="notice-dot" aria-label="未读" role="img" />}{n.title}</strong>
+              {n.kind === 'maintenance' && n.outcome === 'planned' && <span className="notice-schedule">{formatNoticeTime(n.startsAt)} 至 {formatNoticeTime(n.endsAt)}（北京时间）</span>}
+              {n.title !== n.summary && <span className="notice-summary">{n.summary}</span>}
+              <ChevronRight className="notice-arrow" size={18} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </li>)}
+        </ol> : <div className="notice-empty"><ScrollText size={32} strokeWidth={1.2} aria-hidden="true" />
+          <p>{loading ? '正在读取公告…' : unavailable ? '暂时没有可用内容。' : '暂无' + (view.filter === 'all' ? '公告' : view.filter === 'maintenance' ? '维护安排' : filters[view.filter])}</p>
+        </div>}
+    </div>
+  </dialog>;
+}

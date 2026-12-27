@@ -16,7 +16,7 @@ import type {
   GameStatsRepository, GameStatsService, GameArchiveRepository, LlmRequestRepository,
   InvitationCodeRepository, InvitationCodeService, SessionService, SessionStore,
 } from '@ticktale/accounts';
-import { createMemorySiteBanner, type SiteBannerStore, createCaptchaSettings, createInMemoryAiTrialRepository, type CaptchaSettings } from '@ticktale/persistence';
+import { createMemoryNotices, type NoticeStore, createCaptchaSettings, createInMemoryAiTrialRepository, type CaptchaSettings } from '@ticktale/persistence';
 import type { AccountId } from '@ticktale/core';
 
 export interface AccountServices {
@@ -30,7 +30,7 @@ export interface AccountServices {
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
   readonly admissions: AdmissionSettings;
-  readonly siteBanner: SiteBannerStore;
+  readonly notices: NoticeStore;
   readonly captchaSettings: CaptchaSettings;
   readonly aiPresets: AiPresetService;
   readonly aiSettings: AiSettingsService;
@@ -43,7 +43,7 @@ export interface AccountServices {
 
 export interface AccountServiceOptions {
   readonly sessionTtlMs: number;
-  readonly siteBanner?: SiteBannerStore;
+  readonly notices?: NoticeStore;
   readonly captchaSettings?: CaptchaSettings;
   /** 组合根已装配并按白名单筛选的准入插件；注册表直接由它构造，这里不再校验 id。 */
   readonly admissionPlugins?: readonly AdmissionPlugin[];
@@ -169,7 +169,7 @@ export function createAccountServices(
   });
   return {
     gameArchive: records.gameArchive, llmRequests: records.llmRequests,
-    siteBanner: options.siteBanner ?? createMemorySiteBanner(now),
+    notices: options.notices ?? createMemoryNotices(),
     captchaSettings: options.captchaSettings ?? createCaptchaSettings(),
     async verifyAccountPassword(id, password) {
       const account = await repository.findById(id);
