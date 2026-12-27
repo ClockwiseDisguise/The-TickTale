@@ -97,19 +97,18 @@ it('does not mark old releases as new and clears new version dots only when the 
   expect(screen.queryByRole('button', { name: /有新版本/ })).toBeNull();
 });
 
-it('shows only relevant maintenance in rooms, repeats at thresholds, and stops on cancellation', async () => {
+it('shows relevant maintenance before dealing, repeats at thresholds, and stops on cancellation', async () => {
   vi.useFakeTimers();
-  const renderRoom = (voice: boolean, setup = false) => <NoticeProvider>
-    <RoomNotice mode="online" setup={setup} ai={false} voice={voice} />
+  const renderRoom = (voice: boolean) => <NoticeProvider>
+    <RoomNotice mode="online" setup ai={false} voice={voice} />
   </NoticeProvider>;
   const view = render(renderRoom(false));
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
   expect(screen.queryByRole('button')).toBeNull();
-  view.rerender(renderRoom(true, true));
+  view.rerender(renderRoom(true));
   expect(screen.getByText(maintenance.summary)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '收起提醒' }));
   expect(screen.queryByRole('button')).toBeNull();
-  view.rerender(renderRoom(true));
   vi.stubGlobal('fetch', async () => Response.json({ now: now + 40 * minute, notices }));
   await act(async () => { await vi.advanceTimersByTimeAsync(minute); });
   expect(screen.getByText('15 分钟后维护')).toBeTruthy();
@@ -177,7 +176,7 @@ it('keeps default and custom maintenance schedules independent, including start-
   const advance = reminderClock();
   render(<NoticeProvider>
     <section aria-label="大厅"><LobbyNotice /></section>
-    <section aria-label="房间"><RoomNotice mode="online" setup={false} ai={false} voice /></section>
+    <section aria-label="房间"><RoomNotice mode="online" setup ai={false} voice /></section>
   </NoticeProvider>);
   const lobby = within(screen.getByRole('region', { name: '大厅' }));
   const room = within(screen.getByRole('region', { name: '房间' }));
@@ -212,13 +211,20 @@ it('expires recovery banners at the configured hour and honors zero for cancella
   expect(screen.getByText('已取消')).toBeTruthy();
 });
 
-it('returns control to the game when the workspace hides reminders for a vote or handoff', async () => {
+it('closes room details at game start and stays silent through later reminders and maintenance', async () => {
   history.replaceState({}, '', '#room/123456');
-  const view = render(<NoticeProvider><RoomNotice mode="online" setup={false} ai={false} voice /></NoticeProvider>);
-  fireEvent.click(await screen.findByRole('button', { name: /分钟后维护/ }));
+  const advance = reminderClock();
+  const room = (setup: boolean) => <NoticeProvider><RoomNotice mode="online" setup={setup} ai={false} voice /></NoticeProvider>;
+  const view = render(room(true));
+  await advance(0);
+  fireEvent.click(screen.getByRole('button', { name: /分钟后维护/ }));
   expect(screen.getByRole('dialog', { name: '公告与更新' })).toBeTruthy();
-  view.rerender(<NoticeProvider><button>投票</button></NoticeProvider>);
+  view.rerender(room(false));
   expect(screen.queryByRole('dialog')).toBeNull();
+  for (const minutes of [0, 40, 10, 5]) {
+    await advance(minutes);
+    expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
+  }
   expect(location.hash).toBe('#room/123456');
 });
 

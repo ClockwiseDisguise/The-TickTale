@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Bell, ChevronRight, Megaphone, RefreshCw, Wrench, X } from 'lucide-react';
 import {
-  formatNoticeTime, maintenanceLobbyVisible, maintenanceRoomStage, noticeScopeLabels, noticeStatus,
+  formatNoticeTime, maintenanceLobbyVisible, maintenanceRoomStage, noticeStatus,
   noticeStatusLabels, reminderPolicyOf, type MaintenanceNotice, type Notice,
 } from '@ticktale/protocol';
 import { APP_VERSION } from '../../shared/appVersion';
@@ -25,23 +25,26 @@ function publicLink(): NoticeView | null {
   catch { return { filter: 'all' }; }
 }
 
-export function NoticeProvider({ accountId, children }: { accountId?: string; children: ReactNode }) {
-  const [view, setView] = useState(publicLink);
+export function NoticeProvider({ accountId, children, publicLinks = false }: {
+  accountId?: string; children: ReactNode; publicLinks?: boolean;
+}) {
+  const [view, setView] = useState(() => publicLinks ? publicLink() : null);
   const feed = useNotices(!!view);
   const marks = useNoticeMarks(accountId, feed.ready ? feed.now : undefined);
   const closeRoom = useCallback(() => setView(v => v?.room ? null : v), []);
   useEffect(() => {
+    if (!publicLinks) return;
     const change = () => setView(publicLink());
     window.addEventListener('hashchange', change);
     window.addEventListener('popstate', change);
     return () => { window.removeEventListener('hashchange', change); window.removeEventListener('popstate', change); };
-  }, []);
+  }, [publicLinks]);
   function close() {
     setView(null);
-    if (publicLink()) replaceView({ accountPage: 'lobby' }, '#lobby');
+    if (publicLinks && publicLink()) replaceView({ accountPage: 'lobby' }, '#lobby');
   }
   function change(next: NoticeView) {
-    if (publicLink()) replaceView({ accountPage: 'lobby' }, next.id ? '#notices/' + encodeURIComponent(next.id) : '#notices');
+    if (publicLinks && publicLink()) replaceView({ accountPage: 'lobby' }, next.id ? '#notices/' + encodeURIComponent(next.id) : '#notices');
     setView(next);
   }
   return <NoticeContext.Provider value={{ ...feed, ...marks, open: setView, closeRoom }}>
@@ -92,18 +95,17 @@ function shortLabel(item: MaintenanceNotice, now: number) {
   return remaining <= 60 ? remaining + ' 分钟后维护' : formatNoticeTime(item.startsAt) + ' 维护';
 }
 
-function Reminder({ state, item, stage, setup }: {
-  state: State; item: Notice; stage: string; setup?: boolean;
+function Reminder({ state, item, stage }: {
+  state: State; item: Notice; stage: string;
 }) {
   const Icon = item.kind === 'maintenance' ? Wrench : Megaphone;
   const label = item.kind === 'maintenance' ? shortLabel(item, state.now) : '重要公告';
   const planned = item.kind === 'maintenance' && item.outcome === 'planned';
   const finalRepeat = planned && item.startsAt > state.now && Number(stage) === reminderPolicyOf(item).repeatMinutes.at(-1);
-  const text = !planned ? item.title : setup || stage === 'lobby' ? item.summary
-    : item.scopes.map(s => noticeScopeLabels[s]).join('、');
+  const text = planned ? item.summary : item.title;
   const open = () => state.open({ filter: 'all', id: item.id, room: stage !== 'lobby' });
   return <div className={'notice-strip' + (stage !== 'lobby' ? ' notice-strip--room' : '')}
-    data-stage={stage} data-final-repeat={finalRepeat || undefined} data-setup={setup || undefined}>
+    data-stage={stage} data-final-repeat={finalRepeat || undefined} data-setup={stage !== 'lobby' || undefined}>
     <button type="button" className="notice-strip__main" onClick={open} aria-haspopup="dialog"
       aria-label={[label, ...new Set([item.title, text])].join('，')} title={item.title}>
       <Icon size={16} aria-hidden="true" /><strong>{label}</strong>
@@ -130,16 +132,16 @@ type RoomNoticeProps = {
 
 export function RoomNotice({ mode, setup, voice, ai }: RoomNoticeProps) {
   const state = useContext(NoticeContext);
-  // 切到行动、投票或递屏时工作台会移除提醒，已打开的详情也要让出操作区。
-  useEffect(() => state?.closeRoom, [state?.closeRoom]);
-  if (!state) return null;
+  // 即使玩家正在阅读，发牌时也要在绘制对局前关闭公告详情。
+  useLayoutEffect(() => setup ? state?.closeRoom : undefined, [setup, state?.closeRoom]);
+  if (!setup || !state) return null;
   const relevant = state.notices.filter((n): n is MaintenanceNotice =>
     n.kind === 'maintenance' && n.scopes.some(scope =>
       scope === 'all' || scope === mode || (scope === 'voice' && voice) || (scope === 'ai' && ai))
   );
   for (const item of relevant.sort(compare(state.now))) {
     const stage = maintenanceRoomStage(item, state.now);
-    if (stage !== null && state.visible(item, stage)) return <Reminder state={state} item={item} stage={stage} setup={setup} />;
+    if (stage !== null && state.visible(item, stage)) return <Reminder state={state} item={item} stage={stage} />;
   }
   return null;
 }

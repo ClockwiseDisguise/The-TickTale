@@ -288,7 +288,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     if (mode === 'live-storytelling') window.location.assign('/storyteller/');
     else onEnterSinglePlayer(mode);
   } : onEnterSinglePlayer;
-  return <NoticeProvider accountId={account?.id}><div className="account-shell">
+  return <NoticeProvider accountId={account?.id} publicLinks><div className="account-shell">
     {page !== 'welcome' && !lobby3D && <AppHeader notices profile={account} onHome={() => navigate('lobby')}
       onLogin={loginEntry ? openLogin : undefined} onReturn={authPage ? cancelLogin : undefined}
       returnLabel={!returnPage.current || returnPage.current === 'lobby' || returnPage.current === 'lobby-2d' ? '返回大厅' : '返回上页'}

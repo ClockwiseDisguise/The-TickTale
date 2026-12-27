@@ -7,6 +7,7 @@ import { PublicSetupPanel } from '../../src/features/game/preparation/PublicSetu
 import { SettingsPanel } from '../../src/features/game/preparation/SettingsPanel';
 import { hostSnapshot, playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
 import { mockResizeObserver } from '../fixtures/browser';
+import { mockDialogMethods } from '../fixtures/dialog';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -16,18 +17,20 @@ const input = (name: string) => section().getByLabelText<HTMLInputElement>(name)
 const save = () => section().getByRole<HTMLButtonElement>('button', { name: '保存' });
 const openAdvanced = () => fireEvent.click(section().getByText('高级设置'));
 
-it('keeps the normal start command available inside a maintenance window and clears the strip for voting', async () => {
+it('keeps start available during maintenance and removes the notice and its detail as soon as roles are dealt', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   mockResizeObserver();
+  mockDialogMethods();
   const now = Date.now();
-  const summary = '重启时可能中断联机对局';
+  const summary = '维护期间联机对局可能中断。';
   const notice = { kind: 'maintenance', id: 'soft-maintenance', revision: 1, reminderRevision: 1, updatedAt: now,
     title: '计划维护', body: '', summary, scopes: ['online'], startsAt: now - 1000, endsAt: now + 600000,
     outcome: 'planned', state: 'published', publishAt: now - 10000 };
   vi.spyOn(globalThis, 'fetch').mockImplementation(async url =>
     Response.json(String(url).startsWith('/api/notices') ? { now, notices: [notice] } : {}));
   const host = playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, canStartGame: true });
-  const store = snapshotStore({ ...host, roomMembers: host.roomMembers.map(member => ({ ...member, host: member.self })) });
+  const setup = { ...host, roomMembers: host.roomMembers.map(member => ({ ...member, host: member.self })) };
+  const store = snapshotStore(setup);
   const profile = { ...room.profile, id: host.roomMembers.find(member => member.self)!.id };
   render(<NoticeProvider><GameRoom room={{ ...room, profile, viewer: 'player' }} adapterFactory={() => store.adapter}
     onLeave={() => {}} onProfile={() => {}} /></NoticeProvider>);
@@ -36,7 +39,14 @@ it('keeps the normal start command available inside a maintenance window and cle
   expect(store.commands).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: '开始对局' }));
   expect(store.commands).toEqual([{ type: 'distribute' }]);
-  act(() => store.replace(playerSnapshot({ phase: 'day', dayStage: 'vote', rolesDealt: true })));
+  fireEvent.click(screen.getByText(summary));
+  expect(screen.getByRole('dialog', { name: '公告与更新' })).toBeTruthy();
+  for (const phase of ['setup', 'night', 'day'] as const) {
+    act(() => store.replace({ ...setup, phase, rolesDealt: true, canStartGame: false }));
+    expect(screen.queryByRole('dialog', { name: '公告与更新' })).toBeNull();
+    expect(screen.queryByText('计划维护时段')).toBeNull();
+  }
+  act(() => store.replace({ ...setup, phase: 'day', dayStage: 'vote', rolesDealt: true, canStartGame: false }));
   expect(screen.queryByText('计划维护时段')).toBeNull();
 });
 

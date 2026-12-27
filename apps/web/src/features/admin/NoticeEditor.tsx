@@ -43,7 +43,7 @@ function MaintenanceFields({ input, change }: { input: Maintenance; change(data:
       <div>{scopes.map(scope => <label key={scope}>
         <input type="checkbox" checked={input.scopes.includes(scope)} onChange={() => toggle(scope)} />{noticeScopeLabels[scope]}
       </label>)}</div>
-      <p className="field__hint">调整时段、范围或策略会重新提醒，不影响开局。</p>
+      <p className="field__hint">房间只在发牌前提醒，不限制开局。调整时段、范围或策略会重新提醒。</p>
     </fieldset>
     <ReminderPolicyFields input={input} change={change} />
   </>;

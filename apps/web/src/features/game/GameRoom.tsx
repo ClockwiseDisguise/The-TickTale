@@ -303,10 +303,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     scheduleFocus(() => panels.staticPanel.current?.focus());
   }
 
-  // 提醒只参与排版。私密展示、操作和表决期间让出空间，开场检查中直接显示影响。
-  const allowNotice = active && !tour && !publicDeclarationOpen && !live?.isShielded() && !dealing
-    && !selection && !blockingDialog && !snapshot.myAction?.canAnswer && snapshot.phase !== 'finished'
-    && !(snapshot.phase === 'day' && snapshot.dayStage === 'vote');
+  // 真人主持发牌后可能仍处于 setup，只有尚未发牌的准备期可以显示公告。
+  const allowNotice = active && preparing && !tour && !live?.isShielded() && !selection && !blockingDialog;
   const notice = allowNotice && <RoomNotice setup={preparing}
     mode={live ? 'storyteller' : simulation ? 'simulation' : 'online'}
     voice={!simulation && !live && !exitGuest}
