@@ -1,7 +1,7 @@
 import { createMemoryRecordRepositories } from '../../src/infrastructure/record-repositories.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  PROTOCOL_VERSION, clientRequestSchema, simulationResponseSchema,
+  PROTOCOL_VERSION, clientRequestSchema, grimoireSchema, simulationResponseSchema,
   type AccountProfileDto, type ClientRequest, type SimulationResponse,
 } from '@ticktale/protocol';
 import {
@@ -277,7 +277,7 @@ describe('live storytelling', () => {
     { showBluffs: false, masked: false },
     { showBluffs: true, masked: false },
     { showBluffs: true, masked: true },
-  ])('线下间谍只获悉已授权的双目标和标记（伪装 $showBluffs，遮挡 $masked）', async ({ showBluffs, masked }) => {
+  ])('线下间谍只获悉已授权的日志、双目标和标记（伪装 $showBluffs，遮挡 $masked）', async ({ showBluffs, masked }) => {
     const service = fixture();
     const { sim, run } = await prepare(service, ['librarian', 'fortuneteller', masked ? 'magician' : 'monk',
       'soldier', 'mayor', 'butler', 'spy', 'imp'], mode);
@@ -306,18 +306,32 @@ describe('live storytelling', () => {
     const grantId = current.snapshot.game!.grimoire!.id!;
     const reveal = async (seat: number) => (await service.operate(owner, sim.id, { type: 'reveal', seat })).result;
     expect(await reveal(7)).not.toHaveProperty('grimoire.records');
+    expect(await reveal(7)).not.toHaveProperty('grimoire.timeline');
     const operate = (type: 'grimoire.open' | 'grimoire.close') => service.operate(owner, sim.id, { type: 'act', seat: 7,
       request: request(type, { roomId: sim.snapshot.room.id, grantId }) });
-    expect(state(await operate('grimoire.open')).snapshot.game!.grimoire?.records).toBeUndefined();
-    expect(await reveal(6)).not.toHaveProperty('grimoire.records');
-    expect(await reveal(7)).toHaveProperty('grimoire.records', [
+    const presenter = state(await operate('grimoire.open')).snapshot.game!.grimoire;
+    expect(presenter?.records).toBeUndefined();
+    expect(presenter?.timeline).toBeUndefined();
+    const other = await reveal(6);
+    expect(other).not.toHaveProperty('grimoire.records');
+    expect(other).not.toHaveProperty('grimoire.timeline');
+    const recipient = await reveal(7);
+    const timeline = grimoireSchema.parse((recipient as { grimoire: unknown }).grimoire).timeline!;
+    expect(timeline).toBeDefined();
+    expect(JSON.stringify(timeline)).not.toMatch(/referenceMessage|actualMessage|consideredSeats|ruling.made|registration.resolved|demonAmongTwo|choiceRedirected|demonBluffs|washerwoman/);
+    const divination = timeline.filter(e => e.event.type === 'choice.made' && e.event.displayRole === 'fortuneteller');
+    if (masked) expect(divination).toEqual([]);
+    else expect(divination).toMatchObject([{ event: { selection: { seats: [3, 5] } } }]);
+    expect(recipient).toHaveProperty('grimoire.records', [
       ...(masked ? [] : [{ kind: 'pair', sourceSeat: 1, targets: [3, 6] }]),
       { kind: 'redHerring', sourceSeat: 2, targetSeat: 4 },
       { kind: 'master', sourceSeat: 6, targetSeat: 1 },
       ...(showBluffs && !masked ? [{ kind: 'bluffs', sourceSeat: 8, roles: bluffs }] : []),
     ]);
     await operate('grimoire.close');
-    expect(await reveal(7)).not.toHaveProperty('grimoire.records');
+    const closed = await reveal(7);
+    expect(closed).not.toHaveProperty('grimoire.records');
+    expect(closed).not.toHaveProperty('grimoire.timeline');
   });
 
   it('中毒间谍的展示副本不混入真实记录，后续夜晚只展示当晚有效保护', async () => {
@@ -344,6 +358,7 @@ describe('live storytelling', () => {
     await answer({ confirmed: true, showBluffs: true, players: form.players.map(row => ({ ...row, poisoned: false })) });
     const fake = await display();
     expect(fake).not.toHaveProperty('grimoire.records');
+    expect(fake).not.toHaveProperty('grimoire.timeline');
     expect(fake).toHaveProperty('grimoire.players.8.poisoned', false);
     for (const impaired of [false, true]) {
       for (const phase of ['enterDay', 'nominations', 'endNominations', 'execute', 'enterNight']) current = await host(phase);
@@ -749,6 +764,7 @@ describe('single player runtime', () => {
     sim = state(await run(spy.id, 'grimoire.open', { grantId }));
     expect(sim.snapshot.game?.grimoire?.players?.find(player => player.seat === 5)?.role).toBe('imp');
     expect(sim.snapshot.game?.grimoire?.records).toBeUndefined();
+    expect(sim.snapshot.game?.grimoire?.timeline).toBeUndefined();
     const outsider = sim.actors.find(actor => actor.seat === 1)!;
     await expect(run(outsider.id, 'grimoire.open', { grantId })).rejects.toMatchObject({ code: 'forbidden' });
     sim = state(await run(spy.id, 'grimoire.finish', { grantId }));

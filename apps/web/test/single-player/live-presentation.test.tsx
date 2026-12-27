@@ -8,6 +8,7 @@ import { ShowInformation } from '../../src/features/single-player/live-storytell
 import { PrivacyScreen, readPresentation } from '../../src/features/single-player/live-storytelling/presentation';
 import { SimulationSession } from '../../src/features/single-player/session';
 import { mockResizeObserver } from '../fixtures/browser';
+import { journalEntry } from '../fixtures/journal';
 import { mockDialogMethods } from '../fixtures/dialog';
 import { hostSnapshot, networkSnapshot } from '../fixtures/snapshots';
 
@@ -23,6 +24,7 @@ it('锁定后只显示接收席，点击打开魔典，支持座位、相关日�
       seat: i + 1, role, alignment: i < 3 ? 'good' : 'evil', drunk: false, poisoned: i === 1,
       alive: true, deadVoteAvailable: true, perceivedRole: null,
     })),
+    timeline: [journalEntry(1, { type: 'nomination.made', nominator: 2, nominee: 3 }, { phase: 'day', day: 1 })],
     records: [{ kind: 'pair', sourceSeat: 1, targets: [2, 3] }, { kind: 'bluffs', sourceSeat: 5, roles: ['chef'] }],
   } };
   const content = readPresentation(4, { state, result })[0]!;
@@ -40,6 +42,7 @@ it('锁定后只显示接收席，点击打开魔典，支持座位、相关日�
   fireEvent.click(button('相关日志'));
   const page = () => within(screen.getByRole('tabpanel'));
   expect(page().getByText('中毒')).toBeTruthy();
+  expect(screen.getByRole('tabpanel').textContent).toMatch(/2号.*提名了3号/);
   expect(page().queryByText('厨师')).toBeNull();
   fireEvent.click(button(/全部日志/));
   expect(page().getByText('厨师')).toBeTruthy();
@@ -50,7 +53,7 @@ it('锁定后只显示接收席，点击打开魔典，支持座位、相关日�
   fireEvent.click(button('继续查看'));
   expect(screen.getByRole('tabpanel')).toBeTruthy();
   rerender(view('other-grant'));
-  expect(screen.getByRole('dialog').textContent).not.toMatch(/洗衣妇|厨师|士兵|中毒|查看魔典/);
+  expect(screen.getByRole('dialog').textContent).not.toMatch(/洗衣妇|厨师|士兵|中毒|查看魔典|提名了/);
   rerender(view('active'));
   expect(screen.queryByRole('tabpanel')).toBeNull();
   open();

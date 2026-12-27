@@ -1,5 +1,8 @@
+import { grimoireEventSeats } from '@ticktale/core';
 import type { GameDto } from '@ticktale/protocol';
-import { roleById } from '../../shared/roles/catalog';
+import { journalGroups } from '../game/journal/journalGroups';
+import { renderInformation } from '../game/journal/journalRendering';
+import { joinNames } from '../game/journal/summaryText';
 
 type Grant = NonNullable<GameDto['grimoire']>;
 export type ViewedBook = Grant & { state: 'viewing'; id: string; players: NonNullable<Grant['players']> };
@@ -13,39 +16,42 @@ export function voteLabel(available: boolean) {
   return available ? '仍有死亡票' : '已用死亡票';
 }
 
-function joinNames(names: string[], last: string) {
-  return names.length < 2 ? names.join('') : names.slice(0, -1).join('、') + last + names.at(-1);
-}
-
-// 魔典只读本次展示的座位和获准记录。副本没有记录时也不能从房间日志补全。
-export function grimoireEntries(book: ViewedBook, filter?: number) {
-  const visible = new Map(book.players.filter(row => row.role).map(row => [row.seat, row]));
-  const status: string[] = [];
-  const records: string[] = [];
+// 这里仅显示查看时仍有效的状态。双目标标记没有被告知的角色或判断结果。
+export function grimoireStatus(book: ViewedBook, filter?: number) {
   const rows = book.players.filter(row => filter === undefined || row.seat === filter);
+  const status: string[] = [];
   for (const condition of ['poisoned', 'drunk'] as const) {
-    const seats = rows.filter(row => row.role && row[condition]).map(row => `${row.seat}号`);
-    if (seats.length) status.push(`${joinNames(seats, '和')}${condition === 'poisoned' ? '中毒' : '醉酒'}。`);
+    const seats = rows.filter(row => row.role && row[condition]).map(row => row.seat);
+    if (seats.length) status.push(`${joinNames(seats)}${condition === 'poisoned' ? '中毒' : '醉酒'}。`);
   }
   for (const row of rows) {
     if (!row.alive) status.push(`${row.seat}号已死亡，${voteLabel(row.deadVoteAvailable)}。`);
   }
-  const roleName = (id: string) => roleById(id)?.name ?? id;
   for (const record of book.records ?? []) {
-    const row = visible.get(record.sourceSeat);
-    if (!row?.role) continue;
-    const targets = record.kind === 'pair' ? record.targets : record.kind === 'bluffs' ? [] : [record.targetSeat];
-    if (!targets.every(seat => visible.has(seat))) continue;
-    if (filter !== undefined && row.seat !== filter && !targets.includes(filter)) continue;
-    const role = record.kind === 'pair' ? row.perceivedRole ?? row.role : row.role;
-    const actor = `${row.seat}号${roleName(role)}`;
-    switch (record.kind) {
-      case 'pair': records.push(`${actor}的线索指向${record.targets[0]}号和${record.targets[1]}号。`); break;
-      case 'master': records.push(`${actor}选择了${record.targetSeat}号作为主人。`); break;
-      case 'redHerring': records.push(`${actor}的干扰项是${record.targetSeat}号。`); break;
-      case 'protection': records.push(`${actor}正在保护${record.targetSeat}号。`); break;
-      case 'bluffs': records.push(`${actor}可伪装成${joinNames(record.roles.map(roleName), '或')}。`); break;
+    if (record.kind === 'bluffs' && (!filter || filter === record.sourceSeat)) {
+      status.push(`${record.sourceSeat}号 · ${renderInformation({ type: 'demonBluffs', bluffs: record.roles })}`);
+    }
+    if (record.kind === 'pair' && (!filter || filter === record.sourceSeat || record.targets.includes(filter))) {
+      status.push(`${record.sourceSeat}号 · 线索座位　${joinNames(record.targets)}`);
     }
   }
-  return [{ title: '当前状态', lines: status }, { title: '角色记录', lines: records }].filter(group => group.lines.length);
+  return status;
+}
+
+// 与对局日志共用整句生成和行动合并。history 也只能来自本次授权，不能回读房间日志。
+export function grimoireGroups(book: ViewedBook, names: PlayerNames, filter?: number) {
+  const entries = book.timeline ?? [];
+  const seats = book.players.map(row => ({
+    number: row.seat, name: names.find(item => item.number === row.seat)?.name,
+    revealedRole: row.role ?? undefined, revealedFaction: row.role ? row.alignment ?? undefined : undefined,
+  }));
+  const groups = journalGroups(entries, seats, { storyteller: true }, entries);
+  return groups.map(group => ({
+    ...group,
+    rows: group.rows.filter(row => {
+      if (row.entries.every(entry => entry.category === 'process')) return false;
+      return filter === undefined || row.entries.some(({ actorSeat, event }) =>
+        actorSeat === filter || grimoireEventSeats(event)?.includes(filter));
+    }),
+  })).filter(group => group.rows.length).reverse();
 }

@@ -116,12 +116,15 @@ it('revalidates Spy capability on real WS replay, reconnect, finish and membersh
   expect((await host.request('decision.answer',{roomId,decisionId:decision.id,answer:{confirmed:true}},'approve-spy')).ok).toBe(true);
   const ready=await spy.snapshot(s=>s.game?.grimoire?.state==='ready');
   expect(ready.game!.grimoire?.players).toBeUndefined();
+  expect(ready.game!.grimoire?.timeline).toBeUndefined();
   const grantId=ready.game!.grimoire!.id!;
   expect((await peers[1]!.request('grimoire.open',{roomId,grantId})).ok).toBe(false);
   expect((await peers[6]!.request('grimoire.open',{roomId,grantId})).ok).toBe(false);
   expect(await spy.request('grimoire.open',{roomId,grantId},'open-spy')).toMatchObject({ok:true,result:{accepted:true}});
   const viewing=await spy.snapshot(s=>s.game?.grimoire?.state==='viewing');
   expect(viewing.game!.grimoire!.players!.map(p=>p.role)).toEqual(roles);
+  expect(viewing.game!.grimoire?.timeline).toEqual(expect.any(Array));
+  expect(JSON.stringify(viewing.game!.grimoire?.timeline)).not.toMatch(/actualMessage|referenceMessage|ruling.made|grimoire.display/);
   expect(viewing.game!.self!.role).toBe('spy');
   const secretRead=await spy.request('session.get',{roomId},'secret-read');
   expect(secretRead.ok && (secretRead.result as SnapshotDto).game?.grimoire?.players).toHaveLength(5);

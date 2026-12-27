@@ -418,6 +418,7 @@ export * from './death/death-preview.js';
 export type { SubjectiveInformationForm, FishermanForm, RoleListInformationForm, InformationOption, InformationPlan, InformationPlanAnswer, InformationPlanForm, InformationPlanFilterForm } from './storyteller/decision-point.js';
 export type { RegistrationRead, RegistrationScope, RegistrationPlan, RegistrationPlanQuery, RegistrationPlanChoice } from './registration/registration-context.js';
 
+export { grimoireEntryAllowed, grimoireEventSeats, grimoireOutcomeReason } from './plugin/grimoire-log.js';
 export { grimoirePerceptions, parseGrimoireAnswer } from './plugin/grimoire.js';
 export type { GrimoireCapability, CharacterGrimoire } from './plugin/grimoire.js';
 

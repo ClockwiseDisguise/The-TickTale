@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { cleanupGameRoom, mockGameRoomBrowser } from '../fixtures/gameRoom';
 import { snapshotSchema, type SnapshotDto } from '@ticktale/protocol';
+import { journalGroups } from '../../src/features/game/journal/journalGroups';
 import { GameRoom } from '../../src/features/game/GameRoom';
 import { GrimoirePreparation, GrimoireControls, grimoireTable } from '../../src/features/game/panels/GrimoirePanel';
 import { SeatRing } from '../../src/features/game/seats/SeatRing';
@@ -44,7 +45,10 @@ it('keeps a mismatched grant closed and excludes hidden identities and status fr
   const grant = masked.game!.grimoire!;
   const row = grant.players![6]!;
   Object.assign(row, { role: null, alignment: null, perceivedRole: 'imp', alive: true });
-  grant.records = [{ kind: 'protection', sourceSeat: 2, targetSeat: 3 }];
+  grant.players![1]!.role = 'monk';
+  grant.timeline = [{ id: 'g1', day: 0, phase: 'night', category: 'state', seq: 1, actorSeat: 2,
+    audience: { kind: 'truth' }, event: { type: 'privateState.changed', key: 'protection',
+      role: 'monk', state: 'active', ownerSeat: 2, targetSeat: 3 } }];
   await act(async () => transport.receive(masked));
   const viewer = within(screen.getByRole('dialog', { name: '魔典' }));
   expect(viewer.queryByLabelText('中毒')).toBeNull();
@@ -54,10 +58,51 @@ it('keeps a mismatched grant closed and excludes hidden identities and status fr
   fireEvent.click(viewer.getByRole('button', { name: '相关日志' }));
   expect(viewer.getByText('暂无相关日志')).toBeTruthy();
   fireEvent.click(viewer.getByRole('button', { name: /全部日志/ }));
-  expect(viewer.getByRole('tabpanel').textContent).toContain('正在保护3号');
+  expect(viewer.getByRole('tabpanel').textContent).toMatch(/2号.*3号.*保护/);
   expect(viewer.getByRole('tabpanel').textContent).not.toMatch(/中毒|小恶魔/);
   await act(async () => transport.receive(projection(undefined)));
   expect(screen.queryByRole('dialog', { name: '魔典' })).toBeNull();
+});
+
+it('直接复用原日志整句和昼夜分组，相关日志按合并后的行动筛选', async () => {
+  render(<GameRoom room={{ ...room, viewer: 'player', profile: { ...room.profile, id: 'p1' } }} onLeave={() => {}} onProfile={() => {}} />);
+  const snap = projection('viewing');
+  const book = snap.game!.grimoire!;
+  const players = book.players!;
+  players[0]!.role = 'spy';
+  players[1]!.role = 'poisoner';
+  const raw = { day: 0, phase: 'night' as const, audience: { kind: 'truth' as const }, actorSeat: 2, actionId: 'g1' };
+  const ability = { role: 'poisoner', abilityKey: 'poison' };
+  book.timeline = [
+    { ...raw, id: 'g1', seq: 1, category: 'ability', event: { type: 'action.started', ...ability, mode: 'actual' } },
+    { ...raw, id: 'g2', seq: 2, category: 'ability', audience: { kind: 'seat', seat: 2 },
+      event: { type: 'choice.made', chooserSeat: 2, choiceKind: 'player', displayRole: 'poisoner', selection: { seats: [3] } } },
+    { ...raw, id: 'g3', seq: 3, category: 'state', event: { type: 'effect.changed', effectId: 'p1',
+      kind: 'poisoned', role: 'poisoner', sourceSeat: 2, targetSeat: 3, state: 'active' } },
+    { ...raw, id: 'g4', seq: 4, category: 'ability', event: { type: 'action.resolved', ...ability, outcome: 'effective', targetSeat: 3 } },
+    { id: 'g5', seq: 5, category: 'publicAction', audience: { kind: 'public' }, day: 1, phase: 'day',
+      event: { type: 'nomination.made', nominator: 5, nominee: 6 } },
+  ];
+  const seats = players.map(p => ({ number: p.seat, name: snap.room.members.find(m => m.seat === p.seat)?.displayName ?? '玩家' + p.seat,
+    revealedRole: p.role!, revealedFaction: p.alignment! }));
+  const original = journalGroups(book.timeline, seats, { storyteller: true });
+  expect(original[0]!.rows).toHaveLength(1);
+  const line = original[0]!.rows[0]!.text;
+  expect(line).toMatch(/2号.*3号/);
+  await act(async () => { transport.status('connected'); transport.receive(snap); });
+  const viewer = within(screen.getByRole('dialog', { name: '魔典' }));
+  fireEvent.click(viewer.getByRole('button', { name: /^3号，/ }));
+  fireEvent.click(viewer.getByRole('button', { name: '相关日志' }));
+  const panel = () => viewer.getByRole('tabpanel');
+  expect(panel().textContent).toContain(line);
+  expect(panel().textContent).not.toContain('提名');
+  fireEvent.click(viewer.getByRole('button', { name: /全部日志/ }));
+  expect(Array.from(panel().querySelectorAll('summary'), node => node.textContent)).toEqual(original.map(g => g.title).reverse());
+  expect(panel().textContent).toContain(original[1]!.rows[0]!.text);
+  expect(panel().textContent).toContain(line);
+  expect(panel().querySelectorAll('details')[0]!.open).toBe(true);
+  fireEvent.click(panel().querySelector('summary')!);
+  expect(panel().querySelectorAll('details')[0]!.open).toBe(false);
 });
 
 it('opens an isolated grimoire only after authorization and clears secrets on cover, revoke and disconnect',async()=>{

@@ -1,25 +1,32 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BookOpen, Check, ChevronLeft, EyeOff, ScrollText, UsersRound } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ChevronLeft, EyeOff, ScrollText, UsersRound } from 'lucide-react';
 import { GameText } from '../game/text/GameText';
 import { playerName } from '../game/text/playerName';
 import { GrimoireSeats } from './GrimoireSeats';
-import { grimoireEntries, type PlayerNames, type ViewedBook } from './grimoireEntries';
+import { grimoireGroups, grimoireStatus, type PlayerNames, type ViewedBook } from './grimoireEntries';
 import './grimoire.css';
 
 function GrimoireLog({ book, names, filter, showAll }: {
   book: ViewedBook; names: PlayerNames; filter?: number; showAll(): void;
 }) {
-  const groups = grimoireEntries(book, filter);
+  const status = grimoireStatus(book, filter);
+  const groups = grimoireGroups(book, names, filter);
   return <div className="grimoire-inside">
     {filter !== undefined && <button type="button" className="grimoire-back" onClick={showAll}>
       <ChevronLeft size={16} />全部日志　/　{playerName(filter, names.find(item => item.number === filter)?.name)}
     </button>}
-    {groups.map(group => <section key={group.title} className="grimoire-log">
-      <h3>{group.title}</h3>
-      {group.lines.map((line, index) => <p key={index} className="grimoire-line"><GameText text={line} /></p>)}
-    </section>)}
-    {!groups.length && <p className="grimoire-empty">{filter ? '暂无相关日志' : '暂无可展示的日志'}</p>}
+    {status.length > 0 && <section className="grimoire-log">
+      <h3>当前状态</h3>
+      {status.map((line, index) => <p key={index} className="grimoire-line"><GameText text={line} /></p>)}
+    </section>}
+    {groups.map((group, index) => <details key={group.id} className="grimoire-log" open={index === 0 || filter !== undefined}>
+      <summary>{group.title}<ChevronDown size={16} aria-hidden="true" /></summary>
+      {group.rows.map(row => <p key={row.id} className="grimoire-line">
+        <GameText text={row.text} seats={names} factions={row.factions} />
+      </p>)}
+    </details>)}
+    {!groups.length && !status.length && <p className="grimoire-empty">{filter ? '暂无相关日志' : '暂无可展示的日志'}</p>}
   </div>;
 }
 

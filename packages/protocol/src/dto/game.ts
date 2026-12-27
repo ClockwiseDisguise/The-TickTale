@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { chatParticipantSchema } from './chat.js';
-import { gameInformationSchema, journalEntrySchema, MAX_JOURNAL_ENTRY_BYTES, validPlayerCountRange } from '@ticktale/core';
+import { gameInformationSchema, grimoireEntryAllowed, journalEntrySchema, MAX_JOURNAL_ENTRY_BYTES, validPlayerCountRange } from '@ticktale/core';
 import { nominationRecordSchema, publicClaimCommandSchema, voteVisibilitySchema } from './game-shared.js';
 import { accountProfileSchema } from './account.js';
 import { roomViewSchema, seatSchema } from './room.js';
@@ -91,12 +91,13 @@ const grimoireRecordSchema = z.discriminatedUnion('kind', [
 export const grimoireSchema = z.strictObject({ state: z.enum(['awaiting', 'ready', 'viewing']), actorSeat: seatSchema,
   id: identifierSchema.optional(), deadline: timestampSchema.optional(), players: z.array(grimoirePlayerSchema).max(20).optional(),
   records: z.array(grimoireRecordSchema).max(100).optional(),
+  timeline: z.array(journalEntrySchema).optional(),
 }).superRefine((view, ctx) => {
   if ((view.state === 'awaiting' ? view.id !== undefined : view.id === undefined) || (view.players !== undefined && view.state !== 'viewing'))
     ctx.addIssue({ code: 'custom', message: 'invalid grimoire capability state' });
-  if (view.records) {
+  if (view.timeline || view.records) {
     const visible = new Set(view.players?.filter(row => row.role !== null).map(row => row.seat));
-    if (!view.players || view.records.some(row => !visible.has(row.sourceSeat) || (row.kind === 'pair'
+    if (!view.players || view.timeline?.some(entry => !grimoireEntryAllowed(entry, visible)) || view.records?.some(row => !visible.has(row.sourceSeat) || (row.kind === 'pair'
       ? row.targets.some(target => !visible.has(target)) : row.kind !== 'bluffs' && !visible.has(row.targetSeat)))) {
       ctx.addIssue({ code: 'custom', message: 'invalid grimoire record visibility' });
     }

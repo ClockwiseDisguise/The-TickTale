@@ -125,8 +125,12 @@ dialog.grimoire-viewer {
 .grimoire-note button, .grimoire-back { flex: none; background: none; color: var(--brass); border: none; font: 500 14px/1.3 var(--font-body); padding: 12px 6px; display: inline-flex; align-items: center; gap: 5px; }
 
 .grimoire-inside { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 16px 20px; }
-.grimoire-log h3 { display: flex; align-items: center; gap: 10px; font: 600 15px/1.4 var(--font-body); color: var(--brass); margin: 8px 0 4px; }
-.grimoire-log h3::after { content: ''; height: 1px; background: var(--edge); flex: 1; }
+.grimoire-log :is(h3, summary) { display: flex; align-items: center; gap: 10px; font: 600 15px/1.4 var(--font-body); color: var(--brass); margin: 8px 0 4px; }
+.grimoire-log summary { cursor: pointer; min-height: 44px; list-style: none; }
+.grimoire-log summary::-webkit-details-marker { display: none; }
+.grimoire-log summary svg { order: 1; }
+.grimoire-log[open] summary svg { transform: rotate(180deg); }
+.grimoire-log :is(h3, summary)::after { content: ''; height: 1px; background: var(--edge); flex: 1; }
 .grimoire-log + .grimoire-log { margin-top: 16px; }
 .grimoire-line { padding: 12px 0; font: 400 16px/1.7 var(--font-body); color: var(--paper-ink); letter-spacing: .02em; text-wrap: pretty; }
 .grimoire-line + .grimoire-line { border-top: 1px solid #c4d8dd12; }

@@ -1,5 +1,6 @@
-import { abilityPresent, statusOf, type AccountId, type CharacterRegistry, type DecisionId, type GameState, type GameViewer, type GrimoireCapability, type GrimoireForm, type GrimoireSeat } from '@ticktale/core';
+import { abilityPresent, statusOf, type AccountId, type CharacterRegistry, type DecisionId, type GameState, type GameViewer, type JournalEntry, type GrimoireCapability, type GrimoireForm, type GrimoireSeat } from '@ticktale/core';
 import { RoomError } from './errors.js';
+import { projectGrimoireLog } from './grimoire-log.js';
 import { grimoireRecords, type GrimoireRecord } from './grimoire-records.js';
 
 export interface GrimoireView {
@@ -8,6 +9,7 @@ export interface GrimoireView {
   readonly id?: string;
   readonly deadline?: number;
   readonly players?: readonly GrimoireSeat[];
+  readonly timeline?: readonly JournalEntry[];
   readonly records?: readonly GrimoireRecord[];
 }
 export type GrimoireOperation = 'open' | 'close' | 'finish' | 'wait';
@@ -27,7 +29,7 @@ export function createGrimoireAccess(deps: {
   let members: readonly Member[] = [];
   let active: { decisionId: DecisionId; gameId: string; night: number; role: string; incarnation: number | undefined;
     capability: GrimoireCapability; owner: AccountId; seat: number; form: DisplayForm; parse(answer: unknown): unknown; settle(answer: unknown): void;
-    spyRecords: boolean; showBluffs?: boolean;
+    spyRecords: boolean; showBluffs?: boolean; logEnd: number;
     id?: string; mode?: 'live' | 'prepared'; answer?: unknown; prepared?: readonly GrimoireSeat[]; viewing: boolean; deadline?: number } | undefined;
   // Retain only the completion identity, never rows, prepared answers or capabilities.
   let completion: { gameId: string; night: number; role: string; incarnation: number | undefined; owner: AccountId; seat: number } | undefined;
@@ -76,7 +78,7 @@ export function createGrimoireAccess(deps: {
       const owner = members.find(member => member.seat === seat)?.accountId;
       if (!owner || !player || !abilityPresent(state, deps.registry, player) || !capability?.valid() || !capability.project(truthfulPlayers())) { settle({ confirmed: true, ...(form.editable ? { players: form.players } : {}) }); return; }
       active = { decisionId, gameId: state.gameId, night: state.dayNumber, role: player.role, incarnation: player.status.ability?.incarnation,
-        capability, owner, seat, form, parse, settle, spyRecords, viewing: false }; deps.changed();
+        capability, owner, seat, form, parse, settle, spyRecords, logEnd: state.journal.entries.length, viewing: false }; deps.changed();
     },
     approve(id: DecisionId, answer: unknown): boolean {
       validate(); if (!active || active.decisionId !== id) return false;
@@ -126,8 +128,9 @@ export function createGrimoireAccess(deps: {
       const players = active.id && active.viewing && !storyteller ? visiblePlayers() : undefined;
       const records = players && active.spyRecords && active.mode === 'live'
         ? grimoireRecords(deps.state(), players, deps.registry, active.showBluffs === true) : undefined;
+      const timeline = players && records ? projectGrimoireLog(deps.state().journal.entries.slice(0, active.logEnd), players) : undefined;
       return { state: !active.id ? 'awaiting' : active.viewing ? 'viewing' : 'ready', actorSeat: active.seat,
-        ...(active.id ? { id: active.id, deadline: active.deadline } : {}), ...(players ? { players } : {}), ...(records ? { records } : {}) };
+        ...(active.id ? { id: active.id, deadline: active.deadline } : {}), ...(players ? { players } : {}), ...(records ? { records, timeline } : {}) };
     },
     completed(viewer: GameViewer, account?: AccountId) {
       validate();
