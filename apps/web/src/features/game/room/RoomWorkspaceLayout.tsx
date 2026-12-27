@@ -99,8 +99,11 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     : liveSettingsOpen ? 'dynamic' : selection && !publicDeclarationOpen ? 'table' : mobileView;
   const staticHidden = isCompactViewport && activeMobileView !== 'table';
   const dynamicHidden = isCompactViewport && activeMobileView !== 'dynamic';
+  // 分发后两页共用同一段首夜提示，互切时不重复淡入。
+  const sharedFirstNight = isCompactViewport && snapshot.phase === 'setup' && snapshot.rolesDealt
+    && (dynamicTab === 'settings' || dynamicTab === 'decisions');
   usePanelMotion(staticContent, staticHidden ? null : staticTab);
-  usePanelMotion(dynamicContent, dynamicHidden ? null : dynamicTab);
+  usePanelMotion(dynamicContent, dynamicHidden ? null : sharedFirstNight ? 'first-night' : dynamicTab);
   const mobilePanelClass = (inactive: boolean) => isCompactViewport ? inactive ? ' game-box--mobile-hidden' : ' game-box--mobile-active' : '';
   const staticOrder: StaticTab[] = isCompactViewport ? ['status', 'script', 'members'] : ['status', 'members', 'script'];
   const shownTabs = tabs.filter(tab => !isCompactViewport || snapshot.viewer !== 'spectator' || ['vote', 'chat', 'logs', 'settlement'].includes(tab.id));
