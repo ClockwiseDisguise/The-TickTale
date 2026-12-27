@@ -3,9 +3,9 @@ import { Clock3, Eye } from 'lucide-react';
 import { formatNoticeTime, noticeScopeLabels, noticeStatus, type AdminNotice, type NoticeInput, type NoticeScope } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
-import { NoticeArticle } from '../notices/NoticeArticle';
 import { dateValue, nextHour, noticeKinds, prepareNotice, readDate, type Editor } from './noticeEditing';
 import { ReleaseFields } from './ReleaseFields';
+import { AdminNoticePreview, ReminderPolicyFields } from './ReminderPolicyFields';
 
 type Maintenance = Extract<NoticeInput, { kind: 'maintenance' }>;
 const scopes = Object.keys(noticeScopeLabels) as NoticeScope[];
@@ -43,8 +43,9 @@ function MaintenanceFields({ input, change }: { input: Maintenance; change(data:
       <div>{scopes.map(scope => <label key={scope}>
         <input type="checkbox" checked={input.scopes.includes(scope)} onChange={() => toggle(scope)} />{noticeScopeLabels[scope]}
       </label>)}</div>
-      <p className="field__hint">只发送提醒。调整时段、范围或取消维护，会再次提醒相关玩家。</p>
+      <p className="field__hint">调整时段、范围或策略会重新提醒，不影响开局。</p>
     </fieldset>
+    <ReminderPolicyFields input={input} change={change} />
   </>;
 }
 
@@ -137,7 +138,7 @@ export function NoticeEditor({ editor, notices, offset, busy, error, save, close
         {scheduled ? '将于北京时间 ' + formatNoticeTime(publication) + ' 公开。' : '确认后，所有访客和玩家都能看到这篇公告。'}
         {input.kind === 'release' && '请核对版本号和实际上线内容。'}
       </p>}
-      <NoticeArticle notice={{ ...review.data, id: 'preview', state: 'published', publishAt: publication, revision: 1, reminderRevision: 1, updatedAt: now }}
+      <AdminNoticePreview notice={{ ...review.data, id: 'preview', state: 'published', publishAt: publication, revision: 1, reminderRevision: 1, updatedAt: now }}
         now={Math.max(now, publication)} />
     </Modal>}
     {discard && <Modal title="放弃本次编辑？" onClose={() => setDiscard(false)} footer={<>

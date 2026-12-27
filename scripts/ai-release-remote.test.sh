@@ -90,6 +90,8 @@ write_notices() {
       outcome: "planned", revision: 1, reminderRevision: 1, updatedAt: now, updatedBy: "private"
     };
     console.log(JSON.stringify({ now, expiresAt: now + 60000, notices: [
+      { ...item, id: "custom", reminderPolicy: { lobbyLeadMinutes: 0, roomLeadMinutes: 30,
+        repeatMinutes: [10, 3], remindAtStart: false, recoveryHours: 0, privateNote: "private" } },
       item, { ...item, state: "draft" }, { ...item, outcome: "cancelled" },
       { ...item, publishAt: now + 60000 }, { ...item, kind: "announcement" }
     ] }));
@@ -119,8 +121,14 @@ echo old > "$root/apps/web/dist/index.html"
 write_stamp "$old"
 run prepare 15-1
 node -e '
-  const snapshot = require(process.argv[1]);
-  if (snapshot.notices.length !== 1 || snapshot.notices[0].id !== "one" || "updatedBy" in snapshot.notices[0]) process.exit(1);
+  const assert = require("node:assert/strict");
+  const { notices } = require(process.argv[1]);
+  assert.deepEqual(notices.map(n => n.id), ["custom", "one"]);
+  assert.ok(notices.every(n => !("updatedBy" in n)));
+  assert.deepEqual(notices[0].reminderPolicy, {
+    lobbyLeadMinutes: 0, roomLeadMinutes: 30, repeatMinutes: [10, 3], remindAtStart: false, recoveryHours: 0
+  });
+  assert.ok(!("reminderPolicy" in notices[1]));
 ' "$snapshot"
 candidate_files
 echo migrated > "$root/.data/ticktale/record"

@@ -8,6 +8,7 @@ const maintenance = {
   kind: 'maintenance', title: '服务器维护', summary: '重启时联机对局将中断', body: '请合理安排时间',
   publishAt: 1_001_000, startsAt: 1_010_000, endsAt: 1_020_000, state: 'published', scopes: ['online'], outcome: 'planned',
 } satisfies NoticeInput;
+const defaultPolicy = { lobbyLeadMinutes: null, roomLeadMinutes: 60, repeatMinutes: [15, 5], remindAtStart: true, recoveryHours: 24 };
 
 it('keeps draft, schedule, private history and operator out of public reads, independent of friend counts', async () => {
   let now = 1_000_000;
@@ -54,11 +55,65 @@ it('exposes only recent relevant public maintenance in the downtime snapshot and
   expect((await post(release)).status).toBe(409);
   await post({ ...maintenance, outcome: 'cancelled' });
   await post({ ...maintenance, state: 'draft' });
-  await post({ ...maintenance, startsAt: now + 86_400_000, endsAt: now + 90_000_000 });
+  await post({ ...maintenance, startsAt: now + 86_400_000, endsAt: now + 90_000_000,
+    reminderPolicy: { ...defaultPolicy, roomLeadMinutes: 10_080 } });
   await post(maintenance);
+  const short = { ...defaultPolicy, lobbyLeadMinutes: 0, roomLeadMinutes: 1, repeatMinutes: [] };
+  await post({ ...maintenance, title: '即将停机', startsAt: now + 3_600_000, endsAt: now + 7_200_000, reminderPolicy: short });
   const value = await snapshot();
-  expect(value.notices).toHaveLength(1);
+  expect(value.notices.map(item => item.title).sort()).toEqual(['即将停机', '服务器维护']);
+  expect(value.notices.find(item => item.title === '即将停机')?.reminderPolicy).toEqual(short);
   expect(value.expiresAt).toBeGreaterThan(now);
   now += 12 * 3_600_000;
   expect((await snapshot()).notices).toEqual([]);
+});
+
+it('validates reminder policies and preserves distinct reminder revisions only for effective changes', async () => {
+  const server = await startServer({}, { now: () => maintenance.publishAt });
+  const cookie = server.adminCookie;
+  const path = '/api/admin/notices';
+  const created = adminNoticeSchema.parse(await (await request(server, path, { method: 'POST', cookie, body: maintenance })).json());
+  const itemPath = path + '/' + created.id;
+  const update = (revision: number, input: NoticeInput) => request(server, itemPath, { method: 'PATCH', cookie, body: { revision, input } });
+  for (const repeatMinutes of [[15, 15], [60], [0], [1, 2, 3, 4, 5, 6, 7, 8, 9]]) {
+    expect((await update(1, { ...maintenance, reminderPolicy: { ...defaultPolicy, repeatMinutes } })).status).toBe(400);
+  }
+  const asDefault = adminNoticeSchema.parse(await (await update(1, { ...maintenance, reminderPolicy: defaultPolicy })).json());
+  expect(asDefault.reminderRevision).toBe(created.reminderRevision);
+  const policy = { ...defaultPolicy, roomLeadMinutes: 30, repeatMinutes: [2, 10] };
+  const changed = adminNoticeSchema.parse(await (await update(2, { ...maintenance, reminderPolicy: policy })).json());
+  expect(changed.reminderRevision).toBeGreaterThan(asDefault.reminderRevision);
+  const sorted = { ...policy, repeatMinutes: [10, 2] };
+  const copy = adminNoticeSchema.parse(await (await update(3, { ...maintenance, body: '已调整措辞', reminderPolicy: sorted })).json());
+  expect(copy.reminderRevision).toBe(changed.reminderRevision);
+  const feed = noticeListSchema.parse(await (await request(server, '/api/notices?active=1')).json());
+  expect(feed.notices).toMatchObject([{ reminderPolicy: sorted }]);
+  const history = adminNoticeListSchema.parse(await (await request(server, itemPath + '/history', { cookie })).json()).notices;
+  expect(history).toMatchObject([
+    { revision: 4, reminderPolicy: sorted }, { revision: 3, reminderPolicy: sorted },
+    { revision: 2, reminderPolicy: defaultPolicy }, { revision: 1 },
+  ]);
+  expect(history[3]).not.toHaveProperty('reminderPolicy');
+});
+
+it('expires recovery and cancellation reminders independently without hiding articles or upcoming plans', async () => {
+  let now = maintenance.publishAt;
+  const server = await startServer({}, { now: () => now });
+  const publish = async (body: NoticeInput) => {
+    expect((await request(server, '/api/admin/notices', { method: 'POST', cookie: server.adminCookie, body })).status).toBe(201);
+  };
+  await publish({ ...maintenance, title: '旧版', outcome: 'completed' });
+  await publish({ ...maintenance, title: '不提醒', outcome: 'completed', reminderPolicy: { ...defaultPolicy, recoveryHours: 0 } });
+  await publish({ ...maintenance, title: '取消', outcome: 'cancelled', reminderPolicy: { ...defaultPolicy, recoveryHours: 48 } });
+  await publish({ ...maintenance, title: '预告', startsAt: now + 86_400_000, endsAt: now + 90_000_000,
+    reminderPolicy: { ...defaultPolicy, lobbyLeadMinutes: 0, roomLeadMinutes: 1, repeatMinutes: [] } });
+  const titles = async (query = '?active=1') => noticeListSchema.parse(await (await request(server, '/api/notices' + query)).json())
+    .notices.map(n => n.title);
+  expect(await titles()).toHaveLength(3);
+  expect(await titles()).not.toContain('不提醒');
+  now += 86_400_000;
+  expect((await titles()).sort()).toEqual(['取消', '预告']);
+  now += 86_400_000;
+  expect(await titles()).toEqual(['预告']);
+  expect(await titles('')).toHaveLength(4);
 });

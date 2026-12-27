@@ -98,6 +98,42 @@ it('preserves the original publication when postponing and completing maintenanc
   expect((screen.getByLabelText('关联维护') as HTMLSelectElement).value).toBe(maintenance.id);
 });
 
+it('edits a single maintenance schedule, validates repeat times and keeps the original when resetting a copy', async () => {
+  const changes = await open([maintenance]);
+  press('编辑');
+  expect(screen.getByRole('button', { name: '提醒策略', expanded: false }).textContent).toContain('60、15、5 分钟');
+  press('提醒策略');
+  fill('大厅横幅', 'before');
+  fill(/^大厅提前时间/, '120');
+  fill(/^房间首次提醒提前时间/, '10');
+  press('更新公告');
+  expect(screen.getByRole('alert').textContent).toMatch(/小于房间首次提醒/);
+  expect(changes).toHaveLength(0);
+  press('移除再次提醒节点 1');
+  press('添加节点');
+  fill(/^再次提醒节点 2/, '7');
+  fireEvent.click(screen.getByLabelText('维护开始时再次提醒'));
+  fill(/^大厅横幅保留时间/, '0');
+  press('更新公告');
+  const preview = screen.getByRole('dialog', { name: '确认更新公告' });
+  expect(preview.textContent).toContain('10、7、5 分钟');
+  press('确认更新');
+  await saved();
+  press('管理「语音维护」');
+  press('复制为新公告');
+  expect(screen.getByRole('button', { name: '提醒策略' }).textContent).toContain('大厅提前 120 分钟');
+  press('提醒策略');
+  press('恢复默认');
+  expect((screen.getByLabelText('维护开始时再次提醒') as HTMLInputElement).checked).toBe(true);
+  fill('标题', '另一场维护');
+  press('保存草稿');
+  await saved();
+  expect(changes[0]).toMatchObject({ reminderPolicy: {
+    lobbyLeadMinutes: 120, roomLeadMinutes: 10, repeatMinutes: [7, 5], remindAtStart: false, recoveryHours: 0,
+  } });
+  expect(changes[1]).not.toHaveProperty('reminderPolicy');
+});
+
 it('offers live maintenance links and persists manual section and item order for releases', async () => {
   const changes = await open([maintenance, { ...maintenance, id: 'draft', title: '未发布维护', state: 'draft' }]);
   press('新建更新日志');

@@ -46,8 +46,8 @@ html[data-theme="dark"] .app-header .notice-bell[data-maintenance] { color: #885
 @media (max-width: 900px) {
   .game-workspace > .notice-strip--room { margin-bottom: 0; border-inline: 0; border-radius: 0; }
 }
-.notice-strip[data-stage="5"] { border-color: var(--cta); }
-.notice-strip[data-stage="5"] strong { color: var(--danger); }
+.notice-strip[data-final-repeat] { border-color: var(--cta); }
+.notice-strip[data-final-repeat] strong { color: var(--danger); }
 .account-shell > .notice-strip { width: min(680px, calc(100% - 32px)); margin: 10px auto 0; }
 .clock-lobby__welcome .notice-strip { max-width: min(100%, 540px); margin-top: 12px; }
 .lobby3d-page .lobby3d-topbar { gap: clamp(6px, 1.6vw, 20px); }

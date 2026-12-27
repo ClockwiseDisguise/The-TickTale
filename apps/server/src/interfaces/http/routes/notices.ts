@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
-  adminNoticeSchema, editNoticeSchema, noticeInputSchema, noticeStatus,
+  adminNoticeSchema, editNoticeSchema, maintenanceLobbyVisible, noticeInputSchema, noticeStatus, reminderPolicyOf,
   type AdminNotice, type Notice, type NoticeInput,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
@@ -32,7 +33,8 @@ function activeFeed(feed: Notice[], now: number) {
   return feed.filter(item => {
     if (item.kind === 'release') return item === latestRelease;
     if (item.kind === 'announcement') return noticeStatus(item, now) !== 'expired';
-    return item.outcome === 'planned' || item.updatedAt > now - 24 * HOUR;
+    // 提前下发已发布的计划，客户端可在两次轮询之间按各自的大厅、房内提醒时间显示。
+    return item.outcome === 'planned' || maintenanceLobbyVisible(item, now);
   });
 }
 
@@ -40,6 +42,7 @@ function needsReminder(before: AdminNotice, next: NoticeInput) {
   if (before.state !== next.state || before.publishAt !== next.publishAt) return true;
   if (before.kind === 'maintenance' && next.kind === 'maintenance') {
     return before.startsAt !== next.startsAt || before.endsAt !== next.endsAt || before.outcome !== next.outcome
+      || !isDeepStrictEqual(reminderPolicyOf(before), reminderPolicyOf(next))
       || before.scopes.length !== next.scopes.length || next.scopes.some(scope => !before.scopes.includes(scope));
   }
   if (before.kind === 'release' && next.kind === 'release') return before.version !== next.version;
@@ -59,6 +62,7 @@ export async function handleNotices({ path, req, res, method, url }: RouteReques
   if (publicRead) {
     const feed = publicFeed((await store.current()).map(row => adminNoticeSchema.parse(row)), now);
     if (snapshot) {
+      // 停服副本只覆盖临近的维护。提醒提前量不应排除即将停机的计划，也不能让远期计划解释当前断线。
       const notices = feed.filter(item => item.kind === 'maintenance' && item.outcome === 'planned'
         && item.startsAt <= now + HOUR && item.endsAt > now - HOUR);
       sendJson(res, 200, { now, expiresAt: now + 2 * HOUR, notices });

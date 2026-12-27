@@ -122,6 +122,96 @@ it('shows only relevant maintenance in rooms, repeats at thresholds, and stops o
   expect(screen.queryByRole('button')).toBeNull();
 });
 
+const policy = { lobbyLeadMinutes: 30, roomLeadMinutes: 20, repeatMinutes: [9, 3], remindAtStart: false, recoveryHours: 2 };
+
+function reminderClock() {
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+  vi.stubGlobal('fetch', async () => Response.json({ now: Date.now(), notices }));
+  return async (minutes: number) => {
+    await act(async () => { await vi.advanceTimersByTimeAsync(minutes * minute); });
+  };
+}
+
+it('keeps published maintenance readable before scheduled reminders, then shows only configured repeats', async () => {
+  notices = [{ ...maintenance, reminderPolicy: policy }];
+  const advance = reminderClock();
+  render(<NoticeProvider>
+    <NoticeBell /><LobbyNotice /><RoomNotice mode="online" setup ai={false} voice />
+  </NoticeProvider>);
+  await advance(0);
+  const bell = screen.getByRole('button', { name: /公告与更新，有未读/ });
+  expect(bell.hasAttribute('data-maintenance')).toBe(false);
+  expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
+  fireEvent.click(bell);
+  fireEvent.click(screen.getByRole('button', { name: /语音服务维护/ }));
+  expect(screen.getByText(maintenance.body)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '关闭公告与更新' }));
+  await advance(25);
+  expect(screen.getByText('30 分钟后维护')).toBeTruthy();
+  expect(bell.hasAttribute('data-maintenance')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '收起提醒' }));
+  await advance(10);
+  expect(screen.getByText('20 分钟后维护')).toBeTruthy();
+  expect(bell.hasAttribute('data-maintenance')).toBe(true);
+  expect(bell.getAttribute('aria-label')).toBe('公告与更新');
+  fireEvent.click(screen.getByRole('button', { name: '收起提醒' }));
+  await advance(5);
+  expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
+  await advance(6);
+  expect(screen.getByText('9 分钟后维护')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '收起提醒' }));
+  await advance(6);
+  expect(screen.getByText('3 分钟后维护').closest('[data-final-repeat]')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '收起提醒' }));
+  await advance(3);
+  expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
+});
+
+it('keeps default and custom maintenance schedules independent, including start-only lobby reminders', async () => {
+  notices = [
+    { ...maintenance, startsAt: now + 65 * minute },
+    { ...maintenance, id: 'online-1', title: '联机维护', scopes: ['online'],
+      reminderPolicy: { ...policy, lobbyLeadMinutes: 0, roomLeadMinutes: 8, repeatMinutes: [], remindAtStart: true } },
+  ];
+  const advance = reminderClock();
+  render(<NoticeProvider>
+    <section aria-label="大厅"><LobbyNotice /></section>
+    <section aria-label="房间"><RoomNotice mode="online" setup={false} ai={false} voice /></section>
+  </NoticeProvider>);
+  const lobby = within(screen.getByRole('region', { name: '大厅' }));
+  const room = within(screen.getByRole('region', { name: '房间' }));
+  await advance(0);
+  expect(lobby.getByRole('button', { name: /语音服务维护/ })).toBeTruthy();
+  expect(room.queryByRole('button')).toBeNull();
+  fireEvent.click(lobby.getByRole('button', { name: '收起提醒' }));
+  await advance(5);
+  expect(room.getByText('60 分钟后维护')).toBeTruthy();
+  fireEvent.click(room.getByRole('button', { name: '收起提醒' }));
+  await advance(42);
+  expect(room.getByRole('button', { name: /联机维护/ })).toBeTruthy();
+  fireEvent.click(room.getByRole('button', { name: '收起提醒' }));
+  expect(lobby.queryByRole('button')).toBeNull();
+  await advance(8);
+  expect(lobby.getByRole('button', { name: /联机维护/ })).toBeTruthy();
+  expect(room.getByRole('button', { name: /联机维护/ })).toBeTruthy();
+});
+
+it('expires recovery banners at the configured hour and honors zero for cancellations', async () => {
+  notices = [
+    { ...maintenance, outcome: 'completed', updatedAt: now, reminderPolicy: policy },
+    { ...maintenance, id: 'cancel-1', outcome: 'cancelled', updatedAt: now, reminderPolicy: { ...policy, recoveryHours: 0 } },
+  ];
+  const advance = reminderClock();
+  render(<Reader />);
+  await advance(0);
+  expect(screen.getByText('已完成')).toBeTruthy();
+  await advance(120);
+  expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /公告与更新/ }));
+  expect(screen.getByText('已取消')).toBeTruthy();
+});
+
 it('returns control to the game when the workspace hides reminders for a vote or handoff', async () => {
   history.replaceState({}, '', '#room/123456');
   const view = render(<NoticeProvider><RoomNotice mode="online" setup={false} ai={false} voice /></NoticeProvider>);

@@ -7,10 +7,10 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
-import { NoticeArticle } from '../notices/NoticeArticle';
 import { beijingTime } from './activity';
 import { NoticeEditor } from './NoticeEditor';
 import { createNotice, duplicate, editable, noticeKinds, type Editor, type NoticeKind } from './noticeEditing';
+import { AdminNoticePreview } from './ReminderPolicyFields';
 import { listNotices, noticeHistory, saveNotice } from './remoteTransport';
 import { useAdminList } from './useAdminList';
 import './admin-notices.css';
@@ -47,7 +47,7 @@ function History({ item, close, denied }: { item: AdminNotice; close(): void; de
           第 {entry.revision} 版 · {noticeStatusLabels[noticeStatus(entry, entry.updatedAt)]} · {beijingTime(entry.updatedAt)}
           <small>{entry.updatedBy}</small>
         </summary>
-        <NoticeArticle notice={entry} now={entry.updatedAt} />
+        <AdminNoticePreview notice={entry} now={entry.updatedAt} />
       </details>)}
     </div>
   </Modal>;
@@ -170,7 +170,7 @@ export function AdminNotices() {
       close={close} save={(input, asNew) => save(input, asNew ? undefined : dialog.editor.previous)} />}
     {dialog?.action === 'history' && <History item={dialog.item} close={close} denied={denied} />}
     {dialog?.action === 'preview' && <Modal title="预览公告" onClose={close}>
-      <NoticeArticle notice={dialog.item} now={now} />
+      <AdminNoticePreview notice={dialog.item} now={now} />
     </Modal>}
     {dialog && (dialog.action === 'archived' || dialog.action === 'withdrawn' || dialog.action === 'draft') &&
       <Modal title={operations[dialog.action] + '？'} onClose={close} dismissible={!busy} footer={<>

@@ -14,10 +14,32 @@ const common = {
   state: z.enum(['draft', 'published', 'withdrawn', 'archived']),
   publishAt: date.nullable(),
 };
+export const reminderLimits = { leadMinutes: 7 * 24 * 60, repeats: 8, recoveryHours: 30 * 24 } as const;
+
+function wholeNumber(min: number, max: number, message: string) {
+  return z.number({ error: message }).int(message).min(min, message).max(max, message);
+}
+
+export const reminderPolicySchema = z.strictObject({
+  // null 表示随公告发布，0 表示维护开始时才显示大厅横幅。
+  lobbyLeadMinutes: wholeNumber(0, reminderLimits.leadMinutes, '大厅提前时间须为 0 至 10080 分钟的整数').nullable(),
+  roomLeadMinutes: wholeNumber(1, reminderLimits.leadMinutes, '房间提前时间须为 1 至 10080 分钟的整数'),
+  repeatMinutes: z.array(wholeNumber(1, reminderLimits.leadMinutes - 1, '再次提醒时间须为正整数'))
+    .max(reminderLimits.repeats, '最多设置 8 次再次提醒')
+    .refine(times => new Set(times).size === times.length, '再次提醒时间不能重复')
+    .transform(times => times.sort((a, b) => b - a)),
+  remindAtStart: z.boolean(),
+  recoveryHours: wholeNumber(0, reminderLimits.recoveryHours, '保留时间须为 0 至 720 小时的整数'),
+}).refine(p => p.repeatMinutes.every(time => time < p.roomLeadMinutes), {
+  path: ['repeatMinutes'], message: '再次提醒的分钟数须小于房间首次提醒的分钟数',
+});
+export type ReminderPolicy = z.infer<typeof reminderPolicySchema>;
+
 const maintenance = z.strictObject({
   ...common, kind: z.literal('maintenance'), startsAt: date, endsAt: date,
   scopes: z.array(z.enum(['all', 'online', 'storyteller', 'simulation', 'voice', 'ai'])).max(6),
   outcome: z.enum(['planned', 'completed', 'cancelled']),
+  reminderPolicy: reminderPolicySchema.optional(),
 });
 const release = z.strictObject({
   ...common, kind: z.literal('release'), version: z.string().trim().max(64), maintenanceId: identifierSchema.nullable(),
@@ -60,6 +82,33 @@ export type NoticeInput = z.infer<typeof noticeInputSchema>;
 export type Notice = z.infer<typeof noticeSchema>;
 export type MaintenanceNotice = Extract<Notice, { kind: 'maintenance' }>;
 export type AdminNotice = z.infer<typeof adminNoticeSchema>;
+
+/** 未配置的公告和历史版本继续使用原有提醒节点。 */
+export function reminderPolicyOf(item: Pick<MaintenanceNotice, 'reminderPolicy'>): ReminderPolicy {
+  return item.reminderPolicy ?? {
+    lobbyLeadMinutes: null, roomLeadMinutes: 60, repeatMinutes: [15, 5], remindAtStart: true, recoveryHours: 24,
+  };
+}
+
+export function maintenanceLobbyVisible(item: MaintenanceNotice, now: number) {
+  if (item.state !== 'published' || item.publishAt === null || item.publishAt > now) return false;
+  const { lobbyLeadMinutes, recoveryHours } = reminderPolicyOf(item);
+  if (item.outcome !== 'planned') return now < item.updatedAt + recoveryHours * 3_600_000;
+  return lobbyLeadMinutes === null || item.startsAt - now <= lobbyLeadMinutes * 60_000;
+}
+
+/** 阶段名沿用旧版收起记录。关闭开始提醒时，进入维护时段也保留最后一次收起。 */
+export function maintenanceRoomStage(item: MaintenanceNotice, now: number): string | null {
+  if (item.state !== 'published' || item.publishAt === null || item.publishAt > now || item.outcome !== 'planned') return null;
+  const { roomLeadMinutes, repeatMinutes, remindAtStart } = reminderPolicyOf(item);
+  const remaining = (item.startsAt - now) / 60_000;
+  if (remaining > roomLeadMinutes) return null;
+  if (remaining <= 0 && remindAtStart) return 'window';
+  let stage = roomLeadMinutes;
+  for (const time of repeatMinutes) if (remaining <= time) stage = Math.min(stage, time);
+  return String(stage);
+}
+
 export const noticeStatusLabels = {
   draft: '草稿', scheduled: '待发布', withdrawn: '已撤下', archived: '已归档', published: '已发布',
   expired: '已到期', upcoming: '维护预告', ongoing: '计划维护时段', overdue: '等待确认恢复', completed: '已完成', cancelled: '已取消',

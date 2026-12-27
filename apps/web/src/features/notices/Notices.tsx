@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Bell, ChevronRight, Megaphone, RefreshCw, Wrench, X } from 'lucide-react';
-import { formatNoticeTime, noticeScopeLabels, noticeStatus, noticeStatusLabels, type MaintenanceNotice, type Notice } from '@ticktale/protocol';
+import {
+  formatNoticeTime, maintenanceLobbyVisible, maintenanceRoomStage, noticeScopeLabels, noticeStatus,
+  noticeStatusLabels, reminderPolicyOf, type MaintenanceNotice, type Notice,
+} from '@ticktale/protocol';
 import { APP_VERSION } from '../../shared/appVersion';
 import { replaceView } from '../../shared/viewHistory';
 import { NoticeDrawer, type NoticeView } from './NoticeDrawer';
@@ -51,8 +54,7 @@ export function NoticeBell() {
   const state = useContext(NoticeContext);
   if (!state) return null;
   const unread = state.notices.some(item => state.unread(item) && noticeStatus(item, state.now) !== 'expired');
-  const soon = state.notices.some(item => item.kind === 'maintenance' && item.outcome === 'planned'
-    && item.startsAt <= state.now + 60 * minute);
+  const soon = state.notices.some(item => item.kind === 'maintenance' && maintenanceRoomStage(item, state.now) !== null);
   return <button type="button" className="notice-bell" aria-haspopup="dialog" data-maintenance={soon || undefined}
     aria-label={unread ? '公告与更新，有未读消息' : '公告与更新'} title="公告与更新"
     onClick={() => state.open({ filter: 'all' })}>
@@ -96,10 +98,12 @@ function Reminder({ state, item, stage, setup }: {
   const Icon = item.kind === 'maintenance' ? Wrench : Megaphone;
   const label = item.kind === 'maintenance' ? shortLabel(item, state.now) : '重要公告';
   const planned = item.kind === 'maintenance' && item.outcome === 'planned';
+  const finalRepeat = planned && item.startsAt > state.now && Number(stage) === reminderPolicyOf(item).repeatMinutes.at(-1);
   const text = !planned ? item.title : setup || stage === 'lobby' ? item.summary
     : item.scopes.map(s => noticeScopeLabels[s]).join('、');
   const open = () => state.open({ filter: 'all', id: item.id, room: stage !== 'lobby' });
-  return <div className={'notice-strip' + (stage !== 'lobby' ? ' notice-strip--room' : '')} data-stage={stage} data-setup={setup || undefined}>
+  return <div className={'notice-strip' + (stage !== 'lobby' ? ' notice-strip--room' : '')}
+    data-stage={stage} data-final-repeat={finalRepeat || undefined} data-setup={setup || undefined}>
     <button type="button" className="notice-strip__main" onClick={open} aria-haspopup="dialog"
       aria-label={[label, ...new Set([item.title, text])].join('，')} title={item.title}>
       <Icon size={16} aria-hidden="true" /><strong>{label}</strong>
@@ -114,7 +118,7 @@ export function LobbyNotice() {
   const state = useContext(NoticeContext);
   if (!state) return null;
   const item = state.notices.filter(n => state.visible(n, 'lobby') && (
-    n.kind === 'maintenance' ? n.outcome === 'planned' || state.now - n.updatedAt < 24 * 60 * minute
+    n.kind === 'maintenance' ? maintenanceLobbyVisible(n, state.now)
       : n.kind === 'announcement' && n.priority === 'important' && noticeStatus(n, state.now) !== 'expired'
   )).sort(compare(state.now))[0];
   return item ? <Reminder state={state} item={item} stage="lobby" /> : null;
@@ -123,22 +127,19 @@ export function LobbyNotice() {
 type RoomNoticeProps = {
   mode: 'online' | 'storyteller' | 'simulation'; setup: boolean; voice: boolean; ai: boolean;
 };
-function roomStage(item: MaintenanceNotice, now: number) {
-  const remaining = (item.startsAt - now) / minute;
-  return remaining <= 0 ? 'window' : remaining <= 5 ? '5' : remaining <= 15 ? '15' : '60';
-}
 
 export function RoomNotice({ mode, setup, voice, ai }: RoomNoticeProps) {
   const state = useContext(NoticeContext);
   // 切到行动、投票或递屏时工作台会移除提醒，已打开的详情也要让出操作区。
   useEffect(() => state?.closeRoom, [state?.closeRoom]);
   if (!state) return null;
-  const item = state.notices.filter((n): n is MaintenanceNotice =>
-    n.kind === 'maintenance' && n.outcome === 'planned' && n.startsAt <= state.now + 60 * minute
-    && n.scopes.some(scope => scope === 'all' || scope === mode || (scope === 'voice' && voice) || (scope === 'ai' && ai))
-    && state.visible(n, roomStage(n, state.now))
-  ).sort(compare(state.now))[0];
-  if (!item) return null;
-  const stage = roomStage(item, state.now);
-  return <Reminder state={state} item={item} stage={stage} setup={setup} />;
+  const relevant = state.notices.filter((n): n is MaintenanceNotice =>
+    n.kind === 'maintenance' && n.scopes.some(scope =>
+      scope === 'all' || scope === mode || (scope === 'voice' && voice) || (scope === 'ai' && ai))
+  );
+  for (const item of relevant.sort(compare(state.now))) {
+    const stage = maintenanceRoomStage(item, state.now);
+    if (stage !== null && state.visible(item, stage)) return <Reminder state={state} item={item} stage={stage} setup={setup} />;
+  }
+  return null;
 }
