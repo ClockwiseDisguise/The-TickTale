@@ -34,7 +34,7 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
     : roles.find(role => !unavailableReason(snapshot, role, !!recording)) ?? roles[0];
 
   return <Modal period="day" title={recording ? `${recording.name} · 公开声明` : '发表公开声明'}
-    headingAction={recording && <SelectionJournalButton title={`${recording.name} · 公开声明`} />}
+    headingAction={recording && <SelectionJournalButton textOnly title={`${recording.name} · 公开声明`} />}
     dismissible={!recording?.busy} onClose={onClose}>
     <div className="public-claim-modal">
       <div className="public-claim-roles" role="tablist" hidden={!!recording && roles.length === 1}

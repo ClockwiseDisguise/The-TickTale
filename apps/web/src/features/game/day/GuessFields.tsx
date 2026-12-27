@@ -67,7 +67,7 @@ export function JugglerFields({ snapshot, draft, limit, disabled, begin }: Props
         onClick={() => setRows(rows.filter((_, index) => index !== i))}><X size={16} /></button>}
     </div>)}
     {picker && <Modal period="day" title={picker.kind === 'players' ? '选择玩家' : '猜测角色'} onClose={() => setPicker(undefined)}
-      headingAction={<SelectionJournalButton title={picker.title} />}>
+      headingAction={<SelectionJournalButton textOnly title={picker.title} />}>
       {picker.kind === 'players'
         ? <DaySeats label="选择玩家" seats={seats} eligible={picker.eligible} selected={picker.initialSelected ?? []}
             disabled={disabled} onPick={id => { picker.complete([id]); setPicker(undefined); }} />

@@ -6,11 +6,11 @@ import './selection-journal.css';
 // 原生弹窗会阻止操作背后的导航，弹窗内的入口也由当前说书工作区提供。
 export const OpenSelectionJournal = createContext<((title: string) => void) | undefined>(undefined);
 
-export function SelectionJournalButton({ title }: { title: string }) {
+export function SelectionJournalButton({ title, textOnly }: { title: string; textOnly?: boolean }) {
   const open = useContext(OpenSelectionJournal);
-  return open && <button type="button" className="live-tool selection-journal-trigger"
+  return open && <button type="button" className={`${textOnly ? 'text-button' : 'live-tool'} selection-journal-trigger`}
     aria-haspopup="dialog" aria-label="全局日志" onClick={() => open(title)}>
-    <ClipboardList size={16} aria-hidden="true" />日志
+    {!textOnly && <ClipboardList size={16} aria-hidden="true" />}日志
   </button>;
 }
 
