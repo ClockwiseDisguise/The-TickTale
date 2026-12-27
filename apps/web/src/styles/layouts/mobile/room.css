@@ -389,7 +389,9 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   .game-app { --mobile-header-height: calc(44px + var(--mobile-header-inset)); }
   .mobile-room-header__info h1 { font: 500 .9375rem/1.4 var(--font-body); }
   .mobile-room-header__phase .game-clock > strong, .game-app .game-clock > strong { font-weight: 500; }
-  .game-box__heading .game-tabs--table > button { min-height: var(--mobile-button-height); }
+  .game-box__heading .game-tabs--table > button {
+    min-height: var(--mobile-button-height); font-size: .875rem; letter-spacing: .04em;
+  }
   .game-panel-summary { font-size: .75rem; }
   .game-app .game-panel-body h2, .game-app .script-info__heading h2 {
     font: 500 1.0625rem/1.45 var(--font-body); letter-spacing: normal;
@@ -452,21 +454,64 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   .role-group__roles .script-role > svg { top: 12px; right: 12px; width: 16px; height: 16px; }
   .role-group__roles .script-role[aria-pressed] .script-role__identity { padding-right: 20px; }
 
-  /* The room needs a quick reference grid. Wiki and script previews keep their reading layout. */
-  .game-box__content > .script-info {
-    & .role-group:not(:last-child) { margin-bottom: 4px; }
-    & .role-group__title { min-height: var(--mobile-button-height); padding-block: 4px; }
-    & .role-group__title[aria-expanded="false"] { border-bottom: 1px solid var(--phone-rule); }
-    & .role-group__roles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-    & .script-role {
-      grid-template-columns: 24px minmax(0, 1fr); align-content: start; align-items: center;
-      gap: 4px 6px; padding: 8px;
+  /* 对局剧本单独排版，百科和选本弹窗继续使用单列。 */
+  .game-app .game-box--static:has(> .game-box__content > .script-info) {
+    & > .game-box__content { background: var(--raised); border-top-color: var(--tone-line); }
+    & .game-panel-summary { gap: 0 18px; padding: 4px 8px 5px; color: var(--ink2); }
+    & .game-panel-summary dd { font-weight: 500; color: var(--ink1); }
+  }
+  .game-app[data-sky] .game-box__content > .script-info {
+    padding-top: 0;
+    & .script-info__heading { gap: 8px; margin: 0; padding: 10px 0 6px; }
+    & .script-info__heading > img { width: 35px; height: 35px; transform: scale(1.25); }
+    & .script-info__heading > div { justify-content: flex-start; gap: 2px 10px; }
+    & .script-info__heading h2 { font-size: 1.1875rem; font-weight: 600; letter-spacing: .04em; }
+    & .script-info__heading p { color: var(--ink3); }
+    & .script-info__heading > .script-image-button {
+      padding: 2px 0; gap: 5px; font-size: .75rem; color: var(--metal); background: transparent; border: 0;
     }
-    & .script-role:last-child:nth-child(odd) { grid-column: 1 / -1; }
-    & .script-role > .role-icon { grid-row: auto; width: 24px !important; height: 24px !important; }
-    & .script-role__identity strong { font-size: .875rem; }
+    & .role-group { margin: 0; }
+    & .role-group__title { min-height: 34px; padding: 0; gap: 10px; font-weight: 500; }
+    & .role-group__title[data-role-kind="outsider"] { color: var(--faction-outsider); }
+    & .role-group__title[data-role-kind="demon"] { color: var(--faction-demon); }
+    & .role-group__title > span { gap: 6px; letter-spacing: .04em; }
+    & .role-group__title small { color: inherit; opacity: .8; }
+    & .role-group__title::after {
+      content: ''; flex: 1; height: 1px; background: color-mix(in srgb, currentColor 28%, transparent);
+    }
+    & .role-group__title > svg { order: 1; width: 15px; height: 15px; }
+
+    /* 两列的点击区在中线相接，列间留白由按钮内边距提供。 */
+    & .role-group__clip:has(> .role-group__roles) { margin-inline: -10px; }
+    & .role-group__roles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+    & .role-group__roles .script-role {
+      grid-template-columns: 30px minmax(0, 1fr); align-content: start; align-items: center;
+      gap: 4px 6px; padding: 6px 10px 10px; background: none; border: 0; border-radius: 0; box-shadow: none;
+    }
+    & .script-role:nth-child(n+3) {
+      background-image: linear-gradient(var(--phone-rule) 0 0);
+      background-position: center top; background-size: calc(100% - 20px) 1px; background-repeat: no-repeat;
+    }
+    & .script-role:nth-child(even):not(.script-role--selected)::before {
+      content: ''; position: absolute; inset: 8px auto 10px 0; width: 1px; background: var(--phone-rule);
+    }
+    & .script-role > .role-icon { grid-row: auto; width: 30px !important; height: 30px !important; overflow: visible; }
+    & .script-role > .role-icon img { transform: scale(1.32); }
+    & .script-role__identity strong { font-weight: 500; line-height: 1.3; }
     & .script-role__text { grid-column: 1 / -1; font-size: .8125rem; }
-    & .script-role > svg { right: 8px; }
+
+    & .script-role:disabled { opacity: .46; filter: grayscale(.7); }
+    & .script-role[aria-pressed] .script-role__identity { padding-right: 22px; }
+    & .script-role--eligible[aria-pressed="false"]::after, & .script-role--selected > svg {
+      position: absolute; top: 12px; right: 10px; width: 19px; height: 19px; border-radius: 50%; pointer-events: none;
+    }
+    & .script-role--eligible[aria-pressed="false"]::after { content: ''; box-sizing: border-box; border: 1.5px solid var(--rim); }
+    & .script-role.script-role--selected {
+      background-color: color-mix(in srgb, var(--active) 74%, var(--raised)); box-shadow: inset 3px 0 var(--metal);
+    }
+    & .script-role--selected::after { content: none; }
+    & .script-role--selected > svg { padding: 3px; stroke-width: 3; background: var(--hot); color: var(--raised); }
+    & .script-role--selected .script-role__text { color: var(--ink1); }
   }
 
   /* Keep the role and its action readable without oversized nested frames. */
