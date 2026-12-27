@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import {
-  captchaResponseSchema, currentAccountResponseSchema, guestSessionRequestSchema, loginResponseSchema, loginWithOptionalCaptchaSchema,
+  activeRoomResponseSchema, PROTOCOL_VERSION, captchaResponseSchema, currentAccountResponseSchema, guestSessionRequestSchema, loginResponseSchema, loginWithOptionalCaptchaSchema,
   logoutResponseSchema, registerRequestSchema, registerResponseSchema, registerWithOptionalCaptchaSchema,
 } from '@ticktale/protocol';
 import { renderCaptchaImage } from '../../../application/accounts/captcha/captcha-image.js';
@@ -80,6 +81,16 @@ export async function handleAuthRoutes(
     guardRateLimit(limiter, req, path);
     const input = parseBody(loginWithOptionalCaptchaSchema, await readJsonBody(req, deps.bodyLimitBytes));
     verifyCaptcha(input);
+    // 登录成功会撤销联机游客凭据；也要保护从邀请链接或另一个标签页发起的登录。
+    const guest = deps.roomGuests?.resolve(req.headers.cookie);
+    if (guest && deps.application) {
+      const mine = await deps.application.request(guest, {
+        version: PROTOCOL_VERSION, kind: 'request', type: 'room.mine', requestId: randomUUID(), payload: {},
+      });
+      if (activeRoomResponseSchema.parse(mine).activeRoom) {
+        throw new HttpError(409, 'active-room', '当前游客仍在房间中，请先返回对局并离开房间，再登录账号。');
+      }
+    }
     const grant = await deps.accounts.login(input);
     setAccountCookie(sessionCookie(deps.cookieName, grant.token, grant.expiresAt, deps.secureCookies));
     sendJson(res, 200, loginResponseSchema.parse({ profile: grant.profile, expiresAt: grant.expiresAt }));

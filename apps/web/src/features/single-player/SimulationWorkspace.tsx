@@ -12,6 +12,7 @@ import { compactViewportQuery, useViewportMatch } from '../../shared/useViewport
 import { Modal } from '../../shared/ui/Modal';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { actorStorageKey, type SimulationSession } from './session';
+import { useGuestExit } from './guest';
 import { LiveProvider } from './live-storytelling/context';
 import { NightObservationContext } from './NightEyes';
 import { LiveSaveTitle } from './live-storytelling/LiveSaveTitle';
@@ -112,7 +113,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
       await remoteLogout();
       try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Cookie logout remains authoritative. */ }
       if (typeof BroadcastChannel !== 'undefined') { const channel = new BroadcastChannel('ticktale-auth'); channel.postMessage('logout'); channel.close(); }
-      location.hash = 'login';
+      location.hash = 'lobby';
     } catch (failure) { notify(failure instanceof Error ? failure.message : '退出失败，请重试', 'error'); }
     setLogoutOpen(false);
   }
@@ -132,13 +133,14 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
       ? <AppHeader {...account} onHome={onLeave} />
       : <header className="app-header"><div className="brand"><img src="/compact/icon.webp" width="40" height="40" alt="" />
         <span className="brand__wordmark">The TickTale</span><span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span></div>
-        <span className="guest-session">游客进度保留 24 小时</span></header>}</div>}
+        <span className="guest-session">{live ? '游客进度保留 24 小时' : '游客进度在 24 小时无操作后清除'}</span></header>}</div>}
     <div className="single-player-layout" data-live={live}>
       {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label="关闭侧边控制栏" tabIndex={-1} onClick={() => setControlsOpen(false)} />}
       {!live && <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="单人模拟控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
         onTransitionEnd={event => { if (controlsOpen && event.target === event.currentTarget && !controlsRef.current?.contains(document.activeElement)) controlsClose.current?.focus({ preventScroll: true }); }}>
         <button ref={controlsClose} type="button" className="icon-button single-player-controls-close" aria-label="关闭侧边控制栏" onClick={() => setControlsOpen(false)}><X size={20} /></button>
-        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>单人模拟</h1></div><p>配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。</p></div>
+        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>单人模拟</h1></div><p>配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。</p>
+          {!owner && compact && <p>游客进度仅限当前浏览器，24 小时无操作后清除。</p>}</div>
         <section className="single-player-identities" aria-labelledby="simulation-identities-heading"><h2 id="simulation-identities-heading"><Users size={16} />切换身份<span>{state.actors.length}</span></h2><div className="single-player-actor-list">{state.actors.map(actor => {
           const pending = switching ? 0 : state.tasks.filter(task => !task.hideActor && task.actorId === actor.id).length;
           return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{!actor.storyteller && actor.seat === null ? '观众' : actor.name}</strong>视角</span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
@@ -165,12 +167,14 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
 
 type Actor = SimulationState['actors'][number];
 function ActorRoom({ session, state, actor, active, focus, focusTab, onLeave, onRestart, onSwitch, roomHeadingControl, mobileAccount }: { session: SimulationSession; state: SimulationState; actor: Actor; active: boolean; focus?: number; focusTab?: 'role' | 'decisions' | 'vote'; onLeave(): void; onRestart?(): void; onSwitch?(state: SimulationState): void; roomHeadingControl?: ReactNode; mobileAccount?: AccountMenuProps }) {
-  const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: state.mode === 'live-storytelling' ? '线下说书' : '单人模拟', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat]);
+  const guest = useGuestExit() ? true : undefined;
+  const room = useMemo<RoomEntry>(() => ({ id: state.snapshot.room.id, title: state.mode === 'live-storytelling' ? '线下说书' : '单人模拟', viewer: actor.storyteller ? 'storyteller' : actor.seat === null ? 'spectator' : 'player', mode: actor.storyteller ? 'created' : 'joined', profile: { guest, id: actor.id, username: actor.id, displayName: actor.name, email: '', createdAt: state.clockNow } }), [state.id, actor.id, actor.name, actor.storyteller, actor.seat, guest]);
   const live = state.mode === 'live-storytelling';
+  const savedSetup = live || (!!state.liveSave && actor.storyteller);
   const adapterFactory = useCallback<typeof createRemoteAdapter>((entry, onRemoved) => createRemoteAdapter(entry, onRemoved, {
     connectionFactory: session.connectionFactory(actor.id), now: session.now, liveStorytelling: live,
-    ...(live && { readPreparation: session.readPreparation, savePreparation: session.savePreparation }),
-  }), [session, actor.id, live]);
+    ...(savedSetup && { readPreparation: session.readPreparation, savePreparation: session.savePreparation }),
+  }), [session, actor.id, live, savedSetup]);
   const save = live && state.liveSave;
   const view = state.nightObservation;
   const observation = active && !live && view && view.seat === actor.seat

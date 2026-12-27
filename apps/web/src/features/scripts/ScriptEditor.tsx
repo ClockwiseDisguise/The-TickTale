@@ -15,6 +15,7 @@ import type { ScriptRoster } from './scriptJson';
 import { ScriptPreview } from './ScriptPreview';
 import { CATEGORY_NAMES, SCRIPT_CATEGORIES, WORKSHOP_ROLES, playerRange, unavailableRoles, workshopRegistry, workshopRole } from './roles';
 import { scriptsApi } from './transport';
+import { discardDraft, newLocalId, removeLocalScript, saveDraft, saveLocalScript, type LocalDraft } from './localScripts';
 
 const NAME_MAX_CODE_POINTS = 64;
 const UNSAFE_TEXT = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
@@ -33,18 +34,22 @@ function playersError(value: string): string {
 type Source = { state: 'loading' | 'found' | 'deleted' | 'unknown'; name?: string };
 type MobilePane = 'pick' | 'preview';
 
-export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRemoved }: {
+export function ScriptEditor({ script, draft, local = false, restored, defaultName, onBack, onSaved, onRemoved }: {
   script: CustomScriptDto | null;
   draft?: ScriptRoster;
+  local?: boolean;
+  restored?: LocalDraft;
   defaultName: string;
   onBack(): void;
   onSaved(saved: CustomScriptDto, previousId?: string): void;
   onRemoved(scriptId: string): void;
 }) {
-  const [name, setName] = useState(script?.name ?? draft?.name ?? '');
-  const [minPlayers, setMinPlayers] = useState(String(script?.minPlayers ?? MIN_PLAYERS));
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(script?.roles ?? draft?.roles));
-  const [preserveOrder] = useState(Boolean(script || draft));
+  const [draftId] = useState(() => local ? restored?.id ?? script?.id ?? newLocalId() : '');
+  const [draftError, setDraftError] = useState('');
+  const [name, setName] = useState(restored?.name ?? script?.name ?? draft?.name ?? '');
+  const [minPlayers, setMinPlayers] = useState(restored?.minPlayers ?? String(script?.minPlayers ?? MIN_PLAYERS));
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(restored?.roles ?? script?.roles ?? draft?.roles));
+  const [preserveOrder] = useState(Boolean(script || draft || restored));
   const [query, setQuery] = useState('');
   const [mobilePane, setMobilePane] = useState<MobilePane>('pick');
   const [busy, setBusy] = useState(false);
@@ -54,17 +59,27 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
 
   useEffect(() => {
     const from = script?.derivedFromId;
-    if (!from) { setSource(null); return; }
+    if (local || !from) { setSource(null); return; }
     let active = true;
     setSource({ state: 'loading' });
     void scriptsApi.get(from).then(found => { if (active) setSource({ state: 'found', name: found.name }); })
       .catch(error => { if (active) setSource({ state: error instanceof HttpFailure && error.status === 404 ? 'deleted' : 'unknown' }); });
     return () => { active = false; };
-  }, [script?.derivedFromId]);
+  }, [script?.derivedFromId, local]);
 
   // 保留文件或已存剧本的角色顺序，手动新建时仍按工坊目录排列。
   const roles = useMemo(() => preserveOrder ? [...selected] : WORKSHOP_ROLES
     .filter(role => selected.has(role.id)).map(role => role.id), [selected, preserveOrder]);
+  const dirty = name !== (script?.name ?? '') || minPlayers !== String(script?.minPlayers ?? MIN_PLAYERS)
+    || roles.length !== (script?.roles.length ?? 0) || roles.some((role, index) => script?.roles[index] !== role);
+  useEffect(() => {
+    if (!local) return;
+    try {
+      if (dirty) saveDraft({ id: draftId, name, roles, minPlayers, updatedAt: Date.now() });
+      else discardDraft(draftId);
+      setDraftError('');
+    } catch (failure) { setDraftError(errorText(failure)); }
+  }, [local, dirty, draftId, name, roles, minPlayers, restored, script]);
   const unavailable = useMemo(() => unavailableRoles(roles), [roles]);
   const counts = useMemo(() => {
     const tally = new Map(SCRIPT_CATEGORIES.map(category => [category, 0]));
@@ -101,6 +116,7 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
     return { name: name.trim() || defaultName, roles, minPlayers: Number(minPlayers), maxPlayers: maxPlayers ?? MAX_PLAYERS };
   }
   function finishSave(saved: CustomScriptDto, previousId?: string) {
+    if (local) discardDraft(draftId);
     setName(current => current === name ? saved.name : current);
     onSaved(saved, previousId);
   }
@@ -109,7 +125,8 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
     // 引用量大于 1 时服务端会写时复制，保存前必须让用户知道会分叉。
     if (script && script.refCount > 1) { setForkConfirm(true); return; }
     void run(async () => {
-      const saved = script ? await scriptsApi.update(script.id, request()) : await scriptsApi.create(request());
+      const saved = local ? saveLocalScript(request(), script ?? undefined)
+        : script ? await scriptsApi.update(script.id, request()) : await scriptsApi.create(request());
       notify(script ? '剧本已保存' : '剧本已创建', 'success');
       finishSave(saved, script?.id);
     });
@@ -117,7 +134,7 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
   function saveAs() {
     if (!valid) return;
     void run(async () => {
-      const saved = await scriptsApi.create(request());
+      const saved = local ? saveLocalScript(request()) : await scriptsApi.create(request());
       notify('已另存为新剧本', 'success');
       // 另存为不会动原剧本，库里两条引用并存；不传 previousId。
       finishSave(saved);
@@ -126,7 +143,8 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
   function remove() {
     if (!script) return;
     void run(async () => {
-      await scriptsApi.removeRef(script.id);
+      if (local) removeLocalScript(script.id);
+      else await scriptsApi.removeRef(script.id);
       setDeleteConfirm(false);
       notify('已从你的剧本库中移除', 'success');
       onRemoved(script.id);
@@ -146,11 +164,13 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
         </button>
         <button type="button" className="button button--secondary" disabled={!valid || busy} onClick={saveAs}><CopyPlus size={16} />另存为</button>
         <ScriptJsonExport script={request()} disabled={busy || !!nameProblem || !!roleProblem} />
-        <ScriptImageExport script={{ ...request(), maxPlayers }} disabled={busy || !valid || !!unavailable.length} />
+        <ScriptImageExport shortLabel={local} script={{ ...request(), maxPlayers }} disabled={busy || !valid || !!unavailable.length} />
         {script && <button type="button" className="button button--danger" disabled={busy} onClick={() => setDeleteConfirm(true)}><Trash2 size={16} />删除</button>}
       </div>
     </div>
 
+    {local && (draftError ? <p className="inline-error" role="alert">{draftError}</p> :
+      <p className="script-editor__source" role="status">{dirty ? '草稿已自动保存在本机。保存剧本后即可在对局中选用。' : '仅保存在当前浏览器中。可导出 JSON 备份。'}</p>)}
     {source && <p className="script-editor__source" role="status">
       {source.state === 'loading' ? '正在确认副本来源…' : source.state === 'deleted' ? '原剧本已被删除' : source.state === 'found' ? `副本来源：${source.name}` : '副本来源'}（来源 id {script?.derivedFromId}）
     </p>}
@@ -227,7 +247,7 @@ export function ScriptEditor({ script, draft, defaultName, onBack, onSaved, onRe
       <button type="button" className="button button--ghost" onClick={() => setDeleteConfirm(false)}>取消</button>
       <button type="button" className="button button--danger" disabled={busy} onClick={remove}>确认移除</button>
     </>}>
-      {script.refCount > 1
+      {local ? <p>将删除本机的「{script.name}」及其草稿，无法恢复。</p> : script.refCount > 1
         ? <p>该剧本仍被 {script.refCount} 人引用，只会从你的库中移除；其他引用者不受影响。</p>
         : <p>你是最后一个引用者，移除后「{script.name}」将被彻底删除，无法恢复。</p>}
     </Modal>}

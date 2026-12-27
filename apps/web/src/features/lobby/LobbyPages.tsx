@@ -22,13 +22,14 @@ import { GuestNameField } from '../account/GuestEntry';
 import { validateDisplayName } from '../account/validation';
 
 export { ClockLobby as LobbyHome } from './ClockLobby';
-export function IdentityPage({ onNavigate, onBack, guest, activeRoom, onResume }: {
+export function IdentityPage({ onNavigate, onBack, guest, guestName, onLogout, activeRoom, onResume }: {
   onNavigate: (page: 'create' | 'join') => void; onBack(): void;
-  guest?: boolean; activeRoom?: RoomEntry | null; onResume?(): void;
+  guest?: boolean; guestName?: string; onLogout?(): void; activeRoom?: RoomEntry | null; onResume?(): void;
 }) {
   return <main className="account-main identity-page">
-    {!guest && <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>}
+    <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>
     <div className="center-heading"><h1>{guest ? '游客联机' : '选择入座方式'}</h1>
+      {guestName && !activeRoom && <p>当前昵称为「{guestName}」 <button type="button" className="text-button" onClick={onLogout}>退出游客联机</button></p>}
       {!guest && <p>开设一间新房主持对局，或凭房号加入同伴的圆桌。</p>}
     </div>
     {activeRoom ? <aside className="resume-banner">
@@ -42,8 +43,7 @@ export function IdentityPage({ onNavigate, onBack, guest, activeRoom, onResume }
         details={['输入六位房间 ID 定位对局', '房主设置了密钥时需验证', '在对话与投票中分辨真伪']}
         action="加入已有房间" onClick={() => onNavigate('join')} />
     </div>}
-    {guest ? <p className="identity-note"><a href="/storyteller/" className="text-button"><BookOpenText size={16} />线下说书</a></p>
-      : <p className="identity-note"><ShieldCheck size={15} />房号、密钥与邀请链接仅分享给本局同伴。</p>}
+    <p className="identity-note"><ShieldCheck size={15} />房号、密钥与邀请链接仅分享给本局同伴。</p>
   </main>;
 }
 
@@ -68,7 +68,7 @@ export function RoomForm({ creating, profile, onProfile, onLogin, onNavigate, on
   const redirectRemaining = useCountdown(redirectAt);
   useEffect(() => { if (!created || !redirectAt) return; const timer = setTimeout(() => { setRedirectAt(0); onEnterRoom(created); }, Math.max(0, redirectAt - Date.now())); return () => clearTimeout(timer); }, [created, redirectAt, onEnterRoom]);
   const getError = (field: 'title' | 'code' | 'key', value: string) => field === 'title' ? validateRoomTitle(value) : field === 'code' ? validateRoomCode(value) : (keyEnabled || value) ? validateRoomKey(value) : undefined;
-  const valid = (profile || (!creating && !validateDisplayName(name)))
+  const valid = (profile || !validateDisplayName(name))
     && !getError(creating ? 'title' : 'code', creating ? values.title : values.code) && !getError('key', values.key);
   const change = (field: 'title' | 'code' | 'key', value: string) => { setValues(current => ({ ...current, [field]: value })); setErrors(current => ({ ...current, [field]: undefined })); setGlobalError(''); setHasActive(false); };
   async function submit(event: FormEvent) {
@@ -110,7 +110,7 @@ export function RoomForm({ creating, profile, onProfile, onLogin, onNavigate, on
           {!profile && <GuestNameField value={name} onChange={setName} />}
           {creating ? <>
             <Field label="房间名称" error={errors.title} hint={`1–${ROOM_TITLE_MAX_CODE_POINTS} 个字符`}>
-              <input name="title" value={values.title} maxLength={ROOM_TITLE_MAX_CODE_POINTS} placeholder="例如：周五晚暗流局" onChange={event => change('title', event.target.value)} onBlur={() => setErrors(current => ({ ...current, title: getError('title', values.title) }))} autoFocus={allowPageAutoFocus()} />
+              <input name="title" value={values.title} maxLength={ROOM_TITLE_MAX_CODE_POINTS} placeholder="例如：周五晚暗流局" onChange={event => change('title', event.target.value)} onBlur={() => setErrors(current => ({ ...current, title: getError('title', values.title) }))} autoFocus={!!profile && allowPageAutoFocus()} />
             </Field>
             <div className="room-key-option">
               <label htmlFor="room-key-toggle">设置房间密钥</label>
@@ -135,7 +135,7 @@ export function RoomForm({ creating, profile, onProfile, onLogin, onNavigate, on
             {remaining ? `${remaining} 秒后重试` : busy ? (creating ? '正在创建…' : '正在加入…') : creating ? '创建房间' : profile ? '加入房间' : '游客加入'}
             {!busy && !remaining && <ArrowRight size={17} />}
           </button>
-          {!profile && <button type="button" className="button button--secondary" disabled={busy} onClick={onLogin}>登录账号</button>}
+          {(!profile || profile.guest) && <button type="button" className="button button--secondary" disabled={busy} onClick={onLogin}>登录账号</button>}
         </form>
         <p className="room-form-note"><ShieldCheck size={15} />请仅向本局同伴分享房间信息。</p>
       </section>

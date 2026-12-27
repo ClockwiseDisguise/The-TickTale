@@ -23,7 +23,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { startupPlayerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'liveStorytelling' | 'roomGuests' | 'guestTracking' | 'onStoryDeal' | 'onGuestRoomAction'> {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'savedSimulation' | 'liveStorytelling' | 'roomGuests' | 'guestTracking' | 'onStoryDeal' | 'onGuestRoomAction'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;

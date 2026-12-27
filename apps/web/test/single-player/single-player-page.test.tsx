@@ -8,6 +8,7 @@ import { mockDialogMethods } from '../fixtures/dialog';
 import type { DecisionDto, GameDto, LiveSaveCommand, LiveSaveSummary, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { SinglePlayerPage } from '../../src/features/single-player/SinglePlayerPage';
 import { GuestStorytellerPage } from '../../src/features/single-player/GuestStorytellerPage';
+import { removeLocalScript, saveLocalScript } from '../../src/features/scripts/localScripts';
 import { openGuestTable } from '../../src/features/single-player/guestApi';
 import { PrivacyScreen, type Presentation } from '../../src/features/single-player/live-storytelling/presentation';
 import { createPreparationDraft } from '../../src/features/game/preparation/draft';
@@ -60,7 +61,7 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   expect(location.hash).toBe('#single-player/simulation-one');
   const controls = screen.getByRole('complementary', { name: '单人模拟控制' });
   fireEvent.click(within(controls).getByRole('button', { name: '返回大厅' }));
-  expect(await screen.findByRole('button', { name: /联机对局/ })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: /打开线下说书/ })).toBeTruthy();
   expect(location.hash).toBe('#lobby');
 });
 
@@ -374,6 +375,35 @@ it('游客入口只访问体验接口，不加载账号素材、好友、个人�
   expect(reads.every(path => path.startsWith('/api/guest-storyteller'))).toBe(true);
   expect(location.hash).toBe('');
   history.replaceState({}, '', '/');
+});
+
+it('游客手动模拟仅使用临时接口，按存档的成员标识保存预设并支持切换玩家', async () => {
+  history.replaceState({}, '', '#single-player/manual');
+  state = { ...state, liveSave: current };
+  state.snapshot.roles = [...state.snapshot.roles, { id: 'soldier', name: '士兵', icon: 'Soldier', team: 'townsfolk', enabled: true }];
+  const local = saveLocalScript({ roles: state.snapshot.roles.map(role => role.id), minPlayers: 5, maxPlayers: 7, name: '本机推演' });
+  const fetcher = globalThis.fetch;
+  vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+    if (path === '/api/auth/me') return Promise.resolve(Response.json({ error: { code: 'unauthenticated', message: '请登录' } }, { status: 401 }));
+    return fetcher(path, init);
+  });
+  render(<SinglePlayerPage onLeave={() => {}} />);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  await screen.findByRole('heading', { name: '单人模拟 · 游客' });
+  const picker = await screen.findByRole('button', { name: '选择剧本' });
+  await waitFor(() => expect(picker.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(picker);
+  fireEvent.click(await screen.findByRole('button', { name: '选用本机推演' }));
+  await waitFor(() => expect(operations).toContainEqual(expect.objectContaining({
+    type: 'prepare', expectedVersion: current.version,
+    draft: expect.objectContaining({ script: expect.objectContaining({ name: local.name }), seatIds: state.actors.slice(1).map(actor => actor.id) }),
+  })));
+  fireEvent.click(screen.getByRole('button', { name: /切换到玩家1/ }));
+  await waitFor(() => expect(operations).toContainEqual({ type: 'snapshot', actorId: 'p1' }));
+  expect(reads).toContain('/api/guest-simulation');
+  expect(reads.every(path => path.startsWith('/api/guest-simulation'))).toBe(true);
+  removeLocalScript(local.id);
+  localStorage.removeItem('ticktale.guest.manual.hasProgress');
 });
 
 it('工作台下载期间收到限流时保留错误，手动重试才重新请求游客对局', async () => {

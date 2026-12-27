@@ -123,12 +123,12 @@ export function ScriptPicker(props: PickerProps) {
         <div className="pick-search">
           <label className="field"><input type="search" placeholder="搜索剧本名" aria-label="搜索剧本名"
             value={query} onChange={event => setQuery(event.target.value)} /></label>
-          {guest && !selected && details}
+          {guest && !library?.length && !selected && details}
         </div>
-        {!guest && <div className="pick-filters">
-          {filters.map(item => <button key={item.id} type="button" className="pick-filter"
+        {(!guest || !!library?.length) && <div className="pick-filters">
+          {filters.filter(item => !guest || item.id !== 'favorites').map(item => <button key={item.id} type="button" className="pick-filter"
             aria-pressed={filter === item.id} disabled={item.id === 'favorites' && !favorites.ids}
-            onClick={() => setFilter(item.id)}>{item.label}</button>)}
+            onClick={() => setFilter(item.id)}>{guest && item.id === 'mine' ? '本机剧本' : item.label}</button>)}
           {details}
         </div>}
         <div className="pick-results" key={`${filter}-${needle}`}>

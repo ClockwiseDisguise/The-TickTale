@@ -17,7 +17,7 @@ function positionCard(card: HTMLElement, offset: number) {
 }
 
 /** One RAF: direct tracking during drags, damped settling, no per-frame React renders. */
-export function useClockCarousel(count: number, root: RefObject<HTMLElement | null>, compact: boolean, enabled = true) {
+export function useClockCarousel(count: number, root: RefObject<HTMLElement | null>, compact: boolean, enabled = true, account = true) {
   const [station, setStation] = useState(1);
   const position = useRef(1);
   const target = useRef(1);
@@ -44,14 +44,14 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     // The hand can still be settling after the cards have stopped.
     if (!remeasure && value === position.current) return;
     position.current = value;
-    // The signed-out dial rests at zero. Keep the carousel ready on Play (slot 1).
+    // 登录时钟盘归零，记住上一张卡片的位置。
     const dialPosition = enabled ? value : 0;
     element.dataset.position = String(dialPosition);
     if (rotor.current) rotor.current.style.transform = `rotate(${direction * dialPosition * 30}deg)`;
     cards.current.forEach((card, index) => positionCard(card, wrappedOffset(index - value, count)));
     const { marker, centers, cycle, startIndex } = navigation.current;
     if (marker && centers.length === count) {
-      // Navigation starts at the second mounted card (play); the mounted cycle starts at index 0.
+      // The tab list starts at index 1, with the last card mounted at index 0.
       const phase = modulo(value - startIndex, count);
       const from = Math.floor(phase);
       const next = (from + 1) % count;
@@ -117,13 +117,13 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
   useLayoutEffect(() => {
     const clock = root.current?.querySelector<HTMLElement>('.clock-dial') ?? null;
     dial.current = clock;
-    if (clock && !wasEnabled.current && enabled && !document.hidden && !reduced.current) {
+    if (clock && account && !wasEnabled.current && enabled && !document.hidden && !reduced.current) {
       clock.dataset.entered = 'true';
       clock.dataset.loginTurn = 'true';
     }
     wasEnabled.current = enabled;
     return () => { if (clock) delete clock.dataset.loginTurn; };
-  }, [enabled, root]);
+  }, [enabled, root, account]);
 
   useLayoutEffect(() => {
     // Advancing moves the top of the mobile dial left, the desktop dial's left edge up.
@@ -131,7 +131,7 @@ export function useClockCarousel(count: number, root: RefObject<HTMLElement | nu
     rotor.current = root.current?.querySelector<HTMLElement>('.clock-dial__rotor') ?? null;
     needle.current = root.current?.querySelector<SVGSVGElement>('.clock-dial__hand') ?? null;
     if (!enabled) {
-      target.current = position.current = 1;
+      target.current = position.current = stationRef.current;
       hand.current = { angle: 0, velocity: 0 };
     }
     cards.current = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-clock-card]') ?? []);

@@ -19,14 +19,14 @@ function stubSession(authenticated: boolean) {
   }));
 }
 
-it('shows the about page to signed-out visitors and returns to login', async () => {
+it('shows the about page to signed-out visitors and returns to the public lobby', async () => {
   history.replaceState({}, '', '#about');
   stubSession(false);
   render(<AccountLobby onEnterRoom={() => {}} />);
   expect(await screen.findByRole('heading', { name: '关于 The TickTale' })).toBeTruthy();
   expect(screen.getByText(/非官方作品/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
-  expect(location.hash).toBe('#login');
+  expect(location.hash).toBe('#lobby');
 });
 
 it('opens the about page from the lobby footer and returns to the lobby', async () => {

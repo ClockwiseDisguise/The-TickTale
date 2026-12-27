@@ -57,6 +57,7 @@ function serve(options: {
     if (path === '/api/friends') return Response.json({ friends: [] });
     if (path === '/api/friends/pending-count') return Response.json({ requests: 0, invitations: 0 });
     if (path === '/api/room-invites/preview') return Response.json({ ...preview, ...options.invitation });
+    if (path === '/api/rooms' && init.method === 'POST') return Response.json(room);
     if (path === '/api/rooms/mine') return Response.json({ activeRoom: options.activeRoom ?? null });
     if (path === '/api/rooms/' + room.id + '/join') return options.rejectJoin?.() ?? Response.json(room);
     if (path === '/api/rooms/' + room.id) return Response.json(room);
@@ -201,35 +202,81 @@ it('does not open account saves or a friend list through an old simulation bookm
   history.replaceState({}, '', '#single-player/old');
   const { fetcher } = serve({ signedIn: guest });
   render(<App />);
-  await screen.findByRole('button', { name: '创建房间' });
+  await screen.findByRole('button', { name: '登录' });
   expect(fetcher.mock.calls.some(([path]) => /single-player|friends/.test(path))).toBe(false);
   expect(location.hash).toBe('#lobby');
 });
 
-it('keeps guest play separate from the offline assistant and account-only routes', async () => {
-  history.replaceState({}, '', '#login');
-  const { fetcher } = serve();
+it('公共大厅不申请游客身份，登录及返回保持当前卡片，只有建房提交时才取昵称', async () => {
+  history.replaceState({}, '', '/');
+  const { fetcher, bodies } = serve();
   render(<App />);
-  await screen.findByAltText('登录验证码');
-  expect(screen.getByRole('link', { name: '线下说书' }).getAttribute('href')).toBe('/storyteller/');
+  await screen.findByRole('button', { name: '登录' });
+  expect(screen.getByRole('tab', { selected: true }).textContent).toBe('线下说书');
+  expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['线下说书', '联机对局', '单人模拟', '钟楼百科', '剧本工坊']);
+  expect(fetcher.mock.calls.some(([path]) => /guest|captcha|single-player|friends/.test(path))).toBe(false);
   const clock = document.querySelector('.clock-dial');
-  click('游客联机');
-  expect(screen.getByRole('dialog', { name: '游客联机' })).toBeTruthy();
-  expect(screen.getByLabelText(/^昵称/)).toBe(document.activeElement);
-  click('关闭弹窗');
-  expect(screen.queryByRole('dialog', { name: '游客联机' })).toBeNull();
-  await screen.findByRole('button', { name: '登录钟楼' });
+  fireEvent.click(screen.getByRole('tab', { name: '联机对局' }));
+  await screen.findByRole('button', { name: /联机对局/ });
+  click('登录');
+  await screen.findByAltText('登录验证码');
+  expect(screen.queryByRole('link', { name: '线下说书' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '游客联机' })).toBeNull();
+  click('返回大厅');
   expect(document.querySelector('.clock-dial')).toBe(clock);
-  expect(fetcher.mock.calls.some(([path]) => path === '/api/auth/guest')).toBe(false);
-  click('游客联机'); fill(/^昵称/, '小青'); click('以游客身份进入');
-  await screen.findByRole('button', { name: '创建房间' });
+  expect(screen.getByRole('tab', { selected: true }).textContent).toBe('联机对局');
+  click(/联机对局/);
+  click('创建房间');
+  expect(screen.getByLabelText(/^昵称/)).toBe(document.activeElement);
+  fill(/^房间名称/, '周末场');
+  expect((screen.getByRole('button', { name: '创建房间' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(bodies('/guest')).toHaveLength(0);
+  fill(/^昵称/, '小青'); click('创建房间');
+  await waitFor(() => expect(bodies('/rooms')).toHaveLength(1));
+  expect(bodies('/guest')).toEqual([{ displayName: '小青' }]);
+  expect(readSessionProfile()?.guest).toBe(true);
+});
+
+it('登录取消后回到加入操作，昵称和房号保留，密钥不会写入历史记录或会话缓存', async () => {
+  history.replaceState({}, '', '#join');
+  const { bodies } = serve();
+  render(<App />);
+  await screen.findByLabelText(/^昵称/);
+  fill(/^昵称/, '小青'); fill(/^房间 ID/, '123456'); fill(/^房间密钥/, 'secret42');
+  click('登录账号');
+  await screen.findByRole('button', { name: '返回上页' });
+  expect(JSON.stringify(history.state)).not.toContain('secret42');
+  expect(JSON.stringify(sessionStorage)).not.toContain('secret42');
+  click('返回上页');
+  await waitFor(() => expect(location.hash).toBe('#join'));
+  expect(screen.getByLabelText(/^昵称/)).toHaveProperty('value', '小青');
+  expect(screen.getByLabelText(/^房间 ID/)).toHaveProperty('value', '123456');
+  expect(bodies('/guest')).toHaveLength(0);
+});
+
+it('联机游客能返回公共大厅，账号专属链接仍要求登录', async () => {
+  history.replaceState({}, '', '#lobby');
+  const { fetcher } = serve({ signedIn: guest });
+  render(<App />);
+  await screen.findByRole('button', { name: '登录' });
+  expect(screen.getByRole('tab', { selected: true }).textContent).toBe('线下说书');
   act(() => { history.pushState({}, '', '#settings/ai'); window.dispatchEvent(new PopStateEvent('popstate')); });
-  await waitFor(() => expect(location.hash).toBe('#lobby'));
-  expect(screen.queryByText(/AI 主持/)).toBeNull();
-  click(/小青 · 游客，个人菜单/);
+  await screen.findByRole('button', { name: '登录钟楼' });
+  expect(location.hash).toBe('#login');
   expect(screen.queryByRole('button', { name: '个人主页' })).toBeNull();
   expect(fetcher.mock.calls.some(([path]) => /friends|accounts|scripts|ai-presets/.test(path))).toBe(false);
-  click('退出游客'); click('确认');
-  await screen.findByRole('button', { name: '登录钟楼' });
-  expect(readSessionProfile()).toBeNull();
+  expect(readSessionProfile()?.guest).toBe(true);
+});
+
+it('有未结束的游客房间时先提示续局，保留当前身份', async () => {
+  history.replaceState({}, '', '#lobby');
+  const { fetcher } = serve({ signedIn: guest, activeRoom: room });
+  render(<App />);
+  await screen.findByRole('button', { name: '返回房间' });
+  click('登录');
+  await screen.findByRole('dialog', { name: '对局尚未结束' });
+  click('留在大厅');
+  expect(screen.getByRole('button', { name: '返回房间' })).toBeTruthy();
+  expect(fetcher.mock.calls.some(([path]) => /auth\/(login|logout|captcha)/.test(path))).toBe(false);
+  expect(readSessionProfile()?.guest).toBe(true);
 });

@@ -7,6 +7,7 @@ import { AlertTriangle, BookOpen, Bot, ChevronRight, Minus, Plus, RefreshCw } fr
 import { ScriptPicker } from './ScriptPicker';
 import { Modal } from '../../../shared/ui/Modal';
 import { Field } from '../../../shared/ui/Field';
+import { localScripts } from '../../scripts/localScripts';
 import { scriptsApi } from '../../scripts/transport';
 import { useGuestExit } from '../../single-player/guest';
 import { guestAiRestricted, guestViewer, type RoomSnapshot } from '../model';
@@ -142,7 +143,7 @@ export function StorytellerModeSection({ snapshot, disabled, send, canTakeStoryt
 }
 
 /** 剧本库按账号读取；只有还能换剧本时（含 AI 主持下的房主）才需要，本局锁定后不再请求。面板重新挂载会重试。 */
-function useLibraryScripts(enabled: boolean) {
+function useLibraryScripts(enabled: boolean, local: boolean) {
   const [scripts, setScripts] = useState<CustomScriptDto[]>();
   const [error, setError] = useState('');
   useEffect(() => {
@@ -150,13 +151,13 @@ function useLibraryScripts(enabled: boolean) {
     let alive = true;
     setScripts(undefined);
     setError('');
-    scriptsApi.list()
+    (local ? Promise.resolve().then(localScripts) : scriptsApi.list())
       .then(items => {
         if (alive) setScripts(added => added ? [...added, ...items.filter(item => !added.some(row => row.id === item.id))] : items);
       })
       .catch(failure => { if (alive) setError(failure instanceof Error ? failure.message : '剧本库读取失败'); });
     return () => { alive = false; };
-  }, [enabled]);
+  }, [enabled, local]);
   function onSaved(script: CustomScriptDto) {
     setScripts(current => [script, ...(current ?? []).filter(item => item.id !== script.id)]);
   }
@@ -172,8 +173,9 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
 }) {
   const compact = useViewportMatch(compactViewportQuery);
   const canChoose = !locked && (mode !== 'ai' || (snapshot.isRoomHost === true && !guestAiRestricted(snapshot)));
-  const guest = !!useGuestExit() || guestViewer(snapshot);
-  const { scripts: library, error, onSaved } = useLibraryScripts(canChoose && !guest);
+  const local = !!useGuestExit();
+  const guest = local || guestViewer(snapshot);
+  const { scripts: library, error, onSaved } = useLibraryScripts(canChoose && (local || !guest), local);
   if (canChoose) return <ScriptPicker snapshot={snapshot} mode={mode} disabled={disabled}
     guest={guest} library={library} libraryError={error} onSelect={onSelect} onSaved={onSaved} />;
 

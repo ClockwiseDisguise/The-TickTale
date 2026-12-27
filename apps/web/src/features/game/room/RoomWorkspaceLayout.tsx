@@ -142,7 +142,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   const displayedTabs = !tour ? tabs : live ? liveRoomTabs(displayed).flatMap(id => storytellerTabs.filter(tab => tab.id === id)) : storytellerTabs;
 
   return <>
-    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest ? '线下说书' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
+    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest && live ? '线下说书' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
       customTitle={customTitle} details={mobileDetails} settings={<>{headerAction}<VoiceBar mobile />{settings}</>}
       onOpenRoomSettings={!grouped && canOpenHeaderSettings ? openSettings : undefined}

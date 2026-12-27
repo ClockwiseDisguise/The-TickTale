@@ -62,9 +62,11 @@ const blockedRequests = new Set<ClientRequest['type']>([
 export function createSinglePlayerService(options: {
   createRuntime: (now: () => number, options: { manualProgression: true; recordingNow: () => number; simulationOwner: Pick<AccountProfileDto, 'id' | 'displayName'>;
     random?: RandomSource;
-    liveStorytelling?: { memberName(id: string): string | undefined; saved?: { roomId: string; gameId: string; restoring(): boolean } } }) => SinglePlayerRuntime;
+    savedSimulation?: { roomId: string; gameId: string; restoring(): boolean };
+    liveStorytelling?: { memberName(id: string): string | undefined } }) => SinglePlayerRuntime;
   storySaves?: Pick<StorySaveRepository, 'list' | 'put' | 'remove'> & Partial<Pick<StorySaveRepository, 'claimDemoHint'>>;
-  guestSession?(gameId: string): { id: string; handoff: Handoff };
+  guestMode?: SimulationMode;
+  guestSession?(gameId: string): { id: string; handoff?: Handoff };
   onStoryOpen?(): void;
   onAction?(id: string): void;
   /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
@@ -299,11 +301,14 @@ export function createSinglePlayerService(options: {
     if (story && options.guestSession) Object.assign(sim, options.guestSession(story.data.gameId));
     else if (mode === 'live-storytelling') sim.handoff = createHandoff(owner.id, recordingNow, options.verifyOwner);
     sim.runtime = options.createRuntime(() => clock(sim), { recordingNow, manualProgression: true, simulationOwner: { id: owner.id, displayName: owner.displayName },
-      ...(story ? { random: story.random, liveStorytelling: {
-        memberName: (id: string) => sim.names.get(id) ?? sim.profiles.get(id)?.displayName,
-        saved: { roomId: story.data.roomId, gameId: story.data.gameId,
+      ...(story && {
+        random: story.random,
+        savedSimulation: { roomId: story.data.roomId, gameId: story.data.gameId,
           restoring: () => sim.recoveringVote === true || story.replayAt !== undefined },
-      } } : {}) });
+        ...(mode === 'live-storytelling' && { liveStorytelling: {
+          memberName: (id: string) => sim.names.get(id) ?? sim.profiles.get(id)?.displayName,
+        } }),
+      }) });
     runtimes.add(sim.runtime);
     try {
       sim.unsubscribeFailure = sim.runtime.application.subscribeFailures(failure => {
@@ -354,7 +359,7 @@ export function createSinglePlayerService(options: {
       return { state: await snapshot(sim, operation.actorId) };
     }
     if (operation.type === 'advance') {
-      if (live && options.now) throw new SinglePlayerError(403, 'forbidden');
+      if ((live || options.guestMode) && options.now) throw new SinglePlayerError(403, 'forbidden');
       actor(sim, operation.actorId);
       for (let second = 0; second < operation.seconds; second++) {
         assertOpen();
@@ -386,7 +391,7 @@ export function createSinglePlayerService(options: {
 
   const storySaves = options.storySaves ?? createInMemoryStorySaveRepository();
   const library = createStoryLibrary(storySaves,
-    { initialize, destroy, snapshot, settle, apply }, options.now ?? Date.now);
+    { initialize, destroy, snapshot, settle, apply }, options.now ?? Date.now, options.guestMode);
   return {
     async claimDemoHint(owner: AccountProfileDto) {
       return storySaves.claimDemoHint?.(owner.id) ?? false;
@@ -412,7 +417,8 @@ export function createSinglePlayerService(options: {
         const parsed = simulationCreateSchema.safeParse(input);
         if (!parsed.success) throw new SinglePlayerError(400, 'invalid-request');
         const mode = parsed.data.mode;
-        if (mode === 'live-storytelling') {
+        if (options.guestMode && mode !== options.guestMode) throw new SinglePlayerError(403, 'forbidden');
+        if (mode === 'live-storytelling' || options.guestMode) {
           const state = await library.current(owner, slot, true);
           options.onStoryOpen?.();
           return { state };

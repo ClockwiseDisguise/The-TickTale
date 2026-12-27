@@ -53,6 +53,11 @@
 .scripts-page .role-icon--unknown { color: var(--gold); border: 1px dashed #6c665b; }
 
 /* Workshop library hero & cards */
+.local-drafts { display: grid; gap: 8px; margin-bottom: 20px; }
+.local-drafts h2 { font-size: 1.1rem; }
+.local-drafts__row { display: flex; align-items: center; gap: 14px; padding-block: 5px; border-bottom: 1px solid var(--line); }
+.local-drafts__row strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.local-drafts__row button { min-height: 36px; font-size: .875rem; flex-shrink: 0; }
 .scripts-hero {
   display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 28px; align-items: center;
   margin: 22px 0 28px; padding: 24px 28px 24px 30px;

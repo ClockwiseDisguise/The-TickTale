@@ -10,16 +10,16 @@
 
 | 路径 | 入口与限制 |
 | --- | --- |
-| `#login`、`#register`、`#register?code=:code` | [AuthForms](../../../apps/web/src/features/account/AuthForms.tsx)按准入插件字段和验证码开关展示表单，成功注册返回登录。游客联机在 [GuestEntry](../../../apps/web/src/features/account/GuestEntry.tsx) 建立临时身份 |
+| `#login`、`#register`、`#register?code=:code` | [AuthForms](../../../apps/web/src/features/account/AuthForms.tsx)按准入插件字段和验证码开关展示表单，成功注册返回登录。右上角可返回原入口 |
 | `#i/:token` | [邀请解析](../../../apps/web/src/shared/roomInviteLink.ts)兼容 `#invite/:token`。[RoomInvitation](../../../apps/web/src/features/lobby/RoomInvitation.tsx)先预览，保留当前地址完成认证或游客加入。不要把凭证放进注册参数或浏览状态 |
 | `#welcome`、`#about` | 账号首次落到大厅时可进入欢迎引导，已有局和明确深链优先。关于页可独立访问 |
-| `#lobby`、`#lobby-2d`、`#lobby-3d` | 按浏览器偏好或本次显式路由选[经典大厅](clock-lobby.md)或[星空大厅](../../../apps/web/src/features/lobby3d/LobbyPage3D.tsx)。游客只保留联机选择和建房、加入、邀请路径 |
-| `#identity`、`#create`、`#join` | [LobbyPages](../../../apps/web/src/features/lobby/LobbyPages.tsx)承接继续已有房间、房间表单和创建结果。加入页支持未登录者选择身份 |
+| `#lobby`、`#lobby-2d`、`#lobby-3d` | 按浏览器偏好或本次显式路由选[经典大厅](clock-lobby.md)或[星空大厅](../../../apps/web/src/features/lobby3d/LobbyPage3D.tsx)。游客使用公共经典大厅，五个入口均可进入 |
+| `#identity`、`#create`、`#join` | [LobbyPages](../../../apps/web/src/features/lobby/LobbyPages.tsx)承接继续已有房间、房间表单和创建结果。游客首次建房、加入时通过 [GuestEntry](../../../apps/web/src/features/account/GuestEntry.tsx) 填写昵称 |
 | `#room/:id` | 先读本标签页与账号匹配的房间入口，再经 `RoomGate` 和服务端确认成员资格。单独粘贴房间地址不能代替邀请或加入请求 |
-| `#single-player/manual`、`#single-player/:id` | [单人模拟](../../guides/gameplay/simulator.md)读取账号当前模拟或创建一局，工作区把地址替换为运行实例 ID |
+| `#single-player/manual`、`#single-player/:id` | [单人模拟](../../guides/gameplay/simulator.md)按身份打开。游客使用独立的临时模拟，账号工作区把地址替换为运行实例 ID |
 | `#single-player/live-storytelling`、`#single-player/live-storytelling/:id` | [线下说书](../../guides/gameplay/live-storytelling.md)进入账号当前存档。独立游客入口为 [/storyteller/](../../../apps/web/storyteller/index.html)，由 [storyteller.tsx](../../../apps/web/src/storyteller.tsx)挂载 |
 | `#profile`、`#settings/:tab`、`#friends` | 个人资料、对局与胜率，[设置分类](../../../apps/web/src/features/account/SettingsNavigation.tsx)支持 `dressup / display / privacy / ai / account`。[好友](friends.md)管理关系和邀请 |
-| `#scripts`、`#wiki` 及子路由 | [剧本工坊](../../../apps/web/src/features/scripts/ScriptWorkshopPage.tsx)管理个人库，[百科](wiki.md)独立解析角色、章节、剧本与文章 |
+| `#scripts`、`#wiki` 及子路由 | [剧本工坊](../../../apps/web/src/features/scripts/ScriptWorkshopPage.tsx)管理账号库和[本机剧本与草稿](../../../apps/web/src/features/scripts/localScripts.ts)，[百科](wiki.md)独立解析角色、章节、剧本与文章 |
 | `#admin/:tab` | [后台](../../../apps/web/src/features/admin/AdminPage.tsx)检查管理员角色，[分类表](../../../apps/web/src/features/admin/AdminNavigation.tsx)解析分类，无效分类回退到账号管理。各接口仍在服务端鉴权 |
 
 `App` 延迟加载账号、游戏组件。资料、设置、好友、后台、工坊、百科和星空大厅按页面加载。[预加载入口](../../../apps/web/src/features/lobby/preloadPages.ts)可预热百科与单设备工作区。模块下载、账号校验和业务数据请求各自可能失败，要区分代码加载重试与写操作重试。

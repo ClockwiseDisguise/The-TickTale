@@ -15,6 +15,7 @@ import './lobby-exit.css';
 export type ClockLobbyProps = {
   profile: UserProfile | null;
   authForm?: ReactNode;
+  publicLobby?: boolean;
   onNavigate: (page: 'identity' | 'wiki' | 'about' | 'scripts') => void;
   activeRoom: RoomEntry | null;
   onResume: () => void;
@@ -31,31 +32,33 @@ function dialNumbers(numbers: string, station: number) {
   }).join('');
 }
 
-export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume, onEnterSinglePlayer }: ClockLobbyProps) {
+export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeRoom, onResume, onEnterSinglePlayer }: ClockLobbyProps) {
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   const entries = [
     { id: 'custom', dialNumber: onEnterSinglePlayer ? 5 : 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', detail: '剧本编辑器 / 角色组合', action: '进入工坊', label: '进入剧本工坊，编排与分享剧本', icon: ScrollText, open: () => onNavigate('scripts') },
-    { id: 'play', dialNumber: 1, name: '联机对局', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '入席，与真人或 AI 同桌。在对话与投票之间，发掘故事的真相。', detail: '创建房间 / 加入房间', action: '开启故事', label: '联机对局，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
     ...(onEnterSinglePlayer ? [
-      { id: 'storyteller', dialNumber: 2, name: '线下说书', english: 'THE STORYTELLER', caption: '翻开魔典，唤醒小镇', description: '为身边的朋友主持一局。分发角色，跟随夜序，记录提名投票。', detail: '现场主持 / 魔典记录', action: '开始说书', label: '打开线下说书，主持线下对局', icon: Feather, open: () => onEnterSinglePlayer('live-storytelling') },
+      { id: 'storyteller', dialNumber: 1, name: '线下说书', english: 'THE STORYTELLER', caption: '翻开魔典，唤醒小镇', description: '为身边的朋友主持一局。分发角色，跟随夜序，记录提名投票。', detail: '现场主持 / 魔典记录', action: '开始说书', label: '打开线下说书，主持线下对局', icon: Feather, open: () => onEnterSinglePlayer('live-storytelling') },
+    ] : []),
+    { id: 'play', dialNumber: onEnterSinglePlayer ? 2 : 1, name: '联机对局', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '入席，与真人或 AI 同桌。在对话与投票之间，发掘故事的真相。', detail: '创建房间 / 加入房间', action: '开启故事', label: '联机对局，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
+    ...(onEnterSinglePlayer ? [
       { id: 'simulation', dialNumber: 3, name: '单人模拟', english: 'THE REHEARSAL', caption: '一人分饰整座小镇', description: '切换说书人或玩家视角，推演不同的选择，练习每一次裁决。', detail: '多重视角 / 推演练习', action: '开始模拟', label: '打开单人模拟，切换视角练习裁决', icon: Drama, open: () => onEnterSinglePlayer('manual') },
     ] : []),
     { id: 'wiki', dialNumber: onEnterSinglePlayer ? 4 : 3, name: '钟楼百科', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，捋清每一条线索。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: Compass, open: () => onNavigate('wiki') },
   ];
   const navigationOrder = entries.map((_, index) => (index + 1) % entries.length);
   const [geometry, setGeometry] = useState({ x: 1610, y: 370, radius: 850, compact: false });
-  const signedIn = !!profile;
-  const { selected, station, select, step } = useClockCarousel(entries.length, root, geometry.compact, signedIn);
-  const numbers = signedIn ? dialNumbers(entries.map(item => item.dialNumber).join(''), station) : '4123';
+  const browsing = !!profile || !!publicLobby;
+  const { selected, station, select, step } = useClockCarousel(entries.length, root, geometry.compact, browsing, !!profile && !profile.guest);
+  const numbers = dialNumbers(entries.map(item => item.dialNumber).join(''), browsing ? station : 0);
   const entry = entries[selected]!;
   const Icon = entry.icon;
   useEffect(() => {
     const element = root.current;
     if (!element) return;
-    if (!signedIn) { delete element.dataset.contentEntered; return; }
+    if (!browsing) { delete element.dataset.contentEntered; return; }
     const arrival = element.querySelector<HTMLElement>('.clock-deck__arrival');
     const finish = (event: AnimationEvent) => {
       if (event.target === arrival && event.animationName === 'clock-cards-arrive') element.dataset.contentEntered = 'true';
@@ -65,7 +68,7 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
     document.addEventListener('visibilitychange', update);
     arrival?.addEventListener('animationend', finish);
     return () => { document.removeEventListener('visibilitychange', update); arrival?.removeEventListener('animationend', finish); };
-  }, [signedIn]);
+  }, [browsing]);
   useLayoutEffect(() => {
     const element = stage.current;
     if (!element) return;
@@ -89,6 +92,7 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
   }, []);
   useEffect(() => {
     // 选中卡片时只预加载房间代码，不读取账号存档。
+    if (!browsing || (publicLobby && entry.id === 'storyteller')) return;
     const preload = entry.id === 'simulation' || entry.id === 'storyteller' ? loadSimulationWorkspace
       : entry.id === 'wiki' && typeof document.startViewTransition === 'function' ? loadWikiPage : undefined;
     if (!preload) return;
@@ -97,7 +101,7 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
     // A swipe may cross several entries. Only warm the one the player settles on.
     const timer = window.setTimeout(warm, 500);
     return () => window.clearTimeout(timer);
-  }, [entry.id]);
+  }, [entry.id, browsing, publicLobby]);
   function leave(action: () => void, route?: 'wiki' | 'single-player') {
     const element = stage.current;
     // 直接进入工作区，避免大厅转场遮住下一步操作。
@@ -120,6 +124,7 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
   }
   const dialStyle = {
     width: geometry.radius * 2, height: geometry.radius * 2, left: geometry.x - geometry.radius, top: geometry.y - geometry.radius,
+    '--clock-turn': `${(geometry.compact ? -1 : 1) * ((station % 12 + 18) % 12 - 6) * 30}deg`,
     '--clock-axis-y': `${geometry.y}px`,
   };
   // Reserve space for the entire carousel, including its clipped side previews.
@@ -127,11 +132,11 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
   const deckStyle = geometry.compact ? undefined : { '--card-width': `${Math.min(490, contentWidth * .7)}px` } as CSSProperties;
   const focusStyle = { left: geometry.compact ? geometry.x + 24 : geometry.x - geometry.radius * .77, top: geometry.compact ? geometry.y - geometry.radius * .53 : geometry.y + 70 };
 
-  return <main ref={root} className={signedIn ? 'clock-lobby' : 'clock-lobby clock-lobby--auth'} data-selected={entry.id}>
-    <div className={'clock-lobby__atmosphere' + (signedIn ? '' : ' auth-illustration')} aria-hidden="true" />
-    {profile ? <div className="clock-lobby__content" style={geometry.compact ? undefined : { width: contentWidth }}>
+  return <main ref={root} className={browsing ? 'clock-lobby' : 'clock-lobby clock-lobby--auth'} data-selected={entry.id}>
+    <div className={'clock-lobby__atmosphere' + (browsing ? '' : ' auth-illustration')} aria-hidden="true" />
+    {browsing ? <div className="clock-lobby__content" style={geometry.compact ? undefined : { width: contentWidth }}>
       <div className="clock-lobby__welcome">
-        <p>欢迎回来，{profile.displayName}</p>
+        <p>{profile && !profile.guest ? `欢迎回来，${profile.displayName}` : '欢迎来到钟楼'}</p>
         <ClockHeading />
         <p className="clock-lobby__intro">找到你的座位。让谎言与真相，在今夜相遇。</p>
       </div>
@@ -213,15 +218,15 @@ export function ClockLobby({ profile, authForm, onNavigate, activeRoom, onResume
       {activeRoom && <aside className="clock-resume"><Clock3 size={18} aria-hidden="true" /><div><strong>你的故事还没有结束</strong><p>{activeRoom.title} · 房间 {activeRoom.id}</p></div><button type="button" onClick={onResume}>返回房间</button></aside>}
     </div> : authForm}
 
-    <div ref={stage} className="clock-stage" data-clock-gesture={signedIn ? 'dial' : undefined}>
-      <div className="clock-stage__dial" style={dialStyle}><ClockDial vertical={geometry.compact} atZero={!signedIn} entryNumbers={numbers} /></div>
-      {signedIn && <div className="clock-focus" style={focusStyle} aria-hidden="true">
+    <div ref={stage} className="clock-stage" data-clock-gesture={browsing ? 'dial' : undefined}>
+      <div className="clock-stage__dial" style={dialStyle}><ClockDial vertical={geometry.compact} atZero={!browsing} entryNumbers={numbers} /></div>
+      {browsing && <div className="clock-focus" style={focusStyle} aria-hidden="true">
         <Icon size={38} strokeWidth={1} /><span className="clock-focus__english">{entry.english}</span><strong>{entry.name}</strong><span className="clock-focus__caption">{entry.caption}</span>
         <img src="/clock-lobby/divider-right.png" alt="" />
       </div>}
       <p className="clock-stage__signature" aria-hidden="true">CHOOSE YOUR STORY<span>转动此刻，赴约今夜。</span></p>
     </div>
-    {signedIn && <footer className="clock-lobby__footer"><button type="button" onClick={() => leave(() => onNavigate('about'))}>关于本站</button></footer>}
-    {signedIn && <span className="sr-only" role="status" aria-live="polite">当前入口：{entry.name}</span>}
+    {browsing && <footer className="clock-lobby__footer"><button type="button" onClick={() => leave(() => onNavigate('about'))}>关于本站</button></footer>}
+    {browsing && <span className="sr-only" role="status" aria-live="polite">当前入口：{entry.name}</span>}
   </main>;
 }

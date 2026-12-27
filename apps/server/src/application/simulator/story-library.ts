@@ -17,7 +17,6 @@ interface Runtime {
   apply(sim: Simulation, operation: SimulationOperation): Promise<SimulationResponse>;
 }
 type Slot = { simulations: Map<SimulationMode, Simulation> };
-const mode = 'live-storytelling';
 const conflict = () => new SinglePlayerError(409, 'version-conflict');
 
 /** 存档步骤不携带线上信封版本；回放 schema 校验结构并补上当前版本。 */
@@ -30,7 +29,7 @@ function parseReplayOperation(operation: StoredSimulationOperation): SimulationO
 }
 
 /** 调用方按账号排队。先恢复目标并确认写入，再替换原来的运行实例。 */
-export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' | 'put' | 'remove'>, runtime: Runtime, now: () => number) {
+export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' | 'put' | 'remove'>, runtime: Runtime, now: () => number, mode: SimulationMode = 'live-storytelling') {
   async function retire(slot: Slot, sim: Simulation, reason: GameInterruptionReason | 'preserve') {
     if (slot.simulations.get(mode) === sim) slot.simulations.delete(mode);
     await runtime.destroy(sim, reason);

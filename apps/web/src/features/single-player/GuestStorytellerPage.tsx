@@ -5,13 +5,13 @@ import { http, HttpFailure } from '../../shared/network';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { Modal } from '../../shared/ui/Modal';
 import { GuestExit } from './guest';
-import { guestBase as base, openGuestTable, previousKey } from './guestApi';
+import { guestBase, guestSimulationBase, manualProgressKey, openGuestTable, previousKey as storyProgressKey } from './guestApi';
 import { SimulationSession } from './session';
 import SimulationWorkspace from './SimulationWorkspace';
 import './guest-progress.css';
 
 // 只记下本浏览器曾打开过游客局。恢复权限始终来自服务器校验的 HttpOnly Cookie。
-function rememberProgress() {
+function rememberProgress(previousKey: string) {
   try {
     const previous = localStorage.getItem(previousKey) === '1';
     localStorage.setItem(previousKey, '1');
@@ -71,7 +71,13 @@ function GuestProgress({ session, notice, enter }: { session: SimulationSession;
   </main>;
 }
 
-export function GuestStorytellerPage({ initialRequest }: { initialRequest?: ReturnType<typeof openGuestTable> }) {
+export function GuestStorytellerPage({ initialRequest, mode = 'live-storytelling', onHome }: {
+  initialRequest?: ReturnType<typeof openGuestTable>; mode?: 'live-storytelling' | 'manual'; onHome?(): void;
+}) {
+  const manual = mode === 'manual';
+  const base = manual ? guestSimulationBase : guestBase;
+  const previousKey = manual ? manualProgressKey : storyProgressKey;
+  const title = manual ? '单人模拟' : '线下说书';
   const [loaded, setLoaded] = useState<SimulationSession>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -80,6 +86,7 @@ export function GuestStorytellerPage({ initialRequest }: { initialRequest?: Retu
   const [ending, setEnding] = useState<'keep' | 'end'>();
   const [endError, setEndError] = useState('');
   useEffect(() => {
+    document.title = title + ' · The TickTale';
     let active = true;
     let session: SimulationSession | undefined;
     setLoaded(undefined);
@@ -100,22 +107,22 @@ export function GuestStorytellerPage({ initialRequest }: { initialRequest?: Retu
     void (async () => {
       await Promise.resolve();
       if (!active) return;
-      const result = await (attempt === 0 && initialRequest ? initialRequest : openGuestTable());
+      const result = await (attempt === 0 && initialRequest ? initialRequest : openGuestTable(mode));
       if (!active) return;
       if ('failure' in result) throw result.failure;
       const { state, guestResumed, guestExpired } = simulationResponseSchema.parse(result.response);
-      if (state?.mode !== 'live-storytelling') throw new Error('未能创建游客对局');
-      const previous = rememberProgress();
+      if (state?.mode !== mode) throw new Error('未能创建游客对局');
+      const previous = rememberProgress(previousKey);
       setNotice(guestResumed ? 'resume' : guestExpired || (guestResumed === false && previous) ? 'missing' : undefined);
       session = new SimulationSession(state, execute);
       setLoaded(session);
     })().catch(failure => {
       if (active) setError(failure instanceof HttpFailure && failure.status === 429
         ? '当前体验人数较多，请稍后再试。' : failure instanceof HttpFailure && failure.code === 'invalid-game'
-        ? '暂时无法恢复上次对局，请稍后重试。' : '暂时无法打开线下说书，请检查网络后重试。');
+        ? '暂时无法恢复上次对局，请稍后重试。' : `暂时无法打开${title}，请检查网络后重试。`);
     });
     return () => { active = false; session?.dispose(); };
-  }, [attempt, initialRequest]);
+  }, [attempt, initialRequest, mode]);
 
   function leave() { setEndError(''); setLeaving('choose'); }
   async function finish(action: 'keep' | 'end') {
@@ -136,10 +143,11 @@ export function GuestStorytellerPage({ initialRequest }: { initialRequest?: Retu
     if (action === 'end') {
       try { localStorage.removeItem(previousKey); } catch { /* 浏览器已禁用存储。 */ }
     }
-    location.replace('/');
+    if (onHome) onHome();
+    else location.replace('/');
   }
   if (!loaded) return error ? <main className="single-player-loading panel">
-    <h1>线下说书</h1><p role="alert">{error}</p><div className="button-row">
+    <h1>{title}</h1><p role="alert">{error}</p><div className="button-row">
       <a className="button button--secondary" href="/">返回首页</a>
       <button type="button" className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新进入</button>
     </div>

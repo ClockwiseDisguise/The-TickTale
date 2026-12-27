@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { WikiPage } from '../../src/features/wiki/WikiPage';
 import { mockDialogMethods } from '../fixtures/dialog';
 import { App } from '../../src/app/App';
@@ -279,7 +279,7 @@ it('restores the wiki route after validating the login session', async () => {
   render(<App />);
   await screen.findByRole('heading', { name: '钟楼百科' }, { timeout: 5000 });
   fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
-  await screen.findByRole('button', { name: /联机对局，/ });
+  await screen.findByRole('button', { name: /打开线下说书/ });
   expect(location.hash).toBe('#lobby');
 });
 
@@ -312,15 +312,16 @@ it('opens the wiki from the lobby card', async () => {
   expect(location.hash).toBe('#wiki');
 });
 
-it('sends logged-out wiki deep links to login', async () => {
+it('opens wiki deep links directly without an account', async () => {
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
     if (path === '/api/auth/me') return response({ error: { code: 'unauthenticated', message: '请登录' } }, 401);
     throw new Error(`Unexpected request: ${path}`);
   }));
-  history.replaceState({}, '', '#wiki');
+  history.replaceState({}, '', '#wiki/Fortuneteller');
   render(<App />);
-  await screen.findByLabelText('用户名');
-  await waitFor(() => expect(location.hash).toBe('#login'));
+  await screen.findByRole('heading', { name: '占卜师' });
+  expect(screen.getByRole('button', { name: '登录' })).toBeTruthy();
+  expect(location.hash).toBe('#wiki/Fortuneteller');
 });
 
 it('links the evil twin to the wiki alias title', () => {

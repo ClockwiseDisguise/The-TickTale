@@ -29,8 +29,9 @@ async function setup() {
     expect(result.headers.get('set-cookie')).toContain('HttpOnly');
     return result.headers.get('set-cookie')!.split(';')[0]!;
   }
+  const signIn = (cookie = '') => send('auth/login', cookie, { username: 'traveler', password: PASSWORD, ...captchaInput(server) });
   async function login() {
-    const account = await send('auth/login', '', { username: 'traveler', password: PASSWORD, ...captchaInput(server) });
+    const account = await signIn();
     return account.headers.get('set-cookie')!.split(';')[0]!;
   }
   async function connect(cookie: string) {
@@ -51,8 +52,21 @@ async function setup() {
       socket.send(JSON.stringify({ version: PROTOCOL_VERSION, kind: 'request', type, payload, requestId }));
     });
   }
-  return { guest, login, send, connect, services: server.services, advance: (ms: number) => { time += ms; } };
+  return { guest, login, signIn, send, connect, services: server.services, advance: (ms: number) => { time += ms; } };
 }
+
+it('切换账号不能无提示地撤销活跃房间的游客身份', async () => {
+  const { guest, send, signIn } = await setup();
+  const cookie = await guest('游客房主');
+  const created = await send('rooms', cookie, { title: '继续原局' });
+  expect(created.status).toBe(201);
+  const attempt = await signIn(cookie);
+  expect(attempt.status).toBe(409);
+  expect(await attempt.json()).toMatchObject({ error: { code: 'active-room' } });
+  expect(await (await send('rooms/mine', cookie)).json()).toMatchObject({ activeRoom: { title: '继续原局' } });
+  const idle = await guest('暂未入座');
+  expect((await signIn(idle)).status).toBe(200);
+});
 
 it('keeps multiplayer guests out of accounts, supports mixed keyless rooms and restores the same seat over WebSocket', async () => {
   const { guest, send, login, connect } = await setup();

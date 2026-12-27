@@ -45,7 +45,7 @@ export class SimulationSession {
   readPreparation = () => this.pendingDraft ?? this.view.state.liveDraft;
   savePreparation = (draft: LiveDraft) => {
     const { state } = this.view;
-    if (this.disposed || this.view.restarting || state.mode !== 'live-storytelling' || !state.liveSave || this.conflict) return;
+    if (this.disposed || this.view.restarting || !state.liveSave || this.conflict) return;
     this.pendingDraft = draft;
     void this.flushPreparation().catch(() => { /* The workspace shows the failure and keeps the draft for retry. */ });
   };
@@ -95,7 +95,7 @@ export class SimulationSession {
   private async execute(id: string, operation: SimulationOperation) {
     const { state } = this.view;
     const version = state.liveSave?.version;
-    if (state.mode !== 'live-storytelling' || version === undefined) return this.transport(id, operation);
+    if (version === undefined || (operation.type === 'nightEyes' && state.mode === 'manual')) return this.transport(id, operation);
     if (operation.type === 'nightEyes') throw new Error('线下由玩家自行睁眼');
     try {
       if (operation.type === 'snapshot' || operation.type === 'lock' || operation.type === 'unlock' || operation.type === 'reveal') {
@@ -123,7 +123,7 @@ export class SimulationSession {
   }
   private async operation(operation: SimulationOperation, actorId: string): Promise<unknown> {
     if (this.disposed || this.view.restarting) throw new Error('对局正在重新开始，请稍候');
-    if (this.view.state.mode === 'live-storytelling') return this.enqueueLive(() => this.send(operation, actorId));
+    if (this.view.state.mode === 'live-storytelling' || this.view.state.liveSave) return this.enqueueLive(() => this.send(operation, actorId));
     return this.send(operation, actorId);
   }
   private async send(operation: SimulationOperation, actorId: string): Promise<unknown> {
@@ -192,7 +192,7 @@ export class SimulationSession {
   }
   async restart() {
     if (this.disposed || this.view.restarting) return;
-    if (this.view.state.mode === 'live-storytelling') return this.enqueueLive(() => this.restartNow());
+    if (this.view.state.mode === 'live-storytelling' || this.view.state.liveSave) return this.enqueueLive(() => this.restartNow());
     return this.restartNow();
   }
   private async restartNow() {

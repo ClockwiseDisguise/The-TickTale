@@ -111,11 +111,11 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   }, [adapter]);
   const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
   // 只替换可见内容，实局的快照、页签、草稿和滚动位置都留在原处。
-  const tutorialMode = exitGuest ? 'guest' : live ? 'live' : 'manual';
+  const tutorialMode = exitGuest && live ? 'guest' : live ? 'live' : 'manual';
   const canShowTutorial = simulation && active && snapshot.phase !== 'finished' && !live?.isShielded();
   const tour = canShowTutorial && tourIndex !== undefined ? tutorialStep(tourIndex, snapshot, tutorialMode) : undefined;
   const displayed = tour?.snapshot ?? snapshot;
-  const roomTitle = exitGuest ? '线下说书 · 游客' : live ? '线下说书' : snapshot.roomTitle ?? room.title;
+  const roomTitle = exitGuest ? (live ? '线下说书 · 游客' : '单人模拟 · 游客') : live ? '线下说书' : snapshot.roomTitle ?? room.title;
   useEffect(() => {
     if (!hideHeader && active && snapshot.roomTitle) document.title = `${snapshot.roomTitle} · The TickTale`;
   }, [active, hideHeader, snapshot.roomTitle]);
@@ -390,7 +390,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           liveActions: live ? {
             shield: shieldInMenu ? live.shield : undefined,
             tutorialHint: preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected' ? tutorialHint : undefined,
-            tutorial: startTutorial, help: exitGuest ? () => setGuestHelpOpen(true) : undefined,
+            tutorial: startTutorial, help: exitGuest && live ? () => setGuestHelpOpen(true) : undefined,
             restart: onRestart, restartDisabled: endBlocked, leave,
           } : undefined,
           endOptions: isCompactViewport || (selection && roomAction === 'abortRoom') ? endOptions : undefined,

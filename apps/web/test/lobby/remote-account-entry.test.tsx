@@ -42,7 +42,8 @@ it('uses captcha login, closed registration and room keys in the original accoun
  expect(document.querySelector('.auth-illustration')).toBeTruthy();
  const clock = document.querySelector('.clock-dial');
  expect(clock).toBeTruthy();
- expect(screen.getByRole('link', { name: '线下说书' }).getAttribute('href')).toBe('/storyteller/');
+ expect(screen.queryByRole('link', { name: '线下说书' })).toBeNull();
+ expect(screen.getByRole('button', { name: '返回大厅' })).toBeTruthy();
  // Loading the challenge clears its input; fill only after the challenge is ready.
  await screen.findByRole('img', { name: '登录验证码' });
  expect(document.querySelector('.clock-dial')).toBe(clock);
@@ -51,7 +52,8 @@ it('uses captcha login, closed registration and room keys in the original accoun
  fireEvent.change(screen.getByLabelText(/^用户名/),{target:{value:'player2'}});fireEvent.change(screen.getByLabelText(/^密码/),{target:{value:'explicit password'}});fireEvent.change(screen.getByLabelText('验证码'),{target:{value:'ABCD'}});fireEvent.click(screen.getByRole('button',{name:'登录钟楼'}));
  await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });
  expect(document.querySelector('.clock-dial')).toBe(clock);
- fireEvent.click(screen.getByRole('button',{name:/联机对局/}));fireEvent.click(screen.getByRole('button',{name:'加入房间'}));
+ fireEvent.click(screen.getByRole('tab',{name:'联机对局'}));
+ fireEvent.click(await screen.findByRole('button',{name:/联机对局/}));fireEvent.click(screen.getByRole('button',{name:'加入房间'}));
  fireEvent.change(screen.getByPlaceholderText('输入 6 位房间 ID'),{target:{value:'123456'}});fireEvent.change(screen.getByLabelText(/^房间密钥/),{target:{value:'secret42'}});fireEvent.click(screen.getByRole('button',{name:'加入房间'}));await screen.findByRole('heading',{name:'原对局页面 · player'});
  expect(JSON.parse(sessionStorage.getItem(ACTIVE_ROOM_KEY)!)).not.toHaveProperty('roomKey');fireEvent.click(screen.getByRole('button',{name:'返回大厅'}));await screen.findByRole('button',{name:'返回房间'});
 }, 15_000);
@@ -71,7 +73,7 @@ it('restores the active room from the server on a device without a local room ca
   expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).toContain('123456');
 });
 
-it('returns to login with a visible notice when the next request finds the account session replaced', async () => {
+it('returns to the public lobby with a visible notice when the next request finds the account session replaced', async () => {
   let replaced = false;
   const fetcher = vi.fn(async (path: string) => {
     if (path === '/api/config') return new Response(JSON.stringify({admissionPlugins:[]}));
@@ -88,14 +90,16 @@ it('returns to login with a visible notice when the next request finds the accou
   vi.stubGlobal('fetch', fetcher);
   render(<App />);
   await screen.findByText('欢迎回来，玩家2');
-  fireEvent.click(screen.getByRole('button', { name: /联机对局/ }));
+  fireEvent.click(screen.getByRole('tab', { name: '联机对局' }));
+  fireEvent.click(await screen.findByRole('button', { name: /联机对局/ }));
   fireEvent.click(await screen.findByRole('button', { name: '加入房间' }));
   fireEvent.change(await screen.findByPlaceholderText('输入 6 位房间 ID'), { target: { value: '123456' } });
   fireEvent.change(screen.getByLabelText(/^房间密钥/), { target: { value: 'secret42' } });
   // Expire the session for the join submission, after navigation has finished validating it.
   replaced = true;
   fireEvent.click(screen.getByRole('button', { name: '加入房间' }));
-  await screen.findByRole('heading', { name: '欢迎回到钟楼' });
+  await screen.findByRole('button', { name: '登录' });
+  expect(location.hash).toBe('#lobby');
   expect(screen.getByText('账号已在其他地方登录，请重新登录').closest('.toast')).toBeTruthy();
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
 });
@@ -132,7 +136,7 @@ it('shows the original recovery gate when the saved room is no longer available'
   expect(screen.queryByRole('heading', { name: /原对局页面/ })).toBeNull();
 });
 
-it('returns to login when restoring a room finds the session no longer valid', async () => {
+it('returns to the public lobby when restoring a room finds the session no longer valid', async () => {
   const cachedProfile = { ...profile, email: '', avatar: undefined };
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cachedProfile }));
   sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'storyteller', profile: cachedProfile, mode: 'joined' }));
@@ -143,7 +147,8 @@ it('returns to login when restoring a room finds the session no longer valid', a
     return new Response(JSON.stringify({ error: { code: 'unauthenticated', message: '请重新登录' } }), { status: 401 });
   }));
   render(<App />);
-  await screen.findByRole('heading', { name: '欢迎回到钟楼' });
+  await screen.findByRole('button', { name: '登录' });
+  expect(location.hash).toBe('#lobby');
   expect((await screen.findByText('登录已失效，请重新登录')).closest('.toast')).toBeTruthy();
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
 });

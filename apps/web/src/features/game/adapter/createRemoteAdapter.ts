@@ -30,7 +30,7 @@ export interface RemoteAdapterOptions {
 /** Combines viewer-projected network state with storyteller-only local preparation. */
 export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: RemovalReason) => void = () => {}, options: RemoteAdapterOptions = {}): GameAdapter {
   const now = options.now ?? Date.now;
-  const serverPreparation = options.liveStorytelling && (options.readPreparation || options.savePreparation);
+  const serverPreparation = !!(options.readPreparation || options.savePreparation);
   // The offline preview has no server save hooks. Keep its draft out of online rooms.
   const cacheOwner = options.liveStorytelling ? `live-storytelling:${room.profile.id}` : room.profile.id;
   let latest: SnapshotDto | undefined;
@@ -195,7 +195,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
   function receiveSnapshot(next: SnapshotDto) {
     if (disposed) return;
     if (!next.game && isHumanStoryteller(next.room, room.profile.id)) {
-      if (!preparation) preparation = createPreparationDraft(next, serverPreparation ? options.readPreparation?.() : readPreparationCache(next, cacheOwner), options.liveStorytelling);
+      if (!preparation) preparation = createPreparationDraft(next, serverPreparation ? options.readPreparation?.() : readPreparationCache(next, cacheOwner), serverPreparation || options.liveStorytelling);
       else preparation.sync(next);
     } else { preparation = undefined; if (!serverPreparation) clearPreparationCache(next, cacheOwner); }
     if (next.game?.id !== latest?.game?.id) nextTypingAt.clear();

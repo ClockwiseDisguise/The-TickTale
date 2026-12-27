@@ -46,8 +46,8 @@ export interface ApplicationOptions {
   readonly manualProgression?: boolean;
   readonly liveStorytelling?: {
     memberName(id: string): string | undefined;
-    saved?: { roomId: string; gameId: string; restoring(): boolean };
   };
+  readonly savedSimulation?: { roomId: string; gameId: string; restoring(): boolean };
   readonly recordGame?: boolean;
   readonly simulationOwner?: { readonly id: string; readonly displayName: string };
   readonly releaseBuild?: NonNullable<import('./rooms/room-game-usage.js').RoomGameUsageSummary['build']>;
@@ -106,7 +106,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   const recordingNow = options.recordingNow ?? now;
   const records = createRoomRecorders(services, recordingNow, logger, options.simulationOwner && {
     ...options.simulationOwner, live: !!options.liveStorytelling,
-    guest: !!options.guestTracking, restoring: options.liveStorytelling?.saved?.restoring,
+    guest: !!options.guestTracking, restoring: options.savedSimulation?.restoring,
   });
   const { archive, traces } = records;
   const storytellerOrigin = new AsyncLocalStorage<{ requestId: string; trace: ReturnType<typeof traces.bind> }>();
@@ -144,7 +144,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   };
   const catalogue = new Map(roleCatalogue(registry).map(role => [role.id, { name: role.name, team: role.team }]));
   const personas = Object.values(options.playerContent?.personas.cards ?? {}).map(({ id, nickname }) => ({ id, nickname }));
-  const saved = options.manualProgression && options.simulationOwner ? options.liveStorytelling?.saved : undefined;
+  const saved = options.manualProgression && options.simulationOwner ? options.savedSimulation : undefined;
   const online = options.simulationOwner ? undefined : options.guestTracking;
   const rooms = createInvitationRoomRepository();
   const manager = createRoomManager({ repository: rooms,

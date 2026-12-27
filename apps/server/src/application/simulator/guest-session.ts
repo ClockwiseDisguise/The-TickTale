@@ -1,21 +1,23 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { GuestStoryRecord, GuestStoryStore } from '@ticktale/persistence';
-import type { AccountProfileDto, LiveSaveSummary, SimulationState } from '@ticktale/protocol';
+import type { AccountProfileDto, LiveSaveSummary, SimulationMode, SimulationState } from '@ticktale/protocol';
 import { createSinglePlayerService, SinglePlayerError } from './single-player.js';
 import { createHandoff, type GuestPin, type Handoff } from './live-storytelling/handoff.js';
 import type { GuestTracking } from '../records/guest-usage.js';
 
 export type GuestRuntime = Parameters<typeof createSinglePlayerService>[0]['createRuntime'];
-type Instance = { id: string; gameId: string; handoff: Handoff };
-type StoredLock = GuestPin & { instanceId: string };
+type Instance = { id: string; gameId: string; handoff?: Handoff };
+type StoredLock = Partial<GuestPin> & { instanceId: string; mode?: SimulationMode };
 export type GuestSession = ReturnType<typeof createGuestSession>;
 
 /** 每个游客只有一个存档。公开实例 ID 可跨服务重启，但重新发起一局必须更换。 */
 export function createGuestSession(key: string, stored: GuestStoryRecord | undefined, store: GuestStoryStore,
-  now: () => number, createRuntime: GuestRuntime, tracking: GuestTracking) {
+  now: () => number, createRuntime: GuestRuntime, tracking: GuestTracking, mode: SimulationMode) {
   const ownerId = stored?.ownerId ?? randomUUID();
   const code = stored?.code ?? randomBytes(6).toString('hex').toUpperCase();
   const owner: AccountProfileDto = {
+    // 模拟桌仍经过房间的游客权限检查，禁止 AI 补座和接管。
+    ...(mode === 'manual' && { guest: true as const }),
     id: ownerId, username: 'guest', displayName: '游客', email: ownerId + '@simulation.invalid',
     createdAt: stored?.save.createdAt ?? now(), avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null,
     recordsVisibility: 'private', tutorialSeen: true, role: 'user',
@@ -25,17 +27,17 @@ export function createGuestSession(key: string, stored: GuestStoryRecord | undef
   let lastSeen = stored?.lastSeen ?? now();
   let summary: LiveSaveSummary | undefined;
   function lock(instance: Instance): StoredLock {
-    return { instanceId: instance.id, ...instance.handoff.guestPin() };
+    return { instanceId: instance.id, mode, ...instance.handoff?.guestPin() };
   }
 
   const simulator = createSinglePlayerService({
-    now, createRuntime, onAction: tracking.action,
+    now, createRuntime, guestMode: mode, onAction: mode === 'live-storytelling' ? tracking.action : undefined,
     guestSession(gameId) {
       if (current?.gameId === gameId) return current;
       const saved = stored?.lock as StoredLock | undefined;
       stored = undefined;
       const instance = { id: saved?.instanceId ?? randomUUID(), gameId,
-        handoff: createHandoff(ownerId, now, undefined, saved) };
+        handoff: mode === 'live-storytelling' ? createHandoff(ownerId, now, undefined, saved as GuestPin | undefined) : undefined };
       if (saved) current = instance;
       else pending = instance;
       return instance;
@@ -63,7 +65,7 @@ export function createGuestSession(key: string, stored: GuestStoryRecord | undef
   });
 
   return {
-    owner, code, simulator,
+    owner, code, simulator, mode,
     get id() { return current?.id; },
     get lastSeen() { return lastSeen; },
     get summary() { return summary; },
@@ -75,7 +77,7 @@ export function createGuestSession(key: string, stored: GuestStoryRecord | undef
     },
     remember(state: SimulationState, reset = false) {
       summary = state.liveSave ?? summary;
-      if (!state.snapshot.game && !state.liveLocked) tracking.story(ownerId, summary, reset);
+      if (mode === 'live-storytelling' && !state.snapshot.game && !state.liveLocked) tracking.story(ownerId, summary, reset);
     },
   };
 }

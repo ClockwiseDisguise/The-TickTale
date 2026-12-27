@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, BookOpenText, LoaderCircle, RefreshCw, VenetianMask } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { AdmissionPluginDescriptorDto, CaptchaChallenge } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
 import { allowPageAutoFocus } from '../../shared/mobileInput';
@@ -9,8 +9,6 @@ import type { Notify } from '../../shared/ui/useToast';
 import { takeAuthNotice } from '../../shared/authNotice';
 import { HttpFailure } from '../../shared/network';
 import type { UserProfile } from '../../shared/types';
-import { ClockHeading } from '../lobby/ClockHeading';
-import { GuestEntry } from './GuestEntry';
 import { getCapabilities, getCaptcha, remoteLogin, remoteRegister } from './remoteTransport';
 
 function useAuthOptions(notify: Notify) {
@@ -48,7 +46,6 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
   const [selectedPluginId, setSelectedPluginId] = useState('');
   const [createdUsername, setCreatedUsername] = useState('');
   const created = !!createdUsername;
-  const [guest, setGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [challenge, setChallenge] = useState<CaptchaChallenge | null>(null);
@@ -65,7 +62,7 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
       if (announceFailure) notify(message, 'error'); else setError(message);
     }
   }
-  useEffect(() => { setError(''); setGuest(false); setPasswordMismatch(false); if (registration) setCreatedUsername(''); }, [registration]);
+  useEffect(() => { setError(''); setPasswordMismatch(false); if (registration) setCreatedUsername(''); }, [registration]);
   useEffect(() => { void refreshCaptcha(); }, [captchaEnabled]);
   const params: Record<string, string> = invitationParams ?? {};
   // 多个插件声明同名参数时，取 descriptor 顺序里的第一个。
@@ -169,16 +166,8 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
         {!registration && onBackToInvite && <button className="back-link" type="button" disabled={busy} onClick={onBackToInvite}><ArrowLeft size={16} />返回房间邀请</button>}
         {registration
           ? <h1 className="auth-title">写下你的名字，<br /><span>今夜，为你留座。</span></h1>
-          : <ClockHeading className="auth-title" />}
-        <h2 className="sr-only" id="auth-form-title">{registration ? '注册账号' : '欢迎回到钟楼'}</h2>
-        {!registration && !onBackToInvite && <nav className="auth-tabs" aria-label="游客联机与线下说书">
-          <button type="button" className="auth-tab" disabled={busy} onClick={() => { setError(''); setGuest(true); }}>
-            <VenetianMask size={19} aria-hidden="true" /><strong>游客联机</strong>
-          </button>
-          <a className="auth-tab" href="/storyteller/">
-            <BookOpenText size={19} aria-hidden="true" /><strong>线下说书</strong>
-          </a>
-        </nav>}
+          : <h1 className="auth-title auth-title--login" id="auth-form-title">欢迎回到钟楼</h1>}
+        {registration && <h2 className="sr-only" id="auth-form-title">注册账号</h2>}
         {registration && (configError
           ? <p className="inline-error" role="alert">{configError} <button type="button" className="text-button" onClick={() => void loadConfig()}>重试</button></p>
           : plugins === null
@@ -218,6 +207,5 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
       </div>
     </div>
   </section>
-  {guest && !registration && !onBackToInvite && <GuestEntry onClose={() => setGuest(false)} onLogin={onLogin} />}
   </>;
 }

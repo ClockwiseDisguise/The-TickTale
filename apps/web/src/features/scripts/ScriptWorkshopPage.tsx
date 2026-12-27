@@ -14,6 +14,8 @@ import { ScriptJsonExport } from './ScriptJsonExport';
 import type { ScriptRoster } from './scriptJson';
 import { playerRange, unavailableRoles, workshopPlayerLimit, workshopRegistry } from './roles';
 import { scriptsApi } from './transport';
+import { discardDraft, localDrafts, localScripts, removeLocalScript, type LocalDraft } from './localScripts';
+import { ScriptImageExport } from './ScriptImageExport';
 import './scripts.css';
 
 const SCRIPT_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -34,13 +36,24 @@ function CreatorName({ script }: { script: CustomScriptDto }) {
   return <>{useRemarkName(script.creatorId, script.creatorDisplayName ?? '已注销账号')}</>;
 }
 
-export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
+export function ScriptWorkshopPage({ onHome, guest = false }: { onHome(): void; guest?: boolean }) {
+  // 游客在编辑中登录，继续显示本机版本，切换到账号库前不发送剧本内容。
+  const [local, setLocal] = useState(guest);
+  const useLocal = guest || local;
+  return <Library key={useLocal ? 'local' : 'account'} onHome={onHome} local={useLocal}
+    onSwitch={guest ? undefined : () => setLocal(!local)} />;
+}
+
+function Library({ onHome, local, onSwitch }: { onHome(): void; local: boolean; onSwitch?(): void }) {
+  const [drafts, setDrafts] = useState<LocalDraft[]>([]);
+  const [discarding, setDiscarding] = useState<LocalDraft>();
+  const [uploading, setUploading] = useState<CustomScriptDto>();
   const importFieldId = useId();
   const [scripts, setScripts] = useState<CustomScriptDto[]>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<{ script: CustomScriptDto | null; draft?: ScriptRoster } | null>(null);
+  const [editing, setEditing] = useState<{ script: CustomScriptDto | null; draft?: ScriptRoster; restored?: LocalDraft } | null>(null);
   const [removing, setRemoving] = useState<CustomScriptDto>();
   const [importId, setImportId] = useState('');
   const [importError, setImportError] = useState('');
@@ -51,11 +64,12 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
   const load = useCallback(async () => {
     setLoading(true); setLoadError('');
     try {
-      const items = await scriptsApi.list();
+      if (local) setDrafts(localDrafts());
+      const items = local ? localScripts() : await scriptsApi.list();
       if (alive.current) setScripts(items);
     } catch (failure) { if (alive.current) setLoadError(errorText(failure)); }
     finally { if (alive.current) setLoading(false); }
-  }, []);
+  }, [local]);
   useEffect(() => {
     alive.current = true; void load();
     return () => { alive.current = false; };
@@ -69,10 +83,23 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
       return kept.some(item => item.id === saved.id) ? kept.map(item => (item.id === saved.id ? saved : item)) : [saved, ...kept];
     });
     setEditing({ script: saved });
+    if (local) setDrafts(localDrafts());
   }
   function applyRemoved(scriptId: string) {
     setScripts(current => (current ?? []).filter(item => item.id !== scriptId));
     setEditing(null);
+    if (local) setDrafts(localDrafts());
+  }
+
+  async function upload({ name, roles, minPlayers, maxPlayers }: CustomScriptDto) {
+    if (busy || !local || !onSwitch) return;
+    setBusy(true);
+    try {
+      await scriptsApi.create({ name, roles, minPlayers, maxPlayers });
+      notify('已另存到账号，本机剧本仍保留', 'success');
+      setUploading(undefined);
+    } catch (failure) { notify(errorText(failure), 'error'); }
+    finally { setBusy(false); }
   }
 
   async function importById() {
@@ -96,7 +123,8 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
     if (busy) return;
     setBusy(true);
     try {
-      await scriptsApi.removeRef(script.id);
+      if (local) removeLocalScript(script.id);
+      else await scriptsApi.removeRef(script.id);
       if (!alive.current) return;
       setRemoving(undefined);
       applyRemoved(script.id);
@@ -110,13 +138,14 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
   }
 
   if (editing) return <main className="account-main scripts-page account-section-page">
-    <ScriptEditor script={editing.script} defaultName={nextScriptName(scripts ?? [])}
-      draft={editing.draft} onBack={() => setEditing(null)} onSaved={applySaved} onRemoved={applyRemoved} />
+    <ScriptEditor key={local ? editing.script?.id ?? 'new' : 'account'} local={local} restored={editing.restored} script={editing.script} defaultName={nextScriptName(scripts ?? [])}
+      draft={editing.draft} onBack={() => { setEditing(null); if (local) void load(); }} onSaved={applySaved} onRemoved={applyRemoved} />
   </main>;
 
   return <main className="account-main scripts-page account-section-page">
-    <AccountPageHeader title="剧本工坊" description="编排角色阵容，通过剧本 id 分享，或导入、导出集石格式的 JSON 文件。" onHome={onHome}
+    <AccountPageHeader title="剧本工坊" description={local ? '在本机编排剧本，导入、导出 JSON 或生成剧本图。' : '编排角色阵容，通过剧本 id 分享，或导入、导出集石格式的 JSON 文件。'} onHome={onHome}
       actions={<>
+        {onSwitch && <button type="button" className="button button--secondary" disabled={busy} onClick={onSwitch}>{local ? '账号剧本库' : '本机剧本库'}</button>}
         <button type="button" className="button button--secondary refresh-button" aria-busy={loading} disabled={loading || busy} onClick={() => void load()}><RefreshCw size={16} className={loading ? 'spin' : ''} />刷新</button>
         <button type="button" className="button button--secondary" onClick={() => setImportingJson(true)}><FileUp size={16} />导入 JSON</button>
         <button type="button" className="button button--primary" onClick={() => setEditing({ script: null })}><Plus size={16} />新建剧本</button>
@@ -125,7 +154,8 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
     <section className="scripts-hero" aria-label="剧本工坊">
       <img src="/workshop/bookshelf.webp" alt="" aria-hidden="true" />
       <div className="scripts-hero__body">
-        <h2>我的剧本库</h2>
+        <h2>{local ? '本机剧本库' : '我的剧本库'}</h2>
+        {local ? <p className="muted">剧本和草稿仅保存在当前浏览器中，不自动过期。清除网站数据后将丢失。{onSwitch ? '可将已保存的剧本另存到账号。' : '登录后可选择另存到账号。'}</p> : <>
         <p className="muted">已收录 {scripts ? scripts.length : '—'} / 上限 {SCRIPT_PAGE_LIMIT_MAX}</p>
         <form className="scripts-import" onSubmit={event => { event.preventDefault(); void importById(); }}>
           <label className="scripts-import__label" htmlFor={importFieldId}>通过 id 导入</label>
@@ -143,30 +173,43 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
             </button>
           </div>
           {importError && <p className="scripts-import__error" role="alert">{importError}</p>}
-        </form>
+        </form></>}
       </div>
     </section>
 
+    {local && drafts.length > 0 && <section className="local-drafts" aria-label="本机草稿">
+      <h2>本机草稿</h2>
+      {drafts.map(draft => <div className="local-drafts__row" key={draft.id}>
+        <strong>{draft.name.trim() || '未命名剧本'}</strong>
+        <button type="button" className="text-button" onClick={() => setEditing({
+          script: scripts?.find(item => item.id === draft.id) ?? null, restored: draft,
+        })}>继续编辑</button>
+        <button type="button" className="text-button" onClick={() => setDiscarding(draft)}>丢弃草稿</button>
+      </div>)}
+    </section>}
     {loadError && <div className="scripts-load-error" role="alert"><p>{loadError}</p><button type="button" className="button button--secondary" onClick={() => void load()} disabled={loading}>重新加载</button></div>}
     {loading && !scripts && <LoadingDots label="正在读取剧本库…" fill />}
     {scripts && (scripts.length === 0
       ? <div className="scripts-empty">
         <img src="/workshop/floating-books.webp" alt="" aria-hidden="true" />
-        <EmptyState title="剧本库还是空的" description="新建剧本，或通过 JSON 文件、同伴分享的 id 导入。" />
+        <EmptyState title="剧本库还是空的" description={local ? '新建剧本，或从 JSON 文件导入。' : '新建剧本，或通过 JSON 文件、同伴分享的 id 导入。'} />
         <button type="button" className="button button--primary" onClick={() => setEditing({ script: null })}><Plus size={16} />新建剧本</button>
       </div>
       : <ul className="script-cards">{scripts.map(script => {
         const unavailable = unavailableRoles(script.roles);
+        const restored = drafts.find(draft => draft.id === script.id);
         return <li key={script.id} className="script-card">
           <header>
             <h3 title={script.name}>{script.name}</h3>
-            <span className="script-card__shared">{sharedLabel(script)}</span>
+            <span className="script-card__shared">{local ? '仅本机' : sharedLabel(script)}</span>
           </header>
-          <p className="script-card__meta">{script.roles.length} 名角色 · {playerRange(script.minPlayers, unavailable.length ? null : workshopPlayerLimit(script))} · 创建者 <CreatorName script={script} /></p>
+          <p className="script-card__meta">{script.roles.length} 名角色 · {playerRange(script.minPlayers, unavailable.length ? null : workshopPlayerLimit(script))}{!local && <> · 创建者 <CreatorName script={script} /></>}</p>
           {unavailable.length > 0 && <p className="script-card__warning">含当前不可用角色：{unavailable.map(role => role.name).join('、')}</p>}
           <div className="script-card__actions">
-            <button type="button" className="button button--primary" onClick={() => setEditing({ script })}><PencilLine size={16} />编辑</button>
-            <button type="button" className="button button--ghost" onClick={() => void copyId(script)} aria-label={`复制「${script.name}」的 id`}><Copy size={16} />复制 id</button>
+            <button type="button" className="button button--primary" onClick={() => setEditing({ script, restored })}><PencilLine size={16} />编辑</button>
+            {local ? <ScriptImageExport script={{ ...script, maxPlayers: workshopPlayerLimit(script) }} disabled={!!unavailable.length} shortLabel />
+              : <button type="button" className="button button--ghost" onClick={() => void copyId(script)} aria-label={`复制「${script.name}」的 id`}><Copy size={16} />复制 id</button>}
+            {local && onSwitch && <button type="button" className="button button--secondary" onClick={() => setUploading(script)}>另存到账号</button>}
             <ScriptJsonExport script={script} label={`导出「${script.name}」的 JSON`} />
             <button type="button" className="button button--ghost" onClick={() => setRemoving(script)} aria-label={`从库中移除「${script.name}」`}><Trash2 size={16} />移除</button>
           </div>
@@ -175,11 +218,26 @@ export function ScriptWorkshopPage({ onHome }: { onHome(): void }) {
 
     {importingJson && <ScriptJsonImport available={id => workshopRegistry.has(id)}
       onImport={draft => setEditing({ script: null, draft })} onClose={() => setImportingJson(false)} />}
+    {discarding && <Modal title="丢弃草稿？" onClose={() => setDiscarding(undefined)} footer={<>
+      <button type="button" className="button button--ghost" onClick={() => setDiscarding(undefined)}>取消</button>
+      <button type="button" className="button button--danger" onClick={() => {
+        try { discardDraft(discarding.id); setDrafts(localDrafts()); setDiscarding(undefined); }
+        catch (failure) { notify(errorText(failure), 'error'); }
+      }}>确认丢弃</button>
+    </>}>
+      <p>将丢弃「{discarding.name.trim() || '未命名剧本'}」的未保存修改，已保存的剧本会保留。</p>
+    </Modal>}
+    {uploading && <Modal title="另存到账号" onClose={() => setUploading(undefined)} dismissible={!busy} footer={<>
+      <button type="button" className="button button--ghost" disabled={busy} onClick={() => setUploading(undefined)}>取消</button>
+      <button type="button" className="button button--primary" disabled={busy} onClick={() => void upload(uploading)}>确认另存</button>
+    </>}>
+      <p>将「{uploading.name}」已保存的版本复制到当前账号。保留本机原稿和草稿，不覆盖账号里的同名剧本。</p>
+    </Modal>}
     {removing && <Modal title="从剧本库中移除" onClose={() => setRemoving(undefined)} dismissible={!busy} footer={<>
       <button type="button" className="button button--ghost" disabled={busy} onClick={() => setRemoving(undefined)}>取消</button>
       <button type="button" className="button button--danger" disabled={busy} onClick={() => void remove(removing)}>确认移除</button>
     </>}>
-      {removing.refCount > 1
+      {local ? <p>将删除本机的「{removing.name}」及其草稿，无法恢复。</p> : removing.refCount > 1
         ? <p>该剧本仍被 {removing.refCount} 人引用，只会从你的库中移除；其他引用者不受影响。</p>
         : <p>你是最后一个引用者，移除后「{removing.name}」将被彻底删除，无法恢复。</p>}
     </Modal>}

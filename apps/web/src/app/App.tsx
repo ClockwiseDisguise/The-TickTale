@@ -116,7 +116,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       channel.postMessage('session-replaced'); channel.close();
     }
     setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby'); setSessionEpoch(value => value + 1);
-    if (readRoomInvite(location.hash) === undefined) replaceView({ accountPage: 'login' }, '#login');
+    if (readRoomInvite(location.hash) === undefined) replaceView({ accountPage: 'lobby' }, '#lobby');
     document.title = 'The TickTale · 血染钟楼';
   }, []);
   useEffect(() => {
@@ -145,7 +145,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     const endSession = () => {
       try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
       setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby');
-      replaceView({ accountPage: 'login' }, '#login');
+      replaceView({ accountPage: 'lobby' }, '#lobby');
       document.title = 'The TickTale · 血染钟楼';
     };
     const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ticktale-auth') : null;
@@ -197,7 +197,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       const channel = new BroadcastChannel('ticktale-auth');
       channel.postMessage('logout'); channel.close();
     }
-    replaceView({ accountPage: 'login' }, '#login');
+    replaceView({ accountPage: 'lobby' }, '#lobby');
     setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby');
     document.title = 'The TickTale · 血染钟楼';
     window.scrollTo(0, 0);
@@ -216,7 +216,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     }} onAiSettings={() => {
       pushView({ accountPage: 'settings' }, '#settings/ai');
       setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
-    }} />}</RoomGate> : <AccountLobby key={`${page}:${sessionEpoch}`} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => {
+    }} />}</RoomGate> : <AccountLobby key={sessionEpoch} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => {
       entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null);
       setSinglePlayer(mode);
       pushView({ surface: 'single-player' }, `#single-player/${mode}`);

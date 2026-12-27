@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { simulationResponseSchema, type SimulationOperation, type SimulationState } from '@ticktale/protocol';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
-import { http } from '../../shared/network';
+import { http, HttpFailure } from '../../shared/network';
 import { saveSession } from '../../shared/session';
 import type { UserProfile } from '../../shared/types';
 import { actorStorageKey, SimulationSession } from './session';
 import { loadSimulationWorkspace } from '../lobby/preloadPages';
 import { notify } from '../../shared/ui/useToast';
+
+const GuestTable = lazy(() => import('./GuestStorytellerPage').then(module => ({ default: module.GuestStorytellerPage })));
 
 type WorkspaceView = Awaited<ReturnType<typeof loadSimulationWorkspace>>['default'];
 
@@ -25,6 +27,7 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
   const live = mode === 'live-storytelling';
   const title = live ? '线下说书' : '单人模拟';
   const [loaded, setLoaded] = useState<{ owner: UserProfile; session: SimulationSession; Workspace: WorkspaceView }>();
+  const [guest, setGuest] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   function enter(owner: UserProfile, state: SimulationState, Workspace: WorkspaceView) {
@@ -47,10 +50,18 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
     setError('');
     async function openSession() {
       // 先核实联机身份，避免游客从旧书签触发账号存档请求。
-      const owner = await remoteCurrentProfile();
+      const owner = await remoteCurrentProfile(true).catch(error => {
+        if (error instanceof HttpFailure && error.status === 401) return null;
+        throw error;
+      });
       if (!active) return;
+      if (!owner || owner.guest) {
+        // 已登录账号的旧书签带有实例 ID，不能把它当成游客局的入口。
+        if (location.hash.startsWith('#single-player/') && location.hash !== '#single-player/' + mode) { onLeave(); return; }
+        setGuest(true);
+        return;
+      }
       saveSession(owner);
-      if (owner.guest) { onLeave(); return; }
       // POST 会优先恢复账号的当前存档，仅在没有存档时新建。
       const response = await (live ? http('/single-player', { mode }) : http('/single-player'));
       if (!active) return;
@@ -73,6 +84,7 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
     });
     return () => { active = false; };
   }, [attempt, mode, loaded]);
+  if (guest) return <GuestTable mode={mode} onHome={onLeave} />;
   if (!loaded && !error) return <main className="loading-screen"><LoadingDots label={`正在准备${title}…`} /></main>;
   if (!loaded) return <main className="single-player-loading panel"><BookOpen size={36} /><h1>{title}</h1>
     <p role="alert">{error}</p><div className="button-row">

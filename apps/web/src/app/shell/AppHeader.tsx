@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { BookOpen, ChevronDown, LogOut, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronDown, CircleUserRound, LogOut, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
 import { FriendEntry } from '../../features/friends/FriendEntry';
 import { clearRemarks, useRemarkSync } from '../../features/friends/remarkStore';
 import { pendingSummary, useFriendNotifications } from '../../features/friends/useFriendNotifications';
@@ -10,18 +10,23 @@ export type AccountMenuProps = {
   profile: UserProfile; onProfile: () => void; onSettings?: () => void; onLogout: () => void; onFriends?: () => void; onAdmin?: () => void; onWelcome?: () => void;
 };
 
-export function AppHeader({ profile, onHome, ...menu }: Omit<AccountMenuProps, 'profile'> & {
+export function AppHeader({ profile, onHome, onLogin, onReturn, returnLabel, ...menu }: Omit<AccountMenuProps, 'profile'> & {
   profile?: UserProfile | null; onHome: () => void;
+  onLogin?(): void; onReturn?(): void; returnLabel?: string;
 }) {
   return <header className="app-header">
-    <button type="button" className="brand" onClick={onHome} aria-label={profile ? 'The TickTale，返回大厅' : 'The TickTale，返回登录'}>
+    <button type="button" className="brand" onClick={onHome} aria-label="The TickTale，返回大厅">
       <img src="/compact/icon.webp" width="40" height="40" alt="" />
       <span className="brand__wordmark">The TickTale</span>
       <span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span>
     </button>
     <div className="app-header__right">
       <span className="header-note">钟声之下，真假难辨。</span>
-      {profile && <AccountMenu {...menu} profile={profile} />}
+      {onReturn ? <button type="button" className="header-auth header-auth--return" onClick={onReturn}>
+        <ArrowLeft size={18} strokeWidth={1.6} aria-hidden="true" />{returnLabel ?? '返回大厅'}
+      </button> : onLogin ? <button type="button" className="header-auth" onClick={onLogin}>
+        <CircleUserRound size={21} strokeWidth={1.55} aria-hidden="true" />登录
+      </button> : profile && <AccountMenu {...menu} profile={profile} />}
     </div>
   </header>;
 }

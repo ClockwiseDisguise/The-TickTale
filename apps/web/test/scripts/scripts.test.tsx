@@ -61,6 +61,39 @@ afterEach(() => { cleanup(); clearToasts(); clearRemarks(); vi.unstubAllGlobals(
 const open = () => render(<ScriptWorkshopPage onHome={() => {}} />);
 const cards = () => document.querySelectorAll('.script-card');
 
+it('游客刷新能继续本机草稿，登录后需明确确认才复制到账号', async () => {
+  localStorage.clear();
+  const first = render(<ScriptWorkshopPage guest onHome={() => {}} />);
+  await screen.findByText('剧本库还是空的');
+  fireEvent.click(screen.getAllByRole('button', { name: '新建剧本' })[0]!);
+  fireEvent.change(screen.getByLabelText(/^剧本名称/), { target: { value: '本机练习' } });
+  fireEvent.click(screen.getByRole('button', { name: '士兵' }));
+  first.unmount();
+  const second = render(<ScriptWorkshopPage guest onHome={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: '继续编辑' }));
+  expect(screen.getByLabelText(/^剧本名称/)).toHaveProperty('value', '本机练习');
+  expect(screen.getByRole('button', { name: '士兵' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  await screen.findByRole('region', { name: '编辑剧本' });
+  fireEvent.change(screen.getByLabelText(/^剧本名称/), { target: { value: '未保存的修改' } });
+  fireEvent.click(screen.getByRole('button', { name: '返回剧本库' }));
+  expect(await screen.findByText('未保存的修改')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: '本机练习' })).toBeTruthy();
+  expect(screen.queryByText('复制 id')).toBeNull();
+  expect(calls).toEqual([]);
+  second.unmount();
+  open();
+  await screen.findByText('剧本库还是空的');
+  fireEvent.click(screen.getByRole('button', { name: '本机剧本库' }));
+  fireEvent.click(await screen.findByRole('button', { name: '另存到账号' }));
+  expect(calls.some(call => call.method === 'POST')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '确认另存' }));
+  await waitFor(() => expect(scripts).toHaveLength(1));
+  expect(scripts[0]?.name).toBe('本机练习');
+  expect(screen.getByRole('heading', { name: '本机练习' })).toBeTruthy();
+  localStorage.clear();
+});
+
 it('loads only nearby workshop icons, including after a search and in the preview', async () => {
   const targets = new Map<Element, (visible: boolean) => void>();
   vi.stubGlobal('IntersectionObserver', class {

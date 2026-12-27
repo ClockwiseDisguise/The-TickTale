@@ -32,7 +32,7 @@ const transient = new Set(['session.get', 'session.journal', 'room.get', 'room.g
   'chat.history', 'chat.typing', 'chat.send', 'grimoire.wait', 'grimoire.open', 'grimoire.close']);
 
 export function requiresSave(operation: SimulationOperation) {
-  if (operation.type === 'snapshot' || operation.type === 'reveal') return false;
+  if (operation.type === 'snapshot' || operation.type === 'reveal' || operation.type === 'nightEyes') return false;
   return !('request' in operation && transient.has(operation.request.type));
 }
 
