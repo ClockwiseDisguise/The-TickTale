@@ -20,13 +20,15 @@ it('keeps official night scheduling consistent with the documented cross-role or
   const header = lines.findIndex(line => /^\|\s*行动顺序\s*\|/.test(line));
   expect(header).toBeGreaterThanOrEqual(0);
   const table = new Map<string, { firstNightOrder?: number; order?: number }>();
+  const roleNames = new Set(officialCharacters.map(plugin => characterName(plugin.id)));
   for (const line of lines.slice(header + 2)) {
     if (!line.startsWith('|')) break;
     const cells = line.split('|').map(cell => cell.trim());
     const value = Number(cells[2]);
     expect(Number.isSafeInteger(value) && value >= 0, line).toBe(true);
     for (const [index, key] of [[3, 'firstNightOrder'], [4, 'order']] as const) {
-      const name = cells[index]!.replace(/（[^）]*）/g, '').trim();
+      const cell = cells[index]!;
+      const name = roleNames.has(cell) ? cell : cell.replace(/（[^）]*）/g, '').trim();
       if (!name) continue;
       const entry = table.get(name) ?? {};
       expect(entry[key], `${name}: duplicate ${key} in reference`).toBeUndefined();

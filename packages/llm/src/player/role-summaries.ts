@@ -23,6 +23,7 @@ export const roleSummaries: Readonly<Record<string, string>> = Object.freeze({
   'scarlet-woman': '至少五人存活时恶魔死亡，你变成该恶魔',
   baron: '开局外来者人数在标准配比上加二',
   imp: '次夜起每夜杀一人，自杀则一名爪牙变小恶魔',
+  baojunlegacy: '次夜起每夜选至多两人杀死，选择人数不能等于上夜死亡人数，超过两人按两人算',
   deathruler: '次夜起每夜杀一人，白天无人因处决死亡则可杀至多两人。死亡时存活爪牙接任，每次接任夜杀上限累计减一',
 
   // 黯月初升

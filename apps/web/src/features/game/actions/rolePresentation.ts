@@ -134,6 +134,10 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
         submittedPrompt: '你选择成为爪牙的玩家是：' };
     }
   }
+  if (id === 'baojunlegacy') {
+    const amount = count === 1 ? '零人或一人' : optional ? '零人或两人' : '一人或两人';
+    return { ...copy, prompt: `今晚请选择${amount}，按选择顺序攻击。` };
+  }
   if (id === 'baojun' && optional) return { ...copy, prompt: '请按攻击顺序选择零至两名玩家。' };
   if (id === 'summoner') {
     if (roleChoice && optional && action.eligibleRoles.length === 1 && ['pukka', 'dianyuzhang'].includes(normalize(action.eligibleRoles[0]!))) {

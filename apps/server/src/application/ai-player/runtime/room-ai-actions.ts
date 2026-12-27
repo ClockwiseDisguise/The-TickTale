@@ -338,7 +338,7 @@ export function actionCommand(plan: ActionPlan, answer: PlayerActionAnswer, oper
   }
 }
 
-const hostileFallbackRoles = new Set(['qiongqi', 'hundun', 'jianning', 'humeiniang', 'baojun', 'dianyuzhang', 'taotie', 'huapi', 'imp', 'poisoner', 'pukka', 'fanggu', 'no-dashii', 'vortox', 'vigormortis',
+const hostileFallbackRoles = new Set(['qiongqi', 'hundun', 'jianning', 'humeiniang', 'baojun', 'baojunlegacy', 'dianyuzhang', 'taotie', 'huapi', 'imp', 'poisoner', 'pukka', 'fanggu', 'no-dashii', 'vortox', 'vigormortis',
   'zombuul', 'shabaloth', 'po', 'assassin', 'godfather', 'witch', 'cerenovus', 'harpy']);
 const carefulFallbackRoles = new Set(['jinyiwei', 'nichen', 'langzhong', 'yinluren', 'qianke', 'daoshi', 'fortuneteller', 'dreamer', 'chambermaid', 'seamstress', 'ravenkeeper', 'sage', 'snakecharmer', 'gambler',
   'monk', 'innkeeper', 'exorcist', 'butler', 'sailor', 'devilsadvocate', 'philosopher']);
