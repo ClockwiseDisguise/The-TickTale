@@ -238,7 +238,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       if (snapshot.phase === 'finished') { setLiveSettingsOpen(false); viewSettlement(); setStaticTab('status'); setAvatars(false); }
       else if (!preserveChat) {
         if (snapshot.phase === 'night') setDynamicTab(host ? 'decisions' : 'role');
-        if (snapshot.phase === 'day') setDynamicTab(host ? 'vote' : snapshot.dayStage === 'chat' ? 'chat' : 'vote');
+        if (snapshot.phase === 'day') setDynamicTab(host ? 'decisions' : snapshot.dayStage === 'chat' ? 'chat' : 'vote');
         if (snapshot.phase === 'setup') setDynamicTab(host || preferSettings ? 'settings' : 'role');
       }
     }
@@ -323,6 +323,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
         return snapshot.phase === 'finished'
           ? <EmptyState title="本局已结束" description="可前往日志复盘本局过程。" />
           : <DecisionsPanel key={simulation && !live && isStoryteller(snapshot) ? `${focusPanel?.key}:${snapshot.queue.find(item => item.decision && item.status === 'active')?.decision?.id}` : undefined} {...common} confirm={confirm}
+            onOpenVote={selection || publicDeclarationOpen ? undefined : () => showDynamic('vote')}
             declarationReview={storytellerDeclarationInline ? declarationReview.review : undefined}
             declarationProcessingAction={privateDeclarationProcessing ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : undefined}
             legacyDeclarationAction={storytellerDeclarationInline ? declarationAction : undefined} />;

@@ -122,14 +122,32 @@ it('returns to voting when a compact nomination picker loses its source form', (
   expect(store.commands.filter(command => command.type !== 'tick').map(command => command.type)).toEqual(['vote']);
 });
 
-it('focuses the desktop storyteller on voting when dawn opens public chat', () => {
+it('天亮后说书人先看白天决策，引导只切页，主持自行开放提名', () => {
   const initial = hostSnapshot({ phase: 'night' });
   const store = snapshotStore(initial);
   vi.mocked(network.createRemoteAdapter).mockReturnValue(store.adapter);
   render(<GameRoom room={room} onLeave={() => {}} onProfile={() => {}} />);
-  act(() => store.replace({ ...initial, phase: 'day', dayStage: 'chat' }));
+  const day = { ...initial, phase: 'day' as const, dayStage: 'chat' as const };
+  act(() => store.replace(day));
+  expect(screen.getByRole('tab', { name: '能力决策' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: '前往提名' }));
   expect(screen.getByRole('tab', { name: '提名投票' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('button', { name: '开放提名' })).toBeTruthy();
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([]);
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
+  act(() => store.replace({ ...day, dayStage: 'nominations' }));
+  expect(screen.getByRole('tab', { name: '提名投票' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(screen.getByRole('tab', { name: '能力决策' }));
+  expect(screen.queryByRole('button', { name: '前往提名' })).toBeNull();
+});
+
+it('窄屏重新进入白天讨论时显示决策，手动选中的投票页在刷新时保持不变', () => {
+  const day = hostSnapshot({ phase: 'day', dayStage: 'chat', rolesDealt: true });
+  const store = mountCompact(day);
+  expect(store.nav.getByRole('button', { name: '决策' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(screen.getByRole('button', { name: '前往提名' }));
+  act(() => store.replace({ ...day, deadline: 1000 }));
+  expect(store.nav.getByRole('button', { name: '投票' }).getAttribute('aria-current')).toBe('page');
 });
 
 it('requires an explicit pick for the sole required player and keeps that draft synchronized', () => {

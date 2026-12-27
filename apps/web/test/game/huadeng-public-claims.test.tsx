@@ -32,7 +32,7 @@ it.each([true, false])('驿使选角和歌伶假称只依赖当前剧本，代�
   const send = vi.fn((_command: Command) => true);
   const snapshot = playerSnapshot({ phase: 'day', dayStage: 'chat', script, myRole: { roleId: 'Slayer', faction: 'good' } });
   render(<PublicClaimModal snapshot={snapshot} send={send} onClose={() => {}}
-    recording={live ? { name: '玩家', visits: [], busy: false, error: '' } : undefined} />);
+    recording={live ? { name: '玩家', busy: false, error: '' } : undefined} />);
   fireEvent.click(screen.getByRole('tab', { name: /驿使/ }));
   click(live ? '记录声明' : '声明在场');
   expect(send).not.toHaveBeenCalled();

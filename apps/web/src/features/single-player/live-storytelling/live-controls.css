@@ -139,10 +139,10 @@
   border-color: transparent;
 }
 .live-seat[aria-pressed=true] small { color: var(--success); font-weight: 600; }
-.modal:has(.live-claim, .live-picker) { width: min(620px, calc(100% - 24px)); }
-.modal:has(.live-claim, .live-picker) .modal__heading { padding-block: 16px; }
-.modal:has(.live-claim, .live-picker) .modal__heading h2 { font: 900 1.25rem/1.4 var(--font-display); overflow-wrap: anywhere; }
-.live-claim [role=alert], .voting-panel[data-live=true] [role=alert] { color: var(--danger); }
+.modal:has(.live-picker) { width: min(620px, calc(100% - 24px)); }
+.modal:has(.live-picker) .modal__heading { padding-block: 16px; }
+.modal:has(.live-picker) .modal__heading h2 { font: 900 1.25rem/1.4 var(--font-display); overflow-wrap: anywhere; }
+.voting-panel[data-live=true] [role=alert] { color: var(--danger); }
 
 @media (max-width: 540px) {
   .live-tools { width: 100%; }
@@ -150,8 +150,7 @@
   .live-tool { min-height: 44px; padding-inline: 9px; }
   .live-seat { gap: 7px; padding-inline: 7px; }
   .live-seat__number { width: 29px; }
-  .modal:has(.live-claim, .live-picker) .modal__heading { padding-block: 8px; }
-  .live-claim .public-claim-role { padding-inline: 6px; gap: 4px; }
+  .modal:has(.live-picker) .modal__heading { padding-block: 8px; }
 }
 
 .voting-panel[data-live=true] {

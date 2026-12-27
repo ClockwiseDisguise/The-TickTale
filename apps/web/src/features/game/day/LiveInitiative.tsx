@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Megaphone, MessageCircle } from 'lucide-react';
+import { Megaphone } from 'lucide-react';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import type { GameDto } from '@ticktale/protocol';
 import { useLive } from '../../single-player/live-storytelling/context';
@@ -29,7 +29,7 @@ function options(snapshot: RoomSnapshot, self: NonNullable<GameDto['self']>) {
   // Bluff eligibility comes from the script. Only the actor's own knowledge creates shortcuts and visits.
   const claims = scriptPublicClaimRoles(actor).some(role => !unavailableReason(actor, role, true));
   const kinds = seatDayAbilityKinds(actor);
-  return [{ actor, seat, kinds, visits: kinds.filter(isPrivateVisit), claims }];
+  return [{ actor, seat, kinds, claims }];
 }
 
 export function useLiveInitiatives(snapshot: RoomSnapshot) {
@@ -84,28 +84,20 @@ export function LiveInitiative({ snapshot, begin, choices }: Pick<PanelProps, 's
   const live = useLive();
   const day = useLiveDay();
   const game = live?.state.snapshot.game;
-  const [privateVisit, setPrivateVisit] = useState(false);
   const [speaker, setSpeaker] = useState('');
-  const selected = choices.find(item => item.seat.id === speaker && (privateVisit ? item.visits.length : item.claims));
+  const eligible = choices.filter(item => item.claims).map(item => item.seat.id);
+  const selected = choices.find(item => item.seat.id === speaker && item.claims);
   const { recording, send } = useRecording(selected, () => setSpeaker(''));
   useEffect(() => { if (speaker && !selected) setSpeaker(''); }, [speaker, selected]);
-  if (!live || !day || !choices.length) return null;
-
-  function trigger(visit: boolean) {
-    const eligible = choices.filter(item => visit ? item.visits.length : item.claims).map(item => item.seat.id);
-    if (!eligible.length) return null;
-    return <button type="button" className="live-tool" disabled={day!.busy || remoteWriteBlocked(snapshot)}
-      onClick={event => begin({
-        kind: 'players', title: visit ? '选择私访玩家' : '选择声明玩家', showAvatars: true, finishOnPick: true, count: 1,
-        eligible, trigger: event.currentTarget,
-        complete: ([id]) => { if (id) { setPrivateVisit(visit); setSpeaker(id); } },
-      })}>{visit ? <><MessageCircle size={16} />私访</> : <><Megaphone size={16} />{game?.voting ? '插入声明' : '公开声明'}</>}</button>;
-  }
+  if (!live || !day || !eligible.length) return null;
   return <>
-    {trigger(false)}
-    {trigger(true)}
+    <button type="button" className="live-tool" disabled={day.busy || remoteWriteBlocked(snapshot)}
+      onClick={event => begin({
+        kind: 'players', title: '选择声明玩家', showAvatars: true, finishOnPick: true, count: 1,
+        eligible, trigger: event.currentTarget,
+        complete: ([id]) => { if (id) setSpeaker(id); },
+      })}><Megaphone size={16} />{game?.voting ? '插入声明' : '公开声明'}</button>
     {selected && !live.isShielded() && <PublicClaimModal key={speaker} snapshot={selected.actor} send={send}
-      recording={{ ...recording, visits: privateVisit ? selected.visits : [] }}
-      onClose={() => setSpeaker('')} />}
+      recording={recording} onClose={() => setSpeaker('')} />}
   </>;
 }

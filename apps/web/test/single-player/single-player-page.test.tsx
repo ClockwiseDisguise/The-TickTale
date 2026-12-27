@@ -627,7 +627,8 @@ it('keeps a live Savant draft through logs, in-game settings and screen shieldin
   };
   history.replaceState({}, '', '#single-player/live-storytelling/simulation-one');
   render(<SinglePlayerPage initialMode="live-storytelling" onLeave={() => {}} />);
-  fireEvent.click(await screen.findByRole('tab', { name: '能力决策' }));
+  expect((await screen.findByRole('tab', { name: '能力决策' })).getAttribute('aria-selected')).toBe('true');
+  expect(screen.queryByRole('button', { name: '前往提名' })).toBeNull();
   expect(screen.queryByRole('tab', { name: '对局设置' })).toBeNull();
   fireEvent.change(await screen.findByRole('textbox', { name: '第二条信息' }), { target: { value: '未写完' } });
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));

@@ -85,6 +85,8 @@ p.public-declaration__text {
   --action-effects-height: 0px;
 }
 .modal:has(.public-claim-modal) { width: min(620px, calc(100% - 24px)); }
+.modal:has(.public-claim-modal) .modal__heading h2 { overflow-wrap: anywhere; }
+.modal:has(.public-claim-modal) .modal__heading .icon-button:focus-visible { color: var(--text); }
 .modal .public-claim-modal .action-card.day-form {
   --action-choice-height: clamp(132px, 35dvh, 278px);
   --action-prompt-height: 3.25rem;

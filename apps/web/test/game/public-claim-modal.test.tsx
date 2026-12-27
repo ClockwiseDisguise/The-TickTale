@@ -66,7 +66,7 @@ describe('PublicClaimModal & SeatRing entry', () => {
   it.each([true, false])('submits both filled guesses and blocks a half row (live=%s)', live => {
     const send = vi.fn(() => true);
     render(<PublicClaimModal snapshot={fullScriptSnapshot()} send={send} onClose={() => {}}
-      recording={live ? { name: '小满', visits: [], busy: false, error: '' } : undefined} />);
+      recording={live ? { name: '小满', busy: false, error: '' } : undefined} />);
     const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
     fireEvent.click(screen.getByRole('tab', { name: /杂耍艺人/ }));
     const submit = live ? /记录声明/ : /公开猜测/;

@@ -2,7 +2,7 @@ import { useLive } from '../../single-player/live-storytelling/context';
 import { LiveActionDeck } from '../../single-player/live-storytelling/LiveActionDeck';
 import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
 import { LiveInitiative, LiveDayAbility, liveDayGroups, useLiveInitiatives, type LiveDayCard } from '../day/LiveInitiative';
-import { Moon, Sun } from 'lucide-react';
+import { ArrowRight, Moon, Sun, Sunrise } from 'lucide-react';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { JournalList } from '../journal/JournalList';
 import { guestAiRestricted, isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot, type Seat, type StorytellerPhraseTool } from '../model';
@@ -53,6 +53,7 @@ type NightDeckCard =
 
 export type DecisionsPanelProps = PanelProps & {
   confirm: AskConfirm;
+  onOpenVote?(): void;
   declarationReview?: RoomSnapshot['pendingDeclarationReview'];
   declarationProcessingAction?: NightAction;
   legacyDeclarationAction?: NightAction;
@@ -275,6 +276,19 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const dayNeedsDecision = activeDayCard?.card.kind === 'declarationReview'
     ? settlingDeclaration ? needsDecision(declarationProcessingAction) : !!declarationReview
     : activeDayCard?.card.kind === 'action' && needsDecision(activeDayCard.card.action);
+  const guide = snapshot.dayStage === 'chat' && props.onOpenVote && !activeDayCard && !snapshot.pendingDeclaration
+    && !snapshot.paused && !snapshot.resolving && <aside className="day-discussion" aria-label="白天引导">
+      <div>
+        <strong><Sunrise size={18} aria-hidden="true" />自由讨论</strong>
+        <p>{live && initiatives.some(item => item.kinds.length)
+          ? '按座号记录行动和私访。讨论结束后再开放提名。'
+          : live ? '请玩家自由交流，讨论结束后再开放提名。'
+          : '在这里处理声明和私访。讨论结束后再开放提名。'}</p>
+      </div>
+      <button type="button" className="button button--secondary" onClick={props.onOpenVote}>
+        前往提名<ArrowRight size={16} aria-hidden="true" />
+      </button>
+    </aside>;
   const dayDeck = dayGroups.length > 0
     ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor}
         returnHint={dayNeedsDecision ? '有行动待你决策' : undefined} render={(item, controls) => {
@@ -292,7 +306,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
         }
         return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host now={now} stepControls={controls} />;
       }} label="说书人白天决策队列" />
-    : <EmptyState title="当前暂无待处理白天决策" description={live ? "可发起声明或记录私访。" : "玩家发起公开声明、私访或触发白天角色效果时，决策卡片会出现在这里。"} icon={<Sun size={30} />} />;
+    : guide ? null : <EmptyState title="当前暂无待处理白天决策" description={live ? "有可处理的行动时，卡片会出现在这里。" : "玩家发起公开声明、私访或触发白天角色效果时，决策卡片会出现在这里。"} icon={<Sun size={30} />} />;
 
   return <div className="game-panel-body game-stack decisions-panel">
     {live && preparing && snapshot.rolesDealt && <PresentationButton snapshot={snapshot} />}
@@ -315,6 +329,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
         <div className="night-actions__title-row"><h2>白天决策</h2><span>第 {snapshot.round} 天{dayDynamicGroups.length > 0 ? ` · ${dayDynamicGroups.length} 项事件` : ''}</span></div>
         {live && <div className="live-tools"><LiveInitiative snapshot={snapshot} begin={begin} choices={initiatives} /><PresentationButton snapshot={snapshot} /></div>}
       </div>
+      {guide}
       {dayDeck}
       {!!snapshot.dayPreview?.length && <section className="game-section" aria-label="相关技能影响"><h3>相关技能影响</h3>{snapshot.dayPreview.map(text => <p key={text} className="game-callout">{text}</p>)}</section>}
     </>}

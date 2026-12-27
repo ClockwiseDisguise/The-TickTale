@@ -13,6 +13,13 @@ interface Options {
   resultKey: string | undefined;
 }
 
+function defaultStorytellerTab(snapshot: RoomSnapshot, live: boolean): RoomTab {
+  if (snapshot.phase === 'day' && snapshot.dayStage === 'chat') return 'decisions';
+  if (!live || snapshot.phase === 'setup') return 'settings';
+  if (snapshot.phase === 'finished') return 'settlement';
+  return snapshot.phase === 'day' ? 'vote' : 'decisions';
+}
+
 export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport, resultKey }: Options) {
   const host = isStoryteller(snapshot);
   const [settingsOpen, setLiveSettingsOpen] = useState(false);
@@ -20,8 +27,10 @@ export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport
   const [requestedStaticTab, setStaticTab] = useState<StaticTab>('status');
   const speechHost = canEditAiSpeech(snapshot);
   const aiHostSettings = snapshot.storytellerKind === 'ai' && snapshot.isRoomHost;
+  const defaultTab: RoomTab = host ? defaultStorytellerTab(snapshot, live) : 'role';
   const [requestedDynamicTab, setDynamicTab] = useState<RoomTab>(() => {
     if (snapshot.phase === 'finished') return 'settlement';
+    if (host) return defaultTab;
     return initialViewer === 'storyteller' || aiHostSettings || speechHost ? 'settings' : 'role';
   });
   const [mobileView, setMobileView] = useState<'table' | 'dynamic'>(() => snapshot.phase === 'setup' && initialViewer !== 'storyteller' && !snapshot.isRoomHost ? 'table' : 'dynamic');
@@ -47,13 +56,10 @@ export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport
   else if (!host && speechHost) availableTabs.push({ id: 'settings', name: '对局设置' });
   if (snapshot.phase === 'finished') availableTabs.unshift({ id: 'settlement', name: '本局结算' });
   const tabs = live ? liveRoomTabs(snapshot).flatMap(id => availableTabs.filter(tab => tab.id === id)) : availableTabs;
-  const defaultTab: RoomTab = live && snapshot.phase !== 'setup'
-    ? snapshot.phase === 'finished' ? 'settlement' : snapshot.phase === 'day' ? 'vote' : 'decisions'
-    : host ? 'settings' : 'role';
   const visibleDynamicTab = tabs.some(tab => tab.id === (liveSettingsOpen ? requestedDynamicTab : dynamicTab));
   useEffect(() => {
     if (resultKey) viewSettlement();
-    else if (preferSettings) setDynamicTab(live ? defaultTab : 'settings');
+    else if (preferSettings) setDynamicTab(host ? defaultTab : 'settings');
   }, [snapshot.storytellerKind, preferSettings, host, resultKey, viewSettlement]);
   // 身份变化后原页签可能不再存在（如失去说书人身份后 settings 页签消失），切回当前身份可见的页签，避免右栏空白。
   useEffect(() => { if (!visibleDynamicTab) setDynamicTab(defaultTab); }, [visibleDynamicTab, defaultTab]);

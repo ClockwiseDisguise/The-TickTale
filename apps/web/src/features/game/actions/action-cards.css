@@ -198,6 +198,15 @@
 .dawn-review__list .game-timeline { margin: 0; }
 .role-icon--dawn { color: var(--gold-bright); }
 .panel-subheading, .settings-panel h3, .decisions-panel .game-section > h3, .decisions-panel .disclosure > summary { color: var(--gold); font-size: 1.125rem; font-weight: 600; }
+.day-discussion {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--gold) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--gold) 22%, transparent);
+}
+.day-discussion strong { display: flex; align-items: center; gap: 6px; color: var(--gold-bright); font-size: .9375rem; }
+.day-discussion p { margin: 3px 0 0; font-size: .875rem; line-height: 1.5; text-wrap: pretty; color: var(--muted); }
+.day-discussion .button { flex: none; gap: 5px; padding-inline: 10px; min-height: 40px; }
 .decisions-panel__section { padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--line) 32%, transparent); }
 .storyteller-control-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .storyteller-control-row__info { display: flex; align-items: baseline; gap: 10px; }

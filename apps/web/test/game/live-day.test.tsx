@@ -82,7 +82,7 @@ function table(interrupt = false, nominations = false, decisions = false, group?
     </LiveProvider>;
   }
   render(<Table />);
-  return { session, commands, eligible: () => selection.eligible, select: (id: string) => act(() => selection.complete([id])) };
+  return { session, commands, select: (id: string) => act(() => selection.complete([id])) };
 }
 
 it('线下按座位常驻展示已获能力，发起演出无需再选声明人，伪装和可选工具不计为事件', async () => {
@@ -97,10 +97,9 @@ it('线下按座位常驻展示已获能力，发起演出无需再选声明人�
   } } } }]));
 });
 
-it('戏子相克的获准席位可以从卡和私访入口记录，包括公开死亡席位', async () => {
-  const { commands, eligible } = table(false, true, true);
-  fireEvent.click(screen.getByRole('button', { name: '私访' }));
-  expect(eligible()).toEqual(['2', '3']);
+it('戏子相克允许已获准的公开死亡席位直接从行动卡记录，工具栏没有独立私访入口', async () => {
+  const { commands } = table(false, true, true);
+  expect(screen.queryByRole('button', { name: '私访' })).toBeNull();
   fireEvent.click(screen.getByRole('tab', { name: /戏子/ }));
   fireEvent.click(screen.getByRole('button', { name: '记录私访' }));
   await waitFor(() => expect(commands).toMatchObject([{ seat: 3, request: { payload: {
@@ -108,8 +107,9 @@ it('戏子相克的获准席位可以从卡和私访入口记录，包括公开�
   } } }]));
 });
 
-it('uses each seat’s nomination candidates and authorized private visit while staying in the storyteller view', async () => {
-  const { commands, select, eligible } = table(false, true);
+it('按提名人的合法候选代录提名，投票页不提供私访入口', async () => {
+  const { commands } = table(false, true);
+  expect(screen.queryByRole('button', { name: '私访' })).toBeNull();
   const choices = within(screen.getByRole('group', { name: '选择提名双方' }));
   const first = choices.getByRole('button', { name: /1号 玩家1/ });
   const third = choices.getByRole('button', { name: /3号 玩家3/ });
@@ -123,15 +123,23 @@ it('uses each seat’s nomination candidates and authorized private visit while 
   expect(first).toHaveProperty('disabled', false);
   fireEvent.click(first);
   fireEvent.click(screen.getByText('确认提名'));
-  await waitFor(() => expect((screen.getByRole('button', { name: '私访' }) as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(screen.getByRole('button', { name: '私访' }));
-  expect(eligible()).toEqual(['2']);
-  select('2');
-  expect(screen.queryByText('记录声明')).toBeNull();
-  fireEvent.change(screen.getByLabelText('提问内容'), { target: { value: '恶魔是 3 号吗？' } });
-  fireEvent.click(screen.getByText('记录私访'));
   await waitFor(() => expect(commands).toMatchObject([
     { seat: 1, request: { payload: { command: { type: 'nominate', nominee: 3 } } } },
+  ]));
+});
+
+it('艺术家从对应的座位卡私访，公开声明弹窗不接受私访问题', async () => {
+  const { commands, select } = table(false, true, true);
+  fireEvent.click(screen.getByRole('button', { name: '公开声明' }));
+  select('2');
+  const modal = screen.getByRole('dialog', { name: /公开声明/ });
+  expect(within(modal).queryByRole('tab', { name: /艺术家/ })).toBeNull();
+  expect(within(modal).queryByRole('textbox', { name: '提问内容' })).toBeNull();
+  fireEvent.click(within(modal).getByRole('button', { name: '取消' }));
+  fireEvent.click(screen.getByRole('tab', { name: /2号 艺术家/ }));
+  fireEvent.change(screen.getByLabelText('提问内容'), { target: { value: '恶魔是 3 号吗？' } });
+  fireEvent.click(screen.getByRole('button', { name: '记录私访' }));
+  await waitFor(() => expect(commands).toMatchObject([
     { seat: 2, request: { payload: { command: { type: 'privateVisit', request: { type: 'artist', question: '恶魔是 3 号吗？' } } } } },
   ]));
 });

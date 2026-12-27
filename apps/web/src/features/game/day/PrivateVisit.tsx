@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Check } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import { DayForm, dayFormKey, useDayField, type DayRecording } from './DayForm';
-import { DaySeats } from './DaySeats';
 import { remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { NightInformation } from '../night/types';
 import { ChoiceResultCard } from '../night/NightInformation';
@@ -155,9 +154,6 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
       : <label className="game-field"><span>提问内容</span>
           <textarea rows={3} maxLength={4096} value={question} disabled={blocked} onChange={event => setQuestion(event.target.value)} />
         </label>
-    : choosingPlayer && recording && !begin
-      ? <DaySeats seats={snapshot.seats.filter(seat => seat.playerId)} label={`选择${targetLabel}`}
-          selected={[target]} single disabled={blocked} onPick={id => setTarget(target === id ? '' : id)} />
     : choosingPlayer && begin
       ? visit?.id ? <ChoiceResultCard seats={snapshot.seats} playerIds={[visit.id]} roleIds={[]} label={targetLabel} />
         : <PlayerSelection snapshot={snapshot} begin={begin} eligible={seated} selected={target ? [target] : []}
