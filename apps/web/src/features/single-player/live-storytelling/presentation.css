@@ -203,6 +203,9 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
     gap: clamp(12px, 1.6dvh, 20px);
     padding: clamp(16px, 2dvh, 26px) 20px;
   }
+  .single-player-layout[data-live="true"] .game-app .action-card.day-form:has(.day-invitation) {
+    min-height: 0;
+  }
   .single-player-layout[data-live="true"] .game-app .action-shell.action-shell--standard > .action-shell__choice.game-stack {
     height: auto;
     min-height: 128px;
