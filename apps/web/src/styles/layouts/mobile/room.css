@@ -498,7 +498,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
     & .script-role > .role-icon { grid-row: auto; width: 30px !important; height: 30px !important; overflow: visible; }
     & .script-role > .role-icon img { transform: scale(1.32); }
     & .script-role__identity strong { font-size: .875rem; font-weight: 500; line-height: 1.3; }
-    & .script-role__text { grid-column: 1 / -1; font-size: .75rem; }
+    & .script-role__text { grid-column: 1 / -1; font-size: .6875rem; }
 
     & .script-role:disabled { opacity: .46; filter: grayscale(.7); }
     & .script-role[aria-pressed] .script-role__identity { padding-right: 22px; }
