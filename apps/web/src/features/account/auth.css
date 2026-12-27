@@ -25,6 +25,11 @@
 .auth-form .field__label { color: var(--clock-paper); }
 .auth-form input { line-height: 1.4; }
 .auth-captcha { display: grid; align-items: end; }
+.auth-captcha__error { grid-column: span 2; }
+.auth-captcha__error .inline-error {
+  display: flex; align-items: center; min-height: 46px; padding: 4px 10px;
+  font-size: .8125rem; line-height: 1.35; overflow-wrap: anywhere;
+}
 .auth-captcha .captcha-image { height: 46px; }
 .auth-captcha .captcha-image { display: grid; place-items: center; border-radius: 4px; background: #293044; overflow: hidden; }
 .captcha-image img { width: 100%; height: 100%; object-fit: contain; }
@@ -59,12 +64,13 @@
 @media (max-width: 900px) {
   .account-shell:has(.header-auth) { --mobile-header-height: calc(48px + var(--mobile-header-inset, 0px)); }
   .account-shell .app-header:has(.header-auth) { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
-  .app-header .header-auth { font-size: .875rem; gap: 7px; }
+  .app-header .header-auth { font-size: .875rem; gap: 7px; white-space: nowrap; }
   .app-header .header-auth svg { width: 19px; height: 19px; }
   .auth-scene .auth-title--login { font-size: 29px; margin: clamp(22px, 6vh, 54px) 0 26px; gap: 17px; }
 }
-@media (max-width: 349px) {
-  .account-shell .app-header:has(.header-auth) .brand__wordmark { font-size: 17px; }
+@media (max-width: 359px) {
+  .account-shell .app-header:has(.header-auth) .brand__wordmark { font-size: clamp(15px, 4.7vw, 17px); }
+  .app-header .header-auth { gap: 4px; padding-inline: 4px; margin-right: -4px; }
 }
 .room-invitation .auth-title { overflow-wrap: anywhere; }
 .room-invitation__summary { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--muted); margin-bottom: 24px; }

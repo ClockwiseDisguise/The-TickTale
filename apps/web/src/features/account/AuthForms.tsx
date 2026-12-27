@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { AdmissionPluginDescriptorDto, CaptchaChallenge } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
+import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { allowPageAutoFocus } from '../../shared/mobileInput';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
 import type { Notify } from '../../shared/ui/useToast';
@@ -49,17 +50,21 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [challenge, setChallenge] = useState<CaptchaChallenge | null>(null);
+  const [captchaError, setCaptchaError] = useState('');
   const { configError, loadConfig, plugins, captchaEnabled, setCaptchaEnabled } = useAuthOptions(notify);
   async function refreshCaptcha(announceFailure = false) {
     if (!captchaEnabled) return;
     try {
       const next = await getCaptcha();
       if (!next) setCaptchaEnabled(false);
+      setCaptchaError('');
       setChallenge(next);
       setCaptchaText('');
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : '验证码加载失败，请重试';
-      if (announceFailure) notify(message, 'error'); else setError(message);
+      if (announceFailure) notify(message, 'error');
+      else if (challenge) setError(message);
+      else setCaptchaError(message);
     }
   }
   useEffect(() => { setError(''); setPasswordMismatch(false); if (registration) setCreatedUsername(''); }, [registration]);
@@ -173,7 +178,8 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
           : plugins === null
             ? <p className="auth-privacy" role="status">正在加载注册配置…</p>
             : plugins.length === 0 && <p className="auth-privacy">注册暂未开放，请联系管理员。</p>)}
-        <form onSubmit={submit} onChange={change} className="form-grid auth-form" aria-labelledby="auth-form-title" noValidate>
+        <form onSubmit={submit} onChange={change} className="form-grid auth-form" aria-labelledby="auth-form-title"
+          aria-busy={captchaEnabled === null} noValidate>
           <div className="auth-form-pair">
             <Field label="用户名" hint={registration ? '注册后不可修改' : undefined}><input name="username" autoFocus={!registration && !created && !onBackToInvite && allowPageAutoFocus()} autoComplete="username" defaultValue={registration ? '' : createdUsername} placeholder="输入用户名" maxLength={32} /></Field>
             {registration && <Field label="昵称"><input name="displayName" autoComplete="nickname" placeholder="希望大家如何称呼你" maxLength={24} /></Field>}
@@ -190,12 +196,19 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
             <input aria-label={field.label} name={field.name} autoComplete="off" inputMode={field.inputMode} maxLength={field.maxLength} value={filled[field.name] ?? ''} placeholder={`输入${field.label}`} onChange={event => changeCredential(field.name, event.target.value)} />
           </Field>)}
           {captchaEnabled && <div className="auth-captcha">
-            <Field label="验证码"><input name="captcha" placeholder="输入验证码" value={captchaText} autoComplete="off" maxLength={16} onChange={event => setCaptchaText(event.target.value)} /></Field>
-            <div className="captcha-image">{challenge && <img src={challenge.image} alt="登录验证码" />}</div>
+            {captchaError && !challenge ? <div className="field auth-captcha__error">
+              <span className="field__label">验证码</span>
+              <p role="alert" className="inline-error">{captchaError}</p>
+            </div> : <>
+              <Field label="验证码"><input name="captcha" placeholder="输入验证码" value={captchaText} autoComplete="off" maxLength={16} onChange={event => setCaptchaText(event.target.value)} /></Field>
+              <div className="captcha-image">{challenge && <img src={challenge.image} alt="登录验证码" />}</div>
+            </>}
             <button type="button" className="refresh-button" aria-label="刷新验证码" title="刷新验证码" disabled={busy} onClick={() => void refreshCaptcha(!!challenge)}><RefreshCw size={18} /></button>
           </div>}
           {error && <p className="inline-error" role="alert">{error}</p>}
-          <button type="submit" className="button button--primary button--wide auth-submit" disabled={!ready || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>
+          {!registration && captchaEnabled === null
+            ? <LoadingDots className="loading-state--inline" label="正在加载登录选项…" delayMs={350} />
+            : <button type="submit" className="button button--primary button--wide auth-submit" disabled={!ready || busy}>{busy ? <LoaderCircle size={18} className="spin" /> : null}{busy ? '正在连接…' : registration ? '创建账号' : '登录钟楼'}{!busy && <ArrowRight size={18} />}</button>}
         </form>
         {!registration && !onBackToInvite && <p className="auth-switch">
           {(configError !== '' || (plugins?.length ?? 0) > 0) && <>

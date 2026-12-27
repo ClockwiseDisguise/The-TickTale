@@ -11,6 +11,8 @@
 
 .auth-scene { width: 100%; padding: 0 max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
 .auth-form-wrap { max-width: 500px; margin-inline: auto; }
+/* 按含验证码和注册链接的登录表单留位，配置加载不改变标题和账号输入框位置。 */
+.auth-form-body:has(.auth-switch) { min-height: 27rem; }
 .auth-title { margin: 0; min-height: clamp(96px, 17dvh, 144px); display: flex; flex-direction: column; justify-content: center; font-size: clamp(1.5rem, 6vw, 2.25rem); }
 .auth-title br { display: none; }
 .room-invitation { padding-top: clamp(20px, 3.5dvh, 32px); }
@@ -29,9 +31,11 @@
 .auth-switch { margin-top: 10px; }
 .auth-switch .text-button { min-height: 44px; }
 @media (min-width: 601px) {
+  .auth-form-body:has(.auth-switch) { min-height: 28rem; }
   .auth-scene--register .auth-form-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
+  .auth-captcha__error .inline-error { min-height: 44px; }
   .auth-captcha .captcha-image, .auth-captcha .refresh-button { height: 44px; }
 }
 @media (max-width: 360px) {

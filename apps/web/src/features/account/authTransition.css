@@ -1,4 +1,6 @@
 /* The live clock stays on the new root. Only the departing content gets a snapshot. */
+/* 减弱动效把全局过渡时长设为 .01ms。明确排除盘面几何，避免首帧量到旧位置。 */
+:where(.clock-lobby, .clock-stage, .clock-stage__dial, .clock-dial__rotor) { transition-property: none; }
 :root[data-auth-transition]::view-transition-old(root) { animation: none; opacity: 0; }
 :root[data-auth-transition]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* Name the scroll container itself so overflow is clipped in the snapshot. */
@@ -8,17 +10,45 @@
 :root[data-auth-transition=return] .clock-lobby__content { view-transition-name: auth-departure; }
 :root[data-auth-transition]::view-transition-old(auth-departure) { animation: auth-depart 200ms ease-in both; }
 :root[data-auth-transition=login]::view-transition-old(auth-departure) { --exit-offset: 28px; }
-:root:is([data-auth-transition=login], [data-auth-transition=register], [data-auth-transition=return]) .auth-form-body { animation-delay: 130ms; }
+:root:is([data-auth-transition=login], [data-auth-transition=register]) .auth-form-body { animation-delay: 130ms; }
+
+/* 游客大厅与登录共用钟盘。先收起入口，再带入表单，避免两组标题重叠。 */
+:root[data-auth-transition=return] .app-header__right { view-transition-name: auth-actions; }
+:root[data-auth-transition=return]::view-transition-old(auth-actions) { animation: auth-reveal 90ms ease reverse both; }
+:root[data-auth-transition=return]::view-transition-new(auth-actions) { animation: auth-reveal 140ms 90ms ease both; }
+:root[data-auth-transition=return] .clock-focus { view-transition-name: auth-caption; }
+:root[data-auth-transition=return] .clock-lobby__footer { view-transition-name: auth-footer; }
+:root[data-auth-transition=return]::view-transition-old(auth-caption),
+:root[data-auth-transition=return]::view-transition-old(auth-footer) { animation: auth-reveal 160ms ease-in reverse both; }
+:root[data-auth-transition=return]::view-transition-old(auth-departure) {
+  --exit-offset: -12px;
+  animation: auth-depart 140ms ease-out both;
+}
+:root[data-auth-transition=return] .auth-form-body {
+  --auth-offset: 12px;
+  animation-delay: 125ms;
+}
+/* 仅在目标页旋转到对应刻度。在账号登录成功时保留原有的指针动画。 */
+:root[data-auth-transition=return] .clock-lobby--auth .clock-dial,
+:root[data-auth-transition=clock] .clock-lobby:not(.clock-lobby--auth) .clock-dial:not([data-login-turn]) {
+  & .clock-dial__rotor { animation: auth-index 320ms cubic-bezier(.3,0,.2,1) backwards; }
+  & .clock-dial__departing-zero { display: inline; animation: clock-index-reveal 100ms 40ms reverse both; }
+  & .clock-dial__departing-zero + .clock-dial__numeral { animation: clock-index-reveal 140ms 110ms backwards; }
+}
+:root[data-auth-transition=clock] .clock-dial { --auth-direction: -1; }
+@keyframes auth-index { from { rotate: calc(var(--auth-direction, 1) * var(--clock-turn)); } to { rotate: 0deg; } }
+
 :root[data-auth-transition=clock] .clock-deck__arrival { animation-delay: 180ms; }
 :root[data-auth-transition=clock] :is(.clock-lobby__welcome, .clock-navigation, .clock-focus, .clock-lobby__footer, .clock-resume, .app-header__right) {
   animation: auth-reveal 360ms 140ms ease backwards;
 }
 @media (max-width: 900px) {
-  /* Both pages name the stage; the group animates it as the layout moves. */
-  :root:is([data-auth-transition=clock], [data-auth-transition=return]) .clock-stage { view-transition-name: mobile-clock; }
-  :root[data-auth-transition]::view-transition-group(mobile-clock) { animation-duration: 440ms; animation-timing-function: ease-out; }
+  /* 按正方形盘面等比缩放，避免把高度不同的可视区域拉伸成椭圆。 */
+  :root:is([data-auth-transition=clock], [data-auth-transition=return]) .clock-stage__dial { view-transition-name: mobile-clock; }
+  :root[data-auth-transition]::view-transition-group(mobile-clock) { animation-duration: 380ms; animation-timing-function: cubic-bezier(.3,0,.2,1); }
   :root[data-auth-transition]::view-transition-old(mobile-clock) { animation: none; opacity: 0; }
   :root[data-auth-transition]::view-transition-new(mobile-clock) { animation: none; mix-blend-mode: normal; }
+  :root[data-auth-transition=clock] .clock-focus { view-transition-name: auth-caption; }
 }
 
 /* Other destinations have no persistent dial. */

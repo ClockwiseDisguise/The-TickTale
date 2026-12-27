@@ -85,12 +85,13 @@ export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeR
       const y = compact ? Math.max(height + 20, radius * CLOCK_RIM_EXTENT + 2) : height * .48;
       setGeometry({ x, y, radius, compact });
     };
+    // 进入或退出登录时，转场取图前就需要新的盘面尺寸，不能等 ResizeObserver。
     measure();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     observer?.observe(element);
     window.addEventListener('resize', measure);
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
-  }, []);
+  }, [browsing]);
   useEffect(() => {
     // 选中卡片时只预加载房间代码，不读取账号存档。
     if (!browsing || (publicLobby && entry.id === 'storyteller')) return;

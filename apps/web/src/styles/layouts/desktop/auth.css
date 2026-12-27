@@ -6,6 +6,7 @@
 .auth-scene { width: 48%; padding: 28px 0 max(40px, 7vh); }
 .auth-scene--register { width: 50%; padding-block: 10px 28px; }
 .auth-form-wrap { width: min(76%, 410px); margin-inline: auto; }
+.auth-form-body:has(.auth-switch) { min-height: 32rem; }
 .auth-scene--register .auth-form-wrap { width: min(84%, 540px); }
 .auth-title { font-size: clamp(2.35rem, 3.75vw, 3.5rem); margin: 0 0 clamp(24px, 4vh, 46px); }
 .auth-form { gap: 20px; }
@@ -22,6 +23,7 @@
   .auth-scene--register .auth-form-pair { gap: 12px; }
 }
 @media (max-height: 860px) {
+  .auth-form-body:has(.auth-switch) { min-height: 30.5rem; }
   .auth-scene { padding-block: 12px 28px; }
   .auth-title { font-size: clamp(2.25rem, 3.3vw, 3rem); margin-bottom: 24px; }
   .auth-form { gap: 14px; }

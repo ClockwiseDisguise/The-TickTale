@@ -77,9 +77,16 @@ it('announces a failed manual captcha refresh while retaining the current challe
   expect(within(screen.getByRole('main')).queryByText('验证码刷新失败')).toBeNull();
   expect(screen.getByAltText('登录验证码')).toBeTruthy();
 });
-it('keeps the initial captcha loading failure inside the form', async () => {
+it('keeps the initial captcha error in the form until a successful retry', async () => {
   captchaFailure = new TypeError('验证码加载失败');
   open();
   expect(await within(screen.getByRole('main')).findByText('验证码加载失败')).toBeTruthy();
   expect(screen.getAllByText('验证码加载失败')).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'traveler' } });
+  expect(screen.getByRole('alert').textContent).toBe('验证码加载失败');
+  captchaFailure = undefined;
+  fireEvent.click(screen.getByRole('button', { name: '刷新验证码' }));
+  await screen.findByAltText('登录验证码');
+  expect(screen.queryByText('验证码加载失败')).toBeNull();
+  expect(screen.getByLabelText('用户名')).toHaveProperty('value', 'traveler');
 });
