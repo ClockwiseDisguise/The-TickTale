@@ -91,12 +91,12 @@ export function LiveInitiative({ snapshot, begin, choices }: Pick<PanelProps, 's
   useEffect(() => { if (speaker && !selected) setSpeaker(''); }, [speaker, selected]);
   if (!live || !day || !eligible.length) return null;
   return <>
-    <button type="button" className="live-tool" disabled={day.busy || remoteWriteBlocked(snapshot)}
+    <button type="button" className="live-tool live-declaration-trigger" disabled={day.busy || remoteWriteBlocked(snapshot)}
       onClick={event => begin({
         kind: 'players', title: '选择声明玩家', showAvatars: true, finishOnPick: true, count: 1,
         eligible, trigger: event.currentTarget,
         complete: ([id]) => { if (id) setSpeaker(id); },
-      })}><Megaphone size={16} />{game?.voting ? '插入声明' : '公开声明'}</button>
+      })}><Megaphone size={18} aria-hidden="true" />{game?.voting ? '插入声明' : '代录声明'}</button>
     {selected && !live.isShielded() && <PublicClaimModal key={speaker} snapshot={selected.actor} send={send}
       recording={recording} onClose={() => setSpeaker('')} />}
   </>;

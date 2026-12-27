@@ -1,5 +1,6 @@
 import type { NightAction } from '../model';
 import type { NightInformation } from '../night/types';
+import type { DeckGroup } from './useActionDeck';
 import { choiceResults, sameInvocation, sameTargets, targetThenRole } from './interactionSteps';
 
 export type PlayerTimelineItem = {
@@ -10,6 +11,21 @@ export type PlayerTimelineItem = {
   idle?: true;
   sourceIds?: readonly string[];
 };
+
+/** 玩家端与线下回看共用昼夜顺序、空阶段和未来阶段的规则。 */
+export function playerPhaseGroups<T extends PlayerTimelineItem>(cards: T[], current: PlayerTimelineItem['phaseKey'],
+  idle: (key: PlayerTimelineItem['phaseKey']) => T): DeckGroup<T>[] {
+  const round = Number(current.slice(1));
+  const currentIndex = (round - 1) * 2 + (current.startsWith('D') ? 1 : 0);
+  return Array.from({ length: Math.max(3, round) * 2 }, (_, index) => {
+    const number = Math.floor(index / 2) + 1;
+    const id: PlayerTimelineItem['phaseKey'] = `${index % 2 ? 'D' : 'N'}${number}`;
+    const label = `第${number}${index % 2 ? '天' : '夜'}`;
+    const phaseCards = cards.filter(item => item.phaseKey === id);
+    if (!phaseCards.length && index <= currentIndex) phaseCards.push(idle(id));
+    return { id, label, title: label, disabled: index > currentIndex, cards: phaseCards };
+  });
+}
 
 /** Compose authorized records for display; retain raw card IDs for commands and audit. */
 export function composePlayerTimeline(input: readonly PlayerTimelineItem[]): PlayerTimelineItem[] {

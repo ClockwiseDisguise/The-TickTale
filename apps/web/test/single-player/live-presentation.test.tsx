@@ -52,19 +52,17 @@ it('魔典分开按住查看身份和记录，拖动翻阅，松手、取消或�
   expect(screen.queryByRole('list')).toBeNull();
 });
 
-it.each(['按住给 1 号看', '按住查看'])('%s 阻止原生长按选词，松手或系统取消后立即遮屏', async name => {
+it.each(['按住给 1 号看', '按住展示身份'])('%s 阻止原生长按选词，松手、失焦或系统取消后立即遮屏', async name => {
   mockDialogMethods();
   const state = { id: 'live', mode: 'live-storytelling' as const, hostId: 'host', actors: [], clockNow: 0, tasks: [], snapshot: networkSnapshot() };
   const result = { seat: 1, identity: { role: 'washerwoman', alignment: 'good' } };
   const session = new SimulationSession(state, async () => ({ state, result }));
-  const host = name === '按住给 1 号看';
-  render(host ? <LiveProvider session={session} state={state}><ShowInformation seat={1} /></LiveProvider>
-    : <PrivacyScreen state={{ ...state, liveLocked: true }} content={readPresentation(1, { state, result })[0]!}
-        hide={() => {}} onReturn={() => {}} />);
+  render(<LiveProvider session={session} state={state}><ShowInformation seat={1} identity={name === '按住展示身份'} /></LiveProvider>);
+  expect(screen.queryByRole('button', { name: /交由玩家/ })).toBeNull();
   const button = screen.getByRole('button', { name });
   button.setPointerCapture = () => {};
   const touch = { pointerId: 1, pointerType: 'touch', button: 0, isPrimary: true };
-  for (const release of [fireEvent.pointerUp, fireEvent.pointerCancel]) {
+  for (const release of [fireEvent.pointerUp, fireEvent.pointerCancel, () => fireEvent.blur(window)]) {
     expect(fireEvent.pointerDown(button, touch)).toBe(false);
     expect(fireEvent.touchStart(button)).toBe(false);
     await screen.findByText('洗衣妇');
@@ -74,6 +72,6 @@ it.each(['按住给 1 号看', '按住查看'])('%s 阻止原生长按选词，�
     release(button, touch);
     expect(screen.queryByText('洗衣妇')).toBeNull();
     expect(screen.getByText('已遮屏')).toBeTruthy();
-    if (host) fireEvent.click(screen.getByRole('button', { name: '返回主持' }));
+    fireEvent.click(screen.getByRole('button', { name: '返回主持' }));
   }
 });

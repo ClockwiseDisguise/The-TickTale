@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { createPortal } from 'react-dom';
 import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { http } from '../../shared/http';
-import { Modal } from '../../shared/ui/Modal';
+import type { BeginSelection } from '../game/selection/types';
 import type { RoomSnapshot } from '../game/model';
 import { previewSnapshot } from './GuestTourPreview';
 
@@ -14,6 +14,37 @@ function alreadyShownLocally(ownerId: string) {
     return localStorage.getItem(`ticktale.live.tutorialHintSeen:${ownerId}`) === '1'
       || localStorage.getItem(`ticktale.live.hideTutorial:${ownerId}`) === '1';
   } catch { return false; }
+}
+
+function firstGuestHint(key: string) {
+  try {
+    if (localStorage.getItem(key) === '1') return false;
+    localStorage.setItem(key, '1');
+    return true;
+  } catch { return false; }
+}
+
+export function SeatHistoryHint({ visible, blocked, opened, begin, snapshot, open }: {
+  visible: boolean; blocked: boolean; opened: boolean; begin: BeginSelection; snapshot: RoomSnapshot; open(id: string): void;
+}) {
+  const [show, setShow] = useState(false);
+  useLayoutEffect(() => {
+    if (opened) setShow(false);
+    else if (visible && !blocked && firstGuestHint('ticktale.guest.seatHistoryHintSeen')) setShow(true);
+  }, [visible, blocked, opened]);
+  if (!show) return null;
+  return <div className="guest-tutorial-hint seat-history-hint" role="group" aria-label="座位信息提示">
+    <button type="button" aria-disabled={blocked} onClick={event => {
+      if (blocked) return;
+      begin({ kind: 'players', title: '选择要查看信息的玩家', count: 1, finishOnPick: true,
+        eligible: snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id),
+        trigger: event.currentTarget, complete: ([id]) => { if (id) open(id); },
+      });
+    }}><span>点击座位，可查看和展示<wbr />该玩家的历史信息。</span><ArrowRight size={16} aria-hidden="true" /></button>
+    <button type="button" disabled={blocked} aria-label="关闭座位信息提示" onClick={() => setShow(false)}>
+      <X size={17} aria-hidden="true" />
+    </button>
+  </div>;
 }
 
 export function StorytellingDemoHint({ ownerId, start, menu }: { ownerId?: string; start(): void; menu: RefObject<HTMLButtonElement | null> }) {
@@ -30,12 +61,10 @@ export function StorytellingDemoHint({ ownerId, start, menu }: { ownerId?: strin
       }).catch(() => { /* 请求失败时保留菜单入口，不影响开局。 */ });
       return () => { active = false; };
     }
-    const hintSeenKey = 'ticktale.guest.tutorialHintSeen';
     try {
-      if (localStorage.getItem(hintSeenKey) === '1' || localStorage.getItem('ticktale.guest.hideTutorial') === '1') return;
-      localStorage.setItem(hintSeenKey, '1');
-      setVisible(true);
-    } catch { /* 无法保存时只保留菜单里的教程，避免反复打扰。 */ }
+      if (localStorage.getItem('ticktale.guest.hideTutorial') !== '1'
+        && firstGuestHint('ticktale.guest.tutorialHintSeen')) setVisible(true);
+    } catch { /* 无法保存时只保留菜单里的教程。 */ }
   }, [ownerId]);
 
   function dismiss() {
@@ -92,8 +121,8 @@ const storytellingSteps = [
     detail: '演示过程不会影响实际对局。' },
   { scene: 'deal', target: '.setup-readiness > button', title: '分配角色',
     tip: '这是一场 5 人对局。系统已根据人数随机生成了一套角色配置，说书人也可以在分发前逐席调整。' },
-  { scene: 'identity', target: '.decisions-panel .live-tool', title: '查看身份',
-    tip: '角色分发后，「给玩家看」可以单独展示每位玩家的身份，其他玩家的信息始终保持隐藏。' },
+  { scene: 'identity', target: '.game-seat[aria-label^="2号，"]', title: '查看身份',
+    tip: '角色分发后，点圆桌上的 2 号座位查看身份。长按角色右侧的按钮给玩家看，松手后自动遮屏。' },
   { scene: 'poison', target: '.action-shell__header', title: '夜间行动',
     tip: '系统会根据本局角色自动排列夜间行动顺序，并标明需要唤醒的玩家。',
     detail: <>当前轮到 <strong>5 号投毒者</strong>，他选择了 <strong>1 号</strong> 作为今晚的投毒目标。</> },
@@ -101,6 +130,9 @@ const storytellingSteps = [
     tip: '2 号占卜师选择了 1 号和 4 号。系统计算出的真实结果会以「真」标记，最终告知的信息由说书人决定。' },
   { scene: 'show', target: '.live-hold', title: '展示信息',
     tip: '说书人按住展示按钮时，屏幕上只会显示需要告知 2 号的信息，松手后自动隐藏。' },
+  { scene: 'history', target: '.action-deck__tabs-row', title: '回看玩家信息',
+    tip: '白天想再看昨晚的结果？点圆桌上的 2 号座位，选择「第1夜」。同一阶段有多条信息时，点上一张或下一张切换。',
+    detail: '按住给 2 号看，只展示选中的信息。' },
   { scene: 'nominations', target: '.live-nomination', title: '发起提名',
     tip: '白天讨论结束后，2 号提名了 5 号。画面上方分别显示提名人与被提名人，方便说书人在确认前核对。' },
   { scene: 'vote', target: '.live-vote-list', title: '记录投票',
@@ -124,8 +156,8 @@ export function tutorialStep(index: number, room: RoomSnapshot, mode: TutorialMo
   const steps = mode === 'manual' ? manualSteps : storytellingSteps;
   const step = steps[index]!;
   const snapshot = previewSnapshot(step.scene, room);
-  const tab = snapshot.phase === 'day' ? 'vote' : snapshot.phase === 'night' || step.scene === 'identity' ? 'decisions' : 'settings';
-  return { ...step, mode, index, total: steps.length, snapshot, tab, table: false } as const;
+  const tab = step.scene === 'history' ? 'decisions' : snapshot.phase === 'day' ? 'vote' : snapshot.phase === 'night' || step.scene === 'identity' ? 'decisions' : 'settings';
+  return { ...step, mode, index, total: steps.length, snapshot, tab, table: step.scene === 'identity' } as const;
 }
 
 type Tour = ReturnType<typeof tutorialStep>;
@@ -153,6 +185,7 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
     const panel = document.querySelector<HTMLElement>(step.table ? '[data-guest-preview="table"]' : '[data-guest-preview="dynamic"]');
     const target = panel?.querySelector<HTMLElement>(step.target);
     if (!panel || !target) return;
+    if (!step.table) panel.scrollTop = 0;
     function position() {
       if (!target || !panel) return;
       const bounds = panel.getBoundingClientRect();
@@ -222,17 +255,4 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
       </div>
     </aside>
   </dialog>, document.body);
-}
-
-export function GuestHelp({ start, onClose }: { start?: () => void; onClose(): void }) {
-  return <Modal title="游客体验说明" onClose={onClose}
-    footer={start && <button type="button" className="button button--primary" onClick={() => { onClose(); start(); }}>查看操作演示</button>}>
-    <div className="game-stack">
-      <p>一台设备就能主持整桌游戏。请保持联网，其他玩家不用登录。</p>
-      <p>您可以选择现有剧本，也可以自己搭配角色。自定义剧本会随本局一起保留。</p>
-      <p>游客进度保留 24 小时。退出时可以保留进度，用同一浏览器继续本局。清除本局或网站数据后无法恢复。</p>
-      <p>管理员可查看近 90 天的操作和对局复盘，包括席位、角色、昼夜进度、提名、投票和结算。</p>
-      <p>想长期保留进度，可以登录后在「线下说书」里开局。</p>
-    </div>
-  </Modal>;
 }

@@ -16,7 +16,7 @@ function Step({ item }: { item: LiveUndoStep }) {
   </>;
 }
 
-export function LiveUndo({ blocked, target, ballot }: { blocked?: boolean; target?: LiveUndoStep; ballot?: boolean }) {
+export function LiveUndo({ blocked, target }: { blocked?: boolean; target?: LiveUndoStep }) {
   const live = useLive()!;
   const day = useLiveDay();
   const [selection, select] = useState<Selection>();
@@ -59,8 +59,8 @@ export function LiveUndo({ blocked, target, ballot }: { blocked?: boolean; targe
   return <>
     <button type="button" className={target ? 'button button--ghost live-undo-back' : 'live-tool live-undo-trigger'}
       disabled={disabled} onClick={open} aria-haspopup="dialog">
-      {ballot ? <History size={17} aria-hidden="true" /> : <Undo2 size={16} aria-hidden="true" />}
-      {target ? '回退至此' : ballot ? '回退' : '撤销'}
+      {target ? <Undo2 size={16} aria-hidden="true" /> : <History size={17} aria-hidden="true" />}
+      {target ? '回退至此' : '回退'}
     </button>
     {selection && <Modal title={selection.browsing ? '选择回退位置' : many ? '回退到这一步之前？' : '撤销上一步？'}
       onClose={close} dismissible={!sending} period={snapshot.game?.phase}

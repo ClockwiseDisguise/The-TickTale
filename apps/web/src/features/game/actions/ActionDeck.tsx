@@ -9,6 +9,7 @@ import { roleTone } from '../text/GameText';
 import './action-cards.css';
 
 export type ActionDeckProps<T> = {
+  leadingAction?: ReactNode;
   returnHint?: string;
   groups: DeckGroup<T>[]; current?: DeckCursor; render(card: T, controls?: ReactNode): ReactNode; empty?: ReactNode; label?: string; onGroupChange?: (id: string) => void;
 };
@@ -18,7 +19,7 @@ export function ActionDeck<T extends { id: string }>(props: ActionDeckProps<T>) 
   return <ActionDeckView {...props} deck={deck} />;
 }
 
-export function ActionDeckView<T extends { id: string }>({ groups, current, returnHint, render, empty, label = '行动时间线', onGroupChange, deck, footerControls, historyControl, pagingUnit }: ActionDeckProps<T> & {
+export function ActionDeckView<T extends { id: string }>({ groups, current, returnHint, render, empty, label = '行动时间线', onGroupChange, deck, footerControls, historyControl, pagingUnit, leadingAction }: ActionDeckProps<T> & {
   deck: ReturnType<typeof useActionDeck<T>>;
   footerControls?: ReactNode;
   historyControl?: ReactNode;
@@ -87,6 +88,7 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, retu
   const hint = deck.away && current ? returnHint : undefined;
   return <section className={`action-deck ${roleQueue ? 'action-deck--roles' : 'action-deck--phases'}`} aria-label={label} onFocusCapture={event => { if (event.target instanceof HTMLElement) focused.current = event.target; }}>
     <div className="action-deck__tabs-row">
+      {leadingAction}
       <button type="button" className="action-deck__scroll" aria-label="向左滑动" disabled={!edges.left} onClick={() => scrollTabs(-1)}><ChevronLeft size={16} aria-hidden="true" /></button>
       <div className="action-deck__tabs" ref={tablist} role="tablist" aria-label="行动阶段" onKeyDown={event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

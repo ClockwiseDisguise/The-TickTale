@@ -65,7 +65,7 @@ it('opens the manual simulator from the lobby, restores its route on refresh and
   expect(location.hash).toBe('#lobby');
 });
 
-it('only reveals the answer during a locked handoff and hides it on blur or revocation', () => {
+it('普通结果不能进入魔典交接屏，即使已设码锁定也不显示答案', () => {
   state.mode = 'live-storytelling';
   const content: Presentation = {
     seat: 1, seats: [], sessionId: state.id,
@@ -80,15 +80,11 @@ it('only reveals the answer during a locked handoff and hides it on blur or revo
   const { rerender } = render(view({ liveLocked: false }));
   expect(screen.queryByText('按住查看')).toBeNull();
   rerender(view({ liveLocked: true }));
-  const button = screen.getByRole('button', { name: '按住查看' });
-  expect(screen.queryByText('有')).toBeNull();
-  fireEvent.keyDown(button, { key: 'Enter' });
-  expect(screen.getByText('有')).toBeTruthy();
-  expect(screen.getByRole('dialog').textContent).not.toMatch(/1号|2号|恶魔/);
+  expect(screen.queryByRole('button', { name: /按住/ })).toBeNull();
+  expect(screen.getByRole('dialog').textContent).not.toMatch(/1号|2号|恶魔|有/);
+  expect(screen.getByRole('button', { name: '返回说书人' })).toBeTruthy();
   fireEvent.blur(window);
   expect(hide).toHaveBeenCalled();
-  expect(screen.queryByText('有')).toBeNull();
-  fireEvent.keyDown(button, { key: 'Enter' });
   rerender(view({ liveLocked: true, liveGrantId: 'expired' }));
   expect(screen.queryByText('有')).toBeNull();
   expect(screen.queryByText('按住查看')).toBeNull();
@@ -113,7 +109,7 @@ it.each([false, true])('线下说书直接遮屏，重开和退出收进更多�
   const menu = openLiveOptions();
   expect(menu.getByRole('button', { name: '对局设置' })).toBeTruthy();
   expect(menu.getByRole('button', { name: '操作演示' })).toBeTruthy();
-  expect(!!menu.queryByRole('button', { name: '体验说明' })).toBe(guest);
+  expect(menu.queryByRole('button', { name: '体验说明' })).toBeNull();
   fireEvent.click(menu.getByRole('button', { name: '重新开始' }));
   expect(screen.queryByRole('group', { name: '房间选项' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '继续当前对局' }));
@@ -145,7 +141,10 @@ it.each(['manual', 'live-storytelling'] as const)('注册账号在 %s 可独立�
       if (!next) break;
       fireEvent.click(next);
     }
-    if (live) expect(tips).toHaveLength(8);
+    if (live) {
+      expect(tips).toHaveLength(9);
+      expect(tips.join('')).toContain('回看玩家信息');
+    }
     expect(tips.join('')).toContain(live ? '切换存档' : '切换身份');
     expect(tips.join('').includes('给玩家看')).toBe(live);
     expect(tips.join('')).toContain(live ? '记录投票' : '待办');
@@ -266,7 +265,11 @@ it('游客只点下一步就能从开局看到计票，结束即移除演示且�
     const preview = document.querySelector('.game-workspace .game-box--dynamic [data-guest-preview]')!;
     expect(preview.hasAttribute('inert')).toBe(true);
     chapters.add(preview.closest('.game-app')!.getAttribute('data-phase')!);
-    const role = preview.querySelector('[role="tab"][aria-selected="true"]');
+    const role = preview.querySelector('.action-deck--roles [role="tab"][aria-selected="true"]');
+    if (guide.queryByRole('heading', { name: '回看玩家信息' })) {
+      expect(preview.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('第1夜');
+      expect(preview.textContent).toContain('按住给 2 号看');
+    }
     if (role) {
       roles.push(role.getAttribute('aria-label')!);
       expect(preview.querySelector('.action-shell__header')!.textContent).toContain(role.getAttribute('aria-label'));
@@ -276,7 +279,7 @@ it('游客只点下一步就能从开局看到计票，结束即移除演示且�
     if (!nextButton) break;
     fireEvent.click(nextButton);
   }
-  expect(totalSteps).toBe(8);
+  expect(totalSteps).toBe(9);
   expect([...chapters]).toEqual(['setup', 'night', 'day']);
   expect([...new Set(roles)]).toEqual(['投毒者', '占卜师']);
   expect(sawBallot).toBe(true);
@@ -287,7 +290,7 @@ it('游客只点下一步就能从开局看到计票，结束即移除演示且�
   history.replaceState({}, '', '/');
 });
 
-it('游客操作演示只由用户开启，收进更多后仍可从体验说明打开', async () => {
+it('游客操作演示只由用户开启，关闭后仍可从菜单重看', async () => {
   history.replaceState({}, '', '/storyteller/');
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   localStorage.removeItem('ticktale.guest.hideTutorial');
@@ -301,6 +304,7 @@ it('游客操作演示只由用户开启，收进更多后仍可从体验说明�
   expect(guide.getByRole('heading', { name: '分配角色' })).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '下一步' }));
   expect(guide.getByRole('heading', { name: '查看身份' })).toBeTruthy();
+  expect(document.querySelector('[data-guest-preview="table"] .game-seat[aria-label^="2号，"]')).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '上一步' }));
   expect(guide.getByRole('heading', { name: '分配角色' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '跳过演示' }));
@@ -309,8 +313,7 @@ it('游客操作演示只由用户开启，收进更多后仍可从体验说明�
   render(<GuestStorytellerPage />);
   await screen.findByRole('button', { name: '更多设置' });
   expect(screen.queryByRole('button', { name: '操作演示' })).toBeNull();
-  fireEvent.click(openLiveOptions().getByRole('button', { name: '体验说明' }));
-  fireEvent.click(screen.getByRole('button', { name: '查看操作演示' }));
+  fireEvent.click(openLiveOptions().getByRole('button', { name: '操作演示' }));
   const reopened = screen.getByRole('dialog', { name: '操作演示' });
   expect(within(reopened).getByRole('heading', { name: '选择剧本' })).toBeTruthy();
   fireEvent(reopened, new Event('cancel', { cancelable: true }));
@@ -319,7 +322,7 @@ it('游客操作演示只由用户开启，收进更多后仍可从体验说明�
   history.replaceState({}, '', '/');
 });
 
-it('白天从体验说明打开完整演示，退出后保留原来的对局设置面板', async () => {
+it('白天从菜单打开完整演示，退出后保留原来的对局设置面板', async () => {
   history.replaceState({}, '', '/storyteller/');
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   state.snapshot.game = {
@@ -330,9 +333,8 @@ it('白天从体验说明打开完整演示，退出后保留原来的对局设�
   render(<GuestStorytellerPage />);
   await screen.findByRole('button', { name: '更多设置' });
   fireEvent.click(openLiveOptions().getByRole('button', { name: '对局设置' }));
-  fireEvent.click(openLiveOptions().getByRole('button', { name: '体验说明' }));
   const requests = reads.length;
-  fireEvent.click(screen.getByRole('button', { name: '查看操作演示' }));
+  fireEvent.click(openLiveOptions().getByRole('button', { name: '操作演示' }));
   const guide = within(screen.getByRole('dialog', { name: '操作演示' }));
   expect(guide.getByRole('heading', { name: '选择剧本' })).toBeTruthy();
   fireEvent.click(guide.getByRole('button', { name: '下一步' }));

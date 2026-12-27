@@ -241,6 +241,7 @@ export function useSeatManagement({ roomId, snapshot, access, panels, begin, dia
     if (editingGrimoire) editingGrimoire.open(seat.number);
     else if (snapshot.phase === 'finished') reviewSeat(seat);
     else if (preparing) setDialog({ kind: 'seat', seatId: seat.id });
+    else if (live && host && seat.playerId && snapshot.rolesDealt) setDialog({ kind: 'seatHistory', seatId: seat.id });
     else if (seatNotesActive) setDialog({ kind: 'seatNote', seatId: seat.id });
   }
 

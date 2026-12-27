@@ -84,6 +84,32 @@ html[data-theme] body.guest-table .game-app[data-sky] .guest-editor__fields inpu
   .guest-tutorial-hint button:last-child { grid-column: 2; grid-row: 1 / 3; }
 }
 
+.guest-tutorial-hint.seat-history-hint {
+  position: relative; inset: auto; z-index: auto; width: 100%; display: flex;
+  padding: 0 2px 0 6px; background: color-mix(in srgb, var(--gold) 10%, var(--surface));
+  color: var(--muted); border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent); box-shadow: none;
+}
+.seat-history-hint::before { display: none; }
+.guest-tutorial-hint.seat-history-hint button:first-child {
+  flex: 1; min-height: 44px; justify-content: space-between; text-align: left;
+  padding: 4px 6px; word-break: keep-all; font-size: .875rem;
+}
+.seat-history-hint button svg { flex: none; }
+@media (max-width: 900px) {
+  .decisions-panel:has(> .seat-history-hint) .action-shell--standard:has(> .action-shell__effects--empty):not(:has(.choice-rows)) {
+    grid-template-rows: var(--action-header-height) var(--action-prompt-height) var(--action-choice-height) var(--action-footer-height);
+  }
+  .decisions-panel:has(> .seat-history-hint) .action-shell--standard > .action-shell__effects--empty { display: none; }
+}
+@media (min-width: 901px) {
+  .single-player-layout[data-live=true] .game-app .decisions-panel:has(> .seat-history-hint) .action-card.action-shell--standard {
+    min-height: clamp(320px, 100dvh - 440px, 520px);
+  }
+}
+@media (max-width: 390px) {
+  .guest-tutorial-hint.seat-history-hint button:first-child { font-size: .8125rem; padding-inline: 2px; }
+}
+
 /* 单人模拟保留可收起的顶栏教程，线下说书从菜单进入。 */
 .guest-tutorial {
   display: inline-flex; align-items: center; flex: none; border-radius: 18px;

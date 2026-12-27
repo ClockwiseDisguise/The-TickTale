@@ -46,7 +46,8 @@ export function readPresentation(seat: number, { state, result }: { state: Simul
     if (book.actorSeat === seat && book.state === 'viewing' && book.players) entries.push({ ...base, book });
   }
   for (const card of actionCardSchema.array().parse('actionCards' in result ? result.actionCards : [])) {
-    if (card.viewer !== 'player' || card.content.type !== 'information') continue;
+    if (card.viewer !== 'player' || card.stage !== 'delivered' || card.content.type !== 'information'
+      || (card.actorSeat !== undefined && card.actorSeat !== seat)) continue;
     const message = card.content.message;
     const info = informationContent(message, {
       id: card.cardId, eventId: card.eventId, channel: 'ability', messageType: message.type, phaseKey: card.phaseKey,
@@ -126,7 +127,7 @@ export function PrivacyScreen({ state, content, hide, onReturn }: {
   const dragY = useRef(0);
   const scroll = useRef({ identity: 0, records: 0 });
   const valid = content && content.sessionId === state.id && state.liveLocked && state.liveGrantId !== 'expired'
-    && (!content.book || (!!content.book.id && state.liveGrantId === content.book.id));
+    && !content.info && !!content.book?.id && state.liveGrantId === content.book.id;
   // 编辑副本沿用同一组按钮，记录页只能汇总副本自带的状态，不能因此暴露真实日志。
   const book = valid ? content.book : undefined;
   useLayoutEffect(() => {
@@ -169,21 +170,21 @@ export function PrivacyScreen({ state, content, hide, onReturn }: {
       <Fingerprint size={20} />{label}
     </button>;
   }
-  const title = !valid || !holding ? '已遮屏' : !book ? '请查看' : holding === 'records' ? '魔典记录' : '玩家身份';
+  const title = !book || !holding ? '已遮屏' : holding === 'records' ? '魔典记录' : '玩家身份';
   return <div className="live-privacy live-handoff" data-book={!!book}>
     <Modal title={title} dismissible={false} onClose={hide}
       footer={<>
-        {valid && holdButton('identity', book ? '按住看身份' : '按住查看')}
+        {book && holdButton('identity', '按住看身份')}
         {book && holdButton('records', '按住看记录')}
         <button className="button button--ghost" type="button" disabled={!!holding && !!valid}
           onClick={() => { hide(); onReturn(); }}>返回说书人</button>
       </>}>
-      {valid && holding ? book ? <div className="live-book-page" ref={list}
+      {valid && book && holding ? <div className="live-book-page" ref={list}
         onScroll={e => { scroll.current[holding] = e.currentTarget.scrollTop; }}>
         {holding === 'records' ? <BookRecords book={book} /> : <RecipientContent content={content} />}
-      </div> : <RecipientContent content={content} /> : <div className="live-curtain">
+      </div> : <div className="live-curtain">
         <span>{valid ? <EyeOff size={40} strokeWidth={1.25} /> : <LockKeyhole size={40} strokeWidth={1.25} />}</span>
-        <p>{book ? '按住查看，上下拖动翻阅，松开即隐藏。' : valid ? '按住下方按钮查看，松开即隐藏。' : '请将设备交还说书人。'}</p>
+        <p>{book ? '按住查看，上下拖动翻阅，松开即隐藏。' : '请将设备交还说书人。'}</p>
       </div>}
     </Modal>
   </div>;

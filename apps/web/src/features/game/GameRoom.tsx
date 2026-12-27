@@ -13,7 +13,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { EyeClosed, EyeOff, Moon } from 'lucide-react';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
-import { GuestHelp, GuestTour, TutorialButton, tutorialStep } from '../single-player/GuestGuide';
+import { GuestTour, SeatHistoryHint, TutorialButton, tutorialStep } from '../single-player/GuestGuide';
+import { SeatHistoryDialog } from '../single-player/live-storytelling/SeatHistory';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import type { RoomEntry } from '../../shared/types';
 import type { ReactNode } from 'react';
@@ -88,7 +89,6 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   const exitGuest = useGuestExit();
   const onlineGuest = room.profile.guest === true;
   const [tourIndex, setTourIndex] = useState<number>();
-  const [guestHelpOpen, setGuestHelpOpen] = useState(false);
   const isCompactViewport = useViewportMatch(compactViewportQuery);
   const isPhone = useViewportMatch(phoneViewportQuery);
   const departure = useRef<DepartureState>('idle');
@@ -203,6 +203,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   });
   const { send } = commands;
   const seats = useSeatManagement({ roomId: room.id, snapshot, access, panels, begin, dialogs, commands, editingGrimoire });
+  const historySeat = dialog?.kind === 'seatHistory' && live && host && snapshot.rolesDealt && snapshot.phase !== 'finished'
+    ? snapshot.seats.find(seat => seat.id === dialog.seatId && seat.playerId) : undefined;
   const { reviewSeatId, seatNotes, pickSeatNoteRole, storyteller, openAiPlayers } = seats;
   const openAiSettings = onlineGuest ? undefined : onAiSettings ?? onSettings;
 
@@ -324,6 +326,10 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           ? <EmptyState title="本局已结束" description="可前往日志复盘本局过程。" />
           : <DecisionsPanel key={simulation && !live && isStoryteller(snapshot) ? `${focusPanel?.key}:${snapshot.queue.find(item => item.decision && item.status === 'active')?.decision?.id}` : undefined} {...common} confirm={confirm}
             onOpenVote={selection || publicDeclarationOpen ? undefined : () => showDynamic('vote')}
+            seatHistoryHint={exitGuest && live && host && snapshot.rolesDealt && <SeatHistoryHint
+              visible={visible && !tour && !live.isShielded()} blocked={!!selection || live.busy || remoteWriteBlocked(snapshot)}
+              snapshot={snapshot} begin={begin} opened={!!historySeat}
+              open={seatId => setDialog({ kind: 'seatHistory', seatId })} />}
             declarationReview={storytellerDeclarationInline ? declarationReview.review : undefined}
             declarationProcessingAction={privateDeclarationProcessing ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : undefined}
             legacyDeclarationAction={storytellerDeclarationInline ? declarationAction : undefined} />;
@@ -393,7 +399,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           liveActions: live ? {
             shield: shieldInMenu ? live.shield : undefined,
             tutorialHint: preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected' ? tutorialHint : undefined,
-            tutorial: startTutorial, help: exitGuest && live ? () => setGuestHelpOpen(true) : undefined,
+            tutorial: startTutorial,
             restart: onRestart, restartDisabled: endBlocked, leave,
           } : undefined,
           endOptions: isCompactViewport || (selection && roomAction === 'abortRoom') ? endOptions : undefined,
@@ -408,7 +414,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
         send={send} onClose={() => closeDialog('end')} />}
     {active && isPhone && !tour && snapshot.network.connection === 'connected' &&
       <MobilePhaseTransition phase={snapshot.phase} />}
-    {guestHelpOpen && <GuestHelp start={startTutorial} onClose={() => setGuestHelpOpen(false)} />}
+    {historySeat && live && !live.isShielded() && !publicDeclarationOpen && <SeatHistoryDialog
+      key={historySeat.id} seat={historySeat} snapshot={snapshot} close={() => closeDialog('seatHistory')} />}
     {tour && <GuestTour step={tour} navigate={setTourIndex} />}
     {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={simulation
       ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen', 'permanentCaretaker'].includes(info.messageType))

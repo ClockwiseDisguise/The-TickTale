@@ -24,7 +24,7 @@ export function DistributionDialog({ snapshot, live, aiConfigIssue, onClose, onC
         onDistribute();
       }}>确认分发</button>
   </>}>
-    <p>{live ? '请核对座次和角色，确认后座次将锁定。可用「给玩家看」逐一展示身份。' : '请核对角色配置。分发后座位将锁定，玩家仅会收到各自视角下的身份。'}</p>
+    <p>{live ? '请核对座次和角色，确认后座次将锁定。分发后可点圆桌上的座位，逐一展示身份。' : '请核对角色配置。分发后座位将锁定，玩家仅会收到各自视角下的身份。'}</p>
     <AllocationCounts snapshot={snapshot} />
     <SetupIssues snapshot={snapshot} />
     {!ready && <p className="form-error" role="status">房间准备状态已变化，请返回修改后重新核对。</p>}

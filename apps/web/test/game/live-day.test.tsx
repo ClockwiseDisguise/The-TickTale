@@ -158,7 +158,7 @@ it('按提名人的合法候选代录提名，投票页不提供私访入口', a
 
 it('艺术家从对应的座位卡私访，公开声明弹窗不接受私访问题', async () => {
   const { commands, select } = table(false, true, true);
-  fireEvent.click(screen.getByRole('button', { name: '公开声明' }));
+  fireEvent.click(screen.getByRole('button', { name: '代录声明' }));
   select('2');
   const modal = screen.getByRole('dialog', { name: /公开声明/ });
   expect(within(modal).queryByRole('tab', { name: /艺术家/ })).toBeNull();

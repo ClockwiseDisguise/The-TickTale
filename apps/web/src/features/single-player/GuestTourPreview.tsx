@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Check, ChevronRight, Circle, Eye, ListTodo, LockKeyhole, Sun, Undo2, Users, Vote } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, ChevronRight, Circle, Eye, ListTodo, Sun, Undo2, Users, Vote } from 'lucide-react';
 import { LivePair } from '../game/day/LiveVoting';
 import { BASE_SCRIPTS, roleById } from '../../shared/roles/catalog';
 import type { RoomEntry } from '../../shared/types';
@@ -14,6 +14,7 @@ import { SettingsPanel } from '../game/preparation/SettingsPanel';
 import { AllocationCounts } from '../game/preparation/SetupFeedback';
 import { RoleName } from '../game/text/GameText';
 import { LiveSeatButton } from './live-storytelling/LiveSeatButton';
+import { SeatTimeline } from './live-storytelling/SeatHistory';
 import { useLive } from './live-storytelling/context';
 import { useGuestExit } from './guest';
 
@@ -50,10 +51,7 @@ function NightPreview({ card, dawn }: { card: CardId; dawn: boolean }) {
   return <div className="game-panel-body game-stack decisions-panel">
     <div className="night-actions__heading">
       <div className="night-actions__title-row"><h2>夜晚行动</h2><span>{dawn ? groups.length : index}/{groups.length}</span></div>
-      {live && <div className="live-night-tools">
-        <button type="button" className="live-tool"><Eye size={16} />玩家信息</button>
-        {dawn && <button className="button button--primary button--small"><Sun size={16} />进入白天</button>}
-      </div>}
+      {live && dawn && <button className="button button--primary button--small"><Sun size={16} />进入白天</button>}
     </div>
     <ActionDeckView label="说书人行动队列" groups={groups} deck={deck} current={current} pagingUnit="card"
       render={({ id, roleId, seat, prompt }) => id === card && <ActionCardShell viewer="storyteller" effects={null}
@@ -72,7 +70,6 @@ function NightPreview({ card, dawn }: { card: CardId; dawn: boolean }) {
                 id: label, label, truthful: label === '1' || label === '有',
               }))} />}
         footer={showing ? <div className="live-show">
-          <button type="button" className="live-transfer"><LockKeyhole size={14} />交由玩家查看</button>
           <button type="button" className="live-hold"><Eye size={16} />按住给 2 号看</button>
         </div> : <span className="button button--primary">{choosing ? '记录选择' : '确认信息'}</span>}
       />} />
@@ -80,11 +77,11 @@ function NightPreview({ card, dawn }: { card: CardId; dawn: boolean }) {
 }
 
 type Scene = 'script' | 'seats' | 'table' | 'deal' | 'identity' | CardId | 'dawn' | 'chat' | 'nominations' | 'vote' | 'execution'
-  | 'actors' | 'tasks' | 'dayTasks';
+  | 'actors' | 'tasks' | 'dayTasks' | 'history';
 
 export function previewSnapshot(scene: Scene, { roles, network, times, deliveryDelay, aiSpeech }: RoomSnapshot): StorytellerSnapshot {
   const setup = ['script', 'seats', 'table', 'deal', 'identity', 'actors'].includes(scene);
-  const dayStage = scene === 'dayTasks' ? 'vote' : scene;
+  const dayStage = scene === 'dayTasks' ? 'vote' : scene === 'history' ? 'chat' : scene;
   const day = dayStage === 'chat' || dayStage === 'nominations' || dayStage === 'vote' || dayStage === 'execution';
   const dealt = !setup || scene === 'identity' || scene === 'actors';
   const preset = scene !== 'script' && scene !== 'seats';
@@ -151,8 +148,19 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
       </div>;
     case 'identity':
       return <div className="game-panel-body game-stack decisions-panel">
-        <button type="button" className="live-tool"><Eye size={16} />给玩家看</button>
         <FirstNightControl snapshot={snapshot} send={() => false} />
+      </div>;
+    case 'history':
+      return <div className="game-panel-body seat-history">
+        <h2>2号 玩家2 · 信息回看</h2>
+        <div className="seat-history__role"><ActionIcon roleId="Fortuneteller" size={44} />
+          <div><h3>占卜师</h3><span>善良阵营</span></div>
+          <div className="live-show"><button type="button" className="live-hold" disabled>按住展示身份</button></div>
+        </div>
+        <SeatTimeline demo phase="N1" entries={[{ sessionId: 'demo', seats, seat: 2, info: {
+          id: 'example', phaseKey: 'N1', round: 1, channel: 'ability', messageType: 'demonAmongTwo',
+          playerIds: ['1', '4'], value: true, text: '是', sourceRoleId: 'Fortuneteller', sourceLabel: '收到的信息',
+        } }]} />
       </div>;
     case 'chat': case 'nominations': case 'vote': case 'execution':
       return <div className="game-panel-body voting-panel" data-live="true" data-stage={scene}>

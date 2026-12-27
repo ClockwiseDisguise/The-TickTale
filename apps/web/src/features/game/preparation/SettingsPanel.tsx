@@ -2,7 +2,6 @@ import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewp
 import { useMemo, useState } from 'react';
 import { ChevronRight, Dices, Moon, Users, X } from 'lucide-react';
 import { useLive } from '../../single-player/live-storytelling/context';
-import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
 import type { ScriptDto } from '@ticktale/protocol';
 import { canEditAiSpeech, guestAiRestricted, isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
@@ -134,10 +133,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onCl
       {(!live || hasPresets || snapshot.canRandomize === false) && <SetupIssues snapshot={snapshot} />}
       <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button>
     </section>}
-    {snapshot.phase === 'setup' && snapshot.rolesDealt && <>
-      {live && <PresentationButton snapshot={snapshot} />}
-      <FirstNightControl snapshot={snapshot} send={send} />
-    </>}
+    {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
     {!live && snapshot.phase === 'day' && <section className="game-section setup-phase"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
   </div>;
 }

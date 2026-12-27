@@ -1,9 +1,9 @@
 import { useLive } from '../../single-player/live-storytelling/context';
 import { LiveActionDeck } from '../../single-player/live-storytelling/LiveActionDeck';
-import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
+import type { ReactNode } from 'react';
 import { LiveUndo } from '../../single-player/live-storytelling/LiveUndo';
 import { LiveInitiative, LiveDayAbility, liveDayGroups, useLiveInitiatives, type LiveDayCard } from '../day/LiveInitiative';
-import { ArrowRight, Moon, Sun, Sunrise } from 'lucide-react';
+import { ArrowRight, Moon, Sun } from 'lucide-react';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { JournalList } from '../journal/JournalList';
 import { guestAiRestricted, isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot, type Seat, type StorytellerPhraseTool } from '../model';
@@ -55,6 +55,7 @@ type NightDeckCard =
 export type DecisionsPanelProps = PanelProps & {
   confirm: AskConfirm;
   onOpenVote?(): void;
+  seatHistoryHint?: ReactNode;
   declarationReview?: RoomSnapshot['pendingDeclarationReview'];
   declarationProcessingAction?: NightAction;
   legacyDeclarationAction?: NightAction;
@@ -277,10 +278,12 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const dayNeedsDecision = activeDayCard?.card.kind === 'declarationReview'
     ? settlingDeclaration ? needsDecision(declarationProcessingAction) : !!declarationReview
     : activeDayCard?.card.kind === 'action' && needsDecision(activeDayCard.card.action);
-  const showDiscussionGuide = snapshot.dayStage === 'chat' && props.onOpenVote && !activeDayCard
+  const showNominationLink = snapshot.dayStage === 'chat' && props.onOpenVote && !activeDayCard
     && !snapshot.pendingDeclaration && !snapshot.paused && !snapshot.resolving;
+  const recordClaim = live && initiatives.some(item => item.claims)
+    ? <LiveInitiative snapshot={snapshot} begin={begin} choices={initiatives} /> : undefined;
   const dayDeck = dayGroups.length > 0
-    ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor} historyBlocked={remoteWriteBlocked(snapshot)}
+    ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor} leadingAction={recordClaim} historyBlocked={remoteWriteBlocked(snapshot)}
         returnHint={dayNeedsDecision ? '有行动待你决策' : undefined} render={(item, controls) => {
         if (item.kind === 'initiative') return <LiveDayAbility item={item} begin={begin} />;
         if (item.kind === 'tinker') return <TinkerRulingCard seat={item.seat} snapshot={snapshot} send={send} confirm={confirm} />;
@@ -296,10 +299,10 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
         }
         return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host now={now} stepControls={controls} />;
       }} label="说书人白天决策队列" />
-    : showDiscussionGuide ? null : <EmptyState title="当前暂无待处理白天决策" description={live ? "有可处理的行动时，卡片会出现在这里。" : "玩家发起公开声明、私访或触发白天角色效果时，决策卡片会出现在这里。"} icon={<Sun size={30} />} />;
+    : recordClaim ? <div className="action-deck__tabs-row">{recordClaim}</div>
+    : <EmptyState title="当前暂无待处理白天决策" description={live ? "有可处理的行动时，卡片会出现在这里。" : "玩家发起公开声明、私访或触发白天角色效果时，决策卡片会出现在这里。"} icon={<Sun size={30} />} />;
 
   return <div className="game-panel-body game-stack decisions-panel">
-    {live && preparing && snapshot.rolesDealt && <PresentationButton snapshot={snapshot} />}
     {preparing && !action && (snapshot.rolesDealt
       ? <FirstNightControl snapshot={snapshot} send={send} />
       : <EmptyState title="暂无待决策行动" description="分发角色后，待处理的行动会出现在这里。" icon={<Moon size={30} />} />)}
@@ -307,29 +310,26 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     {night && <>
       <div className="night-actions__heading">
         <div className="night-actions__title-row"><h2>夜晚行动</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
-        {live && <div className="live-night-tools"><LiveUndo blocked={remoteWriteBlocked(snapshot)} /><PresentationButton snapshot={snapshot} /></div>}
+        {live && <div className="live-header-tools"><LiveUndo blocked={remoteWriteBlocked(snapshot)} /></div>}
         {!live && night && snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>逐项确认常规行动</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
       </div>
+      {props.seatHistoryHint}
       {speech?.queued && action && action.decision?.type !== 'madness' && <p className="game-callout" role="status">已记录发言。请先完成当前行动，随后裁定仍有效的言论。</p>}
       {nightDeck}
       {night && !nightGroups.length && waitingForNight && <div className="action-shell__waiting" role="status"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p>等待夜晚推进…</p></div>}
     </>}
     {snapshot.phase === 'day' && <>
-      <div className={showDiscussionGuide ? 'night-actions__heading day-discussion' : 'night-actions__heading'}>
+      <div className="night-actions__heading day-discussion">
         <div className="night-actions__title-row">
           <h2>白天决策</h2>
           <span>第 {snapshot.round} 天{dayDynamicGroups.length > 0 ? ` · ${dayDynamicGroups.length} 项事件` : ''}</span>
-          {showDiscussionGuide && <button type="button" className="text-button" onClick={props.onOpenVote}>
+        </div>
+        <div className={live ? 'live-header-tools' : undefined}>
+          {live && <LiveUndo blocked={remoteWriteBlocked(snapshot)} />}
+          {showNominationLink && <button type="button" className={live ? 'live-tool' : 'text-button'} onClick={props.onOpenVote}>
             前往提名<ArrowRight size={16} aria-hidden="true" />
           </button>}
         </div>
-        {live && <div className="live-tools"><LiveUndo blocked={remoteWriteBlocked(snapshot)} /><LiveInitiative snapshot={snapshot} begin={begin} choices={initiatives} /><PresentationButton snapshot={snapshot} /></div>}
-        {showDiscussionGuide && <p>
-          <Sunrise size={16} aria-hidden="true" />
-          {!live ? '自由讨论中，声明和私访会显示在这里。'
-            : initiatives.some(item => item.kinds.length) ? '讨论时按座号记录行动和私访。'
-            : '请玩家自由讨论，结束后再开放提名。'}
-        </p>}
       </div>
       {dayDeck}
       {!!snapshot.dayPreview?.length && <section className="game-section" aria-label="相关技能影响"><h3>相关技能影响</h3>{snapshot.dayPreview.map(text => <p key={text} className="game-callout">{text}</p>)}</section>}

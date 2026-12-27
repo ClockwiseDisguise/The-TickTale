@@ -241,8 +241,8 @@ export function VotingPanel(props: VotingProps) {
       <h2>提名投票</h2>
       {timer ? <Clock deadline={snapshot.deadline} now={now} paused={false} disconnected={false} label={timer} />
         : <span role="status" className={`voting-stage${interrupted ? ' voting-stage--paused' : ''}`}>{interrupted ?? (stage ? (live && stage === 'chat' ? '自由讨论' : stages[stage]) : '暂未开放')}</span>}
-      {live && stage && <div className="live-vote-tools" role="group" aria-label="投票操作">
-        <LiveUndo blocked={remoteWriteBlocked(snapshot)} ballot />
+      {live && stage && <div className="live-header-tools" role="group" aria-label="投票操作">
+        <LiveUndo blocked={remoteWriteBlocked(snapshot)} />
         <LiveInitiative snapshot={snapshot} begin={props.begin} choices={initiatives} />
       </div>}
     </header>

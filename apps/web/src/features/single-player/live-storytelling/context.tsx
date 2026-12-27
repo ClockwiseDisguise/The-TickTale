@@ -28,7 +28,7 @@ export interface LiveControls {
   shield(): void;
   isShielded(): boolean;
   read(seat: number): Promise<Presentation[]>;
-  show(content: Presentation): void;
+  showBook(content: Presentation): void;
 }
 const LiveContext = createContext<LiveControls | undefined>(undefined);
 export const useLive = () => useContext(LiveContext);
@@ -90,6 +90,8 @@ export function LiveProvider({ session, state, children }: { session: Simulation
     setScreen(content);
   }
 
+  const read = useCallback<LiveControls['read']>(async seat =>
+    readPresentation(seat, await request({ type: 'reveal', seat })), [request]);
   const controls: LiveControls = {
     state, busy, shield, isShielded, act, focusRequest, shownDeliveries,
     rewindVersion: session.getSnapshot().rewindVersion,
@@ -103,8 +105,9 @@ export function LiveProvider({ session, state, children }: { session: Simulation
     focus: tab => setFocus(prev => ({ tab, key: (prev?.key ?? 0) + 1 })),
     rename: async (memberId, name) => { await request({ type: 'rename', memberId, name }); },
     group: async answers => { await request({ type: 'group', answers }); },
-    read: async seat => readPresentation(seat, await request({ type: 'reveal', seat })),
-    show: content => {
+    read,
+    showBook: content => {
+      if (!content.book || content.info || content.sessionId !== state.id || isShielded()) return;
       if (!state.livePinSet) { setPending(content); return; }
       void request({ type: 'lock' }).then(({ state: latest }) => {
         if (latest.liveLocked) present(content);

@@ -1,22 +1,37 @@
-.live-picker { display: grid; gap: 10px; }
-.live-message {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface-soft);
-  color: var(--text);
-  font-size: .9375rem;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-  text-align: left;
+.modal:has(.seat-history) { width: min(580px, calc(100% - 24px)); }
+.modal:has(.seat-history) .modal__heading h2 { overflow-wrap: anywhere; }
+.modal:has(.seat-history) .modal__heading .icon-button:focus-visible { color: var(--text); }
+.seat-history { display: grid; min-width: 0; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.seat-history__role {
+  display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px;
+  padding: 12px; border-radius: var(--radius); background: var(--surface-soft); color: var(--text);
 }
-.live-message > svg, .live-message small { color: var(--gold-bright); }
-.live-message small { display: block; font-size: .75rem; }
-.modal:has(.live-picker) .modal__footer { justify-content: flex-start; }
+.seat-history__role h3 { font: 800 1.125rem/1.4 var(--font-display); margin: 0; }
+.seat-history__role span { color: var(--muted); font-size: .8125rem; }
+.seat-history .seat-history__role .live-show { grid-column: 3; width: auto; margin: 0; gap: 2px; flex-wrap: nowrap; }
+.seat-history__role .live-show > button.live-hold { font-size: .8125rem; padding-inline: 8px; white-space: nowrap; }
+.seat-history__receipt, .seat-history__empty {
+  display: grid; justify-items: center; align-content: center; text-align: center;
+  padding: 12px; min-height: clamp(120px, 20dvh, 200px); gap: 8px; border-radius: var(--radius);
+  background: var(--surface-soft); overflow-wrap: anywhere;
+}
+.seat-history__empty { color: var(--muted); font-size: .875rem; }
+.seat-history__receipt .information-card { margin: 0; padding: 0; background: transparent; border: none; }
+.seat-history__receipt .information-token > .seat-empty-number { color: var(--ink); font-size: 1.25rem; font-weight: 700; }
+.seat-history .live-show { margin-top: 10px; flex-wrap: wrap; }
+.seat-history .action-deck__toolbar { flex-wrap: wrap; gap: 6px; }
+.seat-history .action-deck__tabs [role=tab] { flex-basis: 65px; padding-inline: 4px; }
+@media (max-width: 540px) {
+  .seat-history { gap: 10px; }
+  .seat-history .action-deck__toolbar .button { padding-inline: 6px; }
+  .seat-history .live-show { gap: 6px; }
+  .seat-history .live-show .live-hold { padding-inline: 8px; }
+}
+@media (max-width: 360px) {
+  .seat-history__role { padding: 8px; column-gap: 5px; }
+  .seat-history__role h3 { font-size: 1rem; }
+  .seat-history__role .live-show > button.live-hold { padding-inline: 5px; }
+}
 
 /* Keep the handoff opaque and the hold target stationary when the answer appears. */
 .live-privacy .modal::backdrop { background: #141a22; backdrop-filter: none; }
@@ -121,7 +136,7 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
 }
 
 
-.live-night-tools, .live-show { display: flex; align-items: center; gap: 10px; }
+.live-show { display: flex; align-items: center; gap: 10px; }
 .live-show { width: 100%; justify-content: center; grid-column: 1 / -1; }
 .live-show > button, .live-screen button {
   display: inline-flex; align-items: center; justify-content: center;
@@ -132,7 +147,6 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
   touch-action: none;
   background: #193648; color: #fff0cc; border: 1px solid #967849; flex: 1;
 }
-.live-show .live-transfer { font-size: .8125rem; color: var(--muted); background: none; border: 0; padding: 0 4px; }
 .live-show button:hover { filter: brightness(1.16); }
 .action-shell__footer > .live-show { container: live-display / inline-size; gap: 8px; }
 .action-shell__footer > .live-show > button.live-hold { padding-inline: 5px; white-space: nowrap; }
@@ -154,17 +168,16 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
 .live-step-next span { max-width: 5em; overflow: hidden; text-overflow: ellipsis; }
 @container live-display (max-width: 420px) {
   .live-step-next span { display: none; }
-  .live-show > button.live-transfer { padding: 0; gap: 3px; }
 }
 @container live-display (max-width: 350px) {
-  .live-show > button.live-transfer svg, .live-step-next svg { display: none; }
+  .live-step-next svg { display: none; }
   .action-shell__footer > .live-show > button.live-hold { font-size: .875rem; gap: 4px; }
 }
 @container live-display (max-width: 305px) {
   .live-show > button.live-hold svg { display: none; }
   .live-show > button.live-step-next { padding-inline: 7px; font-size: .8125rem; }
 }
-.live-message .live-hold, .live-screen button { background: #efce93; color: #14212e; border: none; }
+.live-screen button { background: #efce93; color: #14212e; border: none; }
 .live-show .live-screen[open] {
   /* 全屏展示始终使用深色底，文字不能跟随外层房间的日夜主题。 */
   --text: #fff; --ink1: var(--text); --muted: #d5e7f7; --gold: #ffd36a;
@@ -215,8 +228,6 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
 @media (max-width: 480px) {
   .live-show { gap: 6px; }
   .live-show > button.live-hold { padding: 0 6px; font-size: .875rem; }
-  .live-show .live-transfer { font-size: .75rem; }
-  .live-night-tools { gap: 6px; }
 }
 
 /* Keep desktop sizing local to the live storyteller workspace. */

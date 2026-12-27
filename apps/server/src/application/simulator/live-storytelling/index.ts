@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AccountProfileDto, ClientRequest, DecisionDto, SimulationOperation, SimulationState, SnapshotDto } from '@ticktale/protocol';
 import { PartialVoteError, SinglePlayerError } from '../error.js';
 import type { Simulation } from '../single-player.js';
+import { playerReceipts } from './receipts.js';
 
 const blockedLiveRequests = new Set<ClientRequest['type']>([
   'room.sit', 'room.stand', 'room.addAiAtSeat', 'room.setAiPersona', 'room.fillAiSeats', 'room.clearAiSeats',
@@ -154,9 +155,10 @@ export function createLiveActions({ read, settle, send, actor, clock, snapshot }
       const game = (await read(sim, member.id)).game;
       if (!game?.self || game.lifecycle === 'ended' || game.lifecycle === 'failed') throw new SinglePlayerError(403, 'forbidden');
       const { seat, role, alignment } = game.self;
-      return { state, result: { seat, identity: { role, alignment }, grimoire: game.grimoire,
-        actionCards: game.actionCards?.filter(card => card.viewer === 'player' && card.stage === 'delivered' && card.content.type === 'information') ?? [],
-      } };
+      const actionCards = await playerReceipts(game, seat, afterOffset => send(sim, member, 'session.journal', {
+        roomId: sim.roomId, epoch: game.journalEpoch, afterOffset,
+      }));
+      return { state, result: { seat, identity: { role, alignment }, grimoire: game.grimoire, actionCards } };
     }
     throw new SinglePlayerError(400, 'invalid-request');
   }

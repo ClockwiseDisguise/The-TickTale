@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import { Eye, Moon, Sun } from 'lucide-react';
+import { roleById } from '../../../shared/roles/catalog';
+import { RoleIcon } from '../../../shared/roles/RoleIcon';
+import { Modal } from '../../../shared/ui/Modal';
+import { ActionDeck } from '../../game/actions/ActionDeck';
+import { playerPhaseGroups, type PlayerTimelineItem } from '../../game/actions/playerTimeline';
+import type { RoomSnapshot, Seat } from '../../game/model';
+import { InformationContent } from '../../game/night/NightInformation';
+import { playerName } from '../../game/text/playerName';
+import { useLive } from './context';
+import type { Presentation } from './presentation';
+import { ShowInformation } from './ShowInformation';
+
+type Phase = PlayerTimelineItem['phaseKey'];
+type Receipt = { id: string; phaseKey: Phase; entry?: Presentation };
+
+/** Both the tutorial and actual review use the same read-only phase deck. */
+export function SeatTimeline({ entries, phase, demo }: {
+  entries: Presentation[]; phase: Phase; demo?: boolean;
+}) {
+  const cards = entries.flatMap(entry => entry.info?.phaseKey
+    ? [{ id: entry.info.id, phaseKey: entry.info.phaseKey, entry }] : []);
+  const groups = playerPhaseGroups<Receipt>(cards, phase, phaseKey => ({ id: 'empty-' + phaseKey, phaseKey }));
+  const current = groups.find(group => group.id === phase)?.cards.at(-1);
+  return <ActionDeck groups={groups} label="玩家信息时间线" current={current && { groupId: phase, cardId: current.id }}
+    render={({ entry, phaseKey }) => {
+      const Icon = phaseKey.startsWith('N') ? Moon : Sun;
+      if (!entry?.info) return <div className="seat-history__empty">
+        <Icon size={24} aria-hidden="true" />本阶段没有收到信息
+      </div>;
+      return <>
+        <div className="seat-history__receipt">
+          <InformationContent info={entry.info} seats={entry.seats}
+            showDescription={entry.info.value === undefined && entry.info.messageType !== 'identity'} />
+        </div>
+        {!demo ? <ShowInformation seat={entry.seat} phaseKey={phaseKey} cardId={entry.info.id}
+          messageKey={entry.messageKey} />
+          : <div className="live-show"><button type="button" className="live-hold" disabled>
+              <Eye size={18} />按住给 {entry.seat} 号看
+            </button></div>}
+      </>;
+    }} />;
+}
+
+export function SeatHistoryDialog({ seat, snapshot, close }: { seat: Seat; snapshot: RoomSnapshot; close(): void }) {
+  const { read, isShielded } = useLive()!;
+  const [entries, setEntries] = useState<Presentation[]>();
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    // The live session serializes requests. Don't read from discarded StrictMode mounts.
+    void Promise.resolve().then(async () => {
+      if (!active || isShielded()) return;
+      const delivered = await read(seat.number);
+      if (active && !isShielded()) setEntries(delivered.filter(item => item.info && !item.book));
+    }).catch(cause => {
+      if (active) setError(cause instanceof Error ? cause.message : '读取失败，请重试。');
+    });
+    return () => { active = false; };
+  }, [read, isShielded, seat.number, attempt]);
+
+  const identity = entries?.find(entry => entry.info?.id === 'current-identity')?.info;
+  const role = roleById(identity?.roleId);
+  const setup = snapshot.phase === 'setup';
+  const day = snapshot.phase === 'day';
+  return <Modal title={playerName(seat.number, seat.name) + ' · 信息回看'} period={day || setup ? 'day' : 'night'} onClose={close}>
+    <div className="seat-history">
+      {error ? <div role="alert">{error} <button type="button" className="text-button"
+        onClick={() => { setError(''); setAttempt(value => value + 1); }}>重试</button></div>
+        : !entries ? <p role="status">正在读取…</p> : <>
+          {identity && role && <div className="seat-history__role">
+            <RoleIcon role={role} size={44} />
+            <div><h3>{role.name}</h3><span>{identity.alignment === 'evil' ? '邪恶阵营' : '善良阵营'}</span></div>
+            <ShowInformation identity seat={seat.number} />
+          </div>}
+          {setup && !identity && <p>暂未收到身份信息。</p>}
+          {!setup && <SeatTimeline entries={entries} phase={`${day ? 'D' : 'N'}${snapshot.round}`} />}
+        </>}
+    </div>
+  </Modal>;
+}

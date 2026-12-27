@@ -14,16 +14,14 @@ import type { PanelProps } from './types';
 import { GameText, RoleName } from '../text/GameText';
 import { ActionDeck } from '../actions/ActionDeck';
 import { ActionCardShell } from '../actions/ActionCardShell';
-import { needsDecision, type DeckGroup } from '../actions/useActionDeck';
-import { composePlayerTimeline, type PlayerTimelineItem as TimelineItem } from '../actions/playerTimeline';
+import { needsDecision } from '../actions/useActionDeck';
+import { composePlayerTimeline, playerPhaseGroups, type PlayerTimelineItem as TimelineItem } from '../actions/playerTimeline';
 import { DayAbilityCard, lostDayAbilities, ownDayAbilityKinds, type DayAbilityKind } from '../day/DayAbilityCard';
 
 import { DeclarationSummary } from '../day/DeclarationContent';
 import { declarationRole, type DeclarationClaim } from '../day/declarations';
 
 type RoleDeckItem = TimelineItem & { dayAbility?: DayAbilityKind; declaration?: DeclarationClaim };
-
-const phaseIndex = (key: TimelineItem['phaseKey']) => (Number(key.slice(1)) - 1) * 2 + (key.startsWith('D') ? 1 : 0);
 
 export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const phone = useViewportMatch(phoneViewportQuery);
@@ -105,13 +103,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     }
   }
   if (!cards.some(item => item.phaseKey === currentPhase)) cards.push({ id: `idle:${currentPhase}`, phaseKey: currentPhase, idle: true });
-  const groups: DeckGroup<RoleDeckItem>[] = Array.from({ length: Math.max(3, snapshot.round) * 2 }, (_, index) => {
-    const id: TimelineItem['phaseKey'] = `${index % 2 ? 'D' : 'N'}${Math.floor(index / 2) + 1}`;
-    const label = `第${Math.floor(index / 2) + 1}${index % 2 ? '天' : '夜'}`;
-    const phaseCards = cards.filter(item => item.phaseKey === id);
-    if (!phaseCards.length && index <= phaseIndex(currentPhase)) phaseCards.push({ id: `empty:${id}`, phaseKey: id, idle: true });
-    return { id, label, title: label, disabled: index > phaseIndex(currentPhase), cards: phaseCards };
-  });
+  const groups = playerPhaseGroups<RoleDeckItem>(cards, currentPhase, phaseKey => ({ id: `empty:${phaseKey}`, phaseKey, idle: true }));
   const currentItem = cards.find(item => action && (action.decision || action.phaseKey === currentPhase)
     && (item.id === action.id || item.sourceIds?.includes(action.id)))
     ?? cards.find(item => item.phaseKey === currentPhase && item.dayAbility)

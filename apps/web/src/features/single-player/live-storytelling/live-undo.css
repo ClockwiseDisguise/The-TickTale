@@ -66,10 +66,4 @@ button.live-undo__row:focus-visible { outline-offset: -3px; }
 @media (max-width: 720px) {
   .live-undo__caption button { min-height: 44px; }
   .live-undo__row { gap: 12px; padding: 12px; }
-  .live-tools:has(.live-undo-trigger) { gap: 6px; }
-  .live-tools:has(.live-undo-trigger) .live-tool { padding-inline: 7px; gap: 5px; }
-}
-@media (max-width: 380px) {
-  .live-night-tools .live-tool, .live-tools:has(.live-undo-trigger) .live-tool { padding-inline: 6px; font-size: .8125rem; }
-  .live-night-tools .live-tool svg, .live-tools:has(.live-undo-trigger) .live-tool svg { display: none; }
 }

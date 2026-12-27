@@ -198,12 +198,10 @@
 .dawn-review__list .game-timeline { margin: 0; }
 .role-icon--dawn { color: var(--gold-bright); }
 .panel-subheading, .settings-panel h3, .decisions-panel .game-section > h3, .decisions-panel .disclosure > summary { color: var(--gold); font-size: 1.125rem; font-weight: 600; }
-.day-discussion { gap: 8px; margin-bottom: 0; }
-.day-discussion .night-actions__title-row { flex-basis: 100%; align-items: center; min-width: 0; }
-.day-discussion h2 { flex: none; }
-.day-discussion .text-button { flex: none; margin-left: auto; min-height: 36px; }
-.day-discussion p { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .875rem; line-height: 1.5; color: var(--muted); }
-.day-discussion p svg { flex: none; color: var(--gold-bright); }
+.day-discussion { gap: 8px; margin-bottom: 0; flex-wrap: nowrap; }
+.day-discussion .night-actions__title-row { flex: 1; align-items: center; min-width: 0; gap: 8px; }
+.day-discussion h2, .day-discussion button { flex: none; }
+.day-discussion .text-button { min-height: 36px; }
 .decisions-panel__section { padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--line) 32%, transparent); }
 .storyteller-control-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .storyteller-control-row__info { display: flex; align-items: baseline; gap: 10px; }
