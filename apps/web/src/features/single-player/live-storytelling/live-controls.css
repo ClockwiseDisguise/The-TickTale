@@ -266,78 +266,37 @@
   bottom: 0;
 }
 .voting-panel[data-live-round] .voting-action-controls { background: var(--sheet, var(--surface)); }
-.voting-pair.live-nomination {
-  --token-size: clamp(44px, 13cqi, 56px);
-  grid-template-columns: minmax(0, 1fr) clamp(60px, 22cqi, 104px) minmax(0, 1fr);
-  gap: 8px;
-  padding-block: 2px 8px;
-  border-bottom: 1px solid var(--line);
-}
-.live-nomination__player {
+.live-nomination { gap: 8px; }
+.live-nomination__pick {
   display: grid;
-  justify-items: center;
-  gap: 7px;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 9px;
   min-width: 0;
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  text-align: center;
+  height: 68px;
+  padding: 9px 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+  text-align: left;
+  font-size: .8125rem;
+  line-height: 1.4;
 }
-.game-app .live-nomination__player strong {
+.live-nomination__pick .live-seat__number { grid-area: 1 / 1 / 3; }
+.live-nomination__pick:disabled { opacity: 1; cursor: default; }
+.live-nomination__pick:enabled:is(:hover, :focus-visible),
+.live-nomination__pick[aria-pressed=true] {
+  border-color: var(--metal);
+}
+.game-app .live-nomination .live-nomination__pick strong {
   display: block;
   min-width: 0;
-  line-height: 1.4;
+  text-align: left;
   white-space: nowrap;
+  font-size: .9375rem;
+  color: var(--text);
 }
-.live-nomination__token {
-  display: grid;
-  place-items: center;
-  width: var(--token-size);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, currentColor 65%, var(--line));
-  background: color-mix(in srgb, currentColor 9%, var(--surface-soft));
-  box-shadow: inset 0 0 0 3px var(--surface);
-  font-size: calc(var(--token-size) * .47);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-.live-nomination__player[data-empty] .live-nomination__token {
-  border-style: dashed;
-  background: none;
-}
-.live-nomination__player[aria-pressed=true] .live-nomination__token,
-.live-nomination__player:enabled:is(:hover, :focus-visible) .live-nomination__token {
-  outline: 2px solid var(--metal);
-  outline-offset: 2px;
-}
-.live-nomination__link {
-  position: relative;
-  align-self: end;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: var(--token-size);
-  margin-bottom: 4px;
-  font-size: .8125rem;
-  color: var(--gold);
-}
-.live-nomination__link > span {
-  position: absolute;
-  inset: 0 0 auto;
-  text-align: center;
-}
-.live-nomination__link:has(span) { padding-top: calc(var(--token-size) * .24); }
-.live-nomination__link::before {
-  content: '';
-  flex: 1;
-  margin-right: -10px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, currentColor);
-}
-.live-vote-list [data-side=actor] small { color: var(--blue); }
-.live-vote-list [data-side=target] small { color: var(--danger); }
 .live-ballot-tools {
   display: flex;
   align-items: center;
@@ -393,12 +352,12 @@
 .live-history > button svg { flex: none; }
 .game-app .live-history .voting-history-scroll { max-height: none; }
 @container (max-width: 370px) {
+  .live-nomination__pick { padding-inline: 7px; column-gap: 5px; }
   .live-history > button { font-size: .8125rem; }
 }
 @media (max-height: 770px) {
   .game-app .voting-panel[data-live=true] { gap: 6px; padding-block: 8px; }
-  .voting-pair.live-nomination { --token-size: 40px; padding-block: 0 4px; }
-  .live-nomination__player { gap: 4px; }
+  .live-nomination__pick { height: 56px; padding-block: 4px; }
   .live-ballot-tools { height: 32px; }
   .live-vote-list .live-seat { min-height: 46px; }
 }

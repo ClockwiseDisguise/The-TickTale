@@ -17,28 +17,19 @@ export function LivePair({ actor, target, active, onEdit }: {
     const first = side === 'actor';
     const label = first ? '提名人' : '被提名人';
     const name = seat && playerName(seat.number, seat.name);
-    const className = 'live-nomination__player nomination-' + side;
     const content = <>
-      <strong>{seat ? seat.name?.trim() || seat.number + '号' : label}</strong>
-      <span className="live-nomination__token" aria-hidden="true">
-        {seat ? seat.number : <Plus size={20} />}
-      </span>
+      <span>{label}</span>
+      <span className="live-seat__number">{seat ? seat.number : <Plus size={16} aria-hidden="true" />}</span>
+      <strong>{seat ? seat.name?.trim() || seat.number + '号' : '选择玩家'}</strong>
     </>;
-    if (!active) return <div className={className} title={name}>
-      <span className="sr-only">{label} {seat?.number}号</span>{content}
-    </div>;
+    if (!active) return <div className="live-nomination__pick" title={name}>{content}</div>;
     const question = first ? '谁发起提名？' : '提名谁？';
-    return <button type="button" className={className} aria-label={question} aria-description={name}
-      title={name ?? question} data-empty={!seat || undefined} aria-pressed={active === side}
+    return <button type="button" className="live-nomination__pick" aria-label={question} aria-description={name}
+      title={name ?? question} aria-pressed={active === side}
       disabled={!onEdit || (!first && !actor)} onClick={() => onEdit?.(side)}>{content}</button>;
   }
   return <div className="voting-pair live-nomination">
-    {pick('actor', actor)}
-    <span className="live-nomination__link" aria-hidden="true">
-      {actor && target && <span>{actor.id === target.id ? '自提' : '提名'}</span>}
-      <ChevronRight size={16} />
-    </span>
-    {pick('target', target)}
+    {pick('actor', actor)}<ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />{pick('target', target)}
   </div>;
 }
 
