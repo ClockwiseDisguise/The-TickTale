@@ -37,7 +37,7 @@
 .voting-round { display: flex; gap: 12px; align-items: center; font-size: .875rem; color: var(--gold-bright); }
 .voting-round::before, .voting-round::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .voting-pair > svg { color: var(--subtle); }
-.voting-pair > strong:last-child, .live-nomination strong:last-child { text-align: right; }
+.voting-pair > strong:last-child { text-align: right; }
 .voting-pair--players { justify-items: center; row-gap: 8px; text-align: center; }
 .voting-pair--players > svg { grid-area: 2 / 2; }
 .voting-player { display: contents; }
