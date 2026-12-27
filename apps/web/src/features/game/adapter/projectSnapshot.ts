@@ -11,7 +11,7 @@ import { informationChoice, type DecisionDrafts } from './decisionDrafts';
 import type { JournalView } from './journalSync';
 import { projectActionCards } from './projectActionCards';
 import { projectStorytellerQueue, setupQueueGroup } from './projectStorytellerQueue';
-import { knownExtraAbilities } from './knownExtraAbilities';
+import { knownSeatRole } from './knownExtraAbilities';
 
 const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const refSeats = (value: unknown): string[] => Array.isArray(value) ? value.flatMap(item => typeof asRecord(item).seat === 'number' ? [String(asRecord(item).seat)] : []) : [];
@@ -281,26 +281,12 @@ export function projectSnapshot({
     }] : []) : undefined,
     ...(viewer === 'player' && game?.self?.role ? (() => {
       const ownRoleId = game.self.role;
-      const ownRole = uiRole(ownRoleId);
       const hermitRoles = ownRoleId === 'hermit' && setup?.script?.roles
         ? setup.script.roles
           .filter(id => id !== 'hermit' && id !== 'drunk' && latest?.roles.find(role => role.id === id)?.team === 'outsider')
           .map(uiRole)
         : [];
-      const extraRoles = [...new Set([
-        ...(game.self.dayAbilities ?? []).filter(item => item.role !== item.guessRole && item.role !== 'xiziDeath').map(item => uiRole(item.role)),
-        ...knownExtraAbilities(journal.entries, selfSeat, ownRoleId).map(uiRole),
-        ...hermitRoles,
-      ].filter(id => id && id !== ownRole))];
-      return {
-        myRole: {
-          remaining: game.self.remaining,
-          roleId: ownRole,
-          ...(extraRoles[0] ? { abilityRoleId: extraRoles[0] } : {}),
-          ...(extraRoles.length ? { abilityRoleIds: extraRoles } : {}),
-          faction: game.self.alignment ?? 'good',
-        },
-      };
+      return { myRole: knownSeatRole(game.self, journal.entries, uiRole, hermitRoles) };
     })() : {}),
     myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat)) ?? history.findLast(action => action.actorId === String(selfSeat) && action.round === round) : undefined,
     actionHistory: viewer === 'player' ? history : undefined,

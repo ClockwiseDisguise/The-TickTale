@@ -16,7 +16,7 @@ import { ActionDeck } from '../actions/ActionDeck';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { needsDecision, type DeckGroup } from '../actions/useActionDeck';
 import { composePlayerTimeline, type PlayerTimelineItem as TimelineItem } from '../actions/playerTimeline';
-import { DayAbilityCard, ownDayAbilityKinds, type DayAbilityKind } from '../day/DayAbilityCard';
+import { DayAbilityCard, lostDayAbilities, ownDayAbilityKinds, type DayAbilityKind } from '../day/DayAbilityCard';
 
 import { DeclarationSummary } from '../day/DeclarationContent';
 import { declarationRole, type DeclarationClaim } from '../day/declarations';
@@ -43,8 +43,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   if (!role) return <div className="game-panel-body"><EmptyState title="角色尚未分发" description={snapshot.selfSeatId ? '你已落座，等待说书人完成配置并分发角色。' : '请选择一个空座位入座。'} icon={<Moon size={38} />} /></div>;
   const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
   const personalEntries = personalJournalEntries(snapshot.journal, selfSeat);
-  const forgotten = personalEntries.some(({event}) => event.type === 'information.received' && event.recipientSeat === selfSeat
-    && event.actualMessage.type === 'abilityState' && event.actualMessage.permanent);
+  const forgotten = lostDayAbilities(snapshot, selfSeat);
   const initialEventIds = new Set(personalEntries.filter(entry => entry.event.type === 'information.received'
     && entry.event.channel === 'setup' && entry.event.actualMessage.type === 'identity' && entry.day === 0 && !entry.actionId).map(entry => entry.id));
   const initialAction = (item: NonNullable<typeof snapshot.myAction>) => item.information?.initialIdentity

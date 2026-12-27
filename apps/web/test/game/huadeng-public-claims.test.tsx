@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { reviewDeclarationForTest } from '../../../../packages/room/test/day-test-helpers';
 import { mapGameSnapshot } from '../../../server/src/application/rooms/view-mapper';
 import { GameRoom } from '../../src/features/game/GameRoom';
@@ -44,7 +44,7 @@ it.each([true, false])('驿使选角和歌伶假称只依赖当前剧本，代�
     type: 'publicClaim', claim: { type: 'custom', tag: 'yishi', text: 'leviathan' },
   });
   fireEvent.click(screen.getByRole('tab', { name: /歌伶/ }));
-  click(live ? '记录声明' : '发起演出');
+  click(live ? '记录演出' : '发起演出');
   expect(send.mock.calls[1]![0]).toMatchObject({ type: 'customClaim', key: 'geling' });
 });
 
@@ -106,12 +106,15 @@ it('说书人受理歌伶后，玩家卡从举手切换到只含报名者的多�
     for (const decision of [...game.pending]) game.answer(decision.id, [2, 3, 5].includes(decision.ownerSeat!) ? 'attend' : 'skipShow', false);
     await expect.poll(() => game.pending.length).toBe(1);
     checkReopenedRoom();
-    render(<MyRolePanel snapshot={player()} room={playerRoom} send={send} now={now} begin={request => {
-      expect(request.eligible).toEqual(['2', '3', '5']);
-      request.complete(['3', '5']);
-    }} />);
-    click(/可选 0–3 名玩家/);
-    click('确认选择');
+    const picker = vi.fn();
+    render(<MyRolePanel snapshot={player()} room={playerRoom} send={send} now={now} begin={picker} />);
+    const options = within(screen.getByRole('group', { name: '选择观众' })).getAllByRole('button');
+    expect(options.map(button => button.textContent)).toEqual([expect.stringContaining('2号'), expect.stringContaining('3号'), expect.stringContaining('5号')]);
+    expect(screen.getByRole('button', { name: '本次不选观众' })).toHaveProperty('disabled', false);
+    fireEvent.click(options[1]!);
+    fireEvent.click(options[2]!);
+    expect(picker).not.toHaveBeenCalled();
+    click('确认观众（2人）');
     expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'submitAction', ids: ['3', '5'] }));
     game.answer(game.pending[0]!.id, [3, 5], false);
     await expect.poll(() => game.snapshot(host).declarationPresentation?.stage).toBe('revealing');

@@ -12,7 +12,7 @@ import { votingHistory } from './votingHistory';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { dayBlocked, useLiveDay } from './LiveDayProvider';
 import { LiveBallot, LiveNomination, LivePair } from './LiveVoting';
-import { LiveInitiative } from './LiveInitiative';
+import { LiveInitiative, useLiveInitiatives } from './LiveInitiative';
 
 function seatLabel(seat?: Seat) {
   return seat ? playerName(seat.number, seat.name) : '—';
@@ -184,6 +184,7 @@ function LiveHistory({ count, last, children }: { count: number; last?: string; 
 export function VotingPanel(props: VotingProps) {
   const { snapshot, now, decisionCard } = props;
   const live = useLive();
+  const initiatives = useLiveInitiatives(snapshot);
   const day = useLiveDay();
   const game = live?.state.snapshot.game;
   const paused = !!game && dayBlocked(game);
@@ -239,13 +240,15 @@ export function VotingPanel(props: VotingProps) {
       <h2>提名投票</h2>
       {timer ? <Clock deadline={snapshot.deadline} now={now} paused={false} disconnected={false} label={timer} />
         : <span role="status" className={`voting-stage${interrupted ? ' voting-stage--paused' : ''}`}>{interrupted ?? (stage ? (live && stage === 'chat' ? '自由讨论' : stages[stage]) : '暂未开放')}</span>}
-      {live && stage && <LiveInitiative snapshot={snapshot} begin={props.begin} />}
+      {live && stage && <LiveInitiative snapshot={snapshot} begin={props.begin} choices={initiatives} />}
     </header>
     <section className="voting-session" aria-label="提名投票进程">
       {live && stage === 'chat' && !interrupted && <div className="live-voting-start">
         <Vote size={44} strokeWidth={1.2} aria-hidden="true" />
         <strong>第 {snapshot.round} 天 · 自由讨论</strong>
         <p>讨论结束后开放提名，依次记录提名人和被提名人。</p>
+        {initiatives.some(item => item.kinds.length) && <button type="button" className="button button--secondary"
+          onClick={() => live.focus('decisions')}>查看白天行动卡</button>}
       </div>}
       {live && nomination && <LivePair actor={snapshot.seats.find(seat => seat.id === nomination.actorId)}
         target={snapshot.seats.find(seat => seat.id === nomination.targetId)} />}

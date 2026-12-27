@@ -18,6 +18,12 @@
   text-align: start;
 }
 
+p.public-declaration__text {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
 .public-declaration__picker {
   min-width: 0;
 }
@@ -43,3 +49,160 @@
 .declaration-reveal > span { width: min(240px, 100%); height: 4px; overflow: hidden; background: var(--surface-raised); border-radius: 2px; }
 .declaration-reveal > span::after { content: ''; display: block; height: 100%; width: 100%; background: var(--gold); transform: scaleX(var(--declaration-progress)); transform-origin: left; }
 @media (prefers-reduced-motion: no-preference) { .declaration-reveal > span::after { transition: transform 100ms linear; } }
+
+/* Shared day forms, public invitations and small in-card seat selections. */
+.game-app[data-phase="day"] .action-shell__prompt > div,
+.day-form .action-shell__prompt > div,
+.declaration-review .action-shell__prompt > div {
+  text-align: center;
+  text-wrap: balance;
+}
+.day-form-wrap { min-width: 0; }
+.day-form-wrap [role=alert] { margin: 0 0 8px; text-align: center; color: var(--danger); }
+.day-form-wrap .action-card.day-form.action-shell--no-prompt,
+.modal .public-claim-modal .action-card.day-form.action-shell--no-prompt {
+  --action-choice-height: clamp(80px, 12dvh, 120px);
+}
+.day-form .action-shell__waiting { text-wrap: balance; line-height: 1.65; }
+.day-form .game-field { width: 100%; min-width: 0; }
+.day-form .game-field textarea { width: 100%; min-width: 0; max-height: 100%; resize: vertical; }
+.day-form__notice { text-align: center; color: var(--muted); font-size: .875rem; }
+.day-invitation, .action-shell__choice > .day-invitation {
+  text-align: center;
+  text-wrap: balance;
+  margin: 0 auto;
+  padding: 8px;
+  max-width: 19em;
+  color: var(--gold-bright);
+  font: 700 1.125rem/1.75 var(--font-display);
+}
+.day-invitation > span { display: inline-block; }
+.game-app[data-phase=day] .day-form-wrap .action-card.day-form:has(.day-invitation),
+.game-app[data-phase=day] .action-card.declaration-review:has(.day-invitation) {
+  --action-choice-height: clamp(96px, 16dvh, 148px);
+}
+.day-form-wrap .action-card.day-form:has(.action-shell__choice--merged) {
+  --action-effects-height: 0px;
+}
+.modal:has(.public-claim-modal) { width: min(620px, calc(100% - 24px)); }
+.modal .public-claim-modal .action-card.day-form {
+  --action-choice-height: clamp(132px, 35dvh, 278px);
+  --action-prompt-height: 3.25rem;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  gap: 10px;
+}
+.modal .public-claim-modal .action-card.day-form:has(.day-invitation) {
+  --action-choice-height: clamp(96px, 18dvh, 140px);
+}
+.modal .day-form .action-shell__footer { margin: 0; }
+.day-form .public-claim-segment { align-self: center; flex-wrap: wrap; }
+.day-form .public-claim-segment button { min-height: 40px; flex-grow: 1; }
+.day-form .action-shell__footer-actions .button--secondary { flex: 0 1 26%; }
+.day-seats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: safe center;
+  gap: 8px 4px;
+  width: 100%;
+  padding: 4px 0;
+}
+.day-seat {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  position: relative;
+  flex: 0 0 clamp(46px, 18%, 72px);
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: 500 .8125rem/1.3 var(--font-body);
+  cursor: pointer;
+}
+.day-seat__number {
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  position: relative;
+  border: 1px solid var(--gold-soft);
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 .9375rem/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.day-seat__number svg {
+  position: absolute; bottom: -1px; right: -4px;
+  box-sizing: content-box; padding: 2px;
+  border-radius: 50%; background: var(--paper); color: var(--success);
+  border: 1px solid currentColor;
+}
+.day-seat__name { width: 100%; min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.day-seat__dead {
+  position: absolute; top: 0; left: calc(50% - 26px);
+  border: 1px solid var(--surface); border-radius: 50%; width: 18px;
+  color: var(--paper); background: var(--ink); font-size: .7rem; line-height: 16px;
+}
+.day-seat:disabled { opacity: .46; cursor: default; }
+.day-seat:is(:hover,:focus-visible):enabled .day-seat__number { outline: 2px solid var(--gold-soft); outline-offset: 2px; }
+.day-seat:is([aria-checked=true],[aria-pressed=true]) .day-seat__number {
+  background: var(--success); border-color: var(--success); color: var(--paper);
+}
+.day-seat[data-missing=true] .day-seat__number {
+  border-style: dashed; color: var(--muted); background: transparent;
+}
+.day-roster-tools { display: flex; justify-content: center; align-items: center; gap: 12px; color: var(--muted); font-size: .875rem; }
+.day-roster-tools .button[aria-pressed=true] { background: var(--surface-raised); outline: 1px solid var(--gold); }
+@container action-card (width < 315px) {
+  .day-invitation, .action-shell__choice > .day-invitation { padding: 3px; font-size: 1.0625rem; }
+}
+
+.game-app[data-phase=day] .action-card.action-shell:has(.action-shell__effects--empty) {
+  --action-effects-height: 44px;
+}
+.game-app[data-phase=day] .action-shell__effects--empty {
+  font-size: .8125rem;
+  line-height: 1.35;
+  padding-block: 3px;
+}
+.game-app[data-phase=day] .action-card.public-response:not(:has(.group-choice__drafts)) {
+  --action-choice-height: clamp(116px, 18dvh, 154px);
+}
+.game-app[data-phase=day] .action-card.public-response .round-options .round-option {
+  --information-token-size: 80px;
+  min-width: 80px;
+  min-height: 80px;
+  padding: 4px;
+  text-wrap: balance;
+}
+.game-app[data-phase=day] .action-card.day-roster {
+  --action-choice-height: clamp(288px, 37dvh, 356px);
+}
+.game-app[data-phase=day] .action-card.day-roster > .action-shell__choice.game-stack { gap: 0; }
+.game-app[data-phase=day] .action-card.day-roster .day-seats {
+  flex: 1 1 auto; overflow: auto; min-height: 0;
+  padding-block: 6px; gap: 4px; scrollbar-gutter: stable both-edges;
+}
+.day-roster-tools { padding-top: 4px; border-top: 1px solid var(--line); }
+.day-roster-tools .button { min-height: 36px; }
+.game-app[data-phase=day] .action-card.day-audience:not(:has(.day-seat:nth-child(6))) {
+  --action-choice-height: clamp(128px, 20dvh, 164px);
+}
+.game-app[data-phase=day] .action-shell__choice:has(.day-seats) { padding-inline: 6px; }
+.game-app[data-phase=day] .action-card:not(.day-roster) .action-shell__choice:has(.day-seats) { scrollbar-gutter: stable both-edges; }
+
+.day-teams { display: grid; gap: 8px; }
+.day-teams > div { display: grid; grid-template-columns: 3em 1fr; align-items: center; gap: 4px; }
+.day-teams strong { font-size: .875rem; text-wrap: balance; }
+.day-teams > div + div { padding-top: 8px; border-top: 1px solid var(--line); }
+.day-seats--compact { gap: 2px; padding: 0; }
+.day-seats--compact .day-seat { flex-basis: 42px; padding-block: 1px; }
+.day-seats--compact .day-seat__number { width: 38px; height: 38px; font-size: .875rem; }
+.day-seats--compact .day-seat__dead { left: 0; }
+.day-seats--compact .day-seat__number svg { right: -2px; padding: 1px; }

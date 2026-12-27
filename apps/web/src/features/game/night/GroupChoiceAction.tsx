@@ -88,7 +88,7 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
     ? <div className="action-shell__footer-actions">{submitButton}{freezeButton}</div>
     : freezeButton ?? submitButton;
 
-  return <ActionFrame action={framedAction} snapshot={snapshot} now={now}
+  return <ActionFrame action={framedAction} snapshot={snapshot} now={now} className={isOption && group?.visibility === 'public' ? 'public-response' : ''}
     description={decision.prompt} submitted={!mutable && submission.submitted} allowHostInspect={host && !!group} footer={footer}>
     <div className="game-stack group-choice">
       {(!host || decision.canAnswer) && (isOption ? (

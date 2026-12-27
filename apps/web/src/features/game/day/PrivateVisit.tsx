@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Check } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
-import { RoleIcon } from '../../../shared/roles/RoleIcon';
-import { ActionCardShell } from '../actions/ActionCardShell';
+import { DayForm, dayFormKey, useDayField, type DayRecording } from './DayForm';
+import { DaySeats } from './DaySeats';
 import { remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { NightInformation } from '../night/types';
 import { ChoiceResultCard } from '../night/NightInformation';
 import type { PanelProps } from '../panels/types';
 import { PlayerSelection } from '../selection/SelectionChoices';
 import { RoleName } from '../text/GameText';
-import { LiveSeatButton } from '../../single-player/live-storytelling/LiveSeatButton';
 import { useDaySubmission } from './useDaySubmission';
 import './public-declaration.css';
 
@@ -76,7 +75,7 @@ export function visitCompleted(snapshot: Props['snapshot'], role: PrivateVisitKi
   const seat = snapshot.seats.find(item => item.id === snapshot.selfSeatId);
   // A renewed ability overrides receipts from earlier lifetimes. Older snapshots can
   // contain the authorized card before (or without) its journal page.
-  if (meta) return meta.remaining <= 0;
+  if (meta) return meta.remaining <= 0 || !!meta.usedToday;
   if (role === 'Shusheng' || role === 'Xizi') return true;
   const delivered = (info?: NightInformation) =>
     info?.messageType === copy.receipt && (role !== 'Savant' || info.round === snapshot.round);
@@ -86,6 +85,10 @@ export function visitCompleted(snapshot: Props['snapshot'], role: PrivateVisitKi
     || snapshot.journal.some(({ day, event }) =>
       event.type === 'information.received' && event.recipientSeat === seat?.number && event.actualMessage.type === copy.receipt
       && (role !== 'Savant' || day === snapshot.round));
+}
+
+export function visitWindow(snapshot: RoomSnapshot, role: PrivateVisitKind) {
+  return snapshot.phase === 'day' && (role === 'Xizi' || ['chat', 'nominations', 'execution', 'complete'].includes(snapshot.dayStage));
 }
 
 export function PrivateVisit({ snapshot, send, begin, kind }: Props) {
@@ -98,9 +101,7 @@ export function PrivateVisit({ snapshot, send, begin, kind }: Props) {
   if (role === 'Xizi' && !meta) return null;
   const used = visitCompleted(snapshot, role);
   const storageKey = `private-visit:${snapshot.gameId ?? snapshot.startedAt}:${seat.id}:${snapshot.round}:${meta?.epoch ?? 'initial'}`;
-  // Preserve each entry point's existing visit window.
-  const available = kind === 'Xizi' ? true : kind && kind !== 'Shusheng' ? snapshot.dayStage === 'chat' || snapshot.dayStage === 'nominations'
-    : !['accepting', 'debate', 'vote'].includes(snapshot.dayStage);
+  const available = visitWindow(snapshot, role);
   return <VisitForm key={`${storageKey}:${copy.key}`} storageKey={storageKey} snapshot={snapshot} send={send} begin={begin}
     kind={role} used={used} available={available} />;
 }
@@ -120,13 +121,17 @@ function VisitForm({ snapshot, send, begin, kind, storageKey, used, available }:
 
 export function VisitFields({ snapshot, begin, kind, used, available = true, visit, failed, submitVisit, recording }: {
   snapshot: RoomSnapshot; begin?: PanelProps['begin']; kind: PrivateVisitKind; used?: boolean; available?: boolean;
-  visit?: Visit; failed?: boolean; submitVisit(request: Visit): void; recording?: { onCancel(): void };
+  visit?: Visit; failed?: boolean; submitVisit(request: Visit): void; recording?: DayRecording;
 }) {
-  const [question, setQuestion] = useState('');
-  const [target, setTarget] = useState('');
+  const form = dayFormKey(snapshot, kind);
+  const [question, setQuestion] = useDayField(form + ':question', '');
+  const [target, setTarget] = useDayField(form + ':target', '');
+  const [last, setLast] = useDayField<Visit | undefined>(form + ':visit', undefined);
   const copy = visits[kind];
   const header = roleById(recording ? kind : snapshot.myRole?.roleId) ?? roleById(kind);
-  const blocked = !!used || !available || snapshot.paused || remoteWriteBlocked(snapshot);
+  const waiting = !available || (snapshot.resolving && (snapshot.dayStage === 'accepting' || snapshot.dayStage === 'vote'));
+  const blocked = !!used || waiting || !!recording?.busy || snapshot.paused || remoteWriteBlocked(snapshot)
+    || !!(snapshot.pendingDeclaration || snapshot.pendingDeclarationReview);
   const seated = snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id);
   const choosingPlayer = kind === 'Puzzlemaster' || kind === 'Shusheng';
   const targetLabel = kind === 'Shusheng' ? '猜测的书生' : '猜测的醉酒玩家';
@@ -138,6 +143,10 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
       type: 'privateVisit', key: copy.key, intentId: crypto.randomUUID(),
       ...(kind === 'Artist' ? { text: question.trim() } : choosingPlayer ? { id: target } : {}),
     };
+    if (recording) {
+      if (last && last.text === request.text && last.id === request.id) request.intentId = last.intentId;
+      setLast(request);
+    }
     submitVisit(request);
   }
 
@@ -146,53 +155,30 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
       : <label className="game-field"><span>提问内容</span>
           <textarea rows={3} maxLength={4096} value={question} disabled={blocked} onChange={event => setQuestion(event.target.value)} />
         </label>
-    : choosingPlayer && recording
-      ? <div className="live-seats" role="radiogroup" aria-label={`选择${targetLabel}`}>
-          {snapshot.seats.filter(seat => seat.playerId).map(seat =>
-            <LiveSeatButton key={seat.id} seat={seat} role="radio" aria-checked={target === seat.id} disabled={blocked}
-              onClick={() => setTarget(seat.id)} />)}
-        </div>
+    : choosingPlayer && recording && !begin
+      ? <DaySeats seats={snapshot.seats.filter(seat => seat.playerId)} label={`选择${targetLabel}`}
+          selected={[target]} single disabled={blocked} onPick={id => setTarget(target === id ? '' : id)} />
     : choosingPlayer && begin
       ? visit?.id ? <ChoiceResultCard seats={snapshot.seats} playerIds={[visit.id]} roleIds={[]} label={targetLabel} />
         : <PlayerSelection snapshot={snapshot} begin={begin} eligible={seated} selected={target ? [target] : []}
             label={`选择${targetLabel}`} disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
       : null;
 
-  if (recording) return <section className="public-claim-card" aria-label={`${header?.name}私访`}>
-    <header className="public-claim-card__head">
-      <RoleIcon role={header} size={46} />
-      <div className="public-claim-card__title">
-        <h3>{header?.name}</h3>
-        <p className="public-claim-card__desc">{recordingPrompt[kind]}</p>
-      </div>
-    </header>
-    {choice}
-    <footer className="modal__footer">
-      <button type="button" className="button button--secondary" disabled={!available} onClick={recording.onCancel}>取消</button>
-      <button type="button" className="button button--primary" disabled={blocked || !ready} onClick={submit}>
-        <Check size={16} />记录私访
-      </button>
-    </footer>
-  </section>;
-
   const status = used ? kind === 'Xizi' ? '已请求今晚死亡' : kind === 'Savant' ? '今天已收到两条消息' : kind === 'Shusheng' ? '你已提交猜测' : '本局已使用这项能力'
     : visit && !failed ? kind === 'Xizi' ? '等待今晚处理' : kind === 'Shusheng' ? '正在记录猜测' : '等说书人回复'
-    : !available ? '请在公聊或等待提名时私访' : undefined;
-  return <div data-selection-form><ActionCardShell viewer="player" abilityRoleId={kind}
-    header={<div className="action-shell__role">
-      <RoleIcon role={header} size={56} />
-      <div className="action-shell__identity"><h3><RoleName id={header?.id ?? kind} /></h3></div>
-    </div>}
-    prompt={<>
-      {header?.id !== kind && kind !== 'Shusheng' && kind !== 'Xizi' && <span className="action-shell__ability-lead">{visit || used
-        ? <><RoleName id={kind} />私访{!used && ' · '}</> : <>你正在使用<RoleName id={kind} />的能力，</>}</span>}
-      {!used && (visit ? copy.summary : copy.prompt)}
-    </>}
-    choice={choice}
+    : waiting ? '请等这轮提名结束后再私访' : undefined;
+  const prompt = recording ? recordingPrompt[kind] : <>
+    {header?.id !== kind && kind !== 'Shusheng' && kind !== 'Xizi' && <span className="action-shell__ability-lead">{visit || used
+      ? <><RoleName id={kind} />私访{!used && ' · '}</> : <>你正在使用<RoleName id={kind} />的能力，</>}</span>}
+    {!used && (visit ? copy.summary : copy.prompt)}
+  </>;
+  return <DayForm role={kind} headerRole={header?.id} recording={recording} prompt={prompt}
+    timing={recording ? '私访' : undefined}
     footer={status ? <p role="status" className="action-shell__status--muted">{status}</p>
       : <button type="button" className="button button--primary button--wide" data-selection-submit
           disabled={blocked || (!visit && !ready)} onClick={submit}>
-          <Check size={16} />{failed ? '重新提交' : copy.submit}
-        </button>}
-  /></div>;
+          <Check size={16} />{recording ? '记录私访' : failed ? '重新提交' : copy.submit}
+        </button>}>
+    {choice}
+  </DayForm>;
 }

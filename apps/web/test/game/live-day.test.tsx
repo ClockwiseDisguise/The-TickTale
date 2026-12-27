@@ -4,20 +4,24 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { GameDto, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
+import { ActionCard } from '../../src/features/game/night/ActionCard';
+import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
+import { mockResizeObserver } from '../fixtures/browser';
 import type { BeginSelection } from '../../src/features/game/selection/types';
 import { LiveProvider, useLive } from '../../src/features/single-player/live-storytelling/context';
 import { SimulationSession } from '../../src/features/single-player/session';
 import { mockDialogMethods } from '../fixtures/dialog';
-import { networkSnapshot, room, voteSnapshot } from '../fixtures/snapshots';
+import { networkSnapshot, pairAction, room, voteSnapshot } from '../fixtures/snapshots';
 
 beforeEach(mockDialogMethods);
+beforeEach(mockResizeObserver);
 afterEach(cleanup);
 
 function Destination() {
   return <span data-testid="destination">{useLive()?.focusRequest?.tab}</span>;
 }
 
-function table(interrupt = false, nominations = false) {
+function table(interrupt = false, nominations = false, decisions = false, group?: NonNullable<ReturnType<typeof pairAction>['decision']>, owners = [1, 2, 3]) {
   const snapshot = voteSnapshot({ manualProgression: true });
   snapshot.seats = snapshot.seats.slice(0, 3);
   snapshot.seats.forEach(seat => { seat.id = String(seat.number); });
@@ -42,6 +46,14 @@ function table(interrupt = false, nominations = false) {
     snapshot.nomination = undefined;
     state.liveDay![0]!.self.nominationCandidates = [3];
     state.liveDay![1]!.self.dayAbilities = [{ role: 'artist', epoch: 'a1', remaining: 1 }];
+    if (decisions) {
+      snapshot.script!.roles = ['Geling', 'Artist', 'Slayer', 'Philosopher', 'Xizi', 'Legion'];
+      Object.assign(state.liveDay![0]!.self, { role: 'philosopher', dayAbilities: [{ role: 'geling', epoch: 'show', remaining: 1 }] });
+      Object.assign(state.liveDay![2]!.self, { role: 'legion', dayAbilities: [{ role: 'xiziDeath', epoch: 'today', remaining: 1 }] });
+    }
+  }
+  if (group) {
+    game.decisions = owners.map(ownerSeat => ({ ...group, id: 'answer-' + ownerSeat, ownerSeat }));
   }
   const commands: SimulationOperation[] = [];
   const session = new SimulationSession(state, async (_, operation) => {
@@ -63,12 +75,38 @@ function table(interrupt = false, nominations = false) {
     const { state } = useSyncExternalStore(session.subscribe, session.getSnapshot);
     return <LiveProvider session={session} state={state}>
       <Destination />
-      <VotingPanel snapshot={snapshot} room={room} begin={request => { selection = request; }} send={() => false} now={1} />
+      {group ? <ActionCard host snapshot={snapshot} action={{ ...pairAction(), roleId: 'Geling', actorId: '2',
+          decision: game.decisions[0] }} begin={request => { selection = request; }} send={() => false} now={1} /> : decisions
+        ? <DecisionsPanel snapshot={snapshot} room={room} begin={request => { selection = request; }} send={() => false} now={1} confirm={() => {}} />
+        : <VotingPanel snapshot={snapshot} room={room} begin={request => { selection = request; }} send={() => false} now={1} />}
     </LiveProvider>;
   }
   render(<Table />);
   return { session, commands, eligible: () => selection.eligible, select: (id: string) => act(() => selection.complete([id])) };
 }
+
+it('线下按座位常驻展示已获能力，发起演出无需再选声明人，伪装和可选工具不计为事件', async () => {
+  const { commands } = table(false, true, true);
+  expect(screen.queryByRole('tab', { name: /猎手/ })).toBeNull();
+  expect(screen.queryByText(/项事件/)).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: /歌伶/ }));
+  expect(screen.getByRole('tabpanel').textContent).toContain('1号 玩家1');
+  fireEvent.click(screen.getByRole('button', { name: '记录演出' }));
+  await waitFor(() => expect(commands).toMatchObject([{ seat: 1, request: { payload: { command: {
+    type: 'publicClaim', claim: { type: 'custom', tag: 'geling' },
+  } } } }]));
+});
+
+it('戏子相克的获准席位可以从卡和私访入口记录，包括公开死亡席位', async () => {
+  const { commands, eligible } = table(false, true, true);
+  fireEvent.click(screen.getByRole('button', { name: '私访' }));
+  expect(eligible()).toEqual(['2', '3']);
+  fireEvent.click(screen.getByRole('tab', { name: /戏子/ }));
+  fireEvent.click(screen.getByRole('button', { name: '记录私访' }));
+  await waitFor(() => expect(commands).toMatchObject([{ seat: 3, request: { payload: {
+    command: { type: 'privateVisit', request: { type: 'xiziDeath' } },
+  } } }]));
+});
 
 it('uses each seat’s nomination candidates and authorized private visit while staying in the storyteller view', async () => {
   const { commands, select, eligible } = table(false, true);
@@ -141,4 +179,76 @@ it('obtains death consent and sends the hand before a bluff without sealing anot
     { seat: 3, request: { type: 'vote.set', payload: { votes: 1, useDeadVote: true } } },
     { seat: 1, request: { type: 'game.command', payload: { command: { type: 'publicClaim', claim: { type: 'slayer', target: 2 } } } } },
   ]));
+});
+
+it.each([['attend', 'skipShow', '报名'], ['join', 'decline', '加入']])('公开群答 %s 可直接点人，并保留未答和拒绝的区别', async (yes, no, verb) => {
+  const { commands } = table(false, true, false, {
+    id: 'g', kind: 'choose', type: 'chooseOption', prompt: '是否参加？', canAnswer: true,
+    options: [{ id: yes, label: '是' }, { id: no, label: '否' }], candidates: [], min: 0, max: 0, roles: [], pairs: [], allowNone: false,
+    group: { id: 'show', mode: 'parallel', visibility: 'public', startedAt: 1 },
+  });
+  expect(screen.queryByLabelText('记录哪一方')).toBeNull();
+  const options = within(screen.getByRole('group', { name: '选择' + verb + '玩家' }));
+  fireEvent.click(options.getByRole('button', { name: /3号.*已死亡/ }));
+  fireEvent.click(screen.getByRole('button', { name: '标记未答' }));
+  fireEvent.click(options.getByRole('button', { name: /1号/ }));
+  fireEvent.click(screen.getByRole('button', { name: '确认' + verb + '（1人）' }));
+  await waitFor(() => expect(commands).toMatchObject([{ type: 'group', answers: [
+    { decisionId: 'answer-1', answer: null }, { decisionId: 'answer-2', answer: no }, { decisionId: 'answer-3', answer: yes },
+  ] }]));
+});
+
+it('猜拳时说书人先锁定自己的出拳才能记录另一方', async () => {
+  const { commands } = table(false, true, false, {
+    id: 'duel', kind: 'choose', type: 'chooseOption', prompt: '同时出拳', canAnswer: true,
+    options: [{ id: 'rock', label: '石头' }, { id: 'scissors', label: '剪刀' }, { id: 'paper', label: '布' }],
+    candidates: [], min: 0, max: 0, roles: [], pairs: [], allowNone: false,
+    group: { id: 'duel', mode: 'parallel', visibility: 'sealed', startedAt: 1 },
+  }, [2, 0]);
+  const lock = screen.getByRole('button', { name: '锁定说书人出拳' });
+  expect(lock).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByRole('button', { name: '石头' }));
+  fireEvent.click(lock);
+  expect(commands).toHaveLength(0);
+  expect(screen.queryByText('锁定说书人出拳')).toBeNull();
+  expect(screen.getByRole('button', { name: '石头' }).getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(screen.getByRole('button', { name: '布' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认猜拳结果' }));
+  await waitFor(() => expect(commands).toMatchObject([{ type: 'group', answers: [
+    { decisionId: 'answer-2', answer: 'paper' }, { decisionId: 'answer-0', answer: 'rock' },
+  ] }]));
+});
+
+it('暴乱接力仅可选择本轮候选，超时保留给说书人代提名', async () => {
+  const { commands } = table(false, true, false, {
+    id: 'riot', kind: 'choose', type: 'choosePlayer', choiceContext: '暴乱提名', prompt: '请立即提名一名存活玩家。', canAnswer: true,
+    candidates: [1, 2], min: 1, max: 1, roles: [], pairs: [], allowNone: false,
+    group: { id: 'riot', mode: 'parallel', visibility: 'public', startedAt: 1 },
+  }, [3]);
+  expect(screen.getAllByRole('radio')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: '记录提名' })).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByRole('radio', { name: /2号/ }));
+  fireEvent.click(screen.getByRole('button', { name: '未及时提名' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认超时，交给说书人' }));
+  await waitFor(() => expect(commands).toMatchObject([{ type: 'group', answers: [{ decisionId: 'answer-3', answer: null }] }]));
+});
+
+it('炸弹人倒数结束后按目标记录指向，改指只保留最后一个目标', async () => {
+  const { commands } = table(false, true, false, {
+    id: 'point', kind: 'choose', type: 'choosePlayer', choiceContext: '倒数指认', prompt: '指认', canAnswer: true,
+    candidates: [1, 2], min: 1, max: 1, roles: [], pairs: [], allowNone: false,
+    group: { id: 'point', mode: 'parallel', visibility: 'public', startedAt: 0, deadlineAt: 1, mutableUntilDeadline: true },
+  });
+  const choose = (number: number) => fireEvent.click(screen.getByRole('radio', { name: new RegExp(number + '号') }));
+  const voter = () => screen.getByRole('button', { name: /3号 玩家3/ });
+  choose(1);
+  fireEvent.click(voter());
+  choose(2);
+  fireEvent.click(voter());
+  expect(screen.getByRole('button', { name: /还有 2 人待记录/ })).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByRole('button', { name: '其余玩家未指认' }));
+  fireEvent.click(screen.getByRole('button', { name: '确认结果' }));
+  await waitFor(() => expect(commands).toMatchObject([{ type: 'group', answers: [
+    { decisionId: 'answer-1', answer: null }, { decisionId: 'answer-2', answer: null }, { decisionId: 'answer-3', answer: [2] },
+  ] }]));
 });

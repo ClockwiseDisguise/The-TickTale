@@ -46,6 +46,7 @@ import type { SeatView } from './seats/seatView';
 import { ChatPanel } from './panels/ChatPanel';
 import { VoiceRoom } from './voice/VoiceRoom';
 import { PublicClaimModal } from './day/PublicClaimModal';
+import { DayDraftProvider } from './day/DayForm';
 import { PublicDeclarationDialog } from './day/PublicDeclarationDialog';
 import { usePublicDeclaration } from './day/usePublicDeclaration';
 import { DeclarationFlowDialog } from './day/DeclarationFlowDialog';
@@ -377,6 +378,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
 
   return <VoiceRoom key={room.id + '/' + room.profile.id} roomId={room.id} snapshot={snapshot} blocked={publicDeclarationOpen}
     enabled={active && !simulation && !live && !exitGuest && adapterFactory === createRemoteAdapter}>
+    <DayDraftProvider scope={JSON.stringify([room.id, room.profile.id, snapshot.viewer, snapshot.selfSeatId, snapshot.gameId, snapshot.phase, snapshot.round])}>
     <GrimoireEditor.Provider value={{preview: setPreview, showTable: () => showTable('status')}}><div className="game-app" data-phase={displayed.phase} data-sky={sky}><GameSky />
     <RoomWorkspaceLayout room={viewRoom} snapshot={snapshot} now={now} active={active} publicDeclarationOpen={publicDeclarationOpen}
       tour={tour} panels={panels} picker={picker} table={table}
@@ -465,5 +467,5 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       onContinue={() => { cancelSelection(); continueDeclaration(); }}
       picker={!publicDeclaration.result && !publicDeclaration.interrupted ? declarationPicker : undefined} />}
     {!publicDeclarationOpen && snapshot.network.error && <div className="remote-game-notice" role="alert">{snapshot.network.error}</div>}
-  </div></GrimoireEditor.Provider></VoiceRoom>;
+  </div></GrimoireEditor.Provider></DayDraftProvider></VoiceRoom>;
 }

@@ -17,16 +17,17 @@ export function alchemistOptions(snapshot: RoomSnapshot, source = 'Alchemist') {
 }
 export function ownAlchemistGuess(snapshot: RoomSnapshot, source = 'Alchemist') {
   const ability = snapshot.dayAbilities?.find(item => item.role === source.toLowerCase());
-  return alchemistOptions(snapshot, source).find(item => item.id === ability?.guessRole);
+  if (!ability?.remaining) return;
+  return alchemistOptions(snapshot, source).find(item => item.id === ability.guessRole);
 }
 export function declaredFormula(claim?: DeclarationClaim, ability?: string) {
   return formulas.find(item => item.tag === (claim?.type === 'custom' ? claim.tag : ability));
 }
-export function alchemistCommand(snapshot: RoomSnapshot, tag: string | undefined, target: string, intentId: string): Extract<Command, { type: 'customClaim' }> | undefined {
+export function alchemistCommand(snapshot: RoomSnapshot, tag: string | undefined, target: string): Extract<Command, { type: 'customClaim' }> | undefined {
   const seat = snapshot.seats.find(item => item.id === target && item.playerId && item.alive);
   const source = declaredFormula(undefined, tag)?.source;
   if (!seat || !tag || !source || !alchemistOptions(snapshot, source).some(item => item.tag === tag) || unavailableReason(snapshot, source)) return;
-  return { type: 'customClaim', key: tag, text: String(seat.number), intentId };
+  return { type: 'customClaim', key: tag, text: String(seat.number) };
 }
 
 export const performanceInvitation = '我是歌伶，请大家来看我的演出。';
@@ -38,9 +39,9 @@ export const CLAIM_META = {
     review: '{actor}以驿使身份声明以下角色在场。', confirm: '确认声明',
   },
   Geling: {
-    title: '歌伶', timing: '每局一次', prompt: '邀请全体玩家报名，包括死者。报名结束后，你可以从中选择观众并公布名单。',
-    recordingPrompt: '记录该玩家发起演出。确认后请记录全体玩家的报名，再由发起人选择观众。', submitLabel: '发起演出',
-    review: '{actor}以歌伶身份邀请所有玩家观看演出。', confirm: '开始报名',
+    title: '歌伶', timing: '每局一次', prompt: '全场均可报名，包括死者。你从报名者中选出观众。',
+    recordingPrompt: '记录演出邀请，随后由发起人从报名者中选出观众。', submitLabel: '发起演出',
+    review: '确认邀请全场报名吗？死者也可报名。', confirm: '开始报名',
   },
   Magician: {
     title: '魔术师', timing: '每次处决后一次', prompt: '请选择一名你认为是幽魂的存活玩家。',
@@ -169,6 +170,10 @@ export function unavailableReason(snapshot: RoomSnapshot, roleId: PublicClaimRol
   }
   if (roleId === 'Slayer' && snapshot.myRole?.roleId === 'Slayer' && snapshot.myRole.remaining === 0) return `${actor}已经用过这局唯一的射击机会了。`;
   if (roleId === 'Geling' && snapshot.dayAbilities?.some(item => item.role === 'geling' && item.remaining === 0)) return `${actor}本局已发起过演出。`;
+  if (roleId === 'Juggler') {
+    const firstDay = snapshot.dayAbilities?.find(item => item.role === 'juggler')?.firstDay;
+    if (firstDay !== undefined && snapshot.round !== firstDay) return '只能在获得能力后的第一个白天猜测。';
+  }
   if (roleId === 'Yishi' && snapshot.dayAbilities?.some(item => item.role === 'yishi' && !item.usedToday && item.remaining === 0)) return `${actor}已收到过“是”和“否”，驿使能力已用完。`;
   if (usedToday(snapshot, roleId)) return roleId === 'Juggler' ? `${actor}今天的猜测次数已用完。` : `${actor}今天已经发起过这项声明了。`;
   switch (roleId) {

@@ -4,6 +4,8 @@ import { mockResizeObserver } from '../fixtures/browser';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameRoom } from '../../src/features/game/GameRoom';
+import { DayDraftProvider } from '../../src/features/game/day/DayForm';
+import { DayAbilityCard } from '../../src/features/game/day/DayAbilityCard';
 import { PublicClaimModal } from '../../src/features/game/day/PublicClaimModal';
 import type { Command, RoomSnapshot } from '../../src/features/game/model';
 import { hostSnapshot, playerSnapshot, room, snapshotStore } from '../fixtures/snapshots';
@@ -35,6 +37,32 @@ function fullScriptSnapshot(overrides: Partial<RoomSnapshot> = {}): RoomSnapshot
 }
 
 describe('PublicClaimModal & SeatRing entry', () => {
+  it('shares a draft and retry intent between modal and card without carrying it to another viewer', () => {
+    const snapshot = fullScriptSnapshot({ myRole: { roleId: 'Gossip', faction: 'good' } });
+    const send = vi.fn((_command: Command) => true);
+    const view = (modal: boolean, failures: number, scope = 'A') => {
+      const next = { ...snapshot, network: { ...snapshot.network, commandFailure: failures } };
+      return <DayDraftProvider scope={scope}>
+        {modal ? <PublicClaimModal snapshot={next} send={send} onClose={() => {}} />
+          : <DayAbilityCard kind="Gossip" snapshot={next} begin={() => {}} send={send} />}
+      </DayDraftProvider>;
+    };
+    const { rerender } = render(view(true, 2));
+    fireEvent.click(screen.getByRole('tab', { name: /造谣者/ }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '今天有人中毒。' } });
+    rerender(view(false, 2));
+    expect(screen.getByRole('textbox')).toHaveProperty('value', '今天有人中毒。');
+    fireEvent.click(screen.getByRole('button', { name: '公开造谣' }));
+    expect(screen.getByText('已提交')).toBeTruthy();
+    rerender(view(true, 3));
+    fireEvent.click(screen.getByRole('tab', { name: /造谣者/ }));
+    fireEvent.click(screen.getByRole('button', { name: '公开造谣' }));
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+    rerender(view(false, 3, 'B'));
+    expect(screen.getByRole('textbox')).toHaveProperty('value', '');
+  });
+
   it.each([true, false])('submits both filled guesses and blocks a half row (live=%s)', live => {
     const send = vi.fn(() => true);
     render(<PublicClaimModal snapshot={fullScriptSnapshot()} send={send} onClose={() => {}}

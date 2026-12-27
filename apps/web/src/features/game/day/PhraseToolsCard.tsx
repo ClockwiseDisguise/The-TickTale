@@ -45,7 +45,7 @@ export function MezephelesToolCard({ tool, snapshot, begin, send }: PanelProps &
     </div>}
     prompt={live ? '谁说出了秘密词？是在公开场合还是私下交谈时？' : '谁说出了秘密词？是在公开场合还是私聊时？'}
     choice={<>
-      {tool.text && <p className="public-declaration__text">秘密词「{tool.text}」</p>}
+      {tool.text && <p>秘密词「{tool.text}」</p>}
       <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={seatedPlayers}
         selected={selected ? [selected.id] : []} label="选择说出秘密词的玩家" disabled={blocked}
         onChange={([id]) => setTarget(id ?? '')} />

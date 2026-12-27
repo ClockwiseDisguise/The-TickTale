@@ -6,6 +6,12 @@ import { PlayerToken } from '../selection/SelectionTokens';
 import { SeatLabels } from '../seats/SeatLabels';
 import { CLAIM_META, declarationRole, declaredFormula, performanceInvitation, type DeclarationClaim } from './declarations';
 
+export function Invitation({ performance }: { performance: boolean }) {
+  const parts = performance ? performanceInvitation.split('，') : ['请加入我的教派。'];
+  return <p className="day-invitation">{parts.map((part, index) =>
+    <span key={index}>{part}{index + 1 < parts.length && '，'}</span>)}</p>;
+}
+
 export function DeclarationSummary({ actor, claim, snapshot }: { actor: number; claim: DeclarationClaim; snapshot: RoomSnapshot }) {
   const role = declarationRole(claim);
   const name = playerName(actor, snapshot.seats.find(seat => seat.number === actor)?.name);
@@ -42,7 +48,6 @@ export function DeclarationContent({ claim, seats }: { claim: DeclarationClaim; 
   if (role === 'Yishi' && claim.type === 'custom' && claim.text) {
     return <ChoiceResultCard label="声明在场的角色" playerIds={[]} roleIds={[journalRoleId(claim.text)]} seats={seats} />;
   }
-  if (role === 'Geling') return <p className="public-declaration__text">{performanceInvitation}</p>;
-  if (role === 'Cultleader') return <p className="public-declaration__text">请加入我的教派。</p>;
+  if (role === 'Geling' || role === 'Cultleader') return <Invitation performance={role === 'Geling'} />;
   return <p className="public-declaration__text">{'text' in claim && claim.text}</p>;
 }

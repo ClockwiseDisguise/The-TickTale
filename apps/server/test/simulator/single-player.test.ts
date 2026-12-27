@@ -305,6 +305,34 @@ describe('live storytelling', () => {
     expect(reopened.snapshot.game).toMatchObject({ voting: null, pendingExecution: 2, dayStage: 'nominations' });
   });
 
+  it.each([{ seats: [] as number[] }, { seats: [2, 5] }])('records a live performance for the actual seat with signups $seats', async ({ seats }) => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, ['geling', 'soldier', 'mayor', 'boomdandy', 'imp'], mode);
+    const host = (command: object) => run(owner.id, 'game.command', { command }).then(state);
+    await host({ type: 'enterNight' });
+    const day = await host({ type: 'enterDay' });
+    const performer = (view: typeof day) => view.liveDay!.find(row => row.self.seat === 1)!.self;
+    expect(performer(day).dayAbilities).toContainEqual(expect.objectContaining({ role: 'geling', remaining: 1 }));
+    const command = { type: 'publicClaim', intentId: 'live-show', claim: { type: 'custom', tag: 'geling', text: '我是歌伶，请大家来看我的演出。' } };
+    const review = state(await service.operate(owner, sim.id, { type: 'act', seat: 1,
+      request: request('game.command', { roomId: sim.snapshot.room.id, command }) }));
+    expect(review.snapshot.game?.pendingDeclarationReview).toMatchObject({ actor: 1, id: 'live-show' });
+    const group = await host({ type: 'reviewDeclaration', id: 'live-show', actor: 1, day: 1, allow: true });
+    const decisions = group.snapshot.game!.decisions;
+    expect(decisions).toHaveLength(5);
+    const answers = decisions.map(({ id, ownerSeat }) => ({ decisionId: id,
+      answer: seats.includes(ownerSeat!) ? 'attend' : ownerSeat === 4 ? null : 'skipShow' }));
+    const pick = state(await service.operate(owner, sim.id, { type: 'group', answers }));
+    if (seats.length) {
+      const question = pick.snapshot.game!.decisions[0]!;
+      expect(question).toMatchObject({ ownerSeat: 1, candidates: seats, min: 0 });
+      await run(owner.id, 'decision.answer', { decisionId: question.id, answer: [2] });
+    } else expect(pick.snapshot.game!.decisions).toHaveLength(0);
+    const done = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 4 }));
+    expect(done.snapshot.game?.pendingDeclarationReview).toBeUndefined();
+    expect(performer(done).dayAbilities).toContainEqual(expect.objectContaining({ role: 'geling', remaining: 0 }));
+  });
+
   it('holds a timed parallel round until the physical deadline, preflights all seats and settles once', async () => {
     const service = fixture();
     const { sim, run } = await prepare(service, ['slayer', 'soldier', 'mayor', 'boomdandy', 'imp'], mode);

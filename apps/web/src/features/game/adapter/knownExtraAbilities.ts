@@ -1,3 +1,5 @@
+import type { GameDto } from '@ticktale/protocol';
+import type { RoomSnapshot } from '../model';
 import type { JournalEntry } from '@ticktale/core';
 import { currentCannibalVoteGrant, isFormulaOnly } from '@ticktale/characters/reference';
 
@@ -28,4 +30,20 @@ export function knownExtraAbilities(entries: readonly JournalEntry[], seat: numb
     }
   }
   return [...extra];
+}
+
+export function knownSeatRole(self: NonNullable<GameDto['self']>, entries: readonly JournalEntry[],
+  uiRole: (id: string) => string, inherited: string[]): RoomSnapshot['myRole'] {
+  if (!self.role) return;
+  const roleId = uiRole(self.role);
+  const extras = [...new Set([
+    ...(self.dayAbilities ?? []).filter(item => item.role !== item.guessRole && item.role !== 'xiziDeath').map(item => uiRole(item.role)),
+    ...knownExtraAbilities(entries, self.seat, self.role).map(uiRole),
+    ...inherited,
+  ].filter(id => id && id !== roleId))];
+  return {
+    remaining: self.remaining, roleId,
+    ...(extras.length ? { abilityRoleId: extras[0], abilityRoleIds: extras } : {}),
+    faction: self.alignment ?? 'good',
+  };
 }

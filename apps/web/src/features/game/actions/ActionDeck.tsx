@@ -93,14 +93,14 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, retu
       }}>{groups.map((group, index) => {
         const dynamicIndex = group.isStatic ? undefined : groups.slice(0, index + 1).filter(item => !item.isStatic).length;
         return <Fragment key={group.id}>
-          <button ref={element => { if (element) tabs.current.set(group.id, element); else tabs.current.delete(group.id); }} id={`${deckId}-tab-${group.id}`} type="button" role="tab" aria-selected={deck.group?.id === group.id} aria-label={group.label}
+          <button ref={element => { if (element) tabs.current.set(group.id, element); else tabs.current.delete(group.id); }} id={`${deckId}-tab-${group.id}`} type="button" role="tab" aria-selected={deck.group?.id === group.id} aria-label={group.seatNumber ? `${group.seatNumber}号 ${group.label}` : group.label}
             tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title ?? group.label}
             className={group.isStatic ? 'action-deck__tab--static' : undefined}
             onClick={() => { deck.browse({ groupId: group.id, cardId: group.cards[0]!.id }); onGroupChange?.(group.id); }}>{roleQueue ? (() => {
               const category = group.roleId === '__minions' ? 'minion' : group.roleId === '__demon' ? 'demon' : roleById(group.roleId)?.category;
               const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(category);
               return <>
-                <span className="action-deck__number">{group.isStatic ? '常驻' : String(dynamicIndex ?? index + 1).padStart(2, '0')}</span>
+                <span className="action-deck__number">{group.seatNumber ? group.seatNumber + '号' : group.isStatic ? '常驻' : String(dynamicIndex ?? index + 1).padStart(2, '0')}</span>
                 <span className="action-deck__role-icon"><ActionIcon roleId={group.roleId} size={32} /></span>
                 <span data-role-kind={category} className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{group.label}</span>
                 {group.badge && <i className="action-deck__badge" aria-hidden="true">{group.badge === true ? '' : group.badge}</i>}
@@ -113,7 +113,7 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, retu
       </div>
       <button type="button" className="action-deck__scroll" aria-label="向右滑动" disabled={!edges.right} onClick={() => scrollTabs(1)}><ChevronRight size={16} aria-hidden="true" /></button>
     </div>
-    <div className="action-deck__toolbar">
+    {(!deck.group?.seatNumber || deck.group.cards.length > 1 || hint) && <div className="action-deck__toolbar">
       <nav className="action-deck__paging" aria-label={roleQueue ? '当前角色的行动步骤' : '当前阶段的卡片'}>
         <button type="button" className="button button--secondary" disabled={deck.index <= 0} onClick={() => deck.group && deck.browse({ groupId: deck.group.id, cardId: deck.group.cards[deck.index - 1]!.id })}><ChevronUp size={14} aria-hidden="true" />{roleSteps ? '上一步' : '上一张'}</button>
         <span className="action-deck__index" aria-label={roleQueue ? '当前步骤与总步骤' : '当前张数与总张数'}>{deck.card ? deck.index + 1 : 0} / {deck.group?.cards.length ?? 0}</span>
@@ -125,7 +125,7 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, retu
         {formatActionCopy(roleQueue ? 'navigation.current' : 'navigation.current.phase')}
         <ArrowRight size={14} aria-hidden="true" />
       </button>
-    </div>
+    </div>}
     <div className="action-deck__body">
       <div className="action-deck__content">
         {groups.flatMap(group => group.cards.map(card => <div key={card.id} ref={element => { if (element) panels.current.set(card.id, element); else panels.current.delete(card.id); }} tabIndex={-1} role="tabpanel" aria-labelledby={`${deckId}-tab-${group.id}`} hidden={deck.cursor?.cardId !== card.id || deck.cursor.groupId !== group.id} data-axis={deck.cursor?.cardId === card.id ? deck.axis : 'none'}>{render(card, card === deck.card ? footerControls : undefined)}</div>))}

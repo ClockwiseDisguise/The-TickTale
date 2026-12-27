@@ -39,13 +39,19 @@
 .public-claim-roles{
   display:flex;
   flex-wrap:wrap;
-  gap:8px;
+  justify-content:center;
+  gap:6px;
+  max-height:min(24dvh,158px);
+  overflow:auto;
+  padding:2px;
 }
+.public-claim-roles[hidden]{display:none}
 .public-claim-role{
   display:inline-flex;
   align-items:center;
-  gap:7px;
-  padding:6px 11px 6px 8px;
+  gap:5px;
+  min-height:42px;
+  padding:5px 9px 5px 6px;
   border-radius:10px;
   border:1px solid var(--line-subtle);
   background:var(--surface-soft);
@@ -77,151 +83,6 @@
   font-size:.7rem;
 }
 
-.public-claim-card{
-  display:flex;
-  flex-direction:column;
-  gap:14px;
-  padding:16px;
-  border-radius:12px;
-  border:1px solid color-mix(in srgb,var(--gold) 24%,var(--line));
-  background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 6%,var(--surface-soft)),var(--surface));
-}
-.public-claim-card__head{
-  display:flex;
-  align-items:center;
-  gap:12px;
-  padding-bottom:12px;
-  border-bottom:1px solid var(--line-subtle);
-}
-.public-claim-card__title{
-  display:flex;
-  flex-direction:column;
-  gap:4px;
-  min-width:0;
-}
-.public-claim-card__heading{
-  display:flex;
-  align-items:center;
-  flex-wrap:wrap;
-  gap:8px;
-}
-.public-claim-card__heading h3{
-  margin:0;
-  font-size:1.05rem;
-  color:var(--text);
-}
-.public-claim-card__timing{
-  padding:2px 8px;
-  border-radius:999px;
-  border:1px solid color-mix(in srgb,var(--gold) 32%,transparent);
-  background:color-mix(in srgb,var(--gold) 10%,transparent);
-  color:var(--gold);
-  font-size:.75rem;
-}
-.public-claim-card__desc{
-  margin:0;
-  font-size:.875rem;
-  line-height:1.5;
-  color:var(--muted);
-}
-.public-claim-card__body{
-  display:flex;
-  flex-direction:column;
-  gap:12px;
-}
-.public-claim-card__notice{
-  margin:0;
-  padding:9px 12px;
-  border-radius:8px;
-  border:1px solid color-mix(in srgb,var(--gold) 30%,var(--line));
-  background:color-mix(in srgb,var(--gold) 8%,var(--surface));
-  color:var(--gold);
-  font-size:.875rem;
-  line-height:1.45;
-}
-.public-claim-section{
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-}
-.public-claim-section__label{
-  margin:0;
-  font-size:.8125rem;
-  color:var(--muted);
-}
-.public-claim-seats{
-  display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(116px,1fr));
-  gap:8px;
-}
-.public-claim-seat{
-  position:relative;
-  display:flex;
-  align-items:center;
-  gap:6px;
-  padding:8px 10px;
-  border-radius:9px;
-  border:1px solid var(--line-subtle);
-  background:var(--surface-soft);
-  color:var(--text);
-  font-size:.875rem;
-  text-align:left;
-  cursor:pointer;
-  transition:border-color .15s ease,background-color .15s ease;
-}
-.public-claim-seat:hover:not(:disabled){
-  border-color:color-mix(in srgb,var(--gold) 50%,var(--line));
-}
-.public-claim-seat.is-selected{
-  border-color:var(--gold);
-  background:color-mix(in srgb,var(--gold) 15%,var(--surface));
-}
-.public-claim-seat.is-dead{
-  opacity:.72;
-}
-.public-claim-seat:disabled{
-  opacity:.4;
-  cursor:not-allowed;
-}
-.public-claim-seat__num{
-  flex-shrink:0;
-  color:var(--gold);
-  font-variant-numeric:tabular-nums;
-  font-weight:600;
-}
-.public-claim-seat__name{
-  min-width:0;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-.public-claim-seat__dead{
-  margin-left:auto;
-  flex-shrink:0;
-  font-size:.7rem;
-  color:var(--muted);
-}
-.public-claim-seat__check{
-  margin-left:auto;
-  flex-shrink:0;
-  color:var(--gold);
-}
-.public-claim-builder{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:8px;
-}
-.public-claim-builder select{
-  flex:1 1 130px;
-  min-width:120px;
-  padding:7px 10px;
-  border-radius:8px;
-  border:1px solid var(--line);
-  background:var(--surface);
-  color:var(--text);
-  font-size:.875rem;
-}
 .public-claim-segment{
   display:inline-flex;
   border-radius:8px;
@@ -241,17 +102,6 @@
   color:var(--gold);
   font-weight:600;
 }
-.public-claim-callout{
-  margin:0;
-  padding:10px 12px;
-  border-radius:8px;
-  border:1px solid var(--line-subtle);
-  background:var(--surface-soft);
-  color:var(--muted);
-  font-size:.875rem;
-  line-height:1.5;
-}
-
 .ruling-target-card{
   display:flex;
   flex-direction:column;

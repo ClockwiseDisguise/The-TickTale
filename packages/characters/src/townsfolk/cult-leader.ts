@@ -35,7 +35,7 @@ async function ceremony(ctx: PluginContext, _claim: PublicClaim): Promise<void> 
 export const cultLeader = defineCharacter('cultleader', '异教领袖', {
   team: 'townsfolk', firstNightOrder: 360, order: 360,
   dayAbilities: {declarations: [{id: 'cultleader', matches: claim => claim.type === 'custom' && claim.tag === 'cultleader',
-    stages: ['chat', 'nominations', 'debate'], quota: {key: 'cultleader', limit: 1}, perform: ceremony}],
+    stages: ['chat', 'nominations', 'debate'], interrupts: ['debate'], quota: {key: 'cultleader', limit: 1}, perform: ceremony}],
     actual: (ctx, id) => id === 'cultleader' ? actualDayUse(ctx, 1) : undefined,
   },
   hooks: {

@@ -1,7 +1,7 @@
 import { useLive } from '../../single-player/live-storytelling/context';
 import { LiveActionDeck } from '../../single-player/live-storytelling/LiveActionDeck';
 import { PresentationButton } from '../../single-player/live-storytelling/PresentationButton';
-import { LiveInitiative } from '../day/LiveInitiative';
+import { LiveInitiative, LiveDayAbility, liveDayGroups, useLiveInitiatives, type LiveDayCard } from '../day/LiveInitiative';
 import { Moon, Sun } from 'lucide-react';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { JournalList } from '../journal/JournalList';
@@ -38,6 +38,7 @@ const STORYTELLER_STATUS_LABELS: Record<string, string> = {
 type SpeechCard = { id: string; kind: 'speech' };
 type DayDeckCard =
   | SpeechCard
+  | LiveDayCard
   | { id: string; kind: 'tinker'; seat: Seat }
   | { id: string; kind: 'madness'; spec: StorytellerMadnessCardSpec }
   | { id: string; kind: 'staticPhrase'; tool: StorytellerPhraseTool }
@@ -60,6 +61,7 @@ export type DecisionsPanelProps = PanelProps & {
 export function DecisionsPanel(props: DecisionsPanelProps) {
   const { snapshot, send, begin, now, confirm, declarationReview, declarationProcessingAction, legacyDeclarationAction } = props;
   const live = useLive();
+  const initiatives = useLiveInitiatives(snapshot);
   if (!isStoryteller(snapshot)) return null;
   const preparing = snapshot.phase === 'setup';
   const night = snapshot.phase === 'night';
@@ -164,6 +166,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const livingTinkers = deriveLivingTinkerSeats(snapshot);
   const madnessCards = deriveStorytellerMadnessCards(snapshot);
   const dayStaticGroups: DeckGroup<DayDeckCard>[] = [
+    ...liveDayGroups(initiatives),
     ...speechGroups,
     ...livingTinkers.map(seat => {
       const id = `__tinker:${seat.id}`;
@@ -275,6 +278,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const dayDeck = dayGroups.length > 0
     ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor}
         returnHint={dayNeedsDecision ? '有行动待你决策' : undefined} render={(item, controls) => {
+        if (item.kind === 'initiative') return <LiveDayAbility item={item} begin={begin} />;
         if (item.kind === 'tinker') return <TinkerRulingCard seat={item.seat} snapshot={snapshot} send={send} confirm={confirm} />;
         if (item.kind === 'speech') return speechCard;
         if (item.kind === 'madness') return <MadnessEnforcerCard spec={item.spec} snapshot={snapshot} send={send} />;
@@ -309,7 +313,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     {snapshot.phase === 'day' && <>
       <div className="night-actions__heading">
         <div className="night-actions__title-row"><h2>白天决策</h2><span>第 {snapshot.round} 天{dayDynamicGroups.length > 0 ? ` · ${dayDynamicGroups.length} 项事件` : ''}</span></div>
-        {live && <div className="live-tools"><LiveInitiative snapshot={snapshot} begin={begin} /><PresentationButton snapshot={snapshot} /></div>}
+        {live && <div className="live-tools"><LiveInitiative snapshot={snapshot} begin={begin} choices={initiatives} /><PresentationButton snapshot={snapshot} /></div>}
       </div>
       {dayDeck}
       {!!snapshot.dayPreview?.length && <section className="game-section" aria-label="相关技能影响"><h3>相关技能影响</h3>{snapshot.dayPreview.map(text => <p key={text} className="game-callout">{text}</p>)}</section>}

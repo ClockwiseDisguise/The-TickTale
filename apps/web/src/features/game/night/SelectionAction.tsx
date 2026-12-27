@@ -15,6 +15,7 @@ import { ChoiceResultCard, DemonBluffsCard, EmptySelectionResult, InformationCar
 import { ActionFrame, DeliveryLabel } from './ActionFrame';
 import { canPassSelection, playerSelectionCopy, roleActionPrompt } from '../actions/rolePresentation';
 import { RoundOptions } from './RoundOptions';
+import { DaySeats } from '../day/DaySeats';
 
 export type SelectionActionProps = { action: NightAction; snapshot: RoomSnapshot; begin: BeginSelection; send: SendCommand; host: boolean; now: RoomTime };
 
@@ -200,12 +201,23 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
     allowedCounts: decision?.allowedCounts, selected: draft.picks });
   const sendingInfo = decision?.type === 'bluffs' || decision?.kind === 'storyteller' && decision.type === 'choosePlayer' && role === 'nightwatchman';
   const passLabel = !toggle && canPassSelection(decision) && !draft.picks.length ? copy?.passLabel : undefined;
-  const submitLabel = sendingInfo ? <DeliveryLabel /> : decision?.kind === 'storyteller' ? '确认行动' : passLabel ?? (live ? '记录选择' : '确认选择');
+  const audience = players && context === '歌伶选择观众' && min === 0 && !paired;
+  const submitLabel = audience ? draft.picks.length ? `确认观众（${draft.picks.length}人）` : '本次不选观众'
+    : sendingInfo ? <DeliveryLabel /> : decision?.kind === 'storyteller' ? '确认行动' : passLabel ?? (live ? '记录选择' : '确认选择');
   const footer = <button className="button button--primary button--wide" data-selection-submit disabled={draft.blocked || !valid}
     onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id,
       ...(paired ? { ids: draft.picks, roleIds: roleDraft.picks }
         : players ? { ids: draft.picks, ...(playerCount !== undefined ? { roleIds: [] } : {}) } : { roleIds: draft.picks }),
     }))}><Check size={16} />{submitLabel}</button>;
+  if (audience) return <ActionFrame action={action} snapshot={snapshot} now={now} className="day-audience"
+    submitted={!!draft.submittedPicks} description={draft.submittedPicks ? null : '从报名者中任选观众。名单将向全场公布。'} footer={footer}>
+    {draft.submittedPicks ? draft.submittedPicks.length
+      ? <ChoiceResultCard playerIds={draft.submittedPicks} roleIds={[]} seats={snapshot.seats} label="演出观众" />
+      : <EmptySelectionResult text="本次未选观众。" />
+      : <DaySeats seats={snapshot.seats.filter(seat => eligible.includes(seat.id))} label="选择观众"
+          selected={draft.picks} disabled={draft.blocked} onPick={id => draft.choose(draft.picks.includes(id)
+            ? draft.picks.filter(pick => pick !== id) : [...draft.picks, id])} />}
+  </ActionFrame>;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} description={draft.submittedPicks?.length === 0 && !toggle && !copy?.emptyOptionLabel ? null : paired ? decision.prompt : prompt}
     title={decision?.type === 'bluffs' ? '选择伪装角色' : undefined} footer={footer}>
     {!players && action.targets.length > 0 && !roleFollowUp && (action.choiceTotal ?? decision?.choiceTotal) !== 1

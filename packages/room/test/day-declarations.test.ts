@@ -1,3 +1,4 @@
+import { cultLeader } from '../../characters/src/townsfolk/cult-leader.js';
 import { nominateForTest } from './day-test-helpers.js';
 import { type GameId, type RoomId } from '@ticktale/core';
 import { expect, it } from 'vitest';
@@ -529,6 +530,28 @@ it('gives a fake/dead declaration the same approval and timed public ceremony, r
   expect(game.snapshot({ kind: 'player', seat: 2 }).declarationResult).toMatchObject({ text: '没有发生任何事' });
   expect(game.snapshot({ kind: 'storyteller' }).actions).toEqual([]);
   game.close();
+});
+
+it('keeps the original debate after a public cult invitation and its parallel replies', async () => {
+  const { game, registry } = await day();
+  registry.register(cultLeader);
+  try {
+    await game.dispatch({ type: 'nominations' }, host);
+    await nominateForTest(game, { type: 'nominate', nominee: 2 }, actor);
+    const accepted = { ...game.state.dayState.acceptedNomination! };
+    const invitation = game.dispatch({ type: 'publicClaim', intentId: 'debate-invite',
+      claim: { type: 'custom', tag: 'cultleader', text: '请加入我的教派。' } }, actor);
+    await Promise.race([review(game, true, false), invitation]);
+    await expect.poll(() => game.pending.length).toBe(5);
+    for (const answer of [...game.pending]) game.answer(answer.id, answer.ownerSeat === 3 ? 'join' : 'decline', false);
+    await expect.poll(() => game.snapshot(host).declarationPresentation?.stage).toBe('revealing');
+    clocks.get(game)!(2250);
+    game.tick();
+    await invitation;
+    expect(game.snapshot(host).dayStage).toBe('debate');
+    expect(game.state.dayState.acceptedNomination).toEqual(accepted);
+    expect(game.snapshot(actor).usedDeclarationsToday).toContain('cultleader');
+  } finally { game.close(); }
 });
 
 it('interrupts the original voting owner and resumes its cursor, deadline and ballot exactly once', async () => {

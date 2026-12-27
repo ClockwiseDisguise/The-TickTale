@@ -4,9 +4,10 @@ import { Modal } from '../../../shared/ui/Modal';
 import { roleById } from '../../../shared/roles/catalog';
 import type { RoomSnapshot } from '../model';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
-import { CharacterToken, PlayerToken } from '../selection/SelectionTokens';
+import { CharacterToken } from '../selection/SelectionTokens';
 import type { BeginSelection } from '../selection/types';
-import { playerName } from '../text/playerName';
+import { DaySeats } from './DaySeats';
+import { useDayField } from './DayForm';
 
 type Pair = { id: string; roleId: string };
 type Team = 'minion' | 'demon';
@@ -14,9 +15,9 @@ type Pick = { id: string; team: Team };
 type Props = { snapshot: RoomSnapshot; disabled: boolean };
 const empty = { id: '', roleId: '' };
 
-export function useGuesses(snapshot: RoomSnapshot, limit: number) {
-  const [rows, setRows] = useState<Pair[]>([]);
-  const [teams, setTeams] = useState<Pick[]>([]);
+export function useGuesses(snapshot: RoomSnapshot, limit: number, form: string) {
+  const [rows, setRows] = useDayField<Pair[]>(form + ':rows:' + limit, []);
+  const [teams, setTeams] = useDayField<Pick[]>(form + ':teams', []);
   const seats = snapshot.seats.filter(s => s.playerId).map(s => s.id);
   const complete = rows.filter(row => row.id && row.roleId);
   const ready = rows.length > 0 && rows.length <= limit && rows.every(row =>
@@ -65,36 +66,32 @@ export function JugglerFields({ snapshot, draft, limit, disabled, begin }: Props
         onClick={() => setRows(rows.filter((_, index) => index !== i))}><X size={16} /></button>}
     </div>)}
     {picker && <Modal period="day" title={picker.kind === 'players' ? '选择玩家' : '猜测角色'} onClose={() => setPicker(undefined)}>
-      <div className="guess-options">{picker.eligible.map(id => {
-        const seat = picker.kind === 'players' ? seats.find(s => s.id === id) : undefined;
-        return <button type="button" key={id} disabled={disabled} aria-pressed={picker.initialSelected?.includes(id)}
-          onClick={() => { picker.complete([id]); setPicker(undefined); }}>
-          {seat ? <PlayerToken seat={seat} showRevealedRole={false} /> : <CharacterToken roleId={id} />}
-          {seat ? playerName(seat.number, seat.name) : roleById(id)?.name}
-        </button>;
-      })}</div>
+      {picker.kind === 'players'
+        ? <DaySeats label="选择玩家" seats={seats} eligible={picker.eligible} selected={picker.initialSelected ?? []}
+            disabled={disabled} onPick={id => { picker.complete([id]); setPicker(undefined); }} />
+        : <div className="guess-options">{picker.eligible.map(id =>
+          <button type="button" key={id} disabled={disabled} aria-pressed={picker.initialSelected?.includes(id)}
+            onClick={() => { picker.complete([id]); setPicker(undefined); }}>
+            <CharacterToken roleId={id} />{roleById(id)?.name}
+          </button>
+        )}</div>}
     </Modal>}
   </div>;
 }
 
 export function AlsaahirFields({ snapshot, draft, disabled }: Props & { draft: Draft }) {
   const { teams, setTeams } = draft;
-  return <div className="choice-rows guesses">{(['minion', 'demon'] as const).map(team => {
+  const seats = snapshot.seats.filter(seat => seat.playerId);
+  return <div className="day-teams">{(['minion', 'demon'] as const).map(team => {
     const label = team === 'minion' ? '爪牙' : '恶魔';
-    return <div key={team} role="group" aria-label={label}>
-      <strong>{label}</strong>
-      <div className="guess-options">{snapshot.seats.filter(seat => seat.playerId).map(seat => {
-        const id = seat.id;
-        const selected = teams.some(g => g.id === id && g.team === team);
-        if (disabled && !selected) return null;
-        return <button key={id} type="button" aria-pressed={selected} disabled={disabled}
-          onClick={() => setTeams(previous => {
-            const others = previous.filter(row => row.id !== id);
-            return selected ? others : [...others, { id, team }];
-          })}>
-          <PlayerToken seat={seat} showRevealedRole={false} />{playerName(seat.number, seat.name)}
-        </button>;
-      })}</div>
+    const selected = teams.filter(row => row.team === team).map(row => row.id);
+    return <div key={team}>
+      <strong>{label}（{selected.length}）</strong>
+      <DaySeats compact seats={seats} label={label} selected={selected} disabled={disabled}
+        onPick={id => setTeams(previous => {
+          const others = previous.filter(row => row.id !== id);
+          return selected.includes(id) ? others : [...others, { id, team }];
+        })} />
     </div>;
   })}</div>;
 }

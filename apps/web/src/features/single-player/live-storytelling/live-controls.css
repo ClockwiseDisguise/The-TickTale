@@ -142,26 +142,6 @@
 .modal:has(.live-claim, .live-picker) { width: min(620px, calc(100% - 24px)); }
 .modal:has(.live-claim, .live-picker) .modal__heading { padding-block: 16px; }
 .modal:has(.live-claim, .live-picker) .modal__heading h2 { font: 900 1.25rem/1.4 var(--font-display); overflow-wrap: anywhere; }
-.live-claim .public-claim-roles[hidden] { display: none; }
-.live-claim .public-claim-role {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  min-height: 44px;
-  background: transparent;
-}
-.live-claim .public-claim-role.is-active { background: var(--surface-raised); border-color: var(--metal); box-shadow: none; }
-.live-claim .public-claim-card { background: none; border: 0; padding: 0; gap: 16px; }
-.live-claim .public-claim-card__head {
-  padding: 12px;
-  border: 0;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--metal) 7%, var(--surface));
-}
-.live-claim .public-claim-card__timing { background: none; padding: 0; border: 0; }
-.live-claim .public-claim-card__desc { line-height: 1.55; }
-.live-claim :is(.public-claim-builder select, .public-claim-segment button) { min-height: 44px; }
-.live-claim .modal__footer { padding: 4px 0 0; }
-.modal:has(.live-claim) .modal__footer > button.button:is(.button--primary, .button--secondary) { min-height: 44px; }
 .live-claim [role=alert], .voting-panel[data-live=true] [role=alert] { color: var(--danger); }
 
 @media (max-width: 540px) {
