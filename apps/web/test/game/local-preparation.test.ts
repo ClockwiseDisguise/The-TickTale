@@ -16,6 +16,18 @@ function lobby(count: number) {
 }
 
 describe('local preparation boundary', () => {
+  it('限允许多种外来者人数时，只提示确定超额的爪牙', () => {
+    const snapshot = lobby(7);
+    const roles = ['washerwoman', 'investigator', 'empath', 'butler', 'xaan', 'poisoner', 'imp'];
+    snapshot.setup.script!.roles = [...roles, 'chef', 'librarian', 'soldier', 'mayor'];
+    const draft = createPreparationDraft(snapshot, { seatCount: 7, script: snapshot.setup.script!,
+      times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+      rolePresets: roles.map((role, i) => ({ seat: i + 1, role })) });
+    const result = draft.inspect();
+    expect(result.readiness.canStart).toBe(false);
+    expect(result.setupIssues).toMatchObject([{ code: 'team-count-mismatch', team: 'minion', expected: 1, actual: 2 }]);
+  });
+
   it('checks actual Heretic conflicts in both directions and releases a replaced seat', () => {
     const snapshot = lobby(6);
     snapshot.setup.script!.roles = ['washerwoman', 'investigator', 'empath', 'heretic', 'butler', 'spy', 'poisoner', 'imp', 'lleech'];

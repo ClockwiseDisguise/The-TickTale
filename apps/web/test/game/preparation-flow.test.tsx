@@ -60,6 +60,23 @@ it('requires an explicitly selected script even if an outdated checklist is comp
   expect(distribute).not.toHaveBeenCalled();
 });
 
+it('先解释剧本人数限制，人数符合要求后再按新座位提示缺少的角色', () => {
+  const host = hostSnapshot({ phase: 'setup' });
+  const script = { ...host.script!, id: 'trust', name: '信任', minPlayers: 7 };
+  const snapshot = { ...host, script, scriptId: script.id, seats: host.seats.slice(0, 6),
+    secretSeats: host.secretSeats.slice(0, 6).map(seat => ({ ...seat, presetRole: seat.trueRole })),
+    checklist: [{ text: '准备完成，可以分发', done: false }],
+    setupIssues: [{ code: 'player-count-out-of-range', message: 'outside range' },
+      { code: 'team-count-mismatch', message: 'mismatch', team: 'outsider', actual: 1, expected: 3 }],
+  };
+  const props = { room, send: () => true, begin: () => {}, now: 0, confirm: vi.fn(), distribute: vi.fn() };
+  const view = render(<SettingsPanel {...props} snapshot={snapshot} />);
+  expect(screen.getByRole('status').textContent).toBe('《信任》需要 7–15 人，当前 6 人。请增加 1 个座位或更换剧本。');
+  expect(screen.getByRole('button', { name: '核对并分发角色' })).toHaveProperty('disabled', true);
+  view.rerender(<SettingsPanel {...props} snapshot={{ ...snapshot, seats: host.seats, setupIssues: [] }} />);
+  expect(screen.getByRole('status').textContent).toContain('7 号尚未预设角色');
+});
+
 it('shows local composition and actionable setup errors alongside editable, validated time settings', () => {
   const snapshot = hostSnapshot({ phase: 'setup',
     distribution: { current: { townsfolk: 4, outsider: 0, minion: 0, demon: 1 }, target: { townsfolk: 3, outsider: 0, minion: 1, demon: 1 } },

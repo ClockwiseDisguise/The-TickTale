@@ -1,6 +1,6 @@
 import { createCharacterRegistry, officialCharacters } from '@ticktale/characters';
-import { setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, validateSetup } from '@ticktale/core';
-import type { CharacterRegistry, SetupPreset } from '@ticktale/core';
+import { SETUP_TEAMS, setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, validateSetup } from '@ticktale/core';
+import type { CharacterRegistry, SetupPreset, SetupValidation } from '@ticktale/core';
 import type { ConfigurationDto, RoleDto, ScriptDto, StartConfigurationDto } from '@ticktale/protocol';
 import { mergeOutsiderOptions } from './outsiderAdjustments';
 
@@ -73,6 +73,19 @@ function resolveOutsiderAdjustments(draft: PreparationDraft, registry: Character
   return best ?? { rolePresets: presets, target: null };
 }
 
+function describeMismatches({ issues, expectedOptions, actual }: SetupValidation) {
+  return issues.flatMap(issue => {
+    if (issue.code !== 'team-count-mismatch' || issue.team || !expectedOptions.length) return [issue];
+    // 允许多种配比时，只提示所有合法方案都一致的人数要求。
+    const fixed = SETUP_TEAMS.flatMap(team => {
+      const expected = expectedOptions[0]![team];
+      return actual[team] !== expected && expectedOptions.every(option => option[team] === expected)
+        ? [{ ...issue, team, expected, actual: actual[team] }] : [];
+    });
+    return fixed.length ? fixed : [issue];
+  });
+}
+
 export function inspectPreparation(draft: PreparationDraft, occupied: readonly number[], registry: CharacterRegistry): Omit<ConfigurationDto, 'deliveryDelay' | 'aiSpeech'> & { canRandomize: boolean } {
   const { script, seatCount } = draft;
   const seats = Array.from({ length: seatCount }, (_, i) => i + 1);
@@ -102,7 +115,7 @@ export function inspectPreparation(draft: PreparationDraft, occupied: readonly n
     ? [...feasibleSetupRoles(script, seatCount, registry, { seat, presets: draft.rolePresets })] : [] }));
   return { seatCount, script, times: draft.times, rolePresets, readiness, presetCandidates,
     distribution: { current, target },
-    setupIssues: [...validation?.issues ?? []],
+    setupIssues: validation ? describeMismatches(validation) : [],
     pendingChoices: rolePresets.flatMap(preset => [
       ...preset.requirements.filter(item => !item.value && !registry.get(preset.role)?.setup?.requirements?.find(rule => rule.id === item.id)?.optional)
         .map(item => ({ seat: preset.seat, requirementId: item.id, prompt: item.prompt })),

@@ -112,7 +112,7 @@ export function ScriptPicker(props: PickerProps) {
         <ChevronRight size={17} aria-hidden="true" />
       </button>
       <RoomScriptTools snapshot={snapshot} guest={guest} disabled={disabled} onSelect={onSelect} onSaved={onSaved} />
-      {snapshot.script && (snapshot.seats.length < snapshot.script.minPlayers || snapshot.seats.length > snapshot.script.maxPlayers) &&
+      {props.mode === 'ai' && snapshot.script && (snapshot.seats.length < snapshot.script.minPlayers || snapshot.seats.length > snapshot.script.maxPlayers) &&
         <p className="muted" role="status">本剧本适合 {snapshot.script.minPlayers}–{snapshot.script.maxPlayers} 人，请调整座位人数。</p>}
     </section>
     {page === 'info' && <Modal title="本局剧本" onClose={() => setPage('all')}>

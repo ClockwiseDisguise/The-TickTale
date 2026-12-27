@@ -130,7 +130,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onCl
       {!guestAiRestricted(snapshot) && <AiSpeechField value={snapshot.aiSpeech} editable={canEditAiSpeech(snapshot)} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />}
     </ExtraSettings></>}
     {!locked && showSetup && <section className="setup-readiness">
-      {(!live || hasPresets || snapshot.canRandomize === false) && <SetupIssues snapshot={snapshot} />}
+      <SetupIssues snapshot={snapshot} seatsDirty={seatsDirty} />
       {notice}
       <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button>
     </section>}
