@@ -170,7 +170,7 @@ select { cursor: pointer; }
 .account-menu__trigger { display: flex; align-items: center; gap: .5rem; border: 0; background: transparent; padding: 4px; border-radius: 8px; }
 .account-menu__trigger .avatar { max-width: 34px; max-height: 34px; font-size: 1rem; }
 .account-menu__name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; }
-.account-menu__panel { position: absolute; top: calc(100% + 12px); right: 0; width: 220px; padding: .5rem; background: #263247; box-shadow: 0 14px 36px #050c20a6; border-radius: 10px; }
+.account-menu__panel { max-height: calc(100dvh - 92px); overflow-y: auto; position: absolute; top: calc(100% + 12px); right: 0; width: 220px; padding: .5rem; background: #263247; box-shadow: 0 14px 36px #050c20a6; border-radius: 10px; }
 .account-menu__label { padding: .6rem .65rem .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.9375rem; border-bottom: 1px solid #45516a; margin-bottom: .3rem; }
 .account-menu__panel > button { display: flex; gap: .7rem; align-items: center; width: 100%; padding: .7rem; border: 0; background: transparent; text-align: left; border-radius: 5px; }
 .account-menu__panel > button:hover { background: #37445b; }

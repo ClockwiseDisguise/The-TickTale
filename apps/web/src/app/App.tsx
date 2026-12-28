@@ -42,7 +42,7 @@ function routedSinglePlayer(): SinglePlayerMode | null {
 }
 function hubPage(): HubPage {
   const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
-  return page === 'friends' || page === 'scripts' || page === 'lobby-3d' || page === 'lobby-2d' || page === 'profile' || page === 'settings' || page === 'admin' || page === 'wiki' || page === 'about' || page === 'welcome' ? page : 'lobby';
+  return page === 'feedback' || page === 'friends' || page === 'scripts' || page === 'lobby-3d' || page === 'lobby-2d' || page === 'profile' || page === 'settings' || page === 'admin' || page === 'wiki' || page === 'about' || page === 'welcome' ? page : 'lobby';
 }
 
 function revealRoom(update: () => void) {
@@ -209,7 +209,10 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     {singlePlayer ? <NoticeProvider accountId={readSessionProfile()?.id}>
       <SinglePlayerPage key={singlePlayer} initialMode={singlePlayer} onLeave={() => void leaveRoom()} />
     </NoticeProvider> : room ? <NoticeProvider accountId={room.profile.guest ? undefined : room.profile.id}>
-      <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFriends={() => {
+      <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFeedback={() => {
+      pushView({ accountPage: 'feedback' }, '#feedback');
+      setRoom(null); setPreparedRoom(null); setPage('feedback'); window.scrollTo(0, 0);
+    }} onFriends={() => {
       pushView({ accountPage: 'friends' }, '#friends');
       setRoom(null); setPreparedRoom(null); setPage('friends'); window.scrollTo(0, 0);
     }} onProfile={() => {

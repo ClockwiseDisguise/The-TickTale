@@ -1,0 +1,42 @@
+import type { FeedbackPage } from '@ticktale/protocol';
+import { afterEach, expect, it } from 'vitest';
+import { createAccountHttpTestKit } from '../support/account-http-test-kit.js';
+
+const { startServer, request, closeServers } = createAccountHttpTestKit();
+afterEach(closeServers);
+
+it('shares feedback while protecting moderation, quotas and ban records', async () => {
+  const server = await startServer();
+  const { userCookie: user, adminCookie: admin } = server;
+  const path = '/api/feedback';
+  const post = (body: unknown, cookie = user) => request(server, path, { method: 'POST', cookie, body }).then(r => r.status);
+  const page = async (cookie = user) => (await request(server, path, { cookie })).json() as Promise<FeedbackPage>;
+  expect((await request(server, path)).status).toBe(401);
+  const add = { action: 'add', kind: 'bug', content: '提交失败' };
+  expect(await post({ ...add, content: '  ' })).toBe(400);
+  for (const kind of ['feature', 'bug', 'role']) expect(await post({ ...add, kind })).toBe(200);
+  expect(await post(add)).toBe(409);
+  const { id, userId } = (await page(admin)).items[0]!;
+  expect((await page()).items[0]).not.toHaveProperty('userId');
+  const like = { action: 'like', id, liked: true };
+  await post(like, admin);
+  await post(like, admin);
+  expect((await page()).items[0]).toMatchObject({ likes: 1, liked: false });
+  await post({ ...like, liked: false }, admin);
+  expect((await page()).items[0]?.likes).toBe(0);
+  const mark = { action: 'mark', id, status: 'working' };
+  const ban = { action: 'block', id: userId, blocked: true };
+  const remove = { action: 'remove', id };
+  for (const action of [mark, ban, remove]) expect(await post(action)).toBe(403);
+  expect(await post(mark, admin)).toBe(200);
+  expect(await post(add)).toBe(409);
+  expect(await post({ ...mark, status: 'done' }, admin)).toBe(200);
+  expect(await post(add)).toBe(200);
+  expect(await post(ban, admin)).toBe(200);
+  expect(await post(remove, admin)).toBe(200);
+  expect(await post(add)).toBe(403);
+  expect(await page()).toMatchObject({ blocked: true, bans: [] });
+  expect((await page(admin)).bans).toHaveLength(1);
+  expect(await post({ ...ban, blocked: false }, admin)).toBe(200);
+  expect(await post(like)).toBe(404);
+})

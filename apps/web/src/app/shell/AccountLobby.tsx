@@ -26,6 +26,7 @@ import { readRoomInvite } from '../../shared/roomInviteLink';
 
 const ProfilePage = lazy(() => import('../../features/account/ProfilePage').then(module => ({ default: module.ProfilePage })));
 const SettingsPage = lazy(() => import('../../features/account/SettingsPage').then(module => ({ default: module.SettingsPage })));
+const FeedbackSquare = lazy(() => import('../../features/feedback/FeedbackSquare').then(module => ({ default: module.FeedbackSquare })));
 const FriendsPage = lazy(() => import('../../features/friends/FriendsPage').then(module => ({ default: module.FriendsPage })));
 const AboutPage = lazy(() => import('../../features/about/AboutPage').then(module => ({ default: module.AboutPage })));
 const WelcomePage = lazy(() => import('../../features/welcome/WelcomePage').then(module => ({ default: module.WelcomePage })));
@@ -35,10 +36,10 @@ const ScriptWorkshopPage = lazy(() => import('../../features/scripts/ScriptWorks
 const LobbyPage3D = lazy(() => import('../../features/lobby3d/LobbyPage3D').then(module => ({ default: module.LobbyPage3D })));
 const authPages = ['login', 'register'] as const;
 type AuthPage = typeof authPages[number];
-export type AccountPage = AuthPage | 'invite' | 'lobby' | 'lobby-2d' | 'lobby-3d' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'friends' | 'scripts' | 'admin' | 'wiki' | 'about' | 'welcome';
-const pages: AccountPage[] = [...authPages, 'invite', 'lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'friends', 'scripts', 'admin', 'wiki', 'about', 'welcome'];
+export type AccountPage = AuthPage | 'invite' | 'lobby' | 'lobby-2d' | 'lobby-3d' | 'identity' | 'create' | 'join' | 'profile' | 'settings' | 'feedback' | 'friends' | 'scripts' | 'admin' | 'wiki' | 'about' | 'welcome';
+const pages: AccountPage[] = [...authPages, 'invite', 'lobby', 'lobby-2d', 'lobby-3d', 'identity', 'create', 'join', 'profile', 'settings', 'feedback', 'friends', 'scripts', 'admin', 'wiki', 'about', 'welcome'];
 function isAuthPage(page?: AccountPage): page is AuthPage { return authPages.some(entry => entry === page); }
-const protectedPages: AccountPage[] = ['lobby-3d', 'profile', 'settings', 'friends', 'admin', 'welcome'];
+const protectedPages: AccountPage[] = ['lobby-3d', 'profile', 'settings', 'feedback', 'friends', 'admin', 'welcome'];
 function needsLogin(page: AccountPage, profile: UserProfile | null) {
   return protectedPages.includes(page) && (!profile || profile.guest);
 }
@@ -70,7 +71,7 @@ function hashInvitationParams(): Record<string, string> | null {
   return Object.keys(params).length > 0 ? params : null;
 }
 
-export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-2d' | 'lobby-3d' | 'profile' | 'settings' | 'friends' | 'scripts' | 'admin' | 'wiki' | 'about' | 'welcome'>;
+export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-2d' | 'lobby-3d' | 'profile' | 'settings' | 'feedback' | 'friends' | 'scripts' | 'admin' | 'wiki' | 'about' | 'welcome'>;
 /** 首次登录自动引导：只拦大厅落地页，未读教程的账号进入欢迎页；深链与进行中的对局不打断。 */
 function welcomeTarget(target: AccountPage, current: UserProfile): AccountPage {
   if (current.guest) return needsLogin(target, current) ? 'login' : target;
@@ -298,7 +299,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     {page !== 'welcome' && !lobby3D && <AppHeader notices profile={account} onHome={() => navigate('lobby')}
       onLogin={loginEntry ? openLogin : undefined} onReturn={authPage ? cancelLogin : undefined}
       returnLabel={!returnPage.current || returnPage.current === 'lobby' || returnPage.current === 'lobby-2d' ? '返回大厅' : '返回上页'}
-      onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onLogout={() => setLogoutStep(1)} />}
+      onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFeedback={() => { if (page !== 'feedback') navigate('feedback'); }} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onLogout={() => setLogoutStep(1)} />}
     {(authPage || page === 'invite') && <LobbyNotice />}
     <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在加载…" fill /></main>}>
       {authPage || clockPage || page === 'invite' ? <LobbyHome profile={clockPage ? account : null} publicLobby={clockPage && !account} onNavigate={navigate} onEnterSinglePlayer={singlePlayer} activeRoom={activeRoom} onResume={resume}
@@ -311,6 +312,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
           onBack={goBack} onStay={() => finishWelcome('lobby')} />}
         {page === 'admin' && account && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取后台…" fill /></main>}><AdminPage profile={account} onHome={goBack} /></Suspense>}
         {page === 'identity' && <IdentityPage guest={!account} guestName={profile?.guest ? profile.displayName : undefined} onLogout={() => setLogoutStep(1)} onNavigate={navigate} onBack={goBack} activeRoom={activeRoom} onResume={resume} />}
+        {page === 'feedback' && account && <FeedbackSquare key={account.id} admin={account.role === 'admin'} onHome={goBack} />}
         {page === 'friends' && account && <FriendsPage key={account.id} profile={account} tab={friendsTab} onTabChange={setFriendsTab} activeRoom={activeRoom} onHome={goBack} onResume={resume} onEnterRoom={enterRoom} />}
         {page === 'wiki' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取钟楼百科…" fill /></main>}><WikiPage onBack={goBack} onHome={() => navigate('lobby')} /></Suspense>}
         {page === 'profile' && account && <ProfilePage profile={account} onHome={goBack} onSettings={() => navigate('settings')} activeRoom={activeRoom} onResume={resume} />}

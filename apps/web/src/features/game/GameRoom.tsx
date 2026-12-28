@@ -74,7 +74,7 @@ import type { RoomTab } from './mobile/MobileRoomNav';
 import { MobilePhaseTransition } from './mobile/MobilePhaseTransition';
 
 type Props = {
-  room: RoomEntry; onLeave(): void; onProfile(): void; onSettings?(): void; onAiSettings?(): void; onFriends?(): void; onLogout?(): void; onRemoved?(reason: RemovalReason): void;
+  room: RoomEntry; onLeave(): void; onProfile(): void; onSettings?(): void; onAiSettings?(): void; onFeedback?(): void; onFriends?(): void; onLogout?(): void; onRemoved?(reason: RemovalReason): void;
   adapterFactory?: typeof createRemoteAdapter;
   now?: () => number;
   active?: boolean;
@@ -88,7 +88,7 @@ type Props = {
   mobileAccount?: AccountMenuProps;
 };
 
-export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAiSettings, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, simulation = false, roomHeadingControl, renderRoomTitle, mobileAccount }: Props) {
+export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAiSettings, onFeedback, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, simulation = false, roomHeadingControl, renderRoomTitle, mobileAccount }: Props) {
   const live = useLive();
   const exitGuest = useGuestExit();
   const onlineGuest = room.profile.guest === true;
@@ -286,6 +286,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   </div>;
   const localAccount = {
     profile: room.profile,
+    ...(onFeedback && { onFeedback }),
     onFriends: goToFriends,
     onProfile: () => {
       if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onProfile();

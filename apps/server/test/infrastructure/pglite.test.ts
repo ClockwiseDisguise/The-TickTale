@@ -65,6 +65,30 @@ describe('account HTTP API with the in-process PGlite database', () => {
       } finally { await next.close(); }
     } finally { await rm(dir, { recursive: true, force: true }); }
   }, 30_000);
+  it('enforces feedback limits and unique likes in PostgreSQL storage', async () => {
+    const cfg = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_REGISTRATION_PLUGINS: 'open' }), dataDir: undefined };
+    const container = await createAccountContainer(cfg, silentLogger);
+    try {
+      const { id: userId, displayName } = await container.accounts.register({
+        username: 'poster', email: 'poster@qq.com', displayName: 'Poster', password: PASSWORD,
+        admission: { pluginId: 'open', credentials: {} },
+      });
+      const store = container.feedback;
+      const add = (id: string) => store.add({ userId, displayName, id, content: id, kind: 'role', status: 'pending', createdAt: 1 });
+      expect((await Promise.all(['a', 'b', 'c', 'd'].map(add))).sort()).toEqual(['full', 'ok', 'ok', 'ok']);
+      const [item] = (await store.list(userId, 0, true, false)).items;
+      const id = item!.id;
+      await Promise.all([store.like(id, userId, true), store.like(id, userId, true)]);
+      expect((await store.list(userId, 0, false, false)).items[0]).toMatchObject({ likes: 1, liked: true });
+      expect(await store.mark(id, 'done')).toBe('ok');
+      expect(await add('extra')).toBe('ok');
+      expect(await store.mark(id, 'pending')).toBe('full');
+      expect(await store.block(userId, true)).toBe('ok');
+      expect(await store.remove(id)).toBe('ok');
+      expect((await store.list(userId, 0, false, true)).bans).toEqual([{ userId, displayName }]);
+      expect(await add('blocked')).toBe('blocked');
+    } finally { await container.close(); }
+  }, 30_000);
   it('uses the injected clock for durable account services and session expiration', async () => {
     let now = 1_000;
     const config = { ...readServerConfig({ TICKTALE_STORAGE: 'pglite', TICKTALE_SESSION_TTL_MS: '1000', TICKTALE_REGISTRATION_PLUGINS: 'open' }), dataDir: undefined };
@@ -159,6 +183,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       administration: container.administration,
       invitationCodes: container.invitationCodes,
       admissions: container.admissions,
+      feedback: container.feedback,
       notices: container.notices,
       captchaSettings: container.captchaSettings,
       aiPresets: container.aiPresets,

@@ -19,11 +19,13 @@ import { handleScriptsRoutes } from './routes/scripts.js';
 import { handleSinglePlayerRoutes } from './routes/single-player.js';
 import { createGuestRoutes } from './routes/guest-storyteller.js';
 import { handleSystemRoutes } from './routes/system.js';
+import { handleFeedback } from './routes/feedback.js';
 import { handleNotices } from './routes/notices.js';
 import { handleVoiceRoutes } from './routes/voice.js';
 
 export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage, res: ServerResponse) => void {
   const authLimiter = createRateLimiter(deps.authRateLimit);
+  const feedbackLimiter = createRateLimiter({ max: 120, windowMs: 60_000 });
   const roomLimiter = createRateLimiter({ max: 180, windowMs: 60_000 });
   const handleGuest = createGuestRoutes(deps);
   const admissionLimiter = createRateLimiter(deps.admissionRateLimit);
@@ -49,6 +51,7 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
 
     const route = { req, res, method, path, url };
     if (await handleSystemRoutes(route, deps)) return;
+    if (await handleFeedback(route, deps, feedbackLimiter)) return;
     if (await handleNotices(route, deps, adminLimiter)) return;
     if (await handleVoiceRoutes(route, deps, adminLimiter)) return;
     if (await handleGuest(route)) return;
