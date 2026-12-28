@@ -43,10 +43,12 @@ export function SeatTimeline({ entries, phase, demo }: {
     }} />;
 }
 
-export function SeatHistoryDialog({ seatId, snapshot, onPick, close }: {
-  seatId?: string; snapshot: RoomSnapshot; onPick(id: string): void; close(): void;
+export function SeatHistoryDialog({ directSeatId, snapshot, close }: {
+  directSeatId?: string; snapshot: RoomSnapshot; close(): void;
 }) {
   const live = useLive()!;
+  const [pickedSeatId, setPickedSeatId] = useState<string>();
+  const seatId = pickedSeatId ?? directSeatId;
   const players = snapshot.seats.filter(seat => seat.playerId).sort((a, b) => a.number - b.number);
   const seat = players.find(player => player.id === seatId);
   const setup = snapshot.phase === 'setup';
@@ -54,10 +56,10 @@ export function SeatHistoryDialog({ seatId, snapshot, onPick, close }: {
   // 每行最多五席，尽量均分，避免六人桌单独留下一人。
   const rows = Math.ceil(players.length / 5);
   const columns = rows ? Math.ceil(players.length / rows) : 1;
-  return <Modal title={title} period="theme" onClose={close}>
+  return <Modal title={title} period="theme" onClose={seat && pickedSeatId ? () => setPickedSeatId(undefined) : close}>
     {!seat && <div className="live-seats" style={{ '--columns': columns } as CSSProperties}>
       {players.map(player => <button type="button" key={player.id} aria-label={player.number + '号'}
-        disabled={live.busy || remoteWriteBlocked(snapshot)} onClick={() => onPick(player.id)}>
+        disabled={live.busy || remoteWriteBlocked(snapshot)} onClick={() => setPickedSeatId(player.id)}>
         {player.number}
       </button>)}
     </div>}

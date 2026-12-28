@@ -437,7 +437,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     {active && isPhone && !tour && snapshot.network.connection === 'connected' &&
       <MobilePhaseTransition phase={snapshot.phase} />}
     {historyOpen && !live.isShielded() && !publicDeclarationOpen && <SeatHistoryDialog
-      seatId={dialog.seatId} snapshot={snapshot} onPick={openHistory} close={() => closeDialog('seatHistory')} />}
+      directSeatId={dialog.seatId} snapshot={snapshot} close={() => closeDialog('seatHistory')} />}
     {tour && <GuestTour step={tour} navigate={setTourIndex} />}
     {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={simulation
       ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen', 'permanentCaretaker'].includes(info.messageType))

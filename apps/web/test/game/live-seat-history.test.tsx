@@ -76,7 +76,7 @@ it('关闭提示不影响角色选人，隐藏后不再提示', () => {
   expect(screen.queryByText(hint)).toBeNull();
 });
 
-it('手机顶栏展示先选玩家，选定后才读取本席信息，按住展示身份时不显示回执', async () => {
+it('手机顶栏展示选定后才读取本席信息，关闭回看后可继续选人', async () => {
   const { operations } = mount(false, true);
   fireEvent.click(button('展示'));
   const picker = screen.getByRole('dialog', { name: '选择玩家' });
@@ -96,6 +96,17 @@ it('手机顶栏展示先选玩家，选定后才读取本席信息，按住展�
   expect(shown.queryByText(/每个夜晚，选择两名玩家|他们当中/)).toBeNull();
   fireEvent.keyUp(window, { key: 'Enter' });
   expect(shown.getByText('已遮屏')).toBeTruthy();
+  fireEvent.click(shown.getByRole('button', { name: '返回主持' }));
+  fireEvent.click(panel.getByRole('button', { name: '关闭弹窗' }));
+  const list = within(screen.getByRole('dialog', { name: '选择玩家' }));
+  expect(list.queryByText(/占卜师|善良阵营/)).toBeNull();
+  fireEvent.click(list.getByRole('button', { name: '3号' }));
+  const next = within(screen.getByRole('dialog', { name: '3号 玩家3 · 信息回看' }));
+  await next.findByRole('button', { name: '按住给 3 号看' });
+  expect(operations.at(-1)).toEqual({ type: 'reveal', seat: 3 });
+  fireEvent.click(button('关闭弹窗'));
+  fireEvent.click(within(screen.getByRole('dialog', { name: '选择玩家' })).getByRole('button', { name: '关闭弹窗' }));
+  expect(screen.queryByRole('dialog', { name: '选择玩家' })).toBeNull();
 });
 
 it.each(['圆桌', '顶栏'])('发牌时从%s选座后仅在按住期间读取并展示认知身份', async entry => {
@@ -129,6 +140,7 @@ it.each(['圆桌', '顶栏'])('发牌时从%s选座后仅在按住期间读取�
   expect(panel.queryByText(/占卜师|善良阵营|每个夜晚/)).toBeNull();
   expect(panel.getByRole('button', { name: '按住展示身份' })).toBe(hold);
   fireEvent.click(button('关闭弹窗'));
+  expect(!!screen.queryByRole('dialog', { name: '选择玩家' })).toBe(entry === '顶栏');
   act(() => replace({ ...snapshot, phase: 'finished', queue: [] }));
   expect(screen.queryByRole('button', { name: '展示' })).toBeNull();
 });
