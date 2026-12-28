@@ -19,12 +19,13 @@
   padding: 0 12px;
   border: 1px solid color-mix(in srgb, var(--frame-ink) 28%, transparent);
   border-radius: 7px;
-  background: color-mix(in srgb, var(--frame-ink) 10%, transparent);
+  background: transparent;
   color: var(--frame-ink);
   font: 600 .875rem/1.3 var(--font-body);
   white-space: nowrap;
 }
-.live-present:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--frame-ink) 20%, transparent); }
+.live-present:enabled:hover { border-color: currentColor; }
+.live-present:enabled:active { opacity: .75; }
 .live-present:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .single-player-layout[data-live="true"] .mobile-room-header__identity { flex: 0 1 auto; }
 .single-player-layout[data-live="true"] .mobile-room-header__phase { margin-right: auto; }
@@ -44,14 +45,13 @@
 }
 .single-player-layout[data-live="true"] .mobile-room-header .live-present {
   color: var(--gold-bright);
-  background: color-mix(in srgb, var(--gold) 13%, transparent);
 }
 .single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu)::after {
   content: '';
   position: absolute;
   inset: -6px 0;
 }
-.single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu):is(:active, [aria-expanded=true]) {
+.single-player-layout[data-live="true"] .mobile-room-header .table-config__menu:is(:active, [aria-expanded=true]) {
   background: color-mix(in srgb, var(--frame-ink) 14%, transparent);
 }
 .single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu):focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
@@ -98,38 +98,9 @@
 }
 .action-deck__tabs-row > .live-declaration-trigger:only-child::before { inset: -2px 2px 1px -5px; }
 
-/* The dialog provides the surface for every step of a recorded declaration. */
-.single-player-layout[data-live=true] .modal :is(.public-claim-modal, .public-declaration) {
-  & .action-card.action-shell,
-  & .action-shell > .action-shell__choice.game-stack,
-  & .action-shell > .action-shell__effects,
-  & .public-declaration__summary .information-card,
-  & > .game-callout {
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    padding: 0;
-  }
-  & .action-card:is(.day-form, .declaration-review) {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    overflow: visible;
-    gap: 14px;
-  }
-  & :is(.day-form, .declaration-review) > .action-shell__choice.game-stack {
-    height: auto;
-    min-height: 104px;
-    max-height: min(40dvh, 320px);
-    padding-block: 6px;
-  }
-  & .declaration-review > .action-shell__effects {
-    height: auto;
-    text-align: center;
-    text-wrap: balance;
-  }
-  & .public-declaration__summary .information-card { margin: 18px auto 0; }
-  & > .game-callout { justify-content: center; font-weight: 600; text-align: center; }
+.single-player-layout[data-live="true"] .modal :is(.public-claim-modal, .public-declaration) .action-card.action-shell {
+  background: transparent;
+  border-color: transparent;
 }
 
 .live-seat {
