@@ -16,6 +16,23 @@ function lobby(count: number) {
 }
 
 describe('local preparation boundary', () => {
+  it('赏金猎人发牌前无需指定邪恶镇民，恢复旧草稿也会清除该选择', () => {
+    const snapshot = lobby(5);
+    const roles = ['bountyhunter', 'soldier', 'mayor', 'poisoner', 'imp'];
+    snapshot.setup.script!.roles = [...roles, 'chef', 'washerwoman', 'empath'];
+    const draft = createPreparationDraft(snapshot);
+    roles.forEach((role, i) => draft.preset(i + 1, role));
+    const result = draft.inspect();
+    expect(result.rolePresets[0]).toMatchObject({ role: 'bountyhunter', requirements: [] });
+    expect(result.pendingChoices).toEqual([]);
+    expect(result.readiness.canStart).toBe(true);
+
+    const legacy = draft.read();
+    legacy.rolePresets[0] = { ...legacy.rolePresets[0]!, choices: { evilTownsfolk: '2' } };
+    const restored = createPreparationDraft(snapshot, legacy);
+    expect(restored.submission().rolePresets[0]).toEqual({ seat: 1, role: 'bountyhunter' });
+  });
+
   it('限允许多种外来者人数时，只提示确定超额的爪牙', () => {
     const snapshot = lobby(7);
     const roles = ['washerwoman', 'investigator', 'empath', 'butler', 'xaan', 'poisoner', 'imp'];

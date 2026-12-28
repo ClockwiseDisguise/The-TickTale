@@ -46,6 +46,30 @@ it('帽匠换角中选小怪宝后另选男爵，确认照看者且不重算开�
   } finally { game.close(); }
 });
 
+it('赏金猎人首夜先指定转邪镇民，再单独选择告知对象', async () => {
+  const { game, answer, read, next, own } = await session(['bountyhunter', 'soldier', 'mayor', 'goblin', 'imp'], [], new Map());
+  expect(game.pending).toEqual([]);
+  expect(game.knownIdentity(2)?.alignment).toBe('good');
+  const night = game.dispatch({ type: 'enterNight' }, host);
+  try {
+    const decision = await next();
+    expect(decision).toMatchObject({ kind: 'storyteller', question: {
+      type: 'choosePlayer', candidates: [{ seat: 1 }, { seat: 2 }, { seat: 3 }], count: { min: 1, max: 1 },
+    } });
+    expect(game.snapshot(host).actionCards?.find(card => card.decisionId === decision.id))
+      .toMatchObject({ displayRoleId: 'bountyhunter', phaseKey: 'N1' });
+    await answer([2]);
+    await next();
+    expect(game.knownIdentity(2)).toEqual({ role: 'soldier', alignment: 'evil' });
+    const plan = mapGameSnapshot(game.snapshot(host))!.decisions[0]!.informationPlan!.plan;
+    const option = plan.options.find(item => item.message.type === 'bountyHunterPlayer' && item.message.player.seat === 4)!;
+    await answer({ planId: plan.id, revision: plan.revision, optionId: option.id });
+    await night;
+    expect(own(1, 'N1')).toMatchObject([{ message: { type: 'bountyHunterPlayer', player: { seat: 4 } } }]);
+    expect(read().log.join('')).toMatch(/赏金猎人在场，说书人指定.*2.*由善良转为邪恶/);
+  } finally { game.close(); await Promise.allSettled([night]); }
+});
+
 it('卡扎力用邻座赏金猎人创建提线木偶，善良认知和实际身份分离，不额外转邪', async () => {
   const { game, answer, read, next } = await session(['kazali', 'bountyhunter', 'soldier', 'virgin', 'mayor'], ['marionette', 'artist']);
   try {

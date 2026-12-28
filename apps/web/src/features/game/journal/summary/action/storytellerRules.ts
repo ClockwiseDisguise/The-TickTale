@@ -47,9 +47,10 @@ const bountyHunterRule: ActionRule = ctx => {
   if (!ctx.reader.storyteller) return undefined;
   const { entries, reader } = ctx;
   const hunter = eventsOf(entries, 'ruling.made').find(item => item.role === 'bountyhunter' && item.rule === 'choosePlayer'
-    && (item.abilityKey === 'alignment' || item.abilityKey === 'decision'));
+    && (item.abilityKey === 'turnEvil' || item.abilityKey === 'alignment' || item.abilityKey === 'decision'));
   if (hunter && Array.isArray(hunter.answer)) {
-    const cause = hunter.abilityKey === 'alignment' ? '哲学家获得赏金猎人能力' : '卡扎力分配后赏金猎人仍在场';
+    const cause = hunter.abilityKey === 'turnEvil' ? '赏金猎人在场'
+      : hunter.abilityKey === 'alignment' ? '哲学家获得赏金猎人能力' : '卡扎力分配后赏金猎人仍在场';
     if (!hunter.answer.length) return `${cause}，说书人未选择镇民变为邪恶。`;
     const [target] = hunter.answer;
     const change = eventsOf(entries, 'alignment.changed').find(item => item.seat === target && item.after === 'evil');

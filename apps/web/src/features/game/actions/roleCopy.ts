@@ -397,7 +397,9 @@ export const rolePresentation: Record<string, RolePresentation> = {
     waitingPrompt: '等待{actor}选择要袭击的角色…',
     historyPrompt: '奥赫选择袭击以下角色：',
   }),
-  bountyhunter: informed('赏金猎人', '一名邪恶玩家', '你得知以下玩家是邪恶阵营：'),
+  bountyhunter: informed('赏金猎人', '一名邪恶玩家', '你得知以下玩家是邪恶阵营：', {
+    preparationResult: '指定转为邪恶阵营的镇民：',
+  }),
   huntsman: active('巡山人', '寻找落难少女', '请选择一名存活玩家，或保留能力：', {
     ...preserve,
     waitingPrompt: '等待{actor}选择要寻找的玩家…',
