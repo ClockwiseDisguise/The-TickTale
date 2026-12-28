@@ -112,15 +112,19 @@ export function NoticeEditor({ editor, notices, offset, busy, error, save, close
         <Field label="正文（选填）">
           <textarea rows={4} value={input.body} maxLength={6000} placeholder="补充说明，保留换行" onChange={e => change({ ...input, body: e.target.value })} />
         </Field>
-        {!live && <div className="notice-edit-schedule">
+        <div className="notice-edit-schedule">
           <label>
+            <input type="checkbox" checked={!!input.pinned} onChange={e => change({ ...input, pinned: e.target.checked })} />
+            置顶公告
+          </label>
+          {!live && <label>
             <input type="checkbox" checked={scheduled} onChange={e => {
               setScheduled(e.target.checked);
               change({ ...input, publishAt: e.target.checked ? nextHour(now) : null });
             }} />指定发布时间
-          </label>
+          </label>}
           {scheduled && <TimeField label="发布时间" time={input.publishAt} change={publishAt => change({ ...input, publishAt })} />}
-        </div>}
+        </div>
       </fieldset>
     </Modal>
     {review && <Modal title={review.publish ? '确认' + action : '预览公告'} onClose={() => setReview(undefined)} footer={<>

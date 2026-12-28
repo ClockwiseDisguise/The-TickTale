@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Link2, RefreshCw, ScrollText, X } from 'lucide-react';
-import { formatNoticeTime, type Notice } from '@ticktale/protocol';
+import { compareNoticeOrder, formatNoticeTime, type Notice } from '@ticktale/protocol';
 import { NoticeArticle, noticeLabels, NoticeMeta } from './NoticeArticle';
 import type { useNoticeMarks, useNotices } from './useNotices';
 
@@ -36,7 +36,7 @@ export function NoticeDrawer({ view, change, close, feed, marks }: {
   const { notices, now, loading, failed, fallback, refresh } = feed;
   const selected = notices.find(n => n.id === view.id);
   const list = notices.filter(n => view.filter === 'all' || view.filter === n.kind)
-    .sort((a, b) => (b.publishAt ?? b.updatedAt) - (a.publishAt ?? a.updatedAt));
+    .sort((a, b) => compareNoticeOrder(a, b, now));
   const unavailable = failed || fallback;
   useLayoutEffect(() => {
     const el = dialog.current!;

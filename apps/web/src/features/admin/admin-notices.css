@@ -49,7 +49,7 @@
 .notice-edit-outcome .button { min-height: 44px; }
 .notice-edit-scopes legend { padding: 0; }
 .notice-edit-scopes > div { display: flex; gap: 0 18px; flex-wrap: wrap; }
-.notice-edit-scopes label, .notice-edit-schedule > label:first-child { display: flex; align-items: center; gap: 7px; min-height: 42px; cursor: pointer; }
+.notice-edit-scopes label, .notice-edit-schedule > label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 7px; min-height: 42px; cursor: pointer; }
 .notice-edit-scopes input, .notice-edit-schedule input[type=checkbox] { margin: 0; }
 .notice-edit-scopes label:has(:checked) { color: var(--hot); font-weight: 500; }
 .notice-policy { border-block: 1px solid var(--line); font-variant-numeric: tabular-nums; }

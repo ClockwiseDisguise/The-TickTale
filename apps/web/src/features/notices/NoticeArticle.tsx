@@ -1,5 +1,5 @@
-import { CalendarClock, Clock3, Megaphone, ScrollText, Wrench } from 'lucide-react';
-import { formatNoticeTime, noticeScopeLabels, noticeStatus, noticeStatusLabels, type Notice } from '@ticktale/protocol';
+import { CalendarClock, Clock3, Megaphone, Pin, ScrollText, Wrench } from 'lucide-react';
+import { formatNoticeTime, isNoticePinned, noticeScopeLabels, noticeStatus, noticeStatusLabels, type Notice } from '@ticktale/protocol';
 import './notices.css';
 
 export const noticeLabels = { maintenance: '维护', release: '更新日志', announcement: '站内公告' };
@@ -13,6 +13,7 @@ export function NoticeMeta({ notice, now }: { notice: Notice; now: number }) {
     : notice.kind === 'maintenance' ? noticeStatusLabels[status]
     : status === 'expired' ? '已到期' : notice.priority === 'important' ? '重要公告' : noticeLabels.announcement;
   return <span className="notice-meta" data-status={status}>
+    {isNoticePinned(notice, now) && <span><Pin size={14} aria-hidden="true" />置顶</span>}
     <span><Icon size={15} strokeWidth={1.7} aria-hidden="true" />{label}</span>
     {notice.publishAt !== null && <time dateTime={new Date(notice.publishAt).toISOString()}>{calendar.format(notice.publishAt)}</time>}
   </span>;

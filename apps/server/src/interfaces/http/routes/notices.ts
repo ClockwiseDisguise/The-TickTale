@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
-  adminNoticeSchema, editNoticeSchema, maintenanceLobbyVisible, noticeInputSchema, noticeStatus, reminderPolicyOf,
+  adminNoticeSchema, compareNoticeDates, compareNoticeOrder, editNoticeSchema, maintenanceLobbyVisible,
+  noticeInputOf, noticeInputSchema, noticeStatus, reminderPolicyOf,
   type AdminNotice, type Notice, type NoticeInput,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
@@ -20,16 +21,18 @@ function published(notice: AdminNotice, now: number) {
 function publicFeed(records: AdminNotice[], now: number): Notice[] {
   const visible = records.filter(record => published(record, now));
   const ids = new Set(visible.map(record => record.id));
-  return visible.map(({ updatedBy: _actor, ...record }) => {
+  return visible.map(({ updatedBy: _actor, contentUpdatedAt, ...record }) => {
+    record.updatedAt = contentUpdatedAt ?? record.updatedAt;
     // 被撤下的关联文章不可从另一篇日志间接读取。
     if (record.kind === 'release' && record.maintenanceId && !ids.has(record.maintenanceId))
       return { ...record, maintenanceId: null };
     return record;
-  }).sort((a, b) => b.publishAt! - a.publishAt! || b.updatedAt - a.updatedAt);
+  }).sort((a, b) => compareNoticeOrder(a, b, now));
 }
 
 function activeFeed(feed: Notice[], now: number) {
-  const latestRelease = feed.find(item => item.kind === 'release');
+  // 置顶旧日志不改变当前版本。
+  const latestRelease = feed.filter(item => item.kind === 'release').sort(compareNoticeDates)[0];
   return feed.filter(item => {
     if (item.kind === 'release') return item === latestRelease;
     if (item.kind === 'announcement') return noticeStatus(item, now) !== 'expired';
@@ -91,8 +94,11 @@ export async function handleNotices({ path, req, res, method, url }: RouteReques
   const previous = records.find(record => record.id === id);
   if (edit && (!previous || previous.revision !== edit.revision)) throw stale();
   if (previous && previous.kind !== input.kind) throw new HttpError(400, 'invalid-request', '已保存的公告不能更改类型。');
-  if (input.state === 'published') {
-    input.publishAt ??= previous && published(previous, now) ? previous.publishAt : now;
+  if (input.state === 'published') input.publishAt ??= previous && published(previous, now) ? previous.publishAt : now;
+  // 仅调整置顶时保留原关联与内容时间，不重启维护横幅的保留期或触发未读。
+  const pinOnly = previous && previous.pinned !== input.pinned
+    && isDeepStrictEqual({ ...noticeInputOf(previous), pinned: undefined }, { ...input, pinned: undefined });
+  if (input.state === 'published' && !pinOnly) {
     if (!noticeInputSchema.safeParse(input).success) throw new HttpError(400, 'invalid-request', '结束时间须晚于发布时间。');
     if (input.kind === 'release' && input.maintenanceId && !records.some(record =>
       record.id === input.maintenanceId && record.kind === 'maintenance' && published(record, now))) {
@@ -102,6 +108,7 @@ export async function handleNotices({ path, req, res, method, url }: RouteReques
   const revision = (previous?.revision ?? 0) + 1;
   const document = adminNoticeSchema.parse({
     ...input, revision, id: id ?? randomUUID(), updatedAt: now, updatedBy: actor.id,
+    ...(pinOnly && { contentUpdatedAt: previous.contentUpdatedAt ?? previous.updatedAt }),
     reminderRevision: previous && !needsReminder(previous, input) ? previous.reminderRevision : revision,
   });
   const result = await store.append({ id: document.id, revision, document,

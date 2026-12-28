@@ -60,6 +60,23 @@ it('opens a public detail without authentication and follows a release back to m
   expect(screen.getByRole('button', { name: '公告与更新' })).toBeTruthy();
 });
 
+it('shows pinned notices newest first across filters and drops expired pins', async () => {
+  const older = { ...release, id: 'old', title: '旧版说明', pinned: true, publishAt: now - 3 * minute };
+  notices = [
+    release, older, { ...maintenance, pinned: true, publishAt: now - 2 * minute },
+    { id: 'expired', kind: 'announcement', title: '过期通知', priority: 'normal', expiresAt: now, pinned: true,
+      state: 'published', publishAt: now - 4 * minute, updatedAt: now, summary: '', body: '', revision: 1, reminderRevision: 1 },
+  ];
+  render(<Reader />);
+  fireEvent.click(screen.getByRole('button', { name: '公告与更新' }));
+  const list = within(await screen.findByRole('list'));
+  const titles = () => list.getAllByRole('listitem').map(row => row.querySelector('strong')?.textContent);
+  expect(titles()).toEqual([maintenance.title, older.title, release.title, '过期通知']);
+  expect(list.getAllByText('置顶')).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: '更新日志' }));
+  expect(titles()).toEqual([older.title, release.title]);
+});
+
 it('remembers dismissal separately from reading and resets only for relevant changes and other accounts', async () => {
   const view = render(<Reader accountId="first" />);
   fireEvent.click(await screen.findByRole('button', { name: '收起提醒' }));
