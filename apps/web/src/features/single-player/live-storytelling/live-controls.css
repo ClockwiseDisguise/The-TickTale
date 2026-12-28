@@ -63,15 +63,6 @@
   .single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu) { padding-inline: 5px; gap: 4px; }
 }
 
-.action-deck__tabs-row > .live-declaration-trigger {
-  position: relative; isolation: isolate;
-  flex: none; flex-direction: column; gap: 5px; padding: 6px 9px 6px 2px;
-  border: 0; border-right: 1px solid color-mix(in srgb, var(--gold) 32%, transparent);
-  background: transparent; border-radius: 0; font-size: .8125rem;
-}
-.action-deck__tabs-row > .live-declaration-trigger:only-child {
-  flex-direction: row; border: 0; font-size: .9375rem; gap: 8px;
-}
 .live-tool {
   display: inline-flex;
   align-items: center;
@@ -88,15 +79,28 @@
   white-space: nowrap;
 }
 .live-tool:where(:not(.live-declaration-trigger)):hover:enabled { background: var(--surface-hover); border-color: var(--metal); }
-.action-deck__tabs-row > .live-declaration-trigger:is(:hover, :focus-visible):enabled::before {
-  content: '';
-  position: absolute;
-  inset: -3px 3px -3px -4px;
-  z-index: -1;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--gold) 10%, transparent);
+.action-deck__tabs-row > .live-declaration-trigger {
+  flex: none;
+  border: 0;
+  background: transparent;
+  transition: color 150ms ease, background 150ms ease;
 }
-.action-deck__tabs-row > .live-declaration-trigger:only-child::before { inset: -2px 2px 1px -5px; }
+.action-deck__tabs-row > .live-declaration-trigger:not(:only-child) {
+  flex-direction: column;
+  width: 66px;
+  margin-top: 2px;
+  padding: 2px 2px 8px;
+  gap: 3px;
+  border-radius: 6px 6px 0 0;
+  color: var(--gold);
+}
+.action-deck__tabs-row > .live-declaration-trigger:is(:hover, :focus-visible):enabled {
+  background: color-mix(in srgb, var(--surface-raised) 30%, transparent);
+  color: var(--gold-bright);
+}
+.action-deck__tabs-row:has(> .live-declaration-trigger):not(:has(> .action-deck__scroll:enabled)) > .action-deck__scroll {
+  display: none;
+}
 
 /* Keep the speaker, role and primary action anchored while the declaration advances. */
 .game-app .modal:has(> .modal__body > .live-declaration) {

@@ -82,6 +82,7 @@ function createSimulationOperationSchema(requestSchema: typeof clientRequestSche
   z.strictObject({ type: z.literal('nightEyes'), actorId: identifierSchema, open: z.boolean(), night: z.number().int().positive() }),
   z.strictObject({ type: z.literal('request'), actorId: identifierSchema, request: requestSchema, expectedCursor: z.number().int().min(0).max(19).optional(), ...version }),
   z.strictObject({ type: z.literal('act'), seat: seatSchema, request: requestSchema, ...version,
+    recordBluff: z.literal(true).optional(),
     expectedStage: z.strictObject({
       day: z.number().int().positive(), stage: gameSchema.shape.dayStage.unwrap(),
       voteId: z.string().min(1).max(200).optional(), cursor: z.number().int().min(0).max(20).optional(),

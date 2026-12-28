@@ -66,7 +66,7 @@ export function LiveProvider({ session, state, children }: { session: Simulation
   }, [session, state.id]);
 
   const act = useCallback<LiveControls['act']>(async (seat, type, payload) => {
-    const { expectedCursor, ...fields } = payload;
+    const { expectedCursor, recordBluff, ...fields } = payload;
     const command = clientRequestSchema.parse({
       version: PROTOCOL_VERSION, kind: 'request', requestId: crypto.randomUUID(), type,
       payload: { ...fields, roomId: state.snapshot.room.id },
@@ -76,7 +76,7 @@ export function LiveProvider({ session, state, children }: { session: Simulation
       ? { day: game.dayNumber, stage: game.dayStage, voteId: game.voting?.id, cursor: game.voting?.cursor } : undefined;
     return (await request(seat === 0
       ? { type: 'request', actorId: state.hostId, request: command, expectedCursor: typeof expectedCursor === 'number' ? expectedCursor : undefined }
-      : { type: 'act', seat, request: command, expectedStage })).state;
+      : { type: 'act', seat, request: command, expectedStage, ...(recordBluff === true && { recordBluff: true as const }) })).state;
   }, [request, state.hostId, state.snapshot.room.id, state.snapshot.game]);
 
   function release() {

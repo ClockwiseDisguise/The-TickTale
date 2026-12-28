@@ -78,7 +78,8 @@ export function LiveDayProvider({ children }: { children: ReactNode }) {
       }
       if (action) {
         if (live.isShielded() || stopped.current || (vote && !canContinue(vote.cursor))) throw new Error('当前行动已变更，请重新核对。');
-        state = await live.act(action.seat, 'game.command', { command: action.command });
+        const recordBluff = !!speaker && !vote && action.command.type === 'publicClaim';
+        state = await live.act(action.seat, 'game.command', { command: action.command, recordBluff });
       } else if (vote && canContinue(vote.cursor)) {
         state = await live.finishVote({ type: 'finishVote', voteId: vote.id, expectedCursor: vote.cursor, changes: hands });
         setDraft(previous => previous?.id === vote.id ? undefined : previous);

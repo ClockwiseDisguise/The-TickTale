@@ -86,7 +86,7 @@ it('手机底栏在选人时只放行日志，关闭后可继续选满并回到�
 
 it('代录公开声明时查阅日志不关闭猜测角色弹窗，也不清空已选择的玩家', () => {
   const { commands } = mount({ phase: 'day', script: { ...hostSnapshot().script!, roles: ['Juggler', 'Imp'] } });
-  fireEvent.click(button('代录声明'));
+  fireEvent.click(button('假跳声明'));
   fireEvent.click(button(/^1号，/));
   const claim = within(screen.getByRole('dialog', { name: /公开声明/ }));
   fireEvent.click(claim.getByRole('button', { name: '选择玩家' }));
@@ -106,7 +106,7 @@ it('代录、裁定和结果共用一个弹窗，保留当前行动卡和私访�
   const artist = screen.getByRole('tab', { name: /2号 艺术家/ });
   fireEvent.click(artist);
   fireEvent.change(screen.getByLabelText('提问内容'), { target: { value: '今天有人中毒吗？' } });
-  fireEvent.click(button('代录声明'));
+  fireEvent.click(button('假跳声明'));
   fireEvent.click(button(/^1号，/));
   const dialog = screen.getByRole('dialog', { name: /公开声明/ });
   const currentStep = () => dialog.querySelector('[aria-current="step"]')?.textContent;

@@ -385,6 +385,7 @@ export function createSinglePlayerService(options: {
     const before = command.type === 'room.removeSeat' || command.type === 'room.setSeatCount' ? (await read(sim)).room : undefined;
     const result = await sim.runtime.application.request(requester, command);
     assertOpen();
+    if (live && operation.type === 'act' && operation.recordBluff) await liveActions.recordBluff(sim, operation);
     access?.accept();
     if (command.type === 'room.sit' || command.type === 'room.stand') sim.reusable.delete(requester.id);
     if (command.type === 'room.assignSeat' || command.type === 'room.removeFromSeat') sim.reusable.delete(command.payload.targetId);

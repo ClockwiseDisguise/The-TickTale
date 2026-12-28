@@ -47,6 +47,23 @@ export function createLiveActions({ read, settle, send, actor, clock, snapshot }
       }))).flat() : undefined;
   }
 
+  // Keep a bluff and its routine approval in one replayable operation. The room
+  // still resolves the claim, including any public choices triggered by it.
+  async function recordBluff(sim: Simulation, operation: Extract<SimulationOperation, { type: 'act' }>) {
+    const { request, seat } = operation;
+    if (request.type !== 'game.command' || request.payload.command.type !== 'publicClaim') return;
+    const { claim, intentId } = request.payload.command;
+    const id = 'intentId' in claim ? claim.intentId : intentId;
+    const { game } = await read(sim);
+    const review = game?.pendingDeclarationReview;
+    const details = game?.declarationReviewDetails;
+    if (game?.voting || !review || review.id !== id || review.actor !== seat
+      || details?.stage !== 'review' || details.id !== id || details.actor !== seat || details.day !== review.day
+      || details.eligible !== false || details.remaining !== undefined || details.registrationPlan || details.reviewEffect) return;
+    await send(sim, actor(sim), 'game.command', { roomId: sim.roomId,
+      command: { type: 'reviewDeclaration', id, actor: seat, day: review.day, allow: true } });
+  }
+
   async function recordGroup(sim: Simulation, operation: Extract<SimulationOperation, { type: 'group' }>) {
     const view = await settle(sim);
     const entries = new Map(operation.answers.map(row => [row.decisionId, row.answer]));
@@ -202,5 +219,5 @@ export function createLiveActions({ read, settle, send, actor, clock, snapshot }
       accept() { if (receipt) sim.receipts.set(receipt, fingerprint(operation)); },
     };
   }
-  return { authorize, admit, day, record };
+  return { authorize, admit, day, record, recordBluff };
 }

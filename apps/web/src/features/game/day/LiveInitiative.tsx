@@ -20,7 +20,7 @@ import { PublicClaimForm, scriptPublicClaimRoles } from './PublicClaimModal';
 import { DeclarationReviewCard } from './DeclarationReviewCard';
 import { DeclarationPublication } from './DeclarationFlowDialog';
 
-function options(snapshot: RoomSnapshot, self: NonNullable<GameDto['self']>) {
+function options(snapshot: RoomSnapshot, self: NonNullable<GameDto['self']>, voting: boolean) {
   const seat = snapshot.seats.find(item => item.number === self.seat);
   if (!seat?.playerId) return [];
   const inherited = self.role === 'hermit' ? (snapshot.script?.roles ?? []).filter(id =>
@@ -31,10 +31,12 @@ function options(snapshot: RoomSnapshot, self: NonNullable<GameDto['self']>) {
     completedDeclarationIntents: self.completedDeclarationIntents,
     myRole: knownSeatRole(self, snapshot.journal, id => publicRoleDescription(id)?.id ?? id, inherited),
   };
-  // Bluff eligibility comes from the script. Only the actor's own knowledge creates shortcuts and visits.
-  const claims = scriptPublicClaimRoles(actor).some(role => !unavailableReason(actor, role, true));
   const kinds = seatDayAbilityKinds(actor);
-  return [{ actor, seat, kinds, claims }];
+  // Use the same known actions as the deck, including granted abilities and minion guesses.
+  // A ballot has a single entry point for both owned actions and bluffs.
+  const roles = scriptPublicClaimRoles(actor).filter(role => voting || !kinds.some(kind => dayRole(kind) === role));
+  const claims = roles.some(role => !unavailableReason(actor, role, true));
+  return [{ actor, seat, kinds, roles, claims }];
 }
 
 export function useLiveInitiatives(snapshot: RoomSnapshot) {
@@ -43,7 +45,7 @@ export function useLiveInitiatives(snapshot: RoomSnapshot) {
   const available = game && isStoryteller(snapshot) && !live.isShielded() && !dayPanelBlocked(game)
     && snapshot.phase === 'day' && snapshot.dayStage === game.dayStage
     && (!game.voting || game.voting.cursor < game.voting.order.length);
-  return available ? live.state.liveDay?.flatMap(({ self }) => options(snapshot, self)) ?? [] : [];
+  return available ? live.state.liveDay?.flatMap(({ self }) => options(snapshot, self, !!game.voting)) ?? [] : [];
 }
 
 type SeatOptions = ReturnType<typeof options>[number];
@@ -85,22 +87,26 @@ export function LiveDayAbility({ item, begin }: { item: LiveDayCard; begin: Pane
   return <DayAbilityCard {...props} snapshot={source.actor} kind={ability} begin={begin} />;
 }
 
-export function LiveInitiative({ snapshot, begin, choices }: Pick<PanelProps, 'snapshot' | 'begin'> & { choices: SeatOptions[] }) {
+export function LiveInitiative({ snapshot, begin, choices, inDeck }: Pick<PanelProps, 'snapshot' | 'begin'> & { choices: SeatOptions[]; inDeck?: boolean }) {
   const live = useLive();
   const day = useLiveDay();
   const game = live?.state.snapshot.game;
   const eligible = choices.filter(item => item.claims).map(item => item.seat.id);
   if (!game || !day || !eligible.length) return null;
+  const label = game.voting ? '插入声明' : '假跳声明';
+  const icon = <Megaphone size={18} aria-hidden="true" />;
   return <button type="button" className="live-tool live-declaration-trigger"
     disabled={day.busy || dayBlocked(game) || remoteWriteBlocked(snapshot)}
     onClick={event => begin({
-      kind: 'players', title: '选择声明玩家', showAvatars: true, finishOnPick: true, count: 1,
+      kind: 'players', title: game.voting ? '选择声明玩家' : '选择假跳玩家', showAvatars: true, finishOnPick: true, count: 1,
       eligible, trigger: event.currentTarget,
       complete: ([id]) => { if (id) day.setSpeaker(id); },
-    })}><Megaphone size={18} aria-hidden="true" />{game.voting ? '插入声明' : '代录声明'}</button>;
+    })}>{inDeck ? <>
+      <span className="action-deck__number" aria-hidden="true">代录</span>
+      <span className="action-deck__role-icon">{icon}</span>
+      <span className="action-deck__name action-deck__name--dawn">{label}</span>
+    </> : <>{icon}{label}</>}</button>;
 }
-
-const declarationSteps = ['代录', '裁定', '结果'] as const;
 
 export function LiveDeclarationDialog({ snapshot, send, begin, now, processingAction, presentation, picker, onContinue }:
   Omit<PanelProps, 'room'> & {
@@ -112,28 +118,31 @@ export function LiveDeclarationDialog({ snapshot, send, begin, now, processingAc
   const settling = snapshot.declarationReviewDetails?.stage === 'settling';
   const seat = speaker && snapshot.seats.find(item => item.id === speaker);
   const self = seat && live.state.liveDay?.find(item => item.self.seat === seat.number)?.self;
-  const selected = self ? options(snapshot, self)[0] : undefined;
+  const voting = !!live.state.snapshot.game?.voting;
+  const selected = self ? options(snapshot, self, voting)[0] : undefined;
   const close = () => setSpeaker();
   const draft = useRecording(selected);
   const editing = !presentation && !review && !settling;
-  // Keep the draft mounted until the room snapshot can take over the same dialog.
-  useEffect(() => { if (speaker && (!selected || !editing)) setSpeaker(); }, [speaker, selected, editing, setSpeaker]);
+  // Directly recorded bluffs keep the same speaker until their result is dismissed.
+  useEffect(() => { if (speaker && (!selected || review || settling)) setSpeaker(); }, [speaker, selected, review, settling, setSpeaker]);
   if (!isStoryteller(snapshot) || (editing && !selected)) return null;
   const actor = presentation?.actor ?? review?.actor ?? snapshot.declarationReviewDetails?.actor ?? selected?.seat.number;
   const name = actor && playerName(actor, snapshot.seats.find(item => item.number === actor)?.name);
   const title = name ? `${name} · 公开声明` : '公开声明';
-  const step = editing ? 0 : presentation?.stage === 'revealed' ? 2 : 1;
+  const bluff = !voting && !!speaker && !review && !settling;
+  const steps = bluff ? ['代录', '结果'] : ['代录', '裁定', '结果'];
+  const step = editing ? '代录' : presentation?.stage === 'revealed' ? '结果' : '裁定';
   return <Modal period="day" title={title} dismissible={editing && !draft.recording.busy} onClose={close}
     headingAction={editing && <SelectionJournalButton textOnly title={title} />}>
     <div className="live-declaration">
       <ol className="live-declaration__steps" aria-label="公开声明进度">
-        {declarationSteps.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined}>{label}</li>)}
+        {steps.map(label => <li key={label} aria-current={label === step ? 'step' : undefined}>{label}</li>)}
       </ol>
-      {editing && selected ? <PublicClaimForm key={speaker} snapshot={selected.actor} {...draft} onClose={close} />
+      {editing && selected ? <PublicClaimForm key={speaker} snapshot={selected.actor} roles={selected.roles} {...draft} onClose={close} />
         : presentation?.stage === 'revealing' ? <DeclarationPublication snapshot={snapshot} presentation={presentation} now={now} />
         : <div className="public-declaration">
           <DeclarationReviewCard snapshot={snapshot} review={review} processingAction={processingAction} send={send} begin={begin}
-            now={now} liveDialog={{ presentation, onContinue }} />
+            now={now} liveDialog={{ presentation, onContinue: () => { close(); onContinue(); } }} />
           {picker && <div className="public-declaration__picker game-box--selecting">{picker}</div>}
           {snapshot.network.error && <p role="alert">{snapshot.network.error}</p>}
         </div>}

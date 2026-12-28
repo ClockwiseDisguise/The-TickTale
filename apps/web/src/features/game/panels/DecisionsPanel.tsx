@@ -282,7 +282,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const showNominationLink = snapshot.dayStage === 'chat' && props.onOpenVote && !activeDayCard
     && !snapshot.pendingDeclaration && !snapshot.paused && !snapshot.resolving;
   const recordClaim = live && initiatives.some(item => item.claims)
-    ? <LiveInitiative snapshot={snapshot} begin={begin} choices={initiatives} /> : undefined;
+    ? <LiveInitiative snapshot={snapshot} begin={begin} choices={initiatives} inDeck={dayGroups.length > 0} /> : undefined;
   const dayDeck = dayGroups.length > 0
     ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor} leadingAction={recordClaim} historyBlocked={remoteWriteBlocked(snapshot)}
         returnHint={dayNeedsDecision ? '有行动待你决策' : undefined} render={(item, controls) => {

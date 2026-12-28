@@ -230,10 +230,10 @@ it('restores after a spy display and an immediate public declaration without reu
     const roles = ['slayer', 'soldier', 'mayor', 'spy', 'imp'];
     const configuration = { ...config, script: { ...config.script, roles },
       rolePresets: roles.map((role, index) => ({ seat: index + 1, role })) };
-    async function send(type: string, payload: object, seat?: number) {
+    async function send(type: string, payload: object, seat?: number, recordBluff?: true) {
       const op = request(game, type, payload);
       game = state(await service.operate(owner, game.id, seat
-        ? { type: 'act', seat, request: op.request, expectedVersion: op.expectedVersion } : op));
+        ? { type: 'act', seat, request: op.request, expectedVersion: op.expectedVersion, recordBluff } : op));
     }
     await send('game.start', { configuration });
     await send('game.command', { command: { type: 'enterNight' } });
@@ -242,7 +242,13 @@ it('restores after a spy display and an immediate public declaration without reu
     await send('grimoire.open', { grantId }, 4);
     await send('grimoire.finish', { grantId });
     await send('game.command', { command: { type: 'enterDay' } });
-    await send('game.command', { command: { type: 'publicClaim', claim: { type: 'slayer', target: 3, intentId: 'day-one' } } }, 1);
+    const beforeBluff = game.liveUndo!.length;
+    await send('game.command', { command: { type: 'publicClaim', claim: { type: 'slayer', target: 5, intentId: 'bluff' } } }, 2, true);
+    expect(game.snapshot.game!.pendingDeclarationReview).toBeUndefined();
+    expect(game.snapshot.game!.declarationPresentation).toMatchObject({ id: 'bluff', stage: 'revealed', resultText: '没有发生任何事' });
+    expect(game.liveUndo).toHaveLength(beforeBluff + 1);
+    // A mistaken shortcut must never approve a real ability, even with the same claim type.
+    await send('game.command', { command: { type: 'publicClaim', claim: { type: 'slayer', target: 3, intentId: 'day-one' } } }, 1, true);
     const { id, day, actor } = game.snapshot.game!.pendingDeclarationReview!;
     await send('game.command', { command: { type: 'reviewDeclaration', id, actor, day, allow: true } });
     expect(game.snapshot.game!.declarationPresentation).toMatchObject({ id, stage: 'revealed' });

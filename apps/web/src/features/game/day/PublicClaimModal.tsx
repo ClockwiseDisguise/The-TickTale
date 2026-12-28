@@ -38,8 +38,8 @@ export function PublicClaimModal(props: ClaimFormProps) {
   </Modal>;
 }
 
-export function PublicClaimForm({ snapshot, send, onClose, recording }: ClaimFormProps) {
-  const roles = scriptPublicClaimRoles(snapshot);
+export function PublicClaimForm({ snapshot, send, onClose, recording, roles = scriptPublicClaimRoles(snapshot) }:
+  ClaimFormProps & { roles?: PublicClaimRoleId[] }) {
   const [selection, setSelectedRole] = useState<PublicClaimRoleId>();
   const selectedRole = selection && roles.includes(selection) ? selection
     : roles.find(role => !unavailableReason(snapshot, role, !!recording)) ?? roles[0];

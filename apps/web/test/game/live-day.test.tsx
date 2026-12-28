@@ -38,7 +38,7 @@ function table(interrupt = false, nominations = false, decisions = false, group?
   const state: SimulationState = {
     id: 'live', hostId: 'host', mode: 'live-storytelling', clockNow: 1, actors: [], tasks: [],
     snapshot: { ...networkSnapshot(), game },
-    liveDay: [1, 2, 3].map(seat => ({ self: { seat, role: 'empath', alignment: 'good' },
+    liveDay: [1, 2, 3].map(seat => ({ self: { seat, role: seat === 1 ? 'slayer' : 'empath', alignment: 'good' },
       butlerVote: seat === 2 ? { master: 1, unlocked: false } : undefined })),
   };
   if (nominations) {
@@ -86,7 +86,7 @@ function table(interrupt = false, nominations = false, decisions = false, group?
     </LiveProvider>;
   }
   render(<Table />);
-  return { session, commands, select: (id: string) => act(() => selection.complete([id])) };
+  return { session, commands, eligible: () => selection.eligible, select: (id: string) => act(() => selection.complete([id])) };
 }
 
 it('预览白天回退不丢失暂记票数，确认后清掉草稿且只提交选中的历史步骤', async () => {
@@ -158,9 +158,29 @@ it('按提名人的合法候选代录提名，投票页不提供私访入口', a
   ]));
 });
 
+it('剧本只剩猎手声明时，可用自身射击卡的猎手不能再从假跳入口射击', () => {
+  const { eligible } = table(false, true);
+  fireEvent.click(screen.getByRole('button', { name: '假跳声明' }));
+  expect(eligible()).toEqual(['2', '3']);
+});
+
+it('哲学家已有歌伶行动卡，仍可假跳猎手并直接记录', async () => {
+  const { commands, eligible, select } = table(false, true, true);
+  fireEvent.click(screen.getByRole('button', { name: '假跳声明' }));
+  expect(eligible()).toContain('1');
+  select('1');
+  const modal = within(screen.getByRole('dialog', { name: /公开声明/ }));
+  expect(modal.queryByText('歌伶')).toBeNull();
+  expect(modal.queryByText('裁定')).toBeNull();
+  fireEvent.click(modal.getByRole('radio', { name: /2号/ }));
+  fireEvent.click(modal.getByRole('button', { name: '记录声明' }));
+  await waitFor(() => expect(commands).toMatchObject([{ seat: 1, recordBluff: true,
+    request: { payload: { command: { type: 'publicClaim', claim: { type: 'slayer', target: 2 } } } } }]));
+});
+
 it('艺术家从对应的座位卡私访，公开声明弹窗不接受私访问题', async () => {
   const { commands, select } = table(false, true, true);
-  fireEvent.click(screen.getByRole('button', { name: '代录声明' }));
+  fireEvent.click(screen.getByRole('button', { name: '假跳声明' }));
   select('2');
   const modal = screen.getByRole('dialog', { name: /公开声明/ });
   expect(within(modal).queryByRole('tab', { name: /艺术家/ })).toBeNull();
@@ -201,8 +221,8 @@ it('keeps real hand transitions, discards a correction, and resumes at the first
   await waitFor(() => expect(commands.slice(1)).toMatchObject([{ type: 'finishVote', expectedCursor: 1, changes: [] }]));
 });
 
-it('obtains death consent and sends the hand before a bluff without sealing another seat', async () => {
-  const { commands, select } = table();
+it('投票插入声明保留猎手本人的射击，先记录死票且不推进封票', async () => {
+  const { commands, eligible, select } = table();
   const dead = screen.getByRole('button', { name: /3号 玩家3/ });
   fireEvent.click(dead);
   fireEvent.click(screen.getByText('否'));
@@ -210,6 +230,7 @@ it('obtains death consent and sends the hand before a bluff without sealing anot
   fireEvent.click(dead);
   fireEvent.click(screen.getByText('是'));
   fireEvent.click(screen.getByRole('button', { name: '插入声明' }));
+  expect(eligible()).toContain('1');
   select('1');
   fireEvent.click(screen.getByRole('radio', { name: /2号/ }));
   fireEvent.click(screen.getByText('记录声明'));
@@ -217,6 +238,7 @@ it('obtains death consent and sends the hand before a bluff without sealing anot
     { seat: 3, request: { type: 'vote.set', payload: { votes: 1, useDeadVote: true } } },
     { seat: 1, request: { type: 'game.command', payload: { command: { type: 'publicClaim', claim: { type: 'slayer', target: 2 } } } } },
   ]));
+  expect(commands[1]).not.toHaveProperty('recordBluff');
 });
 
 it.each([['attend', 'skipShow', '报名'], ['join', 'decline', '加入']])('公开群答 %s 可直接点人，并保留未答和拒绝的区别', async (yes, no, verb) => {
