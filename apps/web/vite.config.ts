@@ -31,7 +31,8 @@ export default defineConfig(({ mode }) => ({
     '/ws': { target: 'ws://127.0.0.1:8787', ws: true },
   } },
   build: {
-    target: 'es2022',
+    // Include WebKit when lowering dependencies' class static blocks and nested CSS.
+    target: ['es2022', 'safari15.6'],
     rollupOptions: {
       output: {
         // 跨页面共用的图标原本会各自生成一个小文件，弱网开局要排队请求十几次。

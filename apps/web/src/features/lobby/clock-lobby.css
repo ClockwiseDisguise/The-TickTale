@@ -56,12 +56,12 @@
 .clock-story--storyteller { --clock-card-accent: #f1d39b; background: #2a1c30; }
 .clock-story--storyteller .clock-story__art { background: radial-gradient(ellipse at 62% 22%, #a04e5c66, transparent 62%); }
 .clock-story--storyteller .clock-story__art::after { background: linear-gradient(180deg, transparent 30%, #2a1c30a6 54%, #2a1c30 78%); }
-.clock-desk { position: absolute; top: 8px; right: 14px; width: min(60cqw, 250px); aspect-ratio: 1.25; }
+.clock-desk { position: absolute; top: 8px; right: 14px; width: min(60%, 250px); aspect-ratio: 1.25; }
 .clock-desk__quill { position: absolute; top: 10%; right: 40%; width: 70%; height: auto; transform: rotate(-8deg); filter: drop-shadow(-4px 10px 12px #1d0b1466); }
 .clock-desk__hat { position: absolute; top: 0; right: 0; width: 70%; height: auto; transform: rotate(45deg); filter: drop-shadow(5px 12px 14px #1d0b1480); }
 .clock-story--simulation { --clock-card-accent: #eed7a0; background: #233935; }
 .clock-story--simulation .clock-story__art::after { background: linear-gradient(180deg, #0e241a00, #0e2114aa 50%, #11251afa 85%); }
-.clock-rehearsal { position: absolute; top: 6px; right: 12px; width: min(62cqw, 256px); aspect-ratio: 1.15; }
+.clock-rehearsal { position: absolute; top: 6px; right: 12px; width: min(62%, 256px); aspect-ratio: 1.15; }
 .clock-rehearsal__letter { position: absolute; left: 4%; bottom: 0; width: 78%; height: auto; filter: drop-shadow(-4px 10px 12px #08180f80); }
 .clock-rehearsal__cards { position: absolute; height: auto; filter: saturate(.6); }
 .clock-rehearsal__cards--a { top: 0; right: 22%; width: 28%; transform: rotate(-12deg); }
@@ -70,7 +70,7 @@
 .clock-story--custom { --clock-card-accent: #e9d6a8; background: #1b2f39; }
 .clock-story--custom .clock-story__art { background: radial-gradient(ellipse at 72% 24%, #36556166, transparent 68%); }
 .clock-story--custom .clock-story__art::after { background: linear-gradient(180deg, #10273000 20%, #10273030 42%, #102730ed 66%, #102730 82%); }
-.clock-workshop { position: absolute; top: 44px; right: 20px; width: min(66cqw, 258px); aspect-ratio: 1.72; }
+.clock-workshop { position: absolute; top: 44px; right: 20px; width: min(66%, 258px); aspect-ratio: 1.72; }
 .clock-workshop__sheet { position: absolute; width: 43%; height: 84%; border-radius: 2px; background: #e5d3af; box-shadow: 4px 8px 14px #04121a55; }
 .clock-workshop__sheet--back { top: 9%; left: 4%; transform: rotate(-24deg); background: #bca780; }
 .clock-workshop__sheet--front { top: 14%; left: 12%; transform: rotate(-12deg); color: #715b3b; }
@@ -204,6 +204,10 @@
   .clock-lobby__content { display: flex; flex-direction: column; min-height: 0; max-height: calc(100dvh - 60px - 2 * var(--clock-gutter)); }
   .clock-lobby__welcome, .clock-navigation, .clock-resume { flex: none; }
   .clock-deck { flex-shrink: 1; min-height: 244px; container: clock-deck / size; }
+  @supports not (container-type: size) {
+    .clock-lobby { overflow-x: hidden; }
+    .clock-lobby__content { max-height: none; }
+  }
   .clock-story { max-height: calc(100% - 36px); }
   .clock-lobby__footer { position: absolute; inset: auto 0 0; }
 }
@@ -251,7 +255,7 @@
   .clock-story__bottom { gap: 10px; margin-top: 8px; }
   .clock-story__bottom button { min-height: 36px; padding: 8px 14px; font-size: .8125rem; line-height: 1.5; }
   .clock-story__bottom > span { font-size: .6875rem; line-height: 1.5; }
-  .clock-workshop { top: 26px; right: 12px; width: min(54cqw, 180px); }
+  .clock-workshop { top: 26px; right: 12px; width: min(54%, 180px); }
 }
 @media (max-width: 900px) {
   .clock-lobby { display: flex; flex-direction: column; min-height: calc(100dvh - var(--mobile-header-height)); }
@@ -294,15 +298,15 @@
     height: calc(var(--card-height) + 28px); margin-top: auto;
   }
   .clock-lobby__content > :last-child { margin-bottom: auto; }
-  .clock-story { --story-inset: clamp(16px, 6.5cqw, 22px); top: 10px; height: var(--card-height); }
+  .clock-story { --story-inset: clamp(16px, var(--card-width) * .065, 22px); top: 10px; height: var(--card-height); }
   .clock-story__top { gap: 6px; padding: var(--story-inset) var(--story-inset) 0; }
   .clock-story__top svg { width: 16px; height: 16px; }
-  .clock-story__top span { font-size: clamp(.5rem, 3.15cqw, .625rem); letter-spacing: .1em; }
+  .clock-story__top span { font-size: clamp(.5rem, var(--card-width) * .0315, .625rem); letter-spacing: .1em; }
   .clock-story__copy {
     inset: calc(var(--story-inset) + 28px) 0 0; padding: 0 var(--story-inset) 15px;
     display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0, 1fr);
   }
-  .clock-story h2 { font-size: clamp(1.375rem, 8cqw, 1.625rem); line-height: 1.25; margin: 0; }
+  .clock-story h2 { font-size: clamp(1.375rem, var(--card-width) * .08, 1.625rem); line-height: 1.25; margin: 0; }
   .clock-story__caption { display: none; }
   .clock-story__copy > p {
     align-self: center;
@@ -320,9 +324,9 @@
   .clock-story__bottom button::before { content: ''; position: absolute; inset: -5px 0; }
   .clock-story--play .clock-story__art { mask-image: linear-gradient(#000 30%, transparent 47%); }
   .clock-story__scene { object-position: 60% 22%; }
-  .clock-story .clock-workshop { top: 25px; right: 5px; width: min(40cqw, 128px); }
-  .clock-story .clock-rehearsal { top: 18px; right: 5px; width: min(42cqw, 132px); }
-  .clock-desk { top: 2px; right: 6px; width: min(46cqw, 138px); }
+  .clock-story .clock-workshop { top: 25px; right: 5px; width: min(40%, 128px); }
+  .clock-story .clock-rehearsal { top: 18px; right: 5px; width: min(42%, 132px); }
+  .clock-desk { top: 2px; right: 6px; width: min(46%, 138px); }
   .clock-story .clock-study { top: 1px; right: 11px; transform: scale(.44); transform-origin: top right; }
   @container (max-width: 270px) {
     .clock-story .clock-study { top: 5px; transform: scale(.38); }
@@ -355,7 +359,7 @@
   .clock-study { right: 8px; transform: scale(.8); transform-origin: top right; }
 }
 @container (max-width: 280px) {
-  .clock-workshop { top: 36px; right: 12px; width: 48cqw; }
+  .clock-workshop { top: 36px; right: 12px; width: 48%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .clock-deck__arrival, .clock-lobby__welcome > p, .clock-lobby__welcome h1 > span { animation: none; }

@@ -18,7 +18,7 @@ pnpm dev
 
 - `pnpm dev` 在存在时读取 `apps/server/.env`，一起启动 Web 和主服务。要分别调试可用两个终端运行 `pnpm dev:server` 与 `pnpm dev:web`。需要语音环境时参照[公共与私聊语音](../../docs/guides/operations/PublicVoice.md)使用 `pnpm dev:voice`。
 - 访问 `http://127.0.0.1:5173/`。[Vite](vite.config.ts)固定开发端口 5173，代理 `/api` 和 `/ws` 到本机 8787。登录、房间和模拟都依赖主服务。浏览器仅访问当前来源，避免在本机调试时混用主机名导致 Cookie 不一致。
-- 静态资源来自仓库根 [public](../../public/)。生产构建目标为 ES2022，输出 `apps/web/dist`。入口包括[主应用](index.html)、[游客说书](storyteller/index.html)、[百科阅读](wiki-reading.html)和[大厅预览](clock-lobby-preview.html)。部署要提供这些实际文件，哈希导航在浏览器内处理。代理同源 API、`/ws` 和 `/ws/voice` 的升级请求，语音媒体通道按部署指南另行配置。
+- 静态资源来自仓库根 [public](../../public/)。[生产构建](vite.config.ts)同时以 ES2022 和 Safari 15.6 为目标，输出 `apps/web/dist`。入口包括[主应用](index.html)、[游客说书](storyteller/index.html)、[百科阅读](wiki-reading.html)和[大厅预览](clock-lobby-preview.html)。部署要提供这些实际文件，哈希导航在浏览器内处理。代理同源 API、`/ws` 和 `/ws/voice` 的升级请求，语音媒体通道按部署指南另行配置。
 
 ## 从页面找到代码
 
@@ -76,6 +76,8 @@ pnpm dev
 维护模型时才需本地源素材 `resources/live2d/<id>`。用 `python scripts/live2d/prepare-mascot.py 2` 单独生成模型 2，省略编号会重新生成全部。检查 [l2d 补丁](../../patches/l2d@2.1.1.patch)对仅含表情分组的处理，运行 `pnpm check:live2d`，再核对资源请求、动作和缩放。
 
 ## 按改动验证
+
+兼容 iOS 15.6 时要检查生产构建产物。Vite 会转换类静态块、嵌套样式等语法，浏览器 API 和运行时拼接的正则仍需单独核对。窄屏布局在不支持容器查询时也要能操作。主题使用的 `color-mix(in srgb, …)` 由 [PostCSS](postcss.config.mjs) 提供近似配色，调整混色写法时请同时核对浅色和深色主题。
 
 在根目录选用所需命令。组件测试使用 [fixtures](test/fixtures/) 中的显式 DTO 和投影，规则结算、真实多身份通信和持久化还要看对应服务端与领域测试。
 

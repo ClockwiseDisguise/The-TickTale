@@ -436,6 +436,18 @@
   .live-nomination__pick { padding-inline: 7px; column-gap: 5px; }
   .live-history > button { font-size: .8125rem; }
 }
+@supports not (container-type: inline-size) {
+  @media (max-width: 410px) {
+    .live-header-tools { --tool-inset: 6px; }
+    .live-header-tools > .live-tool { gap: 4px; }
+    .voting-panel[data-live=true] .voting-heading { grid-template-columns: minmax(0, 1fr) auto; line-height: 1.3; }
+    .voting-panel[data-live=true] .voting-stage { grid-column: 1; }
+    .voting-panel[data-live=true] .voting-stage::before, .day-discussion .live-tool:not(.live-undo-trigger) svg { display: none; }
+    .voting-panel .live-header-tools { grid-area: 1 / 2 / 3; }
+    .live-nomination__pick { padding-inline: 7px; column-gap: 5px; }
+    .live-history > button { font-size: .8125rem; }
+  }
+}
 @media (max-height: 770px) {
   .game-app .voting-panel[data-live=true] { gap: 6px; padding-block: 8px; }
   .live-nomination__pick { height: 56px; padding-block: 4px; }

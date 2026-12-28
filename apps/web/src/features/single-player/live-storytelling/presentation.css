@@ -205,6 +205,16 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
   .live-show > button.live-hold svg { display: none; }
   .live-show > button.live-step-next { padding-inline: 7px; font-size: .8125rem; }
 }
+@supports not (container-type: inline-size) {
+  @media (max-width: 500px) {
+    .action-shell__footer > .live-show .live-step-next span { display: none; }
+    .action-shell__footer > .live-show > button { font-size: .875rem; gap: 4px; }
+  }
+  @media (max-width: 400px) {
+    .action-shell__footer > .live-show > button svg { display: none; }
+    .live-show > button.live-step-next { padding-inline: 7px; }
+  }
+}
 .live-screen button { background: #efce93; color: #14212e; border: none; }
 .live-show .live-screen[open] {
   width: 100vw; height: 100dvh; max-width: none; max-height: none; inset: 0; margin: 0;
@@ -221,6 +231,9 @@ html:not([data-theme=light]) .live-show .live-screen[open] {
   --answer-ink: #f5d59d;
 }
 .live-screen::backdrop { background: #101d2b; }
+@supports not (place-items: safe center) {
+  .live-show .live-screen[open] > * { margin: auto; }
+}
 html[data-theme=light] .live-screen::backdrop { background: var(--raised); }
 html[data-theme=light] .live-screen button { background: var(--active); color: var(--hot); border: 1px solid var(--rim); }
 .live-screen button { margin-top: 24px; padding: 0 32px; }

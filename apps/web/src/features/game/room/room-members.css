@@ -47,6 +47,10 @@
 .member-room-actions__row { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .room-members-panel .member-room-actions__row p { margin: 0; color: var(--subtle); font-size: .75rem; line-height: 1.6; }
 .member-room-actions__row > button { flex: none; }
+@supports not (container-type: inline-size) {
+  .member-room-actions__row { flex-wrap: wrap; }
+  .member-toolbar__actions, .member-list__actions { max-width: 100%; }
+}
 @container room-members (max-width: 500px) {
   .member-overview { align-items: flex-start; }
   .member-toolbar__row { padding: 10px 12px; }

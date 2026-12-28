@@ -52,6 +52,10 @@
 
 /* Sticky tabs: keep translucent frosted scroll effect, flush left with toolbar */
 .account-shell:has(.wiki-page) { overflow-x: clip; }
+@supports not (overflow: clip) {
+  /* Keep the sticky tabs attached to the viewport. */
+  body:has(.wiki-page) { overflow-x: hidden; }
+}
 .wiki-page .wiki-tabs {
   position: sticky;
   top: var(--mobile-header-height, 60px);

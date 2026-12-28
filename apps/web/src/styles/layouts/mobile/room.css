@@ -550,7 +550,14 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   .game-app .information-card__items { gap: 12px; }
   .game-app .information-card__description { font-size: .875rem; line-height: 1.65; }
   .information-card__items + .information-card__description { margin-top: 12px; }
-  .game-app .information-card:not(.selection-choice):not(.round-options--compact) .information-token { --information-token-size: min(64px, calc((100cqi - 24px) / 3)); }
+  @supports (width: 1cqi) {
+    .game-app .information-card:not(.selection-choice):not(.round-options--compact) .information-token { --information-token-size: min(64px, calc((100cqi - 24px) / 3)); }
+  }
+  @supports not (width: 1cqi) {
+    .game-app .information-card:not(.selection-choice):not(.round-options--compact) .information-token { --information-token-size: min(64px, 16vw); }
+    .game-app .information-card__item { flex-basis: min(88px, calc((100% - 24px) / 3)); }
+    .game-app .pair-information-action .selection-choice { --selection-token-size: min(56px, 15vw); --selection-items-gap: 8px; }
+  }
   .game-app .information-card .information-token--value { font-size: 1.5rem; }
   .information-tokens { margin-block: 12px; }
   .game-app .pair-information-action .selection-choice { margin-block: 0; padding: 12px 6px; }

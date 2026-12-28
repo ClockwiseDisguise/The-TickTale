@@ -97,6 +97,8 @@ h3 { font-size: 1rem; font-weight: 600; }
 :focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 4px; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 1px; }
 input, textarea { caret-color: var(--gold-bright); }
+/* Let the theme paint the search field even with WebKit's native search control. */
+input[type="search"] { appearance: none; }
 .muted { color: var(--muted); }
 .text-danger { color: var(--danger); }
 .text-success { color: var(--success); }

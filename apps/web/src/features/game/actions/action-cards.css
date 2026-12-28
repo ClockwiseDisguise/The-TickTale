@@ -70,7 +70,7 @@
 .player-action-timeline > h3 { margin: 0 0 12px; }
 .action-card.action-shell .action-shell__choice .information-card { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; max-width: none; }
 .action-shell__choice > .information-tokens { margin: 0; }
-.action-shell .action-shell__choice .information-card__items { gap: 10px min(6cqi, 26px); }
+.action-shell .action-shell__choice .information-card__items { gap: 10px 16px; gap: 10px min(6cqi, 26px); }
 .action-shell .action-shell__choice .information-card__item { flex-basis: min(82px, 29%); gap: 4px; }
 .action-shell__choice .selection-choice__hint { margin-top: 4px; }
 .action-shell .action-shell__choice .information-token { --information-token-size: 68px; }
@@ -110,7 +110,11 @@
 .action-shell .information-plan__slot-row .information-card__items { flex-wrap: nowrap; gap: var(--slot-gap, 16px); }
 .action-shell .information-plan__slot-row .information-card__item { flex: 1 1 0; container-type: inline-size; }
 .action-shell__choice .information-card.selection-choice:disabled { opacity: 1; cursor: default; }
-.game-app .action-shell .information-plan__slot-row .information-token { --information-token-size: min(68px, 100cqi); }
+/* Leave unsupported units out of custom properties so var() can use the fallback. */
+@supports (width: 1cqi) {
+  .action-shell { --slot-width: 100cqi; --half-choice-height: 50cqh; }
+}
+.game-app .action-shell .information-plan__slot-row .information-token { --information-token-size: min(68px, var(--slot-width, 56px)); }
 .choice-rows { --row-height: 100px; display: grid; min-width: 0; text-align: center; }
 .game-app .action-shell > .action-shell__choice.game-stack:has(.choice-rows), .choice-rows.guesses {
   overscroll-behavior-y: contain; scroll-snap-type: y proximity; scrollbar-gutter: stable both-edges;
@@ -119,14 +123,14 @@
 .game-app .action-shell > .action-shell__choice.game-stack:has(.choice-rows) {
   container: choice / size; padding-block: 0; overflow: hidden auto;
 }
-.action-shell .choice-rows { --row-height: 50cqh; }
+.action-shell .choice-rows { --row-height: var(--half-choice-height, 100px); }
 .choice-rows > * { min-width: 0; padding-block: 5px; scroll-snap-align: start; align-content: center; min-height: var(--row-height); }
 .choice-rows > * + * { border-top: 1px solid color-mix(in srgb, var(--line) 46%, transparent); }
 .choice-rows .information-plan__slot-row { gap: 6px; }
 .choice-rows .selection-choice { min-width: 0; }
 .choice-rows .selection-choice__hint { margin-top: 2px; font-size: .8125rem; line-height: 1.3; }
 .game-app .action-shell .choice-rows .information-plan__slot-row .information-token {
-  --information-token-size: min(100cqi, clamp(48px, var(--row-height) - 36px, 58px));
+  --information-token-size: min(var(--slot-width, 52px), clamp(48px, var(--row-height) - 36px, 58px));
 }
 .game-app .action-shell .choice-rows .information-card__items { gap: 4px; justify-content: space-evenly; }
 .game-app .action-shell .choice-rows .information-card__item { min-width: 0; gap: 4px; }
@@ -348,6 +352,13 @@
   @container action-toolbar (max-width: 310px) {
     .action-deck .action-deck__toolbar .button { padding-inline: 10px; }
   }
+  @supports not (container-type: inline-size) {
+    @media (max-width: 410px) {
+      .action-deck .action-deck__toolbar .button { padding-inline: 7px; }
+      .action-deck__paging .button > svg { display: none; }
+      .action-shell__footer-actions { flex-wrap: wrap; }
+    }
+  }
   .game-app .action-shell__footer-actions .button { padding-inline: var(--mobile-button-inset); }
 }
 @media (max-width: 600px) {
@@ -398,13 +409,13 @@
   .game-app .action-shell__prompt { font-size: .875rem; line-height: var(--phone-reading-line); }
   .game-app .action-shell .action-shell__choice .information-card__items { gap: var(--slot-gap); }
   .game-app .action-shell__choice .information-card:not(.round-options--compact) .information-card__item {
-    container-type: inline-size; flex-basis: min(92px, calc((100cqi - 2 * var(--slot-gap)) / 3));
+    container-type: inline-size; flex-basis: min(92px, calc((var(--slot-width, 100%) - 2 * var(--slot-gap)) / 3));
   }
   .game-app .action-shell__choice .information-card:not(.round-options--compact) .information-card__item:only-child {
     flex-basis: 100%;
   }
   .game-app .action-card.action-shell .action-shell__choice .information-card:not(.round-options--compact) .information-token {
-    --information-token-size: min(var(--action-token-size, 56px), 100cqi);
+    --information-token-size: min(var(--action-token-size, 56px), var(--slot-width, 15vw));
   }
   .game-app .action-shell .information-token { flex: none; }
   .game-app .action-shell .information-token .role-icon { max-width: 100%; max-height: 100%; }

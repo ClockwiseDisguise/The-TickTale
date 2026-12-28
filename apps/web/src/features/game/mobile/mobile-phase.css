@@ -30,6 +30,8 @@
   z-index: 21;
   overflow: hidden;
   container-type: size;
+  --phase-w: 1vw;
+  --phase-h: 1dvh;
   pointer-events: none;
   user-select: none;
   --roof: #142442;
@@ -43,6 +45,9 @@
   box-shadow: inset 0 0 15vw #1b497554;
   color: #fff0ce;
   animation: mobile-phase-fade var(--sky-duration) ease-in-out both;
+}
+@supports (width: 1cqw) {
+  .mobile-phase { --phase-w: 1cqw; --phase-h: 1cqh; }
 }
 .game-app[data-phase="day"] .mobile-phase {
   --roof: #95513a;
@@ -60,7 +65,7 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle min(45cqw, 24cqh) at 50% 39%, #80c9ff94, #5899de2b 60%, transparent),
+    radial-gradient(circle min(45 * var(--phase-w), 24 * var(--phase-h)) at 50% 39%, #80c9ff94, #5899de2b 60%, transparent),
     linear-gradient(#0b1b35, #102443 38%, #223e64 73%, #716482 94%, #c18a84);
   mask-image: linear-gradient(transparent 1%, #000 21% 79%, transparent 98%);
   animation: mobile-phase-arrive var(--sky-duration) ease-in-out both;
@@ -68,12 +73,12 @@
 .game-app[data-phase="day"] .mobile-phase__sky {
   background:
     repeating-conic-gradient(from -4deg at 50% 39%, #fffce246 0deg 7deg, transparent 7deg 18deg),
-    radial-gradient(circle min(64cqw, 34cqh) at 50% 39%, #ffffde, #fff8c6f5 36%, #fff0bd7a 75%, transparent),
+    radial-gradient(circle min(64 * var(--phase-w), 34 * var(--phase-h)) at 50% 39%, #ffffde, #fff8c6f5 36%, #fff0bd7a 75%, transparent),
     linear-gradient(#688fae, #c2d6df 25%, #ffe6b4 46%, #ffcf80 73%, #ed8858 96%);
 }
 .mobile-phase__village {
   position: absolute;
-  width: max(100%, 52.64cqh);
+  width: max(100%, 52.64 * var(--phase-h));
   height: auto;
   left: 50%;
   top: 66%;
@@ -86,7 +91,7 @@
   top: 39%;
   left: 50%;
   translate: -50% -50%;
-  width: min(67cqw, 35cqh);
+  width: min(67 * var(--phase-w), 35 * var(--phase-h));
   color: var(--metal);
   animation: mobile-phase-reveal var(--sky-duration) ease-in-out both;
 }
@@ -110,7 +115,7 @@
   align-items: center;
   justify-content: center;
   gap: .4em;
-  font: 900 min(10.3cqw, 5.4cqh)/1.4 var(--font-display);
+  font: 900 min(10.3 * var(--phase-w), 5.4 * var(--phase-h))/1.4 var(--font-display);
   text-indent: .22em;
   letter-spacing: .22em;
 }

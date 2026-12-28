@@ -22,7 +22,7 @@ html[data-keyboard="chat"] .room-chat--compact .chat-heading:not(.chat-heading--
 @media (max-width: 900px) {
   /* Equal tracks keep badges and changing text widths from moving the hit targets. */
   .account-main .motion-tabs {
-    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: clip;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; overflow: clip;
   }
   .account-main .motion-tabs > button {
     min-width: 0; min-height: 44px; padding: 7px 2px; gap: 5px; justify-content: center;
@@ -98,7 +98,8 @@ html[data-keyboard="chat"] .room-chat--compact .chat-heading:not(.chat-heading--
   }
   .button--primary, .button--danger, .game-tabs > button[aria-selected='true'] { font-weight: 500; }
   .modal__body p { line-height: var(--phone-reading-line); }
-  .game-app, .archive-workspace {
+  /* Paper action cards can use a different palette from the surrounding room. */
+  .game-app, .game-app .action-card.action-shell, .archive-workspace {
     --phone-rule: color-mix(in srgb, var(--line) 46%, transparent);
     --phone-copy: color-mix(in srgb, var(--text) 82%, var(--surface));
   }
