@@ -22,18 +22,14 @@ const config = {
 };
 let server: Awaited<ReturnType<typeof createTestServer>>;
 let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
-function start(clock = Date.now, active?: { tick?: () => void | Promise<void> }) {
+function start(clock = Date.now) {
   return createSinglePlayerService({
     now: clock,
     verifyOwner: async (_, password) => password === PASSWORD,
     storySaves: createPostgresStorySaveRepository(database.db),
-    createRuntime: (now, progression) => {
-      const runtime = createApplication(server.services, 'session', {
-        ...progression, now, manualClock: true, recordGame: false,
-      });
-      if (active) active.tick = runtime.tick;
-      return runtime;
-    },
+    createRuntime: (now, progression) => createApplication(server.services, 'session', {
+      ...progression, now, manualClock: true, recordGame: false,
+    }),
   });
 }
 beforeAll(async () => {
@@ -226,10 +222,9 @@ it('回退处决和计票后可重新投票，也能跨白天回到原夜，终�
   } finally { await service.dispose(); }
 }, 20000);
 
-it('restores after a spy display and a timed public declaration without reusing an old grant', async () => {
-  let time = Date.now();
-  const active: { tick?: () => void | Promise<void> } = {};
-  let service = start(() => time, active);
+it('restores after a spy display and an immediate public declaration without reusing an old grant', async () => {
+  const time = Date.now();
+  let service = start(() => time);
   try {
     let game = state(await service.manageSave(owner, { type: 'new' }));
     const roles = ['slayer', 'soldier', 'mayor', 'spy', 'imp'];
@@ -250,9 +245,7 @@ it('restores after a spy display and a timed public declaration without reusing 
     await send('game.command', { command: { type: 'publicClaim', claim: { type: 'slayer', target: 3, intentId: 'day-one' } } }, 1);
     const { id, day, actor } = game.snapshot.game!.pendingDeclarationReview!;
     await send('game.command', { command: { type: 'reviewDeclaration', id, actor, day, allow: true } });
-    time += 4000;
-    await active.tick!();
-    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(game.snapshot.game!.declarationPresentation).toMatchObject({ id, stage: 'revealed' });
     await send('game.command', { command: { type: 'nominations' } });
     await service.dispose();
     service = start(() => time);

@@ -7,7 +7,7 @@ export type DeclarationPresentation = {
   | { readonly stage: 'revealed'; readonly resultText: string });
 
 /** One server clock gates all public outlets; client animations never settle the action. */
-export function createDeclarationPresentation(now: () => number, changed: () => void) {
+export function createDeclarationPresentation(now: () => number, changed: () => void, immediate = false) {
   let current: DeclarationPresentation | undefined;
   let release: (() => void) | undefined;
   let reject: ((error: Error) => void) | undefined;
@@ -15,6 +15,10 @@ export function createDeclarationPresentation(now: () => number, changed: () => 
     get current() { return current ? structuredClone(current) : undefined; },
     async reveal(id: string, actor: number, claim: PublicClaim, resultText: string): Promise<void> {
       const startedAt = now();
+      if (immediate) {
+        current = { id, actor, claim: structuredClone(claim), stage: 'revealed', startedAt, revealAt: startedAt, resultText };
+        return;
+      }
       current = { id, actor, claim: structuredClone(claim), stage: 'revealing', startedAt, revealAt: startedAt + 2250 };
       changed();
       await new Promise<void>((done, cancel) => { release = done; reject = cancel; });

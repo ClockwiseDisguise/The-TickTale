@@ -33,6 +33,7 @@ const tableTabs = {
 };
 
 interface Props {
+  children?: ReactNode;
   room: RoomEntry;
   snapshot: RoomSnapshot;
   now: RoomTime;
@@ -74,7 +75,7 @@ function GuestThemeSwitch() {
   </div>;
 }
 
-export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclarationOpen, tour, panels, picker, header, table, actions }: Props) {
+export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclarationOpen, tour, panels, picker, header, table, actions, children }: Props) {
   const { roomTitle, roomHeadingControl, account, mobileAccount, leave, headerAction, grouped } = header;
   const { chatUnread, storytellerHasPendingDecision } = actions;
   const {
@@ -235,6 +236,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
         onOpenJournal={openSelectionJournal}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
     </main>
+    {children}
     {journalEnabled && journalSource && <SelectionJournal title={journalSource} onClose={() => setJournalSource(undefined)}>
       {actions.render('logs', true)}
     </SelectionJournal>}

@@ -22,20 +22,29 @@ export function canOpenPublicClaim(snapshot: RoomSnapshot): boolean {
     && scriptPublicClaimRoles(snapshot).length > 0;
 }
 
-export function PublicClaimModal({ snapshot, send, onClose, recording }: {
+type ClaimFormProps = {
   snapshot: RoomSnapshot;
   send(command: DayClaimCommand): boolean;
   onClose(): void;
   recording?: DayRecording;
-}) {
+};
+
+export function PublicClaimModal(props: ClaimFormProps) {
+  const { recording, onClose } = props;
+  return <Modal period="day" title={recording ? `${recording.name} · 公开声明` : '发表公开声明'}
+    headingAction={recording && <SelectionJournalButton textOnly title={`${recording.name} · 公开声明`} />}
+    dismissible={!recording?.busy} onClose={onClose}>
+    <PublicClaimForm {...props} />
+  </Modal>;
+}
+
+export function PublicClaimForm({ snapshot, send, onClose, recording }: ClaimFormProps) {
   const roles = scriptPublicClaimRoles(snapshot);
   const [selection, setSelectedRole] = useState<PublicClaimRoleId>();
   const selectedRole = selection && roles.includes(selection) ? selection
     : roles.find(role => !unavailableReason(snapshot, role, !!recording)) ?? roles[0];
 
-  return <Modal period="day" title={recording ? `${recording.name} · 公开声明` : '发表公开声明'}
-    headingAction={recording && <SelectionJournalButton textOnly title={`${recording.name} · 公开声明`} />}
-    dismissible={!recording?.busy} onClose={onClose}>
+  return (
     <div className="public-claim-modal">
       <div className="public-claim-roles" role="tablist" hidden={!!recording && roles.length === 1}
         aria-label="选择公开声明角色">
@@ -57,5 +66,5 @@ export function PublicClaimModal({ snapshot, send, onClose, recording }: {
       {selectedRole && <ClaimCard entry="script" role={selectedRole} snapshot={snapshot}
         recording={recording && { ...recording, onCancel: onClose }} send={send} onClose={onClose} />}
     </div>
-  </Modal>;
+  );
 }

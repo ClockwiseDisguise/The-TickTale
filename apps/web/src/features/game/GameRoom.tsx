@@ -54,6 +54,7 @@ import { DayDraftProvider } from './day/DayForm';
 import { PublicDeclarationDialog } from './day/PublicDeclarationDialog';
 import { usePublicDeclaration } from './day/usePublicDeclaration';
 import { DeclarationFlowDialog } from './day/DeclarationFlowDialog';
+import { LiveDeclarationDialog } from './day/LiveInitiative';
 import { useDeclarationPresentation } from './day/useDeclarationPresentation';
 import { useDeclarationReview } from './day/useDeclarationReview';
 import { DecisionsPanel } from './panels/DecisionsPanel';
@@ -133,17 +134,21 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   }, [exitGuest, onlineGuest]);
   const host = isStoryteller(snapshot);
   const declarationScope = `${room.id}:${room.profile.id}:D${snapshot.round}:${snapshot.dayStage}`;
-  const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, declarationScope);
+  const { notice: legacyDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, declarationScope);
   const declarationReview = useDeclarationReview(snapshot, `${room.id}:${room.profile.id}`);
   const declarationPublication = useDeclarationPresentation(snapshot, declarationScope);
   const privateDeclarationProcessing = host && snapshot.declarationReviewDetails?.stage === 'settling';
-  // Storyteller reviews and settles declarations inline in the daytime ActionDeck instead of a blocking modal.
-  const storytellerDeclarationInline = host && !declarationPublication.presentation && (
+  const processingAction = privateDeclarationProcessing
+    ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : undefined;
+  const liveDeclarations = !!live && host && snapshot.phase === 'day';
+  const publicDeclaration = liveDeclarations ? undefined : legacyDeclaration;
+  const storytellerDeclarationInline = host && !liveDeclarations && !declarationPublication.presentation && (
     !!declarationReview.review || privateDeclarationProcessing || (!!publicDeclaration && !publicDeclaration.result && !publicDeclaration.interrupted)
   );
   // In the simulator, identity switching and pending tasks must stay accessible during review.
   const publicDeclarationOpen = snapshot.phase === 'day' && !storytellerDeclarationInline && (
     !!declarationPublication.presentation || !!publicDeclaration?.result || !!publicDeclaration?.interrupted
+    || (liveDeclarations && (!!declarationReview.review || privateDeclarationProcessing))
     || declarationReview.outcome?.allowed === false
     || (!simulation && (!!publicDeclaration || !!declarationReview.review || !!declarationReview.outcome))
   );
@@ -342,7 +347,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
               visible={visible && !tour && !live.isShielded()} blocked={!!selection || live.busy || remoteWriteBlocked(snapshot)}
               snapshot={snapshot} begin={begin} opened={!!historyOpen} open={openHistory} />}
             declarationReview={storytellerDeclarationInline ? declarationReview.review : undefined}
-            declarationProcessingAction={privateDeclarationProcessing ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : undefined}
+            declarationProcessingAction={storytellerDeclarationInline ? processingAction : undefined}
             legacyDeclarationAction={storytellerDeclarationInline ? declarationAction : undefined} />;
       case 'logs':
         return <LogsPanel snapshot={snapshot} onLoadEarlier={() => send({ type: 'loadHistory' })} />;
@@ -420,7 +425,11 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           onAccessSettings: canManageAccess ? () => setDialog({ kind: 'invite', panel: 'settings' }) : undefined,
         },
       }}
-      actions={{ render: renderDynamicTab, chatUnread, storytellerHasPendingDecision }} />
+      actions={{ render: renderDynamicTab, chatUnread, storytellerHasPendingDecision }}>
+      {active && liveDeclarations && !live.isShielded() && <LiveDeclarationDialog snapshot={snapshot}
+        send={send} begin={begin} now={now} processingAction={processingAction} picker={privateDeclarationProcessing ? declarationPicker : undefined}
+        presentation={declarationPublication.presentation} onContinue={declarationPublication.acknowledge} />}
+    </RoomWorkspaceLayout>
     {dialog?.kind === 'end' && dialog.gameId === snapshot.gameId && (dialog.action === 'forceFinish' ? canFinish : dialog.action === roomAction) &&
       <RoomEndDialog action={dialog.action} gameId={dialog.gameId} disabled={dialog.action === 'abortRoom' ? abortDisabled : endBlocked}
         send={send} onClose={() => closeDialog('end')} />}
@@ -475,10 +484,10 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       onClose={() => closeDialog('seat')} send={send} confirm={confirm} />}
     {!live && resultKey && <SettlementNotice key={resultKey} storageKey={resultKey} snapshot={snapshot}
       active={active && !publicDeclarationOpen} onViewSettlement={viewSettlement} />}
-    {active && publicDeclarationOpen && !publicDeclaration && <DeclarationFlowDialog abortControl={declarationAbort}
+    {active && publicDeclarationOpen && !liveDeclarations && !publicDeclaration && <DeclarationFlowDialog abortControl={declarationAbort}
       key={declarationReview.review?.id ?? declarationReview.outcome?.id ?? snapshot.declarationReviewDetails?.id} snapshot={snapshot} review={declarationReview.review} outcome={declarationReview.outcome}
       presentation={declarationPublication.presentation} now={now}
-      begin={begin} processingAction={privateDeclarationProcessing && host ? snapshot.queue.find(action => action.decision && ['active', 'delegated'].includes(action.status)) : undefined}
+      begin={begin} processingAction={processingAction}
       picker={privateDeclarationProcessing ? declarationPicker : undefined}
       send={send} onContinue={declarationPublication.presentation ? declarationPublication.acknowledge : declarationReview.acknowledge} />}
     {active && publicDeclarationOpen && publicDeclaration && <PublicDeclarationDialog abortControl={declarationAbort} key={(snapshot.gameId ?? snapshot.startedAt) + ':' + publicDeclaration.declaration.actor + ':' + publicDeclaration.declaration.intentId}

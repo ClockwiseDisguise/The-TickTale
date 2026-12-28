@@ -17,8 +17,9 @@ const terminal = new Set<CardStage>(['settled', 'completed', 'delivered', 'skipp
 
 /** An observational projection. Only delivered seat events enter the player branch. */
 export function createActionCardState(perceived: (seat: number) => string | undefined,
-  actual: (seat: number) => string | undefined = perceived) {
+  actual: (seat: number) => string | undefined = perceived, inDeclarationDialog: () => boolean = () => false) {
   const truth = new Map<string, Card>();
+  const dialogCards = new WeakSet<Card>();
   // A presentation group identifies a timeline slot. Secrecy is scoped to
   // the decision window, which can be one of several within that slot.
   const sealedWindow = new Map<string, string>();
@@ -61,6 +62,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
           ...(source.reference === undefined ? {} : { reference: structuredClone(source.reference) }),
         } };
       truth.set(key, card);
+      if (inDeclarationDialog()) dialogCards.add(card);
       return card;
     }
     const records = playerCards(seat);
@@ -346,7 +348,13 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       // Snapshot carries the current window; earlier authorized facts remain in journal pagination.
       // A disguise choice is actionable only until answered. Its ruling remains
       // in the journal and the private identity is delivered separately.
-      const window = [...records.values()].filter(card => !dealingChoices.has(card.cardId) || card.canSubmit).slice(-200);
+      const window = [...records.values()].filter(card => {
+        // Live declaration choices belong to the dialog. Keep their history in the
+        // journal, but still surface private messages the host needs to deliver.
+        if (dialogCards.has(card)) return card.stage === 'delivered'
+          || (inDeclarationDialog() && (card.stage === 'waitingPlayer' || card.stage === 'editing'));
+        return !dealingChoices.has(card.cardId) || card.canSubmit;
+      }).slice(-200);
       return structuredClone(viewer.kind === 'player' && viewer.revealed
         ? window.map(card => {
           const eventId = revealedEventIds.get(card);

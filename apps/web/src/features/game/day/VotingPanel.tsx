@@ -11,7 +11,7 @@ import { playerName } from '../text/playerName';
 import { votingHistory } from './votingHistory';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { LiveUndo } from '../../single-player/live-storytelling/LiveUndo';
-import { dayBlocked, useLiveDay } from './LiveDayProvider';
+import { dayPanelBlocked, useLiveDay } from './LiveDayProvider';
 import { LiveBallot, LiveNomination, LivePair } from './LiveVoting';
 import { LiveInitiative, useLiveInitiatives } from './LiveInitiative';
 
@@ -188,7 +188,7 @@ export function VotingPanel(props: VotingProps) {
   const initiatives = useLiveInitiatives(snapshot);
   const day = useLiveDay();
   const game = live?.state.snapshot.game;
-  const paused = !!game && dayBlocked(game);
+  const paused = !!game && dayPanelBlocked(game);
   const host = isStoryteller(snapshot);
   const player = snapshot.viewer === 'player';
   const stage = snapshot.phase === 'day' ? snapshot.dayStage : null;

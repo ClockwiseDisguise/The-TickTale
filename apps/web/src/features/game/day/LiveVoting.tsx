@@ -6,7 +6,7 @@ import { useLive } from '../../single-player/live-storytelling/context';
 import { remoteWriteBlocked, type RoomSnapshot, type Seat } from '../model';
 import type { PanelProps } from '../panels/types';
 import { playerName } from '../text/playerName';
-import { dayBlocked, useLiveDay } from './LiveDayProvider';
+import { dayBlocked, dayPanelBlocked, useLiveDay } from './LiveDayProvider';
 
 type Side = 'actor' | 'target';
 
@@ -170,7 +170,7 @@ export function LiveBallot({ snapshot }: { snapshot: RoomSnapshot }) {
       })}
     </div>
     {error && <p role="alert">{error}</p>}
-    {dayBlocked(game) ? <button className="button button--primary" onClick={() => live.focus('decisions')}>处理当前行动</button>
+    {dayPanelBlocked(game) ? <button className="button button--primary" onClick={() => live.focus('decisions')}>处理当前行动</button>
       : !!pending.length && <button className="button button--primary" disabled={blocked} onClick={count}>
         <span>{day.counting ? '计票中…' : '完成计票'}</span> · {total} 票
       </button>}

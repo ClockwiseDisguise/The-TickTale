@@ -23,7 +23,8 @@ function mount(patch: Partial<StorytellerSnapshot>, compact = false) {
     state.snapshot.game = { id: 'game', phase: 'day', dayStage: 'chat', dayNumber: 1, lifecycle: 'running',
       busy: false, players: [], actions: [], journalHead: 0, journalEpoch: 'epoch', decisions: [],
       nominations: [], pendingExecution: null, executionResolved: false, voting: null, verdict: null };
-    state.liveDay = [{ self: { seat: 1, role: 'empath', alignment: 'good' } }];
+    state.liveDay = [{ self: { seat: 1, role: 'savant', alignment: 'good' } },
+      { self: { seat: 2, role: 'artist', alignment: 'good' } }];
   }
   const session = new SimulationSession(state, async () => ({ state }));
   const snapshot = hostSnapshot({ ...patch, rolesDealt: true, journalStatus: { loading: false, hasEarlier: true },
@@ -32,7 +33,7 @@ function mount(patch: Partial<StorytellerSnapshot>, compact = false) {
   render(<LiveProvider session={session} state={state}>
     <GameRoom simulation room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />
   </LiveProvider>);
-  return { ...store, snapshot };
+  return { ...store, snapshot, game: state.snapshot.game };
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -97,6 +98,33 @@ it('代录公开声明时查阅日志不关闭猜测角色弹窗，也不清空�
   fireEvent.click(picker.getByRole('button', { name: '小恶魔' }));
   expect(claim.getByRole('button', { name: /记录声明/ })).toHaveProperty('disabled', false);
   expect(commands.filter(command => command.type !== 'tick')).toEqual([]);
+});
+
+it('代录、裁定和结果共用一个弹窗，保留当前行动卡和私访草稿', () => {
+  const { game, snapshot, replace } = mount({ phase: 'day', gameId: 'live-claim',
+    script: { ...hostSnapshot().script!, roles: ['Savant', 'Artist', 'Slayer', 'Imp'] } });
+  const artist = screen.getByRole('tab', { name: /2号 艺术家/ });
+  fireEvent.click(artist);
+  fireEvent.change(screen.getByLabelText('提问内容'), { target: { value: '今天有人中毒吗？' } });
+  fireEvent.click(button('代录声明'));
+  fireEvent.click(button(/^1号，/));
+  const dialog = screen.getByRole('dialog', { name: /公开声明/ });
+  const review = { id: 'bluff', actor: 1, day: 1, claim: { type: 'slayer' as const, target: 3, intentId: 'bluff' } };
+  game!.pendingDeclarationReview = review;
+  act(() => replace({ ...snapshot, pendingDeclarationReview: review, declarationReviewDetails: {
+    id: review.id, actor: 1, day: 1, stage: 'review', actualRole: 'savant', alive: true, drunk: false, poisoned: false, eligible: false,
+  } }));
+  expect(artist.getAttribute('aria-selected')).toBe('true');
+  expect(screen.queryByRole('tab', { name: /猎手/ })).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认射击' }));
+  game!.pendingDeclarationReview = undefined;
+  act(() => replace({ ...snapshot, declarationPresentation: { ...review, stage: 'revealed',
+    startedAt: 1, revealAt: 1, resultText: '没有发生任何事' } }));
+  expect(within(dialog).getByRole('status').textContent).toBe('没有发生任何事');
+  fireEvent.click(within(dialog).getByRole('button', { name: '继续' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('tab', { name: /2号 艺术家/, selected: true })).toBe(artist);
+  expect(screen.getByLabelText('提问内容')).toHaveProperty('value', '今天有人中毒吗？');
 });
 
 it('遮屏后不显示主持日志，解锁后仍停留在原选择', () => {

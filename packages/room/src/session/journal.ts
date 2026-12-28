@@ -38,7 +38,9 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
   const knownIdentityOrigins = new Map<number, NonNullable<DayAbilityKnowledgeInput['identityOrigin']>>();
   const knownIdentityChanges = new Map<number, number>();
   const actionState = createRoleInteractionState(seat => knowledge.get(seat)?.role);
-  const cardState = createActionCardState(seat => knowledge.get(seat)?.role, seat => runtime.engine.state.players.find(player => player.seat === seat)?.role);
+  let inDeclarationDialog = false;
+  const cardState = createActionCardState(seat => knowledge.get(seat)?.role,
+    seat => runtime.engine.state.players.find(player => player.seat === seat)?.role, () => inDeclarationDialog);
   // Deferred dealing continues inside enterNight, before the scheduler publishes any slots.
   let firstNightScheduled = false;
   let cardJournalHead = 0;
@@ -278,6 +280,15 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
     get knowledge(): ReadonlyMap<number, PlayerKnownIdentity> { return knowledge; },
     get knownIdentityOrigins(): ReadonlyMap<number, NonNullable<DayAbilityKnowledgeInput['identityOrigin']>> { return knownIdentityOrigins; },
     cardState,
+    openDeclarationDialog() {
+      // Flush both boundaries even if no snapshot is read between rulings.
+      captureCards();
+      inDeclarationDialog = true;
+      return () => {
+        captureCards();
+        inDeclarationDialog = false;
+      };
+    },
     actions: actionState.project,
     capture: captureDeliveries,
     commit: commitBaseline,
