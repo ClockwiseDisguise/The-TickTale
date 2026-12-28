@@ -224,6 +224,18 @@ describe('final setup configuration', () => {
     expect(() => startSeats(room, registry)).toThrow(/not declared/);
   });
 
+  it('回放旧档仍拒绝非镇民目标和未声明的其他选择', () => {
+    const registry = choiceRegistry();
+    registry.register({ id: 'hunter', team: 'townsfolk', hooks: {}, setup: { rules: ['one-evil-townsfolk'] } });
+    const invalid: Record<string, RoleId>[] = [{ evilTownsfolk: '5' }, { evilTownsfolk: '3', unknown: '4' }];
+    for (const choices of invalid) {
+      const room = craftRoom({ seat: 1, role: 'drunk', choices: { disguise: 'monk' } });
+      room.script = { ...CHOICE_SCRIPT, roles: [...CHOICE_SCRIPT.roles, 'hunter'] };
+      room.rolePresets[1] = { seat: 2, role: 'hunter', choices };
+      expect(() => startSeats(room, registry, true)).toThrow(expect.objectContaining({ code: 'invalid-game-setup' }));
+    }
+  });
+
   it('generates valid random choices and neighboring demon/minion seats for AI setup', () => {
     const room = { ...craftRoom({ seat: 1, role: 'drunk' as RoleId }), script: NEIGHBOR_SCRIPT };
     const roles = randomRolePresets(room, choiceRegistry(), createTestRandom(7));

@@ -306,6 +306,44 @@ it('stores operations without the wire protocol version and replays them after r
   } finally { await service.dispose(); }
 }, 20000);
 
+it('从大厅恢复赏金猎人旧局时保留发牌阵营和首夜进度，新局仍拒绝旧预设', async () => {
+  const repository = createPostgresStorySaveRepository(database.db);
+  let service = start();
+  try {
+    const fresh = state(await service.manageSave(owner, { type: 'new' }));
+    const hunter = { seat: 1, role: 'bountyhunter' };
+    const configuration = { ...config, script: { ...config.script, roles: ['bountyhunter', ...roles.slice(1)] },
+      rolePresets: [hunter, ...config.rolePresets.slice(1)] };
+    const legacy = { ...configuration, rolePresets: [{ ...hunter, choices: { evilTownsfolk: '2' } }, ...config.rolePresets.slice(1)] };
+    await expect(service.operate(owner, fresh.id, request(fresh, 'game.start', { configuration: legacy })))
+      .rejects.toMatchObject({ code: 'invalid-game-setup' });
+    const dealt = state(await service.operate(owner, fresh.id, request(fresh, 'game.start', { configuration })));
+    const night = state(await service.operate(owner, fresh.id, request(dealt, 'game.command', { command: { type: 'enterNight' } })));
+    expect(night.snapshot.game!.players[1]?.alignment).toBe('good');
+    expect(night.snapshot.game!.decisions[0]?.kind).toBe('storyteller');
+    await service.dispose();
+
+    // 旧版本在发牌时已选好邪恶镇民，首夜的第一道问题应交给投毒者。
+    const row = (await repository.list(owner.id, 1))[0]!;
+    const data = row.data as { steps: { operation: { request: { payload: { configuration: typeof legacy } } } }[] };
+    data.steps[0]!.operation.request.payload.configuration = legacy;
+    const saved = { ...row, data, version: row.version + 1, updatedAt: row.updatedAt + 1 };
+    expect(await repository.put(owner.id, saved, row.version)).toBe('saved');
+    service = start();
+    const resumed = state(await service.create(owner, { mode }));
+    expect(resumed.liveSave?.id).toBe(fresh.liveSave!.id);
+    expect(resumed.snapshot.game!.players.map(player => player.alignment)).toEqual(['good', 'evil', 'good', 'evil', 'evil']);
+    const decision = resumed.snapshot.game!.decisions[0]!;
+    expect(decision.ownerSeat).toBe(4);
+    const answered = state(await service.operate(owner, resumed.id, request(resumed, 'decision.answer', { decisionId: decision.id, answer: [3] })));
+    await service.dispose();
+    service = start();
+    const reopened = state(await service.create(owner, { mode }));
+    expect(reopened.snapshot.game!.players).toEqual(answered.snapshot.game!.players);
+    expect(reopened.snapshot.game!.players[2]?.poisoned).toBe(true);
+  } finally { await service.dispose(); }
+}, 20000);
+
 it('rejects a save whose replayed operation no longer matches the schema as invalid-game', async () => {
   const repository = createPostgresStorySaveRepository(database.db);
   let service = start();

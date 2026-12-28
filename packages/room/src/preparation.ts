@@ -1,6 +1,6 @@
 import type {
   CharacterRegistry, RandomSource, RoleId, SetupCandidateView, SetupChoices, SetupIssue, SetupRequirement,
-  SetupSeat, SetupScript,
+  SetupSeat, SetupScript, StartGameSeat,
 } from '@ticktale/core';
 import { canReserveMinion, setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, scriptPlayerLimit, validateSetup } from '@ticktale/core';
 import { copyAiSpeechConfig } from './ai-speech.js';
@@ -252,6 +252,23 @@ export function randomRolePresets(room: Room, registry: CharacterRegistry, rando
   return presets;
 }
 
+/** 旧版赏金猎人在发牌时已指定阵营。只转换这个选择，避免首夜多出一道问题，导致后续决策错位。 */
+function restoreEvilTownsfolk(room: Room, registry: CharacterRegistry): number | undefined {
+  const index = room.rolePresets.findIndex(p => registry.get(p.role)?.setup?.rules?.includes('one-evil-townsfolk'));
+  const owner = room.rolePresets[index];
+  if (!owner?.choices?.evilTownsfolk) return;
+  const { evilTownsfolk, ...choices } = owner.choices;
+  const target = room.rolePresets.find(p => String(p.seat) === evilTownsfolk);
+  const character = target && registry.get(target.role);
+  if (!target || character?.team !== 'townsfolk' || character.setup?.rules?.includes('replace-good-with-self')
+    || room.rolePresets.some(p => registry.get(p.role)?.setup?.deferredMinionSetup)) {
+    throw new RoomError('invalid-game-setup', '存档中的邪恶镇民座位不符合原发牌规则');
+  }
+  // room 是开局事务的副本，保留存档原始步骤，以便回退和再次恢复。
+  room.rolePresets[index] = { ...owner, choices };
+  return target.seat;
+}
+
 /**
  * 开局前的最后一道配置检查，按 UI 清单顺序给出可区分的错误码：
  * 未选剧本 / 人数越界 / 空座位 / 缺预设 / 比例不合法。
@@ -259,7 +276,8 @@ export function randomRolePresets(room: Room, registry: CharacterRegistry, rando
 export function startSeats(
   room: Room,
   registry: CharacterRegistry,
-): { readonly script: RoomScript; readonly seats: SetupSeat[]; readonly setupChoices: SetupChoices; readonly outsiderChoices: ReadonlyMap<number, number> } {
+  restoring = false,
+): { readonly script: RoomScript; readonly seats: StartGameSeat[]; readonly setupChoices: SetupChoices; readonly outsiderChoices: ReadonlyMap<number, number> } {
   const script = room.script;
   if (!script) throw new RoomError('invalid-game-setup', 'select a script before starting');
   if (room.seatCount < script.minPlayers || room.seatCount > script.maxPlayers) {
@@ -279,7 +297,10 @@ export function startSeats(
     throw new RoomError('invalid-role-assignment', `seats ${unassigned.join(', ')} have no role preset`);
   }
 
-  const assignment: SetupSeat[] = seats.map((seat) => ({ seat, role: presets.get(seat)! }));
+  const evilSeat = restoring ? restoreEvilTownsfolk(room, registry) : undefined;
+  const assignment: StartGameSeat[] = seats.map((seat) => ({
+    seat, role: presets.get(seat)!, ...(seat === evilSeat && { alignment: 'evil' as const }),
+  }));
   const choices = setupChoices(room);
   const outsiderChoices = outsiderChoicesFromPresets(room.rolePresets);
   const validation = validateSetup({

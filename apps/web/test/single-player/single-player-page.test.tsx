@@ -466,6 +466,38 @@ it('requests a live game only once on first entry under StrictMode', async () =>
   expect(created).toEqual([{ mode: 'live-storytelling' }]);
 });
 
+it.each(['open', 'new'] as const)('最近一局发牌记录无法恢复时，保留原档并允许从入口另选对局（%s）', async type => {
+  const other = { ...current, id: 'save-b', name: '周三场', version: 9 };
+  const next = type === 'open' ? other : { ...current, id: 'save-c', name: '新对局', version: 1 };
+  const commands: LiveSaveCommand[] = [];
+  const original = fetch;
+  const rejected = () => new Response(JSON.stringify({ error: { code: 'invalid-game-setup', message: '角色配置未通过校验，请检查配比与预设' } }), { status: 400 });
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input === '/api/single-player') return rejected();
+    if (input !== '/api/single-player/saves') return original(input, init);
+    if (!init?.body) return json({ items: [current, other] });
+    const command = JSON.parse(String(init.body)) as LiveSaveCommand;
+    commands.push(command);
+    if (command.type === 'open' && command.id === current.id) return rejected();
+    state = { ...state, mode: 'live-storytelling', id: 'runtime-next', liveSave: next };
+    return json({ state });
+  });
+  render(<SinglePlayerPage initialMode="live-storytelling" onLeave={vi.fn()} />);
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect((await screen.findByRole('alert')).textContent).toMatch(/上次对局.*保留/);
+  fireEvent.click(screen.getByRole('button', { name: '切换存档' }));
+  const dialog = within(await screen.findByRole('dialog', { name: '对局存档' }));
+  const failed = await dialog.findByRole('button', { name: /^周末场/ });
+  expect(commands).toEqual([]);
+  expect(dialog.queryByRole('button', { name: /删除/ })).toBeNull();
+  fireEvent.click(failed);
+  expect((await dialog.findByRole('alert')).textContent).toMatch(/存档/);
+  fireEvent.click(dialog.getByRole('button', { name: type === 'open' ? /^周三场/ : '新建对局' }));
+  await screen.findByRole('button', { name: next.name + ' 切换存档' });
+  expect(commands).toEqual([{ type: 'open', id: current.id, version: 3 },
+    type === 'open' ? { type, id: other.id, version: 9 } : { type }]);
+});
+
 it('lists the current save first, renames in place and switches to the requested version without restarting', async () => {
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   const other = { ...current, id: 'save-b', name: '周三场', version: 9 };

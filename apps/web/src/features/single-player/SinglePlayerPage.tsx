@@ -10,8 +10,10 @@ import { actorStorageKey, SimulationSession } from './session';
 import { loadSimulationWorkspace } from '../lobby/preloadPages';
 import { RoomNotice } from '../notices/Notices';
 import { notify } from '../../shared/ui/useToast';
+import { isSaveRestoreFailure } from './live-storytelling/saveErrors';
 
 const GuestTable = lazy(() => import('./GuestStorytellerPage').then(module => ({ default: module.GuestStorytellerPage })));
+const LiveSaveRecovery = lazy(() => import('./live-storytelling/LiveSaveTitle').then(module => ({ default: module.LiveSaveRecovery })));
 
 type WorkspaceView = Awaited<ReturnType<typeof loadSimulationWorkspace>>['default'];
 
@@ -29,10 +31,11 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
   const title = live ? '线下说书' : '单人模拟';
   const [loaded, setLoaded] = useState<{ owner: UserProfile; session: SimulationSession; Workspace: WorkspaceView }>();
   const [guest, setGuest] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ message: string; recover?(state: SimulationState): void }>();
   const [attempt, setAttempt] = useState(0);
   function enter(owner: UserProfile, state: SimulationState, Workspace: WorkspaceView) {
     if (state.mode !== (live ? 'live-storytelling' : 'manual')) throw new Error('对局模式不匹配，请重新进入。');
+    setError(undefined);
     setLoaded({ owner, Workspace, session: new SimulationSession(state, execute, live ? state.hostId : savedActor(owner.id, state)) });
   }
   async function leaveLiveGame() {
@@ -48,7 +51,7 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
     document.title = `${title} · The TickTale`;
     if (loaded) return;
     let active = true;
-    setError('');
+    setError(undefined);
     async function openSession() {
       // 先核实联机身份，避免游客从旧书签触发账号存档请求。
       const owner = await remoteCurrentProfile(true).catch(error => {
@@ -64,7 +67,13 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
       }
       saveSession(owner);
       // POST 会优先恢复账号的当前存档，仅在没有存档时新建。
-      const response = await (live ? http('/single-player', { mode }) : http('/single-player'));
+      let response;
+      try {
+        response = await (live ? http('/single-player', { mode }) : http('/single-player'));
+      } catch (failure) {
+        if (live && isSaveRestoreFailure(failure)) return { owner, state: null };
+        throw failure;
+      }
       if (!active) return;
       let { state } = simulationResponseSchema.parse(response);
       if (!state && !live) state = simulationResponseSchema.parse(await http('/single-player', { mode })).state;
@@ -77,11 +86,16 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
       await Promise.resolve();
       if (!active) return;
       const [session, { default: Workspace }] = await Promise.all([openSession(), loadSimulationWorkspace()]);
-      if (active && session) enter(session.owner, session.state, Workspace);
+      if (!active || !session) return;
+      if (session.state) enter(session.owner, session.state, Workspace);
+      else setError({
+        message: '无法恢复上次对局。原存档已保留，你可以切换存档或新建对局。',
+        recover: state => enter(session.owner, state, Workspace),
+      });
     })().catch(failure => {
       if (!active) return;
       active = false;
-      setError(failure instanceof Error ? failure.message : `${title}暂时无法打开`);
+      setError({ message: failure instanceof Error ? failure.message : `${title}暂时无法打开` });
     });
     return () => { active = false; };
   }, [attempt, mode, loaded]);
@@ -89,9 +103,10 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
   if (!loaded && !error) return <main className="loading-screen"><LoadingDots label={`正在准备${title}…`} /></main>;
   if (!loaded) return <main className="single-player-loading panel"><BookOpen size={36} /><h1>{title}</h1>
     <RoomNotice mode={live ? 'storyteller' : 'simulation'} setup voice={false} ai={false} />
-    <p role="alert">{error}</p><div className="button-row">
+    <p role="alert">{error?.message}</p><div className="button-row">
       <button className="button button--secondary" onClick={onLeave}>返回大厅</button>
-      <button className="button button--primary" onClick={() => setAttempt(value => value + 1)}>重新连接</button>
+      <button className={error?.recover ? 'button button--secondary' : 'button button--primary'} onClick={() => setAttempt(value => value + 1)}>重新连接</button>
+      {error?.recover && <LiveSaveRecovery onSwitch={error.recover} />}
     </div>
   </main>;
   return <loaded.Workspace session={loaded.session} owner={loaded.owner} onLeave={live ? leaveLiveGame : onLeave}

@@ -21,7 +21,7 @@ type GameOperations = Pick<RoomManager,
   'setVote' | 'advanceVote' | 'setStorytellerMode' | 'retryStoryteller' | 'tick'>;
 
 type GameDeps = Pick<RoomManagerDeps,
-  'registry' | 'random' | 'manualProgression' | 'aiAvailable' | 'gameId' | 'archive' | 'roleMetadata' |
+  'registry' | 'random' | 'manualProgression' | 'restoring' | 'aiAvailable' | 'gameId' | 'archive' | 'roleMetadata' |
   'createGateway' | 'now' | 'liveStorytelling' | 'deliveryRandom' | 'decideStoryteller' | 'repository' |
   'beforeGameStarted' | 'onGameStarted' | 'onGameDealt'>;
 
@@ -66,7 +66,7 @@ export function createGameOperations(deps: GameDeps, rooms: RoomTransactions, ga
       if (prepared.script) prepared.script = normalizeScript(prepared.script, deps.registry);
       prepared.rolePresets = randomRolePresets(prepared, deps.registry, deps.random);
     }
-    return { prepared, starter, ...startSeats(prepared, deps.registry) };
+    return { prepared, starter, ...startSeats(prepared, deps.registry, deps.restoring?.()) };
   }
 
   const gameActor = (room: Room, actorId: AccountId, type: RoomGameCommand['type']): CommandActor => {
