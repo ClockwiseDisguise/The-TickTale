@@ -7,6 +7,33 @@ import { SESSION_KEY } from '../../src/shared/session';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
+it('skips unchanged cards while drafting, voting and selecting a moderation target', async () => {
+  const items = Array.from({ length: 15 }, (_, i) => ({
+    id: String(i), userId: String(i), displayName: '玩家' + i, kind: 'bug', status: 'pending',
+    content: '反馈' + i, createdAt: i + 1, likes: i, liked: false,
+  }));
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(Response.json({ items, pending: 0, limit: 3, bans: [{ userId: '0', displayName: '玩家0' }] }))
+    .mockResolvedValueOnce(Response.json({ liked: true, likes: 2 })));
+  // format 在运行时是 getter，TypeScript 将它声明为方法。
+  const prototype: { readonly format: unknown } = Intl.DateTimeFormat.prototype;
+  const dates = vi.spyOn(prototype, 'format', 'get');
+  render(<FeedbackSquare admin onHome={() => {}} />);
+  await screen.findByText('反馈14');
+  expect(dates).toHaveBeenCalledTimes(15);
+  dates.mockClear();
+  fireEvent.click(screen.getByText('写反馈'));
+  fireEvent.change(screen.getByLabelText('反馈内容'), { target: { value: '草稿' } });
+  expect(dates).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText('点赞，1 赞'));
+  await screen.findByLabelText('取消点赞，2 赞');
+  expect(dates).toHaveBeenCalledTimes(2);
+  expect(screen.getAllByLabelText('禁止该用户反馈')).toHaveLength(14);
+  fireEvent.click(screen.getAllByLabelText('禁止该用户反馈')[0]!);
+  expect(screen.getByText('禁止「玩家1」继续提交反馈？')).toBeTruthy();
+  expect(dates).toHaveBeenCalledTimes(3);
+});
+
 it('combines filters with sorting across lists and resets the cursor', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   const paths: string[] = [];

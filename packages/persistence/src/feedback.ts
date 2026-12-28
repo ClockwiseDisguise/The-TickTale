@@ -112,18 +112,21 @@ export function createPostgresFeedback<T extends PgQueryResultHKT>(db: PgDatabas
             ? sql`(${posts.createdAt}, ${posts.id}) > (${before.createdAt}, ${before.id})`
             : sql`(${posts.createdAt}, ${posts.id}) < (${before.createdAt}, ${before.id})`;
       }
-      const page = await db.select({
+      const pageQuery = db.select({
         ...getTableColumns(posts), displayName: accounts.displayName, likes: count,
         liked: sql<boolean>`exists (select 1 from ${likes} where ${likes.feedbackId} = ${posts.id} and ${likes.userId} = ${user})`,
       }).from(posts).innerJoin(accounts, eq(accounts.id, posts.userId))
         .where(and(mine ? eq(posts.userId, user) : undefined, kind ? eq(posts.kind, kind) : undefined,
           status ? eq(posts.status, status) : undefined, after))
         .orderBy(...order).limit(pageSize + 1).offset(offset);
+      const [page, pendingCount, blockedCount, bannedUsers] = await Promise.all([
+        pageQuery, pending(db, user), blocked(db, user),
+        admin ? db.select({ userId: bans.userId, displayName: accounts.displayName })
+          .from(bans).innerJoin(accounts, eq(accounts.id, bans.userId)) : [],
+      ]);
       return {
         pageSize, items: page.slice(0, pageSize), more: page.length > pageSize,
-        pending: await pending(db, user), blocked: !!await blocked(db, user),
-        bans: admin ? await db.select({ userId: bans.userId, displayName: accounts.displayName })
-          .from(bans).innerJoin(accounts, eq(accounts.id, bans.userId)) : [],
+        pending: pendingCount, blocked: blockedCount > 0, bans: bannedUsers,
       };
     },
     add({ displayName: _name, ...post }) {
