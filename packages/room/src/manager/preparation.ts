@@ -231,6 +231,7 @@ export function createRoomPreparation(deps: PreparationDeps, rooms: RoomTransact
       if (room.seatCount > next.maxPlayers) resizeSeats(room, next.maxPlayers);
       room.script = next;
       room.rolePresets = [];
+      delete room.reservedMinion;
       return true;
     }),
     fillAiSeats: (id, actorId) => fillVacancies(id, actorId),

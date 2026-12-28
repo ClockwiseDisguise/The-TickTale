@@ -4,6 +4,7 @@ import type {
   AccountId, DecisionGateway, DecisionId, PendingDecision, RoleId, RoomId, StorytellerContextSnapshot,
 } from '@ticktale/core';
 import { createDecisionGateway } from '@ticktale/core';
+import { createOfficialRegistry } from '../../characters/src/registry.js';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import {
   createInMemoryJoinThrottle, createInMemoryRoomRepository, createRoomManager,
@@ -135,6 +136,32 @@ async function promptly<T>(operation: Promise<T>): Promise<T> {
 }
 
 describe('room preparation and game start', () => {
+  it('小怪宝局可预留提线木偶，真实发牌和公开准备信息均不暴露预留', async () => {
+    const roles = ['soldier', 'slayer', 'virgin', 'mayor', 'goblin'];
+    const script = { id: 'reserved', name: '小怪宝', roles: [...roles, 'marionette', 'lil-monsta', 'imp'], minPlayers: 5, maxPlayers: 5 };
+    const { manager, roomId } = await prepare({ script, deps: { registry: createOfficialRegistry() } });
+    const initial = await manager.getConfiguration(roomId, host.accountId);
+    expect(initial.canReserveMarionette).toBe(true);
+    const config = { seatCount: 5, times: initial.times, script, reservedMinion: 'marionette' as const,
+      rolePresets: roles.map((role, i) => ({ seat: i + 1, role })) };
+    await expect(manager.startGame(roomId, host.accountId, { ...config,
+      rolePresets: config.rolePresets.map(preset => preset.seat === 4 ? { ...preset, role: 'imp' } : preset),
+    }).completed).rejects.toMatchObject({ code: 'invalid-game-setup' });
+    await manager.startGame(roomId, host.accountId, config).completed;
+    expect(await manager.getConfiguration(roomId, host.accountId)).toMatchObject({
+      reservedMinion: 'marionette', canReserveMarionette: true, readiness: { canStart: true }, setupIssues: [],
+      distribution: { target: { townsfolk: 4, outsider: 0, minion: 1, demon: 0 } },
+    });
+    const dealt = await manager.getGameView(roomId, host.accountId);
+    expect(dealt).toMatchObject({ players: roles.map(role => ({ role })) });
+    for (const viewer of [bob, watcher]) {
+      const setup = await manager.getSetup(roomId, viewer.accountId);
+      expect(setup).not.toHaveProperty('reservedMinion');
+      expect(setup).not.toHaveProperty('canReserveMarionette');
+      expect(await manager.get(roomId, viewer.accountId)).not.toHaveProperty('reservedMinion');
+    }
+  });
+
   it('gives both model and human storyteller the poison already applied during the current night', async () => {
     const registry = createTestRegistry();
     registry.register({ id: 'poisoner', team: 'minion', firstNightOrder: 1, hooks: {

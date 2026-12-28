@@ -1,11 +1,11 @@
 import type { Team } from '../domain/alignment.js';
 import type { RoleId } from '../domain/role.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
-import type { SetupCandidateView } from '../plugin/character-plugin.js';
+import { setupRequirements, type CharacterPlugin, type SetupCandidateView } from '../plugin/character-plugin.js';
 import { validateCharacterContract } from '../plugin/contract.js';
 import { validateSetupKernel } from './game-setup.js';
 import type { GameSetupIssue, GameSetupIssueCode, SetupChoices } from './game-setup.js';
-import { deferredMinionCapacity, deferredSetupDistributions, matchingVirtualSetups, resolveSetupParticipant, setupDistributions } from './setup-character-rules.js';
+import { deferredMinionCapacity, deferredSetupDistributions, isReservableMinion, matchingVirtualSetups, resolveSetupParticipant, setupDistributions } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
 import { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
 import type { SetupComposition, SetupTeam } from './setup-composition.js';
@@ -53,6 +53,7 @@ export function outsiderChoicesFromPresets(presets: readonly SetupSeatWithOutsid
 export interface SetupRequest {
   readonly script: SetupScript;
   readonly seats: readonly SetupSeat[];
+  readonly reservedMinion?: RoleId;
   readonly outsiderChoices?: ReadonlyMap<number, number>;
   /** 角色准备期选择（酒鬼伪装等）；省略时跳过校验。 */
   readonly setupChoices?: SetupChoices;
@@ -105,16 +106,58 @@ export function expectedSetupComposition(
     [...new Set(inPlayRoles)].map((role, index) => ({ seat: index + 1, role })), registry);
 }
 
+/** Only a preview may infer a missing source. A submitted bag must actually contain or match it. */
+function reservationSource(count: number, presets: readonly SetupSeatWithOutsiderAdjustment[], registry: CharacterRegistry,
+  scriptRoles: readonly RoleId[], reserved: RoleId): CharacterPlugin | undefined {
+  const base = baseSetupComposition(count);
+  if (!base || !isReservableMinion(reserved, scriptRoles, registry)) return;
+  let freeMinions = base.minion - 1;
+  let source: CharacterPlugin | undefined;
+  const view = { scriptRoles, seats: presets, registry };
+  const seen = new Set<RoleId>();
+  for (const { role, seat, choices } of presets) {
+    const character = registry.get(role);
+    if (!character || role === reserved || character.team === 'demon' || character.setup?.rules?.includes('replace-good-with-self')) return;
+    if (character.team === 'minion') freeMinions--;
+    if (seen.has(role)) continue;
+    seen.add(role);
+    let resolved: CharacterPlugin;
+    try { resolved = resolveSetupParticipant({ player: { role, seat, alignment: 'good' }, character }, view, choices).character; }
+    catch { return; }
+    freeMinions += resolved.setup?.minionDelta ?? 0;
+    if (resolved.setup?.noStartingDemon && resolved.setup.deferDemonNeighbor) source = resolved;
+  }
+  if (source) return freeMinions >= 0 ? source : undefined;
+  const sources = scriptRoles.map(id => registry.get(id)).filter((role): role is CharacterPlugin =>
+    !!role?.setup?.noStartingDemon && !!role.setup.deferDemonNeighbor && role.id !== reserved);
+  // A virtual Demon adds its own Minion slot. A seated Summoner needs a slot of its own.
+  return sources.find(role => role.setup?.virtual && freeMinions + (role.setup.minionDelta ?? 0) >= 0)
+    ?? sources.find(role => role.team === 'minion' && freeMinions + (role.setup?.minionDelta ?? 0) >= 1);
+}
+
+export function canReserveMinion(script: SetupScript, count: number, presets: readonly SetupSeatWithOutsiderAdjustment[],
+  registry: CharacterRegistry, role: RoleId): boolean {
+  return count >= script.minPlayers && count <= script.maxPlayers
+    && !!reservationSource(count, presets, registry, script.roles, role);
+}
+
 /** Uses numbered presets, including any explicit outsider adjustment already chosen. */
 export function expectedSetupCompositionForSeats(
   playerCount: number, presets: readonly SetupSeatWithOutsiderAdjustment[], registry: CharacterRegistry, scriptRoles?: readonly RoleId[],
+  reservedMinion?: RoleId,
 ): SetupComposition | null {
-  const options = setupOptionsForSeats(playerCount, presets, registry, scriptRoles);
+  if (reservedMinion !== undefined) {
+    const source = reservationSource(playerCount, presets, registry, scriptRoles ?? [], reservedMinion);
+    if (!source) return null;
+    if (!presets.some(p => p.role === source.id)) presets = [...presets, { seat: 0, role: source.id }];
+  }
+  const options = setupOptionsForSeats(playerCount, presets, registry, scriptRoles, reservedMinion);
   return options.length === 1 ? options[0]! : null;
 }
 
 function setupOptionsForSeats(
   playerCount: number, presets: readonly SetupSeatWithOutsiderAdjustment[], registry: CharacterRegistry, scriptRoles?: readonly RoleId[],
+  reservedMinion?: RoleId,
 ): readonly SetupComposition[] {
   const base = baseSetupComposition(playerCount);
   if (!base) return [];
@@ -144,13 +187,13 @@ function setupOptionsForSeats(
       const team = registry.get(preset.role)?.team;
       if (team && team in actual) actual[team as keyof SetupComposition]++;
     }
-    const virtual = matchingVirtualSetups({count:playerCount,actual,active,required,base,choices:outsiderChoicesFromPresets(presets),registry,report:()=>{}},scriptRoles);
+    const virtual = matchingVirtualSetups({count:playerCount,actual,active,required,base,choices:outsiderChoicesFromPresets(presets),registry,report:()=>{},reservedMinion},scriptRoles);
     if (virtual.length > 1) return [];
     active.push(...virtual);
   }
   const options = setupDistributions({
     count: playerCount, active, required, base, choices: outsiderChoicesFromPresets(presets), registry,
-    participants: active,
+    participants: active, reservedMinion,
     report: (code, path, message) => { issues.push({ code, path, message }); },
   });
   return issues.length === 0 ? options : [];
@@ -181,6 +224,7 @@ export function validateSetup(request: SetupRequest, { registry }: SetupDeps): S
       alignment: registry.get(role)?.team === 'minion' || registry.get(role)?.team === 'demon' ? 'evil' : 'good',
     })),
     scriptRoles: request.script.roles,
+    reservedMinion: request.reservedMinion,
     outsiderChoices: request.outsiderChoices,
     setupChoices: request.setupChoices,
   }, registry, { checkAlignments: false, allowUnregisteredScriptRoles: true, allowTravelers: false });
@@ -252,9 +296,10 @@ function modifierPresets(roles: readonly RoleId[], scriptRoles: readonly RoleId[
   for (const [index, role] of roles.entries()) {
     const character = registry.get(role)!;
     let choices: Readonly<Record<string, RoleId>>[] = [{}];
-    if (character.setup?.dynamic) for (const requirement of character.setup.requirements ?? []) {
+    if (character.setup?.dynamic) for (const requirement of setupRequirements(role, view)) {
       const candidates = requirement.candidates(view);
-      choices = choices.flatMap(prior => candidates.map(value => ({ ...prior, [requirement.id]: value })));
+      const selected = choices.flatMap(prior => candidates.map(value => ({ ...prior, [requirement.id]: value })));
+      choices = requirement.optional ? [...choices, ...selected] : selected;
       if (choices.length > 4096) return [];
     }
     const next = new Map<string, SetupSeatWithOutsiderAdjustment[]>();
@@ -292,12 +337,19 @@ function includeRequiredSetupRoles(presets: readonly SetupSeatWithOutsiderAdjust
 /** Resolve setup modifiers before drawing the ordinary roles. Search alternatives,
  * so an impossible Baron draw never poisons all subsequent retries. Failures also
  * record why no plan survived, which the editor surfaces as a readable reason. */
-function searchPoolPlans(script: SetupScript, count: number, registry: CharacterRegistry): PoolPlanSearch {
+function searchPoolPlans(script: SetupScript, count: number, registry: CharacterRegistry, reservedMinion?: RoleId): PoolPlanSearch {
   const none: PoolPlanSearch = {
     plans: [], shortages: [], tooManyModifiers: false, unresolvable: false, negativeSlots: false,
   };
   if (count < script.minPlayers || count > script.maxPlayers) return none;
-  const roles = [...new Set(script.roles)].filter((id) => registry.has(id));
+  if (reservedMinion !== undefined && !isReservableMinion(reservedMinion, script.roles, registry)) return none;
+  const roles = [...new Set(script.roles)].filter(id => {
+    const character = registry.get(id);
+    if (!character) return false;
+    if (reservedMinion === undefined) return true;
+    return id !== reservedMinion && (character.team !== 'demon' || character.setup?.virtual)
+      && !character.setup?.rules?.includes('replace-good-with-self');
+  });
   const modifiers = roles.filter((id) => {
     const setup = registry.get(id)?.setup;
     return setup && (setup.noStartingDemon || setup.virtual || setup.deferredMinionSetup || setup.outsiderDelta !== undefined || setup.minionDelta !== undefined || setup.extraRoles?.length || setup.rules?.length || setup.dynamic);
@@ -346,7 +398,11 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
     if (selected.some(id => registry.get(id)?.setup?.deferredMinionSetup)) continue;
     for (const variant of modifierPresets(selected, script.roles, registry)) {
       const fixed = includeRequiredSetupRoles(variant, script.roles, registry);
-      const options = setupOptionsForSeats(count, fixed, registry);
+      if (hasPrematureNeighbor(fixed, script.roles, registry)) continue;
+      // A seated no-Demon source suppresses virtual matching in the final validator.
+      if (fixed.some(p => registry.get(p.role)?.setup?.virtual)
+        && fixed.some(p => !registry.get(p.role)?.setup?.virtual && registry.get(p.role)?.setup?.noStartingDemon)) continue;
+      const options = setupOptionsForSeats(count, fixed, registry, undefined, reservedMinion);
       if (!options.length) {
         unresolvable = true;
         continue;
@@ -390,8 +446,8 @@ function rolesFromPlans(plans: readonly SetupPoolPlan[]): Set<RoleId> {
 }
 
 /** Raw plans for one player count; shared by random distribution and feasibility queries. */
-export function poolPlans(script: SetupScript, count: number, registry: CharacterRegistry): SetupPoolPlan[] {
-  return [...searchPoolPlans(script, count, registry).plans];
+export function poolPlans(script: SetupScript, count: number, registry: CharacterRegistry, reservedMinion?: RoleId): SetupPoolPlan[] {
+  return [...searchPoolPlans(script, count, registry, reservedMinion).plans];
 }
 
 /** 随机分配也要留下足够的伪装。按角色种类计数，同一身份的多个座位只占一种。 */
@@ -429,22 +485,53 @@ function bluffCapacity(script: SetupScript, registry: CharacterRegistry) {
   };
 }
 
+/** A script can support a player count exclusively through an explicit reservation. */
+function scriptPlanSearch(script: SetupScript, registry: CharacterRegistry) {
+  const enough = bluffCapacity(script, registry);
+  const reservable = script.roles.filter(id => isReservableMinion(id, script.roles, registry));
+  return (count: number) => {
+    const search = searchPoolPlans(script, count, registry);
+    if (enough(count, search)) return { search, supported: true };
+    for (const id of reservable) {
+      const reserved = searchPoolPlans(script, count, registry, id);
+      if (enough(count, reserved)) return { search: reserved, supported: true };
+    }
+    return { search, supported: false };
+  };
+}
+
 /** 在剧本声明的范围内寻找平台支持的最高人数，允许人数配比有间隔。 */
 export function scriptPlayerLimit(script: SetupScript, registry: CharacterRegistry): number | null {
-  const enough = bluffCapacity(script, registry);
+  const search = scriptPlanSearch(script, registry);
   for (let count = Math.min(script.maxPlayers, 15); count >= Math.max(script.minPlayers, 5); count--) {
-    if (enough(count, searchPoolPlans(script, count, registry))) return count;
+    if (search(count).supported) return count;
   }
   return null;
+}
+
+/** Existing saves may still have a placeholder seat. Do not create any more of them. */
+function hasPrematureNeighbor(seats: readonly SetupSeatWithOutsiderAdjustment[], scriptRoles: readonly RoleId[], registry: CharacterRegistry) {
+  if (!seats.some(p => registry.get(p.role)?.setup?.rules?.includes('demon-neighbor'))) return false;
+  const view = { scriptRoles, seats, registry };
+  return seats.some(({ role, seat, choices }) => {
+    const character = registry.get(role);
+    if (!character) return false;
+    const setup = resolveSetupParticipant({ player: { seat, role, alignment: 'good' }, character }, view, choices).character.setup;
+    return setup?.noStartingDemon && setup.deferDemonNeighbor;
+  });
 }
 
 /** Without a seat, query complete pool plans. During manual editing an incomplete
  * table may need several changes, so only enforce constraints on this assignment. */
 export function feasibleSetupRoles(script: SetupScript, count: number, registry: CharacterRegistry,
-  edit?: { readonly seat: number; readonly presets: readonly SetupSeatWithOutsiderAdjustment[] }): ReadonlySet<RoleId> {
+  edit?: { readonly seat: number; readonly presets: readonly SetupSeatWithOutsiderAdjustment[]; readonly reservedMinion?: RoleId }): ReadonlySet<RoleId> {
   if (!edit) return rolesFromPlans(poolPlans(script, count, registry));
-  const { seat, presets } = edit;
+  const { seat, presets, reservedMinion } = edit;
   const other = presets.filter(preset => preset.seat !== seat);
+  const canSeatDemon = script.roles.some(id => {
+    const candidate = registry.get(id);
+    return candidate?.team === 'demon' && !candidate.setup?.virtual;
+  }) && (other.length < count - 1 || other.some(p => registry.get(p.role)?.team === 'demon'));
   const constraints = registry.interactions?.all().filter(rule => rule.hooks.setupAllowed) ?? [];
   return new Set(script.roles.filter(role => {
     const character = registry.get(role);
@@ -452,9 +539,12 @@ export function feasibleSetupRoles(script: SetupScript, count: number, registry:
     const repeated = character.setup?.rules?.some(rule => rule === 'replace-minions-with-self' || rule === 'majority-self');
     if (!repeated && other.filter(preset => preset.role === role).length >= (character.setup?.maxInstances ?? 1)) return false;
     const seats = [...other, { seat, role }];
+    if (reservedMinion !== undefined && !canReserveMinion(script, count, seats, registry, reservedMinion)) return false;
+    if (hasPrematureNeighbor(seats, script.roles, registry)) return false;
+    if (character.setup?.rules?.includes('demon-neighbor') && !canSeatDemon) return false;
     const view = { scriptRoles: script.roles, seats, registry };
     if (constraints.some(rule => rule.hooks.setupAllowed?.(view) === false)) return false;
-    const expected = expectedSetupCompositionForSeats(count, seats, registry, script.roles);
+    const expected = expectedSetupCompositionForSeats(count, seats, registry, script.roles, reservedMinion);
     return !expected || other.filter(preset => registry.get(preset.role)?.team === character.team).length < expected[character.team as SetupTeam];
   }));
 }
@@ -494,7 +584,7 @@ const SETUP_TEAM_LABELS: Readonly<Record<SetupTeam, string>> = {
  */
 export function scriptFeasibility(script: SetupScript, registry: CharacterRegistry): ScriptFeasibility {
   const players: ScriptFeasibilityPlayerCount[] = [];
-  const enough = bluffCapacity(script, registry);
+  const plans = scriptPlanSearch(script, registry);
   let playerLimit: number | null = null;
   for (let count = 5; count <= 15; count += 1) {
     if (count < script.minPlayers || count > script.maxPlayers) {
@@ -504,8 +594,7 @@ export function scriptFeasibility(script: SetupScript, registry: CharacterRegist
       });
       continue;
     }
-    const search = searchPoolPlans(script, count, registry);
-    const supported = enough(count, search);
+    const { search, supported } = plans(count);
     if (supported) playerLimit = count;
     if (!search.plans.length && !search.tooManyModifiers) {
       players.push({ players: count, playable: false, reason: unplayableReason(search), roles: [], shortages: search.shortages });
@@ -538,7 +627,7 @@ function scriptRequirementGaps(script: SetupScript, registry: CharacterRegistry)
     const character = registry.get(role);
     if (!character) continue;
     for (const requirement of character.setup?.requirements ?? []) {
-      if (requirement.kind === 'seat') continue;
+      if (requirement.kind === 'seat' || requirement.optional) continue;
       let candidates: readonly RoleId[];
       try {
         candidates = requirement.candidates({ scriptRoles: script.roles, seats: [], registry });

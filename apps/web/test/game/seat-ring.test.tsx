@@ -120,15 +120,17 @@ describe('seat ring', () => {
   });
 
   it('offers the Alchemist ability in the seat corner and shows the selected Minion', () => {
-    const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [{ seat: 1, id: 'ability', prompt: '炼金术士能力', candidates: ['Poisoner'], value: 'Poisoner' }] });
+    const snapshot = hostSnapshot({ phase: 'setup', setupChoices: [{ seat: 1, id: 'ability', prompt: '炼金术士能力', candidates: ['Baron'], value: 'Baron', optional: true }] });
     snapshot.secretSeats[0] = { id: 's1', presetRole: 'Alchemist', trueFaction: 'good', drunk: false, poisoned: false };
     const change = vi.fn();
     const props = { snapshot, selection: null, onChoose() {}, onSeat() {}, onManage() {}, onPerceivedRole: change, now: 0 };
     const view = render(<SeatRing {...props} />);
     const marker = screen.getByRole('button', { name: '设置1号炼金术士能力' });
-    expect(marker.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Poisoner.webp');
+    expect(marker.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Baron.webp');
     fireEvent.click(marker);
     expect(change).toHaveBeenCalledWith(snapshot.seats[0]);
+    view.rerender(<SeatRing {...props} snapshot={{ ...snapshot, setupChoices: [] }} />);
+    expect(screen.queryByRole('button', { name: '设置1号炼金术士能力' })).toBeNull();
     view.rerender(<SeatRing {...props} snapshot={{ ...snapshot, rolesDealt: true }} />);
     expect(screen.queryByRole('button', { name: '设置1号炼金术士能力' })).toBeNull();
   });

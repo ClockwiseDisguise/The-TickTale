@@ -58,7 +58,8 @@ it('restores seats, presets and independent copies after a cold start and reject
   try {
     const first = state(await service.create(owner, { mode }));
     const memberId = first.actors.find(m => m.seat === 1)!.id;
-    const draft: LiveDraft = { ...config, rolePresets: [{ seat: 1, role: 'soldier' }] };
+    const draft: LiveDraft = { ...config, script: { ...config.script, roles: [...roles, 'marionette', 'lil-monsta'] },
+      rolePresets: [{ seat: 1, role: 'soldier' }], reservedMinion: 'marionette' };
     const edited = state(await service.operate(owner, first.id, { type: 'prepare', draft, expectedVersion: 1 }));
     expect(edited.liveSave?.name).toBe('周末桌');
     await expect(service.operate(owner, first.id, { type: 'prepare', draft, expectedVersion: 1 }))
@@ -71,9 +72,11 @@ it('restores seats, presets and independent copies after a cold start and reject
     const resumed = state(await service.mine(owner, mode));
     expect(resumed.liveSave).toEqual(original.liveSave);
     expect(resumed.liveDraft?.rolePresets).toEqual([{ seat: 2, role: 'soldier' }]);
+    expect(resumed.liveDraft?.reservedMinion).toBe('marionette');
     expect(resumed.actors.find(m => m.seat === 2)?.name).toBe('小满');
     const copied = state(await service.manageSave(owner, { type: 'copy', ...key(resumed) }));
-    expect(copied.liveDraft).toMatchObject({ script: config.script, rolePresets: [] });
+    expect(copied.liveDraft).toMatchObject({ script: draft.script, rolePresets: [] });
+    expect(copied.liveDraft).not.toHaveProperty('reservedMinion');
     expect(copied.actors.find(m => m.seat === 2)?.name).toBe('小满');
     expect(copied.liveSave!.id).not.toBe(resumed.liveSave!.id);
     expect((await service.manageSave(owner, { type: 'open', ...key(resumed) })).state?.liveDraft).toEqual(resumed.liveDraft);

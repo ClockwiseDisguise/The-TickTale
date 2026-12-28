@@ -2,7 +2,7 @@ import type {
   CharacterRegistry, RandomSource, RoleId, SetupCandidateView, SetupChoices, SetupIssue, SetupRequirement,
   SetupSeat, SetupScript,
 } from '@ticktale/core';
-import { setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, scriptPlayerLimit, validateSetup } from '@ticktale/core';
+import { canReserveMinion, setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, randomSetupPresets, scriptPlayerLimit, validateSetup } from '@ticktale/core';
 import { copyAiSpeechConfig } from './ai-speech.js';
 import { DEFAULT_TIMES } from './timing.js';
 import { RoomError } from './errors.js';
@@ -159,20 +159,16 @@ export function roomReadiness(room: Room, registry: CharacterRegistry): RoomStar
   const complete = script !== null && seatCountInRange && allSeatsPreset;
   const assignment: SetupSeat[] = seats.map((seat) => ({ seat, role: presets.get(seat)! }));
   // 已选设置参与配比校验；尚未填写的必选项只阻止开局，不使座位表失效。
-  const assignmentValid = script !== null && complete && validateSetup({
+  const validation = complete && validateSetup({
     script: toSetupScript(script),
     seats: assignment,
+    reservedMinion: room.reservedMinion,
     setupChoices: setupChoices(room),
     outsiderChoices: outsiderChoicesFromPresets(room.rolePresets),
-  }, { registry }).issues.every(issue => issue.code === 'setup-choice-required');
+  }, { registry });
+  const assignmentValid = validation && validation.issues.every(issue => issue.code === 'setup-choice-required');
   const pending = pendingChoices(room, registry);
-  const choicesSettled = script !== null && assignmentValid && pending.length === 0
-    && validateSetup({
-      script: toSetupScript(script),
-      seats: assignment,
-      setupChoices: setupChoices(room),
-      outsiderChoices: outsiderChoicesFromPresets(room.rolePresets),
-    }, { registry }).ok;
+  const choicesSettled = validation && validation.ok && pending.length === 0;
   return {
     scriptSelected,
     seatCountInRange,
@@ -209,6 +205,7 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
         const value = preset.choices?.[requirement.id];
         return {
           id: requirement.id,
+          ...(requirement.optional ? { optional: true as const } : {}),
           ...(requirement.kind === 'seat' ? { kind: 'seat' as const } : {}),
           prompt: requirement.prompt,
           candidates: evaluateRequirementCandidates(requirement, view),
@@ -222,17 +219,22 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
     const team = registry.get(preset.role)?.team;
     if (team && team in current) current[team as keyof typeof current]++;
   }
-  const target = expectedSetupCompositionForSeats(room.seatCount, rolePresets, registry, room.script?.roles);
+  const { reservedMinion } = room;
+  const canReserveMarionette = reservedMinion === 'marionette'
+    || !!room.script && canReserveMinion(room.script, room.seatCount, rolePresets, registry, 'marionette');
+  const target = expectedSetupCompositionForSeats(room.seatCount, rolePresets, registry, room.script?.roles, reservedMinion);
   const setupIssues = room.script && rolePresets.length === room.seatCount
-    ? validateSetup({ script: toSetupScript(room.script), seats: rolePresets, setupChoices: setupChoices(room),
+    ? validateSetup({ script: toSetupScript(room.script), seats: rolePresets, reservedMinion, setupChoices: setupChoices(room),
       outsiderChoices: outsiderChoicesFromPresets(rolePresets),
     }, { registry }).issues
     : [];
   const presetCandidates = seatNumbers(room).map(seat => ({ seat, roles: room.script
-    ? [...feasibleSetupRoles(room.script, room.seatCount, registry, { seat, presets: rolePresets })] : [] }));
+    ? [...feasibleSetupRoles(room.script, room.seatCount, registry, { seat, presets: rolePresets, reservedMinion })] : [] }));
   return {
     ...roomSetupView(room, registry),
     confirmRoutineActions: room.confirmRoutineActions ?? true,
+    ...(reservedMinion ? { reservedMinion } : {}),
+    ...(canReserveMarionette ? { canReserveMarionette } : {}),
     distribution: { current, target }, setupIssues, presetCandidates,
     rolePresets,
     pendingChoices: pendingChoices(room, registry),
@@ -283,6 +285,7 @@ export function startSeats(
   const validation = validateSetup({
     script: toSetupScript(script),
     seats: assignment,
+    reservedMinion: room.reservedMinion,
     setupChoices: choices,
     outsiderChoices,
   }, { registry });

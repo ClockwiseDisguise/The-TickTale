@@ -3,7 +3,7 @@ import type { RoleId } from '../domain/role.js';
 import { setupRequirements, type SetupCandidateView } from '../plugin/character-plugin.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import { validateCharacterContract } from '../plugin/contract.js';
-import { deferredMinionCapacity, evaluateSetupRules, matchingVirtualSetups, resolveSetupParticipant } from './setup-character-rules.js';
+import { deferredMinionCapacity, evaluateSetupRules, isReservableMinion, matchingVirtualSetups, resolveSetupParticipant } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
 import { baseSetupComposition } from './setup-composition.js';
 import type { SetupComposition } from './setup-composition.js';
@@ -20,6 +20,8 @@ export type SetupChoices = ReadonlyMap<number, Readonly<Record<string, RoleId>>>
 export interface GameSetupInput {
   readonly players: readonly SetupPlayer[];
   readonly scriptRoles: readonly RoleId[];
+  /** 无初始恶魔时预留的爪牙，尚未指定座位。 */
+  readonly reservedMinion?: RoleId;
   /** 按角色拥有者的座位保存，例如教父显式选择 -1 或 +1 外来者。 */
   readonly outsiderChoices?: ReadonlyMap<number, number>;
   /** 角色 `setup.requirements` 的值；提供（哪怕为空 Map）即强制检查缺值。 */
@@ -117,6 +119,14 @@ export function validateSetupKernel(
     participants.push({ player, character });
   }
   participants.sort((a, b) => a.player.seat - b.player.seat);
+  const { reservedMinion } = input;
+  if (reservedMinion !== undefined) {
+    if (!isReservableMinion(reservedMinion, input.scriptRoles, registry)) {
+      report('invalid-setup-choice', 'reservedMinion', 'only a Demon-neighbor Minion on the script can be reserved');
+    } else if (participants.some(({ player }) => player.role === reservedMinion)) {
+      report('duplicate-role', 'reservedMinion', 'reserved Minion already occupies a seat', { role: reservedMinion });
+    }
+  }
   validateSetupChoices(input, participants, registry, report);
   const deferred = participants.some(p => p.character.setup?.deferredMinionSetup);
   const view: SetupCandidateView = { scriptRoles: input.scriptRoles, seats: participants.map(p => p.player), registry };
@@ -163,10 +173,11 @@ export function validateSetupKernel(
     report('impossible-composition', 'scriptRoles', 'the script needs enough distinct minions for the deferred allocation');
   }
   if (!base) report('invalid-player-count', 'players', 'setup requires 5–15 non-traveler players');
-  const virtual = matchingVirtualSetups({count,actual,participants,active,required,base,choices:input.outsiderChoices,registry,report},input.scriptRoles);
+  const context = {actual, participants, active, required, base, choices: input.outsiderChoices, registry, report, reservedMinion};
+  const virtual = matchingVirtualSetups({count, ...context}, input.scriptRoles);
   if (virtual.length > 1) report('conflicting-setup-rules', 'scriptRoles', 'multiple virtual abilities match the selected setup');
   if (virtual.length === 1) active.push(virtual[0]!);
-  const expected = evaluateSetupRules({ participants, active, required, actual, base, choices: input.outsiderChoices, registry, report, checkAlignments: policy.checkAlignments });
+  const expected = evaluateSetupRules({ ...context, checkAlignments: policy.checkAlignments });
   if (base && expected.length === 0) report('impossible-composition', 'players', 'setup modifiers leave no nonnegative seat-conserving composition');
   if (expected.length > 0 && !expected.some((target) =>
     target.townsfolk === actual.townsfolk && target.outsider === actual.outsider &&
@@ -199,7 +210,7 @@ function validateSetupChoices(
 
   for (const { player } of participants) {
     seatsWithRoles.add(player.seat);
-    const requirements = setupRequirements(player.role, view);
+    const requirements = setupRequirements(player.role, view, 'validate');
     const declared = new Set(requirements.map((requirement) => requirement.id));
     const chosen = choicesBySeat.get(player.seat);
 

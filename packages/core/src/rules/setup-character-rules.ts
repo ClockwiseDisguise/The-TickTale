@@ -19,6 +19,7 @@ export function resolveSetupParticipant(owner: SetupParticipant, view: SetupCand
 }
 
 interface SetupRuleContext {
+  readonly reservedMinion?: RoleId;
   readonly participants: readonly SetupParticipant[];
   readonly active: readonly SetupParticipant[];
   readonly required: ReadonlySet<RoleId>;
@@ -28,6 +29,13 @@ interface SetupRuleContext {
   readonly registry: CharacterRegistry;
   readonly report: SetupIssueReporter;
   readonly checkAlignments?: boolean;
+}
+
+/** A reserved Minion has no seat, identity choices, or active abilities until a Demon exists. */
+export function isReservableMinion(role: RoleId, scriptRoles: readonly RoleId[], registry: CharacterRegistry): boolean {
+  const character = registry.get(role);
+  return scriptRoles.includes(role) && character?.team === 'minion' && !character.setup?.virtual
+    && !!character.setup?.rules?.includes('demon-neighbor') && validateCharacterContract(character).ok;
 }
 
 interface SetupCompositionContext extends Omit<SetupRuleContext, 'participants' | 'actual' | 'checkAlignments'> {
@@ -92,6 +100,10 @@ export function evaluateSetupRules(ctx: SetupRuleContext): SetupDistribution[] {
   if (ctx.checkAlignments !== false && evilTownsfolk && ctx.participants.filter(({ player, character }) => character.team === 'townsfolk' && player.alignment === 'evil').length !== 1) {
     ctx.report('evil-townsfolk-count', 'players', 'setup requires exactly one evil townsfolk');
   }
+  if (deferred && ctx.reservedMinion !== undefined) {
+    ctx.report('conflicting-setup-rules', 'reservedMinion', 'cannot reserve a Minion during deferred Minion allocation');
+    return [];
+  }
   if (deferred) return ctx.base ? deferredSetupDistributions(Object.values(ctx.actual).reduce((sum,n) => sum+n,0)) : [];
   checkNeighbors(ctx);
   checkTopology(ctx);
@@ -121,12 +133,22 @@ function checkTopology(ctx: SetupRuleContext): void {
 /** 配比查询与两种校验入口共享的唯一数学内核；缺少完整指派时不猜军团配比。 */
 export function setupDistributions(ctx: SetupCompositionContext): SetupDistribution[] {
   const profiles = compositionProfiles(ctx.active);
+  if (ctx.reservedMinion !== undefined) {
+    if (profiles.length || !ctx.active.some(({ character }) => character.setup?.noStartingDemon && character.setup.deferDemonNeighbor)) {
+      ctx.report('conflicting-setup-rules', 'reservedMinion', 'a reserved Minion requires a setup that defers Demon neighbors');
+      return [];
+    }
+    if (ctx.active.some(owner => hasRule(owner, 'replace-good-with-self'))) {
+      ctx.report('setup-interaction-conflict', 'reservedMinion', 'a reserved Minion cannot replace a collective good character');
+      return [];
+    }
+  }
   if (profiles.length > 1) ctx.report('conflicting-setup-rules', 'setup.rules', 'multiple whole-composition rules are active');
   const profile = profiles[0];
   const noEvil = profile?.rule === 'no-evil-characters';
 
   let outsiderDeltas = [0];
-  let minionDelta = 0;
+  let minionDelta = ctx.reservedMinion === undefined ? 0 : -1;
   let anyOutsiders = false;
   let hasCountAdjustment = false;
   const choiceSeats = new Set<number>();

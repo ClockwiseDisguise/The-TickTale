@@ -192,6 +192,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     const deferred = created.players.some(player => registry.get(player.role)?.setup?.deferredMinionSetup);
     const dealtRoles = new Map(created.players.map(player => [player.seat,player.role]));
     let dealt: ReadonlyMap<number,PlayerKnownIdentity>;
+    let inDeal = true;
     let inPreSetup = false;
     const pluginStates = new Map<number, PluginState>(
       created.players.map((player) => [player.seat, {}]),
@@ -221,6 +222,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       beforeInformation: deps.beforeInformation,
       onPublicAnnouncement: deps.onPublicAnnouncement,
       scriptRoles: request.script.roles,
+      inDeal: () => inDeal,
       inPreSetup: () => inPreSetup,
       onWinCheck: () => gameLoop.checkWin(),
       activeNightControl: (seat,role,grant) => activeNightScheduler?.controlFor(seat,role,grant),
@@ -305,6 +307,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         await ctx.interactions.onAbilityAcquired();
       }
       dealt = await dealIdentities(created, registry, contexts.buildContext, deferred ? 'provisional' : 'deal');
+      inDeal = false;
       deps.onDealt?.(dealt);
       for (const [seat,known] of dealt) recordIdentity(created,seat,known);
       if (deps.deferFirstNight) {
@@ -578,6 +581,7 @@ function createInitialState(
     {
       script: request.script,
       seats: request.seats,
+      reservedMinion: request.reservedMinion,
       outsiderChoices: request.outsiderChoices,
       setupChoices: request.setupChoices,
     },
@@ -618,6 +622,8 @@ function createInitialState(
 
   const state: GameState = {
     gameId: request.gameId,
+    // 以对局标记交给延迟入场的相克处理，选定邻座后由该规则消费一次。
+    ...(request.reservedMinion ? { ruleState: { [`${request.reservedMinion}.deferred.pending`]: true } } : {}),
     ...(validated.virtualRoles?.length ? {grantedAbilities:validated.virtualRoles.map(role=>({
       id:`${request.gameId}:setup:${role}` as AbilityInstanceId,seat:0,role,mode:'actual' as const,
       statePath:['setupVirtual',role],impairmentMode:'none' as const,persistAfterOwnerDeath:true,

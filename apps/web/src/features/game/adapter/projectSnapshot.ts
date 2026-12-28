@@ -266,6 +266,7 @@ export function projectSnapshot({
     rolesDealt: !!game,
     canRandomize: local?.canRandomize,
     ...(isStoryteller && configuration ? {
+      ...(!game ? { canReserveMarionette: configuration.canReserveMarionette, reservedMinion: configuration.reservedMinion } : {}),
       distribution: configuration.distribution,
       setupIssues: configuration.setupIssues?.map(issue => ({ ...issue, ...(issue.role ? { role: uiRole(issue.role) } : {}) })),
       presetCandidates: configuration.presetCandidates?.map(item => ({ ...item, roles: item.roles.map(uiRole) })),

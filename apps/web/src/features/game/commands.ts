@@ -41,6 +41,7 @@ export interface CommandMap {
   preset: { type: 'preset'; id: string; text: string };
   roleChoice: { type: 'roleChoice'; id: string; key: string; text: string };
   outsiderAdjustment: { type: 'outsiderAdjustment'; id: string; value: number };
+  reserveMarionette: { type: 'reserveMarionette'; enabled: boolean };
   randomize: { type: 'randomize' };
   distribute: { type: 'distribute' };
 

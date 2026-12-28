@@ -46,7 +46,7 @@ export interface RoleLifecycleDeps {
   readonly state: GameState;
   readonly registry: CharacterRegistry;
   readonly pluginStates: ReadonlyMap<number, PluginState>;
-  readonly deps: Pick<ContextFactoryDeps, 'inPreSetup' | 'onIdentityKnown' | 'beforeInformation' | 'activeNightControl'>;
+  readonly deps: Pick<ContextFactoryDeps, 'inDeal' | 'inPreSetup' | 'onIdentityKnown' | 'beforeInformation' | 'activeNightControl'>;
   readonly onRoleChanged?: (seat: number, known: PlayerKnownIdentity) => void;
   readonly runtime: ContextRuntime;
   readonly effects: Pick<EffectRuntime, 'release'>;
@@ -105,7 +105,7 @@ export function createRoleLifecycle(deps: RoleLifecycleDeps): RoleLifecycle {
     const previous = previousAbility.instanceId;
     const belongs = (id: string) => id === previous || id.startsWith(previous + ':');
     const memory = pluginStates.get(seat);
-    if (memory && factoryDeps.inPreSetup?.()) {
+    if (memory && (factoryDeps.inDeal?.() || factoryDeps.inPreSetup?.())) {
       // Ordinary abilities have yet to start. Only this seat's discarded deal data exists.
       for (const key of Object.keys(memory)) delete memory[key];
     } else if (memory) delete memory.usesRemaining;
@@ -236,6 +236,7 @@ export function createRoleLifecycle(deps: RoleLifecycleDeps): RoleLifecycle {
     context: PluginContext, plan: readonly PlannedMutation[], night: NightControl, deliverOverride: boolean,
     setupDependencies?: ReadonlySet<AbilityInstanceId>,
   ): Promise<ReadonlyMap<number, PlayerKnownIdentity>> {
+    const dealing = factoryDeps.inDeal?.();
     const preSetup = context.inPreSetup;
     const oldSilences = new Map(plan.map(p => [p.seat, (state.silencedAbilities ?? []).filter(r =>
       r.untilDeparture && r.sourceInstance === p.previousAbility.instanceId)]));
@@ -250,7 +251,7 @@ export function createRoleLifecycle(deps: RoleLifecycleDeps): RoleLifecycle {
     committingRoles = true;
     try {
       await applyRoleChanges(state, { registry, buildContext }, plan, { getActionId: runtime.getActionId }, change => cleanupPreviousRole(change, { setupDependencies }),
-        change => !preSetup && assignedIdentities.get(change.seat)?.setup?.started !== false);
+        change => !dealing && !preSetup && assignedIdentities.get(change.seat)?.setup?.started !== false);
       for (const entry of carriedUses) runtime.pluginStateFor(entry.seat).usesRemaining = entry.uses;
       for (const previous of plan) {
         const records = oldSilences.get(previous.seat);
@@ -264,6 +265,8 @@ export function createRoleLifecycle(deps: RoleLifecycleDeps): RoleLifecycle {
         const instance = abilityIdentityFor(change.player).instanceId;
         versions.set(change.seat, instance);
         if (change.before !== change.nextRole) {
+          // 原角色的认知预设不能作为新角色的认知答案。
+          if (dealing && state.setup.setupChoices instanceof Map) state.setup.setupChoices.delete(change.seat);
           const prior = assignedIdentities.get(change.seat);
           if (prior) settleSetup(prior);
           const record: AssignedIdentity = { instance, afterSeq };
@@ -295,7 +298,9 @@ export function createRoleLifecycle(deps: RoleLifecycleDeps): RoleLifecycle {
         if (change.before === change.nextRole || !isCurrent(change)) continue;
         const record = assignedIdentities.get(change.seat)!;
         record.setup!.started = true;
-        const known = await registry.get(change.nextRole)?.hooks.onSetup?.(buildContext(change.player, setupOptions));
+        const hooks = registry.get(change.nextRole)?.hooks;
+        const setup = dealing ? hooks?.onDealIdentity : hooks?.onSetup;
+        const known = await setup?.(buildContext(change.player, setupOptions));
         if (known && isCurrent(change)) record.known = known;
         settleSetup(record);
       }
@@ -308,6 +313,8 @@ export function createRoleLifecycle(deps: RoleLifecycleDeps): RoleLifecycle {
       }
       throw cause;
     }
+    // 发牌时的身份由 onDealt 统一送达，换角和转阵营监听器尚未启用。
+    if (dealing) return result();
     for (const change of plan) {
       if (!isCurrent(change)) continue;
       const { player, seat, nextRole, before, beforeAlignment, alignment } = change;

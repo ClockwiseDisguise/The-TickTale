@@ -1,4 +1,4 @@
-import { outsiderAdjustmentAlternatives, randomSetupPresets, scriptPlayerLimit } from '@ticktale/core';
+import { canReserveMinion, outsiderAdjustmentAlternatives, randomSetupPresets, scriptPlayerLimit } from '@ticktale/core';
 import type { RandomSource } from '@ticktale/core';
 import { TIME_FIELDS } from '@ticktale/protocol';
 import type { ScriptDto, SnapshotDto, StartConfigurationDto } from '@ticktale/protocol';
@@ -32,6 +32,7 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     seatCount: initial.room.seatCount,
     seatIds: followMembers ? memberSeatKeys(initial) : initial.room.seatIds ? [...initial.room.seatIds] : undefined,
     script: initial.setup.script ? structuredClone(initial.setup.script) : null,
+    ...(initial.configuration?.reservedMinion ? { reservedMinion: initial.configuration.reservedMinion } : {}),
     times: initial.setup.times ? { ...initial.setup.times } : { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
     rolePresets: (initial.configuration?.rolePresets ?? []).map(({ seat, role, choices, outsiderAdjustment }) => ({
       seat, role, ...(choices ? { choices: { ...choices } } : {}), ...(outsiderAdjustment === undefined ? {} : { outsiderAdjustment }),
@@ -71,13 +72,26 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     draft.seatIds = [...nextIds];
     draft.seatCount = next.room.seatCount;
     draft.rolePresets = draft.rolePresets.filter(preset => registry.has(preset.role) && draft.script?.roles.includes(preset.role));
+    if (draft.reservedMinion && (!draft.script || !canReserveMinion(draft.script, draft.seatCount, draft.rolePresets, registry, draft.reservedMinion))) {
+      delete draft.reservedMinion;
+    }
     prunePreparationChoices(draft, registry);
   }
   sync(initial);
   return {
     inspect, sync,
     read: () => structuredClone(draft),
-    script(script: ScriptDto) { draft.script = structuredClone(script); draft.rolePresets = []; },
+    script(script: ScriptDto) {
+      draft.script = structuredClone(script);
+      draft.rolePresets = [];
+      delete draft.reservedMinion;
+    },
+    reserveMarionette(enabled: boolean) {
+      if (!enabled) delete draft.reservedMinion;
+      else if (draft.script && canReserveMinion(draft.script, draft.seatCount, draft.rolePresets, registry, 'marionette')) {
+        draft.reservedMinion = 'marionette';
+      }
+    },
     preset(seat: number, role?: string) {
       if (!draft.script || seat < 1 || seat > draft.seatCount) return;
       if (role && !inspect().presetCandidates?.find(item => item.seat === seat)?.roles.includes(role)) return;
@@ -91,8 +105,13 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     choice(seat: number, key: string, value: string) {
       const preset = draft.rolePresets.find(item => item.seat === seat);
       const requirement = preparationChoices(draft, registry).find(item => item.seat === seat)?.requirements.find(item => item.id === key);
-      if (!preset || !requirement?.candidates.includes(value)) return;
-      preset.choices = { ...preset.choices, [key]: value };
+      if (!preset || !requirement) return;
+      if (!value && requirement.optional) {
+        const { [key]: _, ...remaining } = preset.choices ?? {};
+        preset.choices = remaining;
+      } else if (requirement.candidates.includes(value)) {
+        preset.choices = { ...preset.choices, [key]: value };
+      } else return;
       prunePreparationChoices(draft, registry);
     },
     outsiderAdjustment(seat: number, value: number) {
@@ -108,13 +127,14 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     },
     randomize() {
       if (!draft.script) return;
-      const presets = randomSetupPresets(draft.script, draft.seatCount, registry, random);
+      const presets = randomSetupPresets(draft.script, draft.seatCount, registry, random, draft.reservedMinion);
       if (presets) draft.rolePresets = presets;
     },
     submission(): StartConfigurationDto {
       const { readiness, rolePresets } = inspect();
       if (!readiness.canStart || !draft.script) throw new Error('请先完成开场检查');
       return structuredClone({ seatCount: draft.seatCount, script: draft.script, times: draft.times,
+        ...(draft.reservedMinion ? { reservedMinion: draft.reservedMinion } : {}),
         rolePresets: rolePresets.map(({ requirements: _, outsiderAdjustmentOptions: __, ...preset }) => preset),
       });
     },

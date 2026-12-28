@@ -48,6 +48,7 @@ export function createGameOperations(deps: GameDeps, rooms: RoomTransactions, ga
     if (current.storyteller.kind === 'ai' && configuration) throw new RoomError('forbidden', 'AI room configuration is server-generated');
     if (sessions.has(current.id)) throw new RoomError('game-already-started', 'a game session already exists for this room');
     const prepared = cloneRoom(current);
+    prepared.reservedMinion = configuration?.reservedMinion;
     const starter = requireMember(prepared, actorId);
     if (configuration) {
       if (configuration.seatCount !== current.seatCount) throw new RoomError('invalid-game-setup', '座位人数已变化，请重新核对配置');
@@ -186,6 +187,7 @@ export function createGameOperations(deps: GameDeps, rooms: RoomTransactions, ga
             gameId,
             script: { roles: [...script.roles], minPlayers: script.minPlayers, maxPlayers: script.maxPlayers },
             seats,
+            reservedMinion: prepared.reservedMinion,
             setupChoices,
             outsiderChoices,
             options: { spectatorVisibility: current.spectatorVisibility },

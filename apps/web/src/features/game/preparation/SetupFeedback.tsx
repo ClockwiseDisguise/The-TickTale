@@ -84,7 +84,7 @@ export function SetupIssues({ snapshot, seatsDirty = false }: { snapshot: RoomSn
   // 改人数会重新计算配比，先提示确认人数，避免按旧座位数指导选角。
   const countHint = seatsDirty ? '座位人数尚未生效，请在人数框旁点击「确认」或「取消」。' : seatCountHint(snapshot);
   if (countHint) return <div className="game-callout game-callout--warning" role="status"><p>{countHint}</p></div>;
-  const pending = snapshot.setupChoices.filter(choice => !choice.value && choice.candidates.length > 0);
+  const pending = snapshot.setupChoices.filter(choice => !choice.optional && !choice.value && choice.candidates.length > 0);
   const issues = [...new Set(snapshot.setupIssues
     ?.filter(issue => issue.code !== 'setup-choice-required' || !pending.some(choice => choice.seat === issue.seat))
     .map(issue => describeIssue(issue, snapshot)))];

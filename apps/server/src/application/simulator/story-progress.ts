@@ -143,6 +143,7 @@ export class StoryProgress {
         }
       }
       if (!data.draft && source.draft) data.draft = { ...source.draft, rolePresets: [] };
+      if (data.draft) delete data.draft.reservedMinion;
       data.customName = true;
     }
     return new StoryProgress({
@@ -178,7 +179,8 @@ export class StoryProgress {
     if (draft.seatCount !== mapped.seatCount || (draft.seatIds && draft.seatIds.some((id, i) => id !== mapped.seatIds?.[i]))) {
       throw new SinglePlayerError(409, 'version-conflict');
     }
-    if (new Set(draft.rolePresets.map(p => p.seat)).size !== draft.rolePresets.length ||
+    if ((draft.reservedMinion && !draft.script?.roles.includes(draft.reservedMinion)) ||
+      new Set(draft.rolePresets.map(p => p.seat)).size !== draft.rolePresets.length ||
       draft.rolePresets.some(p => p.seat > draft.seatCount || !draft.script?.roles.includes(p.role))) {
       throw new SinglePlayerError(400, 'invalid-game-setup');
     }

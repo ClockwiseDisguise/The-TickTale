@@ -83,6 +83,8 @@ export interface ContextFactoryDeps {
    */
   readonly onRoleChanged?: (seat: number, known: PlayerKnownIdentity) => void;
   readonly onIdentityKnown?: (seat: number, known: PlayerKnownIdentity) => void;
+  /** 发牌期间的换角只确定认知身份，不触发局中技能。 */
+  readonly inDeal?: () => boolean;
   readonly inPreSetup?: () => boolean;
   readonly activeNightControl?: (seat: number, role: RoleId, grant?: GrantedAbility) => NightControl | undefined;
   /** Called when an ability instance is granted mid-game so the night scheduler can enqueue upcoming slots. */

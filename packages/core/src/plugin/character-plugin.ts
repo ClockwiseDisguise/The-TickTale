@@ -36,13 +36,21 @@ export interface SetupRequirement {
   readonly prompt: string;
   /** 同步纯函数；返回空数组表示当前配置下无解。 */
   readonly candidates: (view: SetupCandidateView) => readonly RoleId[];
+  /** 只在新建牌袋时提供的子集。既有对局仍按完整候选校验和回放。 */
+  readonly preparationCandidates?: (view: SetupCandidateView) => readonly RoleId[];
 }
 
-/** The editor, random dealer and validator must ask the same questions. */
-export function setupRequirements(role: RoleId, view: SetupCandidateView): readonly SetupRequirement[] {
+/** 编辑器与随机发牌使用同一份准备选项，校验已有选择时兼容旧对局。 */
+export function setupRequirements(role: RoleId, view: SetupCandidateView, mode: 'prepare' | 'validate' = 'prepare'): readonly SetupRequirement[] {
   const declared = view.registry.get(role)?.setup?.requirements;
   if (!Array.isArray(declared)) return [];
-  return declared.filter(requirement => !requirement.applies || requirement.applies(view));
+  return declared.flatMap(requirement => {
+    if (requirement.applies && !requirement.applies(view)) return [];
+    if (mode === 'validate' || !requirement.preparationCandidates) return [requirement];
+    const candidates = requirement.preparationCandidates(view);
+    if (requirement.optional && !candidates.length) return [];
+    return [{ ...requirement, candidates: () => candidates }];
+  });
 }
 
 export interface SetupModifier {
