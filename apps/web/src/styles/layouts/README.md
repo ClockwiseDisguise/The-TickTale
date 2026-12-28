@@ -2,6 +2,8 @@
 
 [bootstrap.tsx](../../bootstrap.tsx)引入 [app.css](../app.css)。其中 [mobile.css](../mobile.css)提供通用窄屏控件，[index.css](index.css)按 CSS 视口宽度导入下面九份布局。`width > 900px` 用桌面，`max-width: 900px` 用窄屏。浏览器缩放、旋转和改变窗口都会重新匹配。组件需要同步切换导航或焦点时复用 [useViewportMatch](../../shared/useViewportMatch.ts) 的 `compactViewportQuery`。
 
+手机浏览器开启「电脑版网页」后，可能把 390px 的屏幕按 980px 排版。[phoneViewport.ts](../../shared/phoneViewport.ts) 在主应用和游客说书入口检查触控能力、屏幕和布局视口。确认手机被分配了过宽的视口时，应用只在匹配手机宽度的同源 iframe 内启动一次，原有媒体查询和圆桌测量共用该宽度。旋转只调整尺寸，外层地址随应用同步。浏览器隐藏必要的尺寸信息或禁止嵌入时，沿用原有响应式布局。
+
 | 界面 | 桌面 | 手机及窄屏 |
 | --- | --- | --- |
 | 登录、注册、验证码 | [desktop/auth.css](desktop/auth.css) | [mobile/auth.css](mobile/auth.css) |

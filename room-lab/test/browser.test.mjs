@@ -3,6 +3,72 @@ import { test } from 'node:test';
 import path from 'node:path';
 import { openLabBrowser } from './browser-fixture.mjs';
 
+test('手机请求电脑版网页时，980px 视口仍能使用房间底栏，平板和电脑保留原布局', { timeout: 90_000 }, async t => {
+  const { lab, web, context } = await openLabBrowser(t);
+  const page = await context.newPage();
+  const device = await context.newCDPSession(page);
+  // 保留桌面 UA，独立模拟屏幕尺寸和浏览器分配的布局视口。
+  const resize = (screenWidth, screenHeight, width, height) => device.send('Emulation.setDeviceMetricsOverride', {
+    mobile: true, deviceScaleFactor: 2, screenWidth, screenHeight, width, height,
+  });
+  await device.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await resize(390, 844, 980, 1784);
+  let starts = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/guest-storyteller') starts++;
+  });
+  await page.goto(web.url + '/storyteller/');
+  async function room() {
+    await page.waitForFunction(() => document.querySelector('.game-columns')
+      || document.querySelector('iframe')?.contentDocument?.querySelector('.game-columns'));
+    for (const frame of page.frames()) if (await frame.locator('.game-columns').count()) return frame;
+    assert.fail('没有找到对局工作区');
+  }
+  const guest = await room();
+  assert.equal(await guest.locator('.mobile-room-nav').isVisible(), true);
+  assert.equal(await guest.locator('.game-box:visible').count(), 1);
+  await guest.getByRole('button', { name: '选择剧本', exact: true }).click();
+  await guest.getByRole('button', { name: '选用暗流涌动', exact: true }).click();
+  await guest.getByRole('button', { name: '圆桌', exact: true }).click();
+  await guest.getByRole('tab', { name: '剧本', exact: true }).click();
+  const role = guest.locator('.script-role').first();
+  await role.waitFor();
+  assert.equal(await role.locator('.script-role__identity small').isVisible(), false, '手机剧本不重复显示阵营');
+  assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth), 390, '剧本适应屏幕，没有横向溢出');
+  await resize(844, 390, 980, 420);
+  await guest.waitForFunction(() => innerWidth > innerHeight && innerWidth <= 900);
+  assert.equal(await guest.getByRole('tab', { name: '剧本', selected: true }).isVisible(), true);
+  assert.equal(starts, 1, '旋转和适配不能重复创建游客局');
+
+  const host = `http://${lab.host.profile.id}.${new URL(web.url).host}/`;
+  await resize(390, 844, 980, 1784);
+  await page.goto(host);
+  const loggedIn = await room();
+  assert.equal(await loggedIn.locator('.mobile-room-nav').isVisible(), true);
+  await loggedIn.getByRole('button', { name: /个人菜单/ }).click();
+  await loggedIn.getByRole('button', { name: '个人主页' }).click();
+  await page.waitForURL('**/#profile', { timeout: 5000 });
+  await page.evaluate(() => history.back());
+  await page.waitForURL('**/#room/*', { timeout: 5000 });
+  await loggedIn.locator('.mobile-room-nav').waitFor();
+  await page.evaluate(() => { location.hash = 'single-player/live-storytelling'; });
+  await loggedIn.locator('.single-player-stage .mobile-room-nav').waitFor({ timeout: 8000 });
+  await page.waitForURL('**/#single-player/live-storytelling/*', { timeout: 5000 });
+
+  await resize(768, 1024, 768, 940);
+  await page.goto(host);
+  const tablet = await room();
+  assert.equal(await tablet.locator('.mobile-room-nav').isVisible(), true);
+  assert.equal(await tablet.evaluate(() => innerWidth), 768, '平板竖屏保留可用宽度');
+  await resize(1024, 1366, 1024, 1200);
+  await page.goto(host);
+  assert.equal(await (await room()).locator('.game-box:visible').count(), 2, '触屏平板仍可双栏');
+  await device.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await resize(1920, 1080, 980, 950);
+  await page.goto(host);
+  assert.equal(await (await room()).locator('.game-box:visible').count(), 2, '同宽电脑窗口仍可双栏');
+});
+
 test('original room UI, host-only sessions, seat creation and persistent identity switching', { timeout: 180_000 }, async t => {
   const { lab, web, context } = await openLabBrowser(t);
   const page = await context.newPage();
