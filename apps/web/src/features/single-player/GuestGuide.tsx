@@ -122,7 +122,7 @@ const storytellingSteps = [
   { scene: 'deal', target: '.setup-readiness > button', title: '分配角色',
     tip: '这是一场 5 人对局。系统已根据人数随机生成了一套角色配置，说书人也可以在分发前逐席调整。' },
   { scene: 'identity', target: '.game-seat[aria-label^="2号，"]', title: '查看身份',
-    tip: '发牌后，点圆桌上的 2 号座位，或点顶栏「展示」再选 2 号。长按角色右侧的按钮给玩家看，松手后自动遮屏。' },
+    tip: '发牌后，点圆桌上的 2 号座位，或点顶栏「展示」再选 2 号。按住按钮给玩家看身份，松手后自动遮屏。' },
   { scene: 'poison', target: '.action-shell__header', title: '夜间行动',
     tip: '系统会根据本局角色自动排列夜间行动顺序，并标明需要唤醒的玩家。',
     detail: <>当前轮到 <strong>5 号投毒者</strong>，他选择了 <strong>1 号</strong> 作为今晚的投毒目标。</> },

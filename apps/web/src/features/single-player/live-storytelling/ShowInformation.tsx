@@ -68,7 +68,8 @@ export function ShowInformation({ seat, phaseKey, cardId, messageKey, identity, 
       onKeyDown={e => {
         if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); void show(); }
       }}>
-      {identity ? '按住展示身份' : <><Eye size={18} />按住给 {seat} 号看</>}
+      <Eye size={18} aria-hidden="true" />
+      {identity ? '按住展示身份' : <>按住给 {seat} 号看</>}
     </button>
     {stepControls}
     <dialog className="live-screen live-handoff" ref={screen} aria-label="持机展示"

@@ -1,24 +1,25 @@
-.modal:has(.live-seats) {
+.modal:has(.live-seats, .live-deal-identity) {
   width: min(386px, calc(100% - 32px));
   border: 1px solid var(--line);
   border-radius: 16px;
 }
-.modal:has(.live-seats) .modal__heading {
+.modal:has(.live-seats, .live-deal-identity) .modal__heading {
   position: relative;
   justify-content: center;
   padding: 18px 56px 12px;
 }
-.modal:has(.live-seats) .modal__heading h2 {
+.modal:has(.live-seats, .live-deal-identity) .modal__heading h2 {
   font: 900 1.125rem/1.5 var(--font-display);
   letter-spacing: .08em;
+  overflow-wrap: anywhere;
 }
-.modal:has(.live-seats) .modal__heading .icon-button {
+.modal:has(.live-seats, .live-deal-identity) .modal__heading .icon-button {
   position: absolute;
   right: 8px;
   width: 44px;
   height: 44px;
 }
-.modal:has(.live-seats) .modal__body { padding: 8px clamp(12px, 4vw, 20px) 24px; }
+.modal:has(.live-seats, .live-deal-identity) .modal__body { padding: 8px clamp(12px, 4vw, 20px) 24px; }
 .live-seats {
   --gap: clamp(8px, 2.6vw, 12px);
   display: flex;
@@ -64,7 +65,11 @@ html[data-theme=light] .seat-history :is(.seat-history__receipt, .seat-history__
   background: color-mix(in srgb, var(--sheet) 62%, var(--raised));
 }
 .seat-history .seat-history__role .live-show { grid-column: 3; width: auto; margin: 0; gap: 2px; flex-wrap: nowrap; }
-.seat-history__role .live-show > button.live-hold { font-size: .8125rem; padding-inline: 8px; white-space: nowrap; }
+.seat-history__role .live-show > button.live-hold {
+  font-size: .8125rem; padding-inline: 8px; white-space: nowrap;
+  background: transparent; border: none; color: var(--hot);
+}
+.seat-history__role .live-show > button.live-hold:hover { background: var(--surface-hover); filter: none; }
 .seat-history__receipt, .seat-history__empty {
   display: grid; justify-items: center; align-content: center; text-align: center;
   padding: 12px; min-height: clamp(120px, 20dvh, 200px); gap: 8px; border-radius: var(--radius);
@@ -160,10 +165,17 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
   touch-action: none;
   background: #193648; color: #fff0cc; border: 1px solid #967849; flex: 1;
 }
-html[data-theme=light] .live-show .live-hold {
+:where(html[data-theme=light]) .live-show .live-hold {
   background: var(--active); color: var(--hot); border-color: var(--rim);
 }
 .live-show button:hover { filter: brightness(1.16); }
+.live-deal-identity .live-show > button.live-hold {
+  min-height: 64px; gap: 10px; border: none; border-radius: 12px;
+  background: var(--cta); color: var(--on-cta);
+  font-size: 1.0625rem; letter-spacing: .08em;
+}
+.live-deal-identity .live-hold svg { width: 24px; height: 24px; stroke-width: 1.75; }
+.live-deal-identity .live-show > button.live-hold:hover { background: var(--cta-over); filter: none; }
 .action-shell__footer > .live-show { container: live-display / inline-size; gap: 8px; }
 .action-shell__footer > .live-show > button.live-hold { padding-inline: 5px; white-space: nowrap; }
 .live-step-next, .live-show > button.live-step-next {

@@ -155,7 +155,9 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
         <h2>2号 玩家2 · 信息回看</h2>
         <div className="seat-history__role"><ActionIcon roleId="Fortuneteller" size={44} />
           <div><h3>占卜师</h3><span>善良阵营</span></div>
-          <div className="live-show"><button type="button" className="live-hold" disabled>按住展示身份</button></div>
+          <div className="live-show"><button type="button" className="live-hold" disabled>
+            <Eye size={18} aria-hidden="true" />按住展示身份
+          </button></div>
         </div>
         <SeatTimeline demo phase="N1" entries={[{ sessionId: 'demo', seats, seat: 2, info: {
           id: 'example', phaseKey: 'N1', round: 1, channel: 'ability', messageType: 'demonAmongTwo',

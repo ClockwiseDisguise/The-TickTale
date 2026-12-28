@@ -98,27 +98,36 @@ it('手机顶栏展示先选玩家，选定后才读取本席信息，按住展�
   expect(shown.getByText('已遮屏')).toBeTruthy();
 });
 
-it('分发后进入首夜之前可从圆桌单独展示认知身份，没有历史操作或交接入口', async () => {
+it.each(['圆桌', '顶栏'])('发牌时从%s选座后仅在按住期间读取并展示认知身份', async entry => {
   const { snapshot, replace, operations } = mount(false);
   act(() => replace({ ...snapshot, phase: 'setup', queue: [], rolesDealt: false }));
   expect(screen.queryByRole('button', { name: '展示' })).toBeNull();
   act(() => replace({ ...snapshot, phase: 'setup', queue: [], rolesDealt: true }));
   expect(button('展示')).toBeTruthy();
-  fireEvent.click(button(/^2号，/));
-  const panel = within(await screen.findByRole('dialog', { name: /2号 玩家2/ }));
-  expect(await panel.findByRole('heading', { name: '占卜师' })).toBeTruthy();
+  if (entry === '顶栏') {
+    fireEvent.click(button('展示'));
+    fireEvent.click(button('2号'));
+  } else {
+    fireEvent.click(button(/^2号，/));
+  }
+  const panel = within(await screen.findByRole('dialog', { name: '2号 玩家2' }));
+  expect(panel.queryByText(/占卜师|善良阵营/)).toBeNull();
+  expect(panel.queryByRole('img')).toBeNull();
   const hold = panel.getByRole('button', { name: '按住展示身份' });
   expect(panel.queryByRole('tablist')).toBeNull();
   expect(panel.queryByRole('button', { name: /交由玩家/ })).toBeNull();
-  expect(operations).toEqual([{ type: 'reveal', seat: 2 }]);
+  expect(operations).toEqual([]);
   fireEvent.keyDown(hold, { key: 'Enter' });
   const shown = within(await screen.findByRole('dialog', { name: '持机展示' }));
   await shown.findByText('占卜师');
+  expect(operations).toEqual([{ type: 'reveal', seat: 2 }]);
   expect(shown.getByText(/善良阵营.*镇民/)).toBeTruthy();
   expect(shown.getByText(/每个夜晚，选择两名玩家/)).toBeTruthy();
   fireEvent.keyUp(window, { key: 'Enter' });
   expect(shown.queryByText(/每个夜晚/)).toBeNull();
   fireEvent.click(shown.getByRole('button', { name: '返回主持' }));
+  expect(panel.queryByText(/占卜师|善良阵营|每个夜晚/)).toBeNull();
+  expect(panel.getByRole('button', { name: '按住展示身份' })).toBe(hold);
   fireEvent.click(button('关闭弹窗'));
   act(() => replace({ ...snapshot, phase: 'finished', queue: [] }));
   expect(screen.queryByRole('button', { name: '展示' })).toBeNull();

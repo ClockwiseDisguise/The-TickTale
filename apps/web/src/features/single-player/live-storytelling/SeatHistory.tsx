@@ -49,18 +49,22 @@ export function SeatHistoryDialog({ seatId, snapshot, onPick, close }: {
   const live = useLive()!;
   const players = snapshot.seats.filter(seat => seat.playerId).sort((a, b) => a.number - b.number);
   const seat = players.find(player => player.id === seatId);
+  const setup = snapshot.phase === 'setup';
+  const title = seat ? playerName(seat.number, seat.name) + (setup ? '' : ' · 信息回看') : '选择玩家';
   // 每行最多五席，尽量均分，避免六人桌单独留下一人。
   const rows = Math.ceil(players.length / 5);
   const columns = rows ? Math.ceil(players.length / rows) : 1;
-  return <Modal title={seat ? playerName(seat.number, seat.name) + ' · 信息回看' : '选择玩家'}
-    period="theme" onClose={close}>
-    {seat ? <SeatHistory key={seat.id} seat={seat} snapshot={snapshot} />
-      : <div className="live-seats" style={{ '--columns': columns } as CSSProperties}>
-        {players.map(player => <button type="button" key={player.id} aria-label={player.number + '号'}
-          disabled={live.busy || remoteWriteBlocked(snapshot)} onClick={() => onPick(player.id)}>
-          {player.number}
-        </button>)}
-      </div>}
+  return <Modal title={title} period="theme" onClose={close}>
+    {!seat && <div className="live-seats" style={{ '--columns': columns } as CSSProperties}>
+      {players.map(player => <button type="button" key={player.id} aria-label={player.number + '号'}
+        disabled={live.busy || remoteWriteBlocked(snapshot)} onClick={() => onPick(player.id)}>
+        {player.number}
+      </button>)}
+    </div>}
+    {seat && setup && <div className="live-deal-identity">
+      <ShowInformation key={seat.id} identity seat={seat.number} showAbility />
+    </div>}
+    {seat && !setup && <SeatHistory key={seat.id} seat={seat} snapshot={snapshot} />}
   </Modal>;
 }
 
@@ -84,7 +88,6 @@ function SeatHistory({ seat, snapshot }: { seat: Seat; snapshot: RoomSnapshot })
 
   const identity = entries?.find(entry => entry.info?.id === 'current-identity')?.info;
   const role = roleById(identity?.roleId);
-  const setup = snapshot.phase === 'setup';
   const day = snapshot.phase === 'day';
   return <div className="seat-history">
     {error ? <div role="alert">{error} <button type="button" className="text-button"
@@ -93,10 +96,9 @@ function SeatHistory({ seat, snapshot }: { seat: Seat; snapshot: RoomSnapshot })
         {identity && role && <div className="seat-history__role">
           <RoleIcon role={role} size={44} />
           <div><h3>{role.name}</h3><span>{identity.alignment === 'evil' ? '邪恶阵营' : '善良阵营'}</span></div>
-          <ShowInformation identity seat={seat.number} showAbility={setup} />
+          <ShowInformation identity seat={seat.number} />
         </div>}
-        {setup && !identity && <p>暂未收到身份信息。</p>}
-        {!setup && <SeatTimeline entries={entries} phase={`${day ? 'D' : 'N'}${snapshot.round}`} />}
+        <SeatTimeline entries={entries} phase={`${day ? 'D' : 'N'}${snapshot.round}`} />
       </>}
   </div>;
 }
