@@ -1,11 +1,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Ban, Bug, Lightbulb, Plus, RefreshCw, RotateCcw, ThumbsUp, Trash2, UserPlus } from 'lucide-react';
+import { Ban, Bug, Lightbulb, Pencil, Plus, RefreshCw, RotateCcw, ThumbsUp, Trash2, UserPlus } from 'lucide-react';
 import { feedbackKinds, feedbackStatuses, feedbackSorts, type FeedbackQuery, type FeedbackAction, type FeedbackPage } from '@ticktale/protocol';
 import { http, HttpFailure } from '../../shared/http';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
+import { Modal } from '../../shared/ui/Modal';
 import './feedback.css';
 
 type Kind = keyof typeof feedbackKinds;
+type Item = FeedbackPage['items'][number];
+type Draft = Pick<Item, 'kind' | 'content'>;
 type Status = keyof typeof feedbackStatuses;
 type Confirmation = { id: string; action: 'block' | 'remove' };
 type Action = Exclude<FeedbackAction, { action: 'like' }>;
@@ -27,9 +30,19 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
   const votes = useRef(new Map<string, Promise<unknown>>());
   const [voting, setVoting] = useState<string[]>([]);
   const [voteErrors, setVoteErrors] = useState<Record<string, string>>({});
-  const [writing, setWriting] = useState(false);
-  const [kind, setKind] = useState<Kind>('feature');
-  const [content, setContent] = useState('');
+  const newDraft = useRef<Draft>({ kind: 'feature', content: '' });
+  const [editor, setEditor] = useState<(Draft & { item?: Item })>();
+  const openEditor = useCallback((item?: Item) => {
+    setPublished(false);
+    setError('');
+    setConfirm(undefined);
+    setEditor(item ? { item, kind: item.kind, content: item.content } : newDraft.current);
+  }, []);
+  function closeEditor() {
+    if (editor && !editor.item) newDraft.current = editor;
+    setEditor(undefined);
+    setError('');
+  }
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState<Confirmation>();
@@ -108,14 +121,14 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
     setPublished(false);
     try {
       await http('/feedback', input);
+      if (input.action === 'add' || input.action === 'edit') setEditor(undefined);
       if (input.action === 'add') {
         setPublished(true);
         setQuery({});
         setCursors([]);
         setPage(undefined);
         window.scrollTo(0, 0);
-        setWriting(false);
-        setContent('');
+        newDraft.current = { kind: input.kind, content: '' };
       }
       await load(mine, input.action === 'add' ? [] : cursors, { resetScroll: false, options: input.action === 'add' ? {} : query });
     } catch (e) {
@@ -139,7 +152,7 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
       </button>} />
     <div className="feedback" aria-busy={busy}>
       {published && <p role="status">反馈已发布。</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && !editor && <p role="alert">{error}</p>}
       {!page && busy && <p>正在加载反馈…</p>}
       {page && <>
         <div className="feedback__toolbar">
@@ -165,24 +178,14 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
             {(filtered || (query.sort && query.sort !== 'newest')) &&
               <button disabled={busy} onClick={() => changeQuery({})}><RotateCcw size={14} />重置</button>}
           </div>
-          <button type="button" className="button button--primary" disabled={busy || (!writing && unavailable)}
-            aria-expanded={writing} onClick={() => { setPublished(false); setWriting(!writing); }}>{writing ? '收起' : <><Plus size={16} />写反馈</>}</button>
+          <button type="button" className="button button--primary" disabled={busy || unavailable}
+            aria-haspopup="dialog" onClick={() => openEditor()}><Plus size={16} />写反馈</button>
           <small>{page.blocked ? '管理员已禁止此账号提交反馈。' :
           `我的未处理反馈 ${page.pending} / ${page.limit}`}</small>
         </div>
-        {writing && <form onSubmit={event => {
-          event.preventDefault();
-          if (!unavailable && content.trim()) void act({ action: 'add', kind, content });
-        }}>
-          <select aria-label="反馈类型" value={kind} disabled={busy} onChange={e => setKind(e.target.value as Kind)}>
-            {Object.entries(feedbackKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-          <textarea aria-label="反馈内容" autoFocus rows={5} maxLength={1000} required disabled={busy}
-            placeholder={prompts[kind]} value={content} onChange={e => setContent(e.target.value)} />
-          <div className="feedback__row"><small>昵称和内容将公开 · {content.length}/1000</small>
-            <button type="submit" className="button button--primary" disabled={busy || unavailable || !content.trim()}>发布</button>
-          </div>
-        </form>}
+        {editor && <FeedbackEditor draft={editor} onChange={setEditor} onClose={closeEditor}
+          busy={busy} error={error} disabled={editor.item ? !admin && page.blocked : unavailable}
+          onSubmit={act} />}
         {admin && page.bans.length > 0 && <details><summary>禁止反馈的用户（{page.bans.length}）</summary>
           {page.bans.map(user => <div key={user.userId} className="feedback__row">
             <span>{user.displayName}</span>
@@ -192,10 +195,10 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
         {!page.items.length && <p className="feedback__empty">{filtered ? '没有符合条件的反馈，请调整筛选条件。' : mine ? '你还没有发布反馈。' : '还没有反馈，欢迎分享你的想法。'}</p>}
         <div className="feedback__grid">
           {page.items.map(item => <FeedbackCard key={item.id} item={item} admin={admin} busy={busy}
-            blocked={!!item.userId && blockedUsers.has(item.userId)}
+            blocked={admin ? !!item.userId && blockedUsers.has(item.userId) : page.blocked}
             voting={voting.includes(item.id)} voteError={voteErrors[item.id]}
             confirm={confirm?.id === item.id ? confirm.action : undefined}
-            setConfirm={setConfirm} vote={vote} act={act} />)}
+            setConfirm={setConfirm} vote={vote} act={act} edit={openEditor} />)}
         </div>
         {(cursors.length > 0 || page.next) && <div className="feedback__row">
           <button disabled={busy || !cursors.length} onClick={() => void load(mine, cursors.slice(0, -1), { options: query })}>上一页</button>
@@ -207,8 +210,47 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
   </main>;
 }
 
+function FeedbackEditor({ draft, onChange, onClose, busy, error, disabled, onSubmit }: {
+  draft: Draft & { item?: Item };
+  onChange(value: Draft & { item?: Item }): void;
+  onClose(): void;
+  busy: boolean;
+  error: string;
+  disabled: boolean;
+  onSubmit(input: Action): void;
+}) {
+  const { item, kind, content } = draft;
+  const canSubmit = !busy && !disabled && !!content.trim();
+  return <Modal title={item ? '编辑反馈' : '写反馈'} onClose={onClose} dismissible={!busy} footer={<>
+    <button type="button" className="button button--secondary" disabled={busy} onClick={onClose}>取消</button>
+    <button type="submit" form="feedback-editor" className="button button--primary" disabled={!canSubmit}>
+      {item ? '保存' : '发布'}
+    </button>
+  </>}>
+    <form id="feedback-editor" onSubmit={event => {
+      event.preventDefault();
+      if (canSubmit) onSubmit(item ? { action: 'edit', id: item.id, kind, content } : { action: 'add', kind, content });
+    }}>
+      <div className="feedback__row">
+        <select aria-label="反馈类型" value={kind} disabled={busy}
+          onChange={e => onChange({ ...draft, kind: e.target.value as Kind })}>
+          {Object.entries(feedbackKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        {item && <small>发布者：{item.displayName}</small>}
+      </div>
+      <textarea aria-label="反馈内容" autoFocus rows={7} maxLength={1000} required disabled={busy}
+        placeholder={prompts[kind]} value={content} onChange={e => onChange({ ...draft, content: e.target.value })} />
+      <div className="feedback__row">
+        <small>{item ? '修改后保留原有点赞和处理状态' : '昵称和内容将公开'}</small>
+        <small>{content.length}/1000</small>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  </Modal>;
+}
+
 const FeedbackCard = memo(function FeedbackCard({
-  item, admin, busy, blocked, voting, voteError, confirm, setConfirm, vote, act,
+  item, admin, busy, blocked, voting, voteError, confirm, setConfirm, vote, act, edit,
 }: {
   item: FeedbackPage['items'][number];
   admin: boolean;
@@ -220,8 +262,10 @@ const FeedbackCard = memo(function FeedbackCard({
   setConfirm(value: Confirmation | undefined): void;
   vote(id: string, liked: boolean): void;
   act(input: Action): void;
+  edit(item: Item): void;
 }) {
   const Icon = icons[item.kind];
+  const canEdit = admin || (item.mine && !blocked);
   return <article>
     <div className="feedback__row">
       <strong data-kind={item.kind}><Icon size={16} />{feedbackKinds[item.kind]}</strong>
@@ -231,28 +275,31 @@ const FeedbackCard = memo(function FeedbackCard({
       </select> : <small data-status={item.status}>{feedbackStatuses[item.status]}</small>}
     </div>
     <p>{item.content}</p>
-    <div className="feedback__row">
-      <small>{item.displayName}{item.mine && '（我）'} · {dateFormat.format(item.createdAt)}</small>
+    {confirm && (admin || item.mine) ? <div className="feedback__row feedback__footer">
+      <small>{confirm === 'remove' ? '删除这条反馈和所有点赞？此操作无法恢复。' : '禁止「' + item.displayName + '」继续提交反馈？'}</small>
+      <div className="feedback__actions">
+        <button disabled={busy} onClick={() => setConfirm(undefined)}>取消</button>
+        <button className="feedback__danger" disabled={busy} onClick={() => {
+          if (confirm === 'remove') void act({ action: 'remove', id: item.id });
+          else if (item.userId) void act({ action: 'block', id: item.userId, blocked: true });
+        }}>确认</button>
+      </div>
+    </div> : <div className="feedback__row feedback__footer">
+      <small>{item.displayName}{item.mine && '（我）'} 于 {dateFormat.format(item.createdAt)}</small>
       <div className="feedback__actions">
         <button type="button" aria-pressed={item.liked} disabled={busy || voting} aria-label={`${item.liked ? '取消点赞' : '点赞'}，${item.likes} 赞`}
           onClick={() => void vote(item.id, !item.liked)}><ThumbsUp size={15} />{item.likes}</button>
-        {admin && !confirm && <>
-          {!item.mine && item.userId && !blocked &&
-            <button disabled={busy} aria-label="禁止该用户反馈" title="禁止该用户反馈"
+        {(admin || item.mine) && <>
+          {canEdit && <button disabled={busy} aria-label="编辑" title="编辑"
+            aria-haspopup="dialog" onClick={() => edit(item)}><Pencil size={15} /></button>}
+          {admin && !item.mine && item.userId && !blocked &&
+            <button className="feedback__danger" disabled={busy} aria-label="禁止该用户反馈" title="禁止该用户反馈"
               onClick={() => setConfirm({ id: item.id, action: 'block' })}><Ban size={15} /></button>}
-          <button disabled={busy} aria-label="删除" title="删除"
+          <button className="feedback__danger" disabled={busy} aria-label="删除" title="删除"
             onClick={() => setConfirm({ id: item.id, action: 'remove' })}><Trash2 size={15} /></button>
         </>}
       </div>
-    </div>
-    {voteError && <small role="alert">{voteError}</small>}
-    {admin && confirm && <div className="feedback__moderation">
-      <span>{confirm === 'remove' ? '删除这条反馈和所有点赞？此操作无法恢复。' : '禁止「' + item.displayName + '」继续提交反馈？'}</span>
-      <button disabled={busy} onClick={() => setConfirm(undefined)}>取消</button>
-      <button disabled={busy} onClick={() => {
-        if (confirm === 'remove') void act({ action: 'remove', id: item.id });
-        else if (item.userId) void act({ action: 'block', id: item.userId, blocked: true });
-      }}>{confirm === 'remove' ? '确认删除' : '确认禁止'}</button>
     </div>}
+    {voteError && <small role="alert">{voteError}</small>}
   </article>;
 });

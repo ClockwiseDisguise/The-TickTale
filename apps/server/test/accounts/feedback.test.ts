@@ -40,16 +40,36 @@ it('shares feedback while protecting moderation, quotas and ban records', async 
   const mark = { action: 'mark', id, status: 'working' };
   const ban = { action: 'block', id: userId, blocked: true };
   const remove = { action: 'remove', id };
-  for (const action of [mark, ban, remove]) expect(await post(action)).toBe(403);
+  for (const action of [mark, ban]) expect(await post(action)).toBe(403);
+  const edit = { action: 'edit', id, kind: 'feature', content: ' 补充说明 ' };
+  expect(await post({ ...edit, content: '  ' })).toBe(400);
+  expect(await post({ ...mark, status: 'needsInfo' }, admin)).toBe(200);
+  expect(await post({ ...edit, status: 'done' })).toBe(200);
+  expect(await readAfter('?status=needsInfo')).toMatchObject({
+    pending: 3, items: [{ id, kind: 'feature', content: '补充说明', mine: true }],
+  });
+  expect(await post({ ...edit, content: '管理员修订' }, admin)).toBe(200);
+  expect((await page()).items[0]).toMatchObject({ content: '管理员修订', mine: true });
+  expect(await post({ ...mark, status: 'duplicate' }, admin)).toBe(200);
+  expect(await readAfter('?status=duplicate')).toMatchObject({ pending: 2, items: [{ id }] });
   expect(await post(mark, admin)).toBe(200);
   expect(await post(add)).toBe(409);
   expect(await post({ ...mark, status: 'done' }, admin)).toBe(200);
   expect(await post(add)).toBe(200);
   expect(await post(ban, admin)).toBe(200);
+  expect(await post(edit)).toBe(403);
   expect(await post(remove, admin)).toBe(200);
   expect(await post(add)).toBe(403);
   expect(await page()).toMatchObject({ blocked: true, bans: [] });
   expect((await page(admin)).bans).toHaveLength(1);
   expect(await post({ ...ban, blocked: false }, admin)).toBe(200);
   expect(await post(like)).toBe(404);
+  expect(await post(add, admin)).toBe(200);
+  const other = (await page(admin)).items.find(item => item.mine)!;
+  expect(await post({ ...edit, id: other.id, admin: true })).toBe(403);
+  expect(await post({ ...remove, id: other.id })).toBe(403);
+  const own = (await page()).items.find(item => item.mine)!;
+  expect(await post({ ...remove, id: own.id })).toBe(200);
+  expect(await post({ ...edit, id: own.id })).toBe(404);
+  expect((await page()).pending).toBe(2);
 })

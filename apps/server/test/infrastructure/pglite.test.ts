@@ -80,11 +80,22 @@ describe('account HTTP API with the in-process PGlite database', () => {
       const id = item!.id;
       await Promise.all([store.like(id, userId, true), store.like(id, userId, true)]);
       expect((await store.list(userId, { mine: false, admin: false })).items[0]).toMatchObject({ likes: 1, liked: true });
-      expect(await store.mark(id, 'done')).toBe('ok');
+      const owner = { id: userId, admin: false };
+      const other = { id: 'other', admin: false };
+      const fields = { kind: 'bug', content: 'edited' } as const;
+      expect(await store.edit(id, other, fields)).toBe('forbidden');
+      expect(await store.remove(id, other)).toBe('forbidden');
+      expect(await store.mark(id, 'needsInfo')).toBe('ok');
+      expect(await store.edit(id, owner, fields)).toBe('ok');
+      expect(await store.list(userId, { mine: true, admin: false, status: 'needsInfo' }))
+        .toMatchObject({ pending: 3, items: [{ ...fields, likes: 1 }] });
+      expect(await store.mark(id, 'duplicate')).toBe('ok');
       expect(await add('extra')).toBe('ok');
       expect(await store.mark(id, 'pending')).toBe('full');
       expect(await store.block(userId, true)).toBe('ok');
-      expect(await store.remove(id)).toBe('ok');
+      expect(await store.edit(id, owner, fields)).toBe('blocked');
+      expect(await store.edit(id, { ...other, admin: true }, fields)).toBe('ok');
+      expect(await store.remove(id, owner)).toBe('ok');
       expect((await store.list(userId, { mine: false, admin: true })).bans).toEqual([{ userId, displayName }]);
       expect(await add('blocked')).toBe('blocked');
       await store.block(userId, false);
@@ -107,8 +118,8 @@ describe('account HTTP API with the in-process PGlite database', () => {
       const anchor = first.items.at(-1)!;
       const remaining = (await store.list(userId, { before: anchor, mine: false, admin: false })).items;
       expect(remaining).toHaveLength(4);
-      await store.remove(anchor.id);
-      await store.remove(first.items[0]!.id);
+      await store.remove(anchor.id, owner);
+      await store.remove(first.items[0]!.id, owner);
       expect(await store.add({ userId, displayName, id: 'new', content: 'new', kind: 'bug', status: 'pending', createdAt: 2 })).toBe('ok');
       expect((await store.list(userId, { before: anchor, mine: false, admin: false })).items).toEqual(remaining);
     } finally { await container.close(); }

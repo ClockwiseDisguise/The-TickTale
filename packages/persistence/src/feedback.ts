@@ -15,21 +15,24 @@ type ListOptions = {
 type Post = typeof posts.$inferSelect;
 type Author = { userId: string; displayName: string };
 type Item = Post & Author & { likes: number; liked: boolean };
-type Result = 'ok' | 'missing' | 'full' | 'blocked';
+type Result = 'ok' | 'missing' | 'full' | 'blocked' | 'forbidden';
+type Actor = { id: string; admin: boolean };
 export interface FeedbackStore {
   list(user: string, options: ListOptions): Promise<{
     pageSize: number; items: Item[]; pending: number; blocked: boolean; bans: Author[]; more: boolean;
   }>;
   add(post: Post & Author): Promise<Result>;
   mark(id: string, status: Post['status']): Promise<Result>;
-  remove(id: string): Promise<Result>;
+  edit(id: string, actor: Actor, fields: Pick<Post, 'kind' | 'content'>): Promise<Result>;
+  remove(id: string, actor: Actor): Promise<Result>;
   like(id: string, user: string, liked: boolean): Promise<'missing' | { liked: boolean; likes: number }>;
   block(user: string, blocked: boolean): Promise<Result>;
 }
 
 export const feedbackLimit = 3;
 const pageSize = 15;
-const open = (status: Post['status']) => status === 'pending' || status === 'working';
+const openStatuses: Post['status'][] = ['pending', 'working', 'needsInfo'];
+const open = (status: Post['status']) => openStatuses.includes(status);
 
 export function createMemoryFeedback(): FeedbackStore {
   const rows = new Map<string, Post & Author>();
@@ -69,9 +72,21 @@ export function createMemoryFeedback(): FeedbackStore {
       post.status = status;
       return 'ok';
     },
-    async remove(id) {
+    async edit(id, actor, { kind, content }) {
+      const post = rows.get(id);
+      if (!post) return 'missing';
+      if (!actor.admin && post.userId !== actor.id) return 'forbidden';
+      if (!actor.admin && blocked.has(actor.id)) return 'blocked';
+      Object.assign(post, { kind, content });
+      return 'ok';
+    },
+    async remove(id, actor) {
+      const post = rows.get(id);
+      if (!post) return 'missing';
+      if (!actor.admin && post.userId !== actor.id) return 'forbidden';
       votes.delete(id);
-      return rows.delete(id) ? 'ok' : 'missing';
+      rows.delete(id);
+      return 'ok';
     },
     async like(id, user, liked) {
       const set = votes.get(id);
@@ -93,7 +108,7 @@ export function createMemoryFeedback(): FeedbackStore {
 
 export function createPostgresFeedback<T extends PgQueryResultHKT>(db: PgDatabase<T, typeof schema>): FeedbackStore {
   const pending = (conn: typeof db, user: string) => conn.$count(posts,
-    and(eq(posts.userId, user), inArray(posts.status, ['pending', 'working'])));
+    and(eq(posts.userId, user), inArray(posts.status, openStatuses)));
   const blocked = (conn: typeof db, user: string) => conn.$count(bans, eq(bans.userId, user));
   // 新增、重新打开和禁发按作者串行，避免并发请求同时占用最后一个名额。
   const lock = (conn: typeof db, user: string) => conn.select({ id: accounts.id }).from(accounts)
@@ -150,8 +165,27 @@ export function createPostgresFeedback<T extends PgQueryResultHKT>(db: PgDatabas
         return 'ok';
       });
     },
-    async remove(id) {
-      return (await db.delete(posts).where(eq(posts.id, id)).returning()).length ? 'ok' : 'missing';
+    edit(id, actor, { kind, content }) {
+      return db.transaction<Result>(async tx => {
+        const [post] = await tx.select().from(posts).where(eq(posts.id, id)).for('update');
+        if (!post) return 'missing';
+        if (!actor.admin) {
+          if (post.userId !== actor.id) return 'forbidden';
+          await lock(tx, actor.id);
+          if (await blocked(tx, actor.id)) return 'blocked';
+        }
+        await tx.update(posts).set({ kind, content }).where(eq(posts.id, id));
+        return 'ok';
+      });
+    },
+    remove(id, actor) {
+      return db.transaction<Result>(async tx => {
+        const [post] = await tx.select().from(posts).where(eq(posts.id, id)).for('update');
+        if (!post) return 'missing';
+        if (!actor.admin && post.userId !== actor.id) return 'forbidden';
+        await tx.delete(posts).where(eq(posts.id, id));
+        return 'ok';
+      });
     },
     like(id, userId, liked) {
       return db.transaction<'missing' | { liked: boolean; likes: number }>(async tx => {

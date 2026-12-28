@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { mockDialogMethods } from '../fixtures/dialog';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FeedbackSquare } from '../../src/features/feedback/FeedbackSquare';
 import { App } from '../../src/app/App';
 import { SESSION_KEY } from '../../src/shared/session';
 
+beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
 it('skips unchanged cards while drafting, voting and selecting a moderation target', async () => {
@@ -24,6 +26,16 @@ it('skips unchanged cards while drafting, voting and selecting a moderation targ
   dates.mockClear();
   fireEvent.click(screen.getByText('写反馈'));
   fireEvent.change(screen.getByLabelText('反馈内容'), { target: { value: '草稿' } });
+  expect(screen.getByRole('dialog', { name: '写反馈' })).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('关闭弹窗'));
+  fireEvent.click(screen.getAllByLabelText('编辑')[0]!);
+  expect(screen.getByDisplayValue('反馈0')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('反馈内容'), { target: { value: '未保存' } });
+  fireEvent.click(screen.getByText('取消'));
+  expect(screen.getByText('反馈0')).toBeTruthy();
+  fireEvent.click(screen.getByText('写反馈'));
+  expect(screen.getByDisplayValue('草稿')).toBeTruthy();
+  fireEvent.click(screen.getByText('取消'));
   expect(dates).not.toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText('点赞，1 赞'));
   await screen.findByLabelText('取消点赞，2 赞');
@@ -31,7 +43,41 @@ it('skips unchanged cards while drafting, voting and selecting a moderation targ
   expect(screen.getAllByLabelText('禁止该用户反馈')).toHaveLength(14);
   fireEvent.click(screen.getAllByLabelText('禁止该用户反馈')[0]!);
   expect(screen.getByText('禁止「玩家1」继续提交反馈？')).toBeTruthy();
+  expect(screen.queryByLabelText('取消点赞，2 赞')).toBeNull();
+  fireEvent.click(screen.getByText('取消'));
+  expect(screen.getByLabelText('取消点赞，2 赞')).toBeTruthy();
   expect(dates).toHaveBeenCalledTimes(3);
+});
+
+it('lets an author edit and confirm deletion only on their own card', async () => {
+  const own = { id: 'a', mine: true, kind: 'bug', content: '原文', status: 'needsInfo', createdAt: 1, likes: 2 };
+  const other = { ...own, id: 'b', mine: false, content: '别人' };
+  const actions: unknown[] = [];
+  vi.stubGlobal('fetch', async (_path: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      actions.push(JSON.parse(String(init.body)));
+      return Response.json({ ok: true });
+    }
+    const items = actions.length === 2 ? [other] : [actions.length ? { ...own, content: '新内容' } : own, other];
+    return Response.json({ items, pending: 3, limit: 3, bans: [] });
+  });
+  render(<FeedbackSquare admin={false} onHome={() => {}} />);
+  fireEvent.click(await screen.findByLabelText('编辑'));
+  expect(screen.getByRole('dialog', { name: '编辑反馈' })).toBeTruthy();
+  const field = screen.getByLabelText('反馈内容') as HTMLTextAreaElement;
+  expect(field.value).toBe('原文');
+  fireEvent.change(field, { target: { value: '新内容' } });
+  fireEvent.click(screen.getByText('保存'));
+  await screen.findByText('新内容');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByLabelText('删除'));
+  expect(actions).toEqual([{ action: 'edit', id: 'a', kind: 'bug', content: '新内容' }]);
+  expect(screen.queryByLabelText('编辑')).toBeNull();
+  fireEvent.click(screen.getByText('确认'));
+  await waitFor(() => expect(screen.queryByText('新内容')).toBeNull());
+  expect(actions[1]).toEqual({ action: 'remove', id: 'a' });
+  expect(screen.queryByLabelText('编辑')).toBeNull();
+  expect(screen.queryByLabelText('删除')).toBeNull();
 });
 
 it('combines filters with sorting across lists and resets the cursor', async () => {
@@ -100,7 +146,7 @@ it('opens feedback from the avatar and publishes and likes a role suggestion', a
   fireEvent.click(await screen.findByLabelText('点赞，0 赞'));
   expect(await screen.findByLabelText('取消点赞，7 赞')).toBeTruthy();
   expect(reads).toBe(2);
-  expect(screen.queryByRole('button', { name: '删除' })).toBeNull();
+  expect(screen.getByRole('button', { name: '删除' })).toBeTruthy();
   expect(actions).toEqual([{ action: 'add', kind: 'role', content: '加入新角色' }, { action: 'like', id: 'a', liked: true }]);
   fireEvent.click(screen.getByText('写反馈'));
   fireEvent.change(screen.getByLabelText('反馈内容'), { target: { value: '这是草稿' } });
@@ -109,6 +155,7 @@ it('opens feedback from the avatar and publishes and likes a role suggestion', a
   expect((await screen.findByRole('alert')).textContent).toContain('禁止提交反馈');
   expect(screen.getByDisplayValue('这是草稿')).toBeTruthy();
   expect((screen.getByText('发布') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByText('取消'));
   fireEvent.click(screen.getByLabelText('返回上一页'));
   await waitFor(() => expect(location.hash).toBe('#about'));
 });
