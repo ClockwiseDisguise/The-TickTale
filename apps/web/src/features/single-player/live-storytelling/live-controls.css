@@ -91,12 +91,46 @@
 .action-deck__tabs-row > .live-declaration-trigger:is(:hover, :focus-visible):enabled::before {
   content: '';
   position: absolute;
-  inset: 1px 5px 1px -2px;
+  inset: -3px 3px -3px -4px;
   z-index: -1;
   border-radius: 7px;
   background: color-mix(in srgb, var(--gold) 10%, transparent);
 }
-.action-deck__tabs-row > .live-declaration-trigger:only-child::before { right: 3px; }
+.action-deck__tabs-row > .live-declaration-trigger:only-child::before { inset: -2px 2px 1px -5px; }
+
+/* The dialog provides the surface for every step of a recorded declaration. */
+.single-player-layout[data-live=true] .modal :is(.public-claim-modal, .public-declaration) {
+  & .action-card.action-shell,
+  & .action-shell > .action-shell__choice.game-stack,
+  & .action-shell > .action-shell__effects,
+  & .public-declaration__summary .information-card,
+  & > .game-callout {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+  & .action-card:is(.day-form, .declaration-review) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: visible;
+    gap: 14px;
+  }
+  & :is(.day-form, .declaration-review) > .action-shell__choice.game-stack {
+    height: auto;
+    min-height: 104px;
+    max-height: min(40dvh, 320px);
+    padding-block: 6px;
+  }
+  & .declaration-review > .action-shell__effects {
+    height: auto;
+    text-align: center;
+    text-wrap: balance;
+  }
+  & .public-declaration__summary .information-card { margin: 18px auto 0; }
+  & > .game-callout { justify-content: center; font-weight: 600; text-align: center; }
+}
 
 .live-seat {
   display: flex;
