@@ -86,6 +86,7 @@
   transition: color 150ms ease, background 150ms ease;
 }
 .action-deck__tabs-row > .live-declaration-trigger:not(:only-child) {
+  position: relative;
   flex-direction: column;
   width: 66px;
   margin-top: 2px;
@@ -93,6 +94,17 @@
   gap: 3px;
   border-radius: 6px 6px 0 0;
   color: var(--gold);
+}
+.action-deck__tabs-row > .live-declaration-trigger:not(:only-child)::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 24px;
+  background: color-mix(in srgb, var(--gold) 36%, transparent);
+  pointer-events: none;
 }
 .action-deck__tabs-row > .live-declaration-trigger:is(:hover, :focus-visible):enabled {
   background: color-mix(in srgb, var(--surface-raised) 30%, transparent);
