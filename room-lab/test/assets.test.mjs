@@ -1,6 +1,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import roles from '../../packages/content/knowledge/roles-index.json' with { type: 'json' };
 import { openLabBrowser } from './browser-fixture.mjs';
+
+test('guest text and headings render the role catalogue after a transient font failure', { timeout: 90_000 }, async t => {
+  const { web, context } = await openLabBrowser(t);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  let failed;
+  await page.route('**/fonts/*.woff2*', route => {
+    failed = route.request().url();
+    return route.fulfill({ status: 503 });
+  }, { times: 1 });
+  await page.goto(web.url + '/storyteller/');
+  await page.locator('.single-player-app').waitFor();
+
+  // document.fonts.check also succeeds for missing glyphs rendered by system fonts.
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const copy = roles.map(role => role.name + role.text).join('');
+  const text = [...new Set(copy.match(/\p{Script=Han}/gu))].join('');
+  for (const weight of [300, 400, 500, 900]) {
+    await page.evaluate(async ({ weight, text }) => {
+      const sample = document.createElement('div');
+      sample.id = 'sample-' + weight;
+      sample.style.fontFamily = weight === 900 ? 'var(--font-display)' : 'var(--font-body)';
+      sample.style.fontWeight = String(weight);
+      sample.textContent = text;
+      document.body.append(sample);
+      sample.getBoundingClientRect();
+      await document.fonts.ready;
+    }, { weight, text });
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#sample-' + weight });
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    assert.ok(fonts.length && fonts.every(font => font.isCustomFont), `${weight}: ${JSON.stringify(fonts)}`);
+  }
+  assert.ok(failed, 'the test must exercise a failed font request');
+});
 
 test('workshop and wiki load nearby roles, recover missing resources and reveal icons on scroll', { timeout: 120_000 }, async t => {
   const { lab, web, context } = await openLabBrowser(t);
