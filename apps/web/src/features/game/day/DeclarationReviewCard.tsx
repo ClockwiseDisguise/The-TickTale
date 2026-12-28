@@ -12,17 +12,19 @@ import { isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot 
 import type { SendCommand } from '../panels/types';
 import type { BeginSelection } from '../selection/types';
 import { playerName } from '../text/playerName';
-import { CLAIM_META, declarationRole, declaredFormula, type DeclarationClaim, type PublicClaimRoleId } from './declarations';
+import { RoleName } from '../text/GameText';
+import { CLAIM_META, declarationResultText, declarationRole, declaredFormula, type DeclarationClaim, type PublicClaimRoleId } from './declarations';
 import { DeclarationContent } from './DeclarationContent';
 import { declarationRulings, type Ruling } from './declarationRulings';
 
-export function DeclarationReviewCard({ snapshot, review, processingAction, send, begin, now }: {
+export function DeclarationReviewCard({ snapshot, review, processingAction, send, begin, now, liveDialog }: {
   snapshot: RoomSnapshot;
   review?: RoomSnapshot['pendingDeclarationReview'];
   processingAction?: NightAction;
   send: SendCommand;
   begin: BeginSelection;
   now: RoomTime;
+  liveDialog?: { presentation?: RoomSnapshot['declarationPresentation']; onContinue(): void };
 }) {
   const details = snapshot.declarationReviewDetails;
   const plan = details?.registrationPlan;
@@ -34,19 +36,22 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
   useEffect(() => { if (snapshot.network.connection === 'connected') setSubmitted(false); }, [snapshot.network.connection]);
 
   if (!isStoryteller(snapshot)) return null;
-  const settling = details?.stage === 'settling';
+  const publication = liveDialog?.presentation;
+  const settling = !publication && details?.stage === 'settling';
   const current = settling && approved && approved.review.id === details.id && approved.review.actor === details.actor
     && approved.review.day === details.day ? approved : undefined;
-  const claim = review?.claim ?? current?.review.claim;
-  const actor = review?.actor ?? details?.actor;
+  const claim = publication?.claim ?? review?.claim ?? current?.review.claim;
+  const actor = publication?.actor ?? review?.actor ?? details?.actor;
   const actorLabel = actor ? playerName(actor, snapshot.seats.find(seat => seat.number === actor)?.name) : '玩家';
-  const role = declarationRole(review?.claim, details?.ability);
+  const role = declarationRole(liveDialog ? claim : review?.claim, details?.ability);
   const meta = role && CLAIM_META[role];
+  const subtitle = liveDialog && meta ? ('recordingTiming' in meta ? meta.recordingTiming : meta.timing)
+    : `${actorLabel} · 第 ${review?.day ?? details?.day ?? snapshot.round} 天`;
   const header = <div className="action-shell__role">
     <ActionIcon roleId={role} size={56} />
     <div className="action-shell__identity">
-      <h3>{meta?.title ?? '白天行动'}</h3>
-      <span className="action-shell__source">{actorLabel} · 第 {review?.day ?? details?.day ?? snapshot.round} 天</span>
+      <h3>{liveDialog && role ? <RoleName id={role} /> : meta?.title ?? '白天行动'}</h3>
+      <span className="action-shell__source">{subtitle}</span>
     </div>
   </div>;
   if (settling && processingAction) {
@@ -60,6 +65,14 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
       ? { ...processingAction, roleId: role, actorId: snapshot.seats.find(seat => seat.number === actor)?.id ?? processingAction.actorId }
       : processingAction;
     return <ActionCard key={processingAction.id} action={action} snapshot={snapshot} host send={send} begin={begin} now={now} />;
+  }
+  const prompt = claim ? meta?.review.replace('{role}', declaredFormula(claim)?.name ?? '').replace('{actor}', () => actorLabel) ?? '这名玩家声明：' : null;
+  const choice = claim && <DeclarationContent claim={claim} seats={snapshot.seats} />;
+  if (publication && liveDialog) {
+    return <ActionCardShell viewer="storyteller" className="declaration-review declaration-review--published"
+      header={header} abilityRoleId={role} prompt={role === 'Geling' ? '歌伶邀请全场报名。' : prompt} choice={choice}
+      effects={<p role="status">{declarationResultText(snapshot, publication) || '声明已公开'}</p>}
+      footer={<button type="button" className="button button--primary" onClick={liveDialog.onContinue}>继续</button>} />;
   }
   const { note, result, options } = declarationRulings(snapshot, role, settling ? undefined : review?.claim);
   const blocked = submitted || remoteWriteBlocked(snapshot) || settling;
@@ -78,8 +91,7 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
 
   return <ActionCardShell viewer="storyteller" className="declaration-review"
     header={header} abilityRoleId={role}
-    prompt={result ?? (claim ? meta?.review.replace('{role}', declaredFormula(claim)?.name ?? '').replace('{actor}', () => actorLabel) ?? '这名玩家声明：' : null)}
-    choice={claim && <DeclarationContent claim={claim} seats={snapshot.seats} />}
+    prompt={result ?? prompt} choice={choice}
     hasEffects={!!note}
     effects={<p>{note ?? formatActionCopy('host.no.effects')}</p>}
     footer={!settling && review ? <div className="action-shell__footer-actions">

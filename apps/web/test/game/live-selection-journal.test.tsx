@@ -109,6 +109,10 @@ it('代录、裁定和结果共用一个弹窗，保留当前行动卡和私访�
   fireEvent.click(button('代录声明'));
   fireEvent.click(button(/^1号，/));
   const dialog = screen.getByRole('dialog', { name: /公开声明/ });
+  const currentStep = () => dialog.querySelector('[aria-current="step"]')?.textContent;
+  const title = within(dialog).getByRole('heading', { level: 2 }).textContent;
+  expect(title).toContain('1号 玩家1');
+  expect(currentStep()).toBe('代录');
   const review = { id: 'bluff', actor: 1, day: 1, claim: { type: 'slayer' as const, target: 3, intentId: 'bluff' } };
   game!.pendingDeclarationReview = review;
   act(() => replace({ ...snapshot, pendingDeclarationReview: review, declarationReviewDetails: {
@@ -116,10 +120,18 @@ it('代录、裁定和结果共用一个弹窗，保留当前行动卡和私访�
   } }));
   expect(artist.getAttribute('aria-selected')).toBe('true');
   expect(screen.queryByRole('tab', { name: /猎手/ })).toBeNull();
+  expect(currentStep()).toBe('裁定');
+  expect(within(dialog).getByRole('heading', { level: 2 }).textContent).toBe(title);
+  const target = within(dialog).getByText('玩家3');
+  expect(within(dialog).getByText(/不具备猎手能力/)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: '确认射击' }));
   game!.pendingDeclarationReview = undefined;
   act(() => replace({ ...snapshot, declarationPresentation: { ...review, stage: 'revealed',
     startedAt: 1, revealAt: 1, resultText: '没有发生任何事' } }));
+  expect(currentStep()).toBe('结果');
+  expect(within(dialog).getByRole('heading', { level: 2 }).textContent).toBe(title);
+  expect(within(dialog).getByText('玩家3')).toBe(target);
+  expect(within(dialog).queryByText(/不具备猎手能力/)).toBeNull();
   expect(within(dialog).getByRole('status').textContent).toBe('没有发生任何事');
   fireEvent.click(within(dialog).getByRole('button', { name: '继续' }));
   expect(screen.queryByRole('dialog')).toBeNull();

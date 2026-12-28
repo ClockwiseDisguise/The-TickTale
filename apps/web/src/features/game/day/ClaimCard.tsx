@@ -138,7 +138,7 @@ export function ClaimCard(props: Props) {
       : <button type="button" className="button button--primary button--wide" data-selection-submit disabled={disabled || !command} onClick={submit}>
           <Check size={16} />{label}
         </button>}>
-    {reason && <p className="day-form__notice" role="status">{reason}</p>}
+    {reason && !(script && recording?.busy) && <p className="day-form__notice" role="status">{reason}</p>}
     {choice}
   </DayForm>;
 }

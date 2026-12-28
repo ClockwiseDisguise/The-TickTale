@@ -98,9 +98,77 @@
 }
 .action-deck__tabs-row > .live-declaration-trigger:only-child::before { inset: -2px 2px 1px -5px; }
 
-.single-player-layout[data-live="true"] .modal :is(.public-claim-modal, .public-declaration) .action-card.action-shell {
-  background: transparent;
-  border-color: transparent;
+/* Keep the speaker, role and primary action anchored while the declaration advances. */
+.game-app .modal:has(> .modal__body > .live-declaration) {
+  width: min(620px, calc(100% - 24px));
+  & > .modal__heading { min-height: 60px; }
+  & > .modal__heading h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 360px) {
+    & > .modal__heading { gap: 4px; }
+    & > .modal__heading h2 { font-size: .9375rem; }
+    & .selection-journal-trigger { padding-inline: 6px; }
+  }
+}
+.live-declaration {
+  --declaration-height: clamp(352px, 100dvh - 180px, 460px);
+}
+.live-declaration__steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  color: var(--muted);
+  font-size: .875rem;
+}
+.live-declaration__steps li { display: flex; align-items: center; gap: 12px; }
+.live-declaration__steps li + li::before {
+  content: '';
+  width: clamp(24px, 8vw, 52px);
+  height: 1px;
+  background: var(--line-strong);
+}
+.live-declaration__steps [aria-current] {
+  color: var(--gold-bright);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.single-player-layout[data-live="true"] .modal .live-declaration {
+  & .action-card.action-shell { background: transparent; border-color: transparent; }
+  & .public-claim-modal { height: var(--declaration-height); }
+  & .public-claim-roles { flex: none; max-height: 96px; }
+  & .day-form-wrap { flex: 1; min-height: 0; }
+  & .action-card:is(.day-form, .declaration-review, .day-roster, .day-audience) {
+    display: grid;
+    grid-template-rows: var(--action-header-height) 3rem minmax(0, 1fr) 64px 44px;
+    height: var(--declaration-height);
+    min-height: 0;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    &.day-form { height: 100%; }
+    & > .action-shell__choice.game-stack, & > .action-shell__effects { height: auto; min-height: 0; }
+    & > .action-shell__effects { display: grid; align-content: safe center; }
+    & > .action-shell__choice:has(.day-seats), & .day-seats { scrollbar-gutter: auto; }
+    &.day-roster, &.day-audience {
+      & .action-shell__role > .avatar { display: none; }
+      & > .action-shell__effects--empty { display: none; }
+      & > .action-shell__choice:has(+ .action-shell__effects--empty) { grid-row-end: 5; }
+    }
+    & .action-shell__footer-actions > .button--secondary { flex: 0 1 26%; }
+    &.declaration-review--published > .action-shell__effects {
+      background: var(--surface-raised);
+      border-color: var(--line-strong);
+      color: var(--text);
+      font-weight: 600;
+    }
+  }
+}
+@container action-card (max-width: 280px) {
+  .live-declaration .day-seat { flex-basis: 44px; }
 }
 
 .live-seat {

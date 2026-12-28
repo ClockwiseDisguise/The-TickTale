@@ -62,7 +62,7 @@ export function liveDayGroups(choices: SeatOptions[]) {
   }));
 }
 
-function useRecording(source?: SeatOptions, recorded?: () => void) {
+function useRecording(source?: SeatOptions) {
   const day = useLiveDay();
   const [error, setError] = useState('');
   useEffect(() => { setError(''); }, [source?.seat.id]);
@@ -72,7 +72,6 @@ function useRecording(source?: SeatOptions, recorded?: () => void) {
     const backendRole = (id: string) => source.actor.roles.find(role =>
       role.icon === id || role.id === id || publicRoleDescription(role.id)?.id === id)?.id ?? id;
     day.submit(source.seat.number, dayCommand(command, backendRole))
-      .then(recorded)
       .catch(cause => setError(cause instanceof Error ? cause.message : '记录失败，请重试。'));
     // Keep the draft until the authoritative seat snapshot updates.
     return false;
@@ -101,6 +100,8 @@ export function LiveInitiative({ snapshot, begin, choices }: Pick<PanelProps, 's
     })}><Megaphone size={18} aria-hidden="true" />{game.voting ? '插入声明' : '代录声明'}</button>;
 }
 
+const declarationSteps = ['代录', '裁定', '结果'] as const;
+
 export function LiveDeclarationDialog({ snapshot, send, begin, now, processingAction, presentation, picker, onContinue }:
   Omit<PanelProps, 'room'> & {
     presentation?: RoomSnapshot['declarationPresentation']; processingAction?: NightAction; picker?: ReactNode; onContinue(): void;
@@ -111,23 +112,31 @@ export function LiveDeclarationDialog({ snapshot, send, begin, now, processingAc
   const settling = snapshot.declarationReviewDetails?.stage === 'settling';
   const seat = speaker && snapshot.seats.find(item => item.id === speaker);
   const self = seat && live.state.liveDay?.find(item => item.self.seat === seat.number)?.self;
-  const selected = self ? options(snapshot, self).find(item => item.claims) : undefined;
+  const selected = self ? options(snapshot, self)[0] : undefined;
   const close = () => setSpeaker();
-  const draft = useRecording(selected, close);
-  useEffect(() => { if (speaker && (!selected || review || presentation)) setSpeaker(); },
-    [speaker, selected, review, presentation, setSpeaker]);
+  const draft = useRecording(selected);
   const editing = !presentation && !review && !settling;
+  // Keep the draft mounted until the room snapshot can take over the same dialog.
+  useEffect(() => { if (speaker && (!selected || !editing)) setSpeaker(); }, [speaker, selected, editing, setSpeaker]);
   if (!isStoryteller(snapshot) || (editing && !selected)) return null;
-  const title = editing ? `${draft.recording.name} · 公开声明` : presentation ? '公开声明' : '裁定公开声明';
+  const actor = presentation?.actor ?? review?.actor ?? snapshot.declarationReviewDetails?.actor ?? selected?.seat.number;
+  const name = actor && playerName(actor, snapshot.seats.find(item => item.number === actor)?.name);
+  const title = name ? `${name} · 公开声明` : '公开声明';
+  const step = editing ? 0 : presentation?.stage === 'revealed' ? 2 : 1;
   return <Modal period="day" title={title} dismissible={editing && !draft.recording.busy} onClose={close}
-    headingAction={editing && <SelectionJournalButton textOnly title={title} />}
-    footer={presentation?.stage === 'revealed' && <button className="button button--primary" onClick={onContinue}>继续</button>}>
-    {presentation ? <DeclarationPublication snapshot={snapshot} presentation={presentation} now={now} />
-      : editing && selected ? <PublicClaimForm key={speaker} snapshot={selected.actor} {...draft} onClose={close} />
-      : <div className="public-declaration">
-        <DeclarationReviewCard snapshot={snapshot} review={review} processingAction={processingAction} send={send} begin={begin} now={now} />
-        {picker && <div className="public-declaration__picker game-box--selecting">{picker}</div>}
-        {snapshot.network.error && <p role="alert">{snapshot.network.error}</p>}
-      </div>}
+    headingAction={editing && <SelectionJournalButton textOnly title={title} />}>
+    <div className="live-declaration">
+      <ol className="live-declaration__steps" aria-label="公开声明进度">
+        {declarationSteps.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined}>{label}</li>)}
+      </ol>
+      {editing && selected ? <PublicClaimForm key={speaker} snapshot={selected.actor} {...draft} onClose={close} />
+        : presentation?.stage === 'revealing' ? <DeclarationPublication snapshot={snapshot} presentation={presentation} now={now} />
+        : <div className="public-declaration">
+          <DeclarationReviewCard snapshot={snapshot} review={review} processingAction={processingAction} send={send} begin={begin}
+            now={now} liveDialog={{ presentation, onContinue }} />
+          {picker && <div className="public-declaration__picker game-box--selecting">{picker}</div>}
+          {snapshot.network.error && <p role="alert">{snapshot.network.error}</p>}
+        </div>}
+    </div>
   </Modal>;
 }

@@ -8,6 +8,16 @@ export const PUBLIC_CLAIM_ROLE_IDS = [
 export type PublicClaimRoleId = typeof PUBLIC_CLAIM_ROLE_IDS[number];
 export type DeclarationClaim = NonNullable<RoomSnapshot['pendingDeclarationReview']>['claim'];
 
+export function declarationResultText(snapshot: RoomSnapshot, presentation: NonNullable<RoomSnapshot['declarationPresentation']>) {
+  if (presentation.stage !== 'revealed') return '';
+  const audience = presentation.claim.type === 'custom' && presentation.claim.tag === 'geling'
+    ? snapshot.journal.findLast(({ audience, day, event }) => audience.kind === 'public' && day === snapshot.round
+      && event.type === 'ability.announced' && event.fact?.key === 'geling.audience' && event.fact.seat === presentation.actor)?.event
+    : undefined;
+  const text = audience?.type === 'ability.announced' ? audience.text : presentation.resultText.trim();
+  return /^(已发生公开声明|声明已公开|猜测已公开|已公开选择座位 \d+)[。！]?$/u.test(text) ? '' : text;
+}
+
 const formulas = [{ id: 'wraith', role: 'Wraith', name: '幽魂', tag: 'magician-wraith', source: 'Magician' as const },
   ...ALCHEMIST_GUESS_ROLES.map(id => ({ source: 'Alchemist' as const,
   id, role: journalRoleId(id), name: journalRoleName(id), tag: 'alchemist-' + id,
