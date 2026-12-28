@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-27.1",
+  "version": "wiki-2026-12-28.1",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -2019,10 +2019,10 @@
     "roles/BaojunLegacy.json": "7105ed46fb9379d872c7aa67195166ee22958c77aa4cc6188e60b018222181dc",
     "articles/rules.json": "46888f65ab2008df9cacb6decbdd4408b5f56c1f63add80322f6b3395b343f19",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
-    "articles/guide.json": "a1e82b28e9f78811dfb7b4b728de9b55342e35f669efa789b4968c8882876cf2",
+    "articles/guide.json": "7a5b5645d9e1ebe3f03801014ca0cb6722470602875cdedc32787bab478e1ae4",
     "roles-index.json": "2f7fc9f1a1311300982ba476c51110711d54a3b0454d562cddfc73ff4cded010",
     "role-catalogue": "0ae38958526b89117a469e9d475666a77f2d37c58f5d0602ea0bcf55a18dd5a8",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "72df6dec50b23ad6b3823cf9c5f63602193b9e3486a181eff627525028a0eda6"
+  "sha256": "efc4d10ef398710412ac7a7de0107e23061d0cdf41c8c81f72655d9b6049ac0d"
 }

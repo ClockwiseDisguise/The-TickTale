@@ -25,3 +25,12 @@
   font-weight: 500;
   font-display: swap;
 }
+@font-face {
+  font-family: 'TickTale Held';
+  src: url('/fonts/ticktale-text-500-held.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+.guest-table .held-info {
+  --font-body: 'TickTale Text', 'TickTale Held', 'Songti SC', 'SimSun', serif;
+}

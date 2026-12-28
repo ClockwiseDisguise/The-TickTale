@@ -93,7 +93,7 @@ function SeatHistory({ seat, snapshot }: { seat: Seat; snapshot: RoomSnapshot })
         {identity && role && <div className="seat-history__role">
           <RoleIcon role={role} size={44} />
           <div><h3>{role.name}</h3><span>{identity.alignment === 'evil' ? '邪恶阵营' : '善良阵营'}</span></div>
-          <ShowInformation identity seat={seat.number} />
+          <ShowInformation identity seat={seat.number} showAbility={setup} />
         </div>}
         {setup && !identity && <p>暂未收到身份信息。</p>}
         {!setup && <SeatTimeline entries={entries} phase={`${day ? 'D' : 'N'}${snapshot.round}`} />}

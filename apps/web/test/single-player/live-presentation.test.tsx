@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { useSyncExternalStore } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { GameInformation } from '@ticktale/core';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { LiveProvider } from '../../src/features/single-player/live-storytelling/context';
 import { PresentationButton } from '../../src/features/single-player/live-storytelling/PresentationButton';
 import { ShowInformation } from '../../src/features/single-player/live-storytelling/ShowInformation';
-import { PrivacyScreen, readPresentation } from '../../src/features/single-player/live-storytelling/presentation';
+import { PrivacyScreen, readPresentation, RecipientContent } from '../../src/features/single-player/live-storytelling/presentation';
 import { SimulationSession } from '../../src/features/single-player/session';
 import { mockResizeObserver } from '../fixtures/browser';
 import { journalEntry } from '../fixtures/journal';
@@ -13,6 +14,68 @@ import { mockDialogMethods } from '../fixtures/dialog';
 import { hostSnapshot, networkSnapshot } from '../fixtures/snapshots';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+function heldResult(message: GameInformation, displayRoleId?: string) {
+  const state = { id: 'live', mode: 'live-storytelling' as const, hostId: 'host', actors: [], clockNow: 0, tasks: [], snapshot: networkSnapshot() };
+  const card = { actionId: 'action', groupId: 'N1', phaseKey: 'N1', cardId: 'card', stepIndex: 0, revision: 1,
+    family: 'result', viewer: 'player', actorSeat: 2, displayRoleId, stage: 'delivered', canSubmit: false, content: { type: 'information', message } };
+  const [content] = readPresentation(2, { state, result: { seat: 2, actionCards: [card] } });
+  return render(<RecipientContent content={content!} />).container;
+}
+
+it('长按结果说明人数与对数，零值也保留单位', () => {
+  expect(heldResult({ type: 'evilNeighborCount', count: 0 }).textContent).toMatch(/存活.*邪恶.*0\s*名/);
+  expect(heldResult({ type: 'evilNeighborPairs', count: 1 }).textContent).toMatch(/相邻.*邪恶.*1\s*对/);
+});
+
+it('伪装只说明本次送达的角色，双人线索说明两人与角色的关系', () => {
+  expect(heldResult({ type: 'demonBluffs', bluffs: ['empath', 'slayer', 'saint'] }).textContent)
+    .toMatch(/不在场.*伪装.*共情者.*猎手.*圣徒/);
+  expect(heldResult({ type: 'twoPlayersOneRole', players: [{ seat: 8 }, { seat: 3 }], role: 'chef' }).textContent)
+    .toMatch(/8号.*3号.*一人是.*厨师/);
+});
+
+it('贤者的两名对象与触发原因一起展示，选中与杀死分开', () => {
+  const players = [{ seat: 10 }, { seat: 4 }] as const;
+  const affected = heldResult({ type: 'demonKillerAmongTwo', players: [...players], trigger: 'selection' });
+  expect(within(affected).getByRole('list').textContent).toMatch(/10号.*4号/);
+  expect(affected.textContent).toContain('选中');
+  expect(affected.textContent).not.toContain('杀死');
+  expect(heldResult({ type: 'demonKillerAmongTwo', players: [...players] }).textContent).toContain('杀死');
+});
+
+it('不丢失艺术家的原问题和未知回答，博学者的两条信息独立保留原文', () => {
+  const answer = heldResult({ type: 'artistAnswer', question: '明天会有人死吗？', answer: 'unknown' });
+  expect(answer.textContent).toMatch(/明天会有人死吗？.*我不知道/);
+  const statements = heldResult({ type: 'savantStatements', statements: ['有人醉酒。', '没有人中毒。'] });
+  expect(within(statements).getByText('有人醉酒。')).toBeTruthy();
+  expect(within(statements).getByText('没有人中毒。')).toBeTruthy();
+});
+
+it('炼金术士得知的是配方或能力，不能把它解释成爪牙在场', () => {
+  const received = heldResult({ type: 'roleInPlay', role: 'witch' }, 'alchemist').textContent;
+  expect(received).toMatch(/获得.*女巫.*能力/);
+  expect(received).not.toContain('在场');
+});
+
+it('爪牙按座号升序展示，恶魔独立在后，多名候选和未展示均不当作确定身份', () => {
+  const team = { type: 'teamRecognition', audience: 'minions', minions: [{ seat: 11 }, { seat: 3 }, { seat: 2 }] } as const;
+  const show = (...ids: number[]) => heldResult({ ...team, minions: [...team.minions], demons: ids.map(seat => ({ seat })) }).textContent;
+  expect(show(7)).toMatch(/爪牙.*2号.*3号.*11号.*恶魔玩家.*7号/);
+  expect(show(7, 5)).toMatch(/恶魔候选.*5号.*7号/);
+  expect(show()).toContain('未展示恶魔');
+});
+
+it('恶魔视角不显示恶魔名单，提线木偶标记跟随座号，军团只展示同组玩家', () => {
+  const team = { type: 'teamRecognition' as const, audience: 'demon' as const, minions: [{ seat: 11 }, { seat: 3 }],
+    marionetteSeats: [11], demons: [{ seat: 7 }, { seat: 2 }] };
+  const demon = heldResult(team).textContent;
+  expect(demon).toMatch(/爪牙.*3号.*11号.*提线木偶/);
+  expect(demon).not.toMatch(/7号|2号|恶魔/);
+  const legion = heldResult({ ...team, groupRole: 'legion' }).textContent;
+  expect(legion).toMatch(/军团.*2号.*7号/);
+  expect(legion).not.toMatch(/11号|3号|提线木偶|爪牙/);
+});
 
 it('锁定后只显示接收席，点击打开魔典，支持座位、相关日志、遮屏和授权撤回', () => {
   mockResizeObserver();

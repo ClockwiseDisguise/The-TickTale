@@ -2,8 +2,8 @@
   "formatVersion": 1,
   "version": "content-2026-12-27.1",
   "knowledge": {
-    "version": "wiki-2026-12-27.1",
-    "digest": "72df6dec50b23ad6b3823cf9c5f63602193b9e3486a181eff627525028a0eda6"
+    "version": "wiki-2026-12-28.1",
+    "digest": "efc4d10ef398710412ac7a7de0107e23061d0cdf41c8c81f72655d9b6049ac0d"
   },
   "roleCatalogueVersion": "roles-2026-12-27.1",
   "roleActions": [

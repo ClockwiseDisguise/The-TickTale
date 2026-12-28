@@ -10,10 +10,11 @@ type Props = {
   cardId?: string;
   messageKey?: string;
   identity?: boolean;
+  showAbility?: boolean;
   stepControls?: ReactNode;
 };
 
-export function ShowInformation({ seat, phaseKey, cardId, messageKey, identity, stepControls }: Props) {
+export function ShowInformation({ seat, phaseKey, cardId, messageKey, identity, showAbility, stepControls }: Props) {
   const live = useLive()!;
   const screen = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -74,7 +75,7 @@ export function ShowInformation({ seat, phaseKey, cardId, messageKey, identity, 
       onCancel={e => { e.preventDefault(); cover(); }} onContextMenu={e => e.preventDefault()}>
       {answer === null ? <div><EyeOff size={38} /><p>已遮屏</p>
         <button type="button" onClick={() => screen.current?.close()}>返回主持</button></div>
-        : answer ? <RecipientContent content={answer} /> : <span role="status">正在读取…</span>}
+        : answer ? <RecipientContent content={answer} showAbility={showAbility} /> : <span role="status">正在读取…</span>}
     </dialog>
   </div>;
 }

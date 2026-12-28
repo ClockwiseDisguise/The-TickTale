@@ -15,3 +15,5 @@ The WOFF2 subsets retain the original outlines, with one local correction: Chill
 `scripts/assets/subset-display-font.py` generates subsets and their CSS declarations. Heavy uses `fonts.css`. Light, Text Regular and Text Medium use `fonts-text-300.css`, `fonts-text-400.css` and `fonts-text-500.css`. The title subset contains recurring headings. Each Text UI subset contains the interface copy, avoiding many initial font requests. Remaining GB2312 and application characters are split by Unicode block. Uncommon characters fall back to system Songti/SimSun. All font requests are local.
 
 Regenerate with Python and `fonttools[woff]`, passing the original OTF and `--weight 900`, `--weight 300`, `--weight 400` or `--weight 500`. Re-run after changing UI text to update character coverage.
+
+The 500 build also generates `ticktale-text-500-held.woff2` for the guest storyteller's full-screen player messages. It contains only characters missing from the Medium UI subset. After changes to roles or messages, use `--weight 500 --held-only` to update it against the existing UI subset.

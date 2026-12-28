@@ -116,23 +116,6 @@ html[data-theme=light] .seat-history :is(.seat-history__receipt, .seat-history__
   color: var(--gold-bright);
 }
 .live-curtain p, .live-passcode p { color: var(--muted); font-size: .9375rem; }
-.live-handoff .information-card { flex: none; padding: 0; margin: 12px 0; border: none; background: none; }
-.live-handoff .information-card__items { gap: 16px; }
-.live-handoff .information-token > .seat-empty-number {
-  color: inherit;
-  font-size: calc(var(--information-token-size) * .36);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.live-handoff .information-card__item:only-child { flex-basis: 100%; gap: 18px; }
-.live-show .live-screen[open] .information-card__item:only-child .information-token {
-  --information-token-size: min(44vw, 40dvh, 196px);
-}
-.live-show .live-screen[open] .information-card__item:only-child .information-card__label {
-  font: 500 clamp(1.375rem, 7vmin, 2rem)/1.5 var(--font-body);
-  text-wrap: balance;
-}
-.live-handoff .information-card__item:only-child .information-token--value { font-size: 2rem; }
 html:root body .live-privacy .modal:has(.live-passcode) {
   width: min(366px, calc(100% - 32px));
   border: 1px solid #625844;
@@ -216,55 +199,103 @@ html[data-theme=light] .live-show .live-hold {
 .live-screen button { background: #efce93; color: #14212e; border: none; }
 .live-show .live-screen[open] {
   width: 100vw; height: 100dvh; max-width: none; max-height: none; inset: 0; margin: 0;
-  background: var(--raised); color: var(--gold); border: 0; padding: clamp(12px, 4vmin, 24px); text-align: center;
-  display: grid; place-items: safe center; overflow: auto;
+  --edge: clamp(12px, 4vmin, 24px);
+  padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+    max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  background: var(--raised); color: var(--gold); border: 0; text-align: center;
+  display: grid; grid-template-columns: minmax(0, 1fr); place-items: safe center; overflow: auto;
 }
 html:not([data-theme=light]) .live-show .live-screen[open] {
   background: #101d2b;
   --text: #fff; --ink1: var(--text); --muted: #d5e7f7; --gold: #ffd36a;
   --game-good-text: #b0dfff; --game-evil-text: #ffb5ad;
-  --faction-townsfolk: #aedff8; --faction-outsider: #9eebcf;
-  --faction-minion: #ffb5ad; --faction-demon: #ff968b;
-  --answer-ink: #f5d59d; --description-ink: #79f5e1;
+  --answer-ink: #f5d59d;
 }
 .live-screen::backdrop { background: #101d2b; }
 html[data-theme=light] .live-screen::backdrop { background: var(--raised); }
 html[data-theme=light] .live-screen button { background: var(--active); color: var(--hot); border: 1px solid var(--rim); }
 .live-screen button { margin-top: 24px; padding: 0 32px; }
-.live-screen .information-card { width: min(100%, 760px); }
-.live-screen .information-card__item:only-child {
-  --live-seat-size: min(52vw, 36dvh, 260px);
-  gap: clamp(12px, 3.5dvh, 32px);
+
+/* 持机展示独立于主持人的行动卡和座位预览，文字始终按整块屏幕排版。 */
+.held-info {
+  --answer: var(--answer-ink, var(--hot));
+  --interval: clamp(14px, 3.5dvh, 32px);
+  --headline: clamp(1.75rem, 8vmin, 2.25rem);
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--interval);
+  width: min(100%, 660px); color: var(--ink1);
+  font: 500 clamp(1.25rem, 5.8vmin, 1.5rem)/1.5 var(--font-body);
+  white-space: normal; text-wrap: balance; overflow-wrap: anywhere;
 }
-.live-screen .information-card__item:only-child .information-token:has(> .seat-empty-number) {
-  width: var(--live-seat-size);
-  height: var(--live-seat-size);
+.held-conclusion, .held-roles strong { color: var(--answer); font: 500 var(--headline)/1.35 var(--font-body); }
+.held-conclusion, .held-quote, .held-role-list { white-space: pre-wrap; text-wrap: balance; }
+.held-role-list { color: var(--answer); }
+.held-statement { display: grid; justify-items: center; gap: 8px; width: 100%; }
+.held-statement + .held-statement { border-top: 1px solid var(--rim); padding-top: var(--interval); }
+.held-conclusion[data-long=true] {
+  font: 500 clamp(1.125rem, 5.6vmin, 1.5rem)/1.55 var(--font-body);
+  text-wrap: pretty; text-align: start;
 }
-.live-screen .information-card__item:only-child .seat-empty-number {
-  font-size: calc(var(--live-seat-size) * .45);
-  line-height: 1;
+.held-count { color: var(--answer); font: 900 clamp(4.5rem, 22vmin, 6rem)/1.1 var(--font-display); }
+.held-count small { font: 500 var(--headline)/1.3 var(--font-body); }
+.held-faction { color: var(--game-good-text); margin-top: calc(var(--interval) * -.55); }
+.held-faction[data-alignment=evil], .held-mark { color: var(--game-evil-text); }
+.held-ability, .held-demons {
+  border-top: 1px solid color-mix(in srgb, var(--answer) 46%, transparent);
+  padding-top: var(--interval);
 }
-.live-screen .information-card .seat-name { color: var(--text); gap: .35em; }
-.live-screen .information-card .seat-name .seat-name__number { color: var(--gold); }
-.live-screen .information-card .seat-role { color: var(--game-evil-text); }
-.live-screen .information-card .information-card__item:only-child .seat-name {
-  font-size: clamp(1.625rem, 7.5vmin, 2.5rem);
-  font-weight: 700;
-  line-height: 1.35;
+.held-ability {
+  max-width: 26em; font-size: clamp(1.125rem, 5vmin, 1.375rem); line-height: 1.6;
+  text-wrap: pretty; text-align: start;
 }
-.live-screen .information-card .information-card__description {
-  color: var(--description-ink, var(--jade));
-  font-size: clamp(1.25rem, 5.8vmin, 2rem);
-  font-weight: 700;
-  line-height: 1.5;
-  text-wrap: balance;
+.held-demons {
+  --answer: var(--game-evil-text);
+  display: grid; width: 100%; justify-items: center; gap: var(--interval);
+  font-size: 1.15em; color: var(--answer);
 }
-.live-screen .information-card__items + .information-card__description { margin-top: clamp(12px, 3dvh, 28px); }
-.live-screen.live-handoff .information-card__item:only-child .information-token--value:not(.action-shell__value-text) {
-  font: 900 min(44vw, 45dvh)/1 var(--font-display); width: auto; height: auto;
-  /* Full-screen values use the text line box, not the circular token mask. */
-  aspect-ratio: auto; border-radius: 0; overflow: visible;
-  color: var(--answer-ink, var(--hot)); background: transparent; box-shadow: none; border: none;
+.held-players, .held-roles {
+  display: flex; justify-content: center; flex-wrap: wrap; gap: clamp(8px, 3vw, 20px);
+  width: 100%; margin: 0; padding: 0; list-style: none;
+}
+.held-players > li, .held-roles > li {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0;
+}
+.held-players > li { flex: 1 1 20%; max-width: 144px; }
+.held-number {
+  display: flex; align-items: baseline; justify-content: center;
+  color: var(--answer); font: 900 clamp(2.25rem, 10.5vmin, 3rem)/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.held-number small { margin-left: .12em; font: 500 .48em/1 var(--font-body); }
+.held-players > li:only-child .held-number { font-size: clamp(3rem, 15vmin, 4.5rem); }
+.held-name, .held-mark { font-size: clamp(1rem, 4.8vmin, 1.25rem); line-height: 1.25; }
+.held-name { color: var(--muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.held-players[data-compact=true] > li { flex: 0 0 21%; }
+.held-players[data-compact=true] .held-number { font-size: clamp(1.625rem, 7.5vmin, 2.125rem); }
+.held-players[data-compact=true] .held-name { display: none; }
+.held-roles { --icon: clamp(76px, 23vmin, 96px); }
+.held-roles > li { flex: 1 1 28%; max-width: 30%; }
+.held-info .held-roles .role-icon {
+  max-width: 100%; width: min(100%, var(--icon)) !important; height: auto !important; aspect-ratio: 1;
+  background: #fff1d7; border: 1px solid #ad844c;
+  box-shadow: inset 0 0 0 3px #fff1d7, inset 0 0 0 4px #ad844c88;
+}
+.held-roles strong { font-size: clamp(1.375rem, 5.8vmin, 1.625rem); }
+.held-roles[data-count="1"] { --icon: clamp(112px, min(36vw, 22dvh), 144px); }
+.held-roles[data-count="1"] li { max-width: 100%; gap: 12px; }
+.held-roles[data-count="1"] strong { font-size: var(--headline); }
+.held-roles:is([data-count="2"], [data-count="4"]) li { flex-basis: 44%; max-width: 46%; }
+@media (max-height: 580px) {
+  .held-info { --interval: 12px; }
+  .held-ability { font-size: 1.0625rem; line-height: 1.45; }
+  .held-roles[data-count="1"] { --icon: 96px; }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .held-info { --interval: 8px; --headline: 1.625rem; font-size: 1.125rem; }
+  .held-roles, .held-roles[data-count="1"] { --icon: 64px; }
+  .held-roles[data-count="4"] li { flex-basis: 21%; max-width: 22%; }
+  .held-roles[data-count="1"] li, .held-players li { gap: 4px; }
+  .held-ability { max-width: 100%; font-size: 1rem; }
+  .held-players > li:only-child .held-number { font-size: 2.5rem; }
 }
 @media (max-width: 480px) {
   .live-show { gap: 6px; }
