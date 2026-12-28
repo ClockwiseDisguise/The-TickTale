@@ -292,7 +292,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     {page !== 'welcome' && !lobby3D && <AppHeader notices profile={account} onHome={() => navigate('lobby')}
       onLogin={loginEntry ? openLogin : undefined} onReturn={authPage ? cancelLogin : undefined}
       returnLabel={!returnPage.current || returnPage.current === 'lobby' || returnPage.current === 'lobby-2d' ? '返回大厅' : '返回上页'}
-      onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onWelcome={() => navigate('welcome')} onLogout={() => setLogoutStep(1)} />}
+      onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onLogout={() => setLogoutStep(1)} />}
     {(authPage || page === 'invite') && <LobbyNotice />}
     <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在加载…" fill /></main>}>
       {authPage || clockPage || page === 'invite' ? <LobbyHome profile={clockPage ? account : null} publicLobby={clockPage && !account} onNavigate={navigate} onEnterSinglePlayer={singlePlayer} activeRoom={activeRoom} onResume={resume}

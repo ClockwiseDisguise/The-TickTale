@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { AccountPage } from '../../app/shell/AccountLobby';
 import type { SinglePlayerMode } from '../single-player/SinglePlayerPage';
 import { AccountMenu } from '../../app/shell/AppHeader';
-import { LobbyNotice, NoticeBell, VersionLink } from '../notices/Notices';
+import { LobbyNotice, NoticeBell } from '../notices/Notices';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { notify } from '../../shared/ui/useToast';
@@ -220,9 +220,8 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     </>}
     <header className="lobby3d-topbar">
       <div className="lobby3d-logo"><img src="/compact/icon.webp" width="28" height="28" alt="" /><span>The TickTale</span></div>
-      <VersionLink />
       <NoticeBell />
-      <AccountMenu profile={profile} compact={compact} onProfile={() => onNavigate('profile')} onFriends={() => onNavigate('friends')} onWelcome={() => onNavigate('welcome')} onSettings={() => onNavigate('settings')} onAdmin={isAdmin ? () => onNavigate('admin') : undefined} onLogout={onLogout} />
+      <AccountMenu profile={profile} compact={compact} onProfile={() => onNavigate('profile')} onFriends={() => onNavigate('friends')} onSettings={() => onNavigate('settings')} onAdmin={isAdmin ? () => onNavigate('admin') : undefined} onLogout={onLogout} />
     </header>
 
     {!selected && <LobbyNotice />}
