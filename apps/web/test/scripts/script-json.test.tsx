@@ -31,6 +31,15 @@ it('接受字符串、英文角色名与 _meta，按引擎 id 去重且不携带
     json: '[{"id":"lil_monsta"},{"id":"shaxing"},{"id":"scarlet_woman"},{"id":"imp"}]' });
 });
 
+it('识别集石后缀并与普通写法去重，未收录的角色保留完整 id', () => {
+  const roster = parseScriptJson(JSON.stringify([
+    { id: 'noble_gstone' }, ' Pixie_GSTONE ', 'no_dashii_gstone', 'pit-hag_gstone',
+    'dragon_li_gstone', 'noble', 'no-dashii', 'custom_gstone', 'imp_gstone_extra',
+  ]));
+  expect(roster.roles).toEqual(['noble', 'pixie', 'no-dashii', 'pithag', 'limao', 'custom_gstone', 'imp_gstone_extra']);
+  expect(roster.duplicates).toBe(2);
+});
+
 it('拒绝损坏或空的剧本、无效条目和超过保存上限的阵容', () => {
   expect(() => parseScriptJson('[')).toThrow(/格式/);
   expect(() => parseScriptJson('{}')).toThrow(/角色数组/);
@@ -52,9 +61,10 @@ it('工坊从文件打开独立草稿，选留不可用角色，手动保存时�
   render(<ScriptWorkshopPage onHome={() => {}} />);
   await screen.findByText('剧本库还是空的');
   fireEvent.click(screen.getByRole('button', { name: '导入 JSON' }));
-  const file = new File(['[{"id":"imp"},{"id":"beggar"},{"id":"fortune_teller"}]'], '小镇.json');
+  const file = new File(['[{"id":"noble_gstone"},{"id":"beggar_gstone"},{"id":"pixie_gstone"}]'], '小镇.json');
   fireEvent.change(screen.getByLabelText('剧本 JSON 文件'), { target: { files: [file] } });
-  await screen.findByText(/将跳过.*beggar/);
+  await screen.findByText(/将跳过.*beggar_gstone/);
+  expect(screen.getByText(/小镇 · 将导入 2 名角色/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('粘贴剧本 JSON'), { target: { value: '["imp","beggar","fortune_teller","chef"]' } });
   fireEvent.click(screen.getByRole('checkbox', { name: /保留这些角色/ }));
   fireEvent.click(screen.getByRole('button', { name: '导入为新剧本' }));
@@ -79,7 +89,7 @@ it('游客可粘贴剧本，替换前提示不可用的角色，只有应用时�
   const replace = screen.getByRole('button', { name: '替换当前选角' }) as HTMLButtonElement;
   fireEvent.change(input, { target: { value: '["chef"]' } });
   expect(replace.disabled).toBe(true);
-  fireEvent.change(input, { target: { value: '["imp","chef","fortune_teller","imp"]' } });
+  fireEvent.change(input, { target: { value: '["imp","chef_gstone","fortune_teller_gstone","imp_gstone"]' } });
   expect(screen.getByText(/将跳过.*厨师/)).toBeTruthy();
   expect(screen.getByText(/已合并 1 个重复项/)).toBeTruthy();
   fireEvent.click(replace);

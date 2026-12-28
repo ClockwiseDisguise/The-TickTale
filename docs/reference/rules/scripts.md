@@ -149,7 +149,7 @@
 ```
 
 1. 文件或粘贴文本上限 1 MiB，顶层必须是数组。角色可以用字符串或带 `id` 的对象。`_meta.name` 非空时优先于去掉扩展名的文件名，清理非法字符并截至 64 码点。
-2. 去掉角色 ID 两侧空白和引号、转小写，经[目录映射](../../../packages/content/src/role-catalogue.ts)解析。图鉴 `Scarletwoman`、`Nodashii`、`Lilmonsta` 对应 `scarlet-woman`、`no-dashii`、`lil-monsta`。英文别名 `dragon_li` 指向狸猫 `limao`。示例得到 `fortuneteller`、`scarlet-woman`、`limao`。
+2. 去掉角色 ID 两侧空白和引号、转小写，经[目录映射](../../../packages/content/src/role-catalogue.ts)解析。仅当去掉末尾的 `_gstone` 后能匹配目录时才移除该后缀，例如 `noble_gstone` 对应 `noble`。图鉴 `Scarletwoman`、`Nodashii`、`Lilmonsta` 对应 `scarlet-woman`、`no-dashii`、`lil-monsta`。英文别名 `dragon_li` 指向狸猫 `limao`。示例得到 `fortuneteller`、`scarlet-woman`、`limao`。
 3. 合并转换后的重复 ID 并报告数量。无角色、格式非法或超过 100 个不同角色均拒绝。工坊导入默认跳过未注册角色，可选择保留以便导出。房间导入只用可用项。保存的未知 ID 仍须符合结构规则，不能据此获得可执行能力。
 4. 导出生成仅含 `{ "id": ... }` 的对象数组，已知外部拼写按映射表还原，其余使用小写 ID。名称用于安全文件名，人数、作者、引用和附加选择不随名单导出。
 

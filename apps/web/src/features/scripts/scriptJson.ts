@@ -1,4 +1,4 @@
-import { publicRoleAssetId } from '@ticktale/content/roles';
+import { publicRoleAssetId, publicRoleDescription } from '@ticktale/content/roles';
 import { customScriptRoleIdSchema } from '@ticktale/protocol';
 
 export type ScriptRoster = { name: string; roles: readonly string[] };
@@ -14,7 +14,9 @@ const gstoneIds = new Map([
 
 function roleId(value: string) {
   const id = value.trim().replace(/['’"]/g, '').toLowerCase();
-  // 公共目录同时支持图鉴、引擎和华灯英文别名。未收录的集石 id 原样保留。
+  // 部分集石剧本带 _gstone 后缀。仅转换目录内的角色，保留未知 id 供工坊导出。
+  const base = id.replace(/_gstone$/, '');
+  if (base !== id && publicRoleDescription(base)) return publicRoleAssetId(base);
   return publicRoleAssetId(id).replace(/ /g, '_');
 }
 
