@@ -110,10 +110,7 @@ div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
   min-height: 42px; line-height: 1.2;
 }
 .mobile-room-header__info .live-save-switch {
-  background: transparent; padding: 0; font-size: .75rem; line-height: 1.2;
-}
-@media (max-width: 360px) {
-  .mobile-room-header__info .live-save-switch svg { display: none; }
+  max-width: 100%; gap: 3px; background: transparent; padding: 0; font-size: .75rem; line-height: 1.2;
 }
 .room-options__account .account-menu__trigger { width: 100%; justify-content: flex-start; color: var(--text); min-height: 44px; }
 .room-options__account .account-menu__trigger:is(:hover,:focus-visible,[aria-expanded=true]) { background: var(--surface-soft); }
@@ -123,7 +120,12 @@ div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
 .room-options__account .account-menu__label { display: none; }
 .live-save-dialog .modal { overflow-wrap: anywhere; max-height: min(76dvh, 680px); }
 .live-save-dialog .modal__body p { margin: 8px 0; }
-.live-save-details { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.live-save-details { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.live-save-details .identity-badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 5px;
+  border: 1px solid currentColor; border-radius: 5px;
+  color: var(--hot); background: var(--alt); font-size: .75rem; line-height: 1.4;
+}
 .live-save-list { list-style: none; padding: 0; margin: 0; }
 .live-save-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;

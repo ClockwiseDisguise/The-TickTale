@@ -55,7 +55,7 @@
   background: color-mix(in srgb, var(--frame-ink) 14%, transparent);
 }
 .single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu):focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-@media (min-width: 360px) {
+@media (min-width: 380px) {
   .single-player-layout[data-live="true"] .mobile-room-header { gap: 10px; }
   .single-player-layout[data-live="true"] .mobile-room-header .live-present { padding-inline: 11px; }
 }
