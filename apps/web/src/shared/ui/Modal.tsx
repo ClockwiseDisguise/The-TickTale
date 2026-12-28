@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { animateModalExit } from './modalExit';
 
 export function Modal({ title, headingAction, onClose, children, footer, period, dismissible = true }: {
-  title: string; headingAction?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; dismissible?: boolean; period?: 'day' | 'night';
+  title: string; headingAction?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; dismissible?: boolean; period?: 'day' | 'night' | 'theme';
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();

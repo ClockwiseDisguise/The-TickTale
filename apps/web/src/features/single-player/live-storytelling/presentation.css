@@ -1,3 +1,54 @@
+.modal:has(.live-seats) {
+  width: min(386px, calc(100% - 32px));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.modal:has(.live-seats) .modal__heading {
+  position: relative;
+  justify-content: center;
+  padding: 18px 56px 12px;
+}
+.modal:has(.live-seats) .modal__heading h2 {
+  font: 900 1.125rem/1.5 var(--font-display);
+  letter-spacing: .08em;
+}
+.modal:has(.live-seats) .modal__heading .icon-button {
+  position: absolute;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+}
+.modal:has(.live-seats) .modal__body { padding: 8px clamp(12px, 4vw, 20px) 24px; }
+.live-seats {
+  --gap: clamp(8px, 2.6vw, 12px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  max-width: calc(var(--columns) * (58px + var(--gap)) - var(--gap));
+  margin-inline: auto;
+}
+.live-seats button {
+  display: grid;
+  place-items: center;
+  width: max(44px, calc((100% + var(--gap)) / var(--columns) - var(--gap)));
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--rim);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--gold-bright);
+  box-shadow: inset 0 0 0 3px var(--raised), inset 0 0 0 4px var(--line), 0 2px 3px var(--shadow);
+  font: 500 1.375rem/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+.live-seats button:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+@media (hover: hover) {
+  .live-seats button:enabled:hover { background: var(--surface-hover); border-color: var(--hot); }
+}
+.live-seats button:enabled:active { background: var(--metal); color: var(--raised); box-shadow: none; }
+
 .modal:has(.seat-history) { width: min(580px, calc(100% - 24px)); }
 .modal:has(.seat-history) .modal__heading h2 { overflow-wrap: anywhere; }
 .modal:has(.seat-history) .modal__heading .icon-button:focus-visible { color: var(--text); }
@@ -7,7 +58,10 @@
   padding: 12px; border-radius: var(--radius); background: var(--surface-soft); color: var(--text);
 }
 .seat-history__role h3 { font: 800 1.125rem/1.4 var(--font-display); margin: 0; }
-.seat-history__role span { color: var(--muted); font-size: .8125rem; }
+.seat-history__role > div > span { color: var(--muted); font-size: .8125rem; }
+html[data-theme=light] .seat-history :is(.seat-history__role, .seat-history__receipt, .seat-history__empty) {
+  background: color-mix(in srgb, var(--sheet) 62%, var(--raised));
+}
 .seat-history .seat-history__role .live-show { grid-column: 3; width: auto; margin: 0; gap: 2px; flex-wrap: nowrap; }
 .seat-history__role .live-show > button.live-hold { font-size: .8125rem; padding-inline: 8px; white-space: nowrap; }
 .seat-history__receipt, .seat-history__empty {
@@ -68,8 +122,13 @@
   font-variant-numeric: tabular-nums;
 }
 .live-handoff .information-card__item:only-child { flex-basis: 100%; gap: 18px; }
-.live-handoff .information-card__item:only-child .information-token { --information-token-size: clamp(76px, 20dvh, 124px); }
-.live-handoff .information-card__item:only-child .information-card__label { font-size: 1.25rem; }
+.live-show .live-screen[open] .information-card__item:only-child .information-token {
+  --information-token-size: min(44vw, 40dvh, 196px);
+}
+.live-show .live-screen[open] .information-card__item:only-child .information-card__label {
+  font: 500 clamp(1.375rem, 7vmin, 2rem)/1.5 var(--font-body);
+  text-wrap: balance;
+}
 .live-handoff .information-card__item:only-child .information-token--value { font-size: 2rem; }
 html:root body .live-privacy .modal:has(.live-passcode) {
   width: min(366px, calc(100% - 32px));
@@ -118,6 +177,9 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
   touch-action: none;
   background: #193648; color: #fff0cc; border: 1px solid #967849; flex: 1;
 }
+html[data-theme=light] .live-show .live-hold {
+  background: var(--active); color: var(--hot); border-color: var(--rim);
+}
 .live-show button:hover { filter: brightness(1.16); }
 .action-shell__footer > .live-show { container: live-display / inline-size; gap: 8px; }
 .action-shell__footer > .live-show > button.live-hold { padding-inline: 5px; white-space: nowrap; }
@@ -150,16 +212,21 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
 }
 .live-screen button { background: #efce93; color: #14212e; border: none; }
 .live-show .live-screen[open] {
-  /* 全屏展示始终使用深色底，文字不能跟随外层房间的日夜主题。 */
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; inset: 0; margin: 0;
+  background: var(--raised); color: var(--gold); border: 0; padding: clamp(12px, 4vmin, 24px); text-align: center;
+  display: grid; place-items: safe center; overflow: auto;
+}
+html:not([data-theme=light]) .live-show .live-screen[open] {
+  background: #101d2b;
   --text: #fff; --ink1: var(--text); --muted: #d5e7f7; --gold: #ffd36a;
   --game-good-text: #b0dfff; --game-evil-text: #ffb5ad;
   --faction-townsfolk: #aedff8; --faction-outsider: #9eebcf;
   --faction-minion: #ffb5ad; --faction-demon: #ff968b;
-  width: 100vw; height: 100dvh; max-width: none; max-height: none; inset: 0; margin: 0;
-  background: #101d2b; color: var(--gold); border: 0; padding: clamp(12px, 4vmin, 24px); text-align: center;
-  display: grid; place-items: safe center; overflow: auto;
+  --answer-ink: #f5d59d; --description-ink: #79f5e1;
 }
 .live-screen::backdrop { background: #101d2b; }
+html[data-theme=light] .live-screen::backdrop { background: var(--raised); }
+html[data-theme=light] .live-screen button { background: var(--active); color: var(--hot); border: 1px solid var(--rim); }
 .live-screen button { margin-top: 24px; padding: 0 32px; }
 .live-screen .information-card { width: min(100%, 760px); }
 .live-screen .information-card__item:only-child {
@@ -183,7 +250,7 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
   line-height: 1.35;
 }
 .live-screen .information-card .information-card__description {
-  color: #79f5e1;
+  color: var(--description-ink, var(--jade));
   font-size: clamp(1.25rem, 5.8vmin, 2rem);
   font-weight: 700;
   line-height: 1.5;
@@ -194,7 +261,7 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
   font: 900 min(44vw, 45dvh)/1 var(--font-display); width: auto; height: auto;
   /* Full-screen values use the text line box, not the circular token mask. */
   aspect-ratio: auto; border-radius: 0; overflow: visible;
-  color: #f5d59d; background: transparent; box-shadow: none; border: none;
+  color: var(--answer-ink, var(--hot)); background: transparent; box-shadow: none; border: none;
 }
 @media (max-width: 480px) {
   .live-show { gap: 6px; }

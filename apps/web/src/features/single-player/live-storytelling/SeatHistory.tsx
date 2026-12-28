@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Eye, Moon, Sun } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
 import { ActionDeck } from '../../game/actions/ActionDeck';
 import { playerPhaseGroups, type PlayerTimelineItem } from '../../game/actions/playerTimeline';
-import type { RoomSnapshot, Seat } from '../../game/model';
+import { remoteWriteBlocked, type RoomSnapshot, type Seat } from '../../game/model';
 import { InformationContent } from '../../game/night/NightInformation';
 import { playerName } from '../../game/text/playerName';
 import { useLive } from './context';
@@ -43,7 +43,28 @@ export function SeatTimeline({ entries, phase, demo }: {
     }} />;
 }
 
-export function SeatHistoryDialog({ seat, snapshot, close }: { seat: Seat; snapshot: RoomSnapshot; close(): void }) {
+export function SeatHistoryDialog({ seatId, snapshot, onPick, close }: {
+  seatId?: string; snapshot: RoomSnapshot; onPick(id: string): void; close(): void;
+}) {
+  const live = useLive()!;
+  const players = snapshot.seats.filter(seat => seat.playerId).sort((a, b) => a.number - b.number);
+  const seat = players.find(player => player.id === seatId);
+  // 每行最多五席，尽量均分，避免六人桌单独留下一人。
+  const rows = Math.ceil(players.length / 5);
+  const columns = rows ? Math.ceil(players.length / rows) : 1;
+  return <Modal title={seat ? playerName(seat.number, seat.name) + ' · 信息回看' : '选择玩家'}
+    period="theme" onClose={close}>
+    {seat ? <SeatHistory key={seat.id} seat={seat} snapshot={snapshot} />
+      : <div className="live-seats" style={{ '--columns': columns } as CSSProperties}>
+        {players.map(player => <button type="button" key={player.id} aria-label={player.number + '号'}
+          disabled={live.busy || remoteWriteBlocked(snapshot)} onClick={() => onPick(player.id)}>
+          {player.number}
+        </button>)}
+      </div>}
+  </Modal>;
+}
+
+function SeatHistory({ seat, snapshot }: { seat: Seat; snapshot: RoomSnapshot }) {
   const { read, isShielded } = useLive()!;
   const [entries, setEntries] = useState<Presentation[]>();
   const [error, setError] = useState('');
@@ -65,19 +86,17 @@ export function SeatHistoryDialog({ seat, snapshot, close }: { seat: Seat; snaps
   const role = roleById(identity?.roleId);
   const setup = snapshot.phase === 'setup';
   const day = snapshot.phase === 'day';
-  return <Modal title={playerName(seat.number, seat.name) + ' · 信息回看'} period={day || setup ? 'day' : 'night'} onClose={close}>
-    <div className="seat-history">
-      {error ? <div role="alert">{error} <button type="button" className="text-button"
-        onClick={() => { setError(''); setAttempt(value => value + 1); }}>重试</button></div>
-        : !entries ? <p role="status">正在读取…</p> : <>
-          {identity && role && <div className="seat-history__role">
-            <RoleIcon role={role} size={44} />
-            <div><h3>{role.name}</h3><span>{identity.alignment === 'evil' ? '邪恶阵营' : '善良阵营'}</span></div>
-            <ShowInformation identity seat={seat.number} />
-          </div>}
-          {setup && !identity && <p>暂未收到身份信息。</p>}
-          {!setup && <SeatTimeline entries={entries} phase={`${day ? 'D' : 'N'}${snapshot.round}`} />}
-        </>}
-    </div>
-  </Modal>;
+  return <div className="seat-history">
+    {error ? <div role="alert">{error} <button type="button" className="text-button"
+      onClick={() => { setError(''); setAttempt(value => value + 1); }}>重试</button></div>
+      : !entries ? <p role="status">正在读取…</p> : <>
+        {identity && role && <div className="seat-history__role">
+          <RoleIcon role={role} size={44} />
+          <div><h3>{role.name}</h3><span>{identity.alignment === 'evil' ? '邪恶阵营' : '善良阵营'}</span></div>
+          <ShowInformation identity seat={seat.number} />
+        </div>}
+        {setup && !identity && <p>暂未收到身份信息。</p>}
+        {!setup && <SeatTimeline entries={entries} phase={`${day ? 'D' : 'N'}${snapshot.round}`} />}
+      </>}
+  </div>;
 }

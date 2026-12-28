@@ -76,11 +76,18 @@ it('关闭提示不影响角色选人，隐藏后不再提示', () => {
   expect(screen.queryByText(hint)).toBeNull();
 });
 
-it('身份可以直接按住展示，和当前阶段的回执分开', async () => {
-  mount(false);
-  fireEvent.click(button(/^2号，/));
-  const panel = within(await screen.findByRole('dialog', { name: /2号 玩家2/ }));
+it('手机顶栏展示先选玩家，选定后才读取本席信息，按住展示身份时不显示回执', async () => {
+  const { operations } = mount(false, true);
+  fireEvent.click(button('展示'));
+  const picker = screen.getByRole('dialog', { name: '选择玩家' });
+  const seats = within(picker).getAllByRole('button', { name: /^\d+号$/ });
+  expect(seats.map(seat => seat.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+  expect(within(picker).queryByText(/玩家\d|图书管理员|小恶魔|占卜师/)).toBeNull();
+  expect(operations).toEqual([]);
+  fireEvent.click(within(picker).getByRole('button', { name: '2号' }));
+  const panel = within(await screen.findByRole('dialog', { name: '2号 玩家2 · 信息回看' }));
   const hold = await panel.findByRole('button', { name: '按住展示身份' });
+  expect(operations).toEqual([{ type: 'reveal', seat: 2 }]);
   expect(panel.queryByRole('button', { name: /交由玩家/ })).toBeNull();
   expect(panel.queryByText(/每个夜晚，选择两名玩家/)).toBeNull();
   fireEvent.keyDown(hold, { key: 'Enter' });
@@ -93,7 +100,10 @@ it('身份可以直接按住展示，和当前阶段的回执分开', async () =
 
 it('分发后进入首夜之前可从圆桌单独展示认知身份，没有历史操作或交接入口', async () => {
   const { snapshot, replace, operations } = mount(false);
+  act(() => replace({ ...snapshot, phase: 'setup', queue: [], rolesDealt: false }));
+  expect(screen.queryByRole('button', { name: '展示' })).toBeNull();
   act(() => replace({ ...snapshot, phase: 'setup', queue: [], rolesDealt: true }));
+  expect(button('展示')).toBeTruthy();
   fireEvent.click(button(/^2号，/));
   const panel = within(await screen.findByRole('dialog', { name: /2号 玩家2/ }));
   expect(await panel.findByRole('heading', { name: '占卜师' })).toBeTruthy();
@@ -101,6 +111,9 @@ it('分发后进入首夜之前可从圆桌单独展示认知身份，没有历�
   expect(panel.queryByRole('tablist')).toBeNull();
   expect(panel.queryByRole('button', { name: /交由玩家/ })).toBeNull();
   expect(operations).toEqual([{ type: 'reveal', seat: 2 }]);
+  fireEvent.click(button('关闭弹窗'));
+  act(() => replace({ ...snapshot, phase: 'finished', queue: [] }));
+  expect(screen.queryByRole('button', { name: '展示' })).toBeNull();
 });
 
 it('登录说书人点击圆桌直接按昼夜回看，按住只展示所选信息，松手遮屏', async () => {

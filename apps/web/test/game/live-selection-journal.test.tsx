@@ -104,6 +104,7 @@ it('遮屏后不显示主持日志，解锁后仍停留在原选择', () => {
   fireEvent.click(button('选择 2 名玩家'));
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
   expect(journal().textContent).toContain('钟楼记录');
+  fireEvent.click(button('更多设置'));
   fireEvent.click(button('暂停并遮屏'));
   expect(screen.getByRole('dialog', { name: '已遮屏' }).textContent).not.toContain('钟楼记录');
   fireEvent.click(button('返回说书人'));

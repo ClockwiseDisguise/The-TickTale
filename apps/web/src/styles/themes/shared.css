@@ -1,6 +1,6 @@
 /* The same page hierarchy in daylight and lamplight. */
 html[data-theme=light],
-html body .game-app[data-phase=day] dialog.modal:not([data-period=night]),
+html body .game-app[data-phase=day] dialog.modal:not([data-period=night],[data-period=theme]),
 html body dialog.modal[data-period=day]{
  --ground:#eee9d8;--sheet:#ece6cf;--raised:#fbf6e7;--alt:#e6ddc2;--over:#ddd0ab;--tone-line:#c9bfa4;--stroke:#a4997b;
  --ink1:#322e29;--ink2:#5d5241;--ink3:#695e4d;--metal:#84582b;--hot:#784323;--rim:#aa8750;
@@ -12,7 +12,7 @@ html body dialog.modal[data-period=day]{
  --shade:#f6f1df;--picture:#594326;--surface-tint:#f6f1e2;--active:#e4d9b9;--tone-scheme:light;--well:#fffdf5;
 }
 
-html body .game-app[data-phase=day] dialog.modal:not([data-period=night]),
+html body .game-app[data-phase=day] dialog.modal:not([data-period=night],[data-period=theme]),
 html body dialog.modal[data-period=day]{
  --panel-surface:var(--sheet);--well:#fffdf5;--panel-edge:var(--tone-line);--label-gold:var(--metal);--inactive-text:var(--ink3);--inactive-edge:var(--stroke);
  --minion-ink:var(--red);--townsfolk-ink:var(--link);--outsider-ink:var(--jade);
