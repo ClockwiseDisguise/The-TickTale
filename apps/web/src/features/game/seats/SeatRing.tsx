@@ -73,7 +73,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         const perceivedRole = roleById(role?.id === 'Alchemist' ? abilityChoice?.value
           : snapshot.phase === 'setup' && !snapshot.rolesDealt ? secret?.presetPerceivedRole : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
         const perceivedLabel = authorized ? '认知角色' : role ? `${role.name}${role.id === 'Alchemist' ? '能力' : '认知角色'}` : '';
-        const perceived = hasSeatRoleChoice(role?.id);
+        const perceived = hasSeatRoleChoice(role?.id) && (role?.id !== 'Alchemist' || !!abilityChoice?.candidates.length);
         const canEditPerceived = perceived && host && snapshot.phase === 'setup' && !snapshot.rolesDealt && !!onPerceivedRole;
         // 酒鬼对局内保留认知角色；疯子与炼金术士的角标仅用于发牌前设置。
         const showPerceived = authorized ? !!authorized.perceivedRole : perceived && (role?.id === 'Drunk' || canEditPerceived);

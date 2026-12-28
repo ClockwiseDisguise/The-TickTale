@@ -1,4 +1,5 @@
 import { publicRoleDescription } from '@ticktale/content/roles';
+import { amnesiacPresentation } from '../amnesiac/copy';
 
 type InformationCopy = { subject: string; prompt: string; received: string; history: string };
 export type RolePresentation = {
@@ -171,6 +172,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
   flowergirl: informed('卖花女孩', '今天是否有恶魔投票', '你得知今天是否有恶魔投票：'),
   towncrier: informed('城镇公告员', '今天是否有爪牙发起提名', '你得知今天是否有爪牙发起提名：'),
   oracle: informed('神谕者', '已死亡玩家中的邪恶数量', '你得知已死亡玩家中的邪恶数量为：'),
+  amnesiac: amnesiacPresentation,
   savant: informed('博学者', '今天的两条信息', '你得知了以下两条信息：', {
     contentMode: 'editor',
     playerPrompt: '你可以私下向说书人获取两条信息：',
@@ -397,7 +399,9 @@ export const rolePresentation: Record<string, RolePresentation> = {
     waitingPrompt: '等待{actor}选择要袭击的角色…',
     historyPrompt: '奥赫选择袭击以下角色：',
   }),
-  bountyhunter: informed('赏金猎人', '一名邪恶玩家', '你得知以下玩家是邪恶阵营：'),
+  bountyhunter: informed('赏金猎人', '一名邪恶玩家', '你得知以下玩家是邪恶阵营：', {
+    preparationResult: '指定转为邪恶阵营的镇民：',
+  }),
   huntsman: active('巡山人', '寻找落难少女', '请选择一名存活玩家，或保留能力：', {
     ...preserve,
     waitingPrompt: '等待{actor}选择要寻找的玩家…',

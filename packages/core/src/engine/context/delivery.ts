@@ -22,7 +22,7 @@ import {
 
 export interface DeliverySite {
   readonly state: GameState;
-  readonly bound: Pick<BoundAbility, 'plugin' | 'ability'>;
+  readonly bound: Pick<BoundAbility, 'plugin' | 'ability' | 'mask'>;
   readonly views: Pick<PlayerViews, 'self' | 'presentationRole'>;
   readonly actions: Pick<ActionScope, 'emitTruth' | 'nextPresentation'>;
   readonly runtime: ContextRuntime;
@@ -44,7 +44,7 @@ export interface DeliverySection {
 
 export function buildDeliverySection(site: DeliverySite): DeliverySection {
   const { state, runtime, deps, allowsInformation, markWake, isIdentityPending } = site;
-  const { plugin, ability } = site.bound;
+  const { plugin, ability, mask } = site.bound;
   const { self, presentationRole } = site.views;
   const { emitTruth, nextPresentation } = site.actions;
 
@@ -67,7 +67,7 @@ export function buildDeliverySection(site: DeliverySite): DeliverySection {
     if (!allowsInformation(recipientSeat, actualMessage)) return;
     const presentation = nextPresentation();
     const actionId = presentation.actionId;
-    const concealedIdentity = plugin?.concealedInformationSource === true;
+    const concealedIdentity = !mask && plugin?.concealedInformationSource === true;
     const lastIdentity = concealedIdentity ? [...state.journal.entries].reverse().find(entry => entry.event.type === 'information.received'
       && entry.event.recipientSeat === recipientSeat && entry.event.actualMessage.type === 'identity')?.event : undefined;
     const displayRole = concealedIdentity ? actualMessage.type === 'identity' ? actualMessage.role
@@ -78,7 +78,15 @@ export function buildDeliverySection(site: DeliverySite): DeliverySection {
       if (previous?.actionId === actionId && previous.event.type === 'information.received'
         && JSON.stringify(previous.event.actualMessage) === JSON.stringify(actualMessage)) return;
     }
-    if (deps.beforeInformation) await deps.beforeInformation(recipientSeat, actualMessage, actionId);
+    // Mask before any delivery, including the in-person handoff and reconnect buffer.
+    // The unmodified receipt is only available to the storyteller.
+    const receipt = mask
+      ? gameInformationSchema.parse(mask.information(actualMessage, ability.role, recipientSeat === self.seat)) : actualMessage;
+    if (mask) emitTruth({
+      type: 'ruling.made', abilityKey: runtime.activeAction?.key ?? 'information', role: ability.role,
+      rule: 'storytellerInformation', answer: actualMessage,
+    });
+    if (deps.beforeInformation) await deps.beforeInformation(recipientSeat, receipt, actionId);
     // A notification that the player cannot act isn't a use of their ability.
     if (actualMessage.type !== 'abilityState' && actualMessage.type !== 'preacherChosen') {
       if (channel === 'ability' && recipientSeat === self.seat) markWake();
@@ -94,7 +102,7 @@ export function buildDeliverySection(site: DeliverySite): DeliverySection {
         recipientSeat,
         ...((recipientSeat === self.seat || revealSource) && displayRole ? { displayRole } : {}),
         channel,
-        actualMessage,
+        actualMessage: receipt,
       },
     });
   }
@@ -102,8 +110,10 @@ export function buildDeliverySection(site: DeliverySite): DeliverySection {
   const inform: PluginContext['inform'] = async (info: GameInformation) => deliver(self.seat, info, 'ability');
   const informAbilityPlayer: PluginContext['informAbilityPlayer'] = async (target: PlayerRef, info: GameInformation, options?: { readonly revealSource?: boolean }) => deliver(target.seat, info, 'ability', options?.revealSource);
   const announce: PluginContext['announce'] = async (text, fact) => {
+    const key = mask && fact ? mask.factKey?.(fact.key) : fact?.key;
     const entry = recordGameEvent(state, { audience: { kind: 'public' }, event: {
-      type: 'ability.announced', text, ...(fact ? { fact: announcementFactSchema.parse(fact) } : {}),
+      type: 'ability.announced', text: mask ? mask.announcement(text, ability.role, self.seat) : text,
+      ...(fact && key ? { fact: announcementFactSchema.parse({ ...fact, key }) } : {}),
     } });
     deps.onPublicAnnouncement?.(entry);
   };
@@ -146,7 +156,7 @@ export function nightObservers(state: GameState, registry: CharacterRegistry, co
   for (const entry of activeAbilityBindings(state, registry, contexts)) {
     if (entry.seat > 0 && !observers.has(entry.seat)
       && entry.plugin.hooks.passive?.observesNightWakes?.(entry.buildContext())) {
-      observers.set(entry.seat, entry.plugin.id);
+      observers.set(entry.seat, entry.grant?.maskedBy ?? entry.plugin.id);
     }
   }
   return observers;

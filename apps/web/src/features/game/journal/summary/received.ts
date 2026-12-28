@@ -1,4 +1,5 @@
 import type { JournalEntry } from '@ticktale/core';
+import { amnesiacSummary, isAmnesiacInformation } from '../../amnesiac/copy';
 import { journalRoleName } from '../journalRendering';
 import { rolesAt, teamRecognitionText } from '../journalOpening';
 import {
@@ -168,6 +169,7 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   if (message.type === 'artistAnswer') {
     return `${who}私下提问「${message.question}」，得知答案是「${artistAnswerLabel(message.answer)}」。`;
   }
+  if (isAmnesiacInformation(message)) return amnesiacSummary(who, message, seat => seatName(seat, reader));
   if (message.type === 'balloonistPlayer') {
     return `${who}得知的玩家是${seatName(message.player.seat, reader)}。`;
   }

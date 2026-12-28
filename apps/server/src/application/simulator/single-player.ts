@@ -193,7 +193,8 @@ export function createSinglePlayerService(options: {
       const game = view.game;
       if (!game?.busy || game.decisions.some(decision => sim.mode !== 'live-storytelling' || decision.canAnswer)
         || game.pendingDeclarationReview || game.grimoire
-        || (game.voting && game.voting.cursor < game.voting.order.length && (game.manualProgression || game.voting.deadline > clock(sim)))) return view;
+        || (game.voting && !(sim.mode === 'live-storytelling' && game.declarationReviewDetails)
+          && game.voting.cursor < game.voting.order.length && (game.manualProgression || game.voting.deadline > clock(sim)))) return view;
       await new Promise<void>(resolve => setImmediate(resolve));
       view = await read(sim, actorId);
     }

@@ -171,9 +171,11 @@ export function buildPlayerMessages(
   const taskGuide = (isSpeech ? content.prompts.speech.guide : action.tasks[task.kind])
     + (endgame ? '\n残局用排除法锁定最可能的1~2条恶魔世界线，集中票型，别分散处决机会。' : '');
   const compactOptions = task.kind === 'ability' && !matrix && task.options.length >= 8;
+  // Some long menus use the literal option text as the answer.
+  const literalOptions = compactOptions && task.options.every(o => o.id === o.description && !o.targetSeats?.length);
   const contract = matrix || compactOptions
     ? { allowMemory: false, priorBluffRole: strategy.bluff?.roleId ?? null,
-      answer: { oneOf: [{ kind: 'ability', optionId: matrix ? '按 task.options 组合' : 'task.options 每行按 [id,说明,目标座位] 排列，返回首列 id' },
+      answer: { oneOf: [{ kind: 'ability', optionId: matrix ? '按 task.options 组合' : literalOptions ? '原样返回 task.options 中的一个字符串' : 'task.options 每行按 [id,说明,目标座位] 排列，返回首列 id' },
         ...('allowSkip' in task && task.allowSkip ? [{ kind: 'skip' }] : [])] } }
     : buildDynamicTurnContract(task, context, maxBubbles);
 
@@ -235,7 +237,7 @@ export function buildPlayerMessages(
       taskGuide, styleCue: style?.styleCue, avoidOpeningPrefixes: style?.avoidOpeningPrefixes,
       task: {
         ...promptTask,
-        ...(compactOptions && { options: task.options.map(o => [o.id, o.description, o.targetSeats ?? []]) }),
+        ...(compactOptions && { options: literalOptions ? task.options.map(o => o.id) : task.options.map(o => [o.id, o.description, o.targetSeats ?? []]) }),
         ...(hints.length > 0 && { candidateHints: hints }),
         ...(ineligibleSeats.length > 0 && { ineligibleSeats }),
         thinkingBudgetHint,

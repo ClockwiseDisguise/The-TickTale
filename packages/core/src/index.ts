@@ -189,8 +189,10 @@ export type {
 export {
   assertValidSetup,
   baseSetupComposition,
+  canReserveMinion,
   expectedSetupComposition,
   expectedSetupCompositionForSeats,
+  poolPlans,
   outsiderAdjustmentAlternatives,
   outsiderChoicesFromPresets,
   scriptFeasibility,

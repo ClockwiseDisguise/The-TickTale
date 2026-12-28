@@ -12,7 +12,7 @@ const SETUP_FIELDS: readonly string[] = ['noStartingDemon', 'deferDemonNeighbor'
 
 const SETUP_DELTA_FIELDS: readonly string[] = ['outsiderDelta', 'minionDelta'];
 
-const REQUIREMENT_FIELDS: readonly string[] = ['id', 'kind', 'prompt', 'candidates', 'optional', 'applies'];
+const REQUIREMENT_FIELDS: readonly string[] = ['id', 'kind', 'prompt', 'candidates', 'preparationCandidates', 'optional', 'applies'];
 
 /** 挡一下笔误写出来的大偏移 —— 5～15 人的局根本吃不下这么多。 */
 const MAX_ABS_SETUP_DELTA = 5;
@@ -190,6 +190,9 @@ function validateRequirements(
     }
     if (typeof requirement.candidates !== 'function') {
       add(issues, `${requirementPath}.candidates`, 'invalid-setup-requirement', 'requirement candidates must be a function');
+    }
+    if (requirement.preparationCandidates !== undefined && typeof requirement.preparationCandidates !== 'function') {
+      add(issues, `${requirementPath}.preparationCandidates`, 'invalid-setup-requirement', 'preparationCandidates must be a function');
     }
   }
 }

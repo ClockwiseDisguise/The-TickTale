@@ -241,7 +241,8 @@ const declarationPresentationBase = { id: z.string().regex(/^[A-Za-z0-9_-]{1,100
 export const declarationPresentationSchema = z.discriminatedUnion('stage', [
   z.strictObject({ ...declarationPresentationBase, stage:z.literal('revealing') }),
   z.strictObject({ ...declarationPresentationBase, stage:z.literal('revealed'), resultText:z.string().max(4096) }),
-]).refine(value=>value.revealAt===value.startedAt+2250,'invalid declaration publication time');
+]).refine(value=>value.revealAt===value.startedAt+2250
+  || (value.stage==='revealed' && value.revealAt===value.startedAt),'invalid declaration publication time');
 const declarationRegisteredIdentitySchema = z.strictObject({seat:seatSchema,role:identifierSchema,
   team:z.enum(['townsfolk','outsider','minion','demon','traveler','fabled']),alignment:z.enum(['good','evil'])});
 const declarationRegistrationPurposeSchema = registrationPurposeSchema;

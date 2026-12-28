@@ -1,5 +1,4 @@
 import { CATEGORY_NAMES, roleById, scriptById } from '../../shared/roles/catalog';
-import '../../styles/full-fonts.css';
 import {
   displayFont, layoutScriptImage, margin, nightWidth, scriptImageContent, sheetWidth, type ScriptImagePage, type ScriptImageSource,
 } from './scriptImageLayout';

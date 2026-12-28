@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { choicePresentationSchema } from '../action/presentation.js';
+import { amnesiacMessages } from './amnesiac.js';
+import { disclosedJournal } from './private-abilities.js';
+export { disclosedJournal } from './private-abilities.js';
 export const MAX_JOURNAL_ENTRY_BYTES = 65_536;
 /** 账号对局回放的日志分页；与对局内实时流的页大小相互独立。 */
 export const JOURNAL_HISTORY_PAGE_SIZE = 200;
@@ -30,6 +33,7 @@ const identity = z.strictObject({
     role, team, alignment
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
+    ...amnesiacMessages(boundedArray(ref), boundedArray(role)),
     z.strictObject({ type: z.literal('nightWake'), seat }),
     z.strictObject({ type: z.literal('abilityState'), active: z.boolean(), permanent:z.literal(true).optional() }),
     z.strictObject({ type: z.literal('abilityChoice'), role, players: boundedArray(ref) }),
@@ -352,7 +356,7 @@ const publicTypes = new Set([
 export const journalEntrySchema = z.strictObject({
     id: z.string().max(4096).min(1), seq: z.number().int().positive(), day: z.number().int().nonnegative(), phase: z.enum([
         'night', 'day'
-    ]), category: journalCategorySchema, audience: journalAudienceSchema, actorSeat: seat.optional(), actionId: z.string().max(4096).optional(), presentation: actionPresentationSchema.optional(), event: journalEventSchema
+    ]), category: journalCategorySchema, audience: journalAudienceSchema, privateAbility: z.literal(true).optional(), actorSeat: seat.optional(), actionId: z.string().max(4096).optional(), presentation: actionPresentationSchema.optional(), event: journalEventSchema
 }).superRefine((entry, ctx) => {
     if (entry.category !== journalCategory(entry.event))
         ctx.addIssue({
@@ -394,7 +398,7 @@ export const gameJournalSchema = z.strictObject({
     entries: z.array(journalEntrySchema), revealed: z.boolean()
 });
 export type GameJournal = z.infer<typeof gameJournalSchema>;
-export type JournalInput = Pick<JournalEntry, 'audience' | 'event' | 'actorSeat' | 'actionId' | 'presentation'>;
+export type JournalInput = Pick<JournalEntry, 'audience' | 'event' | 'actorSeat' | 'actionId' | 'presentation' | 'privateAbility'>;
 export type JournalViewer = {
     kind: 'storyteller';
 } | {
@@ -459,9 +463,11 @@ export function projectJournalEntry(entry: JournalEntry, delivery: {
     });
 }
 export function journalEntriesFor(journal: GameJournal, viewer: JournalViewer, options: JournalQueryOptions = {}): readonly JournalEntry[] {
-    const truth = journal.revealed || viewer.kind === 'storyteller' || (viewer.kind === 'spectator' && viewer.fullTruth);
+    const truth = viewer.kind === 'storyteller' || (viewer.kind === 'spectator' && viewer.fullTruth);
     if (truth)
         return journal.entries.filter(e => e.seq > (options.afterSeq ?? 0)).map(copyJournalEntry);
+    if (journal.revealed)
+        return disclosedJournal(journal.entries).filter(e => e.seq > (options.afterSeq ?? 0)).map(copyJournalEntry);
     const visible = journal.entries.filter(e => e.audience.kind === 'public' || (viewer.kind === 'player' && e.audience.kind === 'seat' && e.audience.seat === viewer.seat));
     const actions = new Map<string, string>();
     return visible.map((entry, index) => {

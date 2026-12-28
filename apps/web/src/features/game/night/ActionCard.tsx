@@ -1,4 +1,5 @@
 import { OutsiderRoleAction, OutsiderRows } from './OutsiderChanges';
+import { GuessResult, isGuessFeedback } from '../amnesiac/Feedback';
 import { ShowInformation } from '../../single-player/live-storytelling/ShowInformation';
 import { messageKey } from '../actions/storytellerTimeline';
 import { useLive } from '../../single-player/live-storytelling/context';
@@ -220,6 +221,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
     : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
     : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
     : message?.type === 'artistAnswer' && message.answer === 'unknown' ? <InformationCard label="已选答案"><OptionResult text="我不知道" /></InformationCard>
+    : isGuessFeedback(message) ? <GuessResult message={message} />
     : displayInformation ? <InformationContent info={displayInformation} seats={snapshot.seats} showDescription={!!detailedText || (!promptCoversReceipt && !info!.empty && !info!.recognition && !info!.playerIds.length && !info!.roleIds?.length && !info!.roleId && !info!.alignment && info!.value === undefined)} />
     : content?.type === 'statement' ? <InformationCard label="已选答案"><OptionResult text={content.text} /></InformationCard>
     : confirmation && (confirmation.targetSeats.length || confirmation.roleIds.length || confirmation.emptyChoiceText)

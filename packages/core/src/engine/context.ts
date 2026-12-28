@@ -29,6 +29,7 @@ import { createActionScope, buildLifeSection } from './context/actions.js';
 import { buildChoiceSection } from './context/choices.js';
 import { buildDeliverySection, createNotificationRuntime } from './context/delivery.js';
 import { createGrantRuntime } from './context/grants.js';
+import { grantSetupRoles } from './context/masked-choice.js';
 import { parseStorytellerAnswer } from './context/parsing.js';
 import { createRegistrationService } from './context/registration.js';
 import { createRoleLifecycle, type PreviewRuntime } from './context/role-lifecycle.js';
@@ -83,6 +84,8 @@ export interface ContextFactoryDeps {
    */
   readonly onRoleChanged?: (seat: number, known: PlayerKnownIdentity) => void;
   readonly onIdentityKnown?: (seat: number, known: PlayerKnownIdentity) => void;
+  /** 发牌期间的换角只确定认知身份，不触发局中技能。 */
+  readonly inDeal?: () => boolean;
   readonly inPreSetup?: () => boolean;
   readonly activeNightControl?: (seat: number, role: RoleId, grant?: GrantedAbility) => NightControl | undefined;
   /** Called when an ability instance is granted mid-game so the night scheduler can enqueue upcoming slots. */
@@ -244,6 +247,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
       reactionOptions, scopedStatus: notifications.scopedStatus,
     });
 
+    const scriptRoles = granted?.maskedBy && role === granted.role
+      ? grantSetupRoles(registry, role, deps.scriptRoles, state.players, granted.maskedBy) : deps.scriptRoles;
     const context: PluginContext = {
       knownIdentityFor: views.knownIdentityFor,
       demons: views.demons,
@@ -251,6 +256,9 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
       setDemonHolder: seat => { if (mode === 'actual') setDemonHolder(state, seat); },
       collectChoices: choices.collectChoices,
       character: role => registry.get(role),
+      get abilityCandidates() {
+        return [...new Set([...(deps.scriptRoles ?? []), ...registry.all().map(plugin => plugin.id)])];
+      },
       get interactions() {
         return createInteractionContext(context, interactionRegistry, (rule, stage) => {
           emitTruth({ type: 'interaction.applied', ruleId: rule.id, revision: rule.revision, stage });
@@ -333,7 +341,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
           emitTruth({ type: 'rule.applied', abilityKey: key, role: ability.role, rule: 'system-information-requested' });
         },
       },
-      scriptRoles: Object.freeze(registry.all().filter(role => !deps.scriptRoles || deps.scriptRoles.includes(role.id)).map(role => Object.freeze({ id: role.id, team: role.team }))),
+      scriptRoles: Object.freeze(registry.all().filter(role => !scriptRoles || scriptRoles.includes(role.id)).map(role => Object.freeze({ id: role.id, team: role.team }))),
       update: memory.update,
       registration,
       interceptInfluence: choices.interceptInfluence,
@@ -343,7 +351,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
       get state() { return memory.read(); },
       get setup() {
         return {
-          choices: state.setup.setupChoices?.get(self.seat) ?? {},
+          choices: granted?.maskedBy ? {} : state.setup.setupChoices?.get(self.seat) ?? {},
           initialOutsiderCount: state.setup.initialOutsiderCount ?? initialOutsiderCount,
         };
       },

@@ -116,6 +116,15 @@ it.each(['tb', 'bmr', 'snv'] as const)('bounds a D5 table and shares the same sy
   console.info('D5 maximum prompt characters', edition, maxima);
 });
 
+it('keeps every literal ability guess on a full table without repeating all descriptions', () => {
+  const { fixed, input } = fixture('snv', 1);
+  const guesses = canonicalRoleIds.filter(id => id !== 'amnesiac').map(id => publicRoleDescription(id)!.name);
+  const task = { kind: 'ability' as const, allowSkip: true, options: guesses.map(id => ({ id, description: id })) };
+  const [system, user] = buildPlayerMessages(content, fixed, { ...input, dayStage: 'chat' }, task);
+  expect(JSON.parse(user.content).task.options).toEqual(guesses);
+  expect(system.content.length + user.content.length).toBeLessThanOrEqual(7000);
+});
+
 it('keeps public bytes stable on append, updates mutable events later and rotates five published angles', () => {
   const { fixed, input } = fixture('tb', 1);
   const recentAngles: string[] = [];

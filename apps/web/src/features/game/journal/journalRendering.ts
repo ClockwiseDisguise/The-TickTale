@@ -1,5 +1,5 @@
 import { JOURNAL_CATEGORIES, type GameInformation, type JournalCategory, type JournalEntry, type JournalEvent } from '@ticktale/core';
-import { alchemistReceipt, renderInformation, unhandledInformation } from '@ticktale/characters/reference';
+import { alchemistReceipt, isAmnesiacInformation, renderInformation, unhandledInformation } from '@ticktale/characters/reference';
 import { journalPhase, journalRoleId } from '@ticktale/characters/journal-text';
 import type { NightInformation } from '../night/types';
 
@@ -45,6 +45,7 @@ export function wraithState(active: boolean) {
 }
 
 export function informationContent(message: GameInformation, base: NightInformation): NightInformation {
+  if (isAmnesiacInformation(message)) return base;
   switch (message.type) {
     case 'nightWake': return { ...base, playerIds: [String(message.seat)] };
     case 'abilityState': return !message.permanent && base.sourceRoleId.toLowerCase() === 'wraith'

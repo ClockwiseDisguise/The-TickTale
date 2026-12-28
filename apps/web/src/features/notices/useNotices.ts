@@ -121,13 +121,17 @@ export function useNoticeMarks(accountId: string | undefined, serverTime: number
   useEffect(() => {
     if (!marks.firstVisit && serverTime) save(prev => ({ ...prev, firstVisit: prev.firstVisit || serverTime }));
   }, [marks.firstVisit, serverTime, save]);
-  const markRead = useCallback((item: Notice) => {
-    if (marks.read[item.id] === item.reminderRevision) return;
-    save(prev => ({ ...prev, firstVisit: prev.firstVisit || serverTime || 0, read: { ...prev.read, [item.id]: item.reminderRevision } }));
-  }, [marks, save, serverTime]);
   return {
-    markRead,
+    markRead(items: Notice[]) {
+      if (!accountId || items.every(item => marks.read[item.id] === item.reminderRevision)) return;
+      save(prev => {
+        const read = { ...prev.read };
+        for (const item of items) read[item.id] = item.reminderRevision;
+        return { ...prev, firstVisit: prev.firstVisit || serverTime || 0, read };
+      });
+    },
     unread(item: Notice) {
+      if (!accountId) return false;
       const read = marks.read[item.id];
       if (read) return read !== item.reminderRevision;
       if (item.kind === 'maintenance') return item.outcome === 'planned' || item.updatedAt > (marks.firstVisit || Infinity);

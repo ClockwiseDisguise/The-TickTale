@@ -68,13 +68,15 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   if (!isStoryteller(snapshot)) return null;
   const preparing = snapshot.phase === 'setup';
   const night = snapshot.phase === 'night';
-  const action = snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status));
+  const settlingDeclaration = snapshot.declarationReviewDetails?.stage === 'settling';
+  const queue = live && settlingDeclaration ? snapshot.queue.filter(item => !item.decision) : snapshot.queue;
+  const action = queue.find(item => item.decision && ['active', 'delegated'].includes(item.status));
 
   // Completed death-triggered decisions can retain active history entries.
   const nightComplete = !snapshot.unifiedActions || snapshot.phaseCompletions?.some(completion => completion.phaseKey === `N${snapshot.round}`);
   const waitingForNight = snapshot.resolving || !nightComplete || snapshot.queue.some(item => item.status !== 'done' && item.status !== 'skipped');
   const visibleQueue = snapshot.phase === 'day'
-    ? snapshot.queue.filter(item => item.phaseKey === `D${snapshot.round}`
+    ? queue.filter(item => item.phaseKey === `D${snapshot.round}`
       || (item.decision && ['active', 'delegated'].includes(item.status)))
     : snapshot.queue;
   const seenGroups = new Set<string>();
@@ -134,8 +136,8 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     }] : []),
   ];
 
-  const currentAction = action ?? snapshot.queue.find(item => item.status === 'active' || item.status === 'delegated')
-    ?? (waitingForNight ? snapshot.queue.find(item => item.status === 'waiting') : undefined) ?? snapshot.queue.at(-1);
+  const currentAction = action ?? queue.find(item => item.status === 'active' || item.status === 'delegated')
+    ?? (waitingForNight ? queue.find(item => item.status === 'waiting') : undefined) ?? queue.at(-1);
   const currentCard = currentAction && timeline.find(item => item.sourceIds.includes(currentAction.id));
   const nightCursor: DeckCursor | undefined = dawnReady && (live || nightActionGroups.length)
     ? { groupId: '__dawn', cardId: '__dawn' }
@@ -206,8 +208,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   ];
 
   const dayDynamicGroups: DeckGroup<DayDeckCard>[] = [];
-  const settlingDeclaration = snapshot.declarationReviewDetails?.stage === 'settling';
-  const hasDeclarationCard = !!declarationReview || settlingDeclaration;
+  const hasDeclarationCard = !live && (!!declarationReview || settlingDeclaration);
   const declarationCardId = `decl:${declarationReview?.id ?? snapshot.declarationReviewDetails?.id ?? 'active'}`;
 
   if (hasDeclarationCard) {

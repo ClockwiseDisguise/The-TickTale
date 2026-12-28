@@ -10,7 +10,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
   showMenuLabel?: boolean;
   accountMenu?: ReactNode;
   endOptions?: RoomEndOptions;
-  liveActions?: { shield?(): void; tutorialHint?: { ownerId?: string }; tutorial?(): void; restart?(): void; restartDisabled: boolean; leave(): void };
+  liveActions?: { shield(): void; tutorialHint?: { ownerId?: string }; tutorial?(): void; restart?(): void; restartDisabled: boolean; leave(): void };
   gameSettings?: { label: string; open(): void };
   avatars: boolean; onAvatarsChange(value: boolean): void; seatView: SeatView | null; seatCount: number; onSeatViewChange(value: SeatView): void;
   canRename?: boolean; onRename?(): void; canSetRoomKey?: boolean; onSetRoomKey?(): void; onAccessSettings?(): void; themeSwitch?: ReactNode;
@@ -18,6 +18,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
   const [settings, setSettings] = useState(false);
   const settingsId = useId();
   const listView = seatListActive(seatView, seatCount);
+  const themeRow = themeSwitch && <div className="table-config__row table-config__theme"><span>界面主题</span>{themeSwitch}</div>;
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   function dismiss() {
@@ -46,14 +47,14 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
     {!settings && liveActions?.tutorialHint && liveActions.tutorial &&
       <StorytellingDemoHint key={liveActions.tutorialHint.ownerId} ownerId={liveActions.tutorialHint.ownerId} start={liveActions.tutorial} menu={trigger} />}
     {settings && <div id={settingsId} className="table-config__popover room-options" role="group" aria-label="房间选项">
-      {(canRename || canSetRoomKey || onAccessSettings || gameSettings || endOptions || liveActions?.shield || liveActions?.tutorial) && <section>
+      {(canRename || canSetRoomKey || onAccessSettings || gameSettings || endOptions || liveActions) && <section>
         {endOptions ? <RoomEndControls options={endOptions} onDismiss={dismiss} /> : <h3>房间与对局</h3>}
         {onAccessSettings && <button type="button" className="room-option" onClick={() => { dismiss(); onAccessSettings(); }}>
           <UserPlus size={16} />邀请与准入<ChevronRight size={15} /></button>}
         {gameSettings && <button type="button" className="room-option" onClick={() => { dismiss(); gameSettings.open(); }}>
           <Gamepad2 size={16} />{gameSettings.label}<ChevronRight size={15} /></button>}
-        {liveActions?.shield && <button type="button" className="room-option" aria-haspopup="dialog"
-          onClick={() => { dismiss(); liveActions.shield?.(); }}>
+        {liveActions && <button type="button" className="room-option" aria-haspopup="dialog"
+          onClick={() => { dismiss(); liveActions.shield(); }}>
           <EyeClosed size={16} /><span>暂停并遮屏</span></button>}
         {liveActions?.tutorial && <button type="button" className="room-option" aria-haspopup="dialog"
           onClick={() => { dismiss(); liveActions.tutorial?.(); }}>
@@ -64,16 +65,15 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
           <KeyRound size={16} />房间密钥<ChevronRight size={15} /></button>}
       </section>}
       <RoomVoiceOptions dismiss={dismiss} />
-      <section>
+      {liveActions ? themeRow && <section>{themeRow}</section> : <section>
         <h3>本机显示</h3>
         <div className="table-config__row table-config__layout"><span id={`${settingsId}-layout`}>座位布局</span><div className="seat-view-switch" role="group" aria-labelledby={`${settingsId}-layout`}>
           <button type="button" aria-pressed={!listView} onClick={() => onSeatViewChange('circle')}>圆桌</button>
           <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>座位列表</button>
         </div></div>
         <div className="table-config__row"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>
-        {themeSwitch && <div className="table-config__row table-config__theme"><span>界面主题</span>{themeSwitch}</div>}
-      </section>
-      {accountMenu && <section className="room-options__account"><h3>个人菜单</h3>{accountMenu}</section>}
+        {themeRow}
+      </section>}
       {liveActions && <section>
         {liveActions.restart && <button type="button" className="room-option" aria-haspopup="dialog" disabled={liveActions.restartDisabled}
           onClick={() => { dismiss(); liveActions.restart?.(); }}>
@@ -81,6 +81,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
         <button type="button" className="room-option" onClick={() => { dismiss(); liveActions.leave(); }}>
           <LogOut size={16} /><span>退出对局</span></button>
       </section>}
+      {accountMenu && <section className="room-options__account">{accountMenu}</section>}
     </div>}
   </div>;
 }

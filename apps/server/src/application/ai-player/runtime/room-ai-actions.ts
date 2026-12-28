@@ -1,4 +1,6 @@
 import type { AccountId, DecisionId, RoomId } from '@ticktale/core';
+import { planAmnesiacGuess } from './amnesiac.js';
+import { planMaskedAction, type PublicInput } from './masked-actions.js';
 import type { BoundSeatActions, SeatActionCommand, SeatActionReceipt } from '@ticktale/communication';
 import { buildActionCandidateHints, parseDecisionAnswer, type PlayerActionTask, type PlayerActionAnswer, type PlayerContext } from '@ticktale/llm/player';
 import type { SnapshotDto } from '@ticktale/protocol';
@@ -86,9 +88,9 @@ export interface ActionPlan {
 type PlannedAbilityCommand =
   | { type: 'privateVisit'; request: Extract<SeatActionCommand, {type: 'privateVisit'}>['request'] }
   | { type: 'publicClaim'; claim: { type: 'roleGuess'; ability?: string; guesses: readonly { target: number; role: string }[] } }
-  | { type: 'publicClaim'; claim: { type: 'custom'; tag: 'klutz' | 'goblin' | 'yishi' | 'geling' | 'alchemist-gudiao'; text: string } };
+  | { type: 'publicClaim'; claim: { type: 'custom'; tag: 'klutz' | 'goblin' | 'yishi' | 'geling' | 'alchemist-gudiao' | PublicInput; text: string } };
 
-/** Every choice comes from public seats/script roles and the owner's delivered ability metadata. */
+/** Every choice comes from public information and the owner's delivered ability metadata. */
 function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDto['game']> & { self: NonNullable<NonNullable<SnapshotDto['game']>['self']> } }, alive: boolean): ActionPlan[] {
   const { game } = snapshot;
   const ordinaryStage = ['chat', 'nominations'].includes(game.dayStage ?? '');
@@ -96,6 +98,10 @@ function planDayAbilities(snapshot: SnapshotDto & { game: NonNullable<SnapshotDt
   for (const ability of game.self.dayAbilities ?? []) {
     if (ability.remaining <= 0 || ability.usedToday) continue;
     const key = JSON.stringify(['day-ability', ability.role, ability.epoch, game.dayNumber, ability.remaining]);
+    const masked = planMaskedAction(snapshot, key, ability.role, alive);
+    if (masked) { plans.push(masked); continue; }
+    const guess = planAmnesiacGuess(ability.role, key, game, alive);
+    if (guess) { plans.push(...guess); continue; }
     const options: { id: string; description: string; targetSeats?: readonly number[] }[] = [];
     const commands: Record<string, PlannedAbilityCommand> = Object.create(null);
     let prompt: string | undefined;

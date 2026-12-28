@@ -17,14 +17,15 @@ const terminal = new Set<CardStage>(['settled', 'completed', 'delivered', 'skipp
 
 /** An observational projection. Only delivered seat events enter the player branch. */
 export function createActionCardState(perceived: (seat: number) => string | undefined,
-  actual: (seat: number) => string | undefined = perceived) {
+  actual: (seat: number) => string | undefined = perceived, inDeclarationDialog: () => boolean = () => false) {
   const truth = new Map<string, Card>();
+  const dialogCards = new WeakSet<Card>();
   // A presentation group identifies a timeline slot. Secrecy is scoped to
   // the decision window, which can be one of several within that slot.
   const sealedWindow = new Map<string, string>();
   const seats = new Map<number, Map<string, Card>>();
   const decisions = new Map<string, { truth: Card; own?: Card }>();
-  const actions = new Map<string, { role?: string; actor?: number; ownerRoleId?: string; ownerKnownRoleId?: string; system?: true; ref: ActionPresentationRef }>();
+  const actions = new Map<string, { role?: string; actor?: number; ownerRoleId?: string; ownerKnownRoleId?: string; system?: true; privateAbility?: true; ref: ActionPresentationRef }>();
   const seen = new Set<string>();
   const delivered = new Set<string>();
   // The same receipt has a seat-local ID during play and a canonical ID after reveal.
@@ -61,6 +62,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
           ...(source.reference === undefined ? {} : { reference: structuredClone(source.reference) }),
         } };
       truth.set(key, card);
+      if (inDeclarationDialog()) dialogCards.add(card);
       return card;
     }
     const records = playerCards(seat);
@@ -89,7 +91,8 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const selection: CardContent = { type: 'selection', seats: [], roles: [], ...(source.prompt ? { prompt: source.prompt } : {}) };
     // The player owns the command. Only the host gets the parent ability's identity.
     const parentRole = actions.get(ref.actionId)?.role;
-    const hostRole = source.systemId ? undefined : source.grantedByOther && parentRole ? parentRole : source.roleId ?? parentRole;
+    const hostRole = source.systemId ? undefined
+      : (source.grantedByOther || actions.get(ref.actionId)?.privateAbility) && parentRole ? parentRole : source.roleId ?? parentRole;
     const host = truth.get(key) ?? build(key, ref, clock, selection, { ...source, roleId: hostRole });
     if (clock.dealing) dealingChoices.add(host.cardId);
     if (decision.group?.visibility === 'sealed' && decision.ownerSeat !== 0) sealedWindow.set(host.cardId, decision.group.id);
@@ -195,7 +198,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const key = keyOf(ref);
     const clock = { phase: entry.phase, day: entry.day };
     if (event.type === 'action.started' && entry.actionId) {
-      actions.set(entry.actionId, { role: event.system ? undefined : event.role, system:event.system, actor: entry.actorSeat,
+      actions.set(entry.actionId, { role: event.system ? undefined : event.role, system:event.system, actor: entry.actorSeat, privateAbility: entry.privateAbility,
         ...(entry.actorSeat === undefined ? {} : { ownerRoleId: event.sourceRole ?? actual(entry.actorSeat), ownerKnownRoleId: perceived(entry.actorSeat) }), ref });
       return;
     }
@@ -345,7 +348,13 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       // Snapshot carries the current window; earlier authorized facts remain in journal pagination.
       // A disguise choice is actionable only until answered. Its ruling remains
       // in the journal and the private identity is delivered separately.
-      const window = [...records.values()].filter(card => !dealingChoices.has(card.cardId) || card.canSubmit).slice(-200);
+      const window = [...records.values()].filter(card => {
+        // Live declaration choices belong to the dialog. Keep their history in the
+        // journal, but still surface private messages the host needs to deliver.
+        if (dialogCards.has(card)) return card.stage === 'delivered'
+          || (inDeclarationDialog() && (card.stage === 'waitingPlayer' || card.stage === 'editing'));
+        return !dealingChoices.has(card.cardId) || card.canSubmit;
+      }).slice(-200);
       return structuredClone(viewer.kind === 'player' && viewer.revealed
         ? window.map(card => {
           const eventId = revealedEventIds.get(card);

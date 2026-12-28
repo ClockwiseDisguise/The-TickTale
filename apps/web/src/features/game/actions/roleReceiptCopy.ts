@@ -2,6 +2,7 @@ import type { NightAction, RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
 import { wraithState } from '../journal/journalRendering';
 import { rolePresentation } from './roleCopy';
+import { isAmnesiacKind, receiptPrompt } from '../amnesiac/copy';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import { isFormulaOnly } from '@ticktale/characters/reference';
 
@@ -51,6 +52,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
   const self = snapshot?.seats.find(seat => seat.id === snapshot.selfSeatId);
   const ownDemonRecognition = info.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot?.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const prefix = live && !shown ? '请' : '已';
+  if (isAmnesiacKind(info.messageType)) return receiptPrompt(message, viewer, actor, prefix);
   const told = (statement: string) => viewer === 'storyteller' ? `${prefix}告知${actor}：${statement}。` : `你得知${statement}：`;
   switch (info.messageType) {
     case 'secretWord': return viewer === 'storyteller' ? (live ? `${prefix}告知${actor}秘密词：` : `已向${actor}发送秘密词：`) : '你的秘密词是：';

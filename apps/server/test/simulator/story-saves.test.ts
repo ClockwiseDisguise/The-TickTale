@@ -22,18 +22,14 @@ const config = {
 };
 let server: Awaited<ReturnType<typeof createTestServer>>;
 let database: Awaited<ReturnType<typeof createPgliteTestDatabase>>;
-function start(clock = Date.now, active?: { tick?: () => void | Promise<void> }) {
+function start(clock = Date.now) {
   return createSinglePlayerService({
     now: clock,
     verifyOwner: async (_, password) => password === PASSWORD,
     storySaves: createPostgresStorySaveRepository(database.db),
-    createRuntime: (now, progression) => {
-      const runtime = createApplication(server.services, 'session', {
-        ...progression, now, manualClock: true, recordGame: false,
-      });
-      if (active) active.tick = runtime.tick;
-      return runtime;
-    },
+    createRuntime: (now, progression) => createApplication(server.services, 'session', {
+      ...progression, now, manualClock: true, recordGame: false,
+    }),
   });
 }
 beforeAll(async () => {
@@ -58,7 +54,8 @@ it('restores seats, presets and independent copies after a cold start and reject
   try {
     const first = state(await service.create(owner, { mode }));
     const memberId = first.actors.find(m => m.seat === 1)!.id;
-    const draft: LiveDraft = { ...config, rolePresets: [{ seat: 1, role: 'soldier' }] };
+    const draft: LiveDraft = { ...config, script: { ...config.script, roles: [...roles, 'marionette', 'lil-monsta'] },
+      rolePresets: [{ seat: 1, role: 'soldier' }], reservedMinion: 'marionette' };
     const edited = state(await service.operate(owner, first.id, { type: 'prepare', draft, expectedVersion: 1 }));
     expect(edited.liveSave?.name).toBe('周末桌');
     await expect(service.operate(owner, first.id, { type: 'prepare', draft, expectedVersion: 1 }))
@@ -71,9 +68,11 @@ it('restores seats, presets and independent copies after a cold start and reject
     const resumed = state(await service.mine(owner, mode));
     expect(resumed.liveSave).toEqual(original.liveSave);
     expect(resumed.liveDraft?.rolePresets).toEqual([{ seat: 2, role: 'soldier' }]);
+    expect(resumed.liveDraft?.reservedMinion).toBe('marionette');
     expect(resumed.actors.find(m => m.seat === 2)?.name).toBe('小满');
     const copied = state(await service.manageSave(owner, { type: 'copy', ...key(resumed) }));
-    expect(copied.liveDraft).toMatchObject({ script: config.script, rolePresets: [] });
+    expect(copied.liveDraft).toMatchObject({ script: draft.script, rolePresets: [] });
+    expect(copied.liveDraft).not.toHaveProperty('reservedMinion');
     expect(copied.actors.find(m => m.seat === 2)?.name).toBe('小满');
     expect(copied.liveSave!.id).not.toBe(resumed.liveSave!.id);
     expect((await service.manageSave(owner, { type: 'open', ...key(resumed) })).state?.liveDraft).toEqual(resumed.liveDraft);
@@ -223,10 +222,9 @@ it('回退处决和计票后可重新投票，也能跨白天回到原夜，终�
   } finally { await service.dispose(); }
 }, 20000);
 
-it('restores after a spy display and a timed public declaration without reusing an old grant', async () => {
-  let time = Date.now();
-  const active: { tick?: () => void | Promise<void> } = {};
-  let service = start(() => time, active);
+it('restores after a spy display and an immediate public declaration without reusing an old grant', async () => {
+  const time = Date.now();
+  let service = start(() => time);
   try {
     let game = state(await service.manageSave(owner, { type: 'new' }));
     const roles = ['slayer', 'soldier', 'mayor', 'spy', 'imp'];
@@ -247,9 +245,7 @@ it('restores after a spy display and a timed public declaration without reusing 
     await send('game.command', { command: { type: 'publicClaim', claim: { type: 'slayer', target: 3, intentId: 'day-one' } } }, 1);
     const { id, day, actor } = game.snapshot.game!.pendingDeclarationReview!;
     await send('game.command', { command: { type: 'reviewDeclaration', id, actor, day, allow: true } });
-    time += 4000;
-    await active.tick!();
-    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(game.snapshot.game!.declarationPresentation).toMatchObject({ id, stage: 'revealed' });
     await send('game.command', { command: { type: 'nominations' } });
     await service.dispose();
     service = start(() => time);

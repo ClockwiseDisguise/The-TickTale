@@ -1,4 +1,4 @@
-import type { PluginContext, SetupCandidateView } from '@ticktale/core';
+import type { PluginContext, SetupCandidateView, SetupModifier } from '@ticktale/core';
 
 export const ALCHEMIST_GUESS_ROLES = ['spy', 'widow', 'wraith', 'gudiao'];
 export const alchemistForcedChoiceKey = 'interaction.alchemist.forcedDemonChoice';
@@ -11,6 +11,14 @@ function allowedAbility(role: string, inPlay: ReadonlySet<string>, granterRole?:
 export function alchemistSetupCandidates(view: SetupCandidateView) {
   const inPlay = new Set(view.seats.map(seat => seat.role));
   return view.scriptRoles.filter(role => view.registry.get(role)?.team === 'minion' && allowedAbility(role, inPlay));
+}
+
+export function changesInitialBag(setup: SetupModifier | undefined) {
+  return setup?.noStartingDemon === true || setup?.outsiderDelta !== undefined;
+}
+
+export function alchemistPreparationCandidates(view: SetupCandidateView) {
+  return alchemistSetupCandidates(view).filter(role => changesInitialBag(view.registry.get(role)?.setup));
 }
 
 export function alchemistCandidates(ctx: PluginContext) {

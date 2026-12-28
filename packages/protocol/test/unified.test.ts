@@ -155,9 +155,13 @@ describe('canonical transport', () => {
   it('strictly whitelists preparation and asynchronous errors', () => {
     const setup = { script: null, seatCount: 5, deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, aiSpeech: { preset: 'balanced' }, readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false } };
     expect(setupSchema.parse(setup)).toEqual(setup);
-    for (const secret of [{ keyHash: 'secret' }, { rolePresets: [] }, { pendingChoices: [] }, { setupChoices: {} }]) expect(setupSchema.safeParse({ ...setup, ...secret }).success).toBe(false);
+    for (const secret of [{ keyHash: 'secret' }, { rolePresets: [] }, { pendingChoices: [] }, { setupChoices: {} },
+      { reservedMinion: 'marionette' }, { canReserveMarionette: true }]) expect(setupSchema.safeParse({ ...setup, ...secret }).success).toBe(false);
     const configuration = { ...setup, rolePresets: [{ seat: 1, role: 'drunk', choices: { disguise: 'soldier' }, requirements: [{ id: 'disguise', prompt: 'Disguise', candidates: ['soldier'], value: 'soldier' }] }], pendingChoices: [] };
     expect(configurationSchema.parse(configuration)).toEqual(configuration);
+    const reserved = { ...configuration, reservedMinion: 'marionette', canReserveMarionette: true };
+    expect(configurationSchema.parse(reserved)).toEqual(reserved);
+    expect(configurationSchema.safeParse({ ...reserved, reservedMinion: 'poisoner' }).success).toBe(false);
     expect(configurationSchema.safeParse({ ...configuration, keyHash: 'secret' }).success).toBe(false);
     const failure = { version: PROTOCOL_VERSION, kind: 'event', type: 'operation.failed', roomId: '123456', requestId: 'start', error: { code: 'internal-error', message: 'Failed' } };
     expect(operationFailedEventSchema.parse(failure)).toEqual(failure);

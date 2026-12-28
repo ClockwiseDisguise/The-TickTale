@@ -7,7 +7,6 @@ import type { Selection } from '../src/features/game/selection/types';
 import { hostSnapshot } from '../test/fixtures/snapshots';
 import '../src/styles/base.css';
 import '../src/features/game/game.css';
-import '../src/styles/fonts.css';
 import '../src/styles/atmosphere.css';
 import '../src/features/game/night/night-actions.css';
 import '../src/styles/layouts/index.css';

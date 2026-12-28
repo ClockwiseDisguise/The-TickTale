@@ -18,6 +18,7 @@ import type {
   PlayerCountRange,
 } from '../../storyteller/decision-point.js';
 import { EngineContextError } from './runtime.js';
+import { maskedChoicePrompt } from './masked-choice.js';
 import { canonicalRole, observePlayerChoice, parsePlayerChoices } from './parsing.js';
 
 export function createChooseContext(
@@ -37,6 +38,7 @@ export function createChooseContext(
   interactions?: () => PluginContext['interactions'],
   concealSource = false,
   publiclyAlive?: () => readonly number[],
+  masked = false,
 ): ChooseContext {
   const originals = new WeakMap<PlayerRef, PlayerRef>();
   async function openPlayerChoice(
@@ -62,7 +64,8 @@ export function createChooseContext(
     const valid = (targets: readonly PlayerRef[]) => requiredSeats.every(seat => targets.some(p => p.seat === seat))
       && policies?.validatePlayerChoice(targets, query) !== false;
     // The original optional prompt may still offer a pass (e.g. charge). Keep other clients' instructions consistent.
-    const prompt = requiredSeats.length && requested.min === 0
+    const prompt = masked ? maskedChoicePrompt(self.seat, candidates, count, requiredSeats, publiclyAlive?.())
+      : requiredSeats.length && requested.min === 0
       ? `请${count.max > 1 ? '依次' : ''}选择 ${count.min === count.max ? count.max : count.min + '–' + count.max} 名玩家，必须选中${requiredSeats.map(seat => seat + '号').join('、')}。`
       : concealSource ? count.max === 1 ? '请选择一名玩家' : `请选择 ${count.max} 名玩家` : options.prompt;
     let reselect = false;
@@ -71,7 +74,7 @@ export function createChooseContext(
       const question: ChoosePlayerQuestion = {
         ...(nextPresentation ? { presentation: nextPresentation() } : {}),
         ...origin,
-        ...choicePresentationFor(options, concealSource),
+        ...(!masked && choicePresentationFor(options, concealSource)),
         actorSeat: self.seat, roleId: self.role,
         type: 'choosePlayer',
         prompt: reselect ? `请重新进行选择。${prompt}` : prompt,
@@ -120,10 +123,10 @@ export function createChooseContext(
       });
       if (!('targets' in answer)) return { targets: effective };
       if (answer.role) {
-        record('role', { role: answer.role.id }, nextPresentation?.(), choicePresentationFor(paired!, concealSource));
+        record('role', { role: answer.role.id }, nextPresentation?.(), masked ? {} : choicePresentationFor(paired!, concealSource));
       }
       answer.roles?.forEach((role, index) => record('role', { role: role.id }, nextPresentation?.(),
-        { choiceOperation: 'assign', choiceIndex: index + 1, choiceTotal: picked.length }));
+        masked ? {} : { choiceOperation: 'assign', choiceIndex: index + 1, choiceTotal: picked.length }));
       return { ...answer, targets: effective };
     }
   }
@@ -174,7 +177,7 @@ export function createChooseContext(
       const question: ChooseRoleQuestion = {
         ...(nextPresentation ? { presentation: nextPresentation() } : {}),
         ...origin,
-        ...choicePresentationFor(options, concealSource),
+        ...(!masked && choicePresentationFor(options, concealSource)),
         actorSeat: self.seat, roleId: self.role,
         type: 'chooseRole',
         optional: options.optional === true,

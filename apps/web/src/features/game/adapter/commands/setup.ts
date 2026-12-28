@@ -50,12 +50,17 @@ export function createSetupHandlers(ctx: CommandContext) {
     },
     roleChoice: (command) => {
       ctx.requireSetup();
-      if (command.key && command.text) ctx.preparation()!.choice(numberSeat(command.id), command.key, ctx.backendRole(command.text));
+      if (command.key) ctx.preparation()!.choice(numberSeat(command.id), command.key, command.text ? ctx.backendRole(command.text) : '');
       ctx.publishPreparation();
     },
     outsiderAdjustment: (command) => {
       ctx.requireSetup();
       if (command.value !== undefined) ctx.preparation()!.outsiderAdjustment(numberSeat(command.id), command.value);
+      ctx.publishPreparation();
+    },
+    reserveMarionette: (command) => {
+      ctx.requireSetup();
+      ctx.preparation()!.reserveMarionette(command.enabled);
       ctx.publishPreparation();
     },
     randomize: () => {

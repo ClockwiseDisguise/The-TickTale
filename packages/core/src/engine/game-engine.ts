@@ -10,6 +10,7 @@ import type { NightProgress, NightScheduler } from '../night/night-scheduler.js'
 import type { GameVerdict } from '../plugin/hooks.js';
 import { activeAbilityBindings } from '../plugin/ability-presence.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import type { PluginContext } from '../plugin/plugin-context.js';
 import type { PluginState } from '../plugin/plugin-state.js';
 import type { AbilityInstanceId } from '../status/status-effects.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
@@ -186,11 +187,12 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         break;
     }
 
-    const created = createInitialState(request, registry, random);
+    const { state: created, alignmentOwner } = createInitialState(request, registry, random);
     recordGameEvent(created,{audience:{kind:'public'},event:{type:'game.started'}});
     const deferred = created.players.some(player => registry.get(player.role)?.setup?.deferredMinionSetup);
     const dealtRoles = new Map(created.players.map(player => [player.seat,player.role]));
     let dealt: ReadonlyMap<number,PlayerKnownIdentity>;
+    let inDeal = true;
     let inPreSetup = false;
     const pluginStates = new Map<number, PluginState>(
       created.players.map((player) => [player.seat, {}]),
@@ -220,6 +222,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       beforeInformation: deps.beforeInformation,
       onPublicAnnouncement: deps.onPublicAnnouncement,
       scriptRoles: request.script.roles,
+      inDeal: () => inDeal,
       inPreSetup: () => inPreSetup,
       onWinCheck: () => gameLoop.checkWin(),
       activeNightControl: (seat,role,grant) => activeNightScheduler?.controlFor(seat,role,grant),
@@ -247,6 +250,8 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       contexts,
       beforeFirstNight: async () => {
         if (!deferred) {
+          // 先确定阵营，避免其他角色的初始化结果受座位顺序影响。
+          if (alignmentOwner) await chooseEvilTownsfolk(contexts.buildContext(alignmentOwner), deps.onIdentityChanged);
           for (const player of created.players) {
             const plugin = registry.get(player.role)!;
             if (plugin.setup?.initialization === 'beforeFirstNight') await plugin.hooks.onSetup?.(contexts.buildContext(player));
@@ -302,6 +307,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         await ctx.interactions.onAbilityAcquired();
       }
       dealt = await dealIdentities(created, registry, contexts.buildContext, deferred ? 'provisional' : 'deal');
+      inDeal = false;
       deps.onDealt?.(dealt);
       for (const [seat,known] of dealt) recordIdentity(created,seat,known);
       if (deps.deferFirstNight) {
@@ -478,9 +484,26 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
   };
 }
 
-/**
- * 发牌只交付认知身份，首夜能力按声明的时机启用。
- */
+async function chooseEvilTownsfolk(ctx: PluginContext, onIdentityChanged: GameEngineDeps['onIdentityChanged']) {
+  await ctx.action.run('turnEvil', async () => {
+    const candidates = ctx.players.filter(player => player.team === 'townsfolk' && player.alignment === 'good'
+      && ctx.interactions.allowsAlignmentChange(player, 'evil'))
+      .map(({ seat, alive }) => ({ seat, alive }));
+    const [target] = await ctx.storyteller.decide({
+      type: 'choosePlayer', prompt: '请选择一名镇民变为邪恶阵营。', candidates, count: { min: 1, max: 1 },
+    });
+    if (!target) throw new GameEngineError('one evil Townsfolk is required');
+    // 阵营更新不能揭露悟道者等角色的真实身份。
+    const known = ctx.knownIdentityFor(target);
+    if (!known) throw new GameEngineError('missing dealt identity for seat ' + target.seat);
+    await ctx.changeAlignment(target, 'evil');
+    const updated: PlayerKnownIdentity = { role: known.role, alignment: 'evil' };
+    await ctx.informPlayer(target, { type: 'identity', ...updated });
+    onIdentityChanged?.(target.seat, updated);
+  });
+}
+
+/** 发牌只交付认知身份，首夜能力按声明的时机启用。 */
 function recordIdentity(state: GameState, recipientSeat: number, known: PlayerKnownIdentity): void {
   recordGameEvent(state, {
     audience:{kind:'seat',seat:recipientSeat},
@@ -553,11 +576,12 @@ function createInitialState(
   request: StartGameRequest,
   registry: CharacterRegistry,
   random: RandomSource,
-): GameState {
+): { state: GameState; alignmentOwner: Player | undefined } {
   const validated = assertValidSetup(
     {
       script: request.script,
       seats: request.seats,
+      reservedMinion: request.reservedMinion,
       outsiderChoices: request.outsiderChoices,
       setupChoices: request.setupChoices,
     },
@@ -573,13 +597,13 @@ function createInitialState(
   }
 
   const deferred = request.seats.some(seat => registry.get(seat.role)?.setup?.deferredMinionSetup);
-  const owner = !deferred && request.seats.find(seat => registry.get(seat.role)?.setup?.rules?.includes('one-evil-townsfolk'));
+  const owner = deferred ? undefined : request.seats.find(seat => registry.get(seat.role)?.setup?.rules?.includes('one-evil-townsfolk'));
   const townsfolk = request.seats.filter(seat => registry.get(seat.role)?.team === 'townsfolk'
     && !registry.get(seat.role)?.setup?.rules?.includes('replace-good-with-self'));
-  const declared = owner && Number(request.setupChoices?.get(owner.seat)?.evilTownsfolk);
-  const evilSeat = owner && (townsfolk.find(p => p.seat === declared)?.seat
-    || townsfolk.find(seat => seat.alignment === 'evil')?.seat || random.pick(townsfolk).seat);
   const collective = request.seats.find(p => registry.get(p.role)?.setup?.rules?.includes('replace-good-with-self'));
+  // 整体替换善良角色时，发牌前就必须保留一张邪恶镇民牌。普通局留到首夜指定。
+  const evilSeat = owner && (townsfolk.find(seat => seat.alignment === 'evil')?.seat
+    ?? (collective ? random.pick(townsfolk).seat : undefined));
   const players: Player[] = [...request.seats]
     .sort((left, right) => left.seat - right.seat)
     .map((seat) => {
@@ -596,8 +620,10 @@ function createInitialState(
       };
     });
 
-  return {
+  const state: GameState = {
     gameId: request.gameId,
+    // 以对局标记交给延迟入场的相克处理，选定邻座后由该规则消费一次。
+    ...(request.reservedMinion ? { ruleState: { [`${request.reservedMinion}.deferred.pending`]: true } } : {}),
     ...(validated.virtualRoles?.length ? {grantedAbilities:validated.virtualRoles.map(role=>({
       id:`${request.gameId}:setup:${role}` as AbilityInstanceId,seat:0,role,mode:'actual' as const,
       statePath:['setupVirtual',role],impairmentMode:'none' as const,persistAfterOwnerDeath:true,
@@ -616,6 +642,8 @@ function createInitialState(
     dayState: { nominations: [], pendingExecution: null, executedToday: false, dayEnded: false },
     journal: { entries: [], revealed: false },
   };
+  const alignmentOwner = owner && evilSeat === undefined ? players.find(player => player.seat === owner.seat) : undefined;
+  return { state, alignmentOwner };
 }
 
 function snapshot(

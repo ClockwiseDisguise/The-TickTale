@@ -95,20 +95,24 @@ function openLiveOptions() {
   return within(screen.getByRole('group', { name: '房间选项' }));
 }
 
-it.each([false, true])('线下说书直接遮屏，重开和退出收进更多且需要确认（游客 %s）', async guest => {
+it.each([false, true])('线下说书从菜单遮屏，重开和退出需要确认（游客 %s）', async guest => {
   state = { ...state, mode: 'live-storytelling', liveSave: current };
   history.replaceState({}, '', guest ? '/storyteller/' : '#single-player/live-storytelling/simulation-one');
   const leave = vi.fn();
   render(guest ? <GuestStorytellerPage /> : <SinglePlayerPage initialMode="live-storytelling" onLeave={leave} />);
   await act(async () => { await vi.dynamicImportSettled(); });
-  const shield = await screen.findByRole('button', { name: '暂停并遮屏' });
-  expect(screen.queryByRole('button', { name: /^(重新开始|退出对局|操作演示)$/ })).toBeNull();
-  fireEvent.click(shield);
+  await screen.findByRole('button', { name: '更多设置' });
+  expect(screen.queryByRole('button', { name: /^(暂停并遮屏|重新开始|退出对局|操作演示)$/ })).toBeNull();
+  fireEvent.click(openLiveOptions().getByRole('button', { name: '暂停并遮屏' }));
   expect(screen.queryByRole('button', { name: '更多设置' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '返回说书人' }));
   const menu = openLiveOptions();
   expect(menu.getByRole('button', { name: '对局设置' })).toBeTruthy();
   expect(menu.getByRole('button', { name: '操作演示' })).toBeTruthy();
+  expect(menu.queryByText('本机显示')).toBeNull();
+  expect(menu.queryByRole('group', { name: '座位布局' })).toBeNull();
+  expect(menu.queryByRole('switch', { name: '显示玩家头像' })).toBeNull();
+  expect(!!menu.queryByRole('radiogroup', { name: '界面主题' })).toBe(guest);
   expect(menu.queryByRole('button', { name: '体验说明' })).toBeNull();
   fireEvent.click(menu.getByRole('button', { name: '重新开始' }));
   expect(screen.queryByRole('group', { name: '房间选项' })).toBeNull();
@@ -542,7 +546,11 @@ it('restores a live game on a narrow screen with access to member names and no a
   fireEvent.click(header.getByRole('button', { name: '菜单' }));
   const options = within(header.getByRole('group', { name: '房间选项' }));
   expect(options.getByRole('button', { name: '暂停并遮屏' })).toBeTruthy();
-  expect(options.getByRole('button', { name: /真实账号，个人菜单/ })).toBeTruthy();
+  const account = options.getByRole('button', { name: /真实账号，个人菜单/ });
+  expect(options.getAllByRole('button').at(-1)).toBe(account);
+  expect(options.queryByRole('heading', { name: '个人菜单' })).toBeNull();
+  fireEvent.click(account);
+  expect(options.getByRole('button', { name: '个人主页' })).toBeTruthy();
   expect(options.queryByRole('button', { name: /切换存档/ })).toBeNull();
   fireEvent.click(header.getByRole('button', { name: '菜单' }));
   fireEvent.click(trigger);
@@ -635,7 +643,7 @@ it('keeps a live Savant draft through logs, in-game settings and screen shieldin
   fireEvent.change(await screen.findByRole('textbox', { name: '第二条信息' }), { target: { value: '未写完' } });
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
   fireEvent.click(openLiveOptions().getByRole('button', { name: '对局设置' }));
-  fireEvent.click(screen.getByRole('button', { name: '暂停并遮屏' }));
+  fireEvent.click(openLiveOptions().getByRole('button', { name: '暂停并遮屏' }));
   expect(screen.queryByRole('tab', { name: '全局日志' })).toBeNull();
   expect(screen.queryByRole('button', { name: '周末场 切换存档' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '返回说书人' }));

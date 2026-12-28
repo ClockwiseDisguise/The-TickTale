@@ -1,5 +1,6 @@
 import type { Alignment, Team } from '../domain/alignment.js';
 import type { GameId } from '../domain/ids.js';
+import type { RoleId } from '../domain/role.js';
 import type { SetupChoices, SetupScript, SetupSeat } from '../rules/setup.js';
 
 /**
@@ -35,6 +36,8 @@ export interface StartGameRequest {
   readonly gameId: GameId;
   readonly script: SetupScript;
   readonly seats: readonly StartGameSeat[];
+  /** 预留一个延迟入场的爪牙名额，发牌时不绑定玩家。 */
+  readonly reservedMinion?: RoleId;
   /** 教父等可选配置由宿主明确决定后随开局请求提交。 */
   readonly outsiderChoices?: ReadonlyMap<number, number>;
   /** 角色准备期值选择（酒鬼伪装等）；缺省时由 `onSetup` 现场提问。 */

@@ -1,10 +1,11 @@
 import { actionCardSchema, grimoireSchema, type SimulationState } from '@ticktale/protocol';
+import type { GameInformation } from '@ticktale/core';
 import { useLayoutEffect } from 'react';
 import { LockKeyhole } from 'lucide-react';
 import { GrimoireViewer } from '../../grimoire/GrimoireViewer';
 import { canViewBook } from '../../grimoire/grimoireEntries';
 import { Modal } from '../../../shared/ui/Modal';
-import { InformationContent } from '../../game/night/NightInformation';
+import { HeldInformation } from './HeldInformation';
 import { informationContent, renderInformation } from '../../game/journal/journalRendering';
 import type { NightInformation } from '../../game/night/types';
 import type { Seat } from '../../game/model';
@@ -15,6 +16,8 @@ import { messageKey } from '../../game/actions/storytellerTimeline';
 
 export type Presentation = {
   sessionId: string; seat: number; seats: Seat[]; info?: NightInformation; messageKey?: string; book?: GameDto['grimoire']; night?: number;
+  /** 本席实收的原消息。保留回看摘要中没有的原问题、分条内容和触发方式。 */
+  message?: GameInformation;
 };
 
 // React 的 touchstart 是被动监听。只在按住按钮上阻止原生长按选词，保留松手和系统取消时的遮屏。
@@ -51,17 +54,18 @@ export function readPresentation(seat: number, { state, result }: { state: Simul
     const message = card.content.message;
     const info = informationContent(message, {
       id: card.cardId, eventId: card.eventId, channel: 'ability', messageType: message.type, phaseKey: card.phaseKey,
-      round: Number(card.phaseKey.slice(1)), sourceRoleId: message.type === 'abilityState' ? card.displayRoleId ?? '' : '',
+      round: Number(card.phaseKey.slice(1)),
+      sourceRoleId: message.type === 'abilityState' || message.type === 'roleInPlay' ? card.displayRoleId ?? '' : '',
       sourceLabel: '收到的信息', playerIds: [],
       text: renderInformation(message, name),
     });
-    entries.push({ ...base, info, messageKey: messageKey(message) });
+    entries.push({ ...base, info, message, messageKey: messageKey(message) });
   }
   if ('identity' in result && result.identity && typeof result.identity === 'object'
     && 'role' in result.identity && typeof result.identity.role === 'string'
     && 'alignment' in result.identity && (result.identity.alignment === 'evil' || result.identity.alignment === 'good')) {
     const id = roleById(result.identity.role);
-    if (id) entries.unshift({ ...base, info: {
+    if (id) entries.unshift({ ...base, message: { type: 'identity', role: id.id, alignment: result.identity.alignment }, info: {
       id: 'current-identity', channel: 'setup', messageType: 'identity', round: 0,
       sourceRoleId: id.id, roleId: id.id, alignment: result.identity.alignment, playerIds: [], text: '当前身份 · ' + id.name,
     } });
@@ -69,14 +73,10 @@ export function readPresentation(seat: number, { state, result }: { state: Simul
   return entries;
 }
 
-export function RecipientContent({ content }: { content: Presentation }) {
-  const { info, seats } = content;
-  if (info) {
-    // The host sees the selected pair in the picker. The player only needs the answer.
-    const answer = info.messageType === 'demonAmongTwo' ? { ...info, playerIds: [] } : info;
-    return <InformationContent info={answer} seats={seats} showDescription={info.value === undefined && info.messageType !== 'identity'} />;
-  }
-  return null;
+export function RecipientContent({ content, showAbility }: { content: Presentation; showAbility?: boolean }) {
+  const { info, message, seats } = content;
+  return info && message ? <HeldInformation info={info} message={message} seats={seats}
+    showAbility={showAbility && info.id === 'current-identity'} /> : null;
 }
 
 export function PrivacyScreen({ state, content, hide, onReturn }: {

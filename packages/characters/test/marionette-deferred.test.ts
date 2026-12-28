@@ -9,6 +9,9 @@ import { lilMonsta } from '../src/demons/lil-monsta.js';
 import { summonerMarionette } from '../src/interactions/summoner/marionette.js';
 import { lilMonstaMarionette } from '../src/interactions/lil-monsta/marionette.js';
 import { drunk } from '../src/outsiders/drunk.js';
+import { jiubao } from '../src/outsiders/jiubao.js';
+import { puzzlemaster } from '../src/outsiders/puzzlemaster.js';
+import { lycanthrope } from '../src/townsfolk/lycanthrope.js';
 
 const goodRoles: CharacterPlugin[] = Array.from({ length: 12 }, (_, index) => ({ id: `plain-${index + 1}`, team: 'townsfolk', hooks: {} }));
 const imp: CharacterPlugin = { id: 'imp', team: 'demon', hooks: {} };
@@ -27,10 +30,12 @@ function identities(engine: ReturnType<typeof createGameEngine>, seat: number) {
   return engine.state.journal.entries.flatMap(entry => entry.event.type === 'information.received' && entry.event.recipientSeat === seat && entry.event.actualMessage.type === 'identity' ? [entry.event.actualMessage] : []);
 }
 
-it.each([7, 5])('Summoner setup deals the reserved Marionette as genuinely good, then adds an evil neighbor when seat %i becomes the Demon', async targetSeat => {
+it.each([[7, false], [5, false], [7, true]] as const)('召唤师在 %i 号生成恶魔后才添加邻座提线木偶（无座预留 %s）', async (targetSeat, reserved) => {
   const reg = registry();
   const roles = ['marionette', 'plain-1', 'plain-2', 'plain-3', 'summoner', 'plain-4', 'plain-5', 'plain-6', 'plain-7', 'plain-8'];
-  const setup = request(roles, reg, 'summoner');
+  const setup = reserved
+    ? { ...request(['plain-9', ...roles.slice(1)], reg, 'summoner'), reservedMinion: 'marionette', setupChoices: new Map() }
+    : request(roles, reg, 'summoner');
   expect(validateSetup(setup, { registry: reg }).ok).toBe(true);
   const engine = createGameEngine({ registry: reg, deferFirstNight: true, random,
     gateway: createStubDecisionGateway([['plain-10', 'plain-11', 'plain-12'], [targetSeat], 'imp', [6]], { autoConfirm: true }) });
@@ -52,6 +57,25 @@ it.each([7, 5])('Summoner setup deals the reserved Marionette as genuinely good,
   expect(identities(engine, 6)).toHaveLength(2);
 });
 
+it('预留的提线木偶不占座，跟随首次照看者入场，之后更换照看者也不会重复指定', async () => {
+  const reg = registry();
+  const roles = ['plain-1', 'plain-2', 'plain-3', 'plain-4', 'other-minion'];
+  const engine = createGameEngine({ registry: reg, deferFirstNight: true, random,
+    gateway: createStubDecisionGateway([[3], [4], [2], []], { autoConfirm: true }) });
+  await engine.start({ ...request(roles, reg, 'lil-monsta'), reservedMinion: 'marionette', setupChoices: new Map() });
+  expect(engine.state.players.map(player => player.role)).toEqual(roles);
+  expect(engine.state.journal.entries.some(entry => entry.event.type === 'identity.changed')).toBe(false);
+  await engine.dispatch({ type: 'enterNight', actor: { kind: 'storyteller' } });
+  expect(engine.state.demonHolderSeat).toBe(3);
+  expect(engine.state.players[3]).toMatchObject({ role: 'marionette', alignment: 'evil' });
+  expect(identities(engine, 4).every(message => message.role === 'plain-4' && message.alignment === 'good')).toBe(true);
+  for (const type of ['enterDay', 'endDay', 'enterNight'] as const) {
+    await engine.dispatch({ type, actor: { kind: 'storyteller' } });
+  }
+  expect(engine.state.demonHolderSeat).toBe(2);
+  expect(engine.state.players.filter(player => player.role === 'marionette').map(player => player.seat)).toEqual([4]);
+});
+
 it('Lil Monsta waits for its actual holder before adding a neighboring Marionette without revealing evil to either former good seat', async () => {
   const reg = registry(); const roles = ['marionette', 'plain-1', 'plain-2', 'plain-3', 'other-minion'];
   const setup = request(roles, reg, 'lil-monsta');
@@ -66,6 +90,34 @@ it('Lil Monsta waits for its actual holder before adding a neighboring Marionett
   expect(engine.state.players[3]).toMatchObject({ role: 'marionette', alignment: 'evil' });
   expect(engine.state.players[0]).toMatchObject({ role: 'plain-9', alignment: 'good' });
   expect(identities(engine, 4)).toEqual([{ type: 'identity', role: 'plain-3', alignment: 'good' }, { type: 'identity', role: 'plain-3', alignment: 'good' }]);
+});
+
+it.each([jiubao, puzzlemaster, lycanthrope])('延迟提线木偶先发 $id 身份，入夜后才指定目标', async role => {
+  const reg = registry(); reg.register(role);
+  const setup = request(['marionette', 'plain-1', 'plain-2', 'plain-3', 'other-minion'], reg, 'lil-monsta');
+  setup.script.roles.push(role.id);
+  setup.setupChoices.set(1, { disguise: role.id });
+  const engine = createGameEngine({ registry: reg, deferFirstNight: true, random,
+    gateway: createStubDecisionGateway([[2], [3], [4]], { autoConfirm: true }) });
+  const choices = () => engine.state.journal.entries.flatMap(({ event }) =>
+    event.type === 'ruling.made' && event.role === role.id && event.rule === 'choosePlayer' ? [event.answer] : []);
+  await engine.start(setup);
+  expect(identities(engine, 1)).toEqual([{ type: 'identity', role: role.id, alignment: 'good' }]);
+  expect(choices()).toEqual([]);
+  await engine.dispatch({ type: 'enterNight', actor: { kind: 'storyteller' } });
+  expect(choices()).toEqual([[2]]);
+});
+
+it('延迟提线木偶发成酒鬼时，发牌只选择酒鬼的认知身份', async () => {
+  const reg = registry(); reg.register(drunk);
+  const setup = request(['marionette', 'plain-1', 'plain-2', 'plain-3', 'other-minion'], reg, 'lil-monsta');
+  setup.script.roles.push('drunk');
+  setup.setupChoices.set(1, { disguise: 'drunk' });
+  const engine = createGameEngine({ registry: reg, deferFirstNight: true, random,
+    gateway: createStubDecisionGateway(['plain-9']) });
+  await engine.start(setup);
+  expect(engine.state.players[0]?.role).toBe('drunk');
+  expect(identities(engine, 1)).toEqual([{ type: 'identity', role: 'plain-9', alignment: 'good' }]);
 });
 
 it('only explicitly deferred no-Demon setups relax the demon-neighbor setup rule', () => {

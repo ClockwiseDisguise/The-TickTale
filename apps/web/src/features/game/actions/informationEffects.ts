@@ -38,7 +38,7 @@ export function informationConstraint(policy: unknown, message: GameInformation 
   if (policy === 'niangjiushi') return '酿酒师已指定这次告知的内容。';
   if (policy === 'xionghaizi') return '熊孩子选中了这个角色，这次必须给出错误信息。';
   const numeric = message && 'count' in message;
-  const subjective = message?.type === 'artistAnswer' || message?.type === 'generalAdvantage' || message?.type === 'highPriestessPlayer';
+  const subjective = message && ('question' in message || message.type === 'generalAdvantage' || message.type === 'highPriestessPlayer');
   if (policy === 'false' || policy === 'vortox') {
     if (subjective) return '涡流在场，这次必须给出与判断不同的答案。';
     return `涡流在场，这次必须给出错误的${numeric ? '数字' : '信息'}。`;

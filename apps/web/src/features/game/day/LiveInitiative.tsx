@@ -1,19 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Megaphone } from 'lucide-react';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import type { GameDto } from '@ticktale/protocol';
 import { useLive } from '../../single-player/live-storytelling/context';
-import { isStoryteller, remoteWriteBlocked, type DayClaimCommand, type RoomSnapshot } from '../model';
+import { Modal } from '../../../shared/ui/Modal';
+import { SelectionJournalButton } from '../journal/SelectionJournal';
+import { isMaskedAction, maskedActionTitle } from '../amnesiac/MaskedAction';
+import { isStoryteller, remoteWriteBlocked, type DayClaimCommand, type NightAction, type RoomSnapshot } from '../model';
 import type { PanelProps } from '../panels/types';
 import { playerName } from '../text/playerName';
 import { dayCommand } from './dayCommand';
 import { unavailableReason } from './declarations';
-import { dayBlocked, useLiveDay } from './LiveDayProvider';
+import { dayBlocked, dayPanelBlocked, useLiveDay } from './LiveDayProvider';
 import { knownSeatRole } from '../adapter/knownExtraAbilities';
 import { roleById } from '../../../shared/roles/catalog';
 import { DayAbilityCard, dayRole, seatDayAbilityKinds, type DayAbilityKind } from './DayAbilityCard';
 import { isPrivateVisit } from './PrivateVisit';
-import { PublicClaimModal, scriptPublicClaimRoles } from './PublicClaimModal';
+import { PublicClaimForm, scriptPublicClaimRoles } from './PublicClaimModal';
+import { DeclarationReviewCard } from './DeclarationReviewCard';
+import { DeclarationPublication } from './DeclarationFlowDialog';
 
 function options(snapshot: RoomSnapshot, self: NonNullable<GameDto['self']>) {
   const seat = snapshot.seats.find(item => item.number === self.seat);
@@ -35,7 +40,8 @@ function options(snapshot: RoomSnapshot, self: NonNullable<GameDto['self']>) {
 export function useLiveInitiatives(snapshot: RoomSnapshot) {
   const live = useLive();
   const game = live?.state.snapshot.game;
-  const available = game && isStoryteller(snapshot) && !live.isShielded() && !dayBlocked(game) && snapshot.phase === 'day' && snapshot.dayStage === game.dayStage
+  const available = game && isStoryteller(snapshot) && !live.isShielded() && !dayPanelBlocked(game)
+    && snapshot.phase === 'day' && snapshot.dayStage === game.dayStage
     && (!game.voting || game.voting.cursor < game.voting.order.length);
   return available ? live.state.liveDay?.flatMap(({ self }) => options(snapshot, self)) ?? [] : [];
 }
@@ -46,7 +52,7 @@ export type LiveDayCard = { id: string; kind: 'initiative'; source: SeatOptions;
 export function liveDayGroups(choices: SeatOptions[]) {
   return choices.flatMap(source => source.kinds.map(ability => {
     const roleId = dayRole(ability);
-    const label = roleById(roleId)?.name ?? roleId;
+    const label = isMaskedAction(ability) ? maskedActionTitle : roleById(roleId)?.name ?? roleId;
     const id = `live-day:${source.seat.number}:${ability}`;
     return {
       id, label, seatNumber: source.seat.number, roleId, isStatic: true,
@@ -84,20 +90,44 @@ export function LiveInitiative({ snapshot, begin, choices }: Pick<PanelProps, 's
   const live = useLive();
   const day = useLiveDay();
   const game = live?.state.snapshot.game;
-  const [speaker, setSpeaker] = useState('');
   const eligible = choices.filter(item => item.claims).map(item => item.seat.id);
-  const selected = choices.find(item => item.seat.id === speaker && item.claims);
-  const { recording, send } = useRecording(selected, () => setSpeaker(''));
-  useEffect(() => { if (speaker && !selected) setSpeaker(''); }, [speaker, selected]);
-  if (!live || !day || !eligible.length) return null;
-  return <>
-    <button type="button" className="live-tool live-declaration-trigger" disabled={day.busy || remoteWriteBlocked(snapshot)}
-      onClick={event => begin({
-        kind: 'players', title: '选择声明玩家', showAvatars: true, finishOnPick: true, count: 1,
-        eligible, trigger: event.currentTarget,
-        complete: ([id]) => { if (id) setSpeaker(id); },
-      })}><Megaphone size={18} aria-hidden="true" />{game?.voting ? '插入声明' : '代录声明'}</button>
-    {selected && !live.isShielded() && <PublicClaimModal key={speaker} snapshot={selected.actor} send={send}
-      recording={recording} onClose={() => setSpeaker('')} />}
-  </>;
+  if (!game || !day || !eligible.length) return null;
+  return <button type="button" className="live-tool live-declaration-trigger"
+    disabled={day.busy || dayBlocked(game) || remoteWriteBlocked(snapshot)}
+    onClick={event => begin({
+      kind: 'players', title: '选择声明玩家', showAvatars: true, finishOnPick: true, count: 1,
+      eligible, trigger: event.currentTarget,
+      complete: ([id]) => { if (id) day.setSpeaker(id); },
+    })}><Megaphone size={18} aria-hidden="true" />{game.voting ? '插入声明' : '代录声明'}</button>;
+}
+
+export function LiveDeclarationDialog({ snapshot, send, begin, now, processingAction, presentation, picker, onContinue }:
+  Omit<PanelProps, 'room'> & {
+    presentation?: RoomSnapshot['declarationPresentation']; processingAction?: NightAction; picker?: ReactNode; onContinue(): void;
+  }) {
+  const live = useLive()!;
+  const { speaker, setSpeaker } = useLiveDay()!;
+  const review = snapshot.pendingDeclarationReview;
+  const settling = snapshot.declarationReviewDetails?.stage === 'settling';
+  const seat = speaker && snapshot.seats.find(item => item.id === speaker);
+  const self = seat && live.state.liveDay?.find(item => item.self.seat === seat.number)?.self;
+  const selected = self ? options(snapshot, self).find(item => item.claims) : undefined;
+  const close = () => setSpeaker();
+  const draft = useRecording(selected, close);
+  useEffect(() => { if (speaker && (!selected || review || presentation)) setSpeaker(); },
+    [speaker, selected, review, presentation, setSpeaker]);
+  const editing = !presentation && !review && !settling;
+  if (!isStoryteller(snapshot) || (editing && !selected)) return null;
+  const title = editing ? `${draft.recording.name} · 公开声明` : presentation ? '公开声明' : '裁定公开声明';
+  return <Modal period="day" title={title} dismissible={editing && !draft.recording.busy} onClose={close}
+    headingAction={editing && <SelectionJournalButton textOnly title={title} />}
+    footer={presentation?.stage === 'revealed' && <button className="button button--primary" onClick={onContinue}>继续</button>}>
+    {presentation ? <DeclarationPublication snapshot={snapshot} presentation={presentation} now={now} />
+      : editing && selected ? <PublicClaimForm key={speaker} snapshot={selected.actor} {...draft} onClose={close} />
+      : <div className="public-declaration">
+        <DeclarationReviewCard snapshot={snapshot} review={review} processingAction={processingAction} send={send} begin={begin} now={now} />
+        {picker && <div className="public-declaration__picker game-box--selecting">{picker}</div>}
+        {snapshot.network.error && <p role="alert">{snapshot.network.error}</p>}
+      </div>}
+  </Modal>;
 }

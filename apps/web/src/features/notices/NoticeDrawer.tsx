@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Link2, RefreshCw, ScrollText, X } from 'lucide-react';
-import { formatNoticeTime, type Notice } from '@ticktale/protocol';
+import { compareNoticeOrder, formatNoticeTime, type Notice } from '@ticktale/protocol';
 import { NoticeArticle, noticeLabels, NoticeMeta } from './NoticeArticle';
 import type { useNoticeMarks, useNotices } from './useNotices';
 import type { FriendNotifications } from '../friends/useFriendNotifications';
@@ -38,7 +38,7 @@ export function NoticeDrawer({ view, change, close, feed, marks, counts, onPendi
   const { notices, now, loading, failed, fallback, refresh } = feed;
   const selected = notices.find(n => n.id === view.id);
   const list = notices.filter(n => view.filter === 'all' || view.filter === n.kind)
-    .sort((a, b) => (b.publishAt ?? b.updatedAt) - (a.publishAt ?? a.updatedAt));
+    .sort((a, b) => compareNoticeOrder(a, b, now));
   const unavailable = failed || fallback;
   const pending = (['requests', 'invitations'] as const).filter(tab => view.filter === 'all' && counts[tab] > 0);
   useLayoutEffect(() => {
@@ -54,9 +54,11 @@ export function NoticeDrawer({ view, change, close, feed, marks, counts, onPendi
     scroll.current!.scrollTop = view.id ? 0 : position.current;
     scroll.current!.focus({ preventScroll: true });
   }, [view.id, view.filter]);
-  useEffect(() => {
-    if (selected) marks.markRead(selected);
-  }, [selected, marks.markRead]);
+  useLayoutEffect(() => {
+    // 打开时先显示大厅缓存，完整列表到达后也按当前筛选补记已读。
+    if (!view.id) marks.markRead(list.filter(marks.unread));
+    else if (selected) marks.markRead([selected]);
+  }, [view.id, selected, list, marks]);
 
   return <dialog ref={dialog} className="notice-drawer" aria-label="通知"
     onKeyDown={event => event.stopPropagation()}
@@ -97,7 +99,7 @@ export function NoticeDrawer({ view, change, close, feed, marks, counts, onPendi
               change({ ...view, id: n.id });
             }}>
               <NoticeMeta notice={n} now={now} />
-              <strong>{marks.unread(n) && <i className="notice-dot" aria-label="未读" role="img" />}{n.title}</strong>
+              <strong>{n.title}</strong>
               {n.kind === 'maintenance' && n.outcome === 'planned' && <span className="notice-schedule">{formatNoticeTime(n.startsAt)} 至 {formatNoticeTime(n.endsAt)}（北京时间）</span>}
               {n.title !== n.summary && <span className="notice-summary">{n.summary}</span>}
               <ChevronRight className="notice-arrow" size={18} strokeWidth={1.5} aria-hidden="true" />

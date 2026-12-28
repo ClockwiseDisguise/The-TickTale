@@ -16,6 +16,59 @@ function lobby(count: number) {
 }
 
 describe('local preparation boundary', () => {
+  it('预留提线木偶时随机配牌不占座，恢复草稿保留名额，换剧本清空预留', () => {
+    const snapshot = lobby(5);
+    snapshot.setup.script!.roles = ['soldier', 'mayor', 'virgin', 'slayer', 'chef', 'empath', 'washerwoman',
+      'poisoner', 'marionette', 'lil-monsta', 'imp'];
+    const draft = createPreparationDraft(snapshot);
+    expect(draft.inspect().canReserveMarionette).toBe(true);
+    draft.reserveMarionette(true);
+    const preparation = draft.inspect();
+    expect(preparation.distribution?.target).toEqual({ townsfolk: 4, outsider: 0, minion: 1, demon: 0 });
+    expect(preparation.canRandomize).toBe(true);
+    draft.randomize();
+    const restored = createPreparationDraft(snapshot, draft.read());
+    const deal = startConfigurationSchema.parse(restored.submission());
+    expect(deal.reservedMinion).toBe('marionette');
+    expect(deal.rolePresets.map(preset => preset.role)).toContain('poisoner');
+    expect(deal.rolePresets.some(preset => ['marionette', 'imp', 'lil-monsta'].includes(preset.role))).toBe(false);
+    expect(restored.inspect().pendingChoices).toEqual([]);
+
+    restored.script({ ...snapshot.setup.script!, roles: snapshot.setup.script!.roles.filter(id => id !== 'lil-monsta') });
+    expect(restored.inspect().reservedMinion).toBeUndefined();
+    expect(restored.inspect().canReserveMarionette).toBeFalsy();
+    expect(restored.inspect().presetCandidates?.[0]?.roles).toContain('marionette');
+  });
+
+  it('赏金猎人发牌前无需指定邪恶镇民，恢复旧草稿也会清除该选择', () => {
+    const snapshot = lobby(5);
+    const roles = ['bountyhunter', 'soldier', 'mayor', 'poisoner', 'imp'];
+    snapshot.setup.script!.roles = [...roles, 'chef', 'washerwoman', 'empath'];
+    const draft = createPreparationDraft(snapshot);
+    roles.forEach((role, i) => draft.preset(i + 1, role));
+    const result = draft.inspect();
+    expect(result.rolePresets[0]).toMatchObject({ role: 'bountyhunter', requirements: [] });
+    expect(result.pendingChoices).toEqual([]);
+    expect(result.readiness.canStart).toBe(true);
+
+    const legacy = draft.read();
+    legacy.rolePresets[0] = { ...legacy.rolePresets[0]!, choices: { evilTownsfolk: '2' } };
+    const restored = createPreparationDraft(snapshot, legacy);
+    expect(restored.submission().rolePresets[0]).toEqual({ seat: 1, role: 'bountyhunter' });
+  });
+
+  it('限允许多种外来者人数时，只提示确定超额的爪牙', () => {
+    const snapshot = lobby(7);
+    const roles = ['washerwoman', 'investigator', 'empath', 'butler', 'xaan', 'poisoner', 'imp'];
+    snapshot.setup.script!.roles = [...roles, 'chef', 'librarian', 'soldier', 'mayor'];
+    const draft = createPreparationDraft(snapshot, { seatCount: 7, script: snapshot.setup.script!,
+      times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+      rolePresets: roles.map((role, i) => ({ seat: i + 1, role })) });
+    const result = draft.inspect();
+    expect(result.readiness.canStart).toBe(false);
+    expect(result.setupIssues).toMatchObject([{ code: 'team-count-mismatch', team: 'minion', expected: 1, actual: 2 }]);
+  });
+
   it('checks actual Heretic conflicts in both directions and releases a replaced seat', () => {
     const snapshot = lobby(6);
     snapshot.setup.script!.roles = ['washerwoman', 'investigator', 'empath', 'heretic', 'butler', 'spy', 'poisoner', 'imp', 'lleech'];
@@ -67,12 +120,16 @@ describe('local preparation boundary', () => {
       rolePresets: ['alchemist', 'washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'].map((role, i) => ({
         seat: i + 1, role, ...(i === 0 ? { choices: { ability: 'godfather' } } : {}),
       })) });
-    expect(draft.inspect().rolePresets[0]).toMatchObject({ outsiderAdjustmentOptions: [-1, 1], outsiderAdjustment: -1 });
+    expect(draft.inspect().rolePresets[0]).toMatchObject({ outsiderAdjustmentOptions: [-1, 1], outsiderAdjustment: -1,
+      requirements: [{ id: 'ability', candidates: ['godfather', 'xaan', 'baron'] }] });
     expect(draft.inspect().readiness.canStart).toBe(true);
     draft.outsiderAdjustment(1, 1);
     expect(draft.inspect().readiness.canStart).toBe(false);
     draft.choice(1, 'ability', 'baron');
     expect(draft.read().rolePresets[0]).not.toHaveProperty('outsiderAdjustment');
+    draft.choice(1, 'ability', '');
+    expect(draft.read().rolePresets[0]).not.toHaveProperty('choices');
+    expect(draft.inspect().pendingChoices).toEqual([]);
   });
   it('keeps the cached wire speech configuration isolated from inspected data', () => {
     const snapshot = lobby(7);

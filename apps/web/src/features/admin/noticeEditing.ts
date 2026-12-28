@@ -25,12 +25,8 @@ export function createNotice(kind: NoticeKind, now: number, maintenanceId: strin
   }
 }
 
-export function editable({ id, revision, reminderRevision, updatedAt, updatedBy, ...input }: AdminNotice): NoticeInput {
-  return input;
-}
-
 export function duplicate(notice: NoticeInput, now: number): NoticeInput {
-  const draft = { ...notice, state: 'draft', publishAt: null } as const;
+  const draft = { ...notice, state: 'draft', publishAt: null, pinned: false } as const;
   if (draft.kind === 'maintenance') return {
     ...draft, outcome: 'planned', startsAt: nextHour(now) + hour, endsAt: nextHour(now) + 2 * hour,
   };

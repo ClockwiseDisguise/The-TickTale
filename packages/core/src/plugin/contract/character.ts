@@ -14,6 +14,7 @@ const TEAMS: readonly Team[] = [
 ];
 
 const CHARACTER_FIELDS: readonly string[] = [
+  'maskGrants',
   'winConditionWhileInactive',
   'registrationTeams',
   'informationReception',
@@ -84,6 +85,10 @@ export function validateCharacterAt(
     add(issues, path + '.concealedInformationSource', 'invalid-value', 'expected true');
   if (value.informationReception !== undefined && typeof value.informationReception !== 'function')
     add(issues, path + '.informationReception', 'invalid-value', 'expected a function');
+  if (value.maskGrants !== undefined && (!isRecord(value.maskGrants)
+    || typeof value.maskGrants.information !== 'function' || typeof value.maskGrants.announcement !== 'function'
+    || Object.entries(value.maskGrants).some(([key, fn]) => !['information', 'announcement', 'factKey', 'option', 'day', 'invitation', 'actual', 'visit', 'declare'].includes(key) || typeof fn !== 'function')))
+    add(issues, path + '.maskGrants', 'invalid-value', 'invalid grant mask');
   if (value.providedAbilities !== undefined && typeof value.providedAbilities !== 'function')
     add(issues, path+'.providedAbilities', 'invalid-value', 'expected a function');
   if (value.recognition !== undefined && (!isRecord(value.recognition) || typeof value.recognition.project !== 'function'
@@ -155,6 +160,7 @@ function validateDayAbilities(value: unknown, path: string, issues: CharacterCon
         || !isValidIdentifier(definition.scriptRequest.role) || !Array.isArray(definition.scriptRequest.actors)
         || !definition.scriptRequest.actors.every(isValidIdentifier))) invalid(at+'.scriptRequest','invalid private request');
       if (definition.invitedBy !== undefined && (!isRecord(definition.invitedBy)
+        || definition.invitedBy.accepts !== undefined && typeof definition.invitedBy.accepts !== 'function'
         || !isValidIdentifier(definition.invitedBy.role) || !TEAMS.includes(definition.invitedBy.team as Team))) {
         invalid(`${at}.invitedBy`, 'must specify the role and invited team');
       }

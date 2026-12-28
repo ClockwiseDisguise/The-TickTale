@@ -6,6 +6,8 @@ const identityKey = (seat: number) => `marionette.deferred.identity.${seat}`;
 
 export function pendingMarionette(ctx: {gameFlags: Pick<PluginContext['gameFlags'], 'get'>}): boolean {
   const value = ctx.gameFlags.get(pendingKey);
+  if (value === true) return true;
+  // 兼容按座位预设提线木偶的旧对局。
   return !!value && typeof value === 'object' && !Array.isArray(value) && 'reservedSeat' in value && typeof value.reservedSeat === 'number';
 }
 

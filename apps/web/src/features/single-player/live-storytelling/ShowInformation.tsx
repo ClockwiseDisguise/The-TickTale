@@ -10,10 +10,11 @@ type Props = {
   cardId?: string;
   messageKey?: string;
   identity?: boolean;
+  showAbility?: boolean;
   stepControls?: ReactNode;
 };
 
-export function ShowInformation({ seat, phaseKey, cardId, messageKey, identity, stepControls }: Props) {
+export function ShowInformation({ seat, phaseKey, cardId, messageKey, identity, showAbility, stepControls }: Props) {
   const live = useLive()!;
   const screen = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -67,14 +68,15 @@ export function ShowInformation({ seat, phaseKey, cardId, messageKey, identity, 
       onKeyDown={e => {
         if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); void show(); }
       }}>
-      {identity ? '按住展示身份' : <><Eye size={18} />按住给 {seat} 号看</>}
+      <Eye size={18} aria-hidden="true" />
+      {identity ? '按住展示身份' : <>按住给 {seat} 号看</>}
     </button>
     {stepControls}
     <dialog className="live-screen live-handoff" ref={screen} aria-label="持机展示"
       onCancel={e => { e.preventDefault(); cover(); }} onContextMenu={e => e.preventDefault()}>
       {answer === null ? <div><EyeOff size={38} /><p>已遮屏</p>
         <button type="button" onClick={() => screen.current?.close()}>返回主持</button></div>
-        : answer ? <RecipientContent content={answer} /> : <span role="status">正在读取…</span>}
+        : answer ? <RecipientContent content={answer} showAbility={showAbility} /> : <span role="status">正在读取…</span>}
     </dialog>
   </div>;
 }

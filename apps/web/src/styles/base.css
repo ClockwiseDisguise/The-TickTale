@@ -1,6 +1,8 @@
+@import './full-fonts.css';
+
 @font-face {
   font-family: Dumbledor;
-  src: url('/Dumbledor-BeNieQjr.woff2') format('woff2');
+  src: url('/Dumbledor-BeNieQjr.woff2') format('woff2'), url('/Dumbledor-BeNieQjr.woff2?retry=1') format('woff2');
   font-weight: 400;
   font-display: swap;
 }

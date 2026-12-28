@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Archive, Copy, Eye, FileClock, Link, Megaphone, PencilLine, Plus, RefreshCw, ScrollText, Undo2, Wrench } from 'lucide-react';
-import { formatNoticeTime, noticeScopeLabels, noticeStatus, noticeStatusLabels, type AdminNotice, type NoticeInput } from '@ticktale/protocol';
+import { Archive, Copy, Eye, FileClock, Link, Megaphone, PencilLine, Pin, PinOff, Plus, RefreshCw, ScrollText, Undo2, Wrench } from 'lucide-react';
+import { formatNoticeTime, isNoticePinned, noticeInputOf, noticeScopeLabels, noticeStatus, noticeStatusLabels, type AdminNotice, type NoticeInput } from '@ticktale/protocol';
 import { HttpFailure } from '../../shared/network';
 import { CompactMenu } from '../../shared/ui/CompactControls';
 import { EmptyState } from '../../shared/ui/EmptyState';
@@ -9,7 +9,7 @@ import { Modal } from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/useToast';
 import { beijingTime } from './activity';
 import { NoticeEditor } from './NoticeEditor';
-import { createNotice, duplicate, editable, noticeKinds, type Editor, type NoticeKind } from './noticeEditing';
+import { createNotice, duplicate, noticeKinds, type Editor, type NoticeKind } from './noticeEditing';
 import { AdminNoticePreview } from './ReminderPolicyFields';
 import { listNotices, noticeHistory, saveNotice } from './remoteTransport';
 import { useAdminList } from './useAdminList';
@@ -82,6 +82,14 @@ export function AdminNotices() {
     return [item.title, item.summary, item.kind === 'release' ? item.version : ''].join(' ').toLowerCase().includes(query.trim().toLowerCase());
   });
   const disabled = !items || loading || !!loadError || busy;
+  function togglePin(item: AdminNotice) {
+    void write(() => saveNotice({ ...noticeInputOf(item), pinned: !item.pinned }, item), saved => {
+      notify(saved.pinned ? '公告已置顶' : '已取消置顶', 'success');
+    }, problem => {
+      notify(problem instanceof HttpFailure && problem.status < 500 ? problem.message : '置顶设置保存失败，请稍后重试。', 'error');
+      if (problem instanceof HttpFailure && problem.status === 409) void refresh();
+    });
+  }
   function save(input: NoticeInput, previous?: AdminNotice) {
     setError('');
     void write(() => saveNotice(input, previous), saved => {
@@ -136,6 +144,7 @@ export function AdminNotices() {
             <div>
               <div className="notice-admin-meta">
                 <span className="admin-badge" data-phase={phase}>{noticeStatusLabels[phase]}</span>
+                {isNoticePinned(item, now) && <span className="admin-badge">置顶</span>}
                 <span>{noticeKinds[item.kind]}</span>
                 <span>{phase === 'scheduled' ? formatNoticeTime(item.publishAt!) + ' 发布' : formatNoticeTime(item.updatedAt) + ' 修改'}</span>
               </div>
@@ -145,11 +154,15 @@ export function AdminNotices() {
             <div className="notice-admin-actions">
               <button type="button" className="button button--ghost button--small" onClick={() => setDialog({ action: 'preview', item })}><Eye size={16} />预览</button>
               {item.state !== 'archived' && <button type="button" className="button button--secondary button--small" disabled={disabled}
-                onClick={() => edit(editable(item), item)}><PencilLine size={15} />编辑</button>}
+                onClick={() => edit(noticeInputOf(item), item)}><PencilLine size={15} />编辑</button>}
               <CompactMenu title={'管理「' + item.title + '」'} disabled={disabled}>
                 <div className="notice-admin-menu">
+                  {item.state === 'published' && phase !== 'expired' && <button type="button" className="button button--ghost" disabled={disabled}
+                    onClick={() => togglePin(item)}>
+                    {item.pinned ? <><PinOff size={16} />取消置顶</> : <><Pin size={16} />置顶公告</>}
+                  </button>}
                   <button type="button" className="button button--ghost" onClick={() => setDialog({ action: 'history', item })}><FileClock size={16} />操作历史</button>
-                  <button type="button" className="button button--ghost" onClick={() => edit(duplicate(editable(item), now))}><Copy size={16} />复制为新公告</button>
+                  <button type="button" className="button button--ghost" onClick={() => edit(duplicate(noticeInputOf(item), now))}><Copy size={16} />复制为新公告</button>
                   {publicNow && <button type="button" className="button button--ghost" onClick={() => copyLink(item)}><Link size={16} />复制公开链接</button>}
                   {phase === 'completed' && <button type="button" className="button button--ghost"
                     onClick={() => edit(createNotice('release', now, item.id))}><ScrollText size={16} />撰写关联日志</button>}
@@ -176,7 +189,7 @@ export function AdminNotices() {
       <Modal title={operations[dialog.action] + '？'} onClose={close} dismissible={!busy} footer={<>
         <button className="button button--secondary" type="button" disabled={busy} onClick={close}>取消</button>
         <button className={'button button--' + (dialog.action === 'draft' ? 'primary' : 'danger')} type="button" disabled={busy}
-          onClick={() => save({ ...editable(dialog.item), state: dialog.action, publishAt: null }, dialog.item)}>
+          onClick={() => save({ ...noticeInputOf(dialog.item), state: dialog.action, publishAt: null }, dialog.item)}>
           {busy ? '处理中…' : '确认' + operations[dialog.action]}
         </button>
       </>}>

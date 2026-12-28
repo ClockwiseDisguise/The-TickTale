@@ -12,6 +12,20 @@ License: SIL Open Font License 1.1, reproduced in `OFL-ChillJinshuSong.txt`.
 
 The WOFF2 subsets retain the original outlines, with one local correction: ChillJinshuSong Heavy v1.700 draws 员 (U+5458) with its bottom-right 点 truncated — the stroke stops at y=-2 and the last 20 units float as a separate sliver at (757..777, -73..-51), which reads as a damaged corner at UI sizes. `subset-display-font.py` rebuilds that tail after 贝/负 in the same face before subsetting; it only applies while the broken outline matches the upstream one verbatim, so a fixed upstream release passes through unchanged. Modified internal families are renamed **TickTale Display** (Heavy) and **TickTale Text** (Light/Regular/Medium) to respect the reserved upstream font name. Copyright and license records remain in each file.
 
-`scripts/assets/subset-display-font.py` generates subsets and their CSS declarations. Heavy uses `fonts.css`. Light, Text Regular and Text Medium use `fonts-text-300.css`, `fonts-text-400.css` and `fonts-text-500.css`. The title subset contains recurring headings. Each Text UI subset contains the interface copy, avoiding many initial font requests. Remaining GB2312 and application characters are split by Unicode block. Uncommon characters fall back to system Songti/SimSun. All font requests are local.
+[Base styles](../../apps/web/src/styles/base.css) load [one set of font declarations](../../apps/web/src/styles/full-fonts.css) for all web entries, including guest storytelling and previews. Browsers request only the ranges they need. Each WOFF2 URL carries a content digest. If loading fails, the browser can try a second local URL once before falling back to system fonts.
 
-Regenerate with Python and `fonttools[woff]`, passing the original OTF and `--weight 900`, `--weight 300`, `--weight 400` or `--weight 500`. Re-run after changing UI text to update character coverage.
+[`subset-display-font.py`](../../scripts/assets/subset-display-font.py) generates the same disjoint character groups for all four weights.
+
+- `titles` prioritizes Latin text, punctuation, short interface labels and built-in script titles.
+- `app` supplies the remaining web interface, character and role catalogue text.
+- `reading` covers additional characters in the knowledge base.
+- Unicode blocks supply the remaining GB2312 characters for names, chat and custom scripts. Characters outside this coverage use the system fallback stack.
+
+To refresh coverage after content changes, install `fonttools[woff]` and run the following from the repository root with the original OTFs. Commit the WOFF2 files together with their generated CSS and update the [asset hashes](../../.impeccable/asset-provenance.json).
+
+```sh
+python scripts/assets/subset-display-font.py path/to/ChillJinshuSongLight.otf --weight 300
+python scripts/assets/subset-display-font.py path/to/ChillJinshuSongTextRegular.otf --weight 400
+python scripts/assets/subset-display-font.py path/to/ChillJinshuSongTextMedium.otf --weight 500
+python scripts/assets/subset-display-font.py path/to/ChillJinshuSongHeavy.otf --weight 900
+```

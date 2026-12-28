@@ -1,6 +1,6 @@
 import { createCharacterRegistry, officialCharacters } from '@ticktale/characters';
-import { setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, validateSetup } from '@ticktale/core';
-import type { CharacterRegistry, SetupPreset } from '@ticktale/core';
+import { SETUP_TEAMS, canReserveMinion, poolPlans, setupRequirements, expectedSetupCompositionForSeats, feasibleSetupRoles, outsiderAdjustmentAlternatives, outsiderChoicesFromPresets, validateSetup } from '@ticktale/core';
+import type { CharacterRegistry, SetupPreset, SetupValidation } from '@ticktale/core';
 import type { ConfigurationDto, RoleDto, ScriptDto, StartConfigurationDto } from '@ticktale/protocol';
 import { mergeOutsiderOptions } from './outsiderAdjustments';
 
@@ -11,6 +11,7 @@ export interface PreparationDraft {
   script: ScriptDto | null;
   times: StartConfigurationDto['times'];
   rolePresets: SetupPreset[];
+  reservedMinion?: StartConfigurationDto['reservedMinion'];
 }
 
 /** Use the real character declarations and core validator, never a second copy
@@ -27,6 +28,7 @@ export function preparationChoices(draft: PreparationDraft, registry: CharacterR
     return { ...preset,
       ...(options ? { outsiderAdjustmentOptions: [...options] } : {}),
       requirements: setupRequirements(preset.role, view).map(requirement => ({
+        ...(requirement.optional ? { optional: true as const } : {}),
         ...(requirement.kind === 'seat' ? { kind: 'seat' as const } : {}),
         id: requirement.id, prompt: requirement.prompt, candidates: [...requirement.candidates(view)],
         ...(preset.choices?.[requirement.id] ? { value: preset.choices[requirement.id] } : {}),
@@ -50,7 +52,7 @@ function resolveOutsiderAdjustments(draft: PreparationDraft, registry: Character
   const presets = preparationChoices(draft, registry);
   const pending = presets.flatMap(({ seat, outsiderAdjustment, outsiderAdjustmentOptions }) =>
     outsiderAdjustment === undefined && outsiderAdjustmentOptions ? [{ seat, options: outsiderAdjustmentOptions }] : []);
-  const targetFor = (roles: SetupPreset[]) => expectedSetupCompositionForSeats(draft.seatCount, roles, registry, draft.script?.roles);
+  const targetFor = (roles: SetupPreset[]) => expectedSetupCompositionForSeats(draft.seatCount, roles, registry, draft.script?.roles, draft.reservedMinion);
   if (!pending.length) return { rolePresets: presets, target: targetFor(presets) };
 
   // Fixed modifiers and the zero floor make subtracting a delta from the target unreliable.
@@ -73,8 +75,21 @@ function resolveOutsiderAdjustments(draft: PreparationDraft, registry: Character
   return best ?? { rolePresets: presets, target: null };
 }
 
+function describeMismatches({ issues, expectedOptions, actual }: SetupValidation) {
+  return issues.flatMap(issue => {
+    if (issue.code !== 'team-count-mismatch' || issue.team || !expectedOptions.length) return [issue];
+    // 允许多种配比时，只提示所有合法方案都一致的人数要求。
+    const fixed = SETUP_TEAMS.flatMap(team => {
+      const expected = expectedOptions[0]![team];
+      return actual[team] !== expected && expectedOptions.every(option => option[team] === expected)
+        ? [{ ...issue, team, expected, actual: actual[team] }] : [];
+    });
+    return fixed.length ? fixed : [issue];
+  });
+}
+
 export function inspectPreparation(draft: PreparationDraft, occupied: readonly number[], registry: CharacterRegistry): Omit<ConfigurationDto, 'deliveryDelay' | 'aiSpeech'> & { canRandomize: boolean } {
-  const { script, seatCount } = draft;
+  const { script, seatCount, reservedMinion } = draft;
   const seats = Array.from({ length: seatCount }, (_, i) => i + 1);
   const current = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
   for (const preset of draft.rolePresets) {
@@ -83,7 +98,7 @@ export function inspectPreparation(draft: PreparationDraft, occupied: readonly n
   }
   const { rolePresets, target } = resolveOutsiderAdjustments(draft, registry, current.outsider);
   const allSeatsPreset = rolePresets.length === seatCount && seats.every(seat => rolePresets.some(preset => preset.seat === seat));
-  const validation = script && allSeatsPreset ? validateSetup({ script, seats: rolePresets,
+  const validation = script && allSeatsPreset ? validateSetup({ script, seats: rolePresets, reservedMinion,
     setupChoices: new Map(rolePresets.map(preset => [preset.seat, preset.choices ?? {}])),
     outsiderChoices: outsiderChoicesFromPresets(rolePresets),
   }, { registry }) : null;
@@ -96,19 +111,21 @@ export function inspectPreparation(draft: PreparationDraft, occupied: readonly n
     canStart: false,
   };
   readiness.canStart = readiness.scriptSelected && readiness.seatCountInRange && readiness.allSeatsOccupied && readiness.allSeatsPreset && readiness.assignmentValid;
-  const feasibleRoles = script ? feasibleSetupRoles(script, seatCount, registry) : new Set<string>();
+  const canReserveMarionette = !!script && canReserveMinion(script, seatCount, draft.rolePresets, registry, 'marionette');
   // Only manual choices constrain the next seat. Automatic choices follow the roster.
   const presetCandidates = seats.map(seat => ({ seat, roles: script
-    ? [...feasibleSetupRoles(script, seatCount, registry, { seat, presets: draft.rolePresets })] : [] }));
+    ? [...feasibleSetupRoles(script, seatCount, registry, { seat, presets: draft.rolePresets, reservedMinion })] : [] }));
   return { seatCount, script, times: draft.times, rolePresets, readiness, presetCandidates,
+    ...(canReserveMarionette || reservedMinion ? { canReserveMarionette: true } : {}),
+    ...(reservedMinion ? { reservedMinion } : {}),
     distribution: { current, target },
-    setupIssues: [...validation?.issues ?? []],
+    setupIssues: validation ? describeMismatches(validation) : [],
     pendingChoices: rolePresets.flatMap(preset => [
-      ...preset.requirements.filter(item => !item.value && !registry.get(preset.role)?.setup?.requirements?.find(rule => rule.id === item.id)?.optional)
+      ...preset.requirements.filter(item => !item.value && !item.optional)
         .map(item => ({ seat: preset.seat, requirementId: item.id, prompt: item.prompt })),
       ...(preset.outsiderAdjustmentOptions && preset.outsiderAdjustment === undefined
         ? [{ seat: preset.seat, requirementId: 'outsider-adjustment', prompt: '调整外来者数量' }] : []),
     ]),
-    canRandomize: feasibleRoles.size > 0,
+    canRandomize: !!script && poolPlans(script, seatCount, registry, reservedMinion).length > 0,
   };
 }

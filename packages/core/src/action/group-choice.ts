@@ -47,6 +47,7 @@ export interface GroupChoiceView {
 /** No clock or voting mutations: the host owns timeout and freezing. */
 export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
   readonly concealSeat?: number;
+  readonly publishOptionLabels?: boolean;
   readonly nextPresentation?: () => ActionPresentationRef;
   readonly gateway: DecisionGateway;
   readonly nextId: () => DecisionId;
@@ -89,7 +90,7 @@ export async function collectGroupChoices(request: GroupChoiceRequest, deps: {
         } });
     } catch (error) { if (!(error instanceof DecisionAbandonedError)) throw error; }
     // 只记录本座实际见到并选中的选项。并行题仍等全员定稿后统一写日志。
-    if (request.visibility === 'sealed' && question.type === 'option' && typeof value === 'string') {
+    if ((request.visibility === 'sealed' || deps.publishOptionLabels) && question.type === 'option' && typeof value === 'string') {
       const label = question.options.find(option => option.id === value)?.label;
       if (label) labels.set(seat, label);
     }

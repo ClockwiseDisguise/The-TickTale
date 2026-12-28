@@ -142,16 +142,17 @@
 
 [REST 请求](../../../packages/protocol/src/rest/scripts.ts)及[剧本 DTO](../../../packages/protocol/src/dto/script.ts)要求名称去首尾空白后 1–64 个 Unicode 码点，排除控制、格式、代理及行段分隔字符。角色 ID 符合 `^[A-Za-z0-9_-]{1,64}$`，1–100 项、不能重复。人数满足 `5 ≤ minPlayers ≤ maxPlayers ≤ 15`。**单剧本上限 100 个角色**，[游戏快照](../../../packages/protocol/src/dto/game.ts)的 `roles` 目录上限为 **200**，供全部角色展示与选择。
 
-[集石格式转换](../../../apps/web/src/features/scripts/scriptJson.ts)处理的是名单，区别于按 ID 增加引用。
+[JSON 导入导出](../../../apps/web/src/features/scripts/scriptJson.ts)只处理角色名单，区别于按 ID 增加引用。
 
 ```json
 [{"id":"_meta","name":"查验与登记"},"fortune_teller",{"id":"scarlet_woman"},"dragon_li"]
 ```
 
-1. 文件或粘贴文本上限 1 MiB，顶层必须是数组。角色可以用字符串或带 `id` 的对象。`_meta.name` 非空时优先于去掉扩展名的文件名，清理非法字符并截至 64 码点。
-2. 去掉角色 ID 两侧空白和引号、转小写，经[目录映射](../../../packages/content/src/role-catalogue.ts)解析。图鉴 `Scarletwoman`、`Nodashii`、`Lilmonsta` 对应 `scarlet-woman`、`no-dashii`、`lil-monsta`。英文别名 `dragon_li` 指向狸猫 `limao`。示例得到 `fortuneteller`、`scarlet-woman`、`limao`。
-3. 合并转换后的重复 ID 并报告数量。无角色、格式非法或超过 100 个不同角色均拒绝。工坊导入默认跳过未注册角色，可选择保留以便导出。房间导入只用可用项。保存的未知 ID 仍须符合结构规则，不能据此获得可执行能力。
-4. 导出生成仅含 `{ "id": ... }` 的对象数组，已知外部拼写按映射表还原，其余使用小写 ID。名称用于安全文件名，人数、作者、引用和附加选择不随名单导出。
+1. 文件或粘贴文本上限 1 MiB。支持[标准角色数组](https://github.com/ThePandemoniumInstitute/botc-release/blob/main/script-schema.json)，也支持在顶层或一层 `script` 对象里用 `roles`、`characters`、`script` 或 [`content`](https://github.com/AdmiralGT/botc-scripts/blob/main/scripts/script_json.py) 提供唯一名单。`content` 还可以是序列化后的数组。标题依次取非空的 `_meta.name`、剧本对象的 `name` 或 `title`、去掉扩展名的文件名，清理非法字符后截至 64 码点。
+2. 角色可以用字符串或对象。优先读 `id`，也接受 `roleId`、`role_id`、`characterId`、`character_id`、`name_id`。旧式数字编号（如 `20236_122`）可由 `name_id` 还原。仅在命中[角色目录](../../../packages/content/src/role-catalogue.ts)或已知别名时，才去掉 `_gstone`、`_button`、`Button` 后缀或 [`zh_CN_` 等翻译前缀](https://github.com/RealVidy/botc-translations/tree/main/assets/scripts)。保留 `xizi_new`、`jinweijun2` 等不同版本的 ID。上例得到 `fortuneteller`、`scarlet-woman`、`limao`。
+3. 没有 ID 时可以用本站能识别的中英文 `name`。陌生 ID 仍须通过格式校验。同名且阵营不冲突时，预览提供「按名称匹配」，勾选后使用本站角色并重新去重。相同 ID 指向不同名称时不提供替换。标记为 `a jinxed`、`jinx`、`jinxed`、`special_rule` 的条目单独计数，不计入角色上限。开局使用本站能力与规则。
+4. 合并转换后的重复 ID 并报告数量。无角色、格式非法、同时包含多份名单或超过 100 个不同角色均拒绝。工坊导入默认跳过未注册角色，可选择保留以便导出。房间导入只用已启用的角色。
+5. 导出生成仅含 `{ "id": ... }` 的对象数组，已知外部拼写按集石映射表还原，其余使用小写 ID。名称用于安全文件名，人数、作者、引用和附加选择不随名单导出。
 
 ## 7. 判读可行性与开局错误
 

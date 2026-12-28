@@ -60,6 +60,23 @@ it('opens a public detail without authentication and follows a release back to m
   expect(screen.getByRole('button', { name: '通知' })).toBeTruthy();
 });
 
+it('shows pinned notices newest first across filters and drops expired pins', async () => {
+  const older = { ...release, id: 'old', title: '旧版说明', pinned: true, publishAt: now - 3 * minute };
+  notices = [
+    release, older, { ...maintenance, pinned: true, publishAt: now - 2 * minute },
+    { id: 'expired', kind: 'announcement', title: '过期通知', priority: 'normal', expiresAt: now, pinned: true,
+      state: 'published', publishAt: now - 4 * minute, updatedAt: now, summary: '', body: '', revision: 1, reminderRevision: 1 },
+  ];
+  render(<Reader />);
+  fireEvent.click(screen.getByRole('button', { name: '通知' }));
+  const list = within(await screen.findByRole('list'));
+  const titles = () => list.getAllByRole('listitem').map(row => row.querySelector('strong')?.textContent);
+  expect(titles()).toEqual([maintenance.title, older.title, release.title, '过期通知']);
+  expect(list.getAllByText('置顶')).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: '更新日志' }));
+  expect(titles()).toEqual([older.title, release.title]);
+});
+
 it('remembers dismissal separately from reading and resets only for relevant changes and other accounts', async () => {
   const view = render(<Reader accountId="first" />);
   fireEvent.click(await screen.findByRole('button', { name: '收起提醒' }));
@@ -82,19 +99,49 @@ it('remembers dismissal separately from reading and resets only for relevant cha
   expect(screen.getByRole('button', { name: /通知，有未读/ })).toBeTruthy();
 });
 
-it('does not mark old releases as new and clears new version dots only when the detail opens', async () => {
-  notices = [release];
+it('lets returning visitors read announcements and updates without any unread dots', async () => {
+  localStorage.setItem('ticktale:notices:visitor', JSON.stringify({ firstVisit: now - 2 * minute, read: {}, closed: {} }));
   render(<Reader />);
-  await waitFor(() => expect(localStorage.getItem('ticktale:notices:visitor')).toBeTruthy());
+  await screen.findByRole('button', { name: '收起提醒' });
+  expect(screen.queryAllByRole('button', { name: /有未读|有新版本/ })).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: '通知' }));
+  expect(await screen.findByText(release.title)).toBeTruthy();
+  expect(screen.queryByRole('img', { name: '未读' })).toBeNull();
+});
+
+it('clears the whole list on one bell click, including notices loaded after the click', async () => {
+  const view = render(<Reader accountId="first" />);
+  const bell = await screen.findByRole('button', { name: /通知，有未读/ });
+  const announcement: Notice = {
+    id: 'news', kind: 'announcement', title: '活动通知', priority: 'normal', expiresAt: null,
+    summary: '活动即将开始', body: '', state: 'published', publishAt: now, updatedAt: now, revision: 1, reminderRevision: 1,
+  };
+  notices = [...notices, announcement];
+  fireEvent.click(bell);
+  expect(bell.getAttribute('aria-label')).toBe('通知');
+  expect(await screen.findByText(announcement.title)).toBeTruthy();
+  expect(screen.queryByRole('img', { name: '未读' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '关闭通知' }));
+  expect(bell.getAttribute('aria-label')).toBe('通知');
+  view.rerender(<Reader accountId="second" />);
+  expect(bell.getAttribute('aria-label')).toContain('有未读');
+  view.rerender(<Reader accountId="first" />);
+  expect(bell.getAttribute('aria-label')).toBe('通知');
+});
+
+it('ignores old releases and clears only updates when an account clicks the version', async () => {
+  notices = [release];
+  render(<Reader accountId="first" />);
+  await waitFor(() => expect(localStorage.getItem('ticktale:notices:account:first')).toBeTruthy());
   expect(screen.getByRole('button', { name: 'v' + APP_VERSION + '，查看更新' })).toBeTruthy();
-  notices = [{ ...release, id: 'release-2', publishAt: now + 1, title: '好友界面调整' }, release];
+  notices = [{ ...release, id: 'release-2', publishAt: now + 1, title: '好友界面调整' }, release, maintenance];
   vi.stubGlobal('fetch', async () => Response.json({ now: now + 100, notices }));
   refresh();
   fireEvent.click(await screen.findByRole('button', { name: /有新版本/ }));
   expect(screen.getByRole('button', { name: '更新日志' }).getAttribute('aria-pressed')).toBe('true');
-  fireEvent.click(screen.getByRole('button', { name: /好友界面调整/ }));
   fireEvent.click(screen.getByRole('button', { name: '关闭通知' }));
   expect(screen.queryByRole('button', { name: /有新版本/ })).toBeNull();
+  expect(screen.getByRole('button', { name: /通知，有未读/ })).toBeTruthy();
 });
 
 it('shows relevant maintenance before dealing, repeats at thresholds, and stops on cancellation', async () => {
@@ -135,7 +182,7 @@ function reminderClock() {
 it('keeps published maintenance readable before scheduled reminders, then shows only configured repeats', async () => {
   notices = [{ ...maintenance, reminderPolicy: policy }];
   const advance = reminderClock();
-  render(<NoticeProvider>
+  render(<NoticeProvider accountId="first">
     <NoticeBell /><LobbyNotice /><RoomNotice mode="online" setup ai={false} voice />
   </NoticeProvider>);
   await advance(0);

@@ -12,6 +12,7 @@ import { setup, networkSnapshot } from '../fixtures/snapshots';
 import { mockDialogMethods } from '../fixtures/dialog';
 import type { JournalEntry } from '@ticktale/core';
 import { gameInformationSchema } from '@ticktale/core';
+import { liveDraftSchema } from '@ticktale/protocol';
 import { journalEntry } from '../fixtures/journal';
 import { personalJournalEntries, renderJournalEntry } from '../../src/features/game/journal/journalRendering';
 import { isStoryteller } from '../../src/features/game/model';
@@ -1248,18 +1249,63 @@ it('edits a Drunk perception locally and sends it only with the final draft', as
  expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets[1]).toEqual({seat:2,role:'drunk',choices:{disguise:'librarian'}});
 });
 
-it('stores the Alchemist corner choice locally and includes it in the final deal', async () => {
+it('普通炼金配方不显示在开局角标，也不会随发牌提交', async () => {
  const adapter = start(); const initial = structuredClone(networkSnapshot());
  initial.roles.push({id:'alchemist',name:'炼金术士',icon:'Alchemist',team:'townsfolk',enabled:true});
  initial.setup = {...initial.setup,script:{...initial.setup.script!,roles:[...initial.setup.script!.roles,'alchemist']}};
  transport.receive(initial);
  for(const [i,role] of ['Alchemist','Librarian','Investigator','Empath','Fortuneteller','Poisoner','Imp'].entries()) adapter.dispatch({type:'preset',id:String(i+1),text:role});
  adapter.dispatch({type:'roleChoice',id:'1',key:'ability',text:'Poisoner'});
- expect(adapter.getSnapshot().setupChoices.find(choice=>choice.seat===1&&choice.id==='ability')?.value).toBe('Poisoner');
+ expect(adapter.getSnapshot().setupChoices.find(choice=>choice.seat===1&&choice.id==='ability')).toBeUndefined();
  expect(transport.request).not.toHaveBeenCalled();
  await adapter.dispatch({type:'distribute'});
- expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets[0]).toEqual({seat:1,role:'alchemist',choices:{ability:'poisoner'}});
+ expect(transport.request.mock.calls[0]![0].payload.configuration.rolePresets[0]).toEqual({seat:1,role:'alchemist'});
  adapter.dispose?.();
+});
+
+it.each([false, true])('提线木偶预留可切回常规，发牌只提交爪牙名额（线下存档 %s）', async offline => {
+  const savePreparation = vi.fn();
+  const adapter = createRemoteAdapter(room, undefined, offline ? { liveStorytelling: true, savePreparation } : {});
+  adapter.subscribe(() => {});
+  transport.status('connected');
+  const initial = structuredClone(networkSnapshot());
+  initial.room.seatCount = initial.setup.seatCount = 5;
+  initial.room.members = initial.room.members.filter(member => !member.seat || member.seat <= 5);
+  initial.roles.push(
+    { id: 'marionette', name: '提线木偶', icon: 'Marionette', team: 'minion', enabled: true },
+    { id: 'lil-monsta', name: '小怪宝', icon: 'Lilmonsta', team: 'demon', enabled: true },
+  );
+  initial.setup.script!.roles = initial.roles.map(role => role.id);
+  transport.receive(initial);
+  function Workbench() {
+    const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
+    return createElement(SettingsPanel, { snapshot, room, begin: () => {}, now: 0, confirm: () => {},
+      send: command => { void adapter.dispatch(command); return true; }, distribute: () => { void adapter.dispatch({ type: 'distribute' }); },
+    });
+  }
+  render(createElement(Workbench));
+  const pills = within(screen.getByRole('radiogroup', { name: '提线木偶' }));
+  expect(pills.getByRole('radio', { checked: true }).textContent).toBe('常规');
+  fireEvent.click(pills.getByRole('radio', { name: '预留' }));
+  expect(adapter.getSnapshot().distribution?.target).toMatchObject({ townsfolk: 4, minion: 1, demon: 0 });
+  fireEvent.click(pills.getByRole('radio', { name: '常规' }));
+  expect(adapter.getSnapshot().reservedMinion).toBeUndefined();
+  fireEvent.click(pills.getByRole('radio', { name: '预留' }));
+  const roles = ['Washerwoman', 'Librarian', 'Investigator', 'Empath', 'Poisoner'];
+  act(() => {
+    roles.forEach((text, i) => adapter.dispatch({ type: 'preset', id: String(i + 1), text }));
+    transport.receive(structuredClone(initial));
+  });
+  expect(pills.getByRole('radio', { checked: true }).textContent).toBe('预留');
+  if (offline) expect(liveDraftSchema.parse(savePreparation.mock.lastCall![0]).reservedMinion).toBe('marionette');
+  expect(transport.request).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '核对并分发角色' })); });
+  expect(transport.request).toHaveBeenCalledWith({ type: 'game.start', payload: { roomId: room.id, configuration: expect.objectContaining({
+    reservedMinion: 'marionette', rolePresets: roles.map((role, i) => ({ seat: i + 1, role: role.toLowerCase() })),
+  }) } });
+  act(() => { transport.receive(live()); });
+  expect(screen.queryByRole('radiogroup', { name: '提线木偶' })).toBeNull();
+  adapter.dispose?.();
 });
 
 it.each([0, 1])('automatically selects and submits outsider adjustment %i without adding a script preset', async adjustment => {

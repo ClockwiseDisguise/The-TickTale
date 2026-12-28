@@ -29,9 +29,9 @@ function abilityKey(command: AbilityCommand, actor: CommandActor) {
 }
 
 /** 每个意图只受理一次。审核、私下结算和公开揭示共享同一份完成回执。 */
-export function createSessionDeclarations(runtime: SessionRuntime, deps: Pick<GameSessionDeps, 'registry' | 'automatedHost'>,
+export function createSessionDeclarations(runtime: SessionRuntime, deps: Pick<GameSessionDeps, 'registry' | 'automatedHost' | 'liveStorytelling'>,
   day: Pick<SessionDay, 'stage' | 'knownAbilities' | 'awaitingVotes' | 'pause' | 'finishJudgment'>,
-  journal: Pick<SessionJournal, 'publicAlive' | 'scriptRoles' | 'baseline'>,
+  journal: Pick<SessionJournal, 'publicAlive' | 'scriptRoles' | 'baseline' | 'openDeclarationDialog'>,
   delivery: Pick<SessionDelivery, 'waitForResult' | 'waitForDecline'>, checkpoint: () => void) {
   const { now, changed, engine, speech } = runtime;
   const { publicAlive } = journal;
@@ -45,7 +45,7 @@ export function createSessionDeclarations(runtime: SessionRuntime, deps: Pick<Ga
   const declarationUses = new Map<string, {day: number; units: number; execution?: number}>();
   const declarationIntents = new Map<string, { signature: string; completed: boolean; intentId: string; actor: number; promise: Promise<RoomCommandResult> }>();
   const abilityIntents = new Map<string, { signature: string; promise: Promise<RoomCommandResult> }>();
-  const declarationPresentation = createDeclarationPresentation(now, changed);
+  const declarationPresentation = createDeclarationPresentation(now, changed, deps.liveStorytelling);
   let declarationDay: number | undefined;
   let declarationStage: SessionDayStage | undefined;
 
@@ -182,6 +182,7 @@ export function createSessionDeclarations(runtime: SessionRuntime, deps: Pick<Ga
       units: (previous?.day === engine.state.dayNumber && previous.execution === quota.execution ? previous.units : 0) + quota.units});
     declarationInProgress = true;
     const current: ActiveReview = { review, stage: 'review', pending: true };
+    const closeDialog = deps.liveStorytelling ? journal.openDeclarationDialog() : undefined;
     active = current;
     changed();
     const request = { player: actor.seat, claim, intentId };
@@ -192,7 +193,7 @@ export function createSessionDeclarations(runtime: SessionRuntime, deps: Pick<Ga
       const result = { id: review.id, actor: review.actor, day: review.day, allowed };
       if (!allowed) {
         engine.cancelDeclarationReview(request);
-        await delivery.waitForDecline(review.day, review.actor, review.id);
+        if (!deps.liveStorytelling) await delivery.waitForDecline(review.day, review.actor, review.id);
         if (runtime.disposed) throw new RoomError('invalid-game', 'session was closed');
         declarationReviewResults.set(actor.seat, result); lastDeclarationReviewResult = result;
         return { type: 'publicClaim', accepted: true, allowed: false } as const;
@@ -228,6 +229,7 @@ export function createSessionDeclarations(runtime: SessionRuntime, deps: Pick<Ga
       }
       return result;
     }).finally(() => {
+      closeDialog?.();
       pendingDeclaration = undefined;
       active = undefined;
       declarationInProgress = false;

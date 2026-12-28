@@ -13,6 +13,7 @@ const common = {
   body: z.string().trim().max(6000, '正文最多 6000 字'),
   state: z.enum(['draft', 'published', 'withdrawn', 'archived']),
   publishAt: date.nullable(),
+  pinned: z.boolean().optional(),
 };
 export const reminderLimits = { leadMinutes: 7 * 24 * 60, repeats: 8, recoveryHours: 30 * 24 } as const;
 
@@ -67,7 +68,7 @@ export const noticeInputSchema = z.discriminatedUnion('kind', [maintenance, rele
 });
 const revision = z.number().int().positive();
 const meta = { id: identifierSchema, revision, reminderRevision: revision, updatedAt: date };
-const adminMeta = { ...meta, updatedBy: identifierSchema };
+const adminMeta = { ...meta, updatedBy: identifierSchema, contentUpdatedAt: date.optional() };
 export const noticeSchema = z.discriminatedUnion('kind', [
   maintenance.extend(meta), release.extend(meta), announcement.extend(meta),
 ]);
@@ -82,6 +83,22 @@ export type NoticeInput = z.infer<typeof noticeInputSchema>;
 export type Notice = z.infer<typeof noticeSchema>;
 export type MaintenanceNotice = Extract<Notice, { kind: 'maintenance' }>;
 export type AdminNotice = z.infer<typeof adminNoticeSchema>;
+
+export function noticeInputOf({ id, revision, reminderRevision, updatedAt, updatedBy, contentUpdatedAt, ...input }: AdminNotice): NoticeInput {
+  return input;
+}
+
+export function isNoticePinned(item: NoticeInput, now: number) {
+  return item.pinned === true && noticeStatus(item, now) !== 'expired';
+}
+
+export function compareNoticeDates(a: Notice, b: Notice) {
+  return (b.publishAt ?? b.updatedAt) - (a.publishAt ?? a.updatedAt) || b.updatedAt - a.updatedAt;
+}
+
+export function compareNoticeOrder(a: Notice, b: Notice, now: number) {
+  return Number(isNoticePinned(b, now)) - Number(isNoticePinned(a, now)) || compareNoticeDates(a, b);
+}
 
 /** 未配置的公告和历史版本继续使用原有提醒节点。 */
 export function reminderPolicyOf(item: Pick<MaintenanceNotice, 'reminderPolicy'>): ReminderPolicy {

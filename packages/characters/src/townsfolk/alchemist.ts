@@ -3,7 +3,10 @@ import { characterName, defineCharacter } from '../define-character.js';
 import { confirmAction, impaired } from '../ability/ability.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
 import { knowledgeWindow } from '../ability/day-knowledge.js';
-import { ALCHEMIST_GUESS_ROLES, alchemistCandidates, alchemistSetupCandidates, alchemistForcedChoiceKey, alchemistHasNoBorrowedAbility } from '../interactions/alchemist/ability-policy.js';
+import {
+  ALCHEMIST_GUESS_ROLES, alchemistCandidates, alchemistForcedChoiceKey, alchemistHasNoBorrowedAbility,
+  alchemistPreparationCandidates, alchemistSetupCandidates, changesInitialBag,
+} from '../interactions/alchemist/ability-policy.js';
 
 interface Formula { role: string; informed?: boolean; execution?: { day: number; index: number } }
 const record = (ctx: PluginContext) => ctx.state.alchemist as Formula | undefined;
@@ -55,10 +58,8 @@ async function prepare(ctx: PluginContext): Promise<void> {
   if (record(ctx)) return;
   const prepared = ctx.setup.choices.ability;
   // Composition-changing abilities must be selected before the initial bag is validated.
-  const candidates = alchemistCandidates(ctx).filter(role => {
-    const setup = ctx.character(role.id)?.setup;
-    return prepared === role.id || ctx.clock.dayNumber > 0 || (!setup?.noStartingDemon && setup?.outsiderDelta === undefined);
-  });
+  const candidates = alchemistCandidates(ctx).filter(role =>
+    prepared === role.id || ctx.clock.dayNumber > 0 || !changesInitialBag(ctx.character(role.id)?.setup));
   if (!candidates.length) return;
   const chosen = prepared ? candidates.find(role => role.id === prepared)
     : await ctx.storyteller.decide({ type: 'chooseRole', prompt: '请为炼金术士选择一份配方，可选在场的爪牙。',
@@ -73,8 +74,8 @@ export const alchemist = defineCharacter('alchemist', '炼金术士', {
   team: 'townsfolk', firstNightOrder: 12,
   setup: {
     initialization: 'firstNight',
-    requirements: [{id: 'ability', kind: 'role', optional: true, prompt: '你可以先为炼金术士选择一份配方。若开局没有恶魔，请现在选好。',
-      candidates: alchemistSetupCandidates}],
+    requirements: [{id: 'ability', kind: 'role', optional: true, prompt: '仅需预选会改变开局配比的炼金术士配方，其他配方在首夜选择。',
+      candidates: alchemistSetupCandidates, preparationCandidates: alchemistPreparationCandidates}],
     dynamic: (view, choices) => {
       const setup = choices.ability ? view.registry.get(choices.ability)?.setup : undefined;
       return {

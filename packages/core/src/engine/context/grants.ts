@@ -129,13 +129,16 @@ export function createGrantRuntime(deps: GrantRuntimeDeps): GrantRuntime {
       },
       grantAbility: async (input: GrantAbilityInput): Promise<GrantedAbility> => {
         const targetSeat = input.seat ?? self.seat;
+        const maskedBy = targetSeat === self.seat
+          ? granted?.maskedBy ?? (registry.get(ability.role)?.maskGrants ? ability.role : undefined) : undefined;
         if (targetSeat !== STORYTELLER_SEAT && !findPlayer(state, targetSeat)) {
           throw new EngineContextError(`no player occupies seat ${targetSeat}`);
         }
         if (!registry.has(input.role)) {
           throw new EngineContextError(`role ${input.role} is not registered`);
         }
-        if (registry.get(input.role)?.setup?.rules?.includes('replace-good-with-self') && input.mode !== 'simulated') {
+        const replacesDeal = registry.get(input.role)?.setup?.rules?.includes('replace-good-with-self');
+        if (replacesDeal && !maskedBy && input.mode !== 'simulated') {
           const recipient = findPlayer(state, targetSeat);
           if (!recipient || recipient.alignment !== 'good' || registry.get(recipient.role)?.team === 'traveler'
             || !getContext().interactions.allowsRoleChange(recipient, input.role)) throw new RoleChangeError('ineligible collective role recipient');
@@ -168,7 +171,8 @@ export function createGrantRuntime(deps: GrantRuntimeDeps): GrantRuntime {
           ...(granter ? { granter: Object.freeze({ ...granter }) } : {}),
           ...(input.persistAfterGranterDeath ? { persistAfterGranterDeath: true } : {}),
           ...(input.persistAfterOwnerDeath ? { persistAfterOwnerDeath: true } : {}),
-          ...(input.hiddenFromOwner ? { hiddenFromOwner: true } : {}),
+          ...(maskedBy ? { maskedBy } : {}),
+          ...(input.hiddenFromOwner || maskedBy ? { hiddenFromOwner: true } : {}),
           ...(input.allowStorytellerOverrideChoice ? { allowStorytellerOverrideChoice: true } : {}),
         });
         (state.grantedAbilities ??= []).push(grant);
@@ -176,7 +180,8 @@ export function createGrantRuntime(deps: GrantRuntimeDeps): GrantRuntime {
         // The scheduler enqueues a newly granted first-night ability, even when its
         // usual order has already passed. Do not prompt inside the granter as well.
         const scheduled = state.phase === 'night' && deps.onAbilityGranted && grantedPlugin?.setup?.initialization === 'firstNight';
-        const setupIdentity = scheduled ? undefined
+        // A private ability cannot replace the dealt identities.
+        const setupIdentity = scheduled || (maskedBy && replacesDeal) ? undefined
           : await grantedPlugin?.hooks.onSetup?.(buildGrantedContext(grant, { setupDependencies }));
         if (!state.grantedAbilities?.some(g => g.id === grant.id)) return grant;
         if (setupIdentity && !grant.hiddenFromOwner && grant.seat !== STORYTELLER_SEAT) {

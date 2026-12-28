@@ -5,6 +5,8 @@ import { useLive } from '../../single-player/live-storytelling/context';
 type Hand = { seat: number; votes: number; useDeadVote: boolean };
 type DayContext = {
   hands: Hand[];
+  speaker?: string;
+  setSpeaker(id?: string): void;
   record(hand: Hand): void;
   undo(): void;
   busy: boolean;
@@ -16,8 +18,13 @@ const Context = createContext<DayContext | undefined>(undefined);
 export const useLiveDay = () => useContext(Context);
 
 export function dayBlocked(game: GameDto) {
-  return !!(game.pendingDeclaration || game.pendingDeclarationReview || game.voting?.writePaused
+  return !!(game.pendingDeclaration || game.pendingDeclarationReview || game.declarationReviewDetails || game.voting?.writePaused
     || game.decisions.length || game.verdict || game.phase !== 'day' || game.lifecycle !== 'running');
+}
+
+/** Declarations lock writes but keep the underlying deck and ballot mounted. */
+export function dayPanelBlocked(game: GameDto) {
+  return dayBlocked(game) && !game.pendingDeclarationReview && !game.declarationReviewDetails;
 }
 
 /** Keep the ordered, unacknowledged hand changes across both day tabs. */
@@ -25,6 +32,7 @@ export function LiveDayProvider({ children }: { children: ReactNode }) {
   const live = useLive()!;
   const game = live.state.snapshot.game;
   const vote = game?.voting;
+  const [speaker, setSpeaker] = useState<string>();
   const [draft, setDraft] = useState<{ id: string; changes: Hand[] }>();
   const hands = vote && draft?.id === vote.id
     ? draft.changes.filter(hand => vote.order.indexOf(hand.seat) >= vote.cursor) : [];
@@ -76,7 +84,8 @@ export function LiveDayProvider({ children }: { children: ReactNode }) {
         setDraft(previous => previous?.id === vote.id ? undefined : previous);
       }
       const next = state.snapshot.game;
-      if (next?.phase === 'day' && !next.verdict && !stopped.current && !live.isShielded() && dayBlocked(next)) {
+      if (action?.command.type !== 'publicClaim' && next?.phase === 'day' && !next.verdict
+        && !stopped.current && !live.isShielded() && dayBlocked(next)) {
         resume.current = next.voting?.id;
         live.focus('decisions');
       }
@@ -86,7 +95,7 @@ export function LiveDayProvider({ children }: { children: ReactNode }) {
     }
   }
   return <Context.Provider value={{
-    hands, record, busy, counting: running === 'count',
+    hands, record, speaker, setSpeaker, busy, counting: running === 'count',
     undo: () => { if (vote && !busy) setDraft({ id: vote.id, changes: hands.slice(0, -1) }); },
     count: () => run(), submit: (seat, command) => run({ seat, command }),
   }}>{children}</Context.Provider>;

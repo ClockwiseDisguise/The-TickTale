@@ -10,6 +10,33 @@ const maintenance = {
 } satisfies NoticeInput;
 const defaultPolicy = { lobbyLeadMinutes: null, roomLeadMinutes: 60, repeatMinutes: [15, 5], remindAtStart: true, recoveryHours: 24 };
 
+it('pins an older release without replacing the latest update or restarting reminders', async () => {
+  let now = 1_000_000;
+  const server = await startServer({}, { now: () => now });
+  const cookie = server.adminCookie;
+  const post = async (body: NoticeInput) => adminNoticeSchema.parse(await (await request(server, '/api/admin/notices',
+    { method: 'POST', cookie, body })).json());
+  const feed = async (query = '') => noticeListSchema.parse(await (await request(server, '/api/notices' + query)).json()).notices;
+  const linked = await post({ ...maintenance, publishAt: null });
+  const release = { kind: 'release', state: 'published', title: '魔典', version: '0.1.0', summary: '查看历史',
+    body: '', publishAt: null, maintenanceId: linked.id, sections: [{ category: '新增', items: ['查看魔典'] }] } satisfies NoticeInput;
+  const old = await post(release);
+  now += 100;
+  const latest = await post({ ...release, version: '0.2.0', maintenanceId: null });
+  await request(server, '/api/admin/notices/' + linked.id, {
+    method: 'PATCH', cookie, body: { revision: linked.revision, input: { ...maintenance, state: 'withdrawn' } },
+  });
+  const pin = async (revision: number, pinned: boolean) => adminNoticeSchema.parse(await (await request(server,
+    '/api/admin/notices/' + old.id, { method: 'PATCH', cookie, body: { revision, input: { ...release, pinned } } })).json());
+  now += 100;
+  const pinned = await pin(old.revision, true);
+  expect(pinned.reminderRevision).toBe(old.reminderRevision);
+  expect(await feed()).toMatchObject([{ id: old.id, pinned: true, updatedAt: old.updatedAt, maintenanceId: null }, { id: latest.id }]);
+  expect(await feed('?active=1')).toMatchObject([{ id: latest.id }]);
+  await pin(pinned.revision, false);
+  expect(await feed()).toMatchObject([{ id: latest.id }, { id: old.id, pinned: false }]);
+});
+
 it('keeps draft, schedule, private history and operator out of public reads, independent of friend counts', async () => {
   let now = 1_000_000;
   const server = await startServer({}, { now: () => now });

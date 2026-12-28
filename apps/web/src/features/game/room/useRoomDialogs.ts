@@ -12,7 +12,7 @@ type RoomDialog =
   | { kind: 'invite'; panel: 'share' | 'settings' }
   | { kind: 'distribution' }
   | { kind: 'publicClaim' }
-  | { kind: 'seatHistory'; seatId: string }
+  | { kind: 'seatHistory'; seatId?: string }
   | { kind: 'seat'; seatId: string }
   | { kind: 'member'; member: RoomMember }
   | { kind: 'aiPrompt'; issue: AiConfigIssue }

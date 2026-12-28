@@ -36,10 +36,13 @@ export interface RoomStartConfiguration {
   readonly script: RoomScript;
   readonly times: GameTimes;
   readonly rolePresets: readonly RoomRolePreset[];
+  /** 先保留爪牙名额，待恶魔或小怪宝持有者确定后再选邻座。 */
+  readonly reservedMinion?: 'marionette';
 }
 
 /** 说书人配置面板里的单个准备期选择器。 */
 export interface RoomSetupRequirementView {
+  readonly optional?: true;
   readonly kind?: 'seat';
   readonly id: string;
   readonly prompt: string;
@@ -86,6 +89,8 @@ export interface RoomSetupView {
 /** 说书人专用快照：逐座角色预设、选择器与待办选择。 */
 export interface RoomConfigurationView extends RoomSetupView {
   readonly confirmRoutineActions?: boolean;
+  readonly reservedMinion?: RoomStartConfiguration['reservedMinion'];
+  readonly canReserveMarionette?: boolean;
   readonly distribution: { readonly current: SetupComposition; readonly target: SetupComposition | null };
   readonly setupIssues: readonly SetupIssue[];
   readonly presetCandidates: readonly { readonly seat: number; readonly roles: readonly RoleId[] }[];
@@ -152,6 +157,7 @@ export interface Room {
   linksEnabled?: boolean;
   script: RoomScript | null;
   rolePresets: RoomRolePreset[];
+  reservedMinion?: RoomStartConfiguration['reservedMinion'];
   members: RoomMember[];
   bannedAccountIds: AccountId[];
   version: number;

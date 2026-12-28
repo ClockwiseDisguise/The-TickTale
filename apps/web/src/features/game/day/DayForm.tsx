@@ -32,7 +32,7 @@ export function DayDraftProvider({ scope, children }: { scope: string; children:
 }
 
 export function dayFormKey(snapshot: RoomSnapshot, kind: string) {
-  const ability = snapshot.dayAbilities?.find(item => item.role === kind.toLowerCase() || kind === 'Xizi' && item.role === 'xiziDeath');
+  const ability = snapshot.dayAbilities?.find(item => item.role === kind || item.role === kind.toLowerCase() || kind === 'Xizi' && item.role === 'xiziDeath');
   return JSON.stringify([snapshot.gameId ?? snapshot.startedAt, snapshot.round, snapshot.selfSeatId,
     snapshot.myRole?.roleId, kind, ability?.epoch, ability?.remaining,
     kind === 'Goblin' ? snapshot.nomination?.actorId : undefined]);
@@ -48,15 +48,15 @@ export function useDayField<T>(key: string, initial: T) {
   return [value ?? initial, set] as const;
 }
 
-export function DayForm({ role, headerRole = role, timing, recording, prompt, children, footer }: {
-  role: string; headerRole?: string; timing?: string; recording?: DayRecording;
+export function DayForm({ role, headerRole = role, title, timing, recording, prompt, children, footer }: {
+  role: string; headerRole?: string; title?: string; timing?: string; recording?: DayRecording;
   prompt: ReactNode; children: ReactNode; footer: ReactNode;
 }) {
   const subtitle = [recording?.onCancel ? undefined : recording?.name, timing].filter(Boolean).join(' · ');
   const header = <div className="action-shell__role">
     <RoleIcon role={roleById(headerRole)} size={56} />
     <div className="action-shell__identity">
-      <h3><RoleName id={headerRole} /></h3>
+      <h3>{title ?? <RoleName id={headerRole} />}</h3>
       {subtitle && <span className="action-shell__source">{subtitle}</span>}
     </div>
   </div>;

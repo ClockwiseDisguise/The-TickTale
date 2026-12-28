@@ -1,5 +1,5 @@
 import {
-  copyJournalEntry, MAX_JOURNAL_ENTRY_BYTES, projectJournalEntry, recordGameEvent, resolveJournalViewer,
+  copyJournalEntry, disclosedJournal, MAX_JOURNAL_ENTRY_BYTES, projectJournalEntry, recordGameEvent, resolveJournalViewer,
   type AccountId, type DayAbilityKnowledgeInput, type GameState, type GameViewer, type GrimoireSeat,
   type JournalEntry, type NightProgress, type PendingDecision, type PlayerKnownIdentity,
   type StartGameRequest, type StorytellerContextSnapshot,
@@ -38,7 +38,9 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
   const knownIdentityOrigins = new Map<number, NonNullable<DayAbilityKnowledgeInput['identityOrigin']>>();
   const knownIdentityChanges = new Map<number, number>();
   const actionState = createRoleInteractionState(seat => knowledge.get(seat)?.role);
-  const cardState = createActionCardState(seat => knowledge.get(seat)?.role, seat => runtime.engine.state.players.find(player => player.seat === seat)?.role);
+  let inDeclarationDialog = false;
+  const cardState = createActionCardState(seat => knowledge.get(seat)?.role,
+    seat => runtime.engine.state.players.find(player => player.seat === seat)?.role, () => inDeclarationDialog);
   // Deferred dealing continues inside enterNight, before the scheduler publishes any slots.
   let firstNightScheduled = false;
   let cardJournalHead = 0;
@@ -159,7 +161,7 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
         publicAlive.set(entry.event.seat, entry.event.alive);
       }
     }
-    if (baseline.journal.revealed) revealedStream = entries.map(entry => entry.seq);
+    if (baseline.journal.revealed) revealedStream = disclosedJournal(entries).map(entry => entry.seq);
     provisionalSeqs.clear(); announcedSeqs.clear();
     committedCount = entries.length;
     scannedCount = committedCount;
@@ -204,9 +206,9 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
 
   function streamOf(viewer: GameViewer): readonly number[] {
     if (!baseline) return [];
-    if (baseline.journal.revealed) return revealedStream;
     const journalViewer = resolveJournalViewer(viewer, baseline.setup);
     if (journalViewer.kind === 'storyteller') return fullStream;
+    if (baseline.journal.revealed && !(journalViewer.kind === 'spectator' && journalViewer.fullTruth)) return revealedStream;
     if (journalViewer.kind === 'spectator') return journalViewer.fullTruth ? fullStream : publicStream;
     return seatStreams.get(journalViewer.seat) ?? [];
   }
@@ -278,6 +280,15 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
     get knowledge(): ReadonlyMap<number, PlayerKnownIdentity> { return knowledge; },
     get knownIdentityOrigins(): ReadonlyMap<number, NonNullable<DayAbilityKnowledgeInput['identityOrigin']>> { return knownIdentityOrigins; },
     cardState,
+    openDeclarationDialog() {
+      // Flush both boundaries even if no snapshot is read between rulings.
+      captureCards();
+      inDeclarationDialog = true;
+      return () => {
+        captureCards();
+        inDeclarationDialog = false;
+      };
+    },
     actions: actionState.project,
     capture: captureDeliveries,
     commit: commitBaseline,

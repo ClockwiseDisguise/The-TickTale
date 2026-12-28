@@ -52,6 +52,24 @@ it('opens both the current module and old reminder bookmarks', () => {
   expect(adminTabFromHash('#admin/banner')).toBe('notices');
 });
 
+it('previews a pin and lets an administrator unpin from the list', async () => {
+  const changes = await open([maintenance]);
+  press('编辑');
+  fireEvent.click(screen.getByLabelText('置顶公告'));
+  press('更新公告');
+  expect(within(screen.getByRole('article')).getByText('置顶')).toBeTruthy();
+  press('确认更新');
+  await saved();
+  const list = within(screen.getByRole('list', { name: '公告列表' }));
+  expect(await list.findByText('置顶')).toBeTruthy();
+  press('管理「语音维护」');
+  press('取消置顶');
+  await waitFor(() => expect(list.queryByText('置顶')).toBeNull());
+  expect(changes).toMatchObject([
+    { pinned: true, publishAt: maintenance.publishAt }, { pinned: false, publishAt: maintenance.publishAt },
+  ]);
+});
+
 it('converts Beijing dates, excludes all-site scope and requires confirmation before scheduling', async () => {
   const changes = await open();
   const onChange = vi.fn();

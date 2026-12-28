@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {createGameEngine, validateSetup, type CharacterPlugin, type GameId} from '@ticktale/core';
+import {createGameEngine, randomSetupPresets, setupRequirements, validateSetup, type CharacterPlugin, type GameId, type RandomSource} from '@ticktale/core';
 import {createStubDecisionGateway} from '@ticktale/core/testing';
 import {officialInteractions} from '../src/interactions/index.js';
 import {makeRegistry} from '../../core/test/night-test-kit.js';
@@ -7,10 +7,12 @@ import {alchemist} from '../src/townsfolk/alchemist.js';
 import {summoner} from '../src/minions/summoner.js';
 import {baron} from '../src/minions/baron.js';
 import {godfather} from '../src/minions/godfather.js';
+import {ganshiren} from '../src/minions/ganshiren.js';
 import {xaan} from '../src/minions/xaan.js';
 const roles: CharacterPlugin[] = [alchemist, summoner, {id: 'demon', team: 'demon', hooks: {}}, {id: 'minion', team: 'minion', hooks: {}},
   ...Array.from({length: 3}, (_, i) => ({id: `town-${i}`, team: 'townsfolk' as const, hooks: {}}))];
 const registry = makeRegistry(roles);
+const random: RandomSource = {next: () => 0, int: min => min, pick: values => values[0]!, shuffle: values => values};
 it('an explicit Alchemist ability preparation declares the no-Demon bag before initialization', () => {
   const result = validateSetup({script: {roles: roles.map(p => p.id), minPlayers: 5, maxPlayers: 5},
     seats: ['alchemist', 'town-0', 'town-1', 'town-2', 'minion'].map((role, i) => ({seat: i + 1, role})),
@@ -22,7 +24,32 @@ it('ordinary Alchemist setup keeps its previous composition without requiring a 
     seats: ['alchemist', 'town-0', 'town-1', 'minion', 'demon'].map((role, i) => ({seat: i + 1, role})), setupChoices: new Map()}, {registry});
   expect(result.issues).toEqual([]);
 });
-it('Alchemist setup candidates obey the same special-role presence limits as runtime grants', () => {
+it('炼金术士仅可预选会改变初始牌袋的配方', () => {
+  const pool = [...roles, baron, godfather, xaan, ganshiren];
+  const view = { registry: makeRegistry(pool), scriptRoles: pool.map(role => role.id), seats: [{ seat: 1, role: 'alchemist' }] };
+  const [requirement] = setupRequirements('alchemist', view);
+  expect(requirement?.candidates(view)).toEqual(['summoner', 'baron', 'godfather', 'xaan', 'ganshiren']);
+});
+it('普通配方不在随机发牌时分配，进入首夜后再由说书人指定', async () => {
+  const script = { roles: ['alchemist', 'town-0', 'town-1', 'minion', 'demon'], minPlayers: 5, maxPlayers: 5 };
+  const seats = randomSetupPresets(script, 5, registry, random)!;
+  const owner = seats.find(seat => seat.role === 'alchemist')!;
+  expect(owner).not.toHaveProperty('choices.ability');
+  expect(setupRequirements('alchemist', { registry, scriptRoles: script.roles, seats })).toEqual([]);
+  const engine = createGameEngine({ registry, random, deferFirstNight: true, gateway: createStubDecisionGateway(['minion']) });
+  await engine.start({gameId: 'ordinary-alchemist' as GameId, script, seats, setupChoices: new Map(), options: {spectatorVisibility: 'public'}});
+  expect(engine.state.grantedAbilities ?? []).toEqual([]);
+  await engine.dispatch({type: 'enterNight', actor: {kind: 'storyteller'}});
+  expect(engine.state.grantedAbilities).toMatchObject([{seat: owner.seat, role: 'minion'}]);
+});
+it('旧档中的普通配方可回放，首夜不再重复追问', async () => {
+  const script = { roles: ['alchemist', 'town-0', 'town-1', 'minion', 'demon'], minPlayers: 5, maxPlayers: 5 };
+  const engine = createGameEngine({ registry, random, gateway: createStubDecisionGateway([]) });
+  await engine.start({gameId: 'legacy-alchemist' as GameId, script, options: {spectatorVisibility: 'public'},
+    seats: script.roles.map((role, i) => ({seat: i + 1, role})), setupChoices: new Map([[1, {ability: 'minion'}]])});
+  expect(engine.state.grantedAbilities).toMatchObject([{seat: 1, role: 'minion'}]);
+});
+it('旧档已选的炼金术士配方仍受在场与不在场限制', () => {
   const restricted = ['spy', 'widow', 'wraith', 'marionette', 'organgrinder', 'mastermind'];
   const registry = makeRegistry([...roles, ...restricted.map(id => ({ id, team: 'minion' as const, hooks: {} }))]);
   const candidates = alchemist.setup!.requirements![0]!.candidates;
@@ -56,8 +83,7 @@ it.each([['godfather', -1, 0], ['godfather', 1, 2], ['xaan', undefined, 2]] as c
   });
 it('the engine initializes a prepared Alchemist Summoner without a Demon or Summoner bluffs', async () => {
   Object.assign(registry, {interactions: officialInteractions});
-  const engine = createGameEngine({registry, gateway: createStubDecisionGateway([], {autoConfirm: true}),
-    random: {next: () => 0, int: min => min, pick: values => values[0]!, shuffle: values => values}});
+  const engine = createGameEngine({registry, random, gateway: createStubDecisionGateway([], {autoConfirm: true})});
   await engine.start({gameId: 'prepared-alchemist' as GameId, script: {roles: roles.map(p => p.id), minPlayers: 5, maxPlayers: 5},
     seats: ['alchemist', 'town-0', 'town-1', 'town-2', 'minion'].map((role, i) => ({seat: i + 1, role})),
     setupChoices: new Map([[1, {ability: 'summoner'}]]), options: {spectatorVisibility: 'public'}});

@@ -53,16 +53,19 @@ const rolePresetSchema = z.strictObject({ seat: seatSchema, role: identifierSche
 export const startConfigurationSchema = z.strictObject({
   seatCount: seatSchema, script: scriptSchema, times: gameTimesSchema,
   rolePresets: z.array(rolePresetSchema).min(1).max(20),
+  reservedMinion: z.literal('marionette').optional(),
 });
 export type StartConfigurationDto = z.infer<typeof startConfigurationSchema>;
 export const configurationSchema = z.strictObject({
   ...setupSchema.shape,
+  reservedMinion: startConfigurationSchema.shape.reservedMinion,
+  canReserveMarionette: z.boolean().optional(),
   distribution: z.strictObject({ current: compositionSchema, target: compositionSchema.nullable() }).optional(),
   setupIssues: z.array(setupIssueSchema).max(200).optional(),
   presetCandidates: z.array(z.strictObject({ seat: seatSchema, roles: z.array(identifierSchema).max(100) })).max(20).optional(),
   rolePresets: z.array(rolePresetSchema.extend({
     outsiderAdjustmentOptions: z.array(z.number().int()).optional(),
-    requirements: z.array(z.strictObject({ kind: z.literal('seat').optional(), id: identifierSchema, prompt: z.string().max(8000), candidates: z.array(identifierSchema).max(100), value: identifierSchema.optional() })).max(100),
+    requirements: z.array(z.strictObject({ kind: z.literal('seat').optional(), optional: z.literal(true).optional(), id: identifierSchema, prompt: z.string().max(8000), candidates: z.array(identifierSchema).max(100), value: identifierSchema.optional() })).max(100),
   })).max(20),
   pendingChoices: z.array(z.strictObject({ seat: seatSchema, requirementId: identifierSchema, prompt: z.string().max(8000) })).max(100),
 });

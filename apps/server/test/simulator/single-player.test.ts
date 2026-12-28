@@ -418,12 +418,16 @@ describe('live storytelling', () => {
     const answers = decisions.map(({ id, ownerSeat }) => ({ decisionId: id,
       answer: seats.includes(ownerSeat!) ? 'attend' : ownerSeat === 4 ? null : 'skipShow' }));
     const pick = state(await service.operate(owner, sim.id, { type: 'group', answers }));
+    let done = pick;
     if (seats.length) {
       const question = pick.snapshot.game!.decisions[0]!;
       expect(question).toMatchObject({ ownerSeat: 1, candidates: seats, min: 0 });
-      await run(owner.id, 'decision.answer', { decisionId: question.id, answer: [2] });
+      done = state(await run(owner.id, 'decision.answer', { decisionId: question.id, answer: [2] }));
     } else expect(pick.snapshot.game!.decisions).toHaveLength(0);
-    const done = state(await service.operate(owner, sim.id, { type: 'advance', seconds: 4 }));
+    const publication = done.snapshot.game!.declarationPresentation!;
+    expect(group.snapshot.game!.actionCards?.filter(card => card.canSubmit)).toHaveLength(5);
+    expect(done.snapshot.game!.actionCards).toEqual(day.snapshot.game!.actionCards);
+    expect(publication).toMatchObject({ id: 'live-show', stage: 'revealed', revealAt: publication.startedAt });
     expect(done.snapshot.game?.pendingDeclarationReview).toBeUndefined();
     expect(performer(done).dayAbilities).toContainEqual(expect.objectContaining({ role: 'geling', remaining: 0 }));
   });

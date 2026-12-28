@@ -13,7 +13,7 @@ import { GrimoireEditor, grimoireTable, type GrimoirePreview } from './panels/Gr
 import { NightInformationNotice } from './night/NightInformation';
 import { ActionCard } from './night/ActionCard';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { EyeClosed, EyeOff, Moon } from 'lucide-react';
+import { Eye, Moon } from 'lucide-react';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
 import { GuestTour, SeatHistoryHint, TutorialButton, tutorialStep } from '../single-player/GuestGuide';
@@ -54,6 +54,7 @@ import { DayDraftProvider } from './day/DayForm';
 import { PublicDeclarationDialog } from './day/PublicDeclarationDialog';
 import { usePublicDeclaration } from './day/usePublicDeclaration';
 import { DeclarationFlowDialog } from './day/DeclarationFlowDialog';
+import { LiveDeclarationDialog } from './day/LiveInitiative';
 import { useDeclarationPresentation } from './day/useDeclarationPresentation';
 import { useDeclarationReview } from './day/useDeclarationReview';
 import { DecisionsPanel } from './panels/DecisionsPanel';
@@ -133,17 +134,21 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   }, [exitGuest, onlineGuest]);
   const host = isStoryteller(snapshot);
   const declarationScope = `${room.id}:${room.profile.id}:D${snapshot.round}:${snapshot.dayStage}`;
-  const { notice: publicDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, declarationScope);
+  const { notice: legacyDeclaration, acknowledge: continueDeclaration } = usePublicDeclaration(snapshot, declarationScope);
   const declarationReview = useDeclarationReview(snapshot, `${room.id}:${room.profile.id}`);
   const declarationPublication = useDeclarationPresentation(snapshot, declarationScope);
   const privateDeclarationProcessing = host && snapshot.declarationReviewDetails?.stage === 'settling';
-  // Storyteller reviews and settles declarations inline in the daytime ActionDeck instead of a blocking modal.
-  const storytellerDeclarationInline = host && !declarationPublication.presentation && (
+  const processingAction = privateDeclarationProcessing
+    ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : undefined;
+  const liveDeclarations = !!live && host && snapshot.phase === 'day';
+  const publicDeclaration = liveDeclarations ? undefined : legacyDeclaration;
+  const storytellerDeclarationInline = host && !liveDeclarations && !declarationPublication.presentation && (
     !!declarationReview.review || privateDeclarationProcessing || (!!publicDeclaration && !publicDeclaration.result && !publicDeclaration.interrupted)
   );
   // In the simulator, identity switching and pending tasks must stay accessible during review.
   const publicDeclarationOpen = snapshot.phase === 'day' && !storytellerDeclarationInline && (
     !!declarationPublication.presentation || !!publicDeclaration?.result || !!publicDeclaration?.interrupted
+    || (liveDeclarations && (!!declarationReview.review || privateDeclarationProcessing))
     || declarationReview.outcome?.allowed === false
     || (!simulation && (!!publicDeclaration || !!declarationReview.review || !!declarationReview.outcome))
   );
@@ -207,8 +212,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   });
   const { send } = commands;
   const seats = useSeatManagement({ roomId: room.id, snapshot, access, panels, begin, dialogs, commands, editingGrimoire });
-  const historySeat = dialog?.kind === 'seatHistory' && live && host && snapshot.rolesDealt && snapshot.phase !== 'finished'
-    ? snapshot.seats.find(seat => seat.id === dialog.seatId && seat.playerId) : undefined;
+  const historyOpen = dialog?.kind === 'seatHistory' && live && host && snapshot.rolesDealt && snapshot.phase !== 'finished';
+  const openHistory = (seatId?: string) => setDialog({ kind: 'seatHistory', seatId });
   const { reviewSeatId, seatNotes, pickSeatNoteRole, storyteller, openAiPlayers } = seats;
   const openAiSettings = onlineGuest ? undefined : onAiSettings ?? onSettings;
 
@@ -340,10 +345,9 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
             onOpenVote={selection || publicDeclarationOpen ? undefined : () => showDynamic('vote')}
             seatHistoryHint={exitGuest && live && host && snapshot.rolesDealt && <SeatHistoryHint
               visible={visible && !tour && !live.isShielded()} blocked={!!selection || live.busy || remoteWriteBlocked(snapshot)}
-              snapshot={snapshot} begin={begin} opened={!!historySeat}
-              open={seatId => setDialog({ kind: 'seatHistory', seatId })} />}
+              snapshot={snapshot} begin={begin} opened={!!historyOpen} open={openHistory} />}
             declarationReview={storytellerDeclarationInline ? declarationReview.review : undefined}
-            declarationProcessingAction={privateDeclarationProcessing ? snapshot.queue.find(item => item.decision && ['active', 'delegated'].includes(item.status)) : undefined}
+            declarationProcessingAction={storytellerDeclarationInline ? processingAction : undefined}
             legacyDeclarationAction={storytellerDeclarationInline ? declarationAction : undefined} />;
       case 'logs':
         return <LogsPanel snapshot={snapshot} onLoadEarlier={() => send({ type: 'loadHistory' })} />;
@@ -375,11 +379,11 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   const startTutorial = canShowTutorial && !selection ? () => setTourIndex(0) : undefined;
   const tutorialHint = exitGuest ? {} : mobileAccount && { ownerId: mobileAccount.profile.id };
   const mobileLive = isCompactViewport && !!live;
-  const shieldInMenu = mobileLive && !displayed.rolesDealt;
-  const ShieldIcon = mobileLive ? EyeClosed : EyeOff;
   const headerAction = live
-    ? !shieldInMenu && <button type="button" className="live-shield" aria-label="暂停并遮屏" title="暂停并遮屏" onClick={live.shield}>
-        <ShieldIcon size={17} aria-hidden="true" />{isCompactViewport ? '遮屏' : '暂停并遮屏'}
+    ? host && displayed.rolesDealt && displayed.phase !== 'finished' &&
+      <button type="button" className="live-present" aria-haspopup="dialog" title="选择玩家展示信息"
+        disabled={!!tour || live.busy || remoteWriteBlocked(snapshot)} onClick={() => openHistory()}>
+        <Eye size={17} aria-hidden="true" />展示
       </button>
     : startTutorial && <TutorialButton start={startTutorial} mode={tutorialMode} ownerId={mobileAccount?.profile.id} />;
   const table = {
@@ -410,7 +414,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           showMenuLabel: mobileLive,
           avatars, onAvatarsChange: setAvatars, seatView, onSeatViewChange: setSeatView, seatCount: snapshot.seats.length,
           liveActions: live ? {
-            shield: shieldInMenu ? live.shield : undefined,
+            shield: live.shield,
             tutorialHint: preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected' ? tutorialHint : undefined,
             tutorial: startTutorial,
             restart: onRestart, restartDisabled: endBlocked, leave,
@@ -421,14 +425,18 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           onAccessSettings: canManageAccess ? () => setDialog({ kind: 'invite', panel: 'settings' }) : undefined,
         },
       }}
-      actions={{ render: renderDynamicTab, chatUnread, storytellerHasPendingDecision }} />
+      actions={{ render: renderDynamicTab, chatUnread, storytellerHasPendingDecision }}>
+      {active && liveDeclarations && !live.isShielded() && <LiveDeclarationDialog snapshot={snapshot}
+        send={send} begin={begin} now={now} processingAction={processingAction} picker={privateDeclarationProcessing ? declarationPicker : undefined}
+        presentation={declarationPublication.presentation} onContinue={declarationPublication.acknowledge} />}
+    </RoomWorkspaceLayout>
     {dialog?.kind === 'end' && dialog.gameId === snapshot.gameId && (dialog.action === 'forceFinish' ? canFinish : dialog.action === roomAction) &&
       <RoomEndDialog action={dialog.action} gameId={dialog.gameId} disabled={dialog.action === 'abortRoom' ? abortDisabled : endBlocked}
         send={send} onClose={() => closeDialog('end')} />}
     {active && isPhone && !tour && snapshot.network.connection === 'connected' &&
       <MobilePhaseTransition phase={snapshot.phase} />}
-    {historySeat && live && !live.isShielded() && !publicDeclarationOpen && <SeatHistoryDialog
-      key={historySeat.id} seat={historySeat} snapshot={snapshot} close={() => closeDialog('seatHistory')} />}
+    {historyOpen && !live.isShielded() && !publicDeclarationOpen && <SeatHistoryDialog
+      seatId={dialog.seatId} snapshot={snapshot} onPick={openHistory} close={() => closeDialog('seatHistory')} />}
     {tour && <GuestTour step={tour} navigate={setTourIndex} />}
     {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={simulation
       ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen', 'permanentCaretaker'].includes(info.messageType))
@@ -476,10 +484,10 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       onClose={() => closeDialog('seat')} send={send} confirm={confirm} />}
     {!live && resultKey && <SettlementNotice key={resultKey} storageKey={resultKey} snapshot={snapshot}
       active={active && !publicDeclarationOpen} onViewSettlement={viewSettlement} />}
-    {active && publicDeclarationOpen && !publicDeclaration && <DeclarationFlowDialog abortControl={declarationAbort}
+    {active && publicDeclarationOpen && !liveDeclarations && !publicDeclaration && <DeclarationFlowDialog abortControl={declarationAbort}
       key={declarationReview.review?.id ?? declarationReview.outcome?.id ?? snapshot.declarationReviewDetails?.id} snapshot={snapshot} review={declarationReview.review} outcome={declarationReview.outcome}
       presentation={declarationPublication.presentation} now={now}
-      begin={begin} processingAction={privateDeclarationProcessing && host ? snapshot.queue.find(action => action.decision && ['active', 'delegated'].includes(action.status)) : undefined}
+      begin={begin} processingAction={processingAction}
       picker={privateDeclarationProcessing ? declarationPicker : undefined}
       send={send} onContinue={declarationPublication.presentation ? declarationPublication.acknowledge : declarationReview.acknowledge} />}
     {active && publicDeclarationOpen && publicDeclaration && <PublicDeclarationDialog abortControl={declarationAbort} key={(snapshot.gameId ?? snapshot.startedAt) + ':' + publicDeclaration.declaration.actor + ':' + publicDeclaration.declaration.intentId}

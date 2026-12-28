@@ -132,6 +132,8 @@ export interface ActionContext {
 }
 export interface PluginContext<S extends PluginState = PluginState> {
     character(role: RoleId): import('./character-plugin.js').CharacterPlugin | undefined;
+    /** Available for cross-script choices. The script comes first in its public order. */
+    readonly abilityCandidates?: readonly RoleId[];
     silenceAbility(target: PlayerRef, options?: { readonly untilDeparture?: boolean; readonly permanent?: boolean; readonly teams?: readonly Team[] }): Promise<void>;
     releaseSilencedAbilities(): Promise<void>;
     readonly interactions: import('../interactions/types.js').InteractionContext;

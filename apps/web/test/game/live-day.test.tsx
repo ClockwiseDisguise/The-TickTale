@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { GameDto, SimulationOperation, SimulationState } from '@ticktale/protocol';
 import { VotingPanel } from '../../src/features/game/day/VotingPanel';
+import { LiveDeclarationDialog } from '../../src/features/game/day/LiveInitiative';
 import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { DecisionsPanel } from '../../src/features/game/panels/DecisionsPanel';
 import { mockResizeObserver } from '../fixtures/browser';
@@ -77,6 +78,7 @@ function table(interrupt = false, nominations = false, decisions = false, group?
     const { state } = useSyncExternalStore(session.subscribe, session.getSnapshot);
     return <LiveProvider session={session} state={state}>
       <Destination />
+      <LiveDeclarationDialog snapshot={snapshot} now={1} send={() => false} begin={request => { selection = request; }} onContinue={() => {}} />
       {group ? <ActionCard host snapshot={snapshot} action={{ ...pairAction(), roleId: 'Geling', actorId: '2',
           decision: game.decisions[0] }} begin={request => { selection = request; }} send={() => false} now={1} /> : decisions
         ? <DecisionsPanel snapshot={snapshot} room={room} begin={request => { selection = request; }} send={() => false} now={1} confirm={() => {}} />

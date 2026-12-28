@@ -1,5 +1,11 @@
 import type { GameActionDto } from '@ticktale/protocol';
 import type { DayClaimCommand } from '../model';
+import { amnesiacVisitInputs } from '../amnesiac/requests';
+
+export const privateVisitInputs = {
+  artist: 'question', savant: 'none', fisherman: 'none', puzzlemaster: 'seat', shusheng: 'seat', xiziDeath: 'none',
+  ...amnesiacVisitInputs,
+} as const;
 
 export const numberSeat = (id: string | undefined): number => {
   const seat = Number(id);
@@ -19,10 +25,11 @@ const translators: DayCommandTranslators = {
   moonchildClaim: (command) => ({ type: 'publicClaim', claim: { type: 'moonchild', target: Number(command.id), intentId: command.intentId! } }),
   publicClaim: (command) => ({ type: 'publicClaim', intentId: command.intentId, claim: { type: 'statement', text: command.text ?? '' } }),
   privateVisit: (command) => {
-    if (command.key !== 'artist' && command.key !== 'savant' && command.key !== 'fisherman' && command.key !== 'puzzlemaster' && command.key !== 'shusheng' && command.key !== 'xiziDeath') throw new Error('请选择私访能力');
-    const request = command.key === 'artist'
-      ? { type: 'artist', question: command.text?.trim() ?? '' }
-      : command.key === 'puzzlemaster' || command.key === 'shusheng'
+    if (!Object.hasOwn(privateVisitInputs, command.key)) throw new Error('请选择私访能力');
+    const input = privateVisitInputs[command.key];
+    const request = input === 'question'
+      ? { type: command.key, question: command.text?.trim() ?? '' }
+      : input === 'seat'
         ? { type: command.key, question: String(numberSeat(command.id ?? command.text?.trim())) }
         : { type: command.key };
     return { type: 'privateVisit', intentId: command.intentId ?? crypto.randomUUID(), request };

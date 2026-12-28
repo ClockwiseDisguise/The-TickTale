@@ -9,7 +9,7 @@
   text-wrap: pretty;
 }
 
-.live-shield {
+.live-present {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -24,11 +24,11 @@
   font: 600 .875rem/1.3 var(--font-body);
   white-space: nowrap;
 }
-.live-shield:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--frame-ink) 20%, transparent); }
-.live-shield:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.live-present:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--frame-ink) 20%, transparent); }
+.live-present:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .single-player-layout[data-live="true"] .mobile-room-header__identity { flex: 0 1 auto; }
 .single-player-layout[data-live="true"] .mobile-room-header__phase { margin-right: auto; }
-.single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu) {
+.single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu) {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -42,28 +42,29 @@
   font: 500 .875rem/1.3 var(--font-body);
   white-space: nowrap;
 }
-.single-player-layout[data-live="true"] .mobile-room-header .live-shield {
+.single-player-layout[data-live="true"] .mobile-room-header .live-present {
   color: var(--gold-bright);
   background: color-mix(in srgb, var(--gold) 13%, transparent);
 }
-.single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu)::after {
+.single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu)::after {
   content: '';
   position: absolute;
   inset: -6px 0;
 }
-.single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu):is(:active, [aria-expanded=true]) {
+.single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu):is(:active, [aria-expanded=true]) {
   background: color-mix(in srgb, var(--frame-ink) 14%, transparent);
 }
-.single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu):focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu):focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 @media (min-width: 360px) {
   .single-player-layout[data-live="true"] .mobile-room-header { gap: 10px; }
-  .single-player-layout[data-live="true"] .mobile-room-header .live-shield { padding-inline: 11px; }
+  .single-player-layout[data-live="true"] .mobile-room-header .live-present { padding-inline: 11px; }
 }
 @media (max-width: 340px) {
-  .single-player-layout[data-live="true"] .mobile-room-header :is(.live-shield, .table-config__menu) { padding-inline: 5px; gap: 4px; }
+  .single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu) { padding-inline: 5px; gap: 4px; }
 }
 
 .action-deck__tabs-row > .live-declaration-trigger {
+  position: relative; isolation: isolate;
   flex: none; flex-direction: column; gap: 5px; padding: 6px 9px 6px 2px;
   border: 0; border-right: 1px solid color-mix(in srgb, var(--gold) 32%, transparent);
   background: transparent; border-radius: 0; font-size: .8125rem;
@@ -86,13 +87,17 @@
   line-height: 1.4;
   white-space: nowrap;
 }
-.live-tool:hover:enabled { background: var(--surface-hover); border-color: var(--metal); }
-
-.live-seats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
-  gap: 8px;
+.live-tool:where(:not(.live-declaration-trigger)):hover:enabled { background: var(--surface-hover); border-color: var(--metal); }
+.action-deck__tabs-row > .live-declaration-trigger:is(:hover, :focus-visible):enabled::before {
+  content: '';
+  position: absolute;
+  inset: 1px 5px 1px -2px;
+  z-index: -1;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
 }
+.action-deck__tabs-row > .live-declaration-trigger:only-child::before { right: 3px; }
+
 .live-seat {
   display: flex;
   align-items: center;

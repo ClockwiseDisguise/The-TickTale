@@ -53,6 +53,20 @@ function OutsiderAdjustmentPills({ snapshot, disabled, send }: {
   </div>;
 }
 
+function MarionettePills({ reserved, disabled, send }: { reserved: boolean; disabled: boolean; send: PanelProps['send'] }) {
+  return <div className="outsider-adjust-bar" role="radiogroup" aria-label="提线木偶">
+    <span className="outsider-adjust-bar__label">提线木偶</span>
+    <div className="outsider-adjust-bar__pills">
+      {[false, true].map(enabled => <button key={String(enabled)} type="button" role="radio" aria-checked={enabled === reserved}
+        disabled={disabled} className={`outsider-adjust-pill${enabled === reserved ? ' is-active' : ''}`}
+        onClick={() => { if (enabled !== reserved) send({ type: 'reserveMarionette', enabled }); }}>
+        {enabled ? '预留' : '常规'}
+      </button>)}
+    </div>
+    {reserved && <small className="outsider-adjust-bar__label">多发一张镇民牌。恶魔确定后，从其善良邻座中指定提线木偶。</small>}
+  </div>;
+}
+
 function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'> & { choice: RoomSnapshot['setupChoices'][number] }) {
   const blocked = remoteWriteBlocked(snapshot);
   const value = choice.value && choice.candidates.includes(choice.value) ? choice.value : undefined;
@@ -117,6 +131,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onCl
       {!locked && onOpenMembers && <AiPlayersLink snapshot={snapshot} onOpen={onOpenMembers} disabled={seatsDirty} />}
       {showSetup && <AllocationCounts snapshot={snapshot} />}
       {!locked && <OutsiderAdjustmentPills snapshot={snapshot} disabled={writeBlocked} send={send} />}
+      {!locked && snapshot.canReserveMarionette && <MarionettePills reserved={snapshot.reservedMinion === 'marionette'} disabled={presetsDisabled} send={send} />}
       {!locked && snapshot.setupChoices.filter(choice => !cornerChoiceSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
     {!live && <><TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
@@ -130,7 +145,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onCl
       {!guestAiRestricted(snapshot) && <AiSpeechField value={snapshot.aiSpeech} editable={canEditAiSpeech(snapshot)} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />}
     </ExtraSettings></>}
     {!locked && showSetup && <section className="setup-readiness">
-      {(!live || hasPresets || snapshot.canRandomize === false) && <SetupIssues snapshot={snapshot} />}
+      <SetupIssues snapshot={snapshot} seatsDirty={seatsDirty} />
       {notice}
       <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button>
     </section>}

@@ -9,6 +9,7 @@ import type { SendCommand } from '../panels/types';
 import { selectionReady, type BeginSelection } from '../selection/types';
 import { playerName } from '../text/playerName';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
+import { AbilityRolePicker, hiddenAbilityPicker } from '../amnesiac/AbilityRolePicker';
 import { visibleSeatRole } from '../seats/visibleSeatRole';
 import { useActionDraft, useActionSubmission } from './useActionDraft';
 import { ChoiceResultCard, DemonBluffsCard, EmptySelectionResult, InformationCard, OptionResult } from './NightInformation';
@@ -189,6 +190,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
     ? { off: '不保护', on: '使其免死' } : { off: '不发动', on: '让其死亡' } : undefined);
   const draft = useActionDraft(action, snapshot, eligible, players ? action.targets : action.roleTargets, max);
   const paired = decision?.type === 'choosePlayer' && decision.roles.length > 0;
+  const hiddenAbility = hiddenAbilityPicker(snapshot, action);
   const roleDraft = useActionDraft(action, snapshot, action.eligibleRoles, action.roleTargets, 1);
   const Picker = players ? PlayerSelection : RoleSelection;
   const label = players && max > 1 && min !== max && !decision?.allowedCounts ? `可选 ${min}–${max} ${players ? '名玩家' : '个角色'}` : playerCount === 1 ? '选择一名玩家' : `选择 ${max} ${players ? '名玩家' : '个角色'}`;
@@ -227,7 +229,9 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
         : <ChoiceResultCard playerIds={players ? draft.submittedPicks : []} roleIds={paired ? roleDraft.picks : players ? [] : draft.submittedPicks} seats={snapshot.seats} />}
       {!draft.submittedPicks.length && <EmptySelectionResult text={emptyText} optionLabel={copy?.emptyOptionLabel} />}
     </> : <>
-      {paired ? <div className="information-plan__slot-row">
+      {hiddenAbility ? <AbilityRolePicker key={decision?.id} {...hiddenAbility}
+        selected={draft.picks[0]} disabled={draft.blocked} onChange={({ id }) => draft.choose([id])} />
+      : paired ? <div className="information-plan__slot-row">
         <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} selected={draft.picks} count={1} requiredIds={requiredIds}
           label="选择玩家" decisionId={action.id} disabled={draft.blocked} onChange={draft.choose} onCancel={draft.restore} />
         <RoleSelection snapshot={snapshot} begin={begin} eligible={action.eligibleRoles} selected={roleDraft.picks}

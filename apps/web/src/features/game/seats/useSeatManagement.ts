@@ -212,6 +212,7 @@ export function useSeatManagement({ roomId, snapshot, access, panels, begin, dia
     if (choice) begin({ kind: 'roles', count: 1, eligible: choice.candidates, initialSelected: choice.value ? [choice.value] : [],
       currentCandidates: state => state.setupChoices.find(item => item.seat === seat.number && item.id === choice.id)?.candidates ?? [],
       title: choice.prompt, finishOnPick: true,
+      clearPreset: choice.optional && choice.value ? () => send({ type: 'roleChoice', id: seat.id, key: choice.id, text: '' }) : undefined,
       complete: ([role]) => { if (role) send({ type: 'roleChoice', id: seat.id, key: choice.id, text: role }); } },
     { panel: 'static', setupPermission: 'storyteller' });
   }

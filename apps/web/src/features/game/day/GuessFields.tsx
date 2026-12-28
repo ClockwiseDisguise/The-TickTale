@@ -27,8 +27,8 @@ export function useGuesses(snapshot: RoomSnapshot, limit: number, form: string) 
 }
 type Draft = ReturnType<typeof useGuesses>;
 
-export function JugglerFields({ snapshot, draft, limit, disabled, begin }: Props & {
-  draft: Draft; limit: number; begin?: BeginSelection;
+export function JugglerFields({ snapshot, draft, limit, disabled, begin, roleLabel = '猜测角色' }: Props & {
+  draft: Draft; limit: number; begin?: BeginSelection; roleLabel?: string;
 }) {
   const [picker, setPicker] = useState<Parameters<BeginSelection>[0]>();
   const seats = snapshot.seats.filter(s => s.playerId);
@@ -60,13 +60,13 @@ export function JugglerFields({ snapshot, draft, limit, disabled, begin }: Props
       <div className="information-plan__slot-row">
         <PlayerSelection snapshot={snapshot} begin={pick} label={i ? `第 ${i+1} 组玩家` : '选择玩家'} disabled={disabled}
           eligible={seats.map(s => s.id)} selected={row.id ? [row.id] : []} onChange={([id = '']) => edit(i, { id })} />
-        <RoleSelection snapshot={snapshot} begin={pick} label={i ? `第 ${i+1} 组角色` : '猜测角色'} disabled={disabled}
+        <RoleSelection snapshot={snapshot} begin={pick} label={i ? `第 ${i+1} 组角色` : roleLabel} disabled={disabled}
           eligible={snapshot.script?.roles ?? []} selected={row.roleId ? [row.roleId] : []} onChange={([roleId = '']) => edit(i, { roleId })} />
       </div>
       {!disabled && (row.id || row.roleId) && <button type="button" className="icon-button" aria-label={`移除第 ${i+1} 组`}
         onClick={() => setRows(rows.filter((_, index) => index !== i))}><X size={16} /></button>}
     </div>)}
-    {picker && <Modal period="day" title={picker.kind === 'players' ? '选择玩家' : '猜测角色'} onClose={() => setPicker(undefined)}
+    {picker && <Modal period="day" title={picker.kind === 'players' ? '选择玩家' : roleLabel} onClose={() => setPicker(undefined)}
       headingAction={<SelectionJournalButton textOnly title={picker.title} />}>
       {picker.kind === 'players'
         ? <DaySeats label="选择玩家" seats={seats} eligible={picker.eligible} selected={picker.initialSelected ?? []}

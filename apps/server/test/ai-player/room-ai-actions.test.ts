@@ -57,6 +57,26 @@ it('炼金术士 AI 按本人获知的蛊雕配方，在处决后只猜公开存
   expect(guess()).toBeUndefined();
 });
 
+it('失忆者 AI 只从公开目录和部分能力描述中私下猜测，与其他私访分别计次', () => {
+  const snapshot = voteFixture({ alive: true }).snapshot;
+  Object.assign(snapshot.game!, { dayNumber: 1, dayStage: 'chat', voting: null });
+  const ability = { role: 'amnesiac', epoch: 'a1', remaining: 1 };
+  Object.assign(snapshot.game!.self!, { role: 'amnesiac', dayAbilities: [ability, { role: 'privateQuestion', epoch: 'a2', remaining: 1 }] });
+  const plans = () => planPlayerActions(snapshot, false, 1000);
+  const guess = plans().find(plan => plan.ability === 'amnesiac')!;
+  expect(guess.task).toMatchObject({ kind: 'ability', allowSkip: true });
+  expect(() => actionCommand(guess, { kind: 'ability', optionId: '失忆者' }, 'bad')).toThrow();
+  expect(actionCommand(guess, { kind: 'ability', optionId: '共情者' }, 'guess'))
+    .toEqual({ type: 'privateVisit', request: { type: 'amnesiac', question: '共情者' }, intentId: 'guess' });
+  ability.remaining = 0;
+  expect(plans().some(plan => plan.ability === 'amnesiac')).toBe(false);
+  const action = plans().find(plan => plan.ability === 'privateQuestion')!;
+  expect(JSON.stringify(action)).not.toMatch(/artist|艺术家/);
+  expect(actionCommand(action, {kind: 'ability', optionId: '1'}, 'ask')).toMatchObject({
+    type: 'privateVisit', request: { type: 'privateQuestion' },
+  });
+});
+
 it('labels ability targets from the generated action commands instead of option text', () => {
   const snapshot = voteFixture({ alive: true }).snapshot;
   Object.assign(snapshot.game!, { dayNumber: 1, dayStage: 'chat', voting: null });
