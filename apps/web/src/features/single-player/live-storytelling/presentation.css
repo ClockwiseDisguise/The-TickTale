@@ -59,7 +59,8 @@
 }
 .seat-history__role h3 { font: 800 1.125rem/1.4 var(--font-display); margin: 0; }
 .seat-history__role > div > span { color: var(--muted); font-size: .8125rem; }
-html[data-theme=light] .seat-history :is(.seat-history__role, .seat-history__receipt, .seat-history__empty) {
+html[data-theme=light] .seat-history__role { background: transparent; }
+html[data-theme=light] .seat-history :is(.seat-history__receipt, .seat-history__empty) {
   background: color-mix(in srgb, var(--sheet) 62%, var(--raised));
 }
 .seat-history .seat-history__role .live-show { grid-column: 3; width: auto; margin: 0; gap: 2px; flex-wrap: nowrap; }
