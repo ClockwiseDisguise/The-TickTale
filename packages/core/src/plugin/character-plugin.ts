@@ -81,6 +81,8 @@ export interface SetupModifier {
 export type ProvidedAbilityView = Pick<import('./plugin-context.js').PluginContext, 'character' | 'state' | 'players' | 'self' | 'ability'>;
 
 export interface CharacterPlugin {
+  /** A grantor can expose the inputs and results of a borrowed ability without revealing which ability it is. */
+  readonly maskGrants?: import('./grant-mask.js').GrantMask;
   /** Keep only the winCondition constraint callable after this ability is silenced. */
   readonly winConditionWhileInactive?: true;
   /** Additional categories this character can register as without changing its role. */

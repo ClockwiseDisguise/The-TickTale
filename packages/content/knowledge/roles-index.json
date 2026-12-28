@@ -2475,6 +2475,19 @@
     }
   },
   {
+    "id": "Amnesiac",
+    "name": "失忆者",
+    "category": "townsfolk",
+    "text": "你拥有一个自己不知道的角色能力。每个白天，你可以私下向说书人猜测一次自己的能力，并得知你的猜测有多接近。",
+    "edition": "experimental",
+    "source": {
+      "url": "https://wiki.bloodontheclocktower.com/index.php?title=Amnesiac&oldid=3587",
+      "revisionId": 3587,
+      "checkedAt": "2026-12-28",
+      "sections": {}
+    }
+  },
+  {
     "id": "Banxian",
     "name": "半仙",
     "englishName": "Banxian",

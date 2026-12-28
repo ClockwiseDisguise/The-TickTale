@@ -2,7 +2,7 @@ import { publicRoleDescription } from '@ticktale/content/roles';
 import { interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
 import type { JournalEntry, JournalEvent } from '@ticktale/core';
-import { alchemistReceipt, renderInformation } from './reference.js';
+import { alchemistReceipt, anonymousClaimText, renderInformation } from './reference.js';
 
 const abilityNames: Record<string, string> = {
   information: '获取信息', divination: '占卜', executionInformation: '获知处决角色', protection: '保护',
@@ -59,6 +59,7 @@ const verdictReasons: Readonly<Record<string, string>> = {
   'heretic-inverted': '异端分子在场，本局胜负结果反转',
   'fearmonger-executed': '恐惧之灵提名的目标死于处决',
   'goblin-executed': '哥布林公开宣称了自己的身份，随后死于处决',
+  'ability-triggered': '一项能力触发了胜负条件',
   'damsel-guessed': '爪牙猜中了落难少女',
   'alsaahir-correct-guess': '戏法师正确指认了所有恶魔和爪牙',
   'lleech-mastermind-inactive': '痢蛭的宿主已死亡，主谋失去了延续游戏的能力',
@@ -187,6 +188,8 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'phase.changed': return event.stage === 'dawn' ? '天亮了，进入白天。' : event.stage === 'dusk' ? '夜幕降临。' : `进入${event.phase === 'night' ? '夜晚' : '白天'}。`;
     case 'public.claim': {
       const claim = event.claim;
+      const anonymous = claim.type === 'custom' && anonymousClaimText(claim, name, journalRoleName);
+      if (anonymous) return name(event.seat) + anonymous + '。';
       if (claim.type === 'custom' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) {
         if (claim.tag === 'magician-wraith') return `${name(event.seat)}以魔术师身份公开猜测${name(Number(claim.text))}是幽魂。`;
         const formula = ALCHEMIST_GUESS_ROLES.find(role => claim.tag === 'alchemist-' + role);

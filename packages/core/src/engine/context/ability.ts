@@ -122,6 +122,7 @@ export function bindAbility(site: AbilitySite) {
   return {
     current, plugin, isStoryteller, pluginState, statePath, identity, rootInstance, secretWake,
     abilityLineage, interruption, ability,
+    mask: granted?.maskedBy ? registry.get(granted.maskedBy)?.maskGrants : undefined,
   };
 }
 
@@ -159,8 +160,8 @@ export function buildPlayerViews(site: PlayerViewSite) {
     status: Object.freeze({ drunk: false, poisoned: false, alive: true }),
   });
   const self = current ? snapshot(current) : storytellerSelf();
-  const presentationRole = granted?.hiddenFromOwner ? lastKnownIdentity(seat)?.role ?? current?.role ?? role : role;
-  const extraChoice = granted?.hiddenFromOwner && plugin.team === 'minion' && current && registry.get(current.role)?.team === 'demon'
+  const presentationRole = granted?.maskedBy ?? (granted?.hiddenFromOwner ? lastKnownIdentity(seat)?.role ?? current?.role ?? role : role);
+  const extraChoice = !granted?.maskedBy && granted?.hiddenFromOwner && plugin.team === 'minion' && current && registry.get(current.role)?.team === 'demon'
     ? { grantedByOther: true as const } : {};
 
   function readSelf(): SelfPlayerRef {

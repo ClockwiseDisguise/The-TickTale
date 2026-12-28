@@ -186,7 +186,9 @@ export function createDeclarationCommands(deps: DeclarationDeps, lifecycle: Loop
     for (const entry of bindings) {
       const ctx = !definition.invitedBy && entry.player?.registeredAlive
         ? contexts.buildContext(actor, { simulateSecret: true }) : entry.buildContext();
-      await entry.plugin.hooks.onPrivateVisit?.(ctx, { player: { seat, alive: isAliveForRules(actor) }, request });
+      const routed = entry.grant?.maskedBy
+        ? registry.get(entry.grant.maskedBy)?.maskGrants?.visit?.(ctx, request) : request;
+      if (routed) await entry.plugin.hooks.onPrivateVisit?.(ctx, { player: { seat, alive: isAliveForRules(actor) }, request: routed });
     }
     completeIntent(key, signature);
     return result([await checkpoint('ability')]);

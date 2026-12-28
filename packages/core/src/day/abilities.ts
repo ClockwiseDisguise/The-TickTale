@@ -3,6 +3,7 @@ import type { JournalEntry } from '../journal/index.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import type { GrantedAbility } from '../plugin/granted-ability.js';
 import type { DayAbilityKnowledgeInput, DayAbilityStage, DayDeclarationDefinition, DayPrivateVisitRequest, DayPrivateVisitDefinition, KnownDayAbilityProjection } from './ability-types.js';
 
 const ORDINARY_STAGES: readonly DayAbilityStage[] = Object.freeze(['chat', 'nominations', 'debate']);
@@ -23,10 +24,10 @@ export function resolveDayPrivateVisit(registry: CharacterRegistry, request: Day
 export function invitedGuess(registry: CharacterRegistry, definition: DayPrivateVisitDefinition,
   { seat, entries, role: knownRole, identityOrigin }: Pick<DayAbilityKnowledgeInput, 'seat' | 'entries' | 'role' | 'identityOrigin'>) {
   if (!definition.invitedBy) return;
-  const { role, team } = definition.invitedBy;
+  const { role, team, accepts } = definition.invitedBy;
   const invitation = entries.find(({ event, audience }) => audience.kind === 'seat' && audience.seat === seat
     && event.type === 'information.received' && event.recipientSeat === seat && event.channel === 'setup'
-    && event.actualMessage.type === 'roleInPlay' && event.actualMessage.role === role);
+    && (accepts ? accepts(event.actualMessage) : event.actualMessage.type === 'roleInPlay' && event.actualMessage.role === role));
   if (!invitation) return;
   // A later delivered identity can end eligibility. Never inspect hidden role changes here.
   if (knownRole && identityOrigin && identityOrigin.seq > invitation.seq && registry.get(knownRole)?.team !== team) return;
@@ -36,7 +37,7 @@ export function invitedGuess(registry: CharacterRegistry, definition: DayPrivate
     && registry.get(latest.actualMessage.role)?.team !== team) return;
   const used = entries.some(entry => isGuestGuess(entry, definition.id)
     && entry.audience.kind === 'seat' && entry.audience.seat === seat);
-  return { role: definition.id, guessRole: role, epoch: invitation.id, remaining: used ? 0 : 1 };
+  return { role: definition.id, ...(accepts ? {} : { guessRole: role }), epoch: invitation.id, remaining: used ? 0 : 1 };
 }
 
 export function isGuestGuess({ phase, event }: JournalEntry, role: string): boolean {
@@ -63,7 +64,7 @@ export function declarationQuota(def: DayDeclarationDefinition, claim: PublicCla
   return quota;
 }
 
-export function projectKnownDayAbilities(registry: CharacterRegistry, input: DayAbilityKnowledgeInput): KnownDayAbilityProjection {
+export function projectKnownDayAbilities(registry: CharacterRegistry, input: DayAbilityKnowledgeInput, grants?: readonly GrantedAbility[]): KnownDayAbilityProjection {
   if (input.entries.some(({event}) => event.type === 'information.received' && event.recipientSeat === input.seat
     && event.actualMessage.type === 'abilityState' && event.actualMessage.permanent)) return {abilities:[],remaining:0};
   const project = (request: DayAbilityKnowledgeInput, ancestors: ReadonlySet<string>): KnownDayAbilityProjection => {
@@ -79,10 +80,22 @@ export function projectKnownDayAbilities(registry: CharacterRegistry, input: Day
   const own = project(input, new Set());
   const invitations = registry.all().flatMap(plugin => plugin.dayAbilities?.visits ?? []).flatMap(visit =>
     invitedGuess(registry, visit, input) ?? []);
-  return invitations.length ? { ...own, abilities: [...own.abilities, ...invitations] } : own;
+  for (const plugin of registry.all()) {
+    const offer = plugin.maskGrants?.invitation?.(input);
+    if (offer) invitations.push(offer);
+  }
+  // Only publish anonymous inputs for a mask the viewer already knows they have.
+  // Never pass grant identities or their state to the ordinary knowledge projection.
+  const masked = grants?.flatMap(grant => {
+    if (grant.seat !== input.seat || !grant.maskedBy || !own.abilities.some(item => item.role === grant.maskedBy)) return [];
+    return registry.get(grant.maskedBy)?.maskGrants?.day?.(grant.role, input) ?? [];
+  }) ?? [];
+  return invitations.length || masked.length ? { ...own, abilities: [...own.abilities, ...invitations, ...masked] } : own;
 }
 
 export function getActualDayAbility(ctx: PluginContext, registry: CharacterRegistry, actionId: string) {
+  const mask = ctx.grantedAbilities?.find(grant => grant.id === ctx.ability.instanceId)?.maskedBy;
+  if (mask) return registry.get(mask)?.maskGrants?.actual?.(ctx, actionId);
   return registry.get(ctx.ability.role)?.dayAbilities?.actual?.(ctx, actionId);
 }
 

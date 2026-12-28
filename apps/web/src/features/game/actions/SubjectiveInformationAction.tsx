@@ -1,6 +1,7 @@
 import type { RoomTime } from '../roomTime';
 import { useState } from 'react';
 import type { GameInformation } from '@ticktale/core';
+import { GuessRuling, guessFeedbackType, rulingPrompt } from '../amnesiac/Feedback';
 import { isStoryteller, type NightAction, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { journalRoleName, renderInformation } from '../journal/journalRendering';
@@ -39,6 +40,7 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   const team = fisherman?.alignment === 'good' ? '善良阵营' : '邪恶阵营';
   const description = fisherman ? fisherman.truthPolicy === 'helpful' ? `请给渔夫一条能帮助${team}获胜的建议。` : '请给渔夫一条行动建议。'
     : kind === 'artistAnswer' ? '你会怎样回答艺术家的问题？'
+    : kind === guessFeedbackType ? rulingPrompt
     : kind === 'abilityMalfunctionCount' ? reference && form?.policy !== 'truthful' ? '要告诉数学家几人？'
       : '自上个黎明以来，有几名其他玩家的能力因其他角色而未正常生效？'
     : kind === 'generalAdvantage' ? '哪一方占优？'
@@ -107,7 +109,10 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
     {fisherman ? <>
       <label className="game-field"><span>给渔夫的建议</span><textarea rows={3} maxLength={fisherman.maxLength} value={advice} disabled={submission.blocked} onChange={event => setAdvice(event.target.value)} /></label>
       {fisherman.truthPolicy === 'unrestricted' && <fieldset className="action-radio-list"><legend>这条建议有助于{team}获胜吗？</legend>{[true, false].map(value => <label key={String(value)}><input type="radio" name={`${action.id}:helpful`} checked={helpsTeamWin === value} disabled={submission.blocked} onChange={() => setHelpful(value)} /><span>{value ? '是' : '否'}</span></label>)}</fieldset>}
-    </> : form ? <>
+    </> : form && kind === guessFeedbackType
+      ? <GuessRuling references={form.references} messages={messages} evidence={evidence} split={split} disabled={submission.blocked}
+          reference={reference} message={message} setReference={setReference} setMessage={setMessage} />
+      : form ? <>
       {question?.type === 'artistAnswer' && <div><strong>本次问题</strong><p>{question.question}</p></div>}
       {evidenceBySeat.size > 0 && <details className="action-count-evidence" aria-label="计数依据">
         <summary>已计入 {counted.size} 人{evidenceBySeat.size > counted.size && `，另有 ${evidenceBySeat.size - counted.size} 人待核对`} · 计数依据</summary>

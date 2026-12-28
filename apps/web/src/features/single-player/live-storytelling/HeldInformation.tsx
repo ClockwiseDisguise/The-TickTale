@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { unhandledInformation } from '@ticktale/characters/reference';
+import { isAmnesiacInformation, unhandledInformation } from '@ticktale/characters/reference';
+import { GuessResult, isGuessFeedback } from '../../game/amnesiac/Feedback';
 import type { GameInformation } from '@ticktale/core';
 import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
@@ -69,6 +70,7 @@ function result({ info, message, seats, showAbility }: Props): ReactNode {
   const roles = roleId ? [roleId] : roleIds;
   const characters = roles?.length ? <Roles ids={roles} /> : null;
   const faction = alignment === 'evil' ? '邪恶阵营' : '善良阵营';
+  if (isAmnesiacInformation(message)) return isGuessFeedback(message) ? <GuessResult message={message} held /> : <Conclusion>{text}</Conclusion>;
   switch (message.type) {
     case 'identity': {
       const role = roleById(roleId);

@@ -1,11 +1,12 @@
 import type { AiSpeechConfigDto, GameActionDto, ScriptDto } from '@ticktale/protocol';
 import type { Request } from '../../shared/network';
+import type { privateVisitInputs } from './day/dayCommand';
 
 export type Faction = 'good' | 'evil';
 export type DecisionAnswer = Extract<Request, { type: 'decision.answer' }>['payload']['answer'];
 export type DeclarationRegistration = NonNullable<Extract<GameActionDto, { type: 'reviewDeclaration' }>['registration']>;
 export type TeamGuess = { id: string; team: 'minion' | 'demon' };
-export type PrivateVisitKey = 'artist' | 'savant' | 'fisherman' | 'puzzlemaster' | 'shusheng' | 'xiziDeath';
+export type PrivateVisitKey = keyof typeof privateVisitInputs;
 
 export interface CommandMap {
   tick: { type: 'tick'; now?: number };

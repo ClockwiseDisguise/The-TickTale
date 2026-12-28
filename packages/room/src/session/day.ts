@@ -90,6 +90,7 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
   }
   function knownAbilities(seat: number) {
     return knownDayAbilityProjection({registry: deps.registry, scriptRoles: journal.scriptRoles, seat, role: knowledge.get(seat)?.role,
+      grants: runtime.engine.state.grantedAbilities,
       day: runtime.engine.state.dayNumber, publiclyAlive: publicAlive.get(seat) ?? true,
       identityOrigin: knownIdentityOrigins.get(seat),
       voteVisibility: voting?.visibility,

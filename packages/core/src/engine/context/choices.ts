@@ -1,4 +1,5 @@
 import { collectGroupChoices } from '../../action/group-choice.js';
+import { maskedGroup } from './masked-choice.js';
 import type { GameState } from '../../domain/game-state.js';
 import { findPlayer } from '../../domain/game-state.js';
 import type { Player } from '../../domain/player.js';
@@ -247,21 +248,29 @@ export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
         () => getContext().interactions,
         granted?.hiddenFromOwner === true,
         () => getContext().publiclyAlive,
+        !!granted?.maskedBy,
       );
-  const collectChoices: PluginContext['collectChoices'] = request => collectGroupChoices(request, { gateway, nextId: () => runtime.nextDecisionId(), nextPresentation,
-    ...(extraChoice.grantedByOther ? { concealSeat: seat } : {}),
-    validSeat: seat => seat === STORYTELLER_SEAT || !!findPlayer(state, seat),
-    resolved: (seat, value, groupId, optionLabel) => {
-      const event = { type: 'group-choice.resolved' as const, groupId, seat, visibility: request.visibility,
-        ...(optionLabel ? { optionLabel } : {}),
-        ...(value !== undefined ? { value } : {}) };
-      // Associate private answers with their invocation, preserving each seat's audience.
-      const entry = recordGameEvent(state, {
-        ...(request.visibility === 'sealed' && runtime.activeAction ? { actionId: runtime.activeAction.id } : {}),
-        audience: request.visibility === 'public' ? { kind: 'public' }
-        : seat === 0 ? { kind: 'truth' } : { kind: 'seat', seat }, event: journalEventSchema.parse(event) });
-      if (request.visibility === 'public') deps.onPublicAnnouncement?.(entry);
-    } });
+  const collectChoices: PluginContext['collectChoices'] = async request => {
+    const policy = granted?.maskedBy && registry.get(granted.maskedBy)?.maskGrants;
+    const mask = policy ? maskedGroup(request, ability.role, policy) : undefined;
+    const choices = await collectGroupChoices(mask?.anonymous ?? request, {
+      gateway, nextId: () => runtime.nextDecisionId(), nextPresentation, publishOptionLabels: !!mask,
+      ...(extraChoice.grantedByOther ? { concealSeat: seat } : {}),
+      validSeat: seat => seat === STORYTELLER_SEAT || !!findPlayer(state, seat),
+      resolved: (seat, value, groupId, optionLabel) => {
+        const event = { type: 'group-choice.resolved' as const, groupId, seat, visibility: request.visibility,
+          ...(optionLabel ? { optionLabel } : {}),
+          ...(value !== undefined ? { value } : {}) };
+        // Associate private answers with their invocation, preserving each seat's audience.
+        const entry = recordGameEvent(state, {
+          ...(request.visibility === 'sealed' && runtime.activeAction ? { actionId: runtime.activeAction.id } : {}),
+          audience: request.visibility === 'public' ? { kind: 'public' }
+            : seat === 0 ? { kind: 'truth' } : { kind: 'seat', seat }, event: journalEventSchema.parse(event) });
+        if (request.visibility === 'public') deps.onPublicAnnouncement?.(entry);
+      },
+    });
+    return mask ? new Map([...choices].map(([actor, value]) => [actor, mask.restore(actor, value) ?? value])) : choices;
+  };
   const chooseFor: PluginContext['chooseFor'] = target => {
     const player = findPlayer(state, target.seat);
     if (!player) throw new EngineContextError('unknown choice actor');
@@ -279,7 +288,7 @@ export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
       if (options.onChosenWhen) return resolveChoice(targets, options, { seat: player.seat, alive: player.alive });
       return targets;
     }, player.seat !== self.seat ? { grantedByOther: true } : {}, nextPresentation, undefined,
-      () => getContext().interactions, granted?.hiddenFromOwner === true, () => getContext().publiclyAlive);
+      () => getContext().interactions, granted?.hiddenFromOwner === true, () => getContext().publiclyAlive, !!granted?.maskedBy);
   };
   const interceptInfluence = (targets: readonly PlayerRef[], deathTrigger?: boolean) => intercept(targets, self.seat, 'effect', deathTrigger);
   const observeSelection = (targets: readonly PlayerRef[]) => notifyChosen(targets);

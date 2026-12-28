@@ -1,5 +1,6 @@
 import { playerName } from '../text/playerName';
-import { journalRoleId } from '../journal/journalRendering';
+import { anonymousClaimText } from '@ticktale/characters/reference';
+import { journalRoleId, journalRoleName } from '../journal/journalRendering';
 import type { RoomSnapshot } from '../model';
 import { ChoiceResultCard, InformationCard } from '../night/NightInformation';
 import { PlayerToken } from '../selection/SelectionTokens';
@@ -27,6 +28,9 @@ export function DeclarationSummary({ actor, claim, snapshot }: { actor: number; 
 }
 
 export function DeclarationContent({ claim, seats }: { claim: DeclarationClaim; seats: RoomSnapshot['seats'] }) {
+  const anonymous = claim.type === 'custom' && anonymousClaimText(claim,
+    seat => playerName(seat, seats.find(item => item.number === seat)?.name), journalRoleName);
+  if (anonymous) return <p className="public-declaration__text">{anonymous}</p>;
   const role = declarationRole(claim);
   const target = 'target' in claim ? claim.target
     : claim.type === 'roleGuess' && role === 'Damsel' ? claim.guesses[0]?.target

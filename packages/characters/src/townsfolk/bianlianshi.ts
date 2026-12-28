@@ -4,6 +4,7 @@ import { impaired } from '../ability/ability.js';
 import { knowledgeWindow } from '../ability/day-knowledge.js';
 import { booleanRuling } from '../ability/storyteller-questions.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
+import { comesFromGrantedRole } from '../interactions/granted-source.js';
 
 const used = (ctx: PluginContext) => (ctx.state.faces as readonly string[] | undefined) ?? [];
 
@@ -35,7 +36,7 @@ export const bianlianshi = defineCharacter('bianlianshi', '变脸师', {
       if (ctx.clock.phase !== 'day' || event.player.seat !== ctx.self.seat || !ctx.self.alive
           || ctx.state.faceDay === ctx.clock.dayNumber || impaired(ctx)) return;
       const candidates = ctx.scriptRoles.filter(r => (r.team === 'townsfolk' || r.team === 'outsider')
-        && r.id !== 'bianlianshi' && !used(ctx).includes(r.id) && !ctx.character(r.id)?.setup?.virtual)
+        && r.id !== 'bianlianshi' && !comesFromGrantedRole(ctx, r.id) && !used(ctx).includes(r.id) && !ctx.character(r.id)?.setup?.virtual)
         .map(r => ({ ...r, name: characterName(r.id) ?? r.id }));
       if (!candidates.length) return;
       if (!await ctx.storyteller.decide(booleanRuling(ctx.self.seat + ' 号变脸师今天的表现是否足以获得能力？',

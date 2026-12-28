@@ -75,6 +75,7 @@ export async function evaluateWinCondition(
   request: WinConditionRequest,
 ): Promise<WinConditionOutcome> {
   const claims: GameVerdict[] = [];
+  const privateReasons = new Set<string>();
   const abilities = activeAbilityBindings(state, deps.registry, deps, { allowDead: true });
   const constraints = [...abilities];
   for (const player of state.players) {
@@ -93,6 +94,7 @@ export async function evaluateWinCondition(
     if (!claim) continue;
     const verdict = await claim(await entry.buildContext(), { trigger: request.trigger, current: request.base ?? null });
     if (verdict) {
+      if (entry.grant?.maskedBy) privateReasons.add(verdict.reason);
       claims.push(verdict);
       recordGameEvent(state, { audience: { kind: 'truth' }, ...(entry.seat > 0 ? { actorSeat: entry.seat } : {}), event: { type: 'rule.applied', abilityKey: 'winClaim', role: entry.role, rule: verdict.reason, winner: verdict.winner } });
     }
@@ -114,6 +116,7 @@ export async function evaluateWinCondition(
       return { deferred: true, verdict: null };
     }
     if (verdict !== null) {
+      if (entry.grant?.maskedBy) privateReasons.add(verdict.reason);
       recordGameEvent(state, { audience: { kind: 'truth' }, ...(entry.seat > 0 ? { actorSeat: entry.seat } : {}), event: { type: 'rule.applied', abilityKey: 'winCondition', role: entry.role, rule: verdict.reason, winner: verdict.winner } });
       current = verdict;
     }
@@ -125,7 +128,9 @@ export async function evaluateWinCondition(
         const hook = entry.plugin.hooks[stage];
         if (!hook) continue;
         const before = JSON.stringify(current);
+        const oldReason = current.reason;
         current = await hook(await entry.buildContext(), current);
+        if (entry.grant?.maskedBy && current.reason !== oldReason) privateReasons.add(current.reason);
         if (JSON.stringify(current) !== before) recordGameEvent(state, { audience: { kind: 'truth' }, ...(entry.seat > 0 ? { actorSeat: entry.seat } : {}),
           event: { type: 'rule.applied', abilityKey: stage, role: entry.role, rule: current.reason, winner: current.winner } });
       }
@@ -135,5 +140,7 @@ export async function evaluateWinCondition(
       throw new Error('invalid individual verdict');
     }
   }
-  return { deferred: false, verdict: current };
+  // Keep exact reasons through arbitration. Only the published result uses a neutral reason.
+  return { deferred: false, verdict: current && privateReasons.has(current.reason)
+    ? { ...current, reason: 'ability-triggered' } : current };
 }

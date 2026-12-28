@@ -96,7 +96,8 @@ export interface DayPrivateVisitDefinition {
   /** A public script can offer a private request without revealing whether the host role was dealt. */
   readonly scriptRequest?: {readonly role:string; readonly actors:readonly string[]};
   /** Private, shared guess about this role, available only after receiving its in-play notice. */
-  readonly invitedBy?: { readonly role: string; readonly team: import('../domain/alignment.js').Team };
+  readonly invitedBy?: { readonly role: string; readonly team: import('../domain/alignment.js').Team;
+    readonly accepts?: (message: import('../journal/index.js').GameInformation) => boolean };
   readonly id: string;
   readonly matches: (request: DayPrivateVisitRequest) => boolean;
   readonly allowDead?: boolean;

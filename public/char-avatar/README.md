@@ -4,6 +4,8 @@
 
 ## 自定义剧本新增图标
 
+失忆者（`Amnesiac.webp`）使用为本项目生成的原创蓝色侧影，锁孔与飞散的蝶象征遗失的记忆。透明 PNG 经 Lanczos 缩放并留出透明边距，转为 240 × 240 的 WebP，质量 90。
+
 狂热者（`Zealot.webp`）使用为本项目绘制的火盏图标。幽魂（`Wraith.webp`）和暴乱（`Riot.webp`）使用用户提供的 240 × 240 透明 PNG 原图，转为无损 WebP。
 
 华灯初上与山雨欲来的 47 名角色图标取自集石官方中文维基（`clocktower-wiki.gstonegames.com`）各角色页面的 PNG 原图（其中暴君对应 `Baojun_new.png`），经 Pillow 以 Lanczos 缩放到 240 × 240 并保留透明通道，以 WebP 质量 85 转换。

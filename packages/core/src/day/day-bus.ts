@@ -162,6 +162,11 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
     }
     for (const entry of bindings) {
       const hooks = entry.plugin.hooks;
+      if (event.type === 'publicClaim' && entry.grant?.maskedBy) {
+        const route = deps.registry.get(entry.grant.maskedBy)?.maskGrants?.declare;
+        if (route) await route(await entry.buildContext(), event);
+        continue;
+      }
       if (!hooks[listeners[event.type]]) continue;
       if (event.type === 'postVote') {
         if (entry.player && !abilityPresent(state, deps.registry, entry.player)) continue;

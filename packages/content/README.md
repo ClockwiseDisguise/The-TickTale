@@ -4,7 +4,7 @@
 
 ## 角色目录与百科
 
-当前注册表和图鉴各有 **184 个角色**。按类型分为镇民 92、外来者 29、爪牙 34、恶魔 29。按来源分为基础 72、实验 63、华灯初上 25、山雨欲来 22、本地角色 2。两季华灯的 `edition` 分别为 `huadeng-1`、`huadeng-2`，图鉴使用拼音 ID，英文名也可检索。
+当前注册表和图鉴各有 **185 个角色**。按类型分为镇民 93、外来者 29、爪牙 34、恶魔 29。按来源分为基础 72、实验 64、华灯初上 25、山雨欲来 22、本地角色 2。两季华灯的 `edition` 分别为 `huadeng-1`、`huadeng-2`，图鉴使用拼音 ID，英文名也可检索。
 
 | 包导出 | 内容与用法 |
 | --- | --- |
@@ -15,7 +15,7 @@
 
 写文件时先查 `publicRoleAssetId`。例如红唇女郎的策略文件是 [scarlet-woman.md](role-strategies/scarlet-woman.md)，百科文件是 [Scarletwoman.json](knowledge/roles/Scarletwoman.json)。页面从[角色图标目录](../../public/char-avatar/)取图。不要用显示名或简单的小写转换推算全部文件名。
 
-[知识清单](knowledge/manifest.json)收录 184 个角色和 3 篇文章。角色 JSON 使用 `source`、`flavor` 和 `sections`，保留修订来源。清单统计的游玩、伪装、对抗建议覆盖数分别为 132、89、43，部分章节留空。阅读与搜索见[百科参考](../../docs/reference/ui/wiki.md)，旧版资料结构和来源审计见[项目演进与重大决策备忘录](../../docs/records/README.md)。
+[知识清单](knowledge/manifest.json)收录 185 个角色和 3 篇文章。角色 JSON 使用 `source`、`flavor` 和 `sections`，保留修订来源。清单统计的游玩、伪装、对抗建议覆盖数分别为 132、89、43，部分章节留空。阅读与搜索见[百科参考](../../docs/reference/ui/wiki.md)，旧版资料结构和来源审计见[项目演进与重大决策备忘录](../../docs/records/README.md)。
 
 ## 相克规则
 
@@ -27,8 +27,8 @@
 
 | 目录 | 加载器 | 当前覆盖 |
 | --- | --- | --- |
-| [role-strategies](role-strategies/) | `loadRoleStrategies` | 185 份，含 184 个角色和 `unknown`，其中华灯 47 份为空 |
-| [role-actions](role-actions/) | `loadRoleActions` | 104 份，其中华灯 27 份为空 |
+| [role-strategies](role-strategies/) | `loadRoleStrategies` | 186 份，含 185 个角色和 `unknown`，其中华灯 47 份和失忆者 1 份为空 |
+| [role-actions](role-actions/) | `loadRoleActions` | 105 份，其中华灯 27 份和失忆者 1 份为空 |
 | [storyteller-roles](storyteller-roles/) | `loadStorytellerRoles` | 41 张导演卡，均有正文 |
 | [personas](personas/) | `loadPersonas` | 16 张人设卡，均有正文 |
 

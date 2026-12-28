@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { officialCharacters } from '@ticktale/characters';
+import { privateForms, publicForms } from '@ticktale/characters/reference';
 import { declarationCanInterrupt, declarationStages } from '@ticktale/core';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import type { DayStage, RoomSnapshot } from '../../src/features/game/model';
@@ -25,18 +26,21 @@ it.each(policies)('matches the registered windows for $id across player and live
   const { role, id, claim } = policy;
   const roleId = role === 'Damsel' ? 'Poisoner' : role === 'Shusheng' ? 'Imp' : role === 'Xizi' ? 'Legion' : role;
   const formula = id.split('-')[1];
-  const dead = role === 'Moonchild' || role === 'Klutz';
+  const masked = [...privateForms, ...publicForms].some(form => id === form);
+  const dead = role === 'Moonchild' || role === 'Klutz' || id === 'publicAfterDeath';
   const base = playerSnapshot({ round: 1, phase: 'day', executedToday: true, myRole: { roleId, faction: 'good' },
     nomination: { actorId: 's2', targetId: 's1', order: [], cursor: 0, votes: {} },
     script: { ...setup.script, roles: [role, ...(formula ? [publicRoleDescription(formula)!.id] : [])] },
     dayAbilities: [{ role: formula ? role.toLowerCase() : id, epoch: 'first', remaining: 1,
-      guessRole: formula ?? (role === 'Shusheng' ? id : undefined) }],
+      guessRole: formula ?? (role === 'Shusheng' ? id : undefined) },
+      // Isolate this action from the independent daily guess.
+      ...(masked ? [{ role: 'amnesiac', epoch: 'first', remaining: 0 }] : [])],
   });
   if (dead) {
     base.seats = base.seats.map(s => s.id === base.selfSeatId ? { ...s, alive: false } : s);
     base.dawn = { day: 1, deathIds: ['s1'] };
   }
-  expect(scriptPublicClaimRoles(base)).toEqual(claim ? [role] : []);
+  expect(scriptPublicClaimRoles(base)).toEqual(claim && !masked ? [role] : []);
   if (formula) {
     const spent = { ...base, dayStage: 'complete' as const, dayAbilities: [{ ...base.dayAbilities![0]!, remaining: 0 }] };
     expect(ownDayAbilityKinds(spent)).toEqual([]);
@@ -44,7 +48,7 @@ it.each(policies)('matches the registered windows for $id across player and live
   }
   for (const dayStage of stages) {
     const snapshot: RoomSnapshot = { ...base, dayStage };
-    const expected = policy.stages.includes(dayStage) ? [role] : [];
+    const expected = policy.stages.includes(dayStage) ? [masked ? id : role] : [];
     expect(ownDayAbilityKinds(snapshot).map(dayRole), dayStage).toEqual(expected);
     expect(seatDayAbilityKinds({ ...snapshot, viewer: 'storyteller' }).map(dayRole), dayStage).toEqual(expected);
     for (const viewer of ['spectator', 'storyteller'] as const) {

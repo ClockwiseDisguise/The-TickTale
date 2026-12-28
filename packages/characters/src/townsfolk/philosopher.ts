@@ -3,6 +3,7 @@ import { defineCharacter } from '../define-character.js';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { knowledgeWindow } from '../ability/day-knowledge.js';
 import { continuesAfterDeath } from '../ability/granted-lifecycle.js';
+import { comesFromGrantedRole } from '../interactions/granted-source.js';
 
 interface Record {
   role: string;
@@ -62,7 +63,8 @@ async function act(ctx: NightContext): Promise<void> {
   if (record(ctx)) return;
   if (!ctx.self.alive || (ctx.state.usesRemaining?.philosopher ?? 1) <= 0) return;
   await ctx.action.run('gainAbility', async () => {
-    const candidates = ctx.scriptRoles.filter(r => r.team === 'townsfolk' || r.team === 'outsider');
+    const candidates = ctx.scriptRoles.filter(r => (r.team === 'townsfolk' || r.team === 'outsider')
+      && !comesFromGrantedRole(ctx, r.id));
     const selected = await ctx.choose.role({
       prompt: '哲学家：选择一个善良角色以获得其能力，或留空保留机会',
       candidates: candidates.map(r => ({ id: r.id, team: r.team, name: r.id })),

@@ -1,4 +1,5 @@
 import { roleById } from '../../../shared/roles/catalog';
+import { MaskedAction, isMaskedAction, maskedActionAvailable, type MaskedActionKind } from '../amnesiac/MaskedAction';
 import type { DayClaimCommand, RoomSnapshot } from '../model';
 import type { PanelProps } from '../panels/types';
 import { ClaimCard } from './ClaimCard';
@@ -6,7 +7,7 @@ import type { DayRecording } from './DayForm';
 import { PUBLIC_CLAIM_ROLE_IDS, ownAlchemistGuess, unavailableReason, type PublicClaimRoleId } from './declarations';
 import { isPrivateVisit, visitCompleted, visitWindow, PrivateVisit, VisitFields, type PrivateVisitKind } from './PrivateVisit';
 
-export type DayAbilityKind = PrivateVisitKind | Exclude<PublicClaimRoleId, 'Damsel'> | 'DamselGuess';
+export type DayAbilityKind = PrivateVisitKind | Exclude<PublicClaimRoleId, 'Damsel'> | 'DamselGuess' | MaskedActionKind;
 
 export function dayRole(kind: DayAbilityKind) {
   return kind === 'DamselGuess' ? 'Damsel' : kind;
@@ -48,6 +49,7 @@ export function seatDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
   }
   for (const ability of snapshot.dayAbilities ?? []) {
     if (ability.remaining <= 0 || ability.usedToday) continue;
+    if (candidates.size && isMaskedAction(ability.role) && maskedActionAvailable(snapshot, ability.role)) kinds.push(ability.role);
     if (ability.role === 'xiziDeath' && visitWindow(snapshot, 'Xizi')) kinds.push('Xizi');
     if (me.alive && ability.role === 'shusheng' && ability.guessRole === 'shusheng' && visitWindow(snapshot, 'Shusheng')) kinds.push('Shusheng');
   }
@@ -64,6 +66,7 @@ type DayCardProps = Pick<PanelProps, 'snapshot' | 'begin'> & { kind: DayAbilityK
 
 export function DayAbilityCard(props: DayCardProps) {
   const { kind, snapshot, begin, recording, send } = props;
+  if (isMaskedAction(kind)) return <MaskedAction kind={kind} snapshot={snapshot} begin={begin} recording={recording} send={send} />;
   if (isPrivateVisit(kind)) {
     return props.recording
       ? <VisitFields snapshot={snapshot} kind={kind} begin={begin} recording={props.recording}

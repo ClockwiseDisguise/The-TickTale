@@ -2,7 +2,8 @@ import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core
 import { journalRoleId, journalRoleName, renderInformation, renderJournalEntry } from './journalRendering';
 import { playerName } from '../text/playerName';
 import { organGrinderChoice, rolePresentation } from '../actions/roleCopy';
-import { alchemistReceipt, informationPlayerNames, unhandledInformation } from '@ticktale/characters/reference';
+import { amnesiacSummary, isAmnesiacInformation } from '../amnesiac/copy';
+import { alchemistReceipt, anonymousClaimText, informationPlayerNames, unhandledInformation } from '@ticktale/characters/reference';
 import { verdictReasonText } from '@ticktale/characters/journal-text';
 
 export interface JournalReader {
@@ -84,6 +85,7 @@ export function informationText(message: GameInformation, recipient?: number, re
   const names = (players: readonly { seat: number }[]) => joinList(informationPlayerNames(players, name));
   const receipt = () => renderInformation(message, name).replace(/[。]+$/u, '');
   const isSelf = recipient === undefined || recipient === reader.selfSeat;
+  if (isAmnesiacInformation(message)) return receipt();
   switch (message.type) {
     case 'secretWord': return `秘密词是「${message.word}」`;
     case 'langzhongWord': return `能力提示词为「${message.word}」`;
@@ -406,6 +408,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
           return `${actor}公开猜测，${claim.guesses.map(guess => `${name(guess.target.seat)}是${journalRoleName(guess.role)}`).join('，')}。`;
         case 'teamGuess': return `${actor}公开猜测，${claim.guesses.map(guess => `${name(guess.target.seat)}是${guess.team === 'demon' ? '恶魔' : '爪牙'}`).join('，')}。`;
         case 'custom': {
+          const action = anonymousClaimText(claim, name, journalRoleName);
+          if (action) return actor + action + '。';
           if (claim.tag.startsWith('alchemist-')) return renderJournalEntry(entry, seat => seat === event.seat ? actor : name(seat));
           const klutzSeat = claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? Number(claim.text) : undefined;
           if (klutzSeat !== undefined) return `${asRole('klutz')}公开选择${name(klutzSeat)}。`;
@@ -435,6 +439,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     case 'information.received': {
       const person = subject(event.recipientSeat, event.displayRole, reader);
       const message = event.actualMessage;
+      if (isAmnesiacInformation(message)) return amnesiacSummary(person, message, name);
       if (message.type === 'balloonistPlayer') return `${person}得知的玩家是${name(message.player.seat)}。`;
       if (message.type === 'madnessAlignment') return `${person}须疯狂地证明${name(message.player.seat)}属于${factionName(message.alignment)}阵营。`;
       if (message.type === 'roleInPlay' && event.displayRole?.toLowerCase() === 'alchemist') {

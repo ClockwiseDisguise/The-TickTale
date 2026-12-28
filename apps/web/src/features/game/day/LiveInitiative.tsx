@@ -3,6 +3,7 @@ import { Megaphone } from 'lucide-react';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import type { GameDto } from '@ticktale/protocol';
 import { useLive } from '../../single-player/live-storytelling/context';
+import { isMaskedAction, maskedActionTitle } from '../amnesiac/MaskedAction';
 import { isStoryteller, remoteWriteBlocked, type DayClaimCommand, type RoomSnapshot } from '../model';
 import type { PanelProps } from '../panels/types';
 import { playerName } from '../text/playerName';
@@ -46,7 +47,7 @@ export type LiveDayCard = { id: string; kind: 'initiative'; source: SeatOptions;
 export function liveDayGroups(choices: SeatOptions[]) {
   return choices.flatMap(source => source.kinds.map(ability => {
     const roleId = dayRole(ability);
-    const label = roleById(roleId)?.name ?? roleId;
+    const label = isMaskedAction(ability) ? maskedActionTitle : roleById(roleId)?.name ?? roleId;
     const id = `live-day:${source.seat.number}:${ability}`;
     return {
       id, label, seatNumber: source.seat.number, roleId, isStatic: true,

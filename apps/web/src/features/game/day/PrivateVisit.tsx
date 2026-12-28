@@ -6,6 +6,8 @@ import { remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { NightInformation } from '../night/types';
 import { ChoiceResultCard } from '../night/NightInformation';
 import type { PanelProps } from '../panels/types';
+import { amnesiacGuess } from '../amnesiac/Guess';
+import { privateVisitInputs } from './dayCommand';
 import { PlayerSelection } from '../selection/SelectionChoices';
 import { RoleName } from '../text/GameText';
 import { useDaySubmission } from './useDaySubmission';
@@ -20,6 +22,7 @@ const visits = {
     key: 'artist', receipt: 'artistAnswer', submit: '向说书人提问',
     prompt: '你想问说书人哪个是非问题？', summary: '你的问题',
   },
+  Amnesiac: amnesiacGuess,
   Puzzlemaster: {
     key: 'puzzlemaster', receipt: 'puzzlemasterDemon', submit: '提交醉酒猜测',
     prompt: '你猜谁因你而醉酒？', summary: '你猜测的玩家',
@@ -29,7 +32,7 @@ const visits = {
     prompt: '你猜谁是书生？可以猜已死亡的玩家。所有恶魔共用一次机会，猜对后当晚可额外选择一名玩家使其死亡。', summary: '你猜测的书生',
   },
   Savant: {
-    key: 'savant', receipt: 'savantStatements', submit: '私访说书人',
+    key: 'savant', receipt: 'savantStatements', submit: '私访说书人', daily: true, completed: '今天已收到两条消息',
     prompt: '今天想听说书人的两条消息吗？', summary: '今天的两条消息',
   },
   Fisherman: {
@@ -39,6 +42,7 @@ const visits = {
 } as const;
 
 const recordingPrompt = {
+  Amnesiac: amnesiacGuess.recordingPrompt,
   Xizi:'记录该玩家私下请求今晚死亡。',
   Artist: '记录玩家提出的是非问题。', Puzzlemaster: '选择玩家猜测的醉酒对象。',
   Shusheng: '选择恶魔猜测的书生，可以选择已死亡的玩家。',
@@ -57,11 +61,11 @@ function readVisit(value: unknown, key: Visit['key']): Visit | undefined {
   if (!value || typeof value !== 'object' || !('type' in value) || value.type !== 'privateVisit'
     || !('key' in value) || value.key !== key || !('intentId' in value) || typeof value.intentId !== 'string') return;
   const visit: Visit = { type: 'privateVisit', key, intentId: value.intentId };
-  if (key === 'artist') {
+  if (privateVisitInputs[key] === 'question') {
     if (!('text' in value) || typeof value.text !== 'string' || !value.text.trim()) return;
     visit.text = value.text;
   }
-  if (key === 'puzzlemaster' || key === 'shusheng') {
+  if (privateVisitInputs[key] === 'seat') {
     if (!('id' in value) || typeof value.id !== 'string' || !value.id) return;
     visit.id = value.id;
   }
@@ -76,14 +80,15 @@ export function visitCompleted(snapshot: Props['snapshot'], role: PrivateVisitKi
   // contain the authorized card before (or without) its journal page.
   if (meta) return meta.remaining <= 0 || !!meta.usedToday;
   if (role === 'Shusheng' || role === 'Xizi') return true;
+  const daily = 'daily' in copy && copy.daily;
   const delivered = (info?: NightInformation) =>
-    info?.messageType === copy.receipt && (role !== 'Savant' || info.round === snapshot.round);
+    info?.messageType === copy.receipt && (!daily || info.round === snapshot.round);
   return delivered(snapshot.myAction?.information)
     || !!snapshot.nightInformation?.some(delivered)
     || !!snapshot.actionHistory?.some(action => delivered(action.information))
     || snapshot.journal.some(({ day, event }) =>
       event.type === 'information.received' && event.recipientSeat === seat?.number && event.actualMessage.type === copy.receipt
-      && (role !== 'Savant' || day === snapshot.round));
+      && (!daily || day === snapshot.round));
 }
 
 export function visitWindow(snapshot: RoomSnapshot, role: PrivateVisitKind) {
@@ -132,15 +137,16 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
   const blocked = !!used || waiting || !!recording?.busy || snapshot.paused || remoteWriteBlocked(snapshot)
     || !!(snapshot.pendingDeclaration || snapshot.pendingDeclarationReview);
   const seated = snapshot.seats.filter(seat => seat.playerId).map(seat => seat.id);
-  const choosingPlayer = kind === 'Puzzlemaster' || kind === 'Shusheng';
+  const choosingPlayer = privateVisitInputs[copy.key] === 'seat';
   const targetLabel = kind === 'Shusheng' ? '猜测的书生' : '猜测的醉酒玩家';
-  const ready = kind === 'Artist' ? !!question.trim() : !choosingPlayer || seated.includes(target);
+  const needsText = privateVisitInputs[copy.key] === 'question';
+  const ready = needsText ? !!question.trim() : !choosingPlayer || seated.includes(target);
 
   function submit() {
     if (blocked || (visit ? !failed : !ready)) return;
     const request: Visit = visit ?? {
       type: 'privateVisit', key: copy.key, intentId: crypto.randomUUID(),
-      ...(kind === 'Artist' ? { text: question.trim() } : choosingPlayer ? { id: target } : {}),
+      ...(needsText ? { text: question.trim() } : choosingPlayer ? { id: target } : {}),
     };
     if (recording) {
       if (last && last.text === request.text && last.id === request.id) request.intentId = last.intentId;
@@ -149,8 +155,9 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
     submitVisit(request);
   }
 
-  const choice = used ? null : kind === 'Artist'
+  const choice = used ? null : needsText
     ? visit ? <p className="public-declaration__text">{visit.text}</p>
+      : 'Input' in copy ? <copy.Input snapshot={snapshot} question={question} setQuestion={setQuestion} disabled={blocked} />
       : <label className="game-field"><span>提问内容</span>
           <textarea rows={3} maxLength={4096} value={question} disabled={blocked} onChange={event => setQuestion(event.target.value)} />
         </label>
@@ -160,7 +167,7 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
             label={`选择${targetLabel}`} disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
       : null;
 
-  const status = used ? kind === 'Xizi' ? '已请求今晚死亡' : kind === 'Savant' ? '今天已收到两条消息' : kind === 'Shusheng' ? '你已提交猜测' : '本局已使用这项能力'
+  const status = used ? 'completed' in copy ? copy.completed : kind === 'Xizi' ? '已请求今晚死亡' : kind === 'Shusheng' ? '你已提交猜测' : '本局已使用这项能力'
     : visit && !failed ? kind === 'Xizi' ? '等待今晚处理' : kind === 'Shusheng' ? '正在记录猜测' : '等说书人回复'
     : waiting ? '请等这轮提名结束后再私访' : undefined;
   const prompt = recording ? recordingPrompt[kind] : <>

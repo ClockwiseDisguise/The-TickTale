@@ -52,6 +52,17 @@ it('不丢失艺术家的原问题和未知回答，博学者的两条信息独�
   expect(within(statements).getByText('没有人中毒。')).toBeTruthy();
 });
 
+it('现场展示失忆者线索及反馈时不补上能力来源', () => {
+  expect(heldResult({ type: 'amnesiacClue', value: 0 }, 'empath').textContent).toBe('你得到的数字是「0」。');
+  expect(heldResult({ type: 'amnesiacClue', value: false }, 'fortuneteller').textContent).toBe('你得到的回答是「否」。');
+  const lines = heldResult({ type: 'amnesiacClue', lines: ['一条提示', '另一条提示'] }, 'savant');
+  expect(lines.textContent).toMatch(/一条提示.*另一条提示/);
+  expect(lines.textContent).not.toContain('博学者');
+  const result = heldResult({ type: 'amnesiacFeedback', question: '我能保护别人', feedback: 'correct' }, 'monk');
+  expect(result.textContent).toMatch(/我能保护别人.*猜中.*你准确地猜出了自己的能力/);
+  expect(result.textContent).not.toContain('僧侣');
+});
+
 it('炼金术士得知的是配方或能力，不能把它解释成爪牙在场', () => {
   const received = heldResult({ type: 'roleInPlay', role: 'witch' }, 'alchemist').textContent;
   expect(received).toMatch(/获得.*女巫.*能力/);

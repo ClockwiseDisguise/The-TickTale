@@ -1,6 +1,8 @@
 import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
+import { isAmnesiacInformation, isGuessFeedback } from '@ticktale/characters/reference';
 
 function informationSeats(message: GameInformation): number[] {
+  if (isAmnesiacInformation(message)) return isGuessFeedback(message) ? [] : message.targets?.map(player => player.seat) ?? [];
   switch (message.type) {
     case 'alignmentPlayers': return message.players.map(player => player.seat);
     case 'abilityChoice': return message.players.map(player => player.seat);

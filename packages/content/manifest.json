@@ -1,16 +1,17 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-27.1",
+  "version": "content-2026-12-28.1",
   "knowledge": {
-    "version": "wiki-2026-12-28.1",
-    "digest": "efc4d10ef398710412ac7a7de0107e23061d0cdf41c8c81f72655d9b6049ac0d"
+    "version": "wiki-2026-12-28.2",
+    "digest": "19bd5fd0a609cc804044111c0081514ec0aed448fc44070cfa88df2b3a3f6b14"
   },
-  "roleCatalogueVersion": "roles-2026-12-27.1",
+  "roleCatalogueVersion": "roles-2026-12-28.1",
   "roleActions": [
     "acrobat",
     "alchemist",
     "alhadikhia",
     "alsaahir",
+    "amnesiac",
     "artist",
     "assassin",
     "banshee",
@@ -160,6 +161,7 @@
     "alchemist",
     "alhadikhia",
     "alsaahir",
+    "amnesiac",
     "artist",
     "assassin",
     "balloonist",

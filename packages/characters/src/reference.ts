@@ -1,7 +1,10 @@
 import { publicRoleDescription } from '@ticktale/content/roles';
 import type { GameInformation } from '@ticktale/core';
 import { alchemistHasNoBorrowedAbility } from './interactions/alchemist/ability-policy.js';
+import { isAmnesiacInformation, renderAmnesiacInformation } from './amnesiac/feedback.js';
 
+export { amnesiacFeedback, guessFeedbackType, isAmnesiacInformation, isAmnesiacKind, isGuessFeedback } from './amnesiac/feedback.js';
+export { anonymousClaimText, isMaskedForm, privateForms, publicForms } from './amnesiac/forms.js';
 export { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
 export { currentCannibalVoteGrant } from './interactions/cannibal/butler-policy.js';
 
@@ -32,6 +35,7 @@ export function unhandledInformation(_message: never): never {
 
 /** The receipt records what was delivered, independently of any mechanism reference or current role. */
 export function renderInformation(message: GameInformation, name = defaultName): string {
+  if (isAmnesiacInformation(message)) return renderAmnesiacInformation(message, name, roleName);
   switch (message.type) {
     case 'nightWake': return `你看到${name(message.seat)}醒来。`;
     case 'abilityState': return message.permanent ? '你没有能力。此后即使换角也不会恢复。' : message.active ? '你的能力现已恢复。' : '你的能力现已失效。';

@@ -121,6 +121,7 @@ import { juggler } from './townsfolk/juggler.js';
 import { sage } from './townsfolk/sage.js';
 import { snakeCharmer } from './townsfolk/snake-charmer.js';
 import { philosopher } from './townsfolk/philosopher.js';
+import { amnesiac } from './amnesiac/index.js';
 import { mutant } from './outsiders/mutant.js';
 import { sweetheart } from './outsiders/sweetheart.js';
 import { barber } from './outsiders/barber.js';
@@ -286,6 +287,7 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
   sage,
   snakeCharmer,
   philosopher,
+  amnesiac,
   mutant,
   sweetheart,
   barber,

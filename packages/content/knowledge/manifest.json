@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-28.1",
+  "version": "wiki-2026-12-28.2",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -1532,6 +1532,12 @@
       "checkedAt": "2026-12-18",
       "sections": {}
     },
+    "Amnesiac": {
+      "url": "https://wiki.bloodontheclocktower.com/index.php?title=Amnesiac&oldid=3587",
+      "revisionId": 3587,
+      "checkedAt": "2026-12-28",
+      "sections": {}
+    },
     "Banxian": {
       "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%8D%8A%E4%BB%99&oldid=6217",
       "revisionId": 6217,
@@ -1824,10 +1830,10 @@
     }
   },
   "coverage": {
-    "roles": 184,
+    "roles": 185,
     "articles": 3,
-    "flavors": 184,
-    "examples": 184,
+    "flavors": 185,
+    "examples": 185,
     "plays": 132,
     "bluffs": 89,
     "counters": 43
@@ -1968,6 +1974,7 @@
     "roles/Zealot.json": "c183fc52f261a69219ef60d28685851d15dc86e8ee6d82a29a3216f93c7f1e56",
     "roles/Wraith.json": "6df4fc74506e3e0fc387611070835cb8b3f35f687ff5bafe1991665999e41a67",
     "roles/Riot.json": "4d4ff38eb041513534d6550db46691a62429b26acf839271f107eacf0d286dba",
+    "roles/Amnesiac.json": "d90e34f8c2160ab6cf9a27d145a0c6deae4cbe6a6a54751b0b1820186f6b14e5",
     "roles/Banxian.json": "9d3ad2744703904411e0d350c006b6c916e263918389d2968ce7713b545c11a6",
     "roles/Bianlianshi.json": "1f21ba019faa75a2b04125793128a39b2d90a41d021f2d73910b4452990a19f5",
     "roles/Dianxiaoer.json": "951caa8cf57307fc4356dd9bc6886df42da089c4cdc98e1fc6b37bc1b5d9ea8f",
@@ -2020,9 +2027,9 @@
     "articles/rules.json": "46888f65ab2008df9cacb6decbdd4408b5f56c1f63add80322f6b3395b343f19",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
     "articles/guide.json": "7a5b5645d9e1ebe3f03801014ca0cb6722470602875cdedc32787bab478e1ae4",
-    "roles-index.json": "2f7fc9f1a1311300982ba476c51110711d54a3b0454d562cddfc73ff4cded010",
-    "role-catalogue": "0ae38958526b89117a469e9d475666a77f2d37c58f5d0602ea0bcf55a18dd5a8",
+    "roles-index.json": "a9be8a5fa4976f3d20806e0acb1ee15d8411a2fccd63857c3df12f66315d8c47",
+    "role-catalogue": "416df6a475a29abc8276c2e09b9f3a47769c21e9dc3d0e322e4c28c34c04feb1",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "efc4d10ef398710412ac7a7de0107e23061d0cdf41c8c81f72655d9b6049ac0d"
+  "sha256": "19bd5fd0a609cc804044111c0081514ec0aed448fc44070cfa88df2b3a3f6b14"
 }

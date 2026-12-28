@@ -1,4 +1,4 @@
-import { grimoireEntryAllowed, grimoireOutcomeReason, type GrimoireSeat, type JournalEntry, type JournalEvent } from '@ticktale/core';
+import { disclosedJournal, grimoireEntryAllowed, grimoireOutcomeReason, type GrimoireSeat, type JournalEntry, type JournalEvent } from '@ticktale/core';
 
 // 原日志、普通玩家的日志流和魔典不共享游标、编号或缓存。只保留原文案所需的关联。
 export function projectGrimoireLog(entries: readonly JournalEntry[], players: readonly GrimoireSeat[]): JournalEntry[] {
@@ -53,7 +53,7 @@ export function projectGrimoireLog(entries: readonly JournalEntry[], players: re
   }
 
   const candidates: JournalEntry[] = [];
-  for (const raw of entries) {
+  for (const raw of disclosedJournal(entries)) {
     const { event, actorSeat } = raw;
     const actionId = raw.actionId ?? raw.presentation?.actionId;
     if (actionId && event.type === 'action.started') {

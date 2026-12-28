@@ -24,7 +24,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
   const sealedWindow = new Map<string, string>();
   const seats = new Map<number, Map<string, Card>>();
   const decisions = new Map<string, { truth: Card; own?: Card }>();
-  const actions = new Map<string, { role?: string; actor?: number; ownerRoleId?: string; ownerKnownRoleId?: string; system?: true; ref: ActionPresentationRef }>();
+  const actions = new Map<string, { role?: string; actor?: number; ownerRoleId?: string; ownerKnownRoleId?: string; system?: true; privateAbility?: true; ref: ActionPresentationRef }>();
   const seen = new Set<string>();
   const delivered = new Set<string>();
   // The same receipt has a seat-local ID during play and a canonical ID after reveal.
@@ -89,7 +89,8 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const selection: CardContent = { type: 'selection', seats: [], roles: [], ...(source.prompt ? { prompt: source.prompt } : {}) };
     // The player owns the command. Only the host gets the parent ability's identity.
     const parentRole = actions.get(ref.actionId)?.role;
-    const hostRole = source.systemId ? undefined : source.grantedByOther && parentRole ? parentRole : source.roleId ?? parentRole;
+    const hostRole = source.systemId ? undefined
+      : (source.grantedByOther || actions.get(ref.actionId)?.privateAbility) && parentRole ? parentRole : source.roleId ?? parentRole;
     const host = truth.get(key) ?? build(key, ref, clock, selection, { ...source, roleId: hostRole });
     if (clock.dealing) dealingChoices.add(host.cardId);
     if (decision.group?.visibility === 'sealed' && decision.ownerSeat !== 0) sealedWindow.set(host.cardId, decision.group.id);
@@ -195,7 +196,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
     const key = keyOf(ref);
     const clock = { phase: entry.phase, day: entry.day };
     if (event.type === 'action.started' && entry.actionId) {
-      actions.set(entry.actionId, { role: event.system ? undefined : event.role, system:event.system, actor: entry.actorSeat,
+      actions.set(entry.actionId, { role: event.system ? undefined : event.role, system:event.system, actor: entry.actorSeat, privateAbility: entry.privateAbility,
         ...(entry.actorSeat === undefined ? {} : { ownerRoleId: event.sourceRole ?? actual(entry.actorSeat), ownerKnownRoleId: perceived(entry.actorSeat) }), ref });
       return;
     }
