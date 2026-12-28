@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, ChevronDown, CircleUserRound, LogOut, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
+import { ArrowLeft, ChevronDown, CircleUserRound, LogOut, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
 import { NoticeBell } from '../../features/notices/Notices';
 import { FriendEntry } from '../../features/friends/FriendEntry';
 import { clearRemarks, useRemarkSync } from '../../features/friends/remarkStore';
@@ -8,7 +8,7 @@ import type { UserProfile } from '../../shared/types';
 import { Avatar } from '../../shared/ui/Avatar';
 
 export type AccountMenuProps = {
-  profile: UserProfile; onProfile: () => void; onSettings?: () => void; onLogout: () => void; onFriends?: () => void; onAdmin?: () => void; onWelcome?: () => void;
+  profile: UserProfile; onProfile: () => void; onSettings?: () => void; onLogout: () => void; onFriends?: () => void; onAdmin?: () => void;
 };
 
 export function AppHeader({ profile, onHome, onLogin, onReturn, returnLabel, notices, ...menu }: Omit<AccountMenuProps, 'profile'> & {
@@ -33,12 +33,12 @@ export function AppHeader({ profile, onHome, onLogin, onReturn, returnLabel, not
   </header>;
 }
 
-export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriends, onAdmin, onWelcome, compact }: AccountMenuProps & { compact?: boolean }) {
+export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriends, onAdmin, compact }: AccountMenuProps & { compact?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const counts = useFriendNotifications(!profile.guest && !!onFriends);
+  const counts = useFriendNotifications(!profile.guest && onFriends ? profile.id : undefined);
   useRemarkSync(profile.guest ? null : profile.id);
   useEffect(() => { if (profile.guest) clearRemarks(); }, [profile.guest]);
   const name = profile.guest ? `${profile.displayName} · 游客` : profile.displayName;
@@ -71,7 +71,6 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriend
           {!profile.guest && <>
           {onFriends && <FriendEntry key={profile.id} counts={counts} onOpen={() => { setMenuOpen(false); onFriends(); }} />}
           <button type="button" onClick={() => { setMenuOpen(false); onProfile(); }}><UserRound size={17} />个人主页</button>
-          {onWelcome && <button type="button" onClick={() => { setMenuOpen(false); onWelcome(); }}><BookOpen size={17} />新手向导</button>}
           {onSettings && <button type="button" onClick={() => { setMenuOpen(false); onSettings(); }}><Settings size={17} />设置</button>}
           {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else location.hash = 'admin'; }}><ShieldEllipsis size={17} />后台管理</button>}
           </>}

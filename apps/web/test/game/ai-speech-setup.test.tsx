@@ -40,10 +40,10 @@ it('keeps start available during maintenance and removes the notice and its deta
   fireEvent.click(screen.getByRole('button', { name: '开始对局' }));
   expect(store.commands).toEqual([{ type: 'distribute' }]);
   fireEvent.click(screen.getByText(summary));
-  expect(screen.getByRole('dialog', { name: '公告与更新' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: '通知' })).toBeTruthy();
   for (const phase of ['setup', 'night', 'day'] as const) {
     act(() => store.replace({ ...setup, phase, rolesDealt: true, canStartGame: false }));
-    expect(screen.queryByRole('dialog', { name: '公告与更新' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '通知' })).toBeNull();
     expect(screen.queryByText('计划维护时段')).toBeNull();
   }
   act(() => store.replace({ ...setup, phase: 'day', dayStage: 'vote', rolesDealt: true, canStartGame: false }));

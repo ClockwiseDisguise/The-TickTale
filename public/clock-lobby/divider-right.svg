@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="310" height="48" viewBox="0 0 310 48">
+  <defs>
+    <linearGradient id="fade">
+      <stop stop-color="#c0c0c0" stop-opacity="0"/>
+      <stop offset="1" stop-color="#c0c0c0"/>
+    </linearGradient>
+    <linearGradient id="line" href="#fade" x1="6%"/>
+    <linearGradient id="star" href="#fade" x1="-6%" x2="105%"/>
+    <filter id="shadow" filterUnits="userSpaceOnUse" x="0" y="0" width="310" height="48">
+      <feDropShadow dx="0" dy="8" stdDeviation="3" flood-opacity=".25"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <path fill="url(#line)" d="M18 24.25 173.5 23.45V25Z"/>
+    <path fill="url(#fade)" fill-rule="evenodd"
+          d="M183.5 24.25a5.25 5.25 0 1 1-10.5 0 5.25 5.25 0 1 1 10.5 0Z
+             M181.5 24.25a3.25 3.25 0 1 1-6.5 0 3.25 3.25 0 1 1 6.5 0Z"/>
+    <path fill="url(#fade)"
+          d="M183.5 23.45H212a2.5 2.5 0 1 1 0 1.55h-28.5Z"/>
+    <path fill="url(#star)"
+          d="M223 24.25C247 21 247 22 251.25 8.5
+             C255 21 254 20.5 267.5 24.25
+             C254 28 255 27 251.25 39.5
+             C247 26 247 27.5 223 24.25Z"/>
+    <path fill="url(#fade)"
+          d="M280 24.25C289.5 21.5 289 23 291.25 13
+             C293.5 23 293 21.5 302.5 24.25
+             C293 27 293.5 25.5 291.25 35.5
+             C289 25.5 289.5 27 280 24.25Z"/>
+  </g>
+</svg>

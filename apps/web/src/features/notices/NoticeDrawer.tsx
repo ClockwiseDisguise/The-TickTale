@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, Link2, RefreshCw, ScrollTex
 import { compareNoticeOrder, formatNoticeTime, type Notice } from '@ticktale/protocol';
 import { NoticeArticle, noticeLabels, NoticeMeta } from './NoticeArticle';
 import type { useNoticeMarks, useNotices } from './useNotices';
+import type { FriendNotifications } from '../friends/useFriendNotifications';
 
 const filters = { all: '全部', ...noticeLabels };
 type Filter = keyof typeof filters;
@@ -26,7 +27,8 @@ function related(item: Notice, record: Notice) {
     || (record.kind === 'release' && record.maintenanceId === item.id);
 }
 
-export function NoticeDrawer({ view, change, close, feed, marks }: {
+export function NoticeDrawer({ view, change, close, feed, marks, counts, onPending }: {
+  counts: FriendNotifications; onPending(tab: keyof FriendNotifications): void;
   view: NoticeView; change(next: NoticeView): void; close(): void;
   feed: ReturnType<typeof useNotices>; marks: ReturnType<typeof useNoticeMarks>;
 }) {
@@ -38,6 +40,7 @@ export function NoticeDrawer({ view, change, close, feed, marks }: {
   const list = notices.filter(n => view.filter === 'all' || view.filter === n.kind)
     .sort((a, b) => compareNoticeOrder(a, b, now));
   const unavailable = failed || fallback;
+  const pending = (['requests', 'invitations'] as const).filter(tab => view.filter === 'all' && counts[tab] > 0);
   useLayoutEffect(() => {
     const el = dialog.current!;
     const previous = document.activeElement;
@@ -57,7 +60,7 @@ export function NoticeDrawer({ view, change, close, feed, marks }: {
     else if (selected) marks.markRead([selected]);
   }, [view.id, selected, list, marks]);
 
-  return <dialog ref={dialog} className="notice-drawer" aria-label="公告与更新"
+  return <dialog ref={dialog} className="notice-drawer" aria-label="通知"
     onKeyDown={event => event.stopPropagation()}
     onCancel={event => { event.preventDefault(); close(); }}
     onClick={event => {
@@ -65,8 +68,8 @@ export function NoticeDrawer({ view, change, close, feed, marks }: {
     }}>
     <header className="notice-head">
       {view.id ? <button type="button" className="notice-back" onClick={() => change({ ...view, id: undefined })}><ArrowLeft size={18} />返回列表</button>
-        : <h2>公告与更新</h2>}
-      <button type="button" className="notice-close" aria-label="关闭公告与更新" onClick={close}><X size={21} /></button>
+        : <h2>通知</h2>}
+      <button type="button" className="notice-close" aria-label="关闭通知" onClick={close}><X size={21} /></button>
     </header>
     {!view.id && <nav aria-label="筛选公告" className="notice-filters">
       {(Object.keys(filters) as Filter[]).map(filter => <button key={filter} type="button" aria-pressed={filter === view.filter}
@@ -83,7 +86,13 @@ export function NoticeDrawer({ view, change, close, feed, marks }: {
           onClick={() => change({ ...view, id: n.id })}><span>{n.kind === 'maintenance' ? '相关维护' : '相关更新'} · {n.title}</span><ArrowRight size={17} /></button>)}
         <CopyLink id={selected.id} key={selected.id} />
       </> : <p className="notice-empty">{loading ? '正在读取公告…' : unavailable ? '暂时无法查看这条公告。' : '这条公告不存在或已撤下。'}</p>
-        : list.length ? <ol className="notice-timeline">
+        : list.length || pending.length ? <ol className="notice-timeline">
+          {pending.map(tab => <li key={tab}>
+            <button type="button" onClick={() => onPending(tab)}>
+              <strong><i className="notice-dot" />{counts[tab]} 条{tab === 'requests' ? '好友申请' : '对局邀请'}</strong>
+              <ChevronRight className="notice-arrow" size={18} aria-hidden="true" />
+            </button>
+          </li>)}
           {list.map(n => <li key={n.id}>
             <button type="button" onClick={() => {
               position.current = scroll.current!.scrollTop;

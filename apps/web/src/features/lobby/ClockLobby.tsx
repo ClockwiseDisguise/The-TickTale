@@ -225,7 +225,7 @@ export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeR
       <div className="clock-stage__dial" style={dialStyle}><ClockDial vertical={geometry.compact} atZero={!browsing} entryNumbers={numbers} /></div>
       {browsing && <div className="clock-focus" style={focusStyle} aria-hidden="true">
         <Icon size={38} strokeWidth={1} /><span className="clock-focus__english">{entry.english}</span><strong>{entry.name}</strong><span className="clock-focus__caption">{entry.caption}</span>
-        <img src="/clock-lobby/divider-right.png" alt="" />
+        <img src="/clock-lobby/divider-right.svg" alt="" />
       </div>}
       <p className="clock-stage__signature" aria-hidden="true">CHOOSE YOUR STORY<span>转动此刻，赴约今夜。</span></p>
     </div>

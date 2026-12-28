@@ -112,14 +112,15 @@ it('validates the Cookie before restoring a remote room and never trusts a cache
   const fetcher = vi.fn(async (path: string) => {
     if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
     if (path === '/api/rooms/123456') return new Response(JSON.stringify(room));
+    if (path === '/api/notices?active=1') return new Response(JSON.stringify({ now: Date.now(), notices: [] }));
     throw new Error(`Unexpected endpoint ${path}`);
   });
   vi.stubGlobal('fetch', fetcher);
   render(<App />);
   expect(screen.queryByRole('heading', { name: /原对局页面/ })).toBeNull();
   await screen.findByRole('heading', { name: '原对局页面 · player' });
-  // 房间视图不含顶栏，恢复流程只应有会话校验与房间读取，不夹带其他请求。
-  expect(fetcher.mock.calls.map(call => String(call[0]))).toEqual(['/api/auth/me', '/api/rooms/123456']);
+  // 恢复流程先校验会话再读取房间，之后仅订阅房间内的维护公告；房间视图不含顶栏，不夹带其他请求。
+  expect(fetcher.mock.calls.map(call => String(call[0]))).toEqual(['/api/auth/me', '/api/rooms/123456', '/api/notices?active=1']);
 });
 
 it('shows the original recovery gate when the saved room is no longer available', async () => {
