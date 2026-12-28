@@ -202,13 +202,13 @@ it('saves favorites from the index and removes a previously pinned favorite in o
   expect(saves.at(-1)).toEqual({ favorites: ['tb'], pinned: [] });
 });
 
-it('keeps incomplete previews read-only and returns a deep link to the script index', async () => {
+it('keeps previews read-only and opens catalogued roles from their script', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => response({ favorites: [], pinned: [] })));
   const partial = WIKI_SCRIPTS.find(script => script.name === '窃窃私语')!;
   history.replaceState({}, '', `#wiki/scripts/${partial.id}`);
   openWiki();
-  const missing = await screen.findByRole('button', { name: '失忆者：当前版本未收录此角色。' }, { timeout: 5000 });
-  expect(missing.hasAttribute('disabled')).toBe(true);
+  const amnesiac = await screen.findByRole('button', { name: /^失忆者：/ }, { timeout: 5000 });
+  expect(amnesiac.hasAttribute('disabled')).toBe(false);
   expect(screen.queryByRole('button', { name: /收藏/ })).toBeNull();
   expect(screen.getByRole('link', { name: '查看剧本来源' }).getAttribute('href')).toBe(partial.source);
   fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
@@ -217,17 +217,23 @@ it('keeps incomplete previews read-only and returns a deep link to the script in
   fireEvent.click(screen.getByRole('button', { name: '查看游园惊梦的剧本详情' }));
   await screen.findByRole('heading', { name: '游园惊梦', level: 1 });
   expect(screen.getByText(/7–15 人/)).toBeTruthy();
-  expect(screen.getByText('当前版本暂不支持失忆者、无神论者，仅供预览。')).toBeTruthy();
+  expect(screen.queryByText(/当前版本暂不支持/)).toBeNull();
   const riot = screen.getByRole('button', { name: /^暴乱：/ });
   expect(riot.hasAttribute('disabled')).toBe(false);
   expect(riot.querySelector('img')?.getAttribute('src')).toBe('/char-avatar/Riot.webp');
-  for (const name of ['失忆者', '无神论者']) {
-    const missing = await screen.findByRole('button', { name: `${name}：当前版本未收录此角色。` }, { timeout: 5000 });
-    expect(missing.hasAttribute('disabled')).toBe(true);
+  for (const id of ['Amnesiac', 'Atheist']) {
+    const role = roleById(id)!;
+    const button = await screen.findByRole('button', { name: `${role.name}：${role.text}` }, { timeout: 5000 });
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(button.querySelector('img')?.getAttribute('src')).toBe(`/char-avatar/${id}.webp`);
   }
   expect(screen.getByRole('button', { name: '骑士：在你的首个夜晚，你会得知两名非恶魔玩家。' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '事务官：在你的首个夜晚，你会得知一名善良玩家。' })).toBeTruthy();
   expect(screen.getByRole('list', { name: '首夜行动顺序' }).textContent).toContain('骑士');
+  fireEvent.click(screen.getByRole('button', { name: /^无神论者：/ }));
+  expect(await screen.findByRole('heading', { name: '无神论者', level: 1 })).toBeTruthy();
+  expect(screen.getByRole('link', { name: '查看英文官网原文' }).getAttribute('href')).toContain('Atheist&oldid=3585');
+  expect(await screen.findByText(/只有真正发出无神论者才会移除全部爪牙和恶魔/)).toBeTruthy();
 });
 
 it('keeps an experimental role readable through the existing avatar error fallback', () => {

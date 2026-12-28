@@ -4,7 +4,9 @@ import type { DeathResolver } from '../death/death-resolver.js';
 import { findPlayer } from '../domain/game-state.js';
 import { isAliveForRules } from '../domain/player.js';
 import type { DayDelivery, GameState } from '../domain/game-state.js';
-import type { ExecutionEvent } from '../plugin/hooks.js';
+import type { ExecutionEvent, GameVerdict } from '../plugin/hooks.js';
+import { STORYTELLER_SEAT } from '../plugin/granted-ability.js';
+import type { CharacterDayAbilities } from './ability-types.js';
 import { recordGameEvent } from '../journal/index.js';
 import type { DayBus } from './day-bus.js';
 
@@ -17,6 +19,7 @@ export class ExecutionError extends Error {
 }
 
 export interface ExecutionDeps {
+  readonly storytellerExecution?: CharacterDayAbilities['storytellerExecution'];
   /** An immediately announced night execution reveals only its own target. */
   readonly announceAtNight?: boolean;
   readonly progress?: PendingExecution;
@@ -39,6 +42,8 @@ export interface PendingExecution {
 
 /** 一次处决结算的结果。 */
 export interface ExecutionSettlement {
+  /** 说书人没有玩家角色或死亡事件，处决直接产生一个独立的胜因。 */
+  readonly verdict?: GameVerdict;
   /** 被处决的座位；处决 ≠ 必然死亡，这个座位可能活下来。 */
   readonly seat: number;
   /** 被处决者最终是否真的死了（不含连锁带走的其他人）。 */
@@ -99,6 +104,15 @@ export async function executeSeat(
   deps: ExecutionDeps,
   nominatorSeat?: number,
 ): Promise<ExecutionSettlement> {
+  if (seat === STORYTELLER_SEAT && deps.storytellerExecution && state.phase === 'day') {
+    const verdict = deps.storytellerExecution(state.players);
+    if (!deps.progress?.finished) {
+      state.dayState.executedToday = true;
+      recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'execution.resolved', seat, died: false } });
+      if (deps.progress) deps.progress.finished = true;
+    }
+    return { seat, died: false, outcome: { actuallyDied: [], preventedBy: [], chainTriggered: [] }, verdict };
+  }
   const target = findPlayer(state, seat);
   if (!target) {
     throw new ExecutionError(`no player occupies seat ${seat}`);

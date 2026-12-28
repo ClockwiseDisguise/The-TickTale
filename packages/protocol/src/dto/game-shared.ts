@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { STORYTELLER_SEAT } from '@ticktale/core';
 import { visibleTextSchema } from '../schemas/common.js';
 import { seatSchema } from './room.js';
 export const roleIdSchema = z.string().min(1).max(64).regex(/^[a-z][a-z0-9_-]*$/);
 export const voteVisibilitySchema = z.enum(['public', 'blind']);
-const nominationSeats = { nominator: seatSchema, nominee: seatSchema };
+export const nomineeSchema = z.union([seatSchema, z.literal(STORYTELLER_SEAT)]);
+export const nominationSeats = { nominator: seatSchema, nominee: nomineeSchema };
 export const nominationRecordSchema = z.union([z.strictObject({
   ...nominationSeats,
   visibility: voteVisibilitySchema.optional(), tallyConcealed: z.literal(true).optional(),

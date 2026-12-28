@@ -1,7 +1,7 @@
 import { pendingBrew } from '../ability/role-information.js';
 import type { GameInformation, NightContext } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
-import { forcedFalseInformation, impaired } from '../ability/ability.js';
+import { adjustableInformation, forcedFalseInformation } from '../ability/ability.js';
 import { informationEqual } from '../validation/fake-info.js';
 import { decideSubjectiveInformation, deliverSubjectiveInformation } from '../ability/subjective-information.js';
 
@@ -12,7 +12,8 @@ async function calculate(ctx: NightContext): Promise<void> {
     const records = (await ctx.interactions.malfunctions()).filter(event => others.has(event.seat));
     const candidates = [...new Set([
       ...ctx.history.redirectedActors.filter(seat => others.has(seat)),
-      ...resolutions.filter(event => event.referenceMessage && event.actualMessage
+      // A permitted answer can differ from the reference without a malfunction.
+      ...resolutions.filter(event => event.outcome !== 'effective' && event.referenceMessage && event.actualMessage
         && !informationEqual(event.referenceMessage, event.actualMessage)).map(event => event.actor),
       ...records.filter(event => event.certainty === 'automatic').map(event => event.seat),
     ])];
@@ -37,7 +38,7 @@ async function calculate(ctx: NightContext): Promise<void> {
       evidence: JSON.parse(JSON.stringify([...evidence, ...pending])),
       uncertainty: JSON.parse(JSON.stringify([...uncertainty, ...pending])) };
     const determined = hasJinx && !uncertainty.length && !pending.length;
-    if (!pendingBrew(ctx) && determined && ctx.ability.mode === 'actual' && !impaired(ctx) && !forcedFalseInformation(ctx)) {
+    if (!pendingBrew(ctx) && determined && ctx.ability.mode === 'actual' && !adjustableInformation(ctx) && !forcedFalseInformation(ctx)) {
       await ctx.inform(truth);
       ctx.action.rule({ type: 'information.rulingRecorded', policy: 'truthful',
         reference: { ...referenceContext, reference: truth, message: truth } });

@@ -1,5 +1,5 @@
 import { defineCharacter } from '../define-character.js';
-import type { PluginContext } from '@ticktale/core';
+import { STORYTELLER_SEAT, type PluginContext } from '@ticktale/core';
 import { impaired } from '../ability/ability.js';
 import { hasGoodVoter } from '../ability/good-voter.js';
 const executionProtected = (ctx: PluginContext, intent: {readonly tags: readonly string[]}) =>
@@ -30,7 +30,7 @@ export const vizier = defineCharacter('vizier', '维齐尔', {
       delete draft.state.vizierKnownActive;
     }); },
     onPostVote: async (ctx, event) => {
-      if (!ctx.ability.active || !ctx.self.alive || impaired(ctx)) return;
+      if (event.nominee.seat === STORYTELLER_SEAT || !ctx.ability.active || !ctx.self.alive || impaired(ctx)) return;
       if (!ctx.interactions.allowsImmediateExecution(event)) return;
       if (!await hasGoodVoter(ctx, event.rawBallots)) return;
       return ctx.action.run('immediateExecution', async () => {

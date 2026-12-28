@@ -1,6 +1,6 @@
 import type { GameInformation, NightContext, RegisteredIdentity, RegistrationPlan, RegistrationPlanChoice, Team } from '@ticktale/core';
 import { deliverInformationPlan, type InformationOutcome } from './information-plan.js';
-import { confirmAction, forcedFalseInformation, impaired } from './ability.js';
+import { adjustableInformation, confirmAction, forcedFalseInformation } from './ability.js';
 export type TwoPlayersOneRoleInfo = Extract<GameInformation, { type: 'twoPlayersOneRole' }>;
 export type FirstNightAbsentInfo = Extract<GameInformation, { type: 'noTownsfolk' | 'noOutsiders' | 'noMinions' }>;
 export interface LearnTwoPlayersOneRoleOptions {
@@ -22,9 +22,9 @@ function firstKnowledgeOutcomes(ctx: NightContext, plan: RegistrationPlan, messa
   };
   const actualReference = truthful(actual)[0];
   const reference = actualReference ? { actual: actualReference } : {};
-  // Malady permits arbitrary information, not arbitrary changes to other players' registrations.
+  // The full message domain can use the unmodified registrations.
   const forced = forcedFalseInformation(ctx);
-  if (impaired(ctx) && !forced) return { outcomes: [outcome(actual)], ...reference };
+  if (adjustableInformation(ctx) && !forced) return { outcomes: [outcome(actual)], ...reference };
   const result: InformationOutcome[] = [];
   const replace = (identities: readonly RegisteredIdentity[]) => actual.map(choice => ({ ...choice, identity: identities.find(identity => identity.seat === choice.identity.seat) ?? choice.identity }));
   for (const message of messages) {

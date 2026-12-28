@@ -8,6 +8,7 @@ import type { DecisionId } from '../domain/ids.js';
 import { UNLIMITED_VOTES, isAliveForRules } from '../domain/player.js';
 import type { Player } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
+import { STORYTELLER_SEAT } from '../plugin/granted-ability.js';
 import { recordGameEvent } from '../journal/index.js';
 import type { JournalInput } from '../journal/index.js';
 import type { PostVoteEvent, VoteBallot, VoteDraft, VoteResultEvent, VoteTally } from '../plugin/hooks.js';
@@ -137,9 +138,10 @@ async function collectAndSettleVotes(
   state: GameState, request: VoteRequest, deps: VotingDeps, spent: Map<Player, number>,
 ): Promise<VoteOutcome> {
   const nominee = findPlayer(state, request.nominee);
-  if (!nominee) {
+  if (!nominee && !(request.nominee === STORYTELLER_SEAT && deps.policies?.storytellerExecution)) {
     throw new VotingError(`no player occupies seat ${request.nominee}`);
   }
+  const target = (): PlayerRef => nominee ? toRef(nominee) : { seat: STORYTELLER_SEAT, alive: true };
   const nominator = findPlayer(state, request.nominator);
   if (!nominator) {
     throw new VotingError(`no player occupies seat ${request.nominator}`);
@@ -153,7 +155,7 @@ async function collectAndSettleVotes(
   const threshold = Math.ceil(livingCount / 2);
 
   const publicBalances = visibleVoteBalances(state);
-  const ordered = clockwiseFromNext(state.players, nominee.seat);
+  const ordered = clockwiseFromNext(state.players, request.nominee);
 
   const nominationSeq = state.dayState.nominations.length + 1;
   type Sealed = { voter?: PlayerRef; debit: boolean; weight: number; raw: number };
@@ -170,8 +172,8 @@ async function collectAndSettleVotes(
       const question: VoteDecisionQuestion = {
         type: 'vote',
         ...(shown.maxVotesPerNomination === 1 ? {} : {maxVotes: shown.maxVotesPerNomination}),
-        nominee: toRef(nominee),
-        prompt: `是否投票处决座位 ${nominee.seat}？`,
+        nominee: target(),
+        prompt: nominee ? `是否投票处决座位 ${nominee.seat}？` : '是否投票处决说书人？',
       };
       const sealed: Sealed = { debit: false, weight: 0, raw: 0 };
       opened.push({
@@ -263,13 +265,13 @@ async function collectAndSettleVotes(
   }
   if (cancelled()) {
     if (deadVotes.length) (state.interruptedDeadVotes ??= []).push(...deadVotes);
-    return { ...privacy, nominee: nominee.seat, votes: 0, threshold, result: 'rejected', tied: false, invalidated: false, cancelled: true };
+    return { ...privacy, nominee: request.nominee, votes: 0, threshold, result: 'rejected', tied: false, invalidated: false, cancelled: true };
   }
   const rawHands = Object.freeze(rawBallots.map(({voter, votes}) => Object.freeze({voter: Object.freeze({...voter}), votes})));
   const draft: VoteDraft = {
     visibility, rawBallots: rawHands,
     nominator: toRef(nominator),
-    nominee: toRef(nominee),
+    nominee: target(),
     ballots,
   };
   const audit: JournalInput[] = [];
@@ -299,7 +301,7 @@ async function collectAndSettleVotes(
 
   const tally: VoteTally = {
     nominator: toRef(nominator),
-    nominee: toRef(nominee),
+    nominee: target(),
     // 结算后复制一份：`onVoteResult` 只观察结论，不能再改已落账的票数。
     ballots: ballots.map((ballot) => ({ voter: ballot.voter, votes: ballot.votes })),
     votes,
@@ -312,14 +314,14 @@ async function collectAndSettleVotes(
   for (const entry of audit) recordGameEvent(state, entry);
   const privateDebits = !tallyConcealed && casts.some(cast => cast.inFavor && publicBalances.get(cast.voter) === 0);
   const castEntry = recordGameEvent(state, { audience: {kind: tallyConcealed || privateDebits ? 'truth' : 'public'}, event: {
-    type: 'vote.cast', nominee: nominee.seat, casts, ...privacy, ...(privateDebits ? {privateDebits: true} : {}),
+    type: 'vote.cast', nominee: request.nominee, casts, ...privacy, ...(privateDebits ? {privateDebits: true} : {}),
   }});
   if (deadVotes.length) {
     (state.completedDeadVotePositions ??= {})[castEntry.seq] = Object.fromEntries(deadVotes.map(debit => [debit.seat, debit.afterSeq]));
   }
   if (privateDebits || tallyConcealed && visibility === 'public') {
     recordGameEvent(state, {audience: {kind: 'public'}, event: {
-      type: 'vote.handsShown', nominee: nominee.seat,
+      type: 'vote.handsShown', nominee: request.nominee,
       casts: casts.map(({voter, inFavor, votes}) => ({voter, inFavor, ...(votes === undefined ? {} : {votes})})),
     }});
   }
@@ -331,7 +333,7 @@ async function collectAndSettleVotes(
 
   return {
     ...privacy,
-    nominee: nominee.seat,
+    nominee: request.nominee,
     votes,
     threshold,
     result,
@@ -360,6 +362,7 @@ function toRef(player: Player): PlayerRef {
  */
 function clockwiseFromNext(players: readonly Player[], seat: number): readonly Player[] {
   const ordered = [...players].sort((a, b) => a.seat - b.seat);
+  if (seat === STORYTELLER_SEAT) return ordered;
   const nomineeIndex = ordered.findIndex((player) => player.seat === seat);
   if (nomineeIndex === -1) {
     throw new VotingError(`no player occupies seat ${seat}`);

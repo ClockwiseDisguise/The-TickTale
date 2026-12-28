@@ -45,7 +45,7 @@ it('多名死亡戏子只反转一次且保留原胜因，例外按实际胜因�
   const resolve = async (reason:string) => (await evaluateWinCondition(h.state,{registry:h.registry,...h.factory},
     {trigger:'death',base:{winner:'evil',reason}})).verdict;
   expect(await resolve('two-alive')).toMatchObject({winner:'good',reason:'xizi-inverted:two-alive'});
-  for (const reason of ['goblin-executed','fearmonger-executed']) expect(await resolve(reason)).toMatchObject({winner:'evil',reason});
+  for (const reason of ['goblin-executed','fearmonger-executed','storyteller-executed']) expect(await resolve(reason)).toMatchObject({winner:'evil',reason});
 });
 it('获得戏子能力即批量转化，善良互认不泄露恶魔，禁止单独换出与转邪',async () => {
   const h=table(['philosopher','recluse','chef','witch','imp'],['xizi']);
@@ -65,7 +65,7 @@ it('戏子九组同场互斥并保留两组起始互斥，48 对均有已注册�
   }
   await h.context(4).changeRole(h.at(4),'lordoftyphon');
   expect(h.at(4).role).toBe('lordoftyphon');
-  expect(officialInteractions.all()).toHaveLength(196);
+  expect(officialInteractions.all()).toHaveLength(198);
 });
 
 it('真梼杌没有恶魔信息步骤，罂粟死亡也不补，疯子扮演梼杌同样没有假信息',async () => {

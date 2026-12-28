@@ -1,6 +1,6 @@
 # 相克注册、能力交互与规则特例
 
-[公开台账](../../../packages/content/interaction-rules/official.json)版本 `jinx-2026-12-21.3`，共 **196 条唯一规则，全部为 `automatic`**。其中 122 条来自较早的跨剧本和实验角色，74 条来自华灯两季。`automatic` 表示机制已接入，主持仍会处理有多种合法答案的登记、实际告知、缺失证据或规则明定的裁量。
+[公开台账](../../../packages/content/interaction-rules/official.json)版本 `jinx-2026-12-28.1`，共 **198 条唯一规则，全部为 `automatic`**。其中 122 条来自较早的跨剧本和实验角色，75 条来自华灯两季，另有[暴乱与无神论者](https://wiki.bloodontheclocktower.com/index.php?title=Atheist&oldid=3585)。`automatic` 表示机制已接入，主持仍会处理有多种合法答案的登记、实际告知、缺失证据或规则明定的裁量。
 
 **定位一条相克时依次查三件事。** 先在台账按 `id` 找双方与来源，再从[角色层注册入口](../../../packages/characters/src/interactions/index.ts)追踪策略，最后看触发该策略的角色、能力实例和事件。房间显示的组合只说明公开剧本的可能性。
 
@@ -13,7 +13,7 @@
 | `revision` | 具体条款的修订标识，上例 `djinn-3669`。与整套台账的 `version` 分开。早期记录也有日期型修订，不能推断成 Wiki 的 oldid |
 | `source.url`、`source.checkedAt` | HTTPS 来源与核对日期。可能引用角色页或相克总页，保留原地址与修订 |
 | `publicText` | 中文规则说明。上例说明方古转移时红唇女郎不会额外成为第二个恶魔。不能含本局在场、命中或授权信息 |
-| `support` | 枚举 `automatic`、`assisted`、`unsupported`。后两种为契约保留值，当前 196 条都取第一种 |
+| `support` | 枚举 `automatic`、`assisted`、`unsupported`。后两种为契约保留值，当前 198 条都取第一种 |
 | `hooks` | 仅在可执行 `InteractionRule` 中，不能序列化成客户端规则脚本 |
 
 [内容读取器](../../../packages/content/src/interaction-rules.ts)冻结描述，通过 `getInteractionDescription(id)` 取条款。各归属模块复用该描述并附加策略，根入口按公开台账次序排序后调用 [createInteractionRegistry](../../../packages/core/src/interactions/registry.ts)。相同组合从双方角色页都能查到时只维护一份策略。注册器拒绝重复 ID，但不会代替维护者证明角色对没有重复或行为已经覆盖。
@@ -83,8 +83,9 @@
 - 维齐尔可获知恐惧之灵的选择并受到立即处决限制。传教士与侍臣造成的失能不自动取消其特定白天防死。照看小怪宝时被处决的维齐尔、精神病患者另有死亡规则。普通举手与风琴手盲投的管家差异见[基础剧本](scripts.md)。
 - [利维坦](../../../packages/characters/src/demons/leviathan.ts)按实际处决序号去重。健康有效时才记录本次登记善良者被处决，无须致死。醉毒时只保留处决历史，恢复后不追补胜利计数。超过一次或到第五日黄昏可形成邪恶胜因。镇长、祖母、保护对象被提名处决等特例另查事件来源与胜因。
 - [暴乱](../../../packages/characters/src/demons/riot.ts)第三夜末批量把爪牙转为暴乱。第三天开始连续提名，目标经带穿透的恶魔死亡管道结算，每次公告实际死亡后检查终局。上一目标有三秒选择下一存活目标，超时或无人起头由主持代选。
+- 剧本包含无神论者时，存活玩家可提名说书人，按普通门槛计票。说书人不占玩家座位，从首席开始计票。处决说书人时检查真实角色，死亡的无神论者仍算在场。在场则善良胜，否则邪恶胜。`riot-atheist` 使暴乱连续提名遇到说书人时暂停并开票，成为待处决者则立即处决，否则由说书人继续提名。
 - [无常规夜杀时的补偿](../../../packages/characters/src/interactions/leviathan/night-benefit.ts)按恶魔实例和条款分别保存历夜已选。用公开存活名单出题，守鸦人条款不要求善良，农夫、贤者、报丧女妖、狸猫等另查资格。秘密不合格仍消耗当次尝试，不能提示玩家重选。农夫等触发能力不伪造死亡，报丧女妖则须实际致死。
-- 戏子、异端分子的胜负反转在胜利声明与延迟之后处理，政客再处理个人结果。戏子依据直接胜因排除哥布林与恐惧之灵，用原因前缀防重复反转。不能把“剧本有戏子”当作反转条件。
+- 戏子、异端分子的胜负反转在胜利声明与延迟之后处理，政客再处理个人结果。戏子依据直接胜因排除处决说书人、哥布林与恐惧之灵，用原因前缀防重复反转。不能把“剧本有戏子”当作反转条件。
 
 ## 4. 实验与华灯角色提供的通用机制
 
@@ -99,7 +100,7 @@
 华灯原始相克按[来源索引](../../records/archive/huadeng-roles-20261220/interactions.md)保留角色页修订、验收场景和编号。J01–J75 是资料编号，与首批 122 条实测的序号相互独立。华灯注册主要见[前五批](../../../packages/characters/src/interactions/huadeng.ts)、[中间五批](../../../packages/characters/src/interactions/huadeng-later.ts)和[后三批](../../../packages/characters/src/interactions/huadeng-final.ts)，另有炼金术士、瘟疫医生、异端分子、数学家、科学怪人等原归属目录。按台账取并集，不能只数三个文件。
 
 - J01–J08 和 J44 限制同场。J09、J16 限制开局。J10–J15 由[剧本中的戏子](../../../packages/characters/src/ability/xizi-request.ts)开放私下请求，白天可提出，当夜 396 处理。同角多人或军团需要全员同意。僵怖走真死。J18、J19 只豁免指定直接胜因。
-- **J17 戏子与无神论者没有注册。** 无神论者尚无正式插件，也缺少“处决说书人”这一独立胜因。不能用普通善恶胜负、0 号虚拟能力或空策略代替。此项不计入 196 条。
+- [J17 戏子与无神论者](../../../packages/characters/src/atheist/nomination.ts)仅在直接胜因为 `storyteller-executed` 时豁免戏子反转。普通善恶胜负和说书人持有的能力都不触发这条例外。
 - J20–J22 的狸猫交换要保留教授用量、抑制报丧女妖特例、区分恶魔获能与直接变角。J29–J32 的入殓师要核对处决前人数、继任者、照看者和复活。J38、J39 注意孟婆的两次私选与换角后死亡分别落到谁。
 - J45–J52 中六项保护胜因取本人提名并实际处决。和尚按处决前邻座，打更人和巡察读取上夜记录。另两项为狸猫补偿。J54–J63 要区分梼杌被创造性改角和交换，J67–J75 将姑获鸟本体行动与所授爪牙能力分开。来源称“亡魂”的组合在这里使用幽魂的引擎 ID `wraith`。
 
@@ -123,7 +124,7 @@
 | [J14](../../records/archive/huadeng-roles-20261220/interactions.md#j14) | 戏子 × 僵怖 | `xizi-zombuul` |
 | [J15](../../records/archive/huadeng-roles-20261220/interactions.md#j15) | 戏子 × 牙噶巴卜 | `xizi-yaggababble` |
 | [J16](../../records/archive/huadeng-roles-20261220/interactions.md#j16) | 戏子 × 卡扎力 | `xizi-kazali` |
-| [J17](../../records/archive/huadeng-roles-20261220/interactions.md#j17) | 戏子 × 无神论者 | 未注册，无规则 ID |
+| [J17](../../records/archive/huadeng-roles-20261220/interactions.md#j17) | 戏子 × 无神论者 | `xizi-atheist` |
 | [J18](../../records/archive/huadeng-roles-20261220/interactions.md#j18) | 戏子 × 哥布林 | `xizi-goblin` |
 | [J19](../../records/archive/huadeng-roles-20261220/interactions.md#j19) | 戏子 × 恐惧之灵 | `xizi-fearmonger` |
 | [J20](../../records/archive/huadeng-roles-20261220/interactions.md#j20) | 狸猫 × 教授 | `limao-professor` |

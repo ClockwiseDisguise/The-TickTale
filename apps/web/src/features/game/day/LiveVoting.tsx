@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, ChevronRight, Circle, Plus, Undo2 } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Circle, Plus, Undo2 } from 'lucide-react';
+import { STORYTELLER_SEAT } from '@ticktale/core';
 import { Modal } from '../../../shared/ui/Modal';
 import { LiveSeatButton } from '../../single-player/live-storytelling/LiveSeatButton';
 import { useLive } from '../../single-player/live-storytelling/context';
@@ -11,16 +12,16 @@ import { dayBlocked, dayPanelBlocked, useLiveDay } from './LiveDayProvider';
 type Side = 'actor' | 'target';
 
 export function LivePair({ actor, target, active, onEdit }: {
-  actor?: Seat; target?: Seat; active?: Side; onEdit?(side: Side): void;
+  actor?: Seat; target?: Seat | 'storyteller'; active?: Side; onEdit?(side: Side): void;
 }) {
-  function pick(side: Side, seat?: Seat) {
+  function pick(side: Side, seat?: Seat | 'storyteller') {
     const first = side === 'actor';
     const label = first ? '提名人' : '被提名人';
-    const name = seat && playerName(seat.number, seat.name);
+    const name = seat === 'storyteller' ? '说书人' : seat && playerName(seat.number, seat.name);
     const content = <>
       <span>{label}</span>
-      <span className="live-seat__number">{seat ? seat.number : <Plus size={16} aria-hidden="true" />}</span>
-      <strong>{seat ? seat.name?.trim() || seat.number + '号' : '选择玩家'}</strong>
+      <span className="live-seat__number">{seat === 'storyteller' ? <BookOpen size={16} aria-hidden="true" /> : seat ? seat.number : <Plus size={16} aria-hidden="true" />}</span>
+      <strong>{seat === 'storyteller' ? name : seat ? seat.name?.trim() || seat.number + '号' : '选择玩家'}</strong>
     </>;
     if (!active) return <div className="live-nomination__pick" title={name}>{content}</div>;
     const question = first ? '谁发起提名？' : '提名谁？';
@@ -48,7 +49,8 @@ export function LiveNomination({ snapshot, send }: Pick<PanelProps, 'snapshot' |
     self.nominationCandidates?.length ? [[self.seat, self.nominationCandidates] as const] : []));
   const nominator = actor && candidates.has(actor) ? snapshot.seats.find(seat => seat.number === actor) : undefined;
   const nominees = nominator ? candidates.get(nominator.number)! : [];
-  const nominee = snapshot.seats.find(seat => seat.number === target && nominees.includes(seat.number));
+  const nominee = target === STORYTELLER_SEAT && nominees.includes(target) ? 'storyteller'
+    : snapshot.seats.find(seat => seat.number === target && nominees.includes(seat.number));
   const active = nominator ? side : 'actor';
   const blocked = day.busy || snapshot.paused || remoteWriteBlocked(snapshot);
 
@@ -56,7 +58,7 @@ export function LiveNomination({ snapshot, send }: Pick<PanelProps, 'snapshot' |
     setError('');
     if (active === 'actor') {
       setActor(number);
-      if (target && !candidates.get(number)?.includes(target)) setTarget(undefined);
+      if (target !== undefined && !candidates.get(number)?.includes(target)) setTarget(undefined);
       setSide('target');
     } else setTarget(number);
   }
@@ -65,7 +67,7 @@ export function LiveNomination({ snapshot, send }: Pick<PanelProps, 'snapshot' |
     if (!nominator || !nominee || blocked) return;
     setError('');
     try {
-      await day.submit(nominator.number, { type: 'nominate', nominee: nominee.number });
+      await day.submit(nominator.number, { type: 'nominate', nominee: nominee === 'storyteller' ? STORYTELLER_SEAT : nominee.number });
       setActor(undefined);
       setTarget(undefined);
       setSide('actor');
@@ -79,6 +81,11 @@ export function LiveNomination({ snapshot, send }: Pick<PanelProps, 'snapshot' |
         : nominee ? '请核对提名双方' : '选择被提名人'}
     </div>
     <div className="live-vote-list" role="group" aria-label="选择提名双方">
+      {active === 'target' && nominees.includes(STORYTELLER_SEAT) &&
+        <button type="button" className="live-seat" disabled={blocked} aria-pressed={nominee === 'storyteller'}
+          onClick={() => choose(STORYTELLER_SEAT)}>
+          <span className="live-seat__number"><BookOpen size={16} aria-hidden="true" /></span>说书人
+        </button>}
       {orderedSeats(snapshot).map(seat => {
         const first = seat === nominator;
         const second = seat === nominee;

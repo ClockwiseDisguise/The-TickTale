@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-28.2",
+  "version": "content-2026-12-28.3",
   "knowledge": {
-    "version": "wiki-2026-12-28.3",
-    "digest": "fe90bd0bf565c7add63b7900479270773bff8ea4aab69e1412df37fcba4fe73d"
+    "version": "wiki-2026-12-28.4",
+    "digest": "8c1b5d8b4128d0f54a7f0c1e2139462d7cbd32b4fe277bce318b1e103eaf0ad4"
   },
-  "roleCatalogueVersion": "roles-2026-12-28.2",
+  "roleCatalogueVersion": "roles-2026-12-28.3",
   "roleActions": [
     "acrobat",
     "alchemist",
@@ -14,6 +14,7 @@
     "amnesiac",
     "artist",
     "assassin",
+    "atheist",
     "banshee",
     "baojun",
     "baojunlegacy",
@@ -164,6 +165,7 @@
     "amnesiac",
     "artist",
     "assassin",
+    "atheist",
     "balloonist",
     "banshee",
     "banxian",
@@ -363,7 +365,7 @@
     "warm-mediator"
   ],
   "interactionRules": {
-    "version": "jinx-2026-12-21.3",
-    "digest": "44fbb88bf4f9d7dff2ea2b2c708608c752066037e11f392d5bdb0ad3e0c90993"
+    "version": "jinx-2026-12-28.1",
+    "digest": "f3a07b9247642d6151b581794e3e65eb598a4cd336a4bbbebd653a33c1fa90d7"
   }
 }

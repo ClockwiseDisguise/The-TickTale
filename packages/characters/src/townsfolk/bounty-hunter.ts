@@ -1,6 +1,6 @@
 import { defineCharacter } from '../define-character.js';
 import type { NightContext, PluginContext } from '@ticktale/core';
-import { forcedFalseInformation, impaired, informationRef } from '../ability/ability.js';
+import { adjustableInformation, forcedFalseInformation, informationRef } from '../ability/ability.js';
 import { planInformation } from '../ability/information-plan.js';
 import { characterSetupModifiers } from '../setup-modifiers.js';
 interface Hunt { knownSeats: number[]; currentTargetSeat?: number; pendingNext: boolean }
@@ -13,7 +13,7 @@ async function learn(ctx: NightContext): Promise<void> {
     const messages = candidates.map(p => ({ type: 'bountyHunterPlayer' as const, player: informationRef(p) }));
     if (!messages.length) return;
     const eligibility = await ctx.registration.prepare(candidates.map(player => ({ player, reading: 'alignment', purpose: 'firstNightInformation' })));
-    if (!impaired(ctx) && !forcedFalseInformation(ctx) && !eligibility.queries.some(query => query.candidates.some(identity => identity.alignment === 'evil'))) return;
+    if (!adjustableInformation(ctx) && !forcedFalseInformation(ctx) && !eligibility.queries.some(query => query.candidates.some(identity => identity.alignment === 'evil'))) return;
     const message = await planInformation(ctx, { prompt: '赏金猎人：选择一名尚未告知的邪恶玩家', messages,
       reads: candidates.map(player => ({ player, reading: 'alignment', purpose: 'firstNightInformation' })),
       registrationEquivalence: identity => identity.alignment,

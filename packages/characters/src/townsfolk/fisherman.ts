@@ -1,5 +1,5 @@
 import type { CharacterPlugin, GameInformation, PluginContext } from '@ticktale/core';
-import { forcedFalseInformation, impaired, impairmentCause } from '../ability/ability.js';
+import { adjustableInformation, forcedFalseInformation, impaired, impairmentCause, informationOverride } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 import { validateFakeInfo } from '../validation/fake-info.js';
 import { actualDayUse, knowledgeWindow, privateVisitStages } from '../ability/day-knowledge.js';
@@ -11,7 +11,8 @@ async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void
     || !ctx.self.alive || !ctx.ability.active || (ctx.state.usesRemaining?.fisherman ?? 1) <= 0) return;
   await ctx.action.run('information', async () => {
     const forced = forcedFalseInformation(ctx);
-    const truthPolicy = forced ? 'unhelpful' : impaired(ctx) ? 'unrestricted' : 'helpful';
+    const truthPolicy = forced ? 'unhelpful' : adjustableInformation(ctx) ? 'unrestricted' : 'helpful';
+    const override = informationOverride(ctx);
     const schema = { parse(value: unknown): { message: Extract<GameInformation, { type: 'fishermanAdvice' }>; helpsTeamWin: boolean } {
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('渔夫：需要建议及其是否有助本阵营获胜的裁定');
       const { helpsTeamWin, ...content } = value as Record<string, unknown>;
@@ -27,10 +28,10 @@ async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void
     const answer = await ctx.storyteller.decide({
       type: 'freeform',
       prompt: `请向渔夫提供一条行动建议，并裁定是否有助当前${ctx.self.alignment === 'good' ? '善良' : '邪恶'}阵营获胜。${
-        truthPolicy === 'helpful' ? '建议必须有助本阵营获胜。' : truthPolicy === 'unhelpful' ? '涡流要求建议不能有助本阵营获胜，可以是无用建议。' : '醉酒或中毒时建议可好可坏。'}`,
+        truthPolicy === 'helpful' ? '建议必须有助本阵营获胜。' : truthPolicy === 'unhelpful' ? '涡流要求建议不能有助本阵营获胜，可以是无用建议。' : '建议可好可坏。'}`,
       form: { type: 'fishermanAdvice', alignment: ctx.self.alignment, truthPolicy, maxLength: 4096 },
       schema,
-      reference: { alignment: ctx.self.alignment, truthPolicy, ...(truthPolicy === 'unrestricted' ? { impairment: impairmentCause(ctx) ?? null } : {}) },
+      reference: { alignment: ctx.self.alignment, truthPolicy, ...override, ...(truthPolicy === 'unrestricted' && impaired(ctx) ? { impairment: impairmentCause(ctx) ?? null } : {}) },
     });
     if (!ctx.ability.active || !ctx.self.alive) return;
     await ctx.update(draft => { draft.state.usesRemaining = { ...draft.state.usesRemaining, fisherman: 0 }; });

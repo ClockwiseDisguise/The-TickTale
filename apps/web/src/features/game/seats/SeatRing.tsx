@@ -16,7 +16,7 @@ import { seatListActive, type SeatView } from './seatView';
 import { visibleSeatRole } from './visibleSeatRole';
 import { hasSeatRoleChoice } from './perceivedRole';
 import type { SeatNotesMap } from './useSeatNotes';
-import { playerName } from '../text/playerName';
+import { playerName, STORYTELLER_ID } from '../text/playerName';
 
 export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPerceivedRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange, seatNotes, onOpenPublicClaim }: {
   snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onPerceivedRole?(seat: Seat): void; now: RoomTime; avatars?: boolean; seatView?: SeatView | null;
@@ -32,7 +32,11 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
   const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
   const ballots = nomination?.votes ?? (snapshot.phase === 'day' && snapshot.dayStage !== 'chat' ? snapshot.voteResults.at(-1)?.ballots : undefined);
   const votingId = snapshot.dayStage === 'vote' ? nomination?.order[nomination.cursor] : undefined;
-  const name = (id: string) => { const seat = snapshot.seats.find(seat => seat.id === id); return seat ? playerName(seat.number, seat.name) : '玩家'; };
+  const name = (id: string) => {
+    if (id === STORYTELLER_ID) return '说书人';
+    const seat = snapshot.seats.find(seat => seat.id === id);
+    return seat ? playerName(seat.number, seat.name) : '玩家';
+  };
   const resultInHeader = layout.numberRadius < 50;
   const result = snapshot.phase === 'finished' && snapshot.seats.length > 0 && <div
     className={`settlement-table-result settlement-table-result--${snapshot.winner}${layout.numberRadius < 90 ? ' settlement-table-result--compact' : ''}`}

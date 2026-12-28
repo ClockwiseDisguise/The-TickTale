@@ -13,6 +13,7 @@ import { ActionFrame, DeliveryLabel } from './ActionFrame';
 import { hasTokenPlanChoices, InformationPlanChoice } from '../actions/InformationPlanChoice';
 import { playerName } from '../text/playerName';
 import { ROLES } from '../../../shared/roles/catalog';
+import { informationOverrideNote } from '../actions/informationEffects';
 
 /** Storyteller-only bounded editors; truth labels never enter player messages. */
 export function SectsDecisionAction({ action, snapshot, send, begin, now }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; now?: RoomTime }) {
@@ -29,8 +30,9 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
   const dreamer = decision.dreamerInformation;
   const goodRoles = dreamer?.goodRoles.filter(role => dreamer.pairs.some(pair => pair.goodRole === role)) ?? [];
   const savant = decision.savantInformation;
-  const savantEffect = savant?.truthPolicy === 'bothFalse' ? '涡流在场，两条信息都必须为假。'
-    : savant?.truthPolicy === 'unrestricted' ? '博学者醉酒或中毒，两条信息的真假不限。' : undefined;
+  const informationEffect = informationOverrideNote(decision.reference ?? action.cardReference, decision.type)
+    ?? (savant?.truthPolicy === 'bothFalse' ? '涡流在场，两条信息都必须为假。'
+      : savant?.truthPolicy === 'unrestricted' ? '博学者醉酒或中毒，两条信息的真假不限。' : undefined);
   const savantPrompt = savant && (savant.truthPolicy === 'oneTrue' ? '请给博学者写两条信息，一条真，一条假。' : '请给博学者写两条信息。');
   const artist = decision.artistInformation;
   const madness = decision.madness;
@@ -56,7 +58,7 @@ export function SectsDecisionAction({ action, snapshot, send, begin, now }: { ac
     : choice ? <button className="button button--primary" disabled={blocked || !chosen} onClick={() => chosen && submitAnswer(chosen)}><DeliveryLabel /></button>
     : ruling ? <button className="button button--primary" disabled={blocked || !['true','false'].includes(answer)} onClick={() => submitAnswer(answer === 'true')}>确认行动</button> : undefined;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submitted}
-    description={savantPrompt ?? (ruling || deathWish ? decision.prompt : madness ? '是否处决该玩家？' : undefined)} contentMode={savant ? 'editor' : 'standard'} specialEffects={savantEffect ? <p>{savantEffect}</p> : undefined}
+    description={savantPrompt ?? (ruling || deathWish ? decision.prompt : madness ? '是否处决该玩家？' : undefined)} contentMode={savant ? 'editor' : 'standard'} specialEffects={informationEffect ? <p>{informationEffect}</p> : undefined}
     title={dreamer ? '筑梦师信息' : savant ? '博学者信息' : artist ? '艺术家回答' : madness ? '疯狂裁定' : ruling ? rulingLabel : '告知信息'} footer={footer}>
     {dreamer && <>
       <ChoiceResultCard label="查验目标" playerIds={[String(dreamer.targetSeat)]} roleIds={[]} seats={snapshot.seats} />

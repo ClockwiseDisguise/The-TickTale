@@ -59,6 +59,7 @@ export interface DayBusDeps {
  */
 export interface DayEmitResult {
   readonly immediateExecution: PlayerRef | null;
+  readonly storytellerVoteBy?: number;
   readonly preventDeath?: true;
 }
 
@@ -174,7 +175,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       }
       const id = entry.grant ? entry.grant.id : (progress ? abilityIdentityFor(entry.player!).instanceId : '');
       const result = await deliver(id, hooks, entry.buildContext);
-      if (result.immediateExecution) return result;
+      if (result.immediateExecution || result.storytellerVoteBy !== undefined) return result;
       if (result.preventDeath) { preventDeath = true; if (progress) progress.preventDeath = true; }
     }
     if (progress) progress.finished = true;
@@ -260,6 +261,9 @@ async function dispatchDayHook(event: DayEvent, hooks: CharacterHooks, context: 
         ? hooks.onNomination && await hooks.onNomination(await context(), event)
         : hooks.onPostVote && await hooks.onPostVote(await context(), event);
       if (response?.immediateExecution) return { immediateExecution: response.immediateExecution };
+      if (event.type === 'nomination' && response?.storytellerVoteBy !== undefined) {
+        return { immediateExecution: null, storytellerVoteBy: response.storytellerVoteBy };
+      }
       break;
     }
     case 'voteResult':
@@ -277,9 +281,11 @@ async function dispatchDayHook(event: DayEvent, hooks: CharacterHooks, context: 
     case 'dawn':
       if (hooks.onDawn) await hooks.onDawn(await context(), event);
       break;
-    case 'dusk':
-      if (hooks.onDusk) await hooks.onDusk(await context(), event);
+    case 'dusk': {
+      const response = await hooks.onDusk?.(await context(), event);
+      if (response) return { immediateExecution: null, storytellerVoteBy: response.storytellerVoteBy };
       break;
+    }
   }
   return CONTINUE;
 }

@@ -1,13 +1,13 @@
 import { useDeadlinePassed } from '../roomTime';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, Hand, Moon, Vote } from 'lucide-react';
+import { BookOpen, ChevronRight, Hand, Moon, Vote } from 'lucide-react';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { Modal } from '../../../shared/ui/Modal';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { isStoryteller, remoteWriteBlocked, type DayStage, type RoomSnapshot, type Seat } from '../model';
 import { Clock } from '../panels/Clock';
 import { PlayerSelection } from '../selection/SelectionChoices';
-import { playerName } from '../text/playerName';
+import { playerName, STORYTELLER_ID } from '../text/playerName';
 import { votingHistory } from './votingHistory';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { LiveUndo } from '../../single-player/live-storytelling/LiveUndo';
@@ -20,13 +20,15 @@ function seatLabel(seat?: Seat) {
 }
 
 function nameOf(snapshot: RoomSnapshot, id: string) {
+  if (id === STORYTELLER_ID) return '说书人';
   return seatLabel(snapshot.seats.find(item => item.id === id));
 }
 
-function NominationPlayer({ seat, side }: { seat?: Seat; side: 'actor' | 'target' }) {
-  const name = seatLabel(seat);
+function NominationPlayer({ seat, side, storyteller }: { seat?: Seat; side: 'actor' | 'target'; storyteller?: boolean }) {
+  const name = storyteller ? '说书人' : seatLabel(seat);
   return <div className={`voting-player nomination-${side}`}>
     <strong title={name}><span className="sr-only">{side === 'actor' ? '提名者' : '被提名者'}</span>{name}</strong>
+    {storyteller && <BookOpen size={42} strokeWidth={1.4} aria-hidden="true" />}
     {seat && <Avatar profile={{ displayName: seat.name?.trim() || name, avatar: seat.avatar }} size={64} />}
   </div>;
 }
@@ -44,10 +46,15 @@ function nominationCandidates(snapshot: RoomSnapshot) {
   return snapshot.seats.filter(seat => seat.playerId && !snapshot.nominated.includes(seat.id)).map(seat => seat.id);
 }
 
+const playerCandidates = (snapshot: RoomSnapshot) => nominationCandidates(snapshot).filter(id => id !== STORYTELLER_ID);
+
 function NominationForm({ snapshot, begin, send }: Pick<PanelProps, 'snapshot' | 'begin' | 'send'>) {
   const [target, setTarget] = useState('');
   const eligible = nominationCandidates(snapshot);
+  const players = eligible.filter(id => id !== STORYTELLER_ID);
   const selected = eligible.includes(target) ? target : '';
+  const storyteller = selected === STORYTELLER_ID;
+  const canChooseStoryteller = eligible.includes(STORYTELLER_ID);
   const blocked = snapshot.paused || remoteWriteBlocked(snapshot);
   const me = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   const policy = snapshot.dayPolicy;
@@ -61,17 +68,23 @@ function NominationForm({ snapshot, begin, send }: Pick<PanelProps, 'snapshot' |
     : policy?.maxNominationsPerDay === 0 ? '你今天无法提名。'
     : !remaining ? '你今天已经提名过了。'
     : !eligible.length ? '今天已无人可提名。'
-    : golem ? '你整局只能提名一次。如果对方不是恶魔，就会立即死亡。'
+    : storyteller ? '处决说书人将决定本局胜负。'
+    : golem ? '你整局只能提名一次。被提名的玩家若不是恶魔，就会立即死亡。'
     : null;
   useEffect(() => { if (target && !selected) setTarget(current => current === target ? '' : current); }, [target, selected]);
   return <>
     {note && <div className="voting-action-note">{note}</div>}
     {eligible.length > 0 && <div className="voting-action-controls">
-      <PlayerSelection snapshot={snapshot} begin={request => begin({ ...request, showAvatars: true })} eligible={eligible} currentCandidates={nominationCandidates} selected={selected ? [selected] : []}
-        label="你想提名谁？" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />
-      <button className="button button--primary voting-action-wide" data-selection-submit disabled={blocked || !selected} onClick={() => {
+      {players.length > 0 && <PlayerSelection snapshot={snapshot} begin={request => begin({ ...request, showAvatars: true })}
+        eligible={players} currentCandidates={playerCandidates} selected={selected && !storyteller ? [selected] : []}
+        label="你想提名谁？" disabled={blocked} onChange={([id]) => setTarget(id ?? '')} />}
+      {canChooseStoryteller && <button type="button" className="button button--secondary" disabled={blocked}
+        aria-pressed={storyteller} onClick={() => setTarget(storyteller ? '' : STORYTELLER_ID)}>
+        <BookOpen size={16} aria-hidden="true" />说书人
+      </button>}
+      <button className={`button button--primary${canChooseStoryteller ? '' : ' voting-action-wide'}`} data-selection-submit disabled={blocked || !selected} onClick={() => {
         if (selected && send({ type: 'nominate', id: selected })) setTarget('');
-      }}>{selected ? `提名 ${snapshot.seats.find(seat => seat.id === selected)?.number} 号` : '发起提名'}</button>
+      }}>{storyteller ? '提名说书人' : selected ? `提名 ${snapshot.seats.find(seat => seat.id === selected)?.number} 号` : '发起提名'}</button>
     </div>}
   </>;
 }
@@ -255,7 +268,7 @@ export function VotingPanel(props: VotingProps) {
           onClick={() => live.focus('decisions')}>查看白天行动卡</button>}
       </div>}
       {live && nomination && <LivePair actor={snapshot.seats.find(seat => seat.id === nomination.actorId)}
-        target={snapshot.seats.find(seat => seat.id === nomination.targetId)} />}
+        target={nomination.targetId === STORYTELLER_ID ? 'storyteller' : snapshot.seats.find(seat => seat.id === nomination.targetId)} />}
       {blind && voting && <p className="voting-blind-banner" role="status">{host
         ? (live ? '本轮盲投，请让玩家闭眼投票，暂不公布票数。' : '本轮盲投，只有你能看到举手和票数。')
         : '本轮盲投，你看不到他人的举手和票数。'}</p>}
@@ -264,7 +277,7 @@ export function VotingPanel(props: VotingProps) {
         {pair.actorId && <div className="voting-pair voting-pair--players">
           <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.actorId)} side="actor" />
           <ChevronRight size={18} aria-hidden="true" />
-          <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.targetId)} side="target" />
+          <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.targetId)} storyteller={pair.targetId === STORYTELLER_ID} side="target" />
         </div>}
       </>}
       {!concealed && votes !== undefined && (voting || last) && !(live && voting) && <div className="voting-metrics">

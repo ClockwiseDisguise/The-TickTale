@@ -1,5 +1,5 @@
 import {
-  isAliveForRules, NominationError, projectPublicDayPolicy, publicVoteBalance, type CommandActor, type CommandResult,
+  isAliveForRules, NominationError, projectPublicDayPolicy, publicVoteBalance, STORYTELLER_SEAT, type CommandActor, type CommandResult,
   type DecisionGateway, type DecisionId, type GameState, type PendingDecision, type ResolvedDayPolicy, type VoteVisibility,
 } from '@ticktale/core';
 import { nextAutomaticCommand, type AutomaticCommand } from '../automated-host.js';
@@ -250,6 +250,14 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
     },
     afterCommand(name: SessionRuntime['operation'], result: Pick<CommandResult, 'nomination'>) {
       const { engine, lifecycle } = runtime;
+      // 能力可能在最初的提名或无人提名的黄昏触发连续提名。只为最后受理的目标开票。
+      const accepted = engine.state.dayState.acceptedNomination;
+      if (accepted && (name === 'nominate' || name === 'endDay' || name === 'enterNight')) {
+        nomination = { nominator: accepted.nominator, nominee: accepted.nominee };
+        executionResolved = false;
+        openDebate();
+        return;
+      }
       const ballot = name === 'startVote' ? result.nomination : undefined;
       const interrupted = ballot?.interrupted === true;
       const ballotCancelled = ballot && 'cancelled' in ballot && ballot.cancelled === true;
@@ -263,11 +271,8 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
         dayStage = 'chat';
         phaseDeadline = now() + times.chat * 1000;
       }
-      if (name === 'nominate') {
-        if (engine.state.dayState.executedToday) nomination = null;
-        else openDebate();
-      }
-      if (name === 'startVote' && !interrupted && !ballotCancelled && !engine.state.dayState.executedToday) openNominations();
+      if (name === 'nominate') nomination = null;
+      if (name === 'startVote' && lifecycle === 'running' && !interrupted && !ballotCancelled && !engine.state.dayState.executedToday) openNominations();
       if (name === 'enterNight' || lifecycle === 'ended') phaseDeadline = undefined;
     },
     finishCommand(name: SessionRuntime['operation'], failed: boolean) {
@@ -313,10 +318,10 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
       const own = seat === null || !journal.baseline ? undefined : engine.state.players.find(player => player.seat === seat);
       const dayPolicy = own && visiblePhase === 'day' ? deliveredDayPolicy(own.seat) : undefined;
       const nominationCandidates = own && dayPolicy && dayStage === 'nominations' && !busy && !executionResolved
-        ? engine.state.players.filter(candidate => {
-          try { engine.assertCanAttemptNomination({nominator: own.seat, nominee: candidate.seat}); return true; }
+        ? [...engine.state.players.map(player => player.seat), STORYTELLER_SEAT].filter(nominee => {
+          try { engine.assertCanAttemptNomination({nominator: own.seat, nominee}); return true; }
           catch (cause) { if (cause instanceof NominationError) return false; throw cause; }
-        }).map(candidate => candidate.seat) : undefined;
+        }) : undefined;
       const dayKnowledge = seat === null ? undefined : knownAbilities(seat);
       const policy = voting ? dayKnowledge?.vote : undefined;
       const voteIndex = seat === null ? -1 : (voting?.order.indexOf(seat) ?? -1);

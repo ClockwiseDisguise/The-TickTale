@@ -7,7 +7,7 @@ import type {
   YesterdayNominationSummary,
 } from '@ticktale/llm/player';
 import type { GameDto, JournalPageDto } from '@ticktale/protocol';
-import { acceptedRoleActionText, acceptedVoteText, ownPublicAction, personalReceipt, summarizePublicClaim } from './room-ai-player-reference.js';
+import { acceptedRoleActionText, acceptedVoteText, ownPublicAction, personalReceipt, seatName as targetLabel, summarizePublicClaim } from './room-ai-player-reference.js';
 
 export type { AuthorizedSeatEvent, SeatBinding } from '@ticktale/communication';
 
@@ -242,7 +242,7 @@ function buildWorldProjection(
       }
       case 'vote.completed': {
         openNomination = undefined;
-        if (d >= currentDay - 1) bucketOf(d).publicEvents.push(`${e.nominator}号提名${e.nominee}号，计票结果保密`);
+        if (d >= currentDay - 1) bucketOf(d).publicEvents.push(`${e.nominator}号提名${targetLabel(e.nominee)}，计票结果保密`);
         break;
       }
       case 'vote.settled': {

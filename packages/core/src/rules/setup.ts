@@ -7,6 +7,7 @@ import { validateSetupKernel } from './game-setup.js';
 import type { GameSetupIssue, GameSetupIssueCode, SetupChoices } from './game-setup.js';
 import { deferredMinionCapacity, deferredSetupDistributions, isReservableMinion, matchingVirtualSetups, resolveSetupParticipant, setupDistributions } from './setup-character-rules.js';
 import type { SetupParticipant } from './setup-character-rules.js';
+import { incompatibleWithAllGood, requiresAllGood } from './no-evil-setup.js';
 import { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
 import type { SetupComposition, SetupTeam } from './setup-composition.js';
 
@@ -117,7 +118,7 @@ function reservationSource(count: number, presets: readonly SetupSeatWithOutside
   const seen = new Set<RoleId>();
   for (const { role, seat, choices } of presets) {
     const character = registry.get(role);
-    if (!character || role === reserved || character.team === 'demon' || character.setup?.rules?.includes('replace-good-with-self')) return;
+    if (!character || requiresAllGood(character) || role === reserved || character.team === 'demon' || character.setup?.rules?.includes('replace-good-with-self')) return;
     if (character.team === 'minion') freeMinions--;
     if (seen.has(role)) continue;
     seen.add(role);
@@ -379,7 +380,7 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
     for (const role of roles.filter(id => registry.get(id)?.setup?.deferredMinionSetup)) {
       for (const target of deferredSetupDistributions(count)) {
         const pools = (['townsfolk','outsider'] as const).map(team => ({
-          roles: roles.filter(id => registry.get(id)?.team === team).flatMap(id =>
+          roles: roles.filter(id => registry.get(id)?.team === team && !requiresAllGood(registry.get(id))).flatMap(id =>
             Array.from({length:registry.get(id)?.setup?.maxInstances ?? 1}, () => id)),
           count:target[team],
         }));
@@ -468,6 +469,8 @@ function bluffCapacity(script: SetupScript, registry: CharacterRegistry) {
       return !script.roles.some(id => needsBluffs(id, count)) || good.size >= base.townsfolk + base.outsider + 3;
     }
     return search.plans.length > 0 && search.plans.every(({ fixed, pools }) => {
+      // 全善良开局没有恶魔或爪牙接收伪装，即使告密者可入袋也无需预留。
+      if (fixed.some(seat => requiresAllGood(registry.get(seat.role)))) return true;
       if (!fixed.some(seat => needsBluffs(seat.role, count))
         && !pools.some(pool => pool.count && pool.roles.some(id => needsBluffs(id, count)))) return true;
       const used = new Set(fixed.map(seat => seat.role).filter(id => good.has(id)));
@@ -528,6 +531,8 @@ export function feasibleSetupRoles(script: SetupScript, count: number, registry:
   if (!edit) return rolesFromPlans(poolPlans(script, count, registry));
   const { seat, presets, reservedMinion } = edit;
   const other = presets.filter(preset => preset.seat !== seat);
+  const allGood = other.some(p => requiresAllGood(registry.get(p.role)));
+  const blocksAllGood = other.some(p => incompatibleWithAllGood(registry.get(p.role)));
   const canSeatDemon = script.roles.some(id => {
     const candidate = registry.get(id);
     return candidate?.team === 'demon' && !candidate.setup?.virtual;
@@ -536,6 +541,7 @@ export function feasibleSetupRoles(script: SetupScript, count: number, registry:
   return new Set(script.roles.filter(role => {
     const character = registry.get(role);
     if (!character || character.setup?.virtual || !SETUP_TEAMS.includes(character.team as SetupTeam)) return false;
+    if ((allGood && incompatibleWithAllGood(character)) || (blocksAllGood && requiresAllGood(character))) return false;
     const repeated = character.setup?.rules?.some(rule => rule === 'replace-minions-with-self' || rule === 'majority-self');
     if (!repeated && other.filter(preset => preset.role === role).length >= (character.setup?.maxInstances ?? 1)) return false;
     const seats = [...other, { seat, role }];

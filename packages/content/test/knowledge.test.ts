@@ -16,7 +16,7 @@ describe('unified versioned role knowledge', () => {
 
   it('keeps the two Huadeng seasons distinct and credits their summaries as references', async () => {
     expect(publicRoleDescriptions).toHaveLength(72);
-    expect(experimentalRoleDescriptions).toHaveLength(64);
+    expect(experimentalRoleDescriptions).toHaveLength(65);
     for (const [edition, count] of [['huadeng-1', 25], ['huadeng-2', 23]] as const) {
       const entries = allRoleIndexEntries.filter(role => role.edition === edition);
       expect(entries).toHaveLength(count);
@@ -66,6 +66,6 @@ describe('unified versioned role knowledge', () => {
 
   it('rebuilds the same content hashes and coverage using only local inputs', async () => {
     const published = await verifyKnowledge();
-    expect(published.coverage).toMatchObject({ roles: 185, articles: 3, flavors: 185, examples: 185 });
+    expect(published.coverage).toMatchObject({ roles: 186, articles: 3, flavors: 186, examples: 186 });
   });
 });

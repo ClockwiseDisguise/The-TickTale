@@ -5,6 +5,7 @@ import { isAmnesiacInformation, renderAmnesiacInformation } from './amnesiac/fee
 
 export { amnesiacFeedback, guessFeedbackType, isAmnesiacInformation, isAmnesiacKind, isGuessFeedback } from './amnesiac/feedback.js';
 export { anonymousClaimText, isMaskedForm, privateForms, publicForms } from './amnesiac/forms.js';
+export { usableAbilities as storytellerAbilityNotes } from './atheist/abilities.js';
 export { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
 export { currentCannibalVoteGrant } from './interactions/cannibal/butler-policy.js';
 

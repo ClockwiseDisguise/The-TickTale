@@ -1,5 +1,6 @@
 import { publicRoleDescription } from '@ticktale/content/roles';
 import { amnesiacPresentation } from '../amnesiac/copy';
+import { atheistPresentation } from '../atheist/copy';
 
 type InformationCopy = { subject: string; prompt: string; received: string; history: string };
 export type RolePresentation = {
@@ -173,6 +174,7 @@ export const rolePresentation: Record<string, RolePresentation> = {
   towncrier: informed('城镇公告员', '今天是否有爪牙发起提名', '你得知今天是否有爪牙发起提名：'),
   oracle: informed('神谕者', '已死亡玩家中的邪恶数量', '你得知已死亡玩家中的邪恶数量为：'),
   amnesiac: amnesiacPresentation,
+  atheist: atheistPresentation,
   savant: informed('博学者', '今天的两条信息', '你得知了以下两条信息：', {
     contentMode: 'editor',
     playerPrompt: '你可以私下向说书人获取两条信息：',

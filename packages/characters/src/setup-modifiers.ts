@@ -12,7 +12,7 @@ export const characterSetupModifiers = {
   balloonist: { outsiderDelta: [0, 1] }, // 气球驾驶员，由宿主显式选择
   huntsman: { extraRoles: ['damsel'] }, // 巡山人
   choirboy: { extraRoles: ['king'] }, // 唱诗男孩（镇民）
-  atheist: { rules: ['no-evil-characters'] }, // 无神论者
+  atheist: { rules: ['no-evil-characters'], outsiderDelta: 'any' }, // 无神论者
   godfather: { outsiderDelta: [-1, 1] }, // 教父，由宿主显式选择
   marionette: { rules: ['demon-neighbor'] }, // 提线木偶
   baron: { outsiderDelta: 2 }, // 男爵

@@ -4,6 +4,7 @@ import type { GameState } from '../domain/game-state.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { DayPrivateVisitRequest } from '../day/ability-types.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import { STORYTELLER_SEAT } from '../plugin/granted-ability.js';
 import { invitedGuess, isPubliclyAlive, resolveDayPrivateVisit } from '../day/abilities.js';
 
 /**
@@ -279,7 +280,8 @@ export function assertCommand(state: GameState, command: Command, registry?: Cha
       }
       return;
     case 'nominate':
-      assertSeat(state, command.nominee, 'nominee');
+      // 说书人不是玩家。是否开放此目标由本局的公开剧本策略校验。
+      if (command.nominee !== STORYTELLER_SEAT) assertSeat(state, command.nominee, 'nominee');
       return;
     case 'storytellerKill':
       assertSeat(state, command.target, 'target');

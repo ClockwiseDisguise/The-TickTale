@@ -93,6 +93,23 @@ describe('canonical transport', () => {
     expect(gameSchema.safeParse({ ...paused, voting: { ...paused.voting, cursor: 1 } }).success).toBe(false);
     expect(gameSchema.safeParse({ ...paused, voting: { ...paused.voting, writePaused: { actor: 2 } } }).success).toBe(false);
   });
+  it('restores Storyteller nominations and votes without creating a player seat', () => {
+    const pair = { nominator: 1, nominee: 0 };
+    const voting = { ...pair, id: 'vote', order: [1, 2], cursor: 0, deadline: 1000, ballots: [] };
+    const game = { id: 'game', lifecycle: 'running', busy: true, phase: 'day', dayNumber: 1,
+      players: [{ seat: 1, alive: true }, { seat: 2, alive: true }],
+      self: { seat: 1, role: 'monk', alignment: 'good', nominationCandidates: [1, 2, 0] },
+      journalHead: 0, journalEpoch: 'game:seat1', decisions: [], voting: null,
+      nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
+    for (const patch of [
+      { pendingNomination: pair }, { voting },
+      { nominations: [{ ...pair, result: 'passed', votes: 2 }], pendingExecution: 0 },
+    ]) expect(gameSchema.parse({ ...game, ...patch })).toMatchObject(patch);
+    for (const patch of [
+      { pendingNomination: { nominator: 0, nominee: 1 } }, { voting: { ...voting, order: [0, 1, 2] } },
+      { players: [...game.players, { seat: 0, alive: true }] }, { pendingExecution: 0 },
+    ]) expect(gameSchema.safeParse({ ...game, ...patch }).success).toBe(false);
+  });
   it('combines required captcha with optional browser identity', () => {
     expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', captchaId: 'challenge', captcha: 'ABCDE', browserId: 'browser-123456789' }).success).toBe(true);
     expect(loginRequestSchema.safeParse({ username: 'person', password: 'password', browserId: 'browser-123456789' }).success).toBe(false);

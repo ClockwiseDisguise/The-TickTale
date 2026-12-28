@@ -81,6 +81,12 @@ export interface SetupModifier {
 export type ProvidedAbilityView = Pick<import('./plugin-context.js').PluginContext, 'character' | 'state' | 'players' | 'self' | 'ability'>;
 
 export interface CharacterPlugin {
+  /** Private storyteller-held grants follow the game's night order. Their source may
+   * narrow legal targets or the script seen by the granted ability. */
+  readonly storytellerGrants?: {
+    readonly allowTarget?: (ability: RoleId, target: RoleId) => boolean;
+    readonly allowScriptRole?: (ability: RoleId, role: RoleId, team: Team) => boolean;
+  };
   /** A grantor can expose the inputs and results of a borrowed ability without revealing which ability it is. */
   readonly maskGrants?: import('./grant-mask.js').GrantMask;
   /** Keep only the winCondition constraint callable after this ability is silenced. */

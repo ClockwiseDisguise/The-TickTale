@@ -15,7 +15,7 @@ import { GameText } from '../text/GameText';
 import { roleById } from '../../../shared/roles/catalog';
 import type { BeginSelection } from '../selection/types';
 import { hasCompactPlanChoices, hasTokenPlanChoices, InformationPlanChoice } from './InformationPlanChoice';
-import { informationPlanEffects, teamName, truthfulPlanOption } from './informationEffects';
+import { informationOverrideNote, informationPlanEffects, teamName, truthfulPlanOption } from './informationEffects';
 
 /** Ask what to send, without requiring the storyteller to select a true statement. */
 function constrainedPrompt(message: GameInformation, role: string, name: (seat: number) => string): string {
@@ -97,7 +97,7 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const role = roleName(action.roleId);
   const planEffects = informationPlanEffects(form, reference, option, chosenVariant, role, roleName, name);
   const example = form.plan.options[0]?.message;
-  const constrained = reference && typeof reference === 'object' && 'reason' in reference && (reference.reason === 'vortox' || reference.reason === 'malady');
+  const constrained = !!informationOverrideNote(reference) || reference && typeof reference === 'object' && 'reason' in reference && (reference.reason === 'vortox' || reference.reason === 'malady');
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} className="information-plan-action"
     description={example?.type === 'demonAmongTwo' ? (live ? '其中有恶魔吗？' : constrainedPrompt(example, role, name)) : example?.type === 'wokeCount' && !constrained ? '请确认要告诉侍女的夜醒人数。'
       : constrained && example ? constrainedPrompt(example, role, name) : undefined}

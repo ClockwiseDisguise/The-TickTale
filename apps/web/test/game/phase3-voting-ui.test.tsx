@@ -12,6 +12,23 @@ const stRoom = { ...fixtureRoom, viewer: 'storyteller' as const };
 beforeEach(mockResizeObserver);
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('说书人是服务端授权的独立提名目标，候选与记录不显示零号玩家', () => {
+  const send = vi.fn(() => true);
+  const snapshot = playerSnapshot({ phase: 'day', dayStage: 'nominations', selfSeatId: 's1', nominationCandidates: ['s1','s2'] });
+  const props = { room: playerRoom, send, begin() {}, now: 0 };
+  const view = render(<VotingPanel {...props} snapshot={snapshot} />);
+  expect(screen.queryByRole('button', { name: '说书人' })).toBeNull();
+  view.rerender(<VotingPanel {...props} snapshot={{ ...snapshot, nominationCandidates: ['s1','s2','0'] }} />);
+  fireEvent.click(screen.getByRole('button', { name: '说书人' }));
+  fireEvent.click(screen.getByRole('button', { name: '提名说书人' }));
+  expect(send).toHaveBeenCalledWith({ type: 'nominate', id: '0' });
+  view.rerender(<VotingPanel {...props} snapshot={{ ...snapshot, candidateId: '0', nominated: ['0'], nominators: ['s1'],
+    nominationCandidates: [], voteResults: [{ actorId:'s1', targetId: '0', votes: 3, result: 'passed' }] }} />);
+  expect(screen.getByLabelText('当前处决候选').textContent).toContain('待处决 · 说书人');
+  expect(screen.getByLabelText('投票记录列表').textContent).toContain('说书人');
+  expect(view.container.textContent).not.toMatch(/0\s*号|undefined/);
+});
+
 it('hides vote counts and other seats hands during Organ Grinder blind voting for players, while storyteller sees real counts', () => {
   const base = playerSnapshot({ phase: 'day', dayStage: 'vote', round: 1 });
   const s1 = base.seats[0]!.id;

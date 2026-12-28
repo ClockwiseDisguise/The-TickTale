@@ -1,5 +1,5 @@
 {
-  "version": "jinx-2026-12-21.3",
+  "version": "jinx-2026-12-28.1",
   "rules": [
     {
       "id": "mathematician-chambermaid",
@@ -2743,6 +2743,34 @@
         "checkedAt": "2026-12-21"
       },
       "publicText": "由恐惧之灵能力直接决定的胜负不受戏子反转。",
+      "support": "automatic"
+    },
+    {
+      "id": "xizi-atheist",
+      "participants": [
+        "xizi",
+        "atheist"
+      ],
+      "revision": "gstone-6435",
+      "source": {
+        "url": "https://clocktower-wiki.gstonegames.com/index.php?title=戏子&oldid=6435",
+        "checkedAt": "2026-12-28"
+      },
+      "publicText": "处决说书人产生的胜负不受戏子反转。",
+      "support": "automatic"
+    },
+    {
+      "id": "riot-atheist",
+      "participants": [
+        "riot",
+        "atheist"
+      ],
+      "revision": "atheist-3585",
+      "source": {
+        "url": "https://wiki.bloodontheclocktower.com/index.php?title=Atheist&oldid=3585",
+        "checkedAt": "2026-12-28"
+      },
+      "publicText": "暴乱期间若说书人被提名，玩家照常投票。说书人若成为待处决者，游戏立即结束，否则由说书人继续提名。",
       "support": "automatic"
     }
   ]

@@ -1,4 +1,5 @@
 import { defineCharacter } from '../define-character.js';
+import { STORYTELLER_SEAT } from '@ticktale/core';
 import { impaired } from '../ability/ability.js';
 import { knowledgeWindow } from '../ability/day-knowledge.js';
 
@@ -27,7 +28,7 @@ export const golem = defineCharacter('golem', '魔像', {
     onNomination: async (ctx, event) => {
       if (event.nominator.seat !== ctx.self.seat || !ctx.ability.active || ctx.state.golemNominated === true) return;
       await ctx.update(draft => { draft.state.golemNominated = true; });
-      if (impaired(ctx)) return;
+      if (event.nominee.seat === STORYTELLER_SEAT || impaired(ctx)) return;
       await ctx.action.run('nominationKill', async () => {
         if ((await ctx.registration.identity(event.nominee, 'team', 'selectedRole')).team !== 'demon') {
           const result = await ctx.kill(event.nominee);

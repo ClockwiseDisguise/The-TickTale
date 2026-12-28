@@ -434,7 +434,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     case 'vote.handsShown': return `处决${name(event.nominee)}的公开举手中，${voteCastClause(event, reader)}。`;
     case 'vote.cast': return `处决${name(event.nominee)}的投票中，${voteCastClause(event, reader)}。`;
     case 'vote.settled': return voteSettledText(event, reader);
-    case 'execution.resolved': return `${subject(event.seat, undefined, reader)}被处决${event.died ? '并死亡' : '，但未死亡'}。`;
+    case 'execution.resolved': return event.seat === 0 ? renderJournalEntry(entry, name) : `${subject(event.seat, undefined, reader)}被处决${event.died ? '并死亡' : '，但未死亡'}。`;
     case 'choice.made': case 'choice.passed': return sentence(choiceText(event, reader));
     case 'information.received': {
       const person = subject(event.recipientSeat, event.displayRole, reader);

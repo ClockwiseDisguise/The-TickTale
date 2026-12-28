@@ -33,6 +33,7 @@ import { SubjectiveInformationAction } from '../actions/SubjectiveInformationAct
 import { InformationPlanAction } from '../actions/InformationPlanAction';
 import { Avatar } from '../../../shared/ui/Avatar';
 import { RoleListInformationAction } from '../actions/RoleListInformationAction';
+import { AbilitySetAction } from '../atheist/AbilitySetAction';
 import { hasEmptySubmission, isPendingSlot, playerSelectionCopy, roleEmptyChoiceText, roleReadOnlyPrompt, roleUsesContentReceipt } from '../actions/rolePresentation';
 import { resolveAbilityOwnership } from '../actions/abilityOwnership';
 import { confirmationPresentation, storytellerInformationState } from '../actions/actionReferenceCopy';
@@ -69,6 +70,8 @@ export function ActionCard(props: Props) {
   if (live && decision?.group?.mode === 'parallel') return <GroupRecording key={decision.group.id} {...props} />;
   if (decision && (decision.type === 'chooseOption' || decision.group)) return <GroupChoiceAction key={decision.id} {...props} />;
   if (decision?.type === 'textInput') return <TextInputAction key={decision.id} {...props} />;
+  if (props.host && props.snapshot.viewer === 'storyteller' && decision?.kind === 'storyteller' && decision.type === 'abilitySet' && decision.abilitySet)
+    return <AbilitySetAction key={decision.id} {...props} />;
   if (decision?.type === 'roleListInformation' && decision.roleListInformation) return <RoleListInformationAction key={decision.id} {...props} />;
   if (decision?.type === 'subjectiveInformation' || decision?.type === 'fishermanAdvice') return <SubjectiveInformationAction key={decision.id} {...props} />;
   if (decision?.type === 'informationPlan' || decision?.type === 'informationPlanFilter') return <InformationPlanAction key={`${decision.id}:${decision.informationPlan?.plan.revision ?? decision.informationPlanFilter?.revision}`} {...props} />;

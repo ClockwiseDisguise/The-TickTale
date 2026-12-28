@@ -13,6 +13,7 @@ import { createDayPolicies } from '../../day/policy.js';
 import { createVotingInterruption } from '../../day/voting-interruption.js';
 import { findPlayer } from '../../domain/game-state.js';
 import { activeAbilityBindings } from '../../plugin/ability-presence.js';
+import { STORYTELLER_SEAT } from '../../plugin/granted-ability.js';
 import type { GameLoopDeps, NominationCommandResult } from '../game-loop.js';
 import { GameLoopError, type GameLoopResult, type LoopLifecycle, type WinCheckpoint } from './lifecycle.js';
 
@@ -26,7 +27,7 @@ export function createNominationCommands(deps: NominationDeps, lifecycle: LoopLi
   const defaults = createDayPolicies(state, registry, contexts, deps.scriptRoles);
   const policies = { ...defaults, public: deps.publicDayPolicy ?? defaults.public };
   const assertCanAttemptNomination = (request: NominationRequest) => {
-    assertCanNominate(state, request, policies.public(request.nominator), 'public');
+    assertCanNominate(state, request, policies.public(request.nominator), 'public', !!policies.storytellerExecution);
   };
 
   // The ballot remains the sole writer. An execution or day end invalidates any outstanding votes.
@@ -52,7 +53,12 @@ export function createNominationCommands(deps: NominationDeps, lifecycle: LoopLi
   const acceptNomination = async (request: NominationRequest): Promise<GameLoopResult> => {
     assertRunningDay('nominate');
     assertCanAttemptNomination(request);
-    if (!state.dayState.acceptedNomination?.acceptance) {
+    if (request.nominee === STORYTELLER_SEAT && !state.dayState.acceptedNomination?.acceptance) {
+      const ctx = contexts.buildContext(findPlayer(state, request.nominator)!);
+      await confirmDayAction(ctx, '确认受理本次提名', {
+        action: 'accept-nomination', targets: [request.nominator], storyteller: true,
+      });
+    } else if (!state.dayState.acceptedNomination?.acceptance) {
       const nominee = findPlayer(state, request.nominee)!;
       const ctx = contexts.buildContext(nominee);
       const event = {
@@ -136,11 +142,12 @@ export function createNominationCommands(deps: NominationDeps, lifecycle: LoopLi
     }
 
     const progress = state.dayState.acceptedNomination?.completion?.execution;
-    await executeSeat(state, outcome.executionSeat, { bus, registry, deathResolver, progress },
+    const execution = await executeSeat(state, outcome.executionSeat, { bus, registry, deathResolver, progress,
+      storytellerExecution: policies.storytellerExecution },
       !outcome.interrupted && outcome.executionSeat === outcome.nominee ? outcome.nominator : undefined);
     // 贞洁者的立即处决就是今天的处决：此前通过的提名不再执行。
     state.dayState.pendingExecution = null;
-    const settled = result([...checkpoints, await checkpoint('execution')]);
+    const settled = result([...checkpoints, await checkpoint('execution', execution.verdict)]);
     if (progress) delete state.dayState.acceptedNomination;
     return { outcome, result: settled };
   };
@@ -155,6 +162,7 @@ export function createNominationCommands(deps: NominationDeps, lifecycle: LoopLi
   };
 
   return {
+    storytellerExecution: policies.storytellerExecution,
     assertCanAttemptNomination,
     getPublicDayPolicy: policies.public,
     prepareVoteVisibility: (token: string) => prepareVoteVisibility(state, token, policies),

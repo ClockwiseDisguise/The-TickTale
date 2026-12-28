@@ -294,6 +294,33 @@ it('keeps the target in a storyteller-only result without a separate choice step
   expect(cards.project({ kind: 'player', seat: 1 })).toEqual([]);
 });
 
+it('keeps an information override on the host card after a private ruling, including when the journal is revealed', () => {
+  const cards = createActionCardState(() => 'artist');
+  const message = { type: 'artistAnswer' as const, question: '是吗？', answer: 'no' as const };
+  const judged = { ...message, answer: 'yes' as const };
+  const decision = { id: 'artist' as DecisionId, kind: 'storyteller', question: {
+    type: 'freeform', actorSeat: 1, roleId: 'artist', form: { type: 'subjectiveInformation' },
+    presentation: { actionId: 'visit', groupId: 'day', stepIndex: 0 }, reference: { informationOverride: 'private' },
+  } };
+  cards.opened(decision, { phase: 'day', day: 1 });
+  cards.answered(decision, { reference: judged, message });
+  cards.observe(delivery(1, { type: 'information.rulingRecorded', role: 'artist', abilityKey: 'information',
+    policy: 'unrestricted', reference: { reference: judged, message } },
+  { phase: 'day', audience: { kind: 'truth' }, actorSeat: 1, actionId: 'visit' }));
+  const sent = delivery(2, { type: 'information.received', recipientSeat: 1, displayRole: 'artist',
+    channel: 'ability', actualMessage: message }, { phase: 'day', actorSeat: 1, actionId: 'visit' });
+  cards.observe(sent);
+  cards.delivered(sent);
+  expect(cards.project({ kind: 'storyteller' })[0]).toMatchObject({
+    storytellerDetails: { reference: { informationOverride: 'private', reference: judged, message } },
+  });
+  for (const revealed of [false, true]) {
+    const player = cards.project({ kind: 'player', seat: 1, revealed });
+    expect(player).toMatchObject([{ content: { type: 'information', message } }]);
+    expect(JSON.stringify(player)).not.toMatch(/informationOverride|private|yes|storytellerDetails/);
+  }
+});
+
 it('retains the actual affected seats and recorded facts for automatic passive results', () => {
   const cards = createActionCardState(() => 'minstrel');
   const source = { actionId: 'passive-action', actorSeat: 1, audience: { kind: 'truth' as const } };

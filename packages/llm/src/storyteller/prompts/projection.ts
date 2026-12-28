@@ -176,6 +176,8 @@ function projectInformationPlan(plan: InformationPlan) {
 
 function projectForm(form: QuestionForm): Record<string, unknown> {
   switch (form.type) {
+    case 'abilitySet':
+      return { type: form.type, allowedRoleIds: [...form.allowedRoleIds], selected: [...form.selected] };
     case 'information':
       return projectInformation(form);
     case 'pairInformation':

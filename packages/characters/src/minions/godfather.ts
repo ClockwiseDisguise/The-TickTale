@@ -1,5 +1,5 @@
-import { gameInformationSchema, type GameInformation, type NightContext, type PluginContext } from '@ticktale/core';
-import { confirmAction, impaired, learnInformation, playerRef } from '../ability/ability.js';
+import { gameInformationSchema, STORYTELLER_SEAT, type GameInformation, type NightContext, type PluginContext } from '@ticktale/core';
+import { adjustableInformation, confirmAction, impaired, informationOverride, learnInformation, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
 import { characterSetupModifiers } from '../setup-modifiers.js';
 
@@ -7,6 +7,7 @@ interface GodfatherRecord { readonly resolvedDay: number }
 
 /** 告知角色而不是座位；间谍等角色的登记可以影响列表。 */
 async function learnOutsiders(ctx: NightContext): Promise<void> {
+  if (ctx.self.seat === STORYTELLER_SEAT) return;
   await ctx.action.run('outsiders', async () => {
     const roles = new Set<string>();
     for (const player of ctx.players) {
@@ -14,7 +15,7 @@ async function learnOutsiders(ctx: NightContext): Promise<void> {
       if (identity.team === 'outsider') roles.add(identity.role);
     }
     const truth: GameInformation = { type: 'outsiderRoles', roles: [...roles] };
-    if (!impaired(ctx)) { await learnInformation(ctx, truth); return; }
+    if (!adjustableInformation(ctx)) { await learnInformation(ctx, truth); return; }
     const allowed = ctx.scriptRoles.filter(role => role.team === 'outsider').map(role => role.id);
     const schema = { parse(value: unknown): GameInformation {
       const answer = gameInformationSchema.parse(value);
@@ -25,12 +26,12 @@ async function learnOutsiders(ctx: NightContext): Promise<void> {
       return answer;
     } };
     const answer = await ctx.storyteller.decide({
-      type: 'freeform', prompt: '教父醉酒或中毒：请编辑要告知的外来者角色列表', schema,
+      type: 'freeform', prompt: '教父：请编辑要告知的外来者角色列表', schema,
       form: { type: 'roleListInformation', allowedRoleIds: allowed, minCount: 0, maxCount: Math.min(ctx.players.length, allowed.length), value: truth },
-      reference: { reason: 'malady', truth },
+      reference: { reason: impaired(ctx) ? 'malady' : 'information', truth, ...informationOverride(ctx) },
     });
     await ctx.inform(schema.parse(answer));
-    ctx.action.resolve({ outcome: 'ineffective', referenceMessage: truth });
+    ctx.action.resolve({ outcome: impaired(ctx) ? 'ineffective' : 'effective', referenceMessage: truth });
   });
 }
 

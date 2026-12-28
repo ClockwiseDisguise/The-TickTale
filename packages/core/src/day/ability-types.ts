@@ -105,6 +105,8 @@ export interface DayPrivateVisitDefinition {
   readonly validate?: (request: DayPrivateVisitRequest) => void;
 }
 export interface CharacterDayAbilities {
+  /** 在公开剧本中即开放提名说书人。只有处决落定时才传入真实角色。 */
+  readonly storytellerExecution?: (players: readonly { readonly role: string }[]) => import('../plugin/hooks.js').GameVerdict;
   readonly publicPolicy?: (view: Pick<DayAbilityKnowledgeInput, 'seat' | 'day' | 'entries'> & {readonly scriptRoles: readonly string[]}) => import('./policy.js').DayPolicy | undefined;
   readonly declarations?: readonly DayDeclarationDefinition[];
   readonly visits?: readonly DayPrivateVisitDefinition[];

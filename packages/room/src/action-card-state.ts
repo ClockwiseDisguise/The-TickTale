@@ -170,6 +170,8 @@ export function createActionCardState(perceived: (seat: number) => string | unde
         }
       }
       const form = question.form;
+      if (form?.type === 'abilitySet' && Array.isArray(answer) && answer.every(id => typeof id === 'string'))
+        content = { type: 'selection', seats: [], roles: [...answer] };
       let actual: unknown = raw && 'message' in raw ? raw.message : answer;
       if (form?.type === 'informationPlan' && form.plan && raw?.planId === form.plan.id && raw.revision === form.plan.revision)
         actual = form.plan.options.find(option => option.id === raw.optionId)?.message;
@@ -249,8 +251,16 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       if (card.viewer === 'storyteller') card.storytellerDetails = { ...card.storytellerDetails, actualResult: structuredClone(event) };
     } else if (event.type === 'information.rulingRecorded') {
       const card = [...truth.values()].findLast(card => card.actionId === ref.actionId && card.viewer === 'storyteller');
-      if (card?.viewer === 'storyteller') card.storytellerDetails = { ...card.storytellerDetails,
-        reference: structuredClone(event.reference), specialHints: [...(card.storytellerDetails.specialHints ?? []), `本次信息政策：${event.policy}`] };
+      if (card?.viewer === 'storyteller') {
+        // Keep private decision context on the host card without writing it into the revealable journal.
+        const prior = card.storytellerDetails.reference;
+        const recorded = structuredClone(event.reference);
+        const reference = prior && typeof prior === 'object' && 'informationOverride' in prior
+          && recorded && typeof recorded === 'object' && !Array.isArray(recorded)
+          ? { ...recorded, informationOverride: prior.informationOverride } : recorded;
+        card.storytellerDetails = { ...card.storytellerDetails,
+          reference, specialHints: [...(card.storytellerDetails.specialHints ?? []), `本次信息政策：${event.policy}`] };
+      }
     } else if (event.type === 'registration.resolved') {
       const card = [...truth.values()].findLast(card => card.actionId === (event.query?.actionId ?? ref.actionId) && card.viewer === 'storyteller')
         ?? build(`registration:${entry.id}`, ref, clock, {type:'status',key:'history.settled'}, {

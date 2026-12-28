@@ -196,7 +196,9 @@ export function createNightScheduler(
     if (!plugin) return;
     if (queue.some(entry => entry.action.kind === 'role' && entry.action.granted?.id === grant.id)) return;
     const ownerAlive = grant.seat === STORYTELLER_SEAT ? true : (findPlayer(state, grant.seat)?.alive ?? false);
-    const useFirst = !grant.firstNightCompleted && !!plugin.hooks.onFirstNight;
+    const gameSchedule = grant.seat === STORYTELLER_SEAT && grant.sourceRole && registry.get(grant.sourceRole)?.storytellerGrants;
+    if (gameSchedule && firstNight && !plugin.hooks.onFirstNight) return;
+    const useFirst = !grant.firstNightCompleted && !!plugin.hooks.onFirstNight && (!gameSchedule || firstNight || !plugin.hooks.onNight);
     const rawOrder = useFirst ? (plugin.firstNightOrder ?? plugin.order) : plugin.order;
     const run = useFirst ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
     const resolve = plugin.hooks.onNightResolve;

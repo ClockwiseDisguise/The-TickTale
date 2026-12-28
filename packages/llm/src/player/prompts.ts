@@ -1,7 +1,7 @@
 import type { PersonaCard } from '@ticktale/content/personas';
 import type { CardSnapshot } from '@ticktale/content/role-strategies';
 import { roleCategoryNames } from '@ticktale/content/roles';
-import { baseSetupComposition } from '@ticktale/core';
+import { baseSetupComposition, STORYTELLER_SEAT } from '@ticktale/core';
 import { buildActionCandidateHints } from './candidate-hints.js';
 import { buildDynamicTurnContract, turnContractOutline } from './contract.js';
 import { DecisionCandidateError } from './decision.js';
@@ -168,7 +168,13 @@ export function buildPlayerMessages(
     : strategy;
   const thinkingBudgetHint = isSpeech && day >= 3 ? '第 3 天及以后只更新有变化的判断，优先完成 JSON。' : undefined;
   const endgame = self.alignment === 'good' && (dayCourt?.aliveCount ?? board.filter(s => s.alive).length) <= 5;
+  const storytellerVote = task.kind === 'nominate' && task.candidates.includes(STORYTELLER_SEAT)
+    || task.kind === 'vote' && task.nominee === STORYTELLER_SEAT
+    || dayCourt?.active?.nominee === STORYTELLER_SEAT || dayCourt?.onBlock === STORYTELLER_SEAT
+    || dayCourt?.rounds.some(row => row.nominee === STORYTELLER_SEAT)
+    || publicLedger.yesterdayNominations?.some(row => row.nominee === STORYTELLER_SEAT);
   const taskGuide = (isSpeech ? content.prompts.speech.guide : action.tasks[task.kind])
+    + (storytellerVote ? '\n提名和投票中的 0 表示说书人。发言时称“说书人”。处决说书人决定胜负，能提名不代表相关角色在场。' : '')
     + (endgame ? '\n残局用排除法锁定最可能的1~2条恶魔世界线，集中票型，别分散处决机会。' : '');
   const compactOptions = task.kind === 'ability' && !matrix && task.options.length >= 8;
   // Some long menus use the literal option text as the answer.

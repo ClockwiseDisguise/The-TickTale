@@ -15,6 +15,7 @@ const TEAMS: readonly Team[] = [
 
 const CHARACTER_FIELDS: readonly string[] = [
   'maskGrants',
+  'storytellerGrants',
   'winConditionWhileInactive',
   'registrationTeams',
   'informationReception',
@@ -85,6 +86,9 @@ export function validateCharacterAt(
     add(issues, path + '.concealedInformationSource', 'invalid-value', 'expected true');
   if (value.informationReception !== undefined && typeof value.informationReception !== 'function')
     add(issues, path + '.informationReception', 'invalid-value', 'expected a function');
+  if (value.storytellerGrants !== undefined && (!isRecord(value.storytellerGrants)
+    || Object.entries(value.storytellerGrants).some(([key, fn]) => !['allowTarget', 'allowScriptRole'].includes(key) || typeof fn !== 'function')))
+    add(issues, path + '.storytellerGrants', 'invalid-value', 'invalid storyteller grant policy');
   if (value.maskGrants !== undefined && (!isRecord(value.maskGrants)
     || typeof value.maskGrants.information !== 'function' || typeof value.maskGrants.announcement !== 'function'
     || Object.entries(value.maskGrants).some(([key, fn]) => !['information', 'announcement', 'factKey', 'option', 'day', 'invitation', 'actual', 'visit', 'declare'].includes(key) || typeof fn !== 'function')))
@@ -135,9 +139,10 @@ export function validateCharacterAt(
 function validateDayAbilities(value: unknown, path: string, issues: CharacterContractIssue[]): void {
   const invalid = (at: string, message: string) => add(issues, at, 'invalid-day-abilities', message);
   if (!isRecord(value)) { invalid(path, 'dayAbilities must be an object'); return; }
-  const fields = ['declarations', 'visits', 'project', 'actual', 'nominationReference', 'preview', 'publicPolicy'];
+  const callbacks = ['project', 'actual', 'nominationReference', 'preview', 'publicPolicy', 'storytellerExecution'];
+  const fields = ['declarations', 'visits', ...callbacks];
   for (const field of Object.keys(value)) if (!fields.includes(field)) invalid(`${path}.${field}`, 'unknown day ability field');
-  for (const field of ['project', 'actual', 'nominationReference', 'preview', 'publicPolicy']) {
+  for (const field of callbacks) {
     if (value[field] !== undefined && typeof value[field] !== 'function') invalid(`${path}.${field}`, 'must be a function');
   }
   const stages = ['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete'];

@@ -1,4 +1,5 @@
 import { journalRoleName } from '@ticktale/characters/journal-text';
+import { STORYTELLER_SEAT } from '@ticktale/core';
 import { alchemistReceipt, renderInformation } from '@ticktale/characters/reference';
 import type { GameDto, JournalPageDto, SnapshotDto } from '@ticktale/protocol';
 import type { AuthorizedSeatEvent } from '@ticktale/communication';
@@ -76,12 +77,13 @@ export function summarizePublicClaim(
   }
 }
 
+export const seatName = (s: number) => s === STORYTELLER_SEAT ? '说书人' : `${s}号`;
+
 export function ownPublicAction(entry: JournalEntry, seat: number): string | undefined {
   const { event } = entry;
-  const seatName = (s: number) => `${s}号`;
   switch (event.type) {
     case 'nomination.made':
-      return event.nominator === seat ? `我提名了${event.nominee}号。` : undefined;
+      return event.nominator === seat ? `我提名了${seatName(event.nominee)}。` : undefined;
     case 'public.claim': {
       if (event.seat !== seat) return undefined;
       const summary = summarizePublicClaim(seat, event.claim, seatName);
@@ -94,14 +96,14 @@ export function ownPublicAction(entry: JournalEntry, seat: number): string | und
     case 'vote.cast': {
       const cast = event.casts.find(c => c.voter === seat);
       if (!cast) return undefined;
-      return `我对${event.nominee}号的投票：${cast.inFavor ? '举手赞成' : '未举手'}${cast.deadVoteConsumed ? '（消耗亡者票）' : ''}。`;
+      return `我对${seatName(event.nominee)}的投票：${cast.inFavor ? '举手赞成' : '未举手'}${cast.deadVoteConsumed ? '（消耗亡者票）' : ''}。`;
     }
     default: return undefined;
   }
 }
 
 export function acceptedVoteText({ nominator, nominee, raised, useDeadVote, votes }: Extract<AuthorizedSeatEvent, { kind: 'vote' }>): string {
-  return `我对${nominator}号提名${nominee}号的投票：${raised ? '举手' : '未举手'}${votes !== undefined && votes > 1 ? '（' + votes + '票）' : ''}${useDeadVote ? '，确认使用死亡票' : ''}。`;
+  return `我对${nominator}号提名${seatName(nominee)}的投票：${raised ? '举手' : '未举手'}${votes !== undefined && votes > 1 ? '（' + votes + '票）' : ''}${useDeadVote ? '，确认使用死亡票' : ''}。`;
 }
 
 export function acceptedRoleActionText({ roleId, state }: Extract<AuthorizedSeatEvent, { kind: 'role-action' }>): string {

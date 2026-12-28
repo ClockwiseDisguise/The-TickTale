@@ -10,7 +10,6 @@ import { FavoriteError, scriptKinds, ScriptStar, type WikiFavorites } from './Sc
 const ScriptInfo = lazy(() => import('../game/room/ScriptInfo').then(module => ({ default: module.ScriptInfo })));
 
 const uncataloguedRoles: Record<string, Pick<Role, 'name' | 'category'>> = {
-  Atheist: { name: '无神论者', category: 'townsfolk' },
   Insomniac: { name: '失眠者', category: 'townsfolk' },
   Senator: { name: '参议员', category: 'minion' },
   Mole: { name: '内奸', category: 'townsfolk' },

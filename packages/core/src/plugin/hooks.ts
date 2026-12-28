@@ -68,6 +68,8 @@ export interface NominationEvent {
  */
 export interface NominationResponse {
   readonly immediateExecution?: PlayerRef;
+  /** 连续提名中已完成选人。为最后的发起者开启说书人投票，不再向上一目标开票。 */
+  readonly storytellerVoteBy?: number;
 }
 
 export interface ExecutionCommittedEvent {
@@ -608,7 +610,7 @@ export interface CharacterHooks {
    * 夜晚调度之前。分发规则同 `onDawn`：默认为活着的角色，`actsWhileDead`
    * 的死者同样收到。
    */
-  readonly onDusk?: DayListener<DuskEvent>;
+  readonly onDusk?: (ctx: PluginContext, event: DuskEvent) => Promise<void | { readonly storytellerVoteBy: number }>;
 
   /**
    * 回答别人对我方状态发起的查询；不写就是"真相直通"。

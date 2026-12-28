@@ -163,6 +163,7 @@ export { sage } from './townsfolk/sage.js';
 export { snakeCharmer } from './townsfolk/snake-charmer.js';
 export { philosopher } from './townsfolk/philosopher.js';
 export { amnesiac } from './amnesiac/index.js';
+export { atheist } from './atheist/index.js';
 export { mutant } from './outsiders/mutant.js';
 export { sweetheart } from './outsiders/sweetheart.js';
 export { barber } from './outsiders/barber.js';

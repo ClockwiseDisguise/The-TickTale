@@ -2,21 +2,23 @@ import type { DeathEvent, GameInformation, PluginContext } from '@ticktale/core'
 import { defineCharacter } from '../define-character.js';
 import { informationRef } from '../ability/ability.js';
 import { planInformation } from '../ability/information-plan.js';
+import { canReadWithoutPlayerKiller, demonKillerSeat } from '../ability/role-information.js';
 
 async function killed(ctx: PluginContext, event: DeathEvent): Promise<void> {
-  if (!event.tags.includes('demon-ability') || event.sourceSeat === null) return;
+  const sourceSeat = demonKillerSeat(ctx, event);
+  if (sourceSeat === undefined) return;
   if (event.phase === 'day') {
-    await ctx.update(draft => { draft.state.sagePending = event.sourceSeat; });
+    await ctx.update(draft => { draft.state.sagePending = sourceSeat; });
     return;
   }
-  return learnKiller(ctx, event.sourceSeat);
+  return learnKiller(ctx, sourceSeat);
 }
 async function learnKiller(ctx: PluginContext, sourceSeat: number, trigger: 'death' | 'selection' = 'death'): Promise<void> {
   const killer = ctx.players.find(player => player.seat === sourceSeat);
-  if (!killer) return;
+  if (!killer && !canReadWithoutPlayerKiller(ctx, sourceSeat)) return;
   return ctx.action.run('deathInformation', async () => {
     ctx.awakenSelf();
-    const candidates = new Set([killer.seat, ...await ctx.interactions.informationCandidates({ kind: 'demon-killer', killer })]);
+    const candidates = new Set(killer ? [killer.seat, ...await ctx.interactions.informationCandidates({ kind: 'demon-killer', killer })] : []);
     const messages: GameInformation[] = [];
     const truthful: GameInformation[] = [];
     for (let first = 0; first < ctx.players.length; first++) {
@@ -31,7 +33,7 @@ async function learnKiller(ctx: PluginContext, sourceSeat: number, trigger: 'dea
     }
     await planInformation(ctx, { prompt: '贤者：请选择要告知的两名玩家。', reads: [], messages,
       evaluate: () => truthful, consideredSeats: [...candidates],
-      ...(candidates.size > 1 ? { referenceDetails: { killerSeat: killer.seat, registeredKillers: [...candidates].filter(seat => seat !== killer.seat) } } : {}) });
+      ...(candidates.size > 1 ? { referenceDetails: { killerSeat: sourceSeat, registeredKillers: [...candidates].filter(seat => seat !== sourceSeat) } } : {}) });
   });
 }
 export const sage = defineCharacter('sage', '贤者', { team: 'townsfolk', order: 232, actsWhileDead: true, hooks: {

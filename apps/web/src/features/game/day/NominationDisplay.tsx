@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { RoomSnapshot } from '../model';
 import type { circularSeatLayout } from '../seats/seatLayout';
+import { STORYTELLER_ID } from '../text/playerName';
 import './nomination.css';
 
 type Layout = ReturnType<typeof circularSeatLayout>;
@@ -17,8 +18,9 @@ export function NominationDisplay({ snapshot, layout }: { snapshot: RoomSnapshot
   const targetId = nomination?.targetId ?? result?.targetId;
   // Older saved results omit actorId; the public nomination history is ordered.
   const actorId = nomination?.actorId ?? result?.actorId ?? snapshot.nominators.at(-1);
-  const targetIndex = snapshot.seats.findIndex(seat => seat.id === targetId);
-  if (targetIndex < 0 || layout.positions.length < 2) return null;
+  // 说书人不占玩家座位，指针从首末两席之间出发，第一席先计票。
+  const targetIndex = targetId === STORYTELLER_ID ? -0.5 : snapshot.seats.findIndex(seat => seat.id === targetId);
+  if (targetIndex === -1 || layout.positions.length < 2) return null;
   return <NominationScene key={`${snapshot.round}:${actorId}:${targetId}`} snapshot={snapshot} layout={layout} targetIndex={targetIndex} actorId={actorId} />;
 }
 

@@ -1,6 +1,6 @@
 import { consumeBrew, mischief, previewBrew } from './role-information.js';
 import type { GameInformation, JsonValue, PluginContext, SubjectiveInformationForm } from '@ticktale/core';
-import { forcedFalseInformation, impaired, impairmentCause } from './ability.js';
+import { adjustableInformation, forcedFalseInformation, impaired, impairmentCause, informationOverride } from './ability.js';
 import { informationEqual, validateFakeInfo } from '../validation/fake-info.js';
 
 export interface SubjectiveAnswer {
@@ -22,7 +22,7 @@ export interface SubjectiveInformationOptions {
 export async function decideSubjectiveInformation(ctx: PluginContext, options: SubjectiveInformationOptions): Promise<SubjectiveAnswer> {
   const proposed = previewBrew(ctx,options.messages ?? options.references);
   const brew = proposed && mischief(ctx) && options.references.some(value => informationEqual(value,proposed)) ? undefined : proposed;
-  const policy = brew ? 'unrestricted' : forcedFalseInformation(ctx) ? 'false' : impaired(ctx) ? 'unrestricted' : 'truthful';
+  const policy = brew ? 'unrestricted' : forcedFalseInformation(ctx) ? 'false' : adjustableInformation(ctx) ? 'unrestricted' : 'truthful';
   const messages = brew ? [brew] : options.messages ?? options.references;
   const references = brew?.type === 'generalAdvantage' ? [brew] : options.references;
   const form: SubjectiveInformationForm = { type: 'subjectiveInformation', references, policy,
@@ -49,9 +49,10 @@ export async function decideSubjectiveInformation(ctx: PluginContext, options: S
   } };
   const impairment = policy === 'unrestricted' ? impairmentCause(ctx) : undefined;
   const reason = brew ? 'niangjiushi' : mischief(ctx) ? 'xionghaizi' : undefined;
-  const reference = impairment || reason ? { ...(options.referenceContext && typeof options.referenceContext === 'object'
+  const override = informationOverride(ctx);
+  const reference = impairment || reason || override ? { ...(options.referenceContext && typeof options.referenceContext === 'object'
     && !Array.isArray(options.referenceContext) ? options.referenceContext : {}), ...(impairment ? { impairment } : {}),
-    ...(reason ? { reason } : {}) } : options.referenceContext;
+    ...(reason ? { reason } : {}), ...override } : options.referenceContext;
   const answer = await ctx.storyteller.decide({ type: 'freeform',
     prompt: options.prompt ?? (opinion ? '哪一方占优？' : `${options.label}：请核定本次参考，并选择实际告知的信息`), form, schema,
     ...(reference ? { reference } : {}) });
@@ -60,7 +61,7 @@ export async function decideSubjectiveInformation(ctx: PluginContext, options: S
 
 export function recordSubjectiveInformation(ctx: PluginContext, answer: SubjectiveAnswer): void {
   ctx.action.rule({ type: 'information.rulingRecorded', reference: { ...(answer.reference ? { reference: answer.reference } : {}), message: answer.message },
-    policy: answer.specified ? 'unrestricted' : forcedFalseInformation(ctx) ? 'false' : impaired(ctx) ? 'unrestricted' : 'truthful' });
+    policy: answer.specified ? 'unrestricted' : forcedFalseInformation(ctx) ? 'false' : adjustableInformation(ctx) ? 'unrestricted' : 'truthful' });
 }
 
 export async function deliverSubjectiveInformation(ctx: PluginContext, answer: SubjectiveAnswer, consideredSeats?: number[]): Promise<void> {

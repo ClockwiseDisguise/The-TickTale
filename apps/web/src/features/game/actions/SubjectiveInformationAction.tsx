@@ -13,7 +13,7 @@ import type { BeginSelection } from '../selection/types';
 import { PlayerSelection } from '../selection/SelectionChoices';
 import { playerName } from '../text/playerName';
 import { GameText } from '../text/GameText';
-import { informationConstraint } from './informationEffects';
+import { informationConstraint, informationOverrideNote } from './informationEffects';
 
 const key = (message: GameInformation) => JSON.stringify(message);
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -103,7 +103,8 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   const actor = snapshot.secretSeats.find(seat => seat.id === action.actorId);
   const impairment = evidence.impairment ?? (actor?.poisoned ? 'poisoned' : actor?.drunk ? 'drunk' : undefined);
   const policy = evidence.reason === 'xionghaizi' || evidence.reason === 'niangjiushi' ? evidence.reason : fisherman?.truthPolicy ?? form?.policy;
-  const note = direct && policy === 'false' ? '涡流在场，请给出错误信息。' : informationConstraint(policy, form?.references[0], journalRoleName(action.roleId), impairment, fisherman?.alignment);
+  const note = informationOverrideNote(evidence, action.decision?.type)
+    ?? (direct && policy === 'false' ? '涡流在场，请给出错误信息。' : informationConstraint(policy, form?.references[0], journalRoleName(action.roleId), impairment, fisherman?.alignment));
   const specialEffects = note ? <p><GameText text={note} seats={snapshot.seats} /></p> : undefined;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} description={description} specialEffects={specialEffects} contentMode={fisherman ? 'editor' : 'standard'} footer={<button className="button button--primary" disabled={submission.blocked || !ready} data-selection-submit onClick={submit}><DeliveryLabel /></button>}>
     {fisherman ? <>

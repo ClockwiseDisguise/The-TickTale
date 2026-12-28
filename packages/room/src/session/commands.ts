@@ -70,7 +70,7 @@ export function createSessionCommands(runtime: SessionRuntime, deps: GameSession
       if (name === 'enterDay') day.recordDawn(journalHead);
       // An approved declaration settles privately. Its public baseline is committed by declare after reveal.
       if (name !== 'publicClaim') checkpoint();
-      if (name === 'enterNight') journal.completeNight(engine.state.dayNumber + 1);
+      if (name === 'enterNight' && engine.state.phase === 'night') journal.completeNight(engine.state.dayNumber + 1);
       day.afterCommand(name, result);
       return result;
     } catch (cause) {
@@ -181,7 +181,7 @@ export function createSessionCommands(runtime: SessionRuntime, deps: GameSession
       return run(actorId, command.type, async () => {
         if (authenticated.type === 'enterNight' && lifecycle !== 'ready' && !engine.state.dayState.dayEnded) {
           const ended = await engine.dispatch({ type: 'endDay', actor: { kind: 'storyteller' } });
-          if (ended.ended) return ended;
+          if (ended.ended || engine.state.dayState.acceptedNomination) return ended;
         }
         return engine.dispatch(authenticated);
       });

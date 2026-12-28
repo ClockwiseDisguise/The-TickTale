@@ -3,8 +3,18 @@ import { journalCategory, type JournalEntry, type JournalEvent, type Storyteller
 import { buildStorytellerContext, projectPromptContext, type StorytellerPromptContext } from '../src/storyteller/prompts/context.js';
 import { buildStorytellerPrompt, MAX_STORYTELLER_PROMPT_CHARS } from '../src/storyteller/prompts/prompt.js';
 import { extractOwnStatements, selectPrivateChatForPrompt, selectPublicChatForPrompt } from '../src/player/history.js';
-import { snapshotPlayerContext } from '../src/player/context.js';
+import { snapshotPlayerContext, snapshotPlayerTask } from '../src/player/context.js';
 import { context as playerContext } from './player-fixtures.js';
+
+it('accepts the storyteller in court targets without allowing a virtual player or voter', () => {
+  const input = playerContext();
+  const round = { nominator: 1, nominee: 0, votes: 3, index: 1, threshold: 3, outcome: 'on_block' as const };
+  const context = { ...input, dayCourt: { ...input.dayCourt!, onBlock: 0, rounds: [round] } };
+  expect(snapshotPlayerContext(context).dayCourt?.onBlock).toBe(0);
+  expect(snapshotPlayerTask({kind:'nominate', candidates:[1, 0]})).toEqual({kind:'nominate', candidates:[1, 0]});
+  expect(() => snapshotPlayerTask({kind:'choosePlayers', candidates:[0], min:1, max:1})).toThrow();
+  expect(() => snapshotPlayerContext({...context, dayCourt:{...context.dayCourt, rounds:[{...round, yesVoters:[0]}]}})).toThrow();
+});
 
 it('retains signed settled totals for both today and yesterday', () => {
   const input = playerContext();

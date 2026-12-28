@@ -17,6 +17,7 @@ import type { DecisionGateway } from '../ports/decision-gateway.js';
 import type { RandomSource } from '../ports/random-source.js';
 import { assertValidSetup } from '../rules/setup.js';
 import { resolveSetupParticipant } from '../rules/setup-character-rules.js';
+import { requiresAllGood } from '../rules/no-evil-setup.js';
 import { assertCommand } from './command.js';
 import type { Command, CommandType } from './command.js';
 import { createContextFactory } from './context.js';
@@ -25,6 +26,7 @@ import type { ContextFactory, ContextFactoryDeps } from './context.js';
 import type { StartGameRequest } from './game-options.js';
 import { initialAlignment } from './game-options.js';
 import { createGameLoop } from './game-loop.js';
+import { STORYTELLER_SEAT } from '../plugin/granted-ability.js';
 import type { GameLoop, GameLoopResult, WinCheckpoint } from './game-loop.js';
 import { declarationCanInterrupt, getActualDayAbility, resolveDayDeclaration } from '../day/abilities.js';
 import type { PublicClaimRequest } from '../day/public-claim.js';
@@ -453,7 +455,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     getDayPreview: () => {
       if (current?.state.phase !== 'day') return [];
       const pending = current.state.dayState.pendingExecution;
-      if (pending === null) return [];
+      if (pending === null || pending === STORYTELLER_SEAT) return [];
       return activeAbilityBindings(current.state, registry, current.contexts, { seat: pending, includePlayer: () => true })
         .flatMap(entry => entry.plugin.dayAbilities?.preview?.(entry.buildContext()) ?? []);
     },
@@ -570,7 +572,7 @@ async function dealIdentities(
  * 房间层负责角色预设与分发，这里只做一次性校验：`StartGameRequest` 的
  * `script` / `seats` 结构上就是 `SetupRequest`，直接交给 `assertValidSetup`。
  * 座位表按座位号排序后落进状态（座位序是能力语义的一部分）；阵营按角色
- * 团队填默认值，座位显式给出的原样采用、不校验一致性。
+ * 团队填默认值。全善良开局不允许显式邪恶阵营，也不再指定邪恶镇民。
  */
 function createInitialState(
   request: StartGameRequest,
@@ -597,7 +599,11 @@ function createInitialState(
   }
 
   const deferred = request.seats.some(seat => registry.get(seat.role)?.setup?.deferredMinionSetup);
-  const owner = deferred ? undefined : request.seats.find(seat => registry.get(seat.role)?.setup?.rules?.includes('one-evil-townsfolk'));
+  const allGood = request.seats.some(seat => requiresAllGood(registry.get(seat.role)));
+  if (allGood && request.seats.some(seat => seat.alignment === 'evil')) {
+    throw new GameEngineError('an all-good setup cannot start with an evil player');
+  }
+  const owner = deferred || allGood ? undefined : request.seats.find(seat => registry.get(seat.role)?.setup?.rules?.includes('one-evil-townsfolk'));
   const townsfolk = request.seats.filter(seat => registry.get(seat.role)?.team === 'townsfolk'
     && !registry.get(seat.role)?.setup?.rules?.includes('replace-good-with-self'));
   const collective = request.seats.find(p => registry.get(p.role)?.setup?.rules?.includes('replace-good-with-self'));

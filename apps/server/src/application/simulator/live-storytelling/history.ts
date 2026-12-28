@@ -10,7 +10,7 @@ const commands: Record<GameActionDto['type'], string> = {
   storytellerKill: '说书人杀死玩家',
 };
 
-const seat = (value?: number | null) => value ? value + ' 号' : '';
+const seat = (value?: number | null) => value === 0 ? '说书人' : value ? value + ' 号' : '';
 const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
 
 function countVote(game: GameDto, after: GameDto) {

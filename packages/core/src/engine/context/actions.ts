@@ -27,7 +27,7 @@ interface ActionSite {
   readonly options: InternalContextOptions;
   readonly deps: Pick<ContextFactoryDeps, 'groupImplicitActions'>;
   readonly roleLifecycle: Pick<RoleLifecycle, 'hasPendingIdentities' | 'flushIdentities'>;
-  readonly bound: Pick<BoundAbility, 'current' | 'identity' | 'ability' | 'abilityLineage' | 'interruption' | 'mask'>;
+  readonly bound: Pick<BoundAbility, 'current' | 'identity' | 'ability' | 'abilityLineage' | 'interruption' | 'mask' | 'storytellerPolicy'>;
 }
 
 /** The current named action is shared by the game. Passive steps and reservations belong to one binding. */
@@ -56,7 +56,8 @@ export function createActionScope(site: ActionSite) {
 
   const emitTruth = (event: JournalEvent, presentation = nextPresentation()) => recordGameEvent(state, {
     audience: { kind: 'truth' },
-    ...(bound.mask || registry.get(ability.role)?.maskGrants ? { privateAbility: true } : {}),
+    ...(bound.mask || bound.storytellerPolicy || registry.get(ability.role)?.storytellerGrants
+      || registry.get(ability.role)?.maskGrants ? { privateAbility: true } : {}),
     ...(seat > 0 ? { actorSeat: seat } : {}),
     actionId: presentation.actionId, presentation,
     event,

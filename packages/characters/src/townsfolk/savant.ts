@@ -1,6 +1,6 @@
 import type { CharacterPlugin, GameInformation, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { forcedFalseInformation, impaired } from '../ability/ability.js';
+import { adjustableInformation, forcedFalseInformation, impaired, informationOverride } from '../ability/ability.js';
 import { validateFakeInfo } from '../validation/fake-info.js';
 import { actualDayUse, knowledgeWindow, privateVisitStages } from '../ability/day-knowledge.js';
 type PrivateVisitEvent = Parameters<NonNullable<CharacterPlugin['hooks']['onPrivateVisit']>>[1];
@@ -9,7 +9,8 @@ async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void
   if (event.player.seat !== ctx.self.seat || event.request.type !== 'savant' || ctx.clock.phase !== 'day' || !ctx.self.alive || ctx.ability.active === false || ctx.state.savantDay === ctx.clock.dayNumber) return;
   return ctx.action.run('information', async () => {
     const forced = forcedFalseInformation(ctx);
-    const truthPolicy = forced ? 'bothFalse' : impaired(ctx) ? 'unrestricted' : 'oneTrue';
+    const truthPolicy = forced ? 'bothFalse' : adjustableInformation(ctx) ? 'unrestricted' : 'oneTrue';
+    const override = informationOverride(ctx);
     const schema = { parse(value: unknown): { message: GameInformation; truths: [boolean, boolean] } {
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('博学者：需要两条信息与其真实性裁定');
       const { truths, ...content } = value as Record<string, unknown>;
@@ -20,7 +21,8 @@ async function visit(ctx: PluginContext, event: PrivateVisitEvent): Promise<void
       return { message, truths: [truths[0]!, truths[1]!] };
     } };
     // Truth annotations are storyteller evidence only; schema strips them from the private receipt.
-    const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: truthPolicy === 'bothFalse' ? '博学者：涡流要求两条信息都为假' : truthPolicy === 'oneTrue' ? '博学者：写下恰好一真一假的两条信息，并标注真假' : '博学者醉酒或中毒：写下两条信息并分别标注真假', form: { type: 'savantInformation', truthPolicy }, schema });
+    const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: truthPolicy === 'bothFalse' ? '博学者：涡流要求两条信息都为假' : truthPolicy === 'oneTrue' ? '博学者：写下恰好一真一假的两条信息，并标注真假' : '博学者：写下两条信息并分别标注真假',
+      form: { type: 'savantInformation', truthPolicy }, schema, ...(override ? { reference: override } : {}) });
     const message = answer.message;
     if (message.type !== 'savantStatements') throw new Error('博学者：无效的信息类型');
     if (ctx.ability.active === false || !ctx.self.alive) return;

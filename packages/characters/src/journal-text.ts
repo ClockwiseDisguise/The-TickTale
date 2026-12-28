@@ -1,7 +1,7 @@
 import { publicRoleDescription } from '@ticktale/content/roles';
 import { interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
-import type { JournalEntry, JournalEvent } from '@ticktale/core';
+import { STORYTELLER_SEAT, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import { alchemistReceipt, anonymousClaimText, renderInformation } from './reference.js';
 
 const abilityNames: Record<string, string> = {
@@ -47,6 +47,7 @@ const reasonNames: Record<string, string> = {
 };
 /** Shared by the live result, compact log and detailed replay. The winner is shown separately. */
 const verdictReasons: Readonly<Record<string, string>> = {
+  'storyteller-executed': '说书人被处决',
   'saint-executed': '圣徒因处决死亡，其阵营落败',
   'mayor-three-alive': '镇长在场，仅剩三名玩家存活且今日无人被处决',
   'all-demons-dead': '所有恶魔均已死亡',
@@ -162,7 +163,8 @@ function answerText(answer: Extract<JournalEvent, { type: 'ruling.made' }>['answ
 }
 
 /** Returns text only; the snapshot continues to store the canonical entry itself. */
-export function renderJournalEntry(entry: JournalEntry, name = defaultName): string {
+export function renderJournalEntry(entry: JournalEntry, playerName = defaultName): string {
+  const name = (seat: number) => seat === STORYTELLER_SEAT ? '说书人' : playerName(seat);
   const event = entry.event;
   const actor = entry.actorSeat === undefined ? '' : `${name(entry.actorSeat)} · `;
   const ability = (event: { role: string; abilityKey: string }) => `${actor}${journalRoleName(event.role)} · ${abilityNames[event.abilityKey] ?? event.abilityKey}`;
@@ -214,7 +216,7 @@ export function renderJournalEntry(entry: JournalEntry, name = defaultName): str
     case 'nomination.made': return `${name(event.nominator)}提名${name(event.nominee)}。`;
     case 'vote.cast': return renderVoteCasts(event.casts, event.nominee, name);
     case 'vote.settled': return `${name(event.nominator)}提名${name(event.nominee)}：${event.votes}票，门槛 ${event.threshold} 票；${event.invalidated ? '本次提名作废' : event.tied ? '平票' : event.result === 'passed' ? '通过' : '未通过'}。`;
-    case 'execution.resolved': return `${name(event.seat)}被处决，${event.died ? '死亡' : '未死亡'}。`;
+    case 'execution.resolved': return event.seat === STORYTELLER_SEAT ? '说书人被处决。' : `${name(event.seat)}被处决，${event.died ? '死亡' : '未死亡'}。`;
     case 'choice.made':
       if (event.displayRole === 'geling' && 'seats' in event.selection) return `${name(event.chooserSeat)}以歌伶身份选择${event.selection.seats.map(name).join('、')}为观众。`;
       return `${event.choiceContext ? event.choiceContext + ' · ' : ''}${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）选择${'seats' in event.selection ? event.selection.seats.map(name).join('、') || '无玩家' : [event.selection.role, ...event.selection.additionalRoles ?? []].map(id => journalRoleName(id)).join('、')}。`;

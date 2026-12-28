@@ -2488,6 +2488,19 @@
     }
   },
   {
+    "id": "Atheist",
+    "name": "无神论者",
+    "category": "townsfolk",
+    "text": "说书人可以打破游戏规则。如果说书人被处决，善良阵营获胜，即使你已经死亡。[无邪恶角色在场]",
+    "edition": "experimental",
+    "source": {
+      "url": "https://wiki.bloodontheclocktower.com/index.php?title=Atheist&oldid=3585",
+      "revisionId": 3585,
+      "checkedAt": "2026-12-28",
+      "sections": {}
+    }
+  },
+  {
     "id": "Banxian",
     "name": "半仙",
     "englishName": "Banxian",

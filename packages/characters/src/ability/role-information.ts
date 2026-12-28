@@ -1,5 +1,18 @@
-import type { GameInformation, NightContext, PluginContext } from '@ticktale/core';
+import { STORYTELLER_SEAT, type DeathEvent, type GameInformation, type NightContext, type PluginContext } from '@ticktale/core';
 import { characterName } from '../define-character.js';
+import { atheistInformation } from '../atheist/information.js';
+
+export const informationOverride = atheistInformation;
+
+/** A storyteller's Demon ability can trigger a reading without any player being the killer. */
+export function demonKillerSeat(ctx: PluginContext, event: DeathEvent) {
+  if (!event.tags.includes('demon-ability')) return;
+  return event.sourceSeat ?? (informationOverride(ctx) ? STORYTELLER_SEAT : undefined);
+}
+
+export function canReadWithoutPlayerKiller(ctx: PluginContext, seat: number) {
+  return seat === STORYTELLER_SEAT && !!informationOverride(ctx);
+}
 
 export async function chooseTownsfolk(ctx: NightContext, prompt: string) {
   const candidates = ctx.scriptRoles.filter(r => r.team === 'townsfolk')
@@ -23,7 +36,7 @@ function active(ctx: PluginContext, source: string, entry: Mark) {
 }
 
 export function mischief(ctx: PluginContext) {
-  if (!ctx.gameFlags || !ownRole(ctx)) return false;
+  if (!ctx.gameFlags || !ownRole(ctx) || informationOverride(ctx)) return false;
   const marks = ctx.gameFlags.get('xionghaizi') as Mark[] | undefined;
   return marks?.some(m => m.value === ctx.ability.role && active(ctx,'xionghaizi',m)) ?? false;
 }
@@ -56,6 +69,7 @@ export function pendingBrew(ctx: PluginContext) {
   return ctx.gameFlags.get(brewKey(ctx.ability.role)) as Mark | undefined;
 }
 export function previewBrew(ctx: PluginContext, domain: readonly GameInformation[]) {
+  if (informationOverride(ctx)) return;
   const entry = pendingBrew(ctx);
   if (!entry || !active(ctx,'niangjiushi',entry)) return;
   return domain.find(m => answerValue(m) === entry.value);

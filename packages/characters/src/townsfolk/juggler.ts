@@ -1,6 +1,6 @@
 import type { NightContext, PluginContext, PublicClaimEvent } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { forcedFalseInformation, impaired } from '../ability/ability.js';
+import { adjustableInformation, forcedFalseInformation } from '../ability/ability.js';
 import { planInformation } from '../ability/information-plan.js';
 import { actualDayUse, knowledgeWindow, publicDeclarationStages } from '../ability/day-knowledge.js';
 import { rememberExecutedJuggler } from '../interactions/cannibal/inheritance-policy.js';
@@ -31,7 +31,7 @@ async function learn(ctx: NightContext): Promise<void> {
   return ctx.action.run('information', async () => {
     const truth = { type: 'jugglerCount', count: current.correct } as const;
     const inherited = ctx.gameFlags.get(`interaction.cannibal.juggler.${ctx.ability.instanceId}`) === true;
-    if (inherited && ctx.ability.mode === 'actual' && !impaired(ctx) && !forcedFalseInformation(ctx)) {
+    if (inherited && ctx.ability.mode === 'actual' && !adjustableInformation(ctx) && !forcedFalseInformation(ctx)) {
       await ctx.inform(truth);
       ctx.action.resolve({ outcome: 'effective', referenceMessage: truth });
     } else {

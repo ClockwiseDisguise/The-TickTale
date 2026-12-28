@@ -1,7 +1,7 @@
 import type { NightContext } from '@ticktale/core';
 import { characterName, defineCharacter } from '../define-character.js';
 import { firstInformationHooks } from '../ability/experimental-information.js';
-import { impaired, forcedFalseInformation } from '../ability/ability.js';
+import { adjustableInformation, impaired, forcedFalseInformation, informationOverride } from '../ability/ability.js';
 
 async function learn(ctx: NightContext) {
   await ctx.action.run('information', async () => {
@@ -11,7 +11,8 @@ async function learn(ctx: NightContext) {
     const evil = ctx.scriptRoles.filter(r => r.team === 'minion' || r.team === 'demon');
     const groups = [good, good, evil, evil];
     const forced = forcedFalseInformation(ctx);
-    const unrestricted = !forced && impaired(ctx);
+    const unrestricted = !forced && adjustableInformation(ctx);
+    const override = informationOverride(ctx);
     const selected: string[] = [];
     // The possible number of in-play markers is an interval. Check completability
     // in two small pools, without constructing a Cartesian product of quadruples.
@@ -36,6 +37,7 @@ async function learn(ctx: NightContext) {
       }
       const role = candidates.length === 1 ? candidates[0]! : await ctx.storyteller.decide({
         type: 'chooseRole', choiceContext: '阴阳师的四个角色', choiceIndex: i + 1, choiceTotal: 4,
+        ...(override ? { reference: override } : {}),
         prompt: `阴阳师：请选择第 ${i % 2 + 1} 个${i < 2 ? '善良' : '邪恶'}角色。${unrestricted ? '信息可以不准确。' : forced ? '在场数不能为二。' : '恰好两个在场。'}已选：${selected.map(characterName).join('、') || '无'}`,
         candidates: candidates.map(r => ({ ...r, name: characterName(r.id) ?? r.id })),
       });
@@ -43,7 +45,8 @@ async function learn(ctx: NightContext) {
     }
     const roles = [...ctx.random.shuffle(selected)];
     await ctx.inform({ type: 'yinyangshiRoles', roles });
-    ctx.action.resolve({ outcome: selected.filter(r => present.has(r)).length === 2 ? 'effective' : 'ineffective' });
+    const accurate = selected.filter(r => present.has(r)).length === 2;
+    ctx.action.resolve({ outcome: accurate || (override && !impaired(ctx)) ? 'effective' : 'ineffective' });
   });
 }
 

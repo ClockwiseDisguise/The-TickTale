@@ -1,7 +1,7 @@
 import { declarationCanInterrupt, resolveDayDeclaration } from '../day/abilities.js';
 import type { DeclarationRegistrationAnswer } from '../day/ability-types.js';
 import { settleExecution } from '../day/execution.js';
-import type { NominationRequest, NominationResolution } from '../day/nomination.js';
+import { acceptStorytellerBallot, type NominationRequest, type NominationResolution } from '../day/nomination.js';
 import type { ResolvedDayPolicy, VoteVisibility } from '../day/policy.js';
 import type { PublicClaimRequest } from '../day/public-claim.js';
 import type { DeathResolver } from '../death/death-resolver.js';
@@ -124,6 +124,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
   const declarations = createDeclarationCommands(deps, lifecycle);
   const { bus, publicClaim } = declarations;
   const nominations = createNominationCommands(deps, lifecycle, bus);
+  const execution = { bus, registry, deathResolver, storytellerExecution: nominations.storytellerExecution };
   const storyteller = createStorytellerCommands(deps, lifecycle, bus);
   const night = createNightCycle(deps, storyteller.judgeMadness);
 
@@ -162,9 +163,9 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     if (state.dayState.dayEnded) {
       throw new GameLoopError('cannot execute after the day has ended');
     }
-    const settled = await settleExecution(state, { bus, registry, deathResolver });
+    const settled = await settleExecution(state, execution);
     if (!settled) return result();
-    return result([await checkpoint('execution')]);
+    return result([await checkpoint('execution', settled.verdict)]);
   };
 
   /**
@@ -178,15 +179,20 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     }
 
     const checkpoints: WinCheckpoint[] = [];
-    const settled = await settleExecution(state, { bus, registry, deathResolver });
+    const settled = await settleExecution(state, execution);
     if (settled) {
-      checkpoints.push(await checkpoint('execution'));
+      checkpoints.push(await checkpoint('execution', settled.verdict));
       if (state.status === 'ended') {
         return result(checkpoints);
       }
     }
 
-    await bus.emit({ type: 'dusk' });
+    const dusk = await bus.emit({ type: 'dusk' });
+    if (dusk.storytellerVoteBy !== undefined) {
+      acceptStorytellerBallot(state, dusk.storytellerVoteBy, !!nominations.storytellerExecution);
+      announcePublicLifecycle();
+      return result(checkpoints);
+    }
     await contexts.expireRetentions?.();
     checkpoints.push(await checkpoint('dusk'));
     if (state.status === 'ended') {

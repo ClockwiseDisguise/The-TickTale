@@ -42,7 +42,7 @@ export interface ChoiceSite {
   readonly deps: Pick<ContextFactoryDeps, 'onPublicAnnouncement'>;
   readonly runtime: ContextRuntime;
   readonly roleLifecycle: Pick<RoleLifecycle, 'hasPendingIdentities' | 'flushIdentities'>;
-  readonly bound: Pick<BoundAbility, 'plugin' | 'current' | 'isStoryteller' | 'ability' | 'interruption'>;
+  readonly bound: Pick<BoundAbility, 'plugin' | 'current' | 'isStoryteller' | 'ability' | 'interruption' | 'storytellerPolicy'>;
   readonly views: Pick<PlayerViews, 'self' | 'snapshot' | 'presentationRole' | 'extraChoice'>;
   readonly actions: Pick<ActionScope, 'nextPresentation' | 'emitTruth'>;
   readonly granted: GrantedAbility | undefined;
@@ -170,13 +170,17 @@ export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
     await notifyChosen(effective, chooser);
     return effective;
   };
+  const allowedTargets = (candidates: readonly PlayerRef[]) => {
+    const allow = site.bound.storytellerPolicy?.allowTarget;
+    return allow ? candidates.filter(p => allow(ability.role, findPlayer(state, p.seat)!.role)) : candidates;
+  };
   const choose: ChooseContext = isStoryteller
     ? {
         player: (async (chooseOptions: ChoosePlayerOptions & { readonly optional?: true }) => {
           const picked = await decideFor({
             type: 'choosePlayer',
             prompt: chooseOptions.prompt,
-            candidates: chooseOptions.candidates,
+            candidates: allowedTargets(chooseOptions.candidates),
             count: chooseOptions.optional ? { min: 0, max: 1 } : { min: 1, max: 1 },
           });
           const [first] = picked;
@@ -187,7 +191,7 @@ export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
           const picked = await decideFor({
             type: 'choosePlayer',
             prompt: chooseOptions.prompt,
-            candidates: chooseOptions.candidates,
+            candidates: allowedTargets(chooseOptions.candidates),
             count: chooseOptions.minCount !== undefined ? { min: chooseOptions.minCount, max: chooseOptions.count } : chooseOptions.optional
               ? { min: 0, max: chooseOptions.count, allowedCounts: [0, chooseOptions.count] }
               : { min: chooseOptions.count, max: chooseOptions.count },

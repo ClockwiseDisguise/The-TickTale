@@ -1,4 +1,5 @@
 import type { JournalEntry, JournalEvent } from '../journal/index.js';
+import { STORYTELLER_SEAT } from './granted-ability.js';
 
 // 魔典的传输白名单，与原日志的 audience、过滤器及权限完全分开。
 const outcomeReasons = new Set(['impaired', 'simulated', 'abilityGained', 'nightSuppressed', 'targetIneligible', 'notDead']);
@@ -6,6 +7,8 @@ const outcomeReasons = new Set(['impaired', 'simulated', 'abilityGained', 'night
 export function grimoireOutcomeReason(reason: string | undefined) {
   return reason && outcomeReasons.has(reason) ? reason : undefined;
 }
+
+const nomineeSeat = (target?: number) => target === STORYTELLER_SEAT ? undefined : target;
 
 // undefined 表示该事件不可展示。新事件在这里完成审核前不会通过。
 export function grimoireEventSeats(event: JournalEvent): (number | null | undefined)[] | undefined {
@@ -33,15 +36,15 @@ export function grimoireEventSeats(event: JournalEvent): (number | null | undefi
       if (event.winner || event.votesBefore !== undefined || event.votesAfter !== undefined
         || !['abilityConsumed', 'appearedDead', 'immediateExecution', 'nightInterrupted',
         'nominationInvalidated', 'redirect', 'choiceRedirected'].includes(event.rule)) return;
-      return [event.targetSeat, event.redirect?.seat, event.redirect?.sourceSeat, event.redirect?.chooserSeat];
+      return [nomineeSeat(event.targetSeat), event.redirect?.seat, event.redirect?.sourceSeat, event.redirect?.chooserSeat];
     case 'phase.changed': return [];
-    case 'nomination.made': case 'vote.completed': return [event.nominator, event.nominee];
-    case 'vote.settled': return event.tallyConcealed || event.visibility === 'blind' ? undefined : [event.nominator, event.nominee];
+    case 'nomination.made': case 'vote.completed': return [event.nominator, nomineeSeat(event.nominee)];
+    case 'vote.settled': return event.tallyConcealed || event.visibility === 'blind' ? undefined : [event.nominator, nomineeSeat(event.nominee)];
     case 'vote.cast':
       if (event.tallyConcealed || event.privateDebits || event.visibility === 'blind') return;
-      return [event.nominee, ...event.casts.map(cast => cast.voter)];
-    case 'vote.handsShown': return [event.nominee, ...event.casts.map(cast => cast.voter)];
-    case 'execution.resolved': return event.concealed ? undefined : [event.seat];
+      return [nomineeSeat(event.nominee), ...event.casts.map(cast => cast.voter)];
+    case 'vote.handsShown': return [nomineeSeat(event.nominee), ...event.casts.map(cast => cast.voter)];
+    case 'execution.resolved': return event.concealed ? undefined : [nomineeSeat(event.seat)];
     case 'public.claim': {
       const claim = event.claim;
       if (claim.type === 'custom' && ['klutz', 'psychopath', 'magician-wraith', 'alchemist-spy', 'alchemist-wraith', 'alchemist-widow'].includes(claim.tag)) {

@@ -1,4 +1,4 @@
-import { mischief } from './role-information.js';
+import { informationOverride, mischief } from './role-information.js';
 import type { FreeformQuestion, InformationForm, JsonObject, GameInformation, PairInformationForm, PlayerRef, PluginContext, Team } from '@ticktale/core';
 import { informationEqual, informationSchema, validateFakeInfo } from '../validation/fake-info.js';
 import { pairInformationSchema } from '../validation/pair-information.js';
@@ -19,8 +19,14 @@ export function impairmentCause(ctx: Pick<PluginContext, 'ability' | 'self'>) {
   if (ctx.self.status.poisoned) return 'poisoned';
   return ctx.ability.mode === 'simulated' ? 'simulated' : undefined;
 }
+export { informationOverride };
+/** Selecting from the full message domain does not itself disable any ability. */
+export function adjustableInformation(ctx: PluginContext): boolean {
+  return impaired(ctx) || !!informationOverride(ctx);
+}
 /** Vortox overrides malady freedom: the delivered Townsfolk information must be false. */
 export function forcedFalseInformation(ctx: PluginContext): boolean {
+  if (informationOverride(ctx)) return false;
   return mischief(ctx) || !!ctx.informationPolicy?.falseTownsfolk && (ctx.self.team === 'townsfolk'
     || ctx.ability.mode === 'actual' && ctx.character?.(ctx.ability.role)?.team === 'townsfolk');
 }
@@ -58,7 +64,7 @@ export async function learnInformation(ctx: PluginContext, truth: GameInformatio
     await learnFalseInformation(ctx, truth, options);
     return;
   }
-  if (!impaired(ctx) && options?.question) {
+  if (!adjustableInformation(ctx) && options?.question) {
     const message = options?.question ? await ctx.storyteller.decide(options.question) : truth;
     await ctx.inform(message);
     ctx.action.resolve({
@@ -70,7 +76,7 @@ export async function learnInformation(ctx: PluginContext, truth: GameInformatio
   }
   // Spy's dedicated capability and editor belong to its own workflow.
   if (!options?.deception) {
-    const editable = impaired(ctx);
+    const editable = adjustableInformation(ctx);
     const targets = 'player' in truth ? [truth.player.seat] : 'players' in truth ? truth.players.map(player => player.seat) : [...(options?.consideredSeats ?? [])];
     const base = { type: 'information' as const, editable, targets, value: truth };
     const form: InformationForm = truth.type === 'wokeCount' || truth.type === 'evilNeighborCount' || truth.type === 'evilNeighborPairs' ||
@@ -89,13 +95,13 @@ export async function learnInformation(ctx: PluginContext, truth: GameInformatio
       : { ...base, shape: 'none' };
     const schema = informationSchema(form);
     const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: editable ? '请选择本次告知的信息（可保留真实结果）' : '请确认并发送本次信息', form, schema,
-      reference: { reason: editable ? 'malady' : 'information', truth } });
+      reference: { reason: impaired(ctx) ? 'malady' : 'information', truth, ...informationOverride(ctx) } });
     await ctx.inform(schema.parse(answer));
-    ctx.action.resolve({ outcome: editable ? 'ineffective' : 'effective', referenceMessage: truth,
+    ctx.action.resolve({ outcome: impaired(ctx) ? 'ineffective' : 'effective', referenceMessage: truth,
       ...(options?.consideredSeats ? { consideredSeats: options.consideredSeats } : {}) });
     return;
   }
-  if (!impaired(ctx)) { await ctx.inform(truth); return; }
+  if (!adjustableInformation(ctx)) { await ctx.inform(truth); return; }
   let form: PairInformationForm | undefined;
   let schema = {
     parse: validateFakeInfo
@@ -120,18 +126,18 @@ export async function learnInformation(ctx: PluginContext, truth: GameInformatio
   }
   const lie = await ctx.storyteller.decide({
     type: 'freeform',
-    prompt: '座位 ' + ctx.self.seat + ' 的玩家醉了或中了毒，能力本应告诉他：' + JSON.stringify(truth) + '。请编一条同形状、听起来合理且满足登记约束的假信息。',
+    prompt: '请选择要告知 ' + ctx.self.seat + ' 号玩家的信息，可以保留真实结果。',
     schema,
     ...(form ? {
       form
     } : {}),
     reference: {
-      reason: 'malady', truth: JSON.parse(JSON.stringify(truth))
+      reason: impaired(ctx) ? 'malady' : 'information', truth: JSON.parse(JSON.stringify(truth)), ...informationOverride(ctx)
     },
   });
   await ctx.inform(schema.parse(lie));
   ctx.action.resolve({
-    outcome: 'ineffective', reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired', ...(!options?.question ? {
+    outcome: impaired(ctx) ? 'ineffective' : 'effective', ...(impaired(ctx) ? { reason: ctx.ability.mode === 'simulated' ? 'simulated' : 'impaired' } : {}), ...(!options?.question ? {
       referenceMessage: truth
     } : {}), ...(options?.consideredSeats ? {
       consideredSeats: options.consideredSeats

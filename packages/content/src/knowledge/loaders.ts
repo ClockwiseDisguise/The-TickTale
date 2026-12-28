@@ -138,6 +138,7 @@ export const roleLoaders: Record<string, () => Promise<{ default: unknown }>> = 
   Riot: () => import('../../knowledge/roles/Riot.json', { with: { type: 'json' } }),
   Summoner: () => import('../../knowledge/roles/Summoner.json', { with: { type: 'json' } }),
   Amnesiac: () => import('../../knowledge/roles/Amnesiac.json', { with: { type: 'json' } }),
+  Atheist: () => import('../../knowledge/roles/Atheist.json', { with: { type: 'json' } }),
   Banxian: () => import('../../knowledge/roles/Banxian.json', { with: { type: 'json' } }),
   Bianlianshi: () => import('../../knowledge/roles/Bianlianshi.json', { with: { type: 'json' } }),
   Dianxiaoer: () => import('../../knowledge/roles/Dianxiaoer.json', { with: { type: 'json' } }),

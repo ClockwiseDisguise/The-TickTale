@@ -1,11 +1,12 @@
 import { defineCharacter } from '../define-character.js';
+import { STORYTELLER_SEAT } from '@ticktale/core';
 import { planInformation } from '../ability/information-plan.js';
 
 export const tixingguan = defineCharacter('tixingguan', '提刑官', {
   team: 'townsfolk', order: 256,
   hooks: {
     onNominationAccepted: async (ctx, {nominator,nominee}) => {
-      if (nominator.seat !== ctx.self.seat || ctx.state.inspected || !ctx.self.alive) return;
+      if (nominee.seat === STORYTELLER_SEAT || nominator.seat !== ctx.self.seat || ctx.state.inspected || !ctx.self.alive) return;
       const { role, team } = await ctx.registration.identity(nominee, 'role', 'nominationTrigger');
       await ctx.update(d => {
         d.state.inspected = true;

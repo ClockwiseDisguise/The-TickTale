@@ -21,16 +21,16 @@
 
 ## 数据分层与覆盖口径
 
-当前[清单](../../../packages/content/knowledge/manifest.json)版本为 `wiki-2026-12-28.3`。更新时以 `manifest.version` 和 `coverage` 为准。
+当前[清单](../../../packages/content/knowledge/manifest.json)版本为 `wiki-2026-12-28.4`。更新时以 `manifest.version` 和 `coverage` 为准。
 
 | 数据 | 负责的事实 |
 | --- | --- |
-| [角色索引](../../../packages/content/knowledge/roles-index.json) | 185 个唯一图鉴 ID。`id`、`name`、`category`、`edition`、`text`、可用的英文名和 `source` 支持索引与链接 |
+| [角色索引](../../../packages/content/knowledge/roles-index.json) | 186 个唯一图鉴 ID。`id`、`name`、`category`、`edition`、`text`、可用的英文名和 `source` 支持索引与链接 |
 | [角色文档](../../../packages/content/knowledge/roles/) | 每个 ID 一份 JSON，顶层只有 `source`、`flavor`、`sections`。来源记录地址、修订号、章节锚点等，风味文字独立于规则正文 |
 | [文章目录](../../../packages/content/knowledge/articles/) | 3 篇，含 ID、标题、来源类别、摘要、更新时间、正文块及可选目录深度。网页手册和仓库[操作指南](../../guides/user-guide.md)分别维护 |
 | 清单与[类型](../../../packages/content/src/knowledge/types.ts) | 清单记录版本、来源、覆盖数与文件指纹。读取层保留段落 ID 和引用，正文改写会改变相应引用 |
 
-按类型分为镇民 93、外来者 29、爪牙 34、恶魔 29。按来源分为基础 72、实验 64、华灯初上 25、山雨欲来 23、本地角色 1。两组都合计 185，不能相加。`flavors` 与 `examples` 各 185，非空建议正文为 **`plays: 132`、`bluffs: 89`、`counters: 43`**。统计看内容是否非空，单看字段存在会高估覆盖。当前 132 份来源有章节锚点，另外 53 份没有。不要把摘要、空数组和原文章节混在一起计算。
+按类型分为镇民 94、外来者 29、爪牙 34、恶魔 29。按来源分为基础 72、实验 65、华灯初上 25、山雨欲来 23、本地角色 1。两组都合计 186，不能相加。`flavors` 与 `examples` 各 186，非空建议正文为 **`plays: 132`、`bluffs: 89`、`counters: 43`**。统计看内容是否非空，单看字段存在会高估覆盖。当前 132 份来源有章节锚点，另外 54 份没有。不要把摘要、空数组和原文章节混在一起计算。
 
 ## 搜索、引用和按需加载
 

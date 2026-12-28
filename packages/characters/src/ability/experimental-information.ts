@@ -2,7 +2,7 @@ import { mischief, takeBrew } from './role-information.js';
 import type { CharacterHooks, GameInformation, InformationForm, NightAction, NightContext } from '@ticktale/core';
 import { informationEqual, informationSchema } from '../validation/fake-info.js';
 import { decideSubjectiveInformation, deliverSubjectiveInformation } from './subjective-information.js';
-import { forcedFalseInformation, impaired } from './ability.js';
+import { adjustableInformation, forcedFalseInformation, impaired, informationOverride } from './ability.js';
 
 /** The storyteller sees only complete, authorized information candidates. */
 async function selectInformation(ctx: NightContext, prompt: string, choices: readonly GameInformation[], reference?: GameInformation): Promise<GameInformation> {
@@ -12,7 +12,7 @@ async function selectInformation(ctx: NightContext, prompt: string, choices: rea
     targets: [], value: first, choices };
   const schema = informationSchema(form);
   const answer = await ctx.storyteller.decide({ type: 'freeform', prompt, form, schema,
-    ...(reference ? { reference: { reason: forcedFalseInformation(ctx) ? 'vortox' : impaired(ctx) ? 'malady' : 'information', truth: reference } } : {}) });
+    ...(reference ? { reference: { reason: forcedFalseInformation(ctx) ? 'vortox' : impaired(ctx) ? 'malady' : 'information', truth: reference, ...informationOverride(ctx) } } : {}) });
   return schema.parse(answer);
 }
 
@@ -32,9 +32,10 @@ export async function deliverExperimentalInformation(ctx: NightContext, options:
   const malady = impaired(ctx);
   const forced = forcedFalseInformation(ctx) && !options.arbitrary;
   const truthful = (message: GameInformation) => options.truthful.some(candidate => informationEqual(candidate, message));
-  const choices = forced ? options.all.filter(message => !truthful(message)) : malady || options.arbitrary ? options.all : options.truthful;
+  const adjustable = adjustableInformation(ctx);
+  const choices = forced ? options.all.filter(message => !truthful(message)) : adjustable || options.arbitrary ? options.all : options.truthful;
   const brew = await takeBrew(ctx,options.all,options.arbitrary ? [] : options.truthful);
-  const message = brew ?? (options.selectedReference && !malady && !forced ? options.selectedReference
+  const message = brew ?? (options.selectedReference && !adjustable && !forced ? options.selectedReference
     : await selectInformation(ctx, `${options.label}：选择本次告知的信息`, choices, options.selectedReference ?? options.truthful[0]));
   const reference = truthful(message) ? message : options.selectedReference ?? options.truthful[0];
   await ctx.inform(message);

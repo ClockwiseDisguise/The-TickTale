@@ -123,6 +123,7 @@ export function bindAbility(site: AbilitySite) {
     current, plugin, isStoryteller, pluginState, statePath, identity, rootInstance, secretWake,
     abilityLineage, interruption, ability,
     mask: granted?.maskedBy ? registry.get(granted.maskedBy)?.maskGrants : undefined,
+    storytellerPolicy: isStoryteller && granted?.sourceRole ? registry.get(granted.sourceRole)?.storytellerGrants : undefined,
   };
 }
 

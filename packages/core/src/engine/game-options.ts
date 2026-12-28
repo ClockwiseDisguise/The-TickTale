@@ -17,9 +17,8 @@ export interface GameOptions {
 /**
  * 开局座位：在 `SetupSeat` 之上补一个可选的初始阵营。
  *
- * `alignment` 省略时按角色所属团队填默认值（`initialAlignment`）；显式给出
- * 时原样采用，**不校验**它与角色团队是否一致 —— 赏金猎人一类设置能力会在
- * 开局把镇民转为邪恶（`rules/setup.ts`、`domain/player.ts`）。
+ * `alignment` 省略时按角色所属团队填默认值（`initialAlignment`）。普通配置
+ * 允许显式指定阵营，例如赏金猎人的邪恶镇民。全善良配置拒绝显式邪恶阵营。
  */
 export interface StartGameSeat extends SetupSeat {
   readonly alignment?: Alignment;

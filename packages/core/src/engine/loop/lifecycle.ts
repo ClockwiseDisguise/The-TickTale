@@ -80,7 +80,7 @@ export function createLoopLifecycle(deps: Pick<GameLoopDeps, 'state' | 'registry
     state.ruleState[key] = signature;
   }
 
-  const checkpoint = async (trigger: WinCheckTrigger): Promise<WinCheckpoint> => {
+  const checkpoint = async (trigger: WinCheckTrigger, base?: GameVerdict): Promise<WinCheckpoint> => {
     const outcome = await evaluateWinCondition(
       state,
       {
@@ -88,7 +88,7 @@ export function createLoopLifecycle(deps: Pick<GameLoopDeps, 'state' | 'registry
         buildContext: contexts.buildContext,
         ...(contexts.buildGrantedContext ? { buildGrantedContext: contexts.buildGrantedContext } : {}),
       },
-      { trigger, base: baseWinVerdict(state, registry) },
+      { trigger, base: base ?? baseWinVerdict(state, registry) },
     );
     if (outcome.verdict) {
       finish(outcome.verdict);

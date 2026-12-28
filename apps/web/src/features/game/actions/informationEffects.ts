@@ -1,5 +1,8 @@
 import { gameInformationSchema, journalEventSchema, type GameInformation, type InformationOption, type InformationPlanForm } from '@ticktale/core';
 import type { ActionCardDto } from '@ticktale/protocol';
+import { informationOverrideNote } from '../atheist/information';
+
+export { informationOverrideNote };
 
 type HostCard = Extract<ActionCardDto, { viewer: 'storyteller' }>;
 type Change = InformationPlanForm['registrationVariants'][number]['changes'][number];
@@ -23,6 +26,7 @@ export function truthfulPlanOption(options: readonly InformationOption[], raw: u
     case 'evilNeighborPairs': case 'evilNeighborCount': case 'demonMinionDistance': case 'deadEvilCount':
     case 'wokeCount': case 'jugglerCount': case 'villageIdiotAlignment':
     case 'playerRole': case 'executedRole': case 'noExecutionToday':
+    case 'noTownsfolk': case 'noOutsiders': case 'noMinions': case 'yishiAnswer':
       break;
     default: return;
   }
@@ -81,7 +85,7 @@ function matchesChanges(expected: unknown, changes: readonly Change[]): boolean 
 /** Use the selected variant or the committed readings, never the union of alternatives. */
 function planEffects(reference: Record<string, unknown>, policy: unknown, role: string, example: GameInformation | undefined,
   selected: GameInformation | undefined, changes: readonly Change[], roleName: RoleName, name: Name): string[] {
-  const constraint = informationConstraint(policy, example, role, reference.impairment);
+  const constraint = informationOverrideNote(reference) ?? informationConstraint(policy, example, role, reference.impairment);
   const result = constraint ? [constraint] : [];
   if (reference.conflictingBrew) result.push('酿酒师指定的值与错误信息要求冲突，本次未采用该值。');
   if (!selected || policy === 'malady') return result;
@@ -145,6 +149,8 @@ export function informationPlanEffects(form: InformationPlanForm, raw: unknown, 
 export function informationHistoryEffects(card: HostCard, roleName: RoleName, name: Name): string[] | undefined {
   const details = card.storytellerDetails;
   const type = details.questionType;
+  const override = informationOverrideNote(details.reference, type);
+  if (override && type !== 'informationPlan') return [override];
   if (type === 'informationPlanFilter') return [];
   if (type === 'choosePlayer') {
     // The room copies the final resolution onto every earlier choice in the

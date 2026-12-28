@@ -88,7 +88,7 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
           ? '本站根据官网固定版本整理规则摘要，未收录的建议章节保留空白。'
           : '本页内容整理自中文钟楼百科原文，未收录正文保留空白。'}</p>
       {!custom && <a className="button button--secondary" href={sourceUrl ?? wikiSourceUrl(role)} target="_blank" rel="noopener noreferrer">
-        查看中文官网原文<ExternalLink size={16} aria-hidden="true" />
+        {sourceUrl?.startsWith('https://wiki.bloodontheclocktower.com/') ? '查看英文官网原文' : '查看中文官网原文'}<ExternalLink size={16} aria-hidden="true" />
       </a>}
     </footer>
   </main>;

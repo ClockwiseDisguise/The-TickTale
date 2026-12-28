@@ -18,9 +18,11 @@
 
 ## 校对与发布
 
-当前知识清单版本为 `wiki-2026-12-28.3`。华灯初上和山雨欲来共收录 48 份本站原创角色摘要，目录 `roles-index.json` 与 `roles/<图鉴ID>.json` 均保留对应的官网固定修订。山雨欲来的[暴君](roles/Baojun.json)和[暴君（旧）](roles/BaojunLegacy.json)分别引用修订 6395 和 5993。死神是本地角色（`edition: custom`），没有官网固定修订与来源链接。未收录的建议章节留空，`wiki:sync` 跳过没有原文章节映射的本站摘要。
+当前知识清单版本为 `wiki-2026-12-28.4`。华灯初上和山雨欲来共收录 48 份本站原创角色摘要，目录 `roles-index.json` 与 `roles/<图鉴ID>.json` 均保留对应的官网固定修订。山雨欲来的[暴君](roles/Baojun.json)和[暴君（旧）](roles/BaojunLegacy.json)分别引用修订 6395 和 5993。死神是本地角色（`edition: custom`），没有官网固定修订与来源链接。未收录的建议章节留空，`wiki:sync` 跳过没有原文章节映射的本站摘要。
 
 [失忆者](roles/Amnesiac.json)参考[英文官方百科修订 3587](https://wiki.bloodontheclocktower.com/index.php?title=Amnesiac&oldid=3587)。本站把说书人可指定的能力限定为其他已注册角色的能力。该变体及范例由本站撰写，来源类型为 `wiki-reference`。
+
+[无神论者](roles/Atheist.json)参考[英文官方百科修订 3585](https://wiki.bloodontheclocktower.com/index.php?title=Atheist&oldid=3585)。本站以每晚选择爪牙和恶魔能力、自由裁定送达信息来实现说书人打破规则的能力。正文和范例由本站撰写，来源类型为 `wiki-reference`。
 
 实验性角色通过 `roles/` 提供仓库摘要和官方固定修订引用，寡妇、罂粟种植者、魔术师分别固定至 3616、3550、3556；这些摘要不计入上述 72 份授权原文。角色文件保留来源段落 ID 与修订，角色简介的补充段落在 `overviewReferences` 中记录标识和指纹。清单记录 Codex 于 2026-11-21 进行的来源核查，独立人工签核仍待进行。
 

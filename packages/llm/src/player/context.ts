@@ -7,13 +7,14 @@ import {
   type YesterdayNominationSummary,
 } from './types.js';
 import { array, boolean, integer, member, text, unique } from './validation.js';
-import { validPlayerCountRange } from '@ticktale/core';
+import { STORYTELLER_SEAT, validPlayerCountRange } from '@ticktale/core';
 
 const phases = ['setup', 'night', 'day'] as const;
 const dayStages = ['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete'] as const;
 const deathCauses = ['night', 'execution', 'ability'] as const;
 const courtOutcomes: readonly DayCourtOutcome[] = ['on_block', 'tied', 'failed', 'invalidated', 'immediate_execution'];
 const executionVias = ['vote', 'virgin', 'ability'] as const;
+const nominationTarget = (value: unknown) => integer(value, STORYTELLER_SEAT);
 
 function snapshotSeats(seats: readonly number[]): number[] {
   const result = array(seats, seat => integer(seat));
@@ -77,7 +78,7 @@ function snapshotRound(round: DayCourtRound): DayCourtRound {
   return {
     index: integer(round.index, 1),
     nominator: integer(round.nominator),
-    nominee: integer(round.nominee),
+    nominee: nominationTarget(round.nominee),
     // A settlement hook may count a raised hand as a negative vote.
     votes: integer(round.votes, Number.MIN_SAFE_INTEGER),
     threshold: integer(round.threshold, 0),
@@ -90,7 +91,7 @@ function snapshotActiveCourt(active: ActiveCourtView): ActiveCourtView {
   return {
     mode: member(active.mode, ['debate', 'vote'] as const),
     nominator: integer(active.nominator),
-    nominee: integer(active.nominee),
+    nominee: nominationTarget(active.nominee),
     ...(active.visibility === undefined ? {} : { visibility: member(active.visibility, ['blind', 'public'] as const) }),
     ...(active.order === undefined ? {} : { order: snapshotSeats(active.order) }),
     ...(active.cursor === undefined ? {} : { cursor: integer(active.cursor, 0) }),
@@ -107,10 +108,10 @@ function snapshotDayCourt(court: DayCourtView): DayCourtView {
     stage: member(court.stage, dayStages),
     aliveCount: integer(court.aliveCount, 0),
     voteThreshold: integer(court.voteThreshold, 0),
-    onBlock: court.onBlock === null ? null : integer(court.onBlock),
+    onBlock: court.onBlock === null ? null : nominationTarget(court.onBlock),
     highestVotesToBeat: court.highestVotesToBeat === null ? null : integer(court.highestVotesToBeat, 0),
     votesNeededToLead: integer(court.votesNeededToLead, 0),
-    executedToday: court.executedToday === null ? null : integer(court.executedToday),
+    executedToday: court.executedToday === null ? null : nominationTarget(court.executedToday),
     ...(court.tallyConcealed ? { tallyConcealed: true as const } : {}),
     ...(court.active === undefined ? {} : { active: snapshotActiveCourt(court.active) }),
     rounds: court.rounds.map(snapshotRound),
@@ -120,7 +121,7 @@ function snapshotDayCourt(court: DayCourtView): DayCourtView {
 function snapshotYesterdayNomination(row: YesterdayNominationSummary): YesterdayNominationSummary {
   return {
     nominator: integer(row.nominator),
-    nominee: integer(row.nominee),
+    nominee: nominationTarget(row.nominee),
     votes: integer(row.votes, Number.MIN_SAFE_INTEGER),
     ...(row.yesVoters === undefined ? {} : { yesVoters: snapshotSeats(row.yesVoters) }),
     outcome: member(row.outcome, courtOutcomes),
@@ -134,7 +135,7 @@ function snapshotLedgerDay(row: PublicLedgerDay): PublicLedgerDay {
     ...(row.revivals === undefined ? {} : { revivals: snapshotSeats(row.revivals) }),
     ...(row.executed === undefined ? {} : {
       executed: {
-        seat: integer(row.executed.seat),
+        seat: nominationTarget(row.executed.seat),
         died: boolean(row.executed.died),
         ...(row.executed.via === undefined ? {} : { via: member(row.executed.via, executionVias) }),
       },
@@ -320,13 +321,13 @@ export function snapshotPlayerTask(task: PlayerTask): PlayerTask {
     case 'chooseAlignment':
       return { ...instruction, kind: task.kind, candidates: array(task.candidates, alignment => member(alignment, ['good', 'evil'] as const)) };
     case 'nominate':
-      return { ...instruction, kind: task.kind, candidates: array(task.candidates, seat => integer(seat)),
+      return { ...instruction, kind: task.kind, candidates: array(task.candidates, nominationTarget),
         ...(task.riskAlerts === undefined ? {} : { riskAlerts: array(task.riskAlerts, text) }),
         ...(task.nominationFallback === undefined ? {} : { nominationFallback: boolean(task.nominationFallback) }) };
     case 'teamGuess':
       return { ...instruction, kind: task.kind, candidates: snapshotSeats(task.candidates), allowSkip: member(task.allowSkip, [true] as const) };
     case 'vote':
-      return { ...instruction, kind: task.kind, nominator: integer(task.nominator), nominee: integer(task.nominee),
+      return { ...instruction, kind: task.kind, nominator: integer(task.nominator), nominee: nominationTarget(task.nominee),
         ...(task.riskAlerts === undefined ? {} : { riskAlerts: array(task.riskAlerts, text) }),
         ...(task.prefetched === undefined ? {} : { prefetched: boolean(task.prefetched) }),
         ...(task.maxVotes === undefined ? {} : { maxVotes: integer(task.maxVotes, 0) }),

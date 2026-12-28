@@ -1,6 +1,6 @@
 import { gameInformationSchema, type GameInformation, type NightContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { forcedFalseInformation, impaired, playerRef } from '../ability/ability.js';
+import { adjustableInformation, forcedFalseInformation, impaired, informationOverride, playerRef } from '../ability/ability.js';
 import { booleanRuling } from '../ability/storyteller-questions.js';
 
 async function act(ctx: NightContext) {
@@ -42,9 +42,8 @@ async function act(ctx: NightContext) {
     const present = await readRoles(ctx);
     const truth: GameInformation = { type: 'fangshiRoles', roles: present.slice(0, count) };
     const force = forcedFalseInformation(ctx);
-    const malady = impaired(ctx);
     let message: GameInformation;
-    if (!force && !malady) {
+    if (!force && !adjustableInformation(ctx)) {
       const markers = await ctx.storyteller.decide({
         type: 'choosePlayer', prompt: `方士：选择 ${count} 名玩家，仅向方士展示他们的角色`,
         candidates: ctx.players.map(playerRef), count: { min: count, max: count },
@@ -63,13 +62,13 @@ async function act(ctx: NightContext) {
       message = await ctx.storyteller.decide({
         type: 'freeform', schema, prompt: `方士：选择 ${count} 个角色告知${force ? '，其中至少一个不在场' : ''}`,
         form: { type: 'roleListInformation', allowedRoleIds: allowed, minCount: count, maxCount: count, value: truth },
-        reference: { reason: force ? 'vortox' : 'malady', truth, present },
+        reference: { reason: force ? 'vortox' : impaired(ctx) ? 'malady' : 'information', truth, present, ...informationOverride(ctx) },
       });
     }
     await ctx.inform(message);
     await ctx.update(draft => { draft.state.fangshiSent = true; });
     const falseInfo = message.roles.some(role => !present.includes(role));
-    ctx.action.resolve({ outcome: falseInfo ? 'ineffective' : 'effective', referenceMessage: falseInfo ? truth : message });
+    ctx.action.resolve({ outcome: falseInfo && (force || impaired(ctx)) ? 'ineffective' : 'effective', referenceMessage: falseInfo ? truth : message });
   });
 }
 

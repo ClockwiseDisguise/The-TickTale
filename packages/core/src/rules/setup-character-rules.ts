@@ -3,6 +3,7 @@ import type { CharacterPlugin, SetupCandidateView, SetupRule } from '../plugin/c
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { RoleId } from '../domain/role.js';
 import type { SetupDistribution, SetupIssueReporter, SetupPlayer } from './game-setup.js';
+import { incompatibleWithAllGood, requiresAllGood } from './no-evil-setup.js';
 
 export interface SetupParticipant {
   readonly player: SetupPlayer;
@@ -46,7 +47,8 @@ interface SetupCompositionContext extends Omit<SetupRuleContext, 'participants' 
 
 /** A virtual setup is selected only by a complete, uniquely matching no-Demon bag. */
 export function matchingVirtualSetups(ctx: SetupCompositionContext, scriptRoles: readonly RoleId[]): SetupParticipant[] {
-  if (!ctx.actual || ctx.actual.demon > 0 || ctx.active.some(owner => owner.character.setup?.noStartingDemon)) return [];
+  if (!ctx.actual || ctx.actual.demon > 0 || ctx.active.some(owner =>
+    owner.character.setup?.noStartingDemon || requiresAllGood(owner.character))) return [];
   return [...new Set(scriptRoles)].flatMap(role => {
     const character = ctx.registry.get(role);
     if (!character?.setup?.virtual || !character.setup.noStartingDemon || !validateCharacterContract(character).ok) return [];
@@ -77,11 +79,15 @@ const isBasePlayer = ({ character }: SetupParticipant): boolean => character.tea
 /** 只解释插件声明，不依赖官方角色 id，也不执行任何运行时技能。 */
 export function evaluateSetupRules(ctx: SetupRuleContext): SetupDistribution[] {
   const deferred = ctx.active.some(owner => owner.character.setup?.deferredMinionSetup);
+  if (deferred && ctx.active.some(owner => requiresAllGood(owner.character))) {
+    ctx.report('conflicting-setup-rules', 'setup.rules', 'cannot allocate Minions in an all-good setup');
+    return [];
+  }
   if (deferred) ctx = { ...ctx, active:ctx.active.filter(owner => owner.character.setup?.deferredMinionSetup) };
   const profiles = compositionProfiles(ctx.active);
   const profile = profiles[0];
   const noEvil = profile?.rule === 'no-evil-characters';
-  const evilTownsfolk = ctx.active.some((owner) => hasRule(owner, 'one-evil-townsfolk'));
+  const evilTownsfolk = !noEvil && ctx.active.some((owner) => hasRule(owner, 'one-evil-townsfolk'));
   const repeatedRoles = new Set(ctx.active.filter((owner) =>
     hasRule(owner, 'replace-minions-with-self') || hasRule(owner, 'majority-self'),
   ).map(({ player }) => player.role));
@@ -146,6 +152,10 @@ export function setupDistributions(ctx: SetupCompositionContext): SetupDistribut
   if (profiles.length > 1) ctx.report('conflicting-setup-rules', 'setup.rules', 'multiple whole-composition rules are active');
   const profile = profiles[0];
   const noEvil = profile?.rule === 'no-evil-characters';
+  if (noEvil && ctx.active.some(owner => incompatibleWithAllGood(owner.character))) {
+    ctx.report('conflicting-setup-rules', 'setup.rules', 'all-good setup requires only unreplaced good characters');
+    return [];
+  }
 
   let outsiderDeltas = [0];
   let minionDelta = ctx.reservedMinion === undefined ? 0 : -1;

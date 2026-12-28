@@ -3,7 +3,7 @@ import type {
   GameInformation, InformationOption, InformationPlan, InformationPlanAnswer, InformationPlanForm,
   PluginContext, RegisteredIdentity, RegistrationPlan, RegistrationPlanChoice,
 } from '@ticktale/core';
-import { forcedFalseInformation, impaired, impairmentCause } from './ability.js';
+import { forcedFalseInformation, impaired, impairmentCause, informationOverride } from './ability.js';
 import { informationEqual } from '../validation/fake-info.js';
 
 export interface InformationOutcome {
@@ -148,6 +148,8 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
     && (outcome.truthful ?? [outcome.reference]).some(value => informationEqual(value, proposed));
   const brew = proposed && options.outcomes.some(outcome => !conflicts(outcome)) ? proposed : undefined;
   const forced = !brew && forcedFalseInformation(ctx); const malady = !brew && impaired(ctx);
+  const override = informationOverride(ctx);
+  const unrestricted = !forced && (malady || !!override);
   const hasRuling = registration.queries.some(query => query.candidates.length > 1);
   const variants = new Map<string, { id: string; choices: readonly RegistrationPlanChoice[]; changes: InformationPlanForm['registrationVariants'][number]['changes'] }>();
   const rows: { message: GameInformation; variants: string[] }[] = [];
@@ -157,7 +159,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
     const truthful = outcome.truthful ?? [outcome.reference];
     const domain = outcome.messages ?? options.messages;
     const messages = brew ? [brew] : forced && !outcome.arbitrary ? domain.filter(message => !truthful.some(truth => informationEqual(message, truth)))
-      : malady || outcome.arbitrary ? domain
+      : unrestricted || outcome.arbitrary ? domain
       : outcome.messages ? truthful.filter(truth => domain.some(message => informationEqual(message, truth))) : truthful;
     const key = choiceKey(outcome.choices);
     let variant = variants.get(key);
@@ -169,7 +171,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
       });
       variant = { id: `${registration.id}:v${variants.size}`, choices: outcome.choices, changes }; variants.set(key, variant);
     }
-    if (outcome.arbitrary || (malady && !forced && domain.every(value => truthful.some(message => informationEqual(value, message))))) {
+    if (outcome.arbitrary || (unrestricted && domain.every(value => truthful.some(message => informationEqual(value, message))))) {
       exemptVariants.add(variant.id);
     }
     for (const message of messages) {
@@ -190,7 +192,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   // that were unavailable under the same policy without registration changes.
   // A single example in "actual" is not the full truth set for e.g. Steward.
   const unmodified = options.outcomes[0]?.unmodified;
-  const registrationResults = (malady && !forced) || unmodified?.arbitrary ? [] : rows.filter(row => {
+  const registrationResults = unrestricted || unmodified?.arbitrary ? [] : rows.filter(row => {
     if (row.variants.some(id => !byId.get(id)!.changes.length)) return false;
     if (!unmodified) return true;
     const trueWithoutChanges = unmodified.truthful.some(message => informationEqual(message, row.message));
@@ -227,7 +229,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   const reason = brew ? 'niangjiushi' : !constrained ? 'information' : forced ? mischief(ctx) ? 'xionghaizi' : 'vortox' : malady ? 'malady' : 'information';
   const impairment = impairmentCause(ctx);
   const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: options.prompt, form, schema,
-    reference: { reason, ...(options.actual ? { truth: options.actual } : {}),
+    reference: { reason, ...override, ...(options.actual ? { truth: options.actual } : {}),
       ...(proposed && !brew ? { conflictingBrew: proposed } : {}),
       ...(reason === 'malady' && impairment ? { impairment } : {}),
       ...(constrained && exemptVariants.size ? { exemptVariants: form.registrationVariants.filter(variant => exemptVariants.has(variant.id)) } : {}),

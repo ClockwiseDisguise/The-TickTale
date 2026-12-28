@@ -18,6 +18,7 @@ import type { GameInformation } from '@ticktale/core';
 import { ActionFrame, DeliveryLabel } from './ActionFrame';
 import { notify } from '../../../shared/ui/useToast';
 import { confirmationEffect } from '../actions/storytellerDetails';
+import { informationOverrideNote } from '../actions/informationEffects';
 import { confirmationPresentation } from '../actions/actionReferenceCopy';
 import { resolveAbilityOwnership } from '../actions/abilityOwnership';
 import { roleById } from '../../../shared/roles/catalog';
@@ -102,14 +103,14 @@ export function TypedDecisionAction({ action, snapshot, send, begin, now }: { ac
   const prompt = confirmation?.deathPreview && reference.state === 'needsRuling' && !reference.impaired
     ? '请确认本次死亡目标。'
     : nomination && nominator
-    ? `${seatName(snapshot, nominator)} 提名 ${nominee ? seatName(snapshot, nominee) : '自己'}` : confirmation?.prompt;
+    ? `${seatName(snapshot, nominator)} 提名 ${reference.storyteller === true ? '说书人' : nominee ? seatName(snapshot, nominee) : '自己'}` : confirmation?.prompt;
   const falseInformation = reference.reason === 'vortox' || reference.policy === 'false' || reference.truthPolicy === 'false';
   const malady = reference.reason === 'malady' || reference.drunk === true || reference.poisoned === true;
   const confirmationNote = decision.type === 'confirmation' ? confirmationEffect(reference, seat => seatName(snapshot, seat), id => roleName(snapshot, id)) : undefined;
   const truthValue = form?.shape === 'boolean' ? form.value.yes === true : form?.shape === 'role' ? String(form.value.role) : form?.shape === 'number' ? form.value.count : undefined;
   const infoDeviation = form?.editable && form.shape !== 'none'
-    ? falseInformation ? '涡流在场，本次必须告知错误信息'
-    : malady ? '该玩家当前醉酒或中毒，可自由告知信息' : undefined : undefined;
+    ? informationOverrideNote(reference) ?? (falseInformation ? '涡流在场，本次必须告知错误信息'
+      : malady ? '该玩家当前醉酒或中毒，可自由告知信息' : undefined) : undefined;
   const specialEffects = decision.type === 'confirmation'
     ? confirmationNote ? <ul className="action-shell__effect-list"><li>{confirmationNote}</li></ul> : undefined
     : infoDeviation ? <ul className="action-shell__effect-list"><li>{infoDeviation}</li></ul> : undefined;

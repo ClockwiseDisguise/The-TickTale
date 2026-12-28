@@ -218,6 +218,7 @@ describe('game command contracts', () => {
     { type: 'enterNight' },
     { type: 'endNominations' },
     { type: 'nominate', nominee: 2 },
+    { type: 'nominate', nominee: 0 },
     { type: 'publicClaim', claim: { type: 'statement', text: '我是洗衣妇' } },
     { type: 'publicClaim', intentId: 'statement-1', claim: { type: 'statement', text: '我是洗衣妇' } },
     { type: 'reviewDeclaration', id: 'statement-1', actor: 1, day: 1, allow: true },
@@ -244,10 +245,11 @@ describe('game command contracts', () => {
 
   it.each([
     { type: 'castVote', seat: 1 },
-    { type: 'nominate', nominee: 0 },
+    { type: 'nominate', nominee: -1 },
     { type: 'nominate', nominee: 21 },
     { type: 'nominate', nominee: 1.5 },
     { type: 'storytellerKill', target: 21 },
+    { type: 'storytellerKill', target: 0 },
     { type: 'forceEnd', winner: 'good', reason: '' },
     { type: 'forceEnd', winner: 'neutral', reason: '平局' },
     { type: 'publicClaim', claim: { type: 'statement', text: '' } },

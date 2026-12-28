@@ -4,6 +4,7 @@ import type { ContextFactory } from '../engine/context.js';
 import { journalEntriesFor } from '../journal/index.js';
 import { abilityPresent, activeGrantedAbilities } from '../plugin/ability-presence.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import type { CharacterDayAbilities } from './ability-types.js';
 
 export type VoteVisibility = 'public' | 'blind';
 
@@ -18,6 +19,7 @@ export interface DayPolicy {
 
 export type ResolvedDayPolicy = Required<Omit<DayPolicy, 'maxNominationsPerGame'>> & Pick<DayPolicy, 'maxNominationsPerGame'>;
 export interface DayPolicies {
+  readonly storytellerExecution?: CharacterDayAbilities['storytellerExecution'];
   voteVisibility?(): VoteVisibility;
   public(seat: number): ResolvedDayPolicy;
   actual(seat: number): ResolvedDayPolicy;
@@ -56,6 +58,7 @@ export function projectPublicDayPolicy(registry: CharacterRegistry, view: {
 
 export function createDayPolicies(state: GameState, registry: CharacterRegistry, contexts: Pick<ContextFactory, 'buildContext' | 'buildGrantedContext'>, scriptRoles?: readonly string[]): DayPolicies {
   return {
+    storytellerExecution: scriptRoles?.map(id => registry.get(id)?.dayAbilities?.storytellerExecution).find(Boolean),
     voteVisibility() {
       for (const owner of state.players) {
         const rule = registry.get(owner.role)?.hooks.passive?.voteVisibility;

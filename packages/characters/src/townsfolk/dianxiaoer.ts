@@ -1,6 +1,6 @@
 import type { PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { forcedFalseInformation, impaired, playerRef } from '../ability/ability.js';
+import { adjustableInformation, forcedFalseInformation, impaired, playerRef } from '../ability/ability.js';
 import { clearBmrMalady, synchronizeBmrMalady, type BmrMaladyRecord } from '../ability/bmr-malady.js';
 import { planInformation } from '../ability/information-plan.js';
 
@@ -38,7 +38,7 @@ async function learn(ctx: PluginContext) {
     })));
     const includes = (pair: typeof pairs[number], seat: number) => pair.players.some(p => p.seat === seat);
     const candidates = guests ? pairs.filter(p => includes(p, guests.target)) : pairs;
-    const messages = !guests || impaired(ctx) || forcedFalseInformation(ctx) ? candidates : candidates.filter(p => includes(p, guests.other));
+    const messages = !guests || adjustableInformation(ctx) || forcedFalseInformation(ctx) ? candidates : candidates.filter(p => includes(p, guests.other));
     const answer = await planInformation(ctx, { prompt: '店小二：向本人展示两名熟客，不标注醉酒者', messages,
       reads: ctx.players.map(player => ({ player, reading: 'alignment' })),
       registrationEquivalence: identity => identity.alignment,

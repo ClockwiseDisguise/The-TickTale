@@ -120,7 +120,8 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
   const registration = record(question.registrationQuery);
   const form = storyteller ? record(question.form) : {};
   const count = record(question.count);
-  const type = form.type === 'roleListInformation' ? 'roleListInformation' : form.type === 'informationPlanFilter' ? 'informationPlanFilter' : form.type === 'informationPlan' ? 'informationPlan' : form.type === 'subjectiveInformation' ? 'subjectiveInformation' : form.type === 'fishermanAdvice' ? 'fishermanAdvice' : form.type === 'booleanRuling' ? 'booleanRuling' : form.type === 'dreamerInformation' ? 'dreamerInformation' : form.type === 'savantInformation' ? 'savantInformation' : form.type === 'artistInformation' ? 'artistInformation' : form.type === 'madness' ? 'madness' : form.type === 'grimoire' ? 'grimoire' : form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
+  const type = form.type === 'abilitySet' ? 'abilitySet'
+    : form.type === 'roleListInformation' ? 'roleListInformation' : form.type === 'informationPlanFilter' ? 'informationPlanFilter' : form.type === 'informationPlan' ? 'informationPlan' : form.type === 'subjectiveInformation' ? 'subjectiveInformation' : form.type === 'fishermanAdvice' ? 'fishermanAdvice' : form.type === 'booleanRuling' ? 'booleanRuling' : form.type === 'dreamerInformation' ? 'dreamerInformation' : form.type === 'savantInformation' ? 'savantInformation' : form.type === 'artistInformation' ? 'artistInformation' : form.type === 'madness' ? 'madness' : form.type === 'grimoire' ? 'grimoire' : form.type === 'information' ? 'information' : form.type === 'confirmation' ? 'confirmation' : storyteller && question.type === 'registerPlayer' ? 'registerPlayer' : form.type === 'recognition' ? 'recognition' : form.type === 'pairInformation' ? 'pairInformation' : form.type === 'bluffs' ? 'bluffs'
     : storyteller && question.type === 'freeform' && question.textInput ? 'textInput'
     : question.type === 'chooseOption' || question.type === 'choosePlayer' || question.type === 'chooseRole' || question.type === 'chooseAlignment' ? question.type : 'freeform';
   const min = type === 'bluffs' ? Number(form.count ?? 3) : type === 'choosePlayer' ? Number(count.min ?? 1) : type === 'chooseRole' && question.optional === true ? 0 : 1;
@@ -164,6 +165,7 @@ function mapDecision(decision: { readonly id: string; readonly kind: string; rea
     ...(type === 'subjectiveInformation' ? { subjectiveInformation: form } : {}),
     ...(type === 'fishermanAdvice' ? { fishermanAdvice: form } : {}),
     ...(type === 'roleListInformation' ? { roleListInformation: form } : {}),
+    ...(type === 'abilitySet' ? { abilitySet: form } : {}),
     ...(type === 'informationPlan' ? { informationPlan: form } : {}),
     ...(type === 'informationPlanFilter' ? { informationPlanFilter: form } : {}),
     ...(type === 'dreamerInformation' ? { dreamerInformation: form } : {}),

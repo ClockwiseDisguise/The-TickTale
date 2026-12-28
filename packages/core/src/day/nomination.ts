@@ -4,6 +4,8 @@ import type { Player } from '../domain/player.js';
 import { isAliveForRules } from '../domain/player.js';
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { DecisionGateway } from '../ports/decision-gateway.js';
+import { STORYTELLER_SEAT } from '../plugin/granted-ability.js';
+import { recordGameEvent } from '../journal/index.js';
 import type { DayBus } from './day-bus.js';
 import { type VotingDeps, notifyVoteListeners, runVoting } from './voting.js';
 import { DEFAULT_DAY_POLICY, type ResolvedDayPolicy } from './policy.js';
@@ -20,7 +22,7 @@ export class NominationError extends Error {
 export interface NominationRequest {
   /** 发起提名的座位，默认须存活。 */
   readonly nominator: number;
-  /** 被提名的座位。存活与死亡玩家都可以被提名，发起者也可提名自己。 */
+  /** 玩家座位，或由公开剧本开放的 STORYTELLER_SEAT。 */
   readonly nominee: number;
 }
 
@@ -112,22 +114,35 @@ function matchesRequest(a: NominationRequest, b: NominationRequest): boolean {
   return a.nominator === b.nominator && a.nominee === b.nominee;
 }
 
+const nextToken = (state: GameState) => state.gameId + ':day' + state.dayNumber + ':nomination' + (state.dayState.nominations.length + 1);
+
+/** 能力强制连续提名时，刚死亡的玩家仍可被指定为这轮投票的发起者。 */
+export function acceptStorytellerBallot(state: GameState, nominator: number, allowed: boolean) {
+  if (!allowed || !findPlayer(state, nominator) || state.dayState.executedToday || state.status !== 'running'
+    || state.dayState.nominations.some(n => n.nominee === STORYTELLER_SEAT)) {
+    throw new NominationError('cannot open a chained storyteller ballot');
+  }
+  const nomination = { nominator, nominee: STORYTELLER_SEAT };
+  state.dayState.acceptedNomination = { ...nomination, token: nextToken(state) };
+  recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'nomination.made', ...nomination } });
+}
+
 /** Acceptance is committed once, before any ability observes the public fact. */
 export async function acceptNomination(state: GameState, request: NominationRequest, deps: NominationDeps): Promise<InterruptedNomination | null> {
   if (dispatching.has(state)) throw new NominationError('a nomination operation is already running');
   const scope = deps.policies ? 'public' : 'actual';
-  assertCanNominate(state, request, deps.policies?.public(request.nominator), scope);
+  assertCanNominate(state, request, deps.policies?.public(request.nominator), scope, !!deps.policies?.storytellerExecution);
   let accepted = state.dayState.acceptedNomination;
   if (!accepted) {
     const nominator = findPlayer(state, request.nominator)!;
-    const nominee = findPlayer(state, request.nominee)!;
+    const nominee = request.nominee === STORYTELLER_SEAT
+      ? { seat: STORYTELLER_SEAT, alive: true } : playerRef(findPlayer(state, request.nominee)!);
     const usage = nominationUsage(state, nominator.seat);
     const actual = deps.policies?.actual(nominator.seat) ?? DEFAULT_DAY_POLICY;
-    const ineligible = nominationLimit(usage, actual, isAliveForRules(nominator), nominator.seat) !== undefined;
-    const token = state.gameId + ':day' + state.dayNumber + ':nomination' + (state.dayState.nominations.length + 1);
+    const ineligible = nominationLimit(usage, actual, isAliveForRules(nominator), nominator.seat, nominee.seat) !== undefined;
     accepted = {
-      ...request, token, ...(ineligible ? {ineligible: true} : {}),
-      acceptance: {event: {nominator: playerRef(nominator), nominee: playerRef(nominee)}, delivery: {delivered: []}},
+      ...request, token: nextToken(state), ...(ineligible ? {ineligible: true} : {}),
+      acceptance: {event: {nominator: playerRef(nominator), nominee}, delivery: {delivered: []}},
     };
     (state.nominationUsage ??= {})[nominator.seat] = {day: state.dayNumber, today: usage.today + 1, total: usage.total + 1};
     state.dayState.acceptedNomination = accepted;
@@ -139,6 +154,10 @@ export async function acceptNomination(state: GameState, request: NominationRequ
       type: 'nomination', ...progress.event, ...(accepted.ineligible ? {publicAttemptOnly: true} : {}),
     }, undefined, progress.delivery);
     delete accepted.acceptance;
+    if (response.storytellerVoteBy !== undefined) {
+      acceptStorytellerBallot(state, response.storytellerVoteBy, !!deps.policies?.storytellerExecution);
+      return null;
+    }
     if (!response.immediateExecution) return null;
     delete state.dayState.acceptedNomination;
     return { ...request, votes: 0, result: 'rejected', tied: false, threshold: 0, invalidated: false,
@@ -211,7 +230,8 @@ function pendingExecution(seat: number): import('./execution.js').PendingExecuti
 }
 
 /** 校验资格。玩家入口使用 GameEngine.assertCanAttemptNomination，以可见事实取得策略。 */
-export function assertCanNominate(state: GameState, request: NominationRequest, policy: ResolvedDayPolicy = DEFAULT_DAY_POLICY, scope: 'actual' | 'public' = 'actual'): void {
+export function assertCanNominate(state: GameState, request: NominationRequest, policy: ResolvedDayPolicy = DEFAULT_DAY_POLICY,
+  scope: 'actual' | 'public' = 'actual', allowStoryteller = false): void {
   if (state.status !== 'running' || state.phase !== 'day' || state.dayState.dayEnded) throw new NominationError('nominations are closed');
   if (state.dayState.executedToday) throw new NominationError('an execution has already happened today; nominations are closed');
   const accepted = state.dayState.acceptedNomination;
@@ -221,18 +241,20 @@ export function assertCanNominate(state: GameState, request: NominationRequest, 
   }
   const nominator = findPlayer(state, request.nominator);
   if (!nominator) throw new NominationError(`no player occupies seat ${request.nominator}`);
-  const nominee = findPlayer(state, request.nominee);
-  if (!nominee) throw new NominationError(`no player occupies seat ${request.nominee}`);
+  if (request.nominee === STORYTELLER_SEAT) {
+    if (!allowStoryteller) throw new NominationError('this script does not allow nominating the storyteller');
+  } else if (!findPlayer(state, request.nominee)) throw new NominationError(`no player occupies seat ${request.nominee}`);
   const alive = scope === 'public' ? isPubliclyAlive(state, nominator.seat) : isAliveForRules(nominator);
-  const error = nominationLimit(nominationUsage(state, nominator.seat), policy, alive, nominator.seat);
+  const error = nominationLimit(nominationUsage(state, nominator.seat), policy, alive, nominator.seat, request.nominee);
   if (error) throw new NominationError(error);
-  if (state.dayState.nominations.some(record => record.nominee === nominee.seat)) {
-    throw new NominationError(`seat ${nominee.seat} has already been nominated today`);
+  if (state.dayState.nominations.some(record => record.nominee === request.nominee)) {
+    const name = request.nominee === STORYTELLER_SEAT ? 'the storyteller' : `seat ${request.nominee}`;
+    throw new NominationError(`${name} has already been nominated today`);
   }
 }
 
-function nominationLimit(usage: {today: number; total: number}, policy: ResolvedDayPolicy, alive: boolean, seat: number): string | undefined {
-  if (!alive && !policy.allowWhileDead) return `seat ${seat} is dead and cannot nominate`;
+function nominationLimit(usage: {today: number; total: number}, policy: ResolvedDayPolicy, alive: boolean, seat: number, nominee: number): string | undefined {
+  if (!alive && (!policy.allowWhileDead || nominee === STORYTELLER_SEAT)) return `seat ${seat} is dead and cannot nominate`;
   if (usage.today >= policy.maxNominationsPerDay) return `seat ${seat} has already nominated today`;
   if (policy.maxNominationsPerGame !== undefined && usage.total >= policy.maxNominationsPerGame) {
     return `seat ${seat} has reached its nomination limit for this game`;

@@ -215,6 +215,9 @@ function genericFreeformContract(question: FreeformQuestion<unknown>): AnswerCon
 
 function formContract(form: QuestionForm): AnswerContract {
   switch (form.type) {
+    case 'abilitySet':
+      return { instructions: 'answer 是完整的能力 id 数组，只能从 allowedRoleIds 选择，不要重复。返回 selected 保持不变，返回空数组清空。',
+        example: envelope([...form.selected]) };
     case 'information':
       return informationContract(form);
     case 'pairInformation':

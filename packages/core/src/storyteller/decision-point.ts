@@ -230,7 +230,14 @@ export interface PlayerRoleForm {
   readonly roles: readonly Role[];
 }
 
-export type QuestionForm = PlayerRoleForm | PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm | GrimoireForm
+/** A private multi-select. Returning the current selection keeps existing instances. */
+export interface AbilitySetForm {
+  readonly type: 'abilitySet';
+  readonly allowedRoleIds: readonly RoleId[];
+  readonly selected: readonly RoleId[];
+}
+
+export type QuestionForm = AbilitySetForm | PlayerRoleForm | PairInformationForm | BluffsForm | RecognitionForm | InformationForm | ConfirmationForm | GrimoireForm
   | DreamerInformationForm | SavantInformationForm | ArtistInformationForm | MadnessForm | BooleanRulingForm
   | SubjectiveInformationForm | FishermanForm | RoleListInformationForm | InformationPlanForm | InformationPlanFilterForm;
 

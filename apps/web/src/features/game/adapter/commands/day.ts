@@ -1,4 +1,6 @@
+import { STORYTELLER_SEAT } from '@ticktale/core';
 import { dayCommand, numberSeat } from '../../day/dayCommand';
+import { STORYTELLER_ID } from '../../text/playerName';
 import type { CommandContext, CommandHandlers } from './context';
 
 export function createDayHandlers(ctx: CommandContext) {
@@ -69,7 +71,8 @@ export function createDayHandlers(ctx: CommandContext) {
     },
     nominate: (command) => {
       if (command.actorId && command.actorId !== String(ctx.selfSeat())) throw new Error('只能以自己的座位提名');
-      return ctx.gameCommand({ type: 'nominate', nominee: numberSeat(command.id) });
+      const nominee = command.id === STORYTELLER_ID ? STORYTELLER_SEAT : numberSeat(command.id);
+      return ctx.gameCommand({ type: 'nominate', nominee });
     },
     vote: (command) => {
       const latest = ctx.latest()!;

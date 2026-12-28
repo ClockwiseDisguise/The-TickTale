@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { STORYTELLER_SEAT } from '../plugin/granted-ability.js';
 import { choicePresentationSchema } from '../action/presentation.js';
 import { amnesiacMessages } from './amnesiac.js';
 import { disclosedJournal } from './private-abilities.js';
@@ -12,6 +13,7 @@ export function journalEntryBytes(entry: JournalEntry): number {
 }
 const boundedArray = <T extends z.ZodType>(item: T) => z.array(item).max(1000);
 const seat = z.number().int().positive().max(1000);
+const nominee = z.union([seat, z.literal(STORYTELLER_SEAT)]);
 const role = z.string().max(4096).min(1);
 export const actionPresentationSchema = z.strictObject({
     actionId: role, parentActionId: role.optional(), groupId: role, stepIndex: z.number().int().nonnegative().safe(),
@@ -205,24 +207,24 @@ export const journalEventSchema = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('declaration.resolved'), actor: seat, ability: role, target: seat, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), died: z.boolean() }),
     z.strictObject({ type: z.literal('grimoire.display'), recipientSeat: seat, state: z.enum(['authorized', 'opened', 'collapsed', 'ended']) }),
     z.strictObject({
-        type: z.literal('nomination.made'), nominator: seat, nominee: seat
+        type: z.literal('nomination.made'), nominator: seat, nominee
     }),
     z.strictObject({
-        type: z.literal('vote.cast'), ...concealedTally, privateDebits: z.literal(true).optional(), nominee: seat, casts: boundedArray(z.strictObject({
+        type: z.literal('vote.cast'), ...concealedTally, privateDebits: z.literal(true).optional(), nominee, casts: boundedArray(z.strictObject({
             ...raisedHand, deadVoteConsumed: z.boolean()
         }))
     }),
     z.strictObject({
-        type: z.literal('vote.handsShown'), nominee: seat, casts: boundedArray(z.strictObject(raisedHand)),
+        type: z.literal('vote.handsShown'), nominee, casts: boundedArray(z.strictObject(raisedHand)),
     }),
-    z.strictObject({type: z.literal('vote.completed'), nominator: seat, nominee: seat, visibility: voteVisibility}),
+    z.strictObject({type: z.literal('vote.completed'), nominator: seat, nominee, visibility: voteVisibility}),
     z.strictObject({
-        type: z.literal('vote.settled'), ...concealedTally, nominator: seat, nominee: seat, votes: z.number().int(), threshold: z.number().int(), tied: z.boolean(), invalidated: z.boolean(), result: z.enum([
+        type: z.literal('vote.settled'), ...concealedTally, nominator: seat, nominee, votes: z.number().int(), threshold: z.number().int(), tied: z.boolean(), invalidated: z.boolean(), result: z.enum([
             'passed', 'rejected'
         ])
     }),
     z.strictObject({
-        type: z.literal('execution.resolved'), seat, died: z.boolean(), concealed: z.literal(true).optional()
+        type: z.literal('execution.resolved'), seat: nominee, died: z.boolean(), concealed: z.literal(true).optional()
     }),
     z.strictObject({
         type: z.literal('choice.made'), ...choicePresentation, chooserSeat: seat, displayRole: role, grantedByOther: z.literal(true).optional(), choiceKind: z.enum([
@@ -329,10 +331,12 @@ export const journalEventSchema = z.discriminatedUnion('type', [
         type: z.literal('setup.applied'), ...ability, countDelta: z.number().int().optional(), rule: z.string().max(4096), targetSeat: seat.optional(), selectedRole: role.optional()
     }),
     z.strictObject({
-        type: z.literal('rule.applied'), ...ability, rule: z.string().max(4096), targetSeat: seat.optional(),
+        type: z.literal('rule.applied'), ...ability, rule: z.string().max(4096), targetSeat: nominee.optional(),
         redirect: z.strictObject({ choiceSeq: z.number().int(), chooserSeat: seat, seat, sourceSeat: seat, sourceRole: role }).optional(), votesBefore: z.number().int().optional(), votesAfter: z.number().int().optional(), winner: alignment.optional()
     }),
 ]).superRefine((event, ctx) => {
+    if (event.type === 'rule.applied' && event.targetSeat === STORYTELLER_SEAT && event.rule !== 'nominationInvalidated')
+        ctx.addIssue({ code: 'custom', message: 'only a nomination may target the Storyteller' });
     if ((event.type === 'choice.made' || event.type === 'choice.passed')
         && event.choiceIndex !== undefined && event.choiceTotal !== undefined && event.choiceIndex > event.choiceTotal)
         ctx.addIssue({ code: 'custom', message: 'choice index exceeds the announced total' });

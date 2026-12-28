@@ -341,7 +341,9 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
           emitTruth({ type: 'rule.applied', abilityKey: key, role: ability.role, rule: 'system-information-requested' });
         },
       },
-      scriptRoles: Object.freeze(registry.all().filter(role => !scriptRoles || scriptRoles.includes(role.id)).map(role => Object.freeze({ id: role.id, team: role.team }))),
+      scriptRoles: Object.freeze(registry.all().filter(item => (!scriptRoles || scriptRoles.includes(item.id))
+        && bound.storytellerPolicy?.allowScriptRole?.(role, item.id, item.team) !== false)
+        .map(item => Object.freeze({ id: item.id, team: item.team }))),
       update: memory.update,
       registration,
       interceptInfluence: choices.interceptInfluence,

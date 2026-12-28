@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { chatParticipantSchema } from './chat.js';
-import { gameInformationSchema, grimoireEntryAllowed, journalEntrySchema, MAX_JOURNAL_ENTRY_BYTES, validPlayerCountRange } from '@ticktale/core';
-import { nominationRecordSchema, publicClaimCommandSchema, voteVisibilitySchema } from './game-shared.js';
+import { gameInformationSchema, grimoireEntryAllowed, journalEntrySchema, MAX_JOURNAL_ENTRY_BYTES, STORYTELLER_SEAT, validPlayerCountRange } from '@ticktale/core';
+import { nominationRecordSchema, nominationSeats, nomineeSchema, publicClaimCommandSchema, voteVisibilitySchema } from './game-shared.js';
 import { accountProfileSchema } from './account.js';
 import { roomViewSchema, seatSchema } from './room.js';
 import { setupSchema, configurationSchema, startConfigurationSchema } from './preparation.js';
@@ -112,7 +112,7 @@ export const groupChoiceViewSchema = z.strictObject({
 export const decisionSchema = z.strictObject({
   ...choicePresentationSchema.shape,
   id: z.string().min(1).max(200), kind: z.enum(['storyteller', 'choose', 'vote']),
-  type: z.enum(['chooseOption', 'choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform', 'textInput', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'roleListInformation', 'informationPlan', 'informationPlanFilter']),
+  type: z.enum(['chooseOption', 'choosePlayer', 'chooseRole', 'chooseAlignment', 'pairInformation', 'bluffs', 'recognition', 'information', 'confirmation', 'grimoire', 'registerPlayer', 'freeform', 'textInput', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'subjectiveInformation', 'fishermanAdvice', 'roleListInformation', 'informationPlan', 'informationPlanFilter', 'abilitySet']),
   prompt: z.string().max(8000), ownerSeat: z.number().int().min(0).max(20).optional(), canAnswer: z.boolean(),
   group: groupChoiceViewSchema.optional(),
   options: z.array(z.strictObject({ id: z.string().min(1).max(200), label: z.string().min(1).max(2000) })).max(200).optional(),
@@ -139,6 +139,9 @@ export const decisionSchema = z.strictObject({
   textInput: textInputSchema.optional(),
   subjectiveInformation: subjectiveInformationFormSchema.optional(), fishermanAdvice: fishermanFormSchema.optional(),
   roleListInformation: roleListInformationFormSchema.optional(),
+  abilitySet: z.strictObject({
+    type: z.literal('abilitySet'), allowedRoleIds: z.array(identifierSchema).max(200), selected: z.array(identifierSchema).max(200),
+  }).optional(),
   informationPlan: informationPlanFormSchema.optional(),
   informationPlanFilter: informationPlanFilterFormSchema.optional(),
   grimoire: grimoireFormSchema.optional(),
@@ -220,7 +223,7 @@ const publicDayPolicySchema = z.strictObject({
 export const votingSchema = z.strictObject({
   visibility: voteVisibilitySchema.optional(),
   threshold: z.number().int().nonnegative().optional(),
-  id: z.string().max(200), nominator: seatSchema, nominee: seatSchema,
+  id: z.string().max(200), ...nominationSeats,
   order: z.array(seatSchema).max(20), cursor: z.number().int().min(0).max(20), deadline: timestampSchema,
   writePaused: z.literal(true).optional(),
   ballots: z.array(z.strictObject({ seat: seatSchema, raised: z.boolean(), votes: nonnegativeCount.optional(), useDeadVote: z.boolean().optional(), counted: z.boolean().optional() })).max(20),
@@ -294,21 +297,22 @@ export const gameSchema = z.strictObject({
   busy: z.boolean(), operation: z.string().max(40).optional(),
   phase: z.enum(['day', 'night']), dayNumber: z.number().int().nonnegative(),
   dayStage: z.enum(['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete']).optional(),
-  pendingNomination: z.strictObject({ nominator: seatSchema, nominee: seatSchema }).optional(),
+  pendingNomination: z.strictObject(nominationSeats).optional(),
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
-  self: z.strictObject({ dayPolicy: publicDayPolicySchema.optional(), nominationCandidates: z.array(seatSchema).max(20).optional(), dayAbilities:z.array(dayAbilitySchema).max(100).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().nonnegative().safe().optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
+  self: z.strictObject({ dayPolicy: publicDayPolicySchema.optional(), nominationCandidates: z.array(nomineeSchema).max(21).optional(), dayAbilities:z.array(dayAbilitySchema).max(100).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().nonnegative().safe().optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
   butlerVote: z.strictObject({ master: seatSchema.nullable(), unlocked: z.boolean() }).optional(),
   actions: z.array(roleActionSchema).default([]),
   groupChoices: z.array(groupChoiceViewSchema).max(100).optional(),
   journalHead: z.number().int().nonnegative(), journalEpoch: journalEpochSchema, decisions: z.array(decisionSchema).max(30), voting: votingSchema.nullable(),
-  nominations: z.array(nominationRecordSchema).max(20), tallyConcealed: z.literal(true).optional(),
-  pendingExecution: seatSchema.nullable(), executionResolved: z.boolean(),
+  nominations: z.array(nominationRecordSchema).max(21), tallyConcealed: z.literal(true).optional(),
+  pendingExecution: nomineeSchema.nullable(), executionResolved: z.boolean(),
   verdict: z.strictObject({ winner: z.enum(['good', 'evil']), reason: visibleTextSchema(128), playerVerdicts: z.record(z.string().regex(/^[1-9][0-9]*$/), z.enum(['win', 'lose'])).optional() }).nullable(),
   error: z.string().max(500).optional(),
 }).superRefine((game, ctx) => {
   const seats = new Set(game.players.map(player => player.seat));
-  const hasNominationSeats = (nomination: { nominator: number; nominee: number }) => seats.has(nomination.nominator) && seats.has(nomination.nominee);
+  const isTarget = (seat: number) => seat === STORYTELLER_SEAT || seats.has(seat);
+  const hasNominationSeats = (nomination: { nominator: number; nominee: number }) => seats.has(nomination.nominator) && isTarget(nomination.nominee);
   if (game.voting?.writePaused && (game.phase !== 'day' || game.lifecycle !== 'running'
     || !game.self || game.voting.order.indexOf(game.self.seat) < game.voting.cursor)) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent private ballot availability' });
@@ -321,7 +325,7 @@ export const gameSchema = z.strictObject({
   if (seats.size !== game.players.length || (game.self && !seats.has(game.self.seat))
     || (game.phase === 'day' && game.dayNumber < 1)
     || (game.lifecycle === 'ended' && game.verdict === null)
-    || game.self?.nominationCandidates?.some(seat => !seats.has(seat))
+    || game.self?.nominationCandidates?.some(seat => !isTarget(seat))
     || game.nominations.some(nomination => !hasNominationSeats(nomination))
     || (game.pendingNomination && !hasNominationSeats(game.pendingNomination))
     || (game.voting && (!hasNominationSeats(game.voting) || game.voting.order.some(seat => !seats.has(seat))))
@@ -359,7 +363,7 @@ export const gameActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('lastCall') }),
   z.strictObject({ type: z.literal('extend') }),
   z.strictObject({ type: z.literal('groupChoiceClock'), groupId: z.string().min(1).max(200), deadlineAt: timestampSchema.optional(), freeze: z.boolean().optional() }),
-  z.strictObject({ type: z.literal('nominate'), nominee: seatSchema }),
+  z.strictObject({ type: z.literal('nominate'), nominee: nomineeSchema }),
   z.strictObject({ type: z.literal('forceEnd'), winner: z.enum(['good', 'evil']), reason: visibleTextSchema(128) }),
 ]);
 export const requestPayloadSchemas = {

@@ -1,4 +1,4 @@
-import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
+import { STORYTELLER_SEAT, type GameInformation, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import { isAmnesiacInformation, isGuessFeedback } from '@ticktale/characters/reference';
 
 function informationSeats(message: GameInformation): number[] {
@@ -74,5 +74,5 @@ export function journalSeats(entries: readonly JournalEntry[]): number[] {
   return [...new Set(entries.flatMap(entry => [
     ...(entry.actorSeat === undefined ? [] : [entry.actorSeat]),
     ...eventSeats(entry.event),
-  ]))].sort((a, b) => a - b);
+  ]))].filter(seat => seat !== STORYTELLER_SEAT).sort((a, b) => a - b);
 }

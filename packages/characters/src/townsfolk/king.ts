@@ -1,6 +1,6 @@
 import type { GameInformation, NightContext, PluginContext, RegistrationPlanChoice } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
-import { confirmAction, forcedFalseInformation, impaired, informationRef, playerRef } from '../ability/ability.js';
+import { adjustableInformation, confirmAction, forcedFalseInformation, impaired, informationRef, playerRef } from '../ability/ability.js';
 import { deliverInformationPlan, type InformationOutcome } from '../ability/information-plan.js';
 
 /** The penalty is real third-party information, never a simulated King's output. */
@@ -38,7 +38,7 @@ async function learnAliveRole(ctx: NightContext): Promise<void> {
       const truth = truthful(choices);
       outcomes.push({ choices, truthful: truth, reference: truth[0]!, ...(message ? { messages: [message] } : {}) });
     };
-    if (impaired(ctx) && !forcedFalseInformation(ctx)) add(baseline);
+    if (adjustableInformation(ctx) && !forcedFalseInformation(ctx)) add(baseline);
     else for (const message of all) {
       if (message.type !== 'kingRole') continue;
       if (forcedFalseInformation(ctx)) {

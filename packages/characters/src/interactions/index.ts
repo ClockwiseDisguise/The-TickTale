@@ -1,3 +1,4 @@
+import { nominationInteractions } from '../atheist/nomination.js';
 import { huadengInteractions } from './huadeng.js';
 import { huadengFinalInteractions } from './huadeng-final.js';
 import { huadengLaterInteractions } from './huadeng-later.js';
@@ -41,6 +42,7 @@ import { bansheeInteractions } from './banshee/index.js';
 
 const catalogueOrder = new Map(interactionDescriptions.map((rule, index) => [rule.id, index]));
 export const officialInteractions = createInteractionRegistry([
+  ...nominationInteractions,
   ...huadengInteractions,
   ...huadengLaterInteractions,
   ...huadengFinalInteractions,
