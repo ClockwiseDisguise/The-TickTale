@@ -7,6 +7,34 @@ import { SESSION_KEY } from '../../src/shared/session';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
 
+it('combines filters with sorting across lists and resets the cursor', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  const paths: string[] = [];
+  vi.stubGlobal('fetch', async (path: string) => {
+    paths.push(path);
+    return Response.json({
+      pending: 0, limit: 3, next: '123:a:1',
+      items: [{ id: 'a', kind: 'bug', status: 'done', content: path, createdAt: 123, likes: 1, liked: false }],
+    });
+  });
+  render(<FeedbackSquare admin={false} onHome={() => {}} />);
+  const change = async (label: string, value: string, query: string) => {
+    fireEvent.change(await screen.findByLabelText(label), { target: { value } });
+    await screen.findByText('/api/feedback?mine=0' + query);
+  };
+  await change('筛选反馈类型', 'bug', '&kind=bug');
+  await change('筛选处理状态', 'done', '&kind=bug&status=done');
+  const query = '&kind=bug&status=done&sort=likes';
+  await change('反馈排序', 'likes', query);
+  fireEvent.click(screen.getByText('下一页'));
+  await screen.findByText('/api/feedback?mine=0' + query + '&before=123%3Aa%3A1');
+  fireEvent.click(screen.getByText('我的'));
+  await screen.findByText('/api/feedback?mine=1' + query);
+  fireEvent.click(screen.getByText('重置'));
+  await screen.findByText('/api/feedback?mine=1');
+  expect(paths).toHaveLength(7);
+});
+
 it('opens feedback from the avatar and publishes and likes a role suggestion', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.stubGlobal('BroadcastChannel', undefined);
@@ -45,7 +73,7 @@ it('opens feedback from the avatar and publishes and likes a role suggestion', a
   fireEvent.click(await screen.findByLabelText('点赞，0 赞'));
   expect(await screen.findByLabelText('取消点赞，7 赞')).toBeTruthy();
   expect(reads).toBe(2);
-  expect(screen.queryByText('删除')).toBeNull();
+  expect(screen.queryByRole('button', { name: '删除' })).toBeNull();
   expect(actions).toEqual([{ action: 'add', kind: 'role', content: '加入新角色' }, { action: 'like', id: 'a', liked: true }]);
   fireEvent.click(screen.getByText('写反馈'));
   fireEvent.change(screen.getByLabelText('反馈内容'), { target: { value: '这是草稿' } });

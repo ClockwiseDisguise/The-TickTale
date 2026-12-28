@@ -20,6 +20,11 @@ it('shares feedback while protecting moderation, quotas and ban records', async 
   expect((await page()).items[0]).not.toHaveProperty('userId');
   const first = (await page()).items[0]!;
   const readAfter = async (query: string) => (await request(server, path + query, { cookie: user })).json() as Promise<FeedbackPage>;
+  expect((await readAfter('?sort=oldest')).items.at(-1)?.id).toBe(first.id);
+  expect((await readAfter('?kind=bug&status=pending&mine=1')).items).toHaveLength(1);
+  expect((await readAfter('?kind=bug&status=done')).items).toHaveLength(0);
+  expect((await request(server, path + '?sort=invalid', { cookie: user })).status).toBe(400);
+  expect((await request(server, path + '?sort=likes&before=1:a', { cookie: user })).status).toBe(400);
   const rest = (await readAfter('?before=' + first.createdAt + ':' + first.id)).items;
   expect(rest).toHaveLength(2);
   expect((await readAfter('?offset=1')).items).toEqual(rest);
@@ -27,6 +32,7 @@ it('shares feedback while protecting moderation, quotas and ban records', async 
   expect(await (await request(server, path, { method: 'POST', cookie: admin, body: like })).json())
     .toMatchObject({ likes: 1, liked: true });
   expect((await request(server, path + '?before=bad', { cookie: user })).status).toBe(400);
+  expect((await readAfter('?sort=likes&before=' + first.createdAt + ':' + id + ':1')).items).toEqual(rest);
   await post(like, admin);
   expect((await page()).items[0]).toMatchObject({ likes: 1, liked: false });
   await post({ ...like, liked: false }, admin);

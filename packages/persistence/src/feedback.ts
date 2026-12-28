@@ -1,16 +1,23 @@
 import type { AccountId } from '@ticktale/core';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, getTableColumns, eq, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type * as schema from './postgres/schema/index.js';
 import { accounts, feedback as posts, feedbackBans as bans, feedbackLikes as likes } from './postgres/schema/index.js';
 
-type Cursor = { createdAt: number; id: string };
+type ListKey = { createdAt: number; id: string; likes: number };
+type ListOptions = {
+  mine: boolean; admin: boolean; offset?: number;
+  before?: ListKey | undefined;
+  kind?: Post['kind'] | undefined;
+  status?: Post['status'] | undefined;
+  sort?: 'newest' | 'oldest' | 'likes' | undefined;
+};
 type Post = typeof posts.$inferSelect;
 type Author = { userId: string; displayName: string };
 type Item = Post & Author & { likes: number; liked: boolean };
 type Result = 'ok' | 'missing' | 'full' | 'blocked';
 export interface FeedbackStore {
-  list(user: string, before: Cursor | undefined, mine: boolean, admin: boolean, legacyOffset?: number): Promise<{
+  list(user: string, options: ListOptions): Promise<{
     pageSize: number; items: Item[]; pending: number; blocked: boolean; bans: Author[]; more: boolean;
   }>;
   add(post: Post & Author): Promise<Result>;
@@ -30,14 +37,20 @@ export function createMemoryFeedback(): FeedbackStore {
   const blocked = new Map<string, string>();
   const pending = (user: string) => [...rows.values()].filter(p => p.userId === user && open(p.status)).length;
   return {
-    async list(user, before, mine, admin, legacyOffset = 0) {
+    async list(user, { before, mine, admin, offset = 0, kind, status, sort }) {
+      const compare = (a: ListKey, b: ListKey) => {
+        if (sort === 'likes' && a.likes !== b.likes) return b.likes - a.likes;
+        const order = a.createdAt - b.createdAt || (a.id < b.id ? -1 : Number(a.id > b.id));
+        return sort === 'oldest' ? order : -order;
+      };
       const page = [...rows.values()]
-        .filter(p => (!mine || p.userId === user) && (!before || p.createdAt < before.createdAt ||
-          (p.createdAt === before.createdAt && p.id < before.id)))
-        .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
-        .slice(legacyOffset, legacyOffset + pageSize + 1);
+        .filter(p => (!mine || p.userId === user) && (!kind || p.kind === kind) && (!status || p.status === status))
+        .map(p => ({ ...p, likes: votes.get(p.id)!.size, liked: votes.get(p.id)!.has(user) }))
+        .filter(p => !before || compare(p, before) > 0)
+        .sort(compare)
+        .slice(offset, offset + pageSize + 1);
       return {
-        pageSize, items: page.slice(0, pageSize).map(p => ({ ...p, likes: votes.get(p.id)!.size, liked: votes.get(p.id)!.has(user) })),
+        pageSize, items: page.slice(0, pageSize),
         more: page.length > pageSize, pending: pending(user), blocked: blocked.has(user),
         bans: admin ? [...blocked].map(([userId, displayName]) => ({ userId, displayName })) : [],
       };
@@ -86,19 +99,26 @@ export function createPostgresFeedback<T extends PgQueryResultHKT>(db: PgDatabas
   const lock = (conn: typeof db, user: string) => conn.select({ id: accounts.id }).from(accounts)
     .where(eq(accounts.id, user as AccountId)).for('update');
   return {
-    async list(user, before, mine, admin, legacyOffset = 0) {
-      // 先按时间索引截取一页，再按点赞表的复合主键查询每条反馈。
-      const window = db.select().from(posts).where(and(
-        mine ? eq(posts.userId, user) : undefined,
-        before ? sql`(${posts.createdAt}, ${posts.id}) < (${before.createdAt}, ${before.id})` : undefined,
-      )).orderBy(desc(posts.createdAt), desc(posts.id)).limit(pageSize + 1).offset(legacyOffset).as('recent');
+    async list(user, { before, mine, admin, offset = 0, kind, status, sort }) {
+      const count = db.$count(likes, eq(likes.feedbackId, posts.id));
+      const direction = sort === 'oldest' ? asc : desc;
+      const order = [direction(posts.createdAt), direction(posts.id)];
+      if (sort === 'likes') order.unshift(desc(count));
+      let after;
+      if (before) {
+        after = sort === 'likes'
+          ? sql`(${count}, ${posts.createdAt}, ${posts.id}) < (${before.likes}, ${before.createdAt}, ${before.id})`
+          : sort === 'oldest'
+            ? sql`(${posts.createdAt}, ${posts.id}) > (${before.createdAt}, ${before.id})`
+            : sql`(${posts.createdAt}, ${posts.id}) < (${before.createdAt}, ${before.id})`;
+      }
       const page = await db.select({
-        id: window.id, userId: window.userId, createdAt: window.createdAt,
-        status: window.status, kind: window.kind, content: window.content, displayName: accounts.displayName,
-        likes: db.$count(likes, eq(likes.feedbackId, window.id)),
-        liked: sql<boolean>`exists (select 1 from ${likes} where ${likes.feedbackId} = ${window.id} and ${likes.userId} = ${user})`,
-      }).from(window).innerJoin(accounts, eq(accounts.id, window.userId))
-        .orderBy(desc(window.createdAt), desc(window.id));
+        ...getTableColumns(posts), displayName: accounts.displayName, likes: count,
+        liked: sql<boolean>`exists (select 1 from ${likes} where ${likes.feedbackId} = ${posts.id} and ${likes.userId} = ${user})`,
+      }).from(posts).innerJoin(accounts, eq(accounts.id, posts.userId))
+        .where(and(mine ? eq(posts.userId, user) : undefined, kind ? eq(posts.kind, kind) : undefined,
+          status ? eq(posts.status, status) : undefined, after))
+        .orderBy(...order).limit(pageSize + 1).offset(offset);
       return {
         pageSize, items: page.slice(0, pageSize), more: page.length > pageSize,
         pending: await pending(db, user), blocked: !!await blocked(db, user),
