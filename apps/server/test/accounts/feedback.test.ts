@@ -18,8 +18,15 @@ it('shares feedback while protecting moderation, quotas and ban records', async 
   expect(await post(add)).toBe(409);
   const { id, userId } = (await page(admin)).items[0]!;
   expect((await page()).items[0]).not.toHaveProperty('userId');
+  const first = (await page()).items[0]!;
+  const readAfter = async (query: string) => (await request(server, path + query, { cookie: user })).json() as Promise<FeedbackPage>;
+  const rest = (await readAfter('?before=' + first.createdAt + ':' + first.id)).items;
+  expect(rest).toHaveLength(2);
+  expect((await readAfter('?offset=1')).items).toEqual(rest);
   const like = { action: 'like', id, liked: true };
-  await post(like, admin);
+  expect(await (await request(server, path, { method: 'POST', cookie: admin, body: like })).json())
+    .toMatchObject({ likes: 1, liked: true });
+  expect((await request(server, path + '?before=bad', { cookie: user })).status).toBe(400);
   await post(like, admin);
   expect((await page()).items[0]).toMatchObject({ likes: 1, liked: false });
   await post({ ...like, liked: false }, admin);

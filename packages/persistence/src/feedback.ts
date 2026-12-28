@@ -1,21 +1,22 @@
 import type { AccountId } from '@ticktale/core';
-import { and, count, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type * as schema from './postgres/schema/index.js';
 import { accounts, feedback as posts, feedbackBans as bans, feedbackLikes as likes } from './postgres/schema/index.js';
 
+type Cursor = { createdAt: number; id: string };
 type Post = typeof posts.$inferSelect;
 type Author = { userId: string; displayName: string };
 type Item = Post & Author & { likes: number; liked: boolean };
 type Result = 'ok' | 'missing' | 'full' | 'blocked';
 export interface FeedbackStore {
-  list(user: string, offset: number, mine: boolean, admin: boolean): Promise<{
+  list(user: string, before: Cursor | undefined, mine: boolean, admin: boolean, legacyOffset?: number): Promise<{
     pageSize: number; items: Item[]; pending: number; blocked: boolean; bans: Author[]; more: boolean;
   }>;
   add(post: Post & Author): Promise<Result>;
   mark(id: string, status: Post['status']): Promise<Result>;
   remove(id: string): Promise<Result>;
-  like(id: string, user: string, liked: boolean): Promise<Result>;
+  like(id: string, user: string, liked: boolean): Promise<'missing' | { liked: boolean; likes: number }>;
   block(user: string, blocked: boolean): Promise<Result>;
 }
 
@@ -29,8 +30,12 @@ export function createMemoryFeedback(): FeedbackStore {
   const blocked = new Map<string, string>();
   const pending = (user: string) => [...rows.values()].filter(p => p.userId === user && open(p.status)).length;
   return {
-    async list(user, offset, mine, admin) {
-      const page = [...rows.values()].reverse().filter(p => !mine || p.userId === user).slice(offset, offset + pageSize + 1);
+    async list(user, before, mine, admin, legacyOffset = 0) {
+      const page = [...rows.values()]
+        .filter(p => (!mine || p.userId === user) && (!before || p.createdAt < before.createdAt ||
+          (p.createdAt === before.createdAt && p.id < before.id)))
+        .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+        .slice(legacyOffset, legacyOffset + pageSize + 1);
       return {
         pageSize, items: page.slice(0, pageSize).map(p => ({ ...p, likes: votes.get(p.id)!.size, liked: votes.get(p.id)!.has(user) })),
         more: page.length > pageSize, pending: pending(user), blocked: blocked.has(user),
@@ -60,7 +65,7 @@ export function createMemoryFeedback(): FeedbackStore {
       if (!set) return 'missing';
       if (liked) set.add(user);
       else set.delete(user);
-      return 'ok';
+      return { liked, likes: set.size };
     },
     async block(user, value) {
       if (value) {
@@ -81,13 +86,19 @@ export function createPostgresFeedback<T extends PgQueryResultHKT>(db: PgDatabas
   const lock = (conn: typeof db, user: string) => conn.select({ id: accounts.id }).from(accounts)
     .where(eq(accounts.id, user as AccountId)).for('update');
   return {
-    async list(user, offset, mine, admin) {
+    async list(user, before, mine, admin, legacyOffset = 0) {
+      // 先按时间索引截取一页，再按点赞表的复合主键查询每条反馈。
+      const window = db.select().from(posts).where(and(
+        mine ? eq(posts.userId, user) : undefined,
+        before ? sql`(${posts.createdAt}, ${posts.id}) < (${before.createdAt}, ${before.id})` : undefined,
+      )).orderBy(desc(posts.createdAt), desc(posts.id)).limit(pageSize + 1).offset(legacyOffset).as('recent');
       const page = await db.select({
-        ...getTableColumns(posts), displayName: accounts.displayName, likes: count(likes.userId),
-        liked: sql<boolean>`coalesce(bool_or(${likes.userId} = ${user}), false)`,
-      }).from(posts).innerJoin(accounts, eq(accounts.id, posts.userId))
-        .leftJoin(likes, eq(likes.feedbackId, posts.id)).where(mine ? eq(posts.userId, user) : undefined)
-        .groupBy(posts.id, accounts.displayName).orderBy(desc(posts.createdAt), desc(posts.id)).offset(offset).limit(pageSize + 1);
+        id: window.id, userId: window.userId, createdAt: window.createdAt,
+        status: window.status, kind: window.kind, content: window.content, displayName: accounts.displayName,
+        likes: db.$count(likes, eq(likes.feedbackId, window.id)),
+        liked: sql<boolean>`exists (select 1 from ${likes} where ${likes.feedbackId} = ${window.id} and ${likes.userId} = ${user})`,
+      }).from(window).innerJoin(accounts, eq(accounts.id, window.userId))
+        .orderBy(desc(window.createdAt), desc(window.id));
       return {
         pageSize, items: page.slice(0, pageSize), more: page.length > pageSize,
         pending: await pending(db, user), blocked: !!await blocked(db, user),
@@ -120,11 +131,11 @@ export function createPostgresFeedback<T extends PgQueryResultHKT>(db: PgDatabas
       return (await db.delete(posts).where(eq(posts.id, id)).returning()).length ? 'ok' : 'missing';
     },
     like(id, userId, liked) {
-      return db.transaction<Result>(async tx => {
+      return db.transaction<'missing' | { liked: boolean; likes: number }>(async tx => {
         if (!(await tx.select({ id: posts.id }).from(posts).where(eq(posts.id, id)).for('key share')).length) return 'missing';
         if (liked) await tx.insert(likes).values({ feedbackId: id, userId }).onConflictDoNothing();
         else await tx.delete(likes).where(and(eq(likes.feedbackId, id), eq(likes.userId, userId)));
-        return 'ok';
+        return { liked, likes: await tx.$count(likes, eq(likes.feedbackId, id)) };
       });
     },
     block(userId, value) {

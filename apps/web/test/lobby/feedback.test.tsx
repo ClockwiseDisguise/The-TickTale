@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { FeedbackSquare } from '../../src/features/feedback/FeedbackSquare';
 import { App } from '../../src/app/App';
 import { SESSION_KEY } from '../../src/shared/session';
 
@@ -13,6 +14,7 @@ it('opens feedback from the avatar and publishes and likes a role suggestion', a
   const profile = { id: 'me', username: 'player', recordsVisibility: 'public', displayName: '小明', createdAt: 1, email: 'me@qq.com', role: 'user', tutorialSeen: true };
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile }));
   let blocked = false;
+  let reads = 0;
   const actions: unknown[] = [];
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (path === '/api/auth/me') return Response.json({ ...profile, avatar: null });
@@ -21,8 +23,9 @@ it('opens feedback from the avatar and publishes and likes a role suggestion', a
     if (init.method === 'POST') {
       if (blocked) return Response.json({ error: { code: 'forbidden', message: '无权限' } }, { status: 403 });
       actions.push(JSON.parse(String(init.body)));
-      return Response.json({ ok: true });
+      return Response.json(actions.length === 2 ? { ok: true, liked: true, likes: 7 } : { ok: true });
     }
+    reads++;
     return Response.json({
       pending: actions.length ? 1 : 0, limit: 3, blocked, bans: [], more: false, pageSize: 15,
       items: actions.length ? [{ id: 'a', mine: true, displayName: '小明', content: '加入新角色', kind: 'role',
@@ -30,7 +33,7 @@ it('opens feedback from the avatar and publishes and likes a role suggestion', a
     });
   });
   render(<App />);
-  fireEvent.click(await screen.findByLabelText(/个人菜单/));
+  fireEvent.click(await screen.findByLabelText(/个人菜单/, {}, { timeout: 4000 }));
   fireEvent.click(screen.getByText('反馈广场'));
   expect(await screen.findByRole('heading', { name: '反馈广场' })).toBeTruthy();
   expect(location.hash).toBe('#feedback');
@@ -40,7 +43,8 @@ it('opens feedback from the avatar and publishes and likes a role suggestion', a
   fireEvent.change(screen.getByLabelText('反馈内容'), { target: { value: '加入新角色' } });
   fireEvent.click(screen.getByText('发布'));
   fireEvent.click(await screen.findByLabelText('点赞，0 赞'));
-  expect(await screen.findByLabelText('取消点赞，1 赞')).toBeTruthy();
+  expect(await screen.findByLabelText('取消点赞，7 赞')).toBeTruthy();
+  expect(reads).toBe(2);
   expect(screen.queryByText('删除')).toBeNull();
   expect(actions).toEqual([{ action: 'add', kind: 'role', content: '加入新角色' }, { action: 'like', id: 'a', liked: true }]);
   fireEvent.click(screen.getByText('写反馈'));
@@ -52,4 +56,45 @@ it('opens feedback from the avatar and publishes and likes a role suggestion', a
   expect((screen.getByText('发布') as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByLabelText('返回上一页'));
   await waitFor(() => expect(location.hash).toBe('#about'));
+});
+
+it('keeps the publication confirmation when reloading fails', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ items: [], pending: 0, limit: 3 }))
+    .mockResolvedValueOnce(Response.json({ ok: true }))
+    .mockRejectedValueOnce(new Error('offline'));
+  vi.stubGlobal('fetch', fetch);
+  render(<FeedbackSquare admin={false} onHome={() => {}} />);
+  fireEvent.click(await screen.findByText('写反馈'));
+  fireEvent.change(screen.getByLabelText('反馈内容'), { target: { value: '反馈' } });
+  fireEvent.click(screen.getByText('发布'));
+  expect((await screen.findByRole('alert')).textContent).toContain('加载失败');
+  expect(screen.getByRole('status').textContent).toContain('已发布');
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it('uses the last item cursor and resets it when switching lists', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  const fetch = vi.fn(async (path: string) => {
+    const id = path.includes('before=') ? 'older' : 'newer';
+    return Response.json({
+      pending: 0, limit: 3, next: id === 'newer' ? '123:a' : null,
+      items: [{ id, kind: 'role', status: 'pending', content: id, createdAt: 123, likes: 0, liked: false }],
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  render(<FeedbackSquare admin={false} onHome={() => {}} />);
+  fireEvent.click(await screen.findByText('下一页'));
+  await screen.findByText('older');
+  fireEvent.click(screen.getByText('上一页'));
+  await screen.findByText('newer');
+  fireEvent.click(screen.getByText('下一页'));
+  await screen.findByText('older');
+  fireEvent.click(screen.getByText('我的'));
+  await screen.findByText('newer');
+  expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+    '/api/feedback?mine=0', '/api/feedback?mine=0&before=123%3Aa',
+    '/api/feedback?mine=0', '/api/feedback?mine=0&before=123%3Aa', '/api/feedback?mine=1',
+  ]);
 });

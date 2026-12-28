@@ -76,17 +76,32 @@ describe('account HTTP API with the in-process PGlite database', () => {
       const store = container.feedback;
       const add = (id: string) => store.add({ userId, displayName, id, content: id, kind: 'role', status: 'pending', createdAt: 1 });
       expect((await Promise.all(['a', 'b', 'c', 'd'].map(add))).sort()).toEqual(['full', 'ok', 'ok', 'ok']);
-      const [item] = (await store.list(userId, 0, true, false)).items;
+      const [item] = (await store.list(userId, undefined, true, false)).items;
       const id = item!.id;
       await Promise.all([store.like(id, userId, true), store.like(id, userId, true)]);
-      expect((await store.list(userId, 0, false, false)).items[0]).toMatchObject({ likes: 1, liked: true });
+      expect((await store.list(userId, undefined, false, false)).items[0]).toMatchObject({ likes: 1, liked: true });
       expect(await store.mark(id, 'done')).toBe('ok');
       expect(await add('extra')).toBe('ok');
       expect(await store.mark(id, 'pending')).toBe('full');
       expect(await store.block(userId, true)).toBe('ok');
       expect(await store.remove(id)).toBe('ok');
-      expect((await store.list(userId, 0, false, true)).bans).toEqual([{ userId, displayName }]);
+      expect((await store.list(userId, undefined, false, true)).bans).toEqual([{ userId, displayName }]);
       expect(await add('blocked')).toBe('blocked');
+      await store.block(userId, false);
+      await store.mark('extra', 'done');
+      for (let i = 0; i < 16; i++) {
+        expect(await add('old-' + i)).toBe('ok');
+        await store.mark('old-' + i, 'done');
+      }
+      const first = await store.list(userId, undefined, false, false);
+      expect(first.more).toBe(true);
+      const anchor = first.items.at(-1)!;
+      const remaining = (await store.list(userId, anchor, false, false)).items;
+      expect(remaining).toHaveLength(4);
+      await store.remove(anchor.id);
+      await store.remove(first.items[0]!.id);
+      expect(await store.add({ userId, displayName, id: 'new', content: 'new', kind: 'bug', status: 'pending', createdAt: 2 })).toBe('ok');
+      expect((await store.list(userId, anchor, false, false)).items).toEqual(remaining);
     } finally { await container.close(); }
   }, 30_000);
   it('uses the injected clock for durable account services and session expiration', async () => {

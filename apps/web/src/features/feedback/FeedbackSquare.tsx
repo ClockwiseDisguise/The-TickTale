@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, RefreshCw, ThumbsUp } from 'lucide-react';
 import { feedbackKinds, feedbackStatuses, type FeedbackAction, type FeedbackPage } from '@ticktale/protocol';
 import { http, HttpFailure } from '../../shared/http';
@@ -16,7 +16,11 @@ const prompts = {
 export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): void }) {
   const [page, setPage] = useState<FeedbackPage>();
   const [mine, setMine] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const [cursors, setCursors] = useState<string[]>([]);
+  const [published, setPublished] = useState(false);
+  const votes = useRef(new Map<string, Promise<unknown>>());
+  const [voting, setVoting] = useState<string[]>([]);
+  const [voteErrors, setVoteErrors] = useState<Record<string, string>>({});
   const [writing, setWriting] = useState(false);
   const [kind, setKind] = useState<Kind>('feature');
   const [content, setContent] = useState('');
@@ -25,21 +29,26 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
   const [confirm, setConfirm] = useState<{ id: string; action: 'block' | 'remove' }>();
   const unavailable = !page || page.blocked || page.pending >= page.limit;
 
-  async function load(own: boolean, start: number, signal?: AbortSignal, resetScroll = true) {
+  async function load(own: boolean, history: string[], signal?: AbortSignal, resetScroll = true) {
     setConfirm(undefined);
     setBusy(true);
     setError('');
     try {
-      const read = (at: number) => http<FeedbackPage>(`/feedback?mine=${Number(own)}&offset=${at}`, undefined, 'GET', true, false, signal);
-      let result = await read(start);
-      if (!result.items.length && start > 0) {
-        start = 0;
-        result = await read(0);
+      // 列表读取不能覆盖尚未完成的点赞。
+      await Promise.allSettled(votes.current.values());
+      const read = (cursor?: string) => http<FeedbackPage>(
+        '/feedback?mine=' + Number(own) + (cursor ? '&before=' + encodeURIComponent(cursor) : ''),
+        undefined, 'GET', true, false, signal);
+      let result = await read(history.at(-1));
+      if (!result.items.length && history.length) {
+        history = [];
+        result = await read();
       }
       if (signal?.aborted) return;
+      setVoteErrors({});
       setPage(result);
       setMine(own);
-      setOffset(start);
+      setCursors(history);
       if (resetScroll && !signal) window.scrollTo(0, 0);
     } catch {
       if (!signal?.aborted) setError('反馈加载失败，请刷新重试。');
@@ -49,24 +58,48 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
   }
   useEffect(() => {
     const controller = new AbortController();
-    void load(false, 0, controller.signal);
+    void load(false, [], controller.signal);
     return () => controller.abort();
   }, []);
 
-  async function act(input: FeedbackAction) {
+  async function vote(id: string, liked: boolean) {
+    if (busy || votes.current.has(id)) return;
+    setVoteErrors(prev => ({ ...prev, [id]: '' }));
+    setVoting(prev => [...prev, id]);
+    const request = http<{ liked: boolean; likes: number }>('/feedback', { action: 'like', id, liked });
+    votes.current.set(id, request);
+    try {
+      const result = await request;
+      setPage(prev => prev && ({ ...prev, items: prev.items.map(item => item.id === id
+        ? { ...item, liked: result.liked, likes: result.likes } : item) }));
+    } catch (e) {
+      const message = e instanceof HttpFailure && e.status === 404 ? '反馈已不存在，请刷新。' : '点赞操作失败，请重试。';
+      setVoteErrors(prev => ({ ...prev, [id]: message }));
+    } finally {
+      votes.current.delete(id);
+      setVoting(prev => prev.filter(key => key !== id));
+    }
+  }
+
+  async function act(input: Exclude<FeedbackAction, { action: 'like' }>) {
     if (busy) return;
     setBusy(true);
     setError('');
+    setPublished(false);
     try {
       await http('/feedback', input);
       if (input.action === 'add') {
+        setPublished(true);
+        setCursors([]);
+        setPage(undefined);
+        window.scrollTo(0, 0);
         setWriting(false);
         setContent('');
       }
-      await load(mine, input.action === 'add' ? 0 : offset, undefined, input.action === 'add');
+      await load(mine, input.action === 'add' ? [] : cursors, undefined, false);
     } catch (e) {
       if (e instanceof HttpFailure && [403, 404, 409].includes(e.status)) {
-        await load(mine, offset);
+        await load(mine, cursors);
         if (e.status === 409) setError('该账号的未处理反馈已达上限，请等其他反馈处理结束。');
         else if (e.status === 404) setError('反馈或用户已不存在。');
         else setError(input.action === 'add' ? '此账号已被禁止提交反馈。' : '无权执行此操作。');
@@ -80,20 +113,21 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
 
   return <main className="account-main account-section-page feedback-page">
     <AccountPageHeader title="反馈广场" description="提出新功能、报告 Bug，或为你希望加入的角色点赞。" onHome={onHome}
-      actions={<button type="button" className="button button--secondary" disabled={busy} onClick={() => void load(mine, offset)}>
+      actions={<button type="button" className="button button--secondary" disabled={busy} onClick={() => void load(mine, cursors)}>
         <RefreshCw size={16} />刷新
       </button>} />
     <div className="feedback" aria-busy={busy}>
+      {published && <p role="status">反馈已发布。</p>}
       {error && <p role="alert">{error}</p>}
       {!page && busy && <p>正在加载反馈…</p>}
       {page && <>
         <div className="feedback__row">
           <div className="feedback__tabs">
             {['全部', '我的'].map((label, i) => <button type="button" key={label} aria-pressed={mine === !!i}
-              disabled={busy} onClick={() => void load(!!i, 0)}>{label}</button>)}
+              disabled={busy} onClick={() => void load(!!i, [])}>{label}</button>)}
           </div>
           <button type="button" className="button button--primary" disabled={busy || (!writing && unavailable)}
-            aria-expanded={writing} onClick={() => setWriting(!writing)}>{writing ? '收起' : <><Plus size={16} />写反馈</>}</button>
+            aria-expanded={writing} onClick={() => { setPublished(false); setWriting(!writing); }}>{writing ? '收起' : <><Plus size={16} />写反馈</>}</button>
         </div>
         <small>{page.blocked ? '管理员已禁止此账号提交反馈。' :
           `我的未处理反馈 ${page.pending} / ${page.limit} · ${unavailable ? '已达上限，处理结束后可继续提交' : '含待处理和处理中'}`}</small>
@@ -128,9 +162,10 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
           <p>{item.content}</p>
           <div className="feedback__row">
             <small>{item.displayName}{item.mine && '（我）'} · {new Date(item.createdAt).toLocaleString('zh-CN', { dateStyle: 'short', timeStyle: 'short' })}</small>
-            <button type="button" aria-pressed={item.liked} disabled={busy} aria-label={`${item.liked ? '取消点赞' : '点赞'}，${item.likes} 赞`}
-              onClick={() => void act({ action: 'like', id: item.id, liked: !item.liked })}><ThumbsUp size={15} />{item.likes}</button>
+            <button type="button" aria-pressed={item.liked} disabled={busy || voting.includes(item.id)} aria-label={`${item.liked ? '取消点赞' : '点赞'}，${item.likes} 赞`}
+              onClick={() => void vote(item.id, !item.liked)}><ThumbsUp size={15} />{item.likes}</button>
           </div>
+          {voteErrors[item.id] && <small role="alert">{voteErrors[item.id]}</small>}
           {admin && <div className="feedback__moderation">
             {confirm?.id === item.id ? <>
               <span>{confirm.action === 'remove' ? '删除这条反馈和所有点赞？此操作无法恢复。' : '禁止「' + item.displayName + '」继续提交反馈？'}</span>
@@ -146,9 +181,9 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
             </>}
           </div>}
         </article>)}
-        {(offset > 0 || page.more) && <div className="feedback__row">
-          <button disabled={busy || !offset} onClick={() => void load(mine, Math.max(0, offset - page.pageSize))}>上一页</button>
-          <button disabled={busy || !page.more} onClick={() => void load(mine, offset + page.items.length)}>下一页</button>
+        {(cursors.length > 0 || page.next) && <div className="feedback__row">
+          <button disabled={busy || !cursors.length} onClick={() => void load(mine, cursors.slice(0, -1))}>上一页</button>
+          <button disabled={busy || !page.next} onClick={() => page.next && void load(mine, [...cursors, page.next])}>下一页</button>
         </div>}
       </>}
     </div>

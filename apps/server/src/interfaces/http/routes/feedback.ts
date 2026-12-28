@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { feedbackLimit } from '@ticktale/persistence';
-import { feedbackActionSchema, type FeedbackPage } from '@ticktale/protocol';
+import { feedbackActionSchema, identifierSchema, type FeedbackPage } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
 import { authenticate, guardRateLimitKey, parseBody, sendJson, type RouteRequest } from '../context.js';
 import type { HttpDependencies } from '../dependencies.js';
@@ -16,11 +16,23 @@ export async function handleFeedback({ path, req, res, method, url }: RouteReque
   res.setHeader('Cache-Control', 'no-store');
   guardRateLimitKey(limiter, 'feedback:' + actor.id);
   if (method === 'GET') {
-    const offset = Number(url.searchParams.get('offset'));
+    const cursor = url.searchParams.get('before');
+    // 兼容更新前已经打开的页面，新客户端只传 before。
+    const offset = cursor === null ? Number(url.searchParams.get('offset')) : 0;
     if (!Number.isSafeInteger(offset) || offset < 0) throw new HttpError(400, 'invalid-request', '分页参数无效');
-    const page = await store.list(actor.id, offset, url.searchParams.get('mine') === '1', admin);
+    let before;
+    if (cursor !== null) {
+      const [time, id, extra] = cursor.split(':');
+      const parsed = identifierSchema.safeParse(id);
+      if (extra !== undefined || !parsed.success || !/^\d+$/.test(time ?? '') || !Number.isSafeInteger(Number(time))) {
+        throw new HttpError(400, 'invalid-request', '分页参数无效');
+      }
+      before = { createdAt: Number(time), id: parsed.data };
+    }
+    const page = await store.list(actor.id, before, url.searchParams.get('mine') === '1', admin, offset);
+    const last = page.items.at(-1);
     sendJson(res, 200, {
-      ...page, limit: feedbackLimit,
+      ...page, next: page.more && last ? last.createdAt + ':' + last.id : null, limit: feedbackLimit,
       items: page.items.map(({ userId, ...item }) => ({ ...item, mine: userId === actor.id, ...(admin && { userId }) })),
     } satisfies FeedbackPage);
     return true;
@@ -47,6 +59,6 @@ export async function handleFeedback({ path, req, res, method, url }: RouteReque
     const label = input.action === 'block' && !input.blocked ? 'unblock' : input.action;
     logAction(deps.logger, actor.id, 'feedback.' + label, input.id);
   }
-  sendJson(res, 200, { ok: true });
+  sendJson(res, 200, { ok: true, ...(typeof result === 'object' && result) });
   return true;
 }

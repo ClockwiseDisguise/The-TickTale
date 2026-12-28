@@ -17,6 +17,7 @@ export interface FeedbackPage {
     kind: keyof typeof feedbackKinds; content: string; status: keyof typeof feedbackStatuses;
     createdAt: number; likes: number; liked: boolean;
   }[];
+  next: string | null;
   pageSize: number; pending: number; limit: number; blocked: boolean; more: boolean;
   bans: { userId: string; displayName: string }[];
 }

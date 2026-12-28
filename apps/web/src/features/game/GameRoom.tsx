@@ -273,20 +273,26 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     if (snapshot.network.connection === 'connected' && snapshot.storytellerKind !== undefined && !snapshot.rolesDealt) witnessedSetup.current = true;
   }, [snapshot.network.connection, snapshot.storytellerKind, snapshot.rolesDealt]);
 
+  function goToFeedback() {
+    const open = onFeedback ?? (() => { location.hash = 'feedback'; });
+    if (snapshot.storytellerKind !== undefined && (snapshot.phase === 'setup' || snapshot.phase === 'finished')) open();
+    else confirm('前往反馈广场', '当前对局仍会保留，未提交的内容需重新录入。可从大厅返回房间。', open);
+  }
   const goToFriends = !onlineGuest && onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '当前对局仍会保留，可随时从好友页返回房间。', onFriends); } : undefined;
   const goToSettings = !onlineGuest && onSettings ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onSettings(); else confirm('前往设置', '当前对局仍会保留，可随时从大厅返回房间。', onSettings); } : undefined;
   if (snapshot.storytellerKind === undefined) return <div className="account-shell">
-    {!hideHeader && <AppHeader profile={room.profile} onHome={onLeave} onProfile={onProfile} onSettings={goToSettings} onLogout={logout} />}
+    {!hideHeader && <AppHeader profile={room.profile} onHome={onLeave} onProfile={onProfile} onFeedback={goToFeedback} onSettings={goToSettings} onLogout={logout} />}
     <main className="account-main loading-page"><div className="room-connection">
       <LoadingDots label={snapshot.network.connection === 'disconnected' ? '正在重新连接' : '正在加载房间'} />
       {snapshot.network.connection === 'disconnected' && <p>连接暂时中断，恢复后将自动继续。</p>}
       {snapshot.network.error && <p role="alert">{snapshot.network.error}</p>}
       <button type="button" className="text-button" onClick={onLeave}>返回大厅</button>
     </div></main>
+    {active && dialog?.kind === 'confirm' && <RoomConfirmDialog confirmation={dialog} onClose={() => closeDialog('confirm')} />}
   </div>;
   const localAccount = {
     profile: room.profile,
-    ...(onFeedback && { onFeedback }),
+    onFeedback: goToFeedback,
     onFriends: goToFriends,
     onProfile: () => {
       if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onProfile();

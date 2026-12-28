@@ -24,6 +24,20 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); clearToasts(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('confirms feedback navigation during a game and allows cancellation', () => {
+  mockDialogMethods();
+  const open = vi.fn();
+  const store = snapshotStore(hostSnapshot({ phase: 'day', storytellerKind: 'human' }));
+  render(<GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} onFeedback={open} />);
+  for (const choice of ['取消', '确认']) {
+    fireEvent.click(screen.getByLabelText(/个人菜单/));
+    fireEvent.click(screen.getByText('反馈广场'));
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog', { name: '前往反馈广场' })).getByText(choice));
+  }
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
 function mountCompact(snapshot: RoomSnapshot) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener() {}, removeEventListener() {} }));
   const store = snapshotStore(snapshot);
