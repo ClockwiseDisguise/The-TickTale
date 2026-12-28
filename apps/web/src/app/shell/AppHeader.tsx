@@ -38,7 +38,7 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFriend
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const counts = useFriendNotifications(!profile.guest && !!onFriends);
+  const counts = useFriendNotifications(!profile.guest && onFriends ? profile.id : undefined);
   useRemarkSync(profile.guest ? null : profile.id);
   useEffect(() => { if (profile.guest) clearRemarks(); }, [profile.guest]);
   const name = profile.guest ? `${profile.displayName} · 游客` : profile.displayName;

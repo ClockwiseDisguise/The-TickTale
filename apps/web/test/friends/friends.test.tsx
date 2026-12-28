@@ -272,6 +272,34 @@ it('restores the friends route after validating the login session', async () => 
   } finally { cleanup(); sessionStorage.clear(); history.replaceState({}, '', '/'); vi.restoreAllMocks(); }
 });
 
+it('shares pending counts with the bell and opens both friend tabs', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.stubGlobal('BroadcastChannel', undefined);
+  history.replaceState({}, '', '#lobby');
+  incoming = [request];
+  invitations = [invitation];
+  routes = path => {
+    if (path === '/api/auth/me') return response({ ...profile, avatar: null });
+    if (path === '/api/rooms/mine') return response({ activeRoom: null });
+    if (path.startsWith('/api/notices')) return response({ now: Date.now(), notices: [] });
+  };
+  try {
+    render(<App />);
+    const bell = await screen.findByRole('button', { name: '通知，1 条好友申请，1 条对局邀请' });
+    expect(bell.querySelector('.notice-dot')).toBeTruthy();
+    expect(calls.filter(call => call.path === '/api/friends/pending-count')).toHaveLength(1);
+    for (const label of ['好友申请', '对局邀请']) {
+      fireEvent.click(bell);
+      fireEvent.click(screen.getByRole('button', { name: '1 条' + label }));
+      expect(screen.queryByRole('dialog', { name: '通知' })).toBeNull();
+      await screen.findByRole('tab', { name: new RegExp(label), selected: true });
+    }
+    incoming = []; invitations = [];
+    fireEvent(window, new Event('ticktale:friends-changed'));
+    await waitFor(() => expect(bell.querySelector('.notice-dot')).toBeNull());
+  } finally { cleanup(); sessionStorage.clear(); history.replaceState({}, '', '/'); vi.restoreAllMocks(); }
+});
+
 it('counts room invitations alongside friend requests on the menu and marks the header', async () => {
   incoming = [request];
   invitations = [invitation];

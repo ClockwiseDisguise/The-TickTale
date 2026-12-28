@@ -17,7 +17,7 @@ import { useAvatarFrames } from '../account/useAvatarFrames';
 import { forgetFriendRemark, remarkName, replaceRemarksFromFriends, setRemarkInStore, useRemarkName, useRemarkVersion } from './remarkStore';
 import { friendsApi, friendsChanged } from './remoteTransport';
 
-type Tab = 'friends' | 'requests' | 'search' | 'invitations';
+export type FriendsTab = 'friends' | 'requests' | 'search' | 'invitations';
 type Snapshot = { list: Awaited<ReturnType<typeof friendsApi.list>>; requests: Awaited<ReturnType<typeof friendsApi.requests>>; invitations: Awaited<ReturnType<typeof friendsApi.invitations>> };
 type Confirm = { kind: 'send' | 'remove'; profile: PublicAccountProfileDto };
 type Remark = { profile: PublicAccountProfileDto; value: string };
@@ -44,10 +44,13 @@ function Person({ profile, frames, detail, onView, children }: {
   </li>;
 }
 
-export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom }: {
+export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom, tab: selectedTab, onTabChange }: {
+  tab?: FriendsTab; onTabChange?(tab: FriendsTab): void;
   profile: UserProfile; activeRoom: RoomEntry | null; onHome(): void; onResume(): void; onEnterRoom(room: RoomEntry): void;
 }) {
-  const [tab, setTab] = useState<Tab>('friends');
+  const [localTab, setTab] = useState<FriendsTab>('friends');
+  const tab = selectedTab ?? localTab;
+  const changeTab = onTabChange ?? setTab;
   const [data, setData] = useState<Snapshot>();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -124,11 +127,10 @@ export function FriendsPage({ profile, activeRoom, onHome, onResume, onEnterRoom
     } catch (failure) { if (alive.current) notify(errorText(failure), 'error'); }
     finally { writing.current = false; if (alive.current) setBusy(false); }
   }
-  function changeTab(next: Tab) { setTab(next); }
   function ask(kind: Confirm['kind'], target: PublicAccountProfileDto) { setMessage(''); setConfirm({ kind, profile: target }); }
   const incoming = data?.requests.incoming ?? [];
   const invitations = data?.invitations.incoming.filter(item => item.expiresAt > now) ?? [];
-  const tabs: { id: Tab; label: string; icon: ReactNode; count?: number }[] = [
+  const tabs: { id: FriendsTab; label: string; icon: ReactNode; count?: number }[] = [
     { id: 'friends', label: '我的好友', icon: <Users size={17} />, count: data?.list.total },
     { id: 'requests', label: '好友申请', icon: <Inbox size={17} />, count: incoming.length },
     { id: 'search', label: '添加好友', icon: <UserPlus size={17} /> },

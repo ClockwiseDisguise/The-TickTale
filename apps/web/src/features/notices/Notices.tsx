@@ -5,6 +5,7 @@ import {
   noticeStatusLabels, reminderPolicyOf, type MaintenanceNotice, type Notice,
 } from '@ticktale/protocol';
 import { APP_VERSION } from '../../shared/appVersion';
+import { FriendCountsContext, pendingSummary, useFriendNotifications, type FriendNotifications } from '../friends/useFriendNotifications';
 import { replaceView } from '../../shared/viewHistory';
 import { NoticeDrawer, type NoticeView } from './NoticeDrawer';
 import { useNoticeMarks, useNotices } from './useNotices';
@@ -25,9 +26,11 @@ function publicLink(): NoticeView | null {
   catch { return { filter: 'all' }; }
 }
 
-export function NoticeProvider({ accountId, children, publicLinks = false }: {
+export function NoticeProvider({ accountId, children, publicLinks = false, onPending }: {
   accountId?: string; children: ReactNode; publicLinks?: boolean;
+  onPending?(tab: keyof FriendNotifications): void;
 }) {
+  const counts = useFriendNotifications(onPending ? accountId : undefined);
   const [view, setView] = useState(() => publicLinks ? publicLink() : null);
   const feed = useNotices(!!view);
   const marks = useNoticeMarks(accountId, feed.ready ? feed.now : undefined);
@@ -48,21 +51,25 @@ export function NoticeProvider({ accountId, children, publicLinks = false }: {
     setView(next);
   }
   return <NoticeContext.Provider value={{ ...feed, ...marks, open: setView, closeRoom }}>
-    {children}
-    {view && <NoticeDrawer view={view} change={change} close={close} feed={feed} marks={marks} />}
+    <FriendCountsContext.Provider value={onPending ? counts : null}>{children}</FriendCountsContext.Provider>
+    {view && <NoticeDrawer view={view} change={change} close={close} feed={feed} marks={marks}
+      counts={counts} onPending={tab => { close(); onPending?.(tab); }} />}
   </NoticeContext.Provider>;
 }
 
 export function NoticeBell() {
   const state = useContext(NoticeContext);
+  const counts = useContext(FriendCountsContext);
+  const pending = counts && pendingSummary(counts);
+  const title = pending ? '通知，' + pending : '通知';
   if (!state) return null;
   const unread = state.notices.some(item => state.unread(item) && noticeStatus(item, state.now) !== 'expired');
   const soon = state.notices.some(item => item.kind === 'maintenance' && maintenanceRoomStage(item, state.now) !== null);
   return <button type="button" className="notice-bell" aria-haspopup="dialog" data-maintenance={soon || undefined}
-    aria-label={unread ? '公告与更新，有未读消息' : '公告与更新'} title="公告与更新"
+    aria-label={unread ? title + '，有未读消息' : title} title={title}
     onClick={() => state.open({ filter: 'all' })}>
     <Bell size={20} strokeWidth={1.65} aria-hidden="true" />
-    {unread && <span className="notice-dot" />}
+    {(unread || pending) && <span className="notice-dot" />}
   </button>;
 }
 

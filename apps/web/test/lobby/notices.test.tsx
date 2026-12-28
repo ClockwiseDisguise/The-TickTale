@@ -48,30 +48,30 @@ afterEach(() => {
 it('opens a public detail without authentication and follows a release back to maintenance', async () => {
   history.replaceState({}, '', '#notices/release-1');
   render(<AccountLobby onEnterRoom={() => {}} />);
-  const drawer = within(await screen.findByRole('dialog', { name: '公告与更新' }));
+  const drawer = within(await screen.findByRole('dialog', { name: '通知' }));
   expect(await drawer.findByText('缩短语音连接时间。')).toBeTruthy();
   expect(location.hash).toBe('#notices/release-1');
   fireEvent.click(drawer.getByRole('button', { name: /相关维护/ }));
   expect(drawer.getByText('可使用文字交流。')).toBeTruthy();
   expect(drawer.getByText(/00:55.*01:30/)).toBeTruthy();
-  fireEvent.click(drawer.getByRole('button', { name: '关闭公告与更新' }));
+  fireEvent.click(drawer.getByRole('button', { name: '关闭通知' }));
   expect(location.hash).toBe('#lobby');
   expect(screen.getByRole('button', { name: '登录' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: '公告与更新' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '通知' })).toBeTruthy();
 });
 
 it('remembers dismissal separately from reading and resets only for relevant changes and other accounts', async () => {
   const view = render(<Reader accountId="first" />);
   fireEvent.click(await screen.findByRole('button', { name: '收起提醒' }));
-  expect(screen.getByRole('button', { name: /公告与更新，有未读/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /通知，有未读/ })).toBeTruthy();
   const edited = { ...maintenance, revision: 2, title: '订正语音服务维护' };
   notices = [edited];
   refresh();
-  fireEvent.click(screen.getByRole('button', { name: /公告与更新/ }));
+  fireEvent.click(screen.getByRole('button', { name: /通知/ }));
   fireEvent.click(await screen.findByRole('button', { name: /订正语音服务维护/ }));
-  fireEvent.click(screen.getByRole('button', { name: '关闭公告与更新' }));
+  fireEvent.click(screen.getByRole('button', { name: '关闭通知' }));
   expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
-  expect(screen.getByRole('button', { name: '公告与更新' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '通知' })).toBeTruthy();
   view.rerender(<Reader accountId="second" />);
   expect(screen.getByRole('button', { name: '收起提醒' })).toBeTruthy();
   view.rerender(<Reader accountId="first" />);
@@ -79,7 +79,7 @@ it('remembers dismissal separately from reading and resets only for relevant cha
   notices = [{ ...edited, startsAt: now + 5 * minute, revision: 3, reminderRevision: 2 }];
   refresh();
   expect(await screen.findByText('5 分钟后维护')).toBeTruthy();
-  expect(screen.getByRole('button', { name: /公告与更新，有未读/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /通知，有未读/ })).toBeTruthy();
 });
 
 it('does not mark old releases as new and clears new version dots only when the detail opens', async () => {
@@ -93,7 +93,7 @@ it('does not mark old releases as new and clears new version dots only when the 
   fireEvent.click(await screen.findByRole('button', { name: /有新版本/ }));
   expect(screen.getByRole('button', { name: '更新日志' }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: /好友界面调整/ }));
-  fireEvent.click(screen.getByRole('button', { name: '关闭公告与更新' }));
+  fireEvent.click(screen.getByRole('button', { name: '关闭通知' }));
   expect(screen.queryByRole('button', { name: /有新版本/ })).toBeNull();
 });
 
@@ -139,13 +139,13 @@ it('keeps published maintenance readable before scheduled reminders, then shows 
     <NoticeBell /><LobbyNotice /><RoomNotice mode="online" setup ai={false} voice />
   </NoticeProvider>);
   await advance(0);
-  const bell = screen.getByRole('button', { name: /公告与更新，有未读/ });
+  const bell = screen.getByRole('button', { name: /通知，有未读/ });
   expect(bell.hasAttribute('data-maintenance')).toBe(false);
   expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
   fireEvent.click(bell);
   fireEvent.click(screen.getByRole('button', { name: /语音服务维护/ }));
   expect(screen.getByText(maintenance.body)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '关闭公告与更新' }));
+  fireEvent.click(screen.getByRole('button', { name: '关闭通知' }));
   await advance(25);
   expect(screen.getByText('30 分钟后维护')).toBeTruthy();
   expect(bell.hasAttribute('data-maintenance')).toBe(false);
@@ -153,7 +153,7 @@ it('keeps published maintenance readable before scheduled reminders, then shows 
   await advance(10);
   expect(screen.getByText('20 分钟后维护')).toBeTruthy();
   expect(bell.hasAttribute('data-maintenance')).toBe(true);
-  expect(bell.getAttribute('aria-label')).toBe('公告与更新');
+  expect(bell.getAttribute('aria-label')).toBe('通知');
   fireEvent.click(screen.getByRole('button', { name: '收起提醒' }));
   await advance(5);
   expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
@@ -207,7 +207,7 @@ it('expires recovery banners at the configured hour and honors zero for cancella
   expect(screen.getByText('已完成')).toBeTruthy();
   await advance(120);
   expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /公告与更新/ }));
+  fireEvent.click(screen.getByRole('button', { name: /通知/ }));
   expect(screen.getByText('已取消')).toBeTruthy();
 });
 
@@ -218,7 +218,7 @@ it('closes room details at game start and stays silent through later reminders a
   const view = render(room(true));
   await advance(0);
   fireEvent.click(screen.getByRole('button', { name: /分钟后维护/ }));
-  expect(screen.getByRole('dialog', { name: '公告与更新' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: '通知' })).toBeTruthy();
   view.rerender(room(false));
   expect(screen.queryByRole('dialog')).toBeNull();
   for (const minutes of [0, 40, 10, 5]) {
@@ -239,7 +239,7 @@ it('uses an unexpired static maintenance snapshot only during an API failure', a
   expect(screen.getByRole('button', { name: '重试连接' })).toBeTruthy();
   await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(screen.queryByRole('button', { name: /语音服务维护/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '公告与更新' }));
+  fireEvent.click(screen.getByRole('button', { name: '通知' }));
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
   expect(screen.getByText('公告暂时无法更新。')).toBeTruthy();
   expect(screen.queryByText(/语音服务维护/)).toBeNull();

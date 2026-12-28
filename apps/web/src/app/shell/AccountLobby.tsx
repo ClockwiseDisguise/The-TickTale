@@ -2,6 +2,7 @@ import { Activity, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, LogOut } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { AppHeader } from './AppHeader';
+import type { FriendsTab } from '../../features/friends/FriendsPage';
 import { LobbyNotice, NoticeProvider } from '../../features/notices/Notices';
 import { Modal } from '../../shared/ui/Modal';
 import { useToast } from '../../shared/ui/useToast';
@@ -94,6 +95,8 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   const intendedPage = useRef<AccountPage>(protectedPages.includes(hashPage()!) ? hashPage()! : 'lobby');
   const returnPage = useRef<AccountPage | null>(null);
   const account = profile?.guest ? null : profile;
+  const [friendsTab, setFriendsTab] = useState<FriendsTab>('friends');
+  useEffect(() => { if (page !== 'friends') setFriendsTab('friends'); }, [page]);
   const requestedPageHash = useRef<string | null>(['wiki', 'settings', 'admin'].includes(hashPage() ?? '') ? location.hash : null);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const { notify } = useToast();
@@ -288,7 +291,10 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     if (mode === 'live-storytelling') window.location.assign('/storyteller/');
     else onEnterSinglePlayer(mode);
   } : onEnterSinglePlayer;
-  return <NoticeProvider accountId={account?.id} publicLinks><div className="account-shell">
+  return <NoticeProvider accountId={account?.id} publicLinks onPending={account ? tab => {
+    setFriendsTab(tab);
+    if (page !== 'friends') navigate('friends');
+  } : undefined}><div className="account-shell">
     {page !== 'welcome' && !lobby3D && <AppHeader notices profile={account} onHome={() => navigate('lobby')}
       onLogin={loginEntry ? openLogin : undefined} onReturn={authPage ? cancelLogin : undefined}
       returnLabel={!returnPage.current || returnPage.current === 'lobby' || returnPage.current === 'lobby-2d' ? '返回大厅' : '返回上页'}
@@ -305,7 +311,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
           onBack={goBack} onStay={() => finishWelcome('lobby')} />}
         {page === 'admin' && account && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取后台…" fill /></main>}><AdminPage profile={account} onHome={goBack} /></Suspense>}
         {page === 'identity' && <IdentityPage guest={!account} guestName={profile?.guest ? profile.displayName : undefined} onLogout={() => setLogoutStep(1)} onNavigate={navigate} onBack={goBack} activeRoom={activeRoom} onResume={resume} />}
-        {page === 'friends' && account && <FriendsPage key={account.id} profile={account} activeRoom={activeRoom} onHome={goBack} onResume={resume} onEnterRoom={enterRoom} />}
+        {page === 'friends' && account && <FriendsPage key={account.id} profile={account} tab={friendsTab} onTabChange={setFriendsTab} activeRoom={activeRoom} onHome={goBack} onResume={resume} onEnterRoom={enterRoom} />}
         {page === 'wiki' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取钟楼百科…" fill /></main>}><WikiPage onBack={goBack} onHome={() => navigate('lobby')} /></Suspense>}
         {page === 'profile' && account && <ProfilePage profile={account} onHome={goBack} onSettings={() => navigate('settings')} activeRoom={activeRoom} onResume={resume} />}
         {page === 'settings' && account && <SettingsPage profile={account} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} onHome={goBack} notify={notify} activeRoom={activeRoom} onResume={resume} />}
