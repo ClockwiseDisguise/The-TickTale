@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-28.2",
+  "version": "wiki-2026-12-28.3",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -1646,6 +1646,12 @@
       "checkedAt": "2026-12-20",
       "sections": {}
     },
+    "BaojunLegacy": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%B4%E5%90%9B&oldid=5993",
+      "revisionId": 5993,
+      "checkedAt": "2026-12-28",
+      "sections": {}
+    },
     "Dianyuzhang": {
       "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E5%85%B8%E7%8B%B1%E9%95%BF&oldid=6330",
       "revisionId": 6330,
@@ -1823,10 +1829,6 @@
     "DeathRuler": {
       "checkedAt": "2026-12-25",
       "sections": {}
-    },
-    "BaojunLegacy": {
-      "checkedAt": "2026-12-27",
-      "sections": {}
     }
   },
   "coverage": {
@@ -1993,6 +1995,7 @@
     "roles/Rulianshi.json": "83f5d722a20a72a66e1b9e0b586b9fcb09260b00994fd218b5e8d01649800cf4",
     "roles/Huapi.json": "6865ed7f46cf644c2895c3858f992ff52337d64b8134d766f5a6ab59bf454170",
     "roles/Baojun.json": "dcec2466a6141ba3a5ee3418942cf134990fcf95bdb317bd7ced6db2346abb99",
+    "roles/BaojunLegacy.json": "133e6faa705db43862bf401bc11f8702f893a4a9882e7ba34deae821b5034860",
     "roles/Dianyuzhang.json": "a82aad9c9f418362187ded0f52b739d40397b5240801e159345ad3f705644822",
     "roles/Dagengren.json": "4e68d2cf3e54fad4d82ff31334066dfb6e1d019a1c03e5d8c054eada6e90c48f",
     "roles/Geling.json": "daa6573fd16b12cfd8c2353bcc2783695fb5added965f0291d20ad4c3ae7a99c",
@@ -2023,13 +2026,12 @@
     "roles/Niangjiushi.json": "0a475efcde3cc93c6899a4a05a052faa3ada741d61a82a4b1003d7546cc047bb",
     "roles/Guhuoniao.json": "f9ce4bf5f890e1d0d87916260842ba87ced8f2f34aeaaaf35c829deb67e6433e",
     "roles/DeathRuler.json": "3af19865b4705a35f449035a70537bd0dfa53c0b045d5a0c04227a8f09a5902f",
-    "roles/BaojunLegacy.json": "7105ed46fb9379d872c7aa67195166ee22958c77aa4cc6188e60b018222181dc",
     "articles/rules.json": "46888f65ab2008df9cacb6decbdd4408b5f56c1f63add80322f6b3395b343f19",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
     "articles/guide.json": "7a5b5645d9e1ebe3f03801014ca0cb6722470602875cdedc32787bab478e1ae4",
-    "roles-index.json": "a9be8a5fa4976f3d20806e0acb1ee15d8411a2fccd63857c3df12f66315d8c47",
-    "role-catalogue": "416df6a475a29abc8276c2e09b9f3a47769c21e9dc3d0e322e4c28c34c04feb1",
+    "roles-index.json": "c420b785161ca9a20a09b6095585f7523351e0a2a6333020163e6cd6b73bf545",
+    "role-catalogue": "92c60a3f4737b75401b02e0f9632e2375229577119764737074d409584f9b7ee",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "19bd5fd0a609cc804044111c0081514ec0aed448fc44070cfa88df2b3a3f6b14"
+  "sha256": "fe90bd0bf565c7add63b7900479270773bff8ea4aab69e1412df37fcba4fe73d"
 }

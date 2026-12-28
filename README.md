@@ -52,7 +52,7 @@ TypeScript 与 pnpm 工作区包含 **3 个应用、9 个共享包**。
 | [room](packages/room/) · [protocol](packages/protocol/) · [communication](packages/communication/) | 房间及对局会话、网络契约、通信适配 |
 | [accounts](packages/accounts/) · [persistence](packages/persistence/) · [llm](packages/llm/README.md) | 账号与社交、数据存储、模型客户端与两类 AI |
 
-[注册表](packages/characters/src/registry.ts)收录 **182 个角色**，其中基础剧本 72 个、实验角色 63 个、华灯初上 25 个、山雨欲来 22 个。[相克台账](docs/reference/rules/interactions.md)有 196 条规则。核对某个角色已实测的分支，请查[交互矩阵](docs/reference/ui/role-matrix.md)。
+[注册表](packages/characters/src/registry.ts)收录 **185 个角色**，其中基础剧本 72 个、实验角色 64 个、华灯初上 25 个、山雨欲来 23 个、本地角色 1 个。[相克台账](docs/reference/rules/interactions.md)有 196 条规则。核对某个角色已实测的分支，请查[交互矩阵](docs/reference/ui/role-matrix.md)。
 
 ## 文档与贡献
 

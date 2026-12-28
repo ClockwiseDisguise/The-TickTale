@@ -156,6 +156,7 @@ export const roleLoaders: Record<string, () => Promise<{ default: unknown }>> = 
   Rulianshi: () => import('../../knowledge/roles/Rulianshi.json', { with: { type: 'json' } }),
   Huapi: () => import('../../knowledge/roles/Huapi.json', { with: { type: 'json' } }),
   Baojun: () => import('../../knowledge/roles/Baojun.json', { with: { type: 'json' } }),
+  BaojunLegacy: () => import('../../knowledge/roles/BaojunLegacy.json', { with: { type: 'json' } }),
   Dianyuzhang: () => import('../../knowledge/roles/Dianyuzhang.json', { with: { type: 'json' } }),
   Dagengren: () => import('../../knowledge/roles/Dagengren.json', { with: { type: 'json' } }),
   Geling: () => import('../../knowledge/roles/Geling.json', { with: { type: 'json' } }),
@@ -185,7 +186,6 @@ export const roleLoaders: Record<string, () => Promise<{ default: unknown }>> = 
   Mengpo: () => import('../../knowledge/roles/Mengpo.json', { with: { type: 'json' } }),
   Niangjiushi: () => import('../../knowledge/roles/Niangjiushi.json', { with: { type: 'json' } }),
   Guhuoniao: () => import('../../knowledge/roles/Guhuoniao.json', { with: { type: 'json' } }),
-  BaojunLegacy: () => import('../../knowledge/roles/BaojunLegacy.json', { with: { type: 'json' } }),
   DeathRuler: () => import('../../knowledge/roles/DeathRuler.json', { with: { type: 'json' } }),
 };
 

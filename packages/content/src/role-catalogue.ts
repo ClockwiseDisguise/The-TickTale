@@ -48,7 +48,7 @@ export const canonicalRoleIds: readonly string[] = Object.freeze(allRoleIndexEnt
 
 export { editionRoles } from './edition-roles.js';
 export { baseScriptIds, builtInScripts, type BuiltInScript } from './built-in-scripts.js';
-export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-28.1';
+export const ROLE_CATALOGUE_VERSION = 'roles-2026-12-28.2';
 
 /** Keep English script IDs such as mr_misfortune searchable as “Mr. Misfortune”. */
 export const normalizeRoleSearch = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s._·・-]/g, '');
@@ -64,4 +64,6 @@ export const publicRoleAssetId = (id: string): string => {
   return role ? engineRoleIdOverrides.get(role.id) ?? role.id.toLowerCase() : id;
 };
 /** Accepted local rule names; keep the versioned source catalogue unchanged. */
-export const publicRoleNameAliases = (id: string): readonly string[] => ({ eviltwin: ['镜像双子'], nodashii: ['诺 - 达鲺'] } as Readonly<Record<string, readonly string[]>>)[id.replaceAll('-', '').toLowerCase()] ?? [];
+export const publicRoleNameAliases = (id: string): readonly string[] => ({
+  eviltwin: ['镜像双子'], nodashii: ['诺 - 达鲺'], baojunlegacy: ['暴君（旧版）'],
+} as Readonly<Record<string, readonly string[]>>)[id.replaceAll('-', '').toLowerCase()] ?? [];

@@ -1,11 +1,11 @@
 {
   "formatVersion": 1,
-  "version": "content-2026-12-28.1",
+  "version": "content-2026-12-28.2",
   "knowledge": {
-    "version": "wiki-2026-12-28.2",
-    "digest": "19bd5fd0a609cc804044111c0081514ec0aed448fc44070cfa88df2b3a3f6b14"
+    "version": "wiki-2026-12-28.3",
+    "digest": "fe90bd0bf565c7add63b7900479270773bff8ea4aab69e1412df37fcba4fe73d"
   },
-  "roleCatalogueVersion": "roles-2026-12-28.1",
+  "roleCatalogueVersion": "roles-2026-12-28.2",
   "roleActions": [
     "acrobat",
     "alchemist",

@@ -2740,6 +2740,20 @@
     }
   },
   {
+    "id": "BaojunLegacy",
+    "name": "暴君（旧）",
+    "englishName": "Tyrant (Legacy)",
+    "category": "demon",
+    "text": "每个夜晚*，你可以选择至多两名玩家：他们死亡。你选择的玩家数量不能与上个夜晚死亡的玩家数量相同（超过二人时算作二人）。",
+    "edition": "huadeng-2",
+    "source": {
+      "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E6%9A%B4%E5%90%9B&oldid=5993",
+      "revisionId": 5993,
+      "checkedAt": "2026-12-28",
+      "sections": {}
+    }
+  },
+  {
     "id": "Dianyuzhang",
     "name": "典狱长",
     "englishName": "Warden",
@@ -3154,18 +3168,6 @@
     "edition": "custom",
     "source": {
       "checkedAt": "2026-12-25",
-      "sections": {}
-    }
-  },
-  {
-    "id": "BaojunLegacy",
-    "name": "暴君（旧版）",
-    "englishName": "Tyrant (Legacy)",
-    "category": "demon",
-    "text": "每个夜晚*，你可以选择至多两名玩家：他们死亡。你选择的玩家数量不能与上个夜晚死亡的玩家数量相同（超过二人时算作二人）。",
-    "edition": "custom",
-    "source": {
-      "checkedAt": "2026-12-27",
       "sections": {}
     }
   }

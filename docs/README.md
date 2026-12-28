@@ -20,7 +20,7 @@
 | 确定何时能上场、何时行动 | 查[剧本与角色池](reference/rules/scripts.md)、[开局配比和设置要求](reference/rules/SetupRules.md)、[角色技能与夜序表](reference/rules/CharacterSkills.md)。 |
 | 处理其他能力的影响 | 查[相克与能力交互](reference/rules/interactions.md)中的注册方式、触发条件和特例。 |
 | 让玩家和说书人完成操作 | 按[行动卡设计](design/ui/action-cards.md)处理选择、确认与回看，按[日志文案规范](guides/development/journal-copy.md)写出各视角能看到的结果。 |
-| 验收 | 先读[角色双端交互与实局验收标准](design/ui/role-interaction-standard.md)，再到[182 角色交互矩阵](reference/ui/role-matrix.md)查特例、已验证场景和缺口。 |
+| 验收 | 先读[角色双端交互与实局验收标准](design/ui/role-interaction-standard.md)，再到[角色交互矩阵](reference/ui/role-matrix.md)查特例、已验证场景和缺口。 |
 
 ## 我要维护系统
 
