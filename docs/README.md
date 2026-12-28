@@ -1,6 +1,6 @@
 # The TickTale 文档
 
-[项目首页](../README.md) / [文档导航](README.md) · [协作指南](../CONTRIBUTING.md)
+[项目首页](../README.md) / [文档导航](README.md) · [更新日志](../CHANGELOG.md) · [协作指南](../CONTRIBUTING.md)
 
 第一次开局，先选下面的一种玩法。排查对局时，先确认当时是谁在操作、谁收到了消息，再对照对应的规则和接口。前四节收录现行文档，最后一节保留历史测量及评审材料。
 

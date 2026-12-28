@@ -1,6 +1,6 @@
 # The TickTale
 
-[在线体验](https://ticktale.online/) · [注册账号](https://ticktale.online/#register) · [线下说书助手](https://ticktale.online/storyteller/) · [开局指南](docs/guides/user-guide.md) · [文档导航](docs/README.md)
+[在线体验](https://ticktale.online/) · [注册账号](https://ticktale.online/#register) · [线下说书助手](https://ticktale.online/storyteller/) · [开局指南](docs/guides/user-guide.md) · [更新日志](CHANGELOG.md) · [文档导航](docs/README.md)
 
 The TickTale 是一款支持真人与 AI 同桌的《血染钟楼》应用。朋友在远方，可以开房连麦。大家围坐一桌，说书人用一台设备就能主持。想试试一条复杂的规则，可以在单人模拟里分别看看说书人、行动者和其他玩家收到了什么。
 
