@@ -24,10 +24,12 @@ export function ScriptJsonImport(props: Props) {
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<ReturnType<typeof parseScriptJson>>();
   const [keepUnavailable, setKeepUnavailable] = useState(false);
-  const usable = preview?.roles.filter(available) ?? [];
+  const [matchNames, setMatchNames] = useState(false);
+  const roster = matchNames && preview?.byName ? preview.byName : preview;
+  const usable = roster?.roles.filter(available) ?? [];
   const descriptions = usable.map(publicRoleDescription);
-  const unavailable = preview?.roles.filter(id => !available(id)) ?? [];
-  const roles = preview && keepUnavailable ? preview.roles : usable;
+  const unavailable = roster?.roles.filter(id => !available(id)) ?? [];
+  const roles = roster && keepUnavailable ? roster.roles : usable;
 
   function read(text: string, source = '') {
     setFilename(source);
@@ -35,6 +37,7 @@ export function ScriptJsonImport(props: Props) {
     setPreview(undefined);
     setError('');
     setKeepUnavailable(false);
+    setMatchNames(false);
     if (!source && !text.trim()) return;
     try { setPreview(parseScriptJson(text, source)); }
     catch (failure) { setError(failure instanceof Error ? failure.message : '无法识别这份剧本。'); }
@@ -63,7 +66,7 @@ export function ScriptJsonImport(props: Props) {
       }}>{workshop ? '导入为新剧本' : '替换当前选角'}</button>
   </>}>
     <div className="script-json" inert={busy}>
-      <p className="muted">选择集石剧本工具导出的文件，或粘贴角色数组。{workshop
+      <p className="muted">选择剧本文件或粘贴 JSON，支持角色 ID 和中英文角色名。{workshop
         ? '导入后可继续编辑，保存时才会加入剧本库。'
         : props.mode === 'replace' && '确认后会替换编辑器里的选角，应用后才会改变本局。'}</p>
       <div className="button-row">
@@ -81,7 +84,7 @@ export function ScriptJsonImport(props: Props) {
       <textarea aria-label="粘贴剧本 JSON" placeholder={'例如 [{"id":"chef"},{"id":"imp"}]'} spellCheck={false}
         rows={3} value={input} disabled={reading} onChange={event => read(event.target.value, event.target.value ? filename : '')} />
       {error && <p role="alert" className="inline-error">{error}</p>}
-      {preview && <>
+      {preview && roster && <>
         <div className="script-json__roster">
           <strong role="status">{preview.name || '未命名剧本'} · 将导入 {roles.length} 名角色</strong>
           {(Object.keys(roleCategoryNames) as Category[]).map(category => {
@@ -91,8 +94,17 @@ export function ScriptJsonImport(props: Props) {
               <span>{group.map(role => role?.name).join('、')}</span>
             </div>;
           })}
-          {preview.duplicates > 0 && <p className="muted">已合并 {preview.duplicates} 个重复项。</p>}
+          {roster.duplicates > 0 && <p className="muted">已合并 {roster.duplicates} 个重复项。</p>}
+          {!!preview.ignoredRules && <p className="muted">已略过 {preview.ignoredRules} 条相克或特殊规则，开局使用本站规则。</p>}
         </div>
+        {preview.byName && <div className="script-json__warning">
+          <label><input type="checkbox" checked={matchNames} onChange={event => setMatchNames(event.target.checked)} />
+            按名称匹配 {preview.byName.matches.length} 个未识别的 ID，使用本站角色能力</label>
+          <details>
+            <summary>查看 ID 与角色的对应关系</summary>
+            <p>{preview.byName.matches.map(([id, target]) => `${id} → ${publicRoleDescription(target)?.name}`).join('、')}</p>
+          </details>
+        </div>}
         {unavailable.length > 0 && <div className="script-json__warning">
           <p>{keepUnavailable ? '无法上场' : '将跳过'} {unavailable.length} 个不可用角色（{unavailable.map(id => publicRoleDescription(id)?.name ?? id).join('、')}）</p>
           {workshop && <label><input type="checkbox" checked={keepUnavailable}

@@ -40,13 +40,79 @@ it('识别集石后缀并与普通写法去重，未收录的角色保留完整 
   expect(roster.duplicates).toBe(2);
 });
 
+it('兼容社区剧本工具、旧版数字编号和翻译包，按角色 ID 去重', () => {
+  const roster = parseScriptJson(JSON.stringify([
+    { id: '20236_122', name_id: 'noble', name: '贵族' }, 'pixieButton', 'fortune_teller_button',
+    'zh_CN_scarletwoman', 'zh_TW_nodashii', 'ru_RU_washerwoman', 'no_dashii_gstone',
+    'custom_imp', 'unknownButton', 'zh_CN_unknown', 'xizi_new', 'jinweijun2',
+  ]));
+  expect(roster.roles).toEqual(['noble', 'pixie', 'fortuneteller', 'scarlet-woman', 'no-dashii', 'washerwoman',
+    'custom_imp', 'unknownbutton', 'zh_cn_unknown', 'xizi_new', 'jinweijun2']);
+  expect(roster.duplicates).toBe(1);
+});
+
+it('按明确的中英文名称和别名识别角色，已有 ID 优先', () => {
+  const roster = parseScriptJson(JSON.stringify([
+    '贵族', { id: '镜像双子' }, { name: '诺－达鲺' }, 'Devil’s Advocate', 'Ｐｉｔ－Ｈａｇ',
+    { roleId: '小精灵' }, { characterId: 'Favored Consort' }, { id: 'monk', name: '小恶魔', name_id: 'imp' },
+  ]));
+  expect(roster.roles).toEqual(['noble', 'eviltwin', 'no-dashii', 'devilsadvocate', 'pithag', 'pixie', 'chongfei', 'monk']);
+});
+
+it('只从单份剧本读取角色数组，标题优先使用 _meta，再使用外层名称和文件名', () => {
+  const roles = ['贵族', { id: 'imp' }];
+  for (const key of ['roles', 'characters', 'script', 'content']) {
+    expect(parseScriptJson(JSON.stringify({ name: '夜场', [key]: roles }), '备用.json'))
+      .toMatchObject({ name: '夜场', roles: ['noble', 'imp'] });
+  }
+  expect(parseScriptJson(JSON.stringify({ script: { name: '旧名', roles: [{ id: '_meta', name: '新名' }, 'imp'] } })).name).toBe('新名');
+  const content = JSON.stringify([{ role_id: 'imp' }, { character_id: 'chef' }]);
+  expect(parseScriptJson(JSON.stringify({ title: '旧格式', content }))).toMatchObject({ name: '旧格式', roles: ['imp', 'chef'] });
+  expect(parseScriptJson('{"roles":["imp"]}', '备用.JSON').name).toBe('备用');
+  expect(() => parseScriptJson('{"roles":["chef"],"characters":["imp"]}')).toThrow(/多个/);
+  expect(() => parseScriptJson('[{"id":"one","roles":["imp"]},{"id":"two","roles":["chef"]}]')).toThrow(/一份剧本/);
+  expect(() => parseScriptJson('{"firstNight":["imp"]}')).toThrow(/角色数组/);
+});
+
+it('将相克与特殊规则单独计数，不把它们当角色，也不按 id 后缀猜测规则', () => {
+  const roster = parseScriptJson(JSON.stringify([{ id: '_meta', name: '瞒天过海v9.0.0' }, 'noble_gstone', 'pixie_gstone',
+    { id: '40_meta', team: 'A jinxed' }, { id: '41_meta', team: 'jinx' }, { team: 'special_rule' }, '42_meta']));
+  expect(roster).toMatchObject({ roles: ['noble', 'pixie', '42_meta'], ignoredRules: 3 });
+  expect(() => parseScriptJson('[{"team":"jinx"}]')).toThrow(/没有角色/);
+});
+
 it('拒绝损坏或空的剧本、无效条目和超过保存上限的阵容', () => {
   expect(() => parseScriptJson('[')).toThrow(/格式/);
   expect(() => parseScriptJson('{}')).toThrow(/角色数组/);
   expect(() => parseScriptJson('[{"id":"_meta"}]')).toThrow(/没有角色/);
   expect(() => parseScriptJson('["imp",null]')).toThrow(/第 2 项/);
   expect(() => parseScriptJson('["imp",{"id":"../chef"}]')).toThrow(/第 2 项/);
+  expect(() => parseScriptJson('{"roles":[{"id":"../chef","name":"厨师","name_id":"chef"}]}')).toThrow(/第 1 项/);
+  expect(() => parseScriptJson('[{"name":"不认识的角色"}]')).toThrow(/第 1 项/);
   expect(() => parseScriptJson(JSON.stringify(Array.from({ length: 101 }, (_, i) => 'role' + i)))).toThrow(/100/);
+});
+
+it('陌生 ID 需确认才按同名角色匹配，跳过阵营冲突，应用前重新去重和校验人数', () => {
+  const select = vi.fn();
+  render(<RoomScriptTools guest snapshot={hostSnapshot()} disabled={false} onSelect={select} />);
+  fireEvent.click(screen.getByRole('button', { name: '导入 JSON' }));
+  const input = screen.getByLabelText('粘贴剧本 JSON');
+  const content = [{ id: 'other1', name: '小恶魔', team: 'demon' }, { id: 'other2', name: '间谍', team: 'demon' },
+    { id: 'other3', name: '共情者' }, 'empath', 'librarian', 'fortune_teller', 'poisoner', { id: '40_meta', team: 'jinx' }];
+  fireEvent.change(input, { target: { value: JSON.stringify({ name: '旧版', content }) } });
+  const apply = screen.getByRole('button', { name: '应用到本局' }) as HTMLButtonElement;
+  expect(apply.disabled).toBe(true);
+  expect(screen.getByText(/将跳过.*other1.*other2.*other3/)).toBeTruthy();
+  expect(screen.getByText(/1 条相克或特殊规则/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('checkbox', { name: /按名称匹配/ }));
+  expect(screen.getByText(/将跳过 1 .*other2/)).toBeTruthy();
+  expect(screen.getByText(/已合并 1 个重复项/)).toBeTruthy();
+  expect(apply.disabled).toBe(false);
+  fireEvent.change(input, { target: { value: JSON.stringify(content) } });
+  expect(apply.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('checkbox', { name: /按名称匹配/ }));
+  fireEvent.click(apply);
+  expect(select).toHaveBeenCalledWith(expect.objectContaining({ roles: ['imp', 'empath', 'librarian', 'fortuneteller', 'poisoner'] }));
 });
 
 it('工坊从文件打开独立草稿，选留不可用角色，手动保存时才写入剧本库', async () => {
