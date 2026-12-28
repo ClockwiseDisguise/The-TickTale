@@ -403,10 +403,11 @@
     border-width: 1px; font-size: .875rem;
   }
   .game-app .action-card.action-shell .action-shell__header h3 {
-    font: 500 1rem/1.4 var(--font-body);
+    font: 500 .9375rem/1.4 var(--font-body);
   }
-  .game-app .action-shell__source { font-size: .8125rem; }
-  .game-app .action-shell__prompt { font-size: .875rem; line-height: var(--phone-reading-line); }
+  .game-app .action-shell__source { font-size: .75rem; }
+  .game-app .action-shell__prompt { font-size: .8125rem; line-height: var(--phone-reading-line); }
+  .game-app .action-shell .selection-choice__hint { font-size: .8125rem; text-wrap: balance; }
   .game-app .action-shell .action-shell__choice .information-card__items { gap: var(--slot-gap); }
   .game-app .action-shell__choice .information-card:not(.round-options--compact) .information-card__item {
     container-type: inline-size; flex-basis: min(92px, calc((var(--slot-width, 100%) - 2 * var(--slot-gap)) / 3));
@@ -422,7 +423,11 @@
   .game-app .action-shell .information-card__label { text-wrap: balance; }
   .game-app .action-shell .round-options--compact .information-token { --information-token-size: 44px; }
   .game-app .action-shell .information-tokens { margin-block: 0; gap: var(--slot-gap); }
-  .game-app .pair-information-action .information-tokens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* 两名玩家共用一条提示，给右侧的角色提示留出一行宽度。 */
+  .game-app .pair-information-action .information-tokens,
+  .information-plan__slot-row:has(> .selection-choice:not(:only-child) .selection-choice__slot:nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(min(6rem, 40%), 1fr);
+  }
   .game-app .pair-information-action .information-slot--pair { grid-column: span 2; }
   .game-app .pair-information-action .selection-choice { align-self: start; }
   .game-app .action-shell .day-ability-pair > .selection-choice { flex: 1 1 64px; min-width: 0; }
@@ -432,16 +437,16 @@
   }
   .game-app .action-shell .day-ability-pair .checkbox-row { min-height: 40px; }
   .game-app .action-shell .action-shell__choice .game-stack { padding-top: 0; }
-  .game-app .action-shell__effects { padding: 8px 10px; }
-  .game-app .action-shell__effects--empty { font-size: .8125rem; }
+  .game-app .action-shell__effects { padding: 8px 10px; font-size: .8125rem; }
+  .game-app .action-shell__effect-list li { text-wrap: balance; }
   .game-app .action-shell__footer .button { min-height: 44px; }
   .game-app .action-shell__footer > p {
     align-items: safe center; overflow: auto; padding: 2px 8px;
-    font-size: .875rem; line-height: 1.35; overflow-wrap: anywhere;
+    font-size: .8125rem; line-height: 1.35; overflow-wrap: anywhere;
   }
   .game-app .action-shell__waiting { flex-direction: row; gap: 8px; padding: 4px; }
   .game-app .action-shell__orb { width: 32px; height: 32px; flex: none; }
-  .game-app .action-shell__waiting p { font-size: .875rem; }
+  .game-app .action-shell__waiting p { font-size: .8125rem; }
   .game-app .player-action-timeline > h3 { margin-bottom: 6px; }
   .game-app .action-deck__tabs-row { margin-bottom: 8px; }
   .game-app .night-actions__heading { margin: 0; gap: 6px; }

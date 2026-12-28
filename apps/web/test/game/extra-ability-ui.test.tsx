@@ -8,7 +8,7 @@ import { ActionCard } from '../../src/features/game/night/ActionCard';
 import { roleById } from '../../src/shared/roles/catalog';
 import { informationContent } from '../../src/features/game/journal/journalRendering';
 import type { NightAction } from '../../src/features/game/model';
-import { hostSnapshot, playerSnapshot, room as fixtureRoom } from '../fixtures/snapshots';
+import { hostSnapshot, pairAction, playerSnapshot, room as fixtureRoom } from '../fixtures/snapshots';
 
 const playerRoom = { ...fixtureRoom, viewer: 'player' as const, profile: { ...fixtureRoom.profile, id: 'p1' } };
 const stRoom = { ...fixtureRoom, viewer: 'storyteller' as const };
@@ -63,21 +63,24 @@ it('keeps original role on player action card and prefixes gained ability lead-i
   expect(trigger.getAttribute('aria-expanded')).toBe('false');
 });
 
-it('keeps original role on storyteller queue tab and action card with actor ability lead-in copy', () => {
+it.each([
+  ['Philosopher', '哲学家'],
+  ['Amnesiac', '失忆者'],
+])('keeps %s on the storyteller queue tab and action card when using another ability', (role, name) => {
   const base = hostSnapshot({ phase: 'night', round: 2 });
   const targetSeat = base.seats[1]!;
   const secretSeats = base.secretSeats.map(seat =>
-    seat.id === targetSeat.id ? { ...seat, trueRole: 'Philosopher' } : seat,
+    seat.id === targetSeat.id ? { ...seat, trueRole: role } : seat,
   );
   const snapshot = {
     ...base,
     secretSeats,
     queue: [{
-      id: 'q-phil-empath', actionId: 'a-phil-2', actorId: targetSeat.id, roleId: 'Empath',
+      id: 'q-empath', actionId: 'a-empath-2', actorId: targetSeat.id, roleId: 'Empath',
       mode: 'M3' as const, stage: 'complete' as const, status: 'done' as const, cardStage: 'delivered' as const,
       targets: [], roleTargets: [], targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [],
       information: {
-        id: 'i-phil-empath', channel: 'ability' as const, messageType: 'evilNeighborCount' as const,
+        id: 'i-empath', channel: 'ability' as const, messageType: 'evilNeighborCount' as const,
         sourceRoleId: 'Empath', round: 2, playerIds: [], value: 1, text: '相邻存活玩家中有 1 名邪恶玩家。',
       },
     }],
@@ -85,13 +88,20 @@ it('keeps original role on storyteller queue tab and action card with actor abil
   const { container } = render(
     <DecisionsPanel room={stRoom} snapshot={snapshot} send={() => true} begin={() => {}} now={0} confirm={() => {}} />,
   );
-  const tab = screen.getByRole('tab', { name: '哲学家·共情者' });
-  expect(tab).toBeTruthy();
+  const tab = screen.getByRole('tab', { name: `${name}·共情者` });
+  expect(tab.querySelector('img')?.getAttribute('src')).toBe(`/char-avatar/${role}.webp`);
   fireEvent.click(tab);
-  expect(screen.getByRole('heading', { name: '哲学家' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name })).toBeTruthy();
   expect(container.querySelector('.action-shell__ability-lead')?.textContent).toContain('正在使用共情者的能力，');
   fireEvent.click(screen.getByRole('button', { name: '技能说明' }));
   expect(screen.getByRole('region', { name: '共情者技能说明' }).textContent).toContain(roleById('Empath')!.text);
+});
+
+it('失忆者使用图书管理员能力时，告知对象仍是失忆者本人', () => {
+  const action = { ...pairAction(), ownerRoleId: 'Amnesiac', roleId: 'Librarian' };
+  const { container } = render(<ActionCard action={action} host snapshot={hostSnapshot()} send={() => true} begin={() => {}} now={0} />);
+  expect(screen.getByRole('heading', { name: '失忆者' })).toBeTruthy();
+  expect(container.querySelector('.action-shell__prompt')?.textContent).toContain('1号 玩家1正在使用图书管理员的能力，请告知他');
 });
 
 it('displays storyteller label for Plague Doctor seat-0 actions on queue tab and card', () => {

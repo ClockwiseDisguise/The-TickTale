@@ -79,7 +79,8 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
   const stripped = stripRolePrefix(rawPromptText);
   const body = liveTarget && action.decision?.type === 'choosePlayer' && liveTarget.count === action.decision.max
     ? liveTarget.prompt : choosing && !pending && !accepted ? toLiveChoosingPrompt(stripped) : stripped;
-  const promptText = perceived ? body.replaceAll(`告诉${perceived.name}`, '告诉他').replaceAll(`告知${perceived.name}`, '告知他') : body;
+  const promptRole = perceived ?? (snapshot.viewer === 'storyteller' && informationStep ? roleById(abilityOwnership.usingAbilityRoleId) : undefined);
+  const promptText = promptRole ? body.replaceAll(`告诉${promptRole.name}`, '告诉他').replaceAll(`告知${promptRole.name}`, '告知他') : body;
   const abilityLead = !eventTitle && perceived
     ? <span className="action-shell__ability-lead">{actor ? `${actor.number}号玩家` : '该玩家'}以为自己是<RoleName id={perceived.id} />。</span>
     : !eventTitle && abilityOwnership.usingAbilityRoleId

@@ -39,7 +39,8 @@ export function LiveActionDeck<T extends { id: string; action?: NightAction }>(p
   const deck = useActionDeck(groups, follow);
   const card = deck.card?.action;
   const target = card?.actionId && card.status === 'done' && live.state.liveUndo?.findLast(item =>
-    item.actionId === card.actionId && (item.stepIndex === card.stepIndex || card.cardStage === 'delivered'));
+    item.actionId === card.actionId && (item.stepIndex === card.stepIndex || card.cardStage === 'delivered'
+      || (item.stepIndex !== undefined && card.mergedStepIndices?.includes(item.stepIndex))));
   const selected = steps.find(step => step.cardId === deck.cursor?.cardId);
   const adjacent = selected && steps.slice(steps.indexOf(selected) + 1).find(step => !step.waiting);
   const following = selected && selected === pending[0];

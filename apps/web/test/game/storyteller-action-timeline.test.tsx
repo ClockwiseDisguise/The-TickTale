@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { mockDialogMethods } from '../fixtures/dialog';
 import type { NightAction } from '../../src/features/game/model';
 import { composeStorytellerTimeline, storytellerTimelineGroups } from '../../src/features/game/actions/storytellerTimeline';
 import { projectStorytellerQueue } from '../../src/features/game/adapter/projectStorytellerQueue';
@@ -142,6 +143,38 @@ function receipt(id = 'delivered', stepIndex = 6, patch: Partial<NightAction> = 
     information: { id, actionId: 'divination', channel: 'ability', sourceRoleId: 'Fortuneteller', phaseKey: 'N1', round: 1,
       messageType: 'demonAmongTwo', playerIds: ['s2', 's3'], value: false, text: '本次结果' }, ...patch });
 }
+it('线下回看自动确认的投毒时，可以回退到原来的选人步骤', async () => {
+  mockDialogMethods();
+  const poison = { roleId: 'Poisoner', actorId: 's6', actionId: 'poison', cardStage: 'settled' as const };
+  const snapshot = hostSnapshot({ queue: [
+    chosen('choose', 1, { ...poison, targets: ['s2'] }),
+    chosen('confirm', 2, { ...poison, targets: [], decisionKind: 'storyteller', decisionType: 'confirmation',
+      cardFamily: 'review', cardReference: { action: 'poison', targets: [2] } }),
+    editor({ groupId: 'next-role' }),
+  ] });
+  const phase = '第 1 夜';
+  const state = { id: 'live', mode: 'live-storytelling' as const, hostId: 'host', actors: [], clockNow: 0,
+    tasks: [], snapshot: networkSnapshot(),
+    liveSave: { id: 'save', name: '本局', version: 9, phase, finished: false, scriptName: null, createdAt: 1, updatedAt: 10, seatCount: 7 },
+    liveUndo: [
+      { step: 3, phase, actionId: 'poison', stepIndex: 1, label: '6 号 投毒者 · 选择玩家', detail: '2 号' },
+      { step: 4, phase, actionId: 'divination', stepIndex: 1, label: '占卜师选人' },
+    ],
+  };
+  const transport = vi.fn(async () => ({ state: { ...state, liveUndo: [], liveSave: { ...state.liveSave, version: 10 } } }));
+  const session = new SimulationSession(state, transport);
+  render(<LiveProvider session={session} state={state}>
+    <DecisionsPanel snapshot={snapshot} room={room} send={() => true} begin={() => {}} now={0} confirm={() => {}} />
+  </LiveProvider>);
+  expect(screen.queryByRole('button', { name: '回退至此' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: '投毒者' }));
+  fireEvent.click(screen.getByRole('button', { name: '回退至此' }));
+  expect(screen.getByLabelText('将撤销的操作').textContent).toMatch(/投毒者.*2 号.*占卜师/);
+  fireEvent.click(screen.getByRole('button', { name: '撤销这 2 步' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(transport).toHaveBeenCalledExactlyOnceWith('live', { type: 'undo', step: 3, expectedVersion: 9 });
+});
+
 it('stops live follow on each delivery across roles and never submits a decision when paging', () => {
   const state = { id: 'live', mode: 'live-storytelling' as const, hostId: 'host', actors: [], clockNow: 0, tasks: [], snapshot: networkSnapshot() };
   const transport = vi.fn(async () => ({ state }));

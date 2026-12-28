@@ -29,6 +29,8 @@ export interface NightAction {
   cardActualResult?: unknown;
   relatedEvents?: readonly unknown[];
   cardId?: string; eventId?: string; groupId?: string; actionId?: string; parentActionId?: string; stepIndex?: number; revision?: number;
+  /** 同一行动中被合并到当前卡片的先前步骤，供线下说书定位可回退的操作。 */
+  mergedStepIndices?: readonly number[];
   phaseKey?: `N${number}` | `D${number}`;
   cardStage?: 'waitingPlayer' | 'editing' | 'submitting' | 'accepted' | 'awaitingRuling' | 'settled' | 'completed' | 'delivered' | 'skipped' | 'failed';
   /** 说书人回看。正常结算与改变本次效果的因素分开呈现。 */

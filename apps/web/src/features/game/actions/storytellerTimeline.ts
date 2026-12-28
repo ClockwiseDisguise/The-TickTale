@@ -96,6 +96,7 @@ function join(previous: Interaction, next: NightAction): void {
     ? { ...next.information, playerIds: [...action.targets] } : next.information;
   previous.sourceIds = [...previous.sourceIds, next.id];
   previous.action = { ...next,
+    mergedStepIndices: [...(action.mergedStepIndices ?? []), action.stepIndex!],
     targets: action.targets.length ? action.targets : next.targets,
     roleTargets: action.roleTargets.length ? action.roleTargets : next.roleTargets,
     cardReference: next.cardReference ?? action.cardReference,
