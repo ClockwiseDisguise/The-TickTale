@@ -48,8 +48,11 @@ words.set('（爪牙）', 'evil');
 words.set('（恶魔）', 'evil');
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Match longest names first (小恶魔 before 恶魔). Never look up a player's hidden role.
-const tokens = new RegExp([...words.keys()].sort((a, b) => b.length - a.length).map(escape).join('|')
-  + '|(?<!\\d)(?:20|1\\d|[1-9])号|(?<!\\d)\\d+\\s*票', 'gu');
+function createTokens(seatLabels: string[] = []) {
+  const names = [...seatLabels, ...words.keys()].sort((a, b) => b.length - a.length).map(escape).join('|');
+  return new RegExp(names + '|(?:20|1\\d|[1-9])号|\\d+\\s*票', 'gu');
+}
+const tokens = createTokens();
 
 export interface GameTextPart { text: string; tone?: Tone }
 type SeatLabels = readonly { number: number; name?: string }[];
@@ -57,17 +60,16 @@ type SeatLabels = readonly { number: number; name?: string }[];
 /** Only tokenize already-visible text. Both the room and exported journal use these tones. */
 export function gameTextParts(text: string, seats?: SeatLabels, factions?: ReadonlyMap<number, Faction>): GameTextPart[] {
   const seatLabels = seats?.map(seat => playerName(seat.number, seat.name)).filter(Boolean) ?? [];
-  const matcher = seatLabels.length
-    ? new RegExp([...seatLabels, ...words.keys()].sort((a, b) => b.length - a.length).map(escape).join('|')
-      + '|(?<!\\d)(?:20|1\\d|[1-9])号|(?<!\\d)\\d+\\s*票', 'gu')
-    : tokens;
+  const matcher = seatLabels.length ? createTokens(seatLabels) : tokens;
   const seatSet = seatLabels.length ? new Set(seatLabels) : undefined;
   const parts: GameTextPart[] = [];
   let end = 0;
   for (const match of text.matchAll(matcher)) {
     const start = match.index;
-    if (start > end) parts.push({ text: text.slice(end, start) });
     const value = match[0];
+    // Safari 16.4 之前不支持正则后行断言，在这里排除 120号 中的 20号等数字后缀。
+    if (/^\d/.test(value) && /\d/.test(text.charAt(start - 1))) continue;
+    if (start > end) parts.push({ text: text.slice(end, start) });
     const tone = seatSet?.has(value) || value.endsWith('号')
       ? factions?.get(Number.parseInt(value, 10)) ?? 'seat'
       : words.get(value) ?? 'quantity';
