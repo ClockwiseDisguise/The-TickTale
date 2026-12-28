@@ -152,18 +152,7 @@ export const ClockDial = memo(function ClockDial({ vertical = false, atZero = fa
     </div>
     <div className="clock-dial__hand-arrival">
     <svg className="clock-dial__hand" viewBox="0 0 67 445" preserveAspectRatio="none" focusable="false" aria-hidden="true">
-      <g fill="currentColor">
-        <path fillRule="evenodd" d="M33.5 0 49 32l8 5.5-9 6L42 31l-8.5 9-8.5-9-6 12.5-9-6 8-5.5ZM33.5 15l-4.8 7 4.8 6.5 4.8-6.5Z" />
-        <path d="M33.5 27c-3 7-9 14-9 20s5 12 9 16c4-4 9-10 9-16s-6-13-9-20Z" fill="none" stroke="currentColor" strokeWidth="3.8" />
-        <circle cx="33.5" cy="67.5" r="4" fill="none" stroke="currentColor" strokeWidth="2.4" />
-        <path d="M33.5 72c1 9 1.5 13 4 15l10 3-10 3c-2.5 3-3 12-3.2 17h-1.6c-.2-5-.7-14-3.2-17l-10-3 10-3c2.5-2 3-6 4-15Z" />
-        <path d="M32.6 105h1.8l2.1 184h-6Z" />
-        <path d="m49 334 8-13-23.5-29L10 321l23.5 30 4-5" fill="none" stroke="currentColor" strokeWidth="7" strokeLinejoin="miter" />
-        <path d="m20.5 344-16 20 29 38 29-38-29-37-5 8" fill="none" stroke="currentColor" strokeWidth="7" strokeLinejoin="miter" />
-        <path d="m33.5 398 3 10h-6Zm-3 43 3 4 3-4Z" />
-        <circle cx="33.5" cy="422.75" r="17" fill="none" stroke="currentColor" strokeWidth="5" />
-        <path fillRule="evenodd" d="M44.3 422.75a10.8 10.8 0 1 1-21.6 0 10.8 10.8 0 1 1 21.6 0Zm-8.8 0a2 2 0 1 0-4 0 2 2 0 1 0 4 0Z" />
-      </g>
+      <use href="/clock-lobby/hand1.svg#hand" fill="currentColor" />
     </svg>
     </div>
   </div>;
