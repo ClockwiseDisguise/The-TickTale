@@ -52,7 +52,7 @@
 .modal:has(.seat-history) { width: min(580px, calc(100% - 24px)); }
 .modal:has(.seat-history) .modal__heading h2 { overflow-wrap: anywhere; }
 .modal:has(.seat-history) .modal__heading .icon-button:focus-visible { color: var(--text); }
-.seat-history { display: grid; min-width: 0; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.seat-history { display: grid; min-width: 0; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .seat-history__role {
   display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px;
   padding: 12px; border-radius: var(--radius); background: var(--surface-soft); color: var(--text);
@@ -67,17 +67,19 @@ html[data-theme=light] .seat-history :is(.seat-history__receipt, .seat-history__
 .seat-history__role .live-show > button.live-hold { font-size: .8125rem; padding-inline: 8px; white-space: nowrap; }
 .seat-history__receipt, .seat-history__empty {
   display: grid; justify-items: center; align-content: center; text-align: center;
-  padding: 12px; min-height: clamp(120px, 20dvh, 200px); gap: 8px; border-radius: var(--radius);
+  padding: 10px 12px; min-height: clamp(104px, 16dvh, 144px); gap: 8px; border-radius: var(--radius);
   background: var(--surface-soft); overflow-wrap: anywhere;
 }
 .seat-history__empty { color: var(--muted); font-size: .875rem; }
 .seat-history__receipt .information-card { margin: 0; padding: 0; background: transparent; border: none; }
 .seat-history__receipt .information-token > .seat-empty-number { color: var(--ink); font-size: 1.25rem; font-weight: 700; }
-.seat-history .live-show { margin-top: 10px; flex-wrap: wrap; }
+.seat-history .live-show { margin-top: 8px; flex-wrap: wrap; }
+.seat-history :is(.action-deck__tabs-row, .action-deck__toolbar) { margin-bottom: 6px; }
 .seat-history .action-deck__toolbar { flex-wrap: wrap; gap: 6px; }
 .seat-history .action-deck__tabs [role=tab] { flex-basis: 65px; padding-inline: 4px; }
 @media (max-width: 540px) {
-  .seat-history { gap: 10px; }
+  .seat-history { gap: 6px; }
+  .seat-history .action-deck__tabs [role=tab] { flex-basis: clamp(48px, (100% - 16px) / 5, 65px); padding-inline: 2px; }
   .seat-history .action-deck__toolbar .button { padding-inline: 6px; }
   .seat-history .live-show { gap: 6px; }
   .seat-history .live-show .live-hold { padding-inline: 8px; }
