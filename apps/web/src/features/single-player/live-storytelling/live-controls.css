@@ -102,8 +102,8 @@
   top: 50%;
   transform: translateY(-50%);
   width: 1px;
-  height: 24px;
-  background: color-mix(in srgb, var(--gold) 36%, transparent);
+  height: 53px;
+  background: color-mix(in srgb, var(--gold) 32%, transparent);
   pointer-events: none;
 }
 .action-deck__tabs-row > .live-declaration-trigger:is(:hover, :focus-visible):enabled {
