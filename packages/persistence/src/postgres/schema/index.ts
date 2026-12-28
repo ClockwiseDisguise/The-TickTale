@@ -19,3 +19,4 @@ export { registrationSubjects } from './registration-subjects.js';
 export { storySaves, guestStorySaves, storyDemoHints } from './story-saves.js';
 export { modeUsage, guestVisits, guestEntries } from './mode-usage.js';
 export { noticeRevisions } from './notices.js';
+export * from './feedback.js';

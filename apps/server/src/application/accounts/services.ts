@@ -16,7 +16,7 @@ import type {
   GameStatsRepository, GameStatsService, GameArchiveRepository, LlmRequestRepository,
   InvitationCodeRepository, InvitationCodeService, SessionService, SessionStore,
 } from '@ticktale/accounts';
-import { createMemoryNotices, type NoticeStore, createCaptchaSettings, createInMemoryAiTrialRepository, type CaptchaSettings } from '@ticktale/persistence';
+import { createMemoryFeedback, type FeedbackStore, createMemoryNotices, type NoticeStore, createCaptchaSettings, createInMemoryAiTrialRepository, type CaptchaSettings } from '@ticktale/persistence';
 import type { AccountId } from '@ticktale/core';
 
 export interface AccountServices {
@@ -30,6 +30,7 @@ export interface AccountServices {
   readonly administration: AccountAdministrationService;
   readonly invitationCodes: InvitationCodeService;
   readonly admissions: AdmissionSettings;
+  readonly feedback: FeedbackStore;
   readonly notices: NoticeStore;
   readonly captchaSettings: CaptchaSettings;
   readonly aiPresets: AiPresetService;
@@ -43,6 +44,7 @@ export interface AccountServices {
 
 export interface AccountServiceOptions {
   readonly sessionTtlMs: number;
+  readonly feedback?: FeedbackStore;
   readonly notices?: NoticeStore;
   readonly captchaSettings?: CaptchaSettings;
   /** 组合根已装配并按白名单筛选的准入插件；注册表直接由它构造，这里不再校验 id。 */
@@ -169,6 +171,7 @@ export function createAccountServices(
   });
   return {
     gameArchive: records.gameArchive, llmRequests: records.llmRequests,
+    feedback: options.feedback ?? createMemoryFeedback(),
     notices: options.notices ?? createMemoryNotices(),
     captchaSettings: options.captchaSettings ?? createCaptchaSettings(),
     async verifyAccountPassword(id, password) {

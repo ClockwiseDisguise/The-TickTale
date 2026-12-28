@@ -221,7 +221,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     <header className="lobby3d-topbar">
       <div className="lobby3d-logo"><img src="/compact/icon.webp" width="28" height="28" alt="" /><span>The TickTale</span></div>
       <NoticeBell />
-      <AccountMenu profile={profile} compact={compact} onProfile={() => onNavigate('profile')} onFriends={() => onNavigate('friends')} onSettings={() => onNavigate('settings')} onAdmin={isAdmin ? () => onNavigate('admin') : undefined} onLogout={onLogout} />
+      <AccountMenu profile={profile} compact={compact} onProfile={() => onNavigate('profile')} onFeedback={() => onNavigate('feedback')} onFriends={() => onNavigate('friends')} onSettings={() => onNavigate('settings')} onAdmin={isAdmin ? () => onNavigate('admin') : undefined} onLogout={onLogout} />
     </header>
 
     {!selected && <LobbyNotice />}
