@@ -25,6 +25,7 @@ export interface WheelSceneOptions extends WheelGeometryOptions {
   onHover(id: Lobby3DEntryId | null): void;
   onPick(id: Lobby3DEntryId): void;
   onReady(): void;
+  onProgress(loaded: number, total: number): void;
   onError(): void;
 }
 
@@ -268,6 +269,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     assets.onLoad = () => {};
     options.onError();
   };
+  assets.onProgress = (_, loaded, total) => options.onProgress(loaded, total);
   assets.onLoad = () => {
     last = start = performance.now() / 1000;
     renderer.setAnimationLoop(tick);
@@ -310,6 +312,7 @@ export function createWheelScene(host: HTMLElement, options: WheelSceneOptions):
     destroyed = true;
     assets.onLoad = () => {};
     assets.onError = () => {};
+    assets.onProgress = () => {};
     renderer.setAnimationLoop(null);
     observer?.disconnect();
     interaction?.dispose();

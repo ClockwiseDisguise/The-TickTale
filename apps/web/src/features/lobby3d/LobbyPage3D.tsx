@@ -5,7 +5,7 @@ import type { SinglePlayerMode } from '../single-player/SinglePlayerPage';
 import { AccountMenu } from '../../app/shell/AppHeader';
 import { LobbyNotice, NoticeBell } from '../notices/Notices';
 import type { RoomEntry, UserProfile } from '../../shared/types';
-import { LoadingDots } from '../../shared/ui/LoadingDots';
+import { LobbyLoading } from './LobbyLoading';
 import { notify } from '../../shared/ui/useToast';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { useReducedMotion } from '../../shared/motionPreference';
@@ -45,7 +45,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
   const unsupported = typeof WebGL2RenderingContext === 'undefined';
   const [failed, setFailed] = useState(unsupported);
-  const [sceneReady, setSceneReady] = useState(false);
+  const [progress, setProgress] = useState(10);
   const [selected, setSelected] = useState<Lobby3DEntry | null>(null);
   const [pushStart, setPushStart] = useState<number | null>(null);
   const entering = pushStart !== null;
@@ -79,7 +79,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   useEffect(() => {
     const host = hostRef.current;
     if (!host || failed) return;
-    setSceneReady(false);
+    setProgress(10);
     const controller = new AbortController();
     const { signal } = controller;
     function onError() {
@@ -91,9 +91,14 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     const timeout = window.setTimeout(onError, SCENE_TIMEOUT_MS);
     let scene: WheelScene | undefined;
     // 入口列表先可用。渲染器与图标并行准备，共用超时和卸载边界。
+    // 页面占 10%，场景模块和图标各占 20%，剩余进度由纹理加载驱动。
+    function prepared<T>(value: T) {
+      if (!signal.aborted && !compact) setProgress(current => current + 20);
+      return value;
+    }
     void Promise.all([
-      import('./scene'),
-      compact ? NO_ICONS : loadIconCanvases(ICON_IDS, signal),
+      import('./scene').then(prepared),
+      compact ? NO_ICONS : loadIconCanvases(ICON_IDS, signal).then(prepared),
     ]).then(([{ createWheelScene }, sceneIcons]) => {
       if (signal.aborted) return;
       if (!compact && available.some(entry => !sceneIcons.has(entry.id))) return onError();
@@ -108,10 +113,13 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
         compact,
         reducedMotion,
         onError,
+        onProgress(loaded, total) {
+          if (!signal.aborted && !compact) setProgress(Math.min(99, 50 + Math.floor(50 * loaded / total)));
+        },
         onReady() {
           if (signal.aborted) return;
           window.clearTimeout(timeout);
-          setSceneReady(true);
+          setProgress(100);
         },
         onHover: setHovered,
         onPick: id => {
@@ -203,7 +211,6 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     return () => window.clearTimeout(timer);
   }, [pushStart, selected, index, reducedMotion, run]);
 
-  const loading = !compact && !sceneReady && !failed;
   const pageClass = ['lobby3d-page', compact ? 'is-compact' : '', failed ? 'is-fallback' : '', entering ? 'is-entering' : ''].filter(Boolean).join(' ');
 
   return <main className={pageClass} inert={entering} style={{ '--push-duration': PUSH_MS + 'ms' } as CSSProperties}>
@@ -239,7 +246,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
 
     {!failed && <div className={`lobby3d-hover${hovered ? ' is-visible' : ''}`} aria-hidden="true">{hovered ? entryById(hovered).title : ''}</div>}
 
-    {loading && <div className="lobby3d-loading"><LoadingDots label="正在点亮星环…" /></div>}
+    {!compact && !failed && <LobbyLoading progress={progress} />}
 
     {selected && <section className="lobby3d-detail" role="dialog" aria-modal="false" aria-labelledby="lobby3d-detail-title"
       style={{ '--start-x': (origin?.x ?? 0) + 'vw', '--start-y': (origin?.y ?? 0) + 'vh' } as CSSProperties}>

@@ -1,0 +1,45 @@
+.lobby3d-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  pointer-events: none;
+  color: #b7d4df;
+  font-size: 13px;
+  letter-spacing: .16em;
+}
+
+.lobby3d-loading.is-complete {
+  opacity: 0;
+  transition: opacity 150ms ease-in 50ms;
+}
+
+.lobby3d-loading__ring {
+  width: min(32vmin, 264px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: #c3d2dc;
+  font: 500 clamp(16px, 3vmin, 26px) Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+
+.lobby3d-loading__ring::before,
+.lobby3d-loading__light {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/lobby3d/loading.png') center / contain no-repeat;
+}
+
+.lobby3d-loading__ring::before { opacity: .22; }
+.lobby3d-loading__light {
+  -webkit-mask-image: conic-gradient(#000 var(--lit), transparent 0%);
+  mask-image: conic-gradient(#000 var(--lit), transparent 0%);
+  opacity: .8;
+}
+.lobby3d-loading__ring span { position: relative; }

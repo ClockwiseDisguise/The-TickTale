@@ -33,6 +33,31 @@ it('goes straight to the list without preparing the scene on devices without Web
   expect(createScene).not.toHaveBeenCalled();
 });
 
+it('lights the moon ring with scene progress and fades only after readiness', async () => {
+  vi.useFakeTimers();
+  createScene.mockReturnValueOnce(scene);
+  const { container } = render(<LobbyPage3D profile={profile} activeRoom={null}
+    onNavigate={vi.fn()} onResume={vi.fn()} onLogout={vi.fn()} />);
+  const bar = screen.getByRole('progressbar');
+  const light = container.querySelector<HTMLElement>('.lobby3d-loading__light')!;
+  expect(light.style.getPropertyValue('--lit')).toBe('0%');
+  expect(bar.getAttribute('aria-valuenow')).toBe('0');
+  await act(async () => { await vi.dynamicImportSettled(); });
+  const options = createScene.mock.calls[0]![1];
+  act(() => vi.advanceTimersByTime(500));
+  expect(bar.textContent).toContain('50%');
+  act(() => options.onProgress(1, 2));
+  act(() => vi.advanceTimersByTime(500));
+  expect(bar.getAttribute('aria-valuenow')).toBe('75');
+  expect(light.style.getPropertyValue('--lit')).toBe('75%');
+  act(() => options.onReady());
+  act(() => vi.advanceTimersByTime(150));
+  expect(bar.textContent).toContain('100%');
+  expect(light.style.getPropertyValue('--lit')).toBe('100%');
+  act(() => vi.advanceTimersByTime(200));
+  expect(screen.queryByRole('progressbar')).toBeNull();
+});
+
 it('expires the entire loading attempt if scene preparation stalls', async () => {
   vi.useFakeTimers();
   let release!: () => void;
@@ -72,7 +97,7 @@ async function openDetail() {
   const navigate = vi.fn();
   render(<LobbyPage3D profile={{ ...profile, role: 'user' }} activeRoom={null}
     onNavigate={navigate} onResume={vi.fn()} onLogout={vi.fn()} />);
-  await vi.waitFor(() => expect(screen.queryByText('正在点亮星环…')).toBeNull());
+  await vi.waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
   const menu = screen.getByRole('navigation', { name: '星空大厅入口' });
   const trigger = within(menu).getByRole('button', { name: '联机对局' });
   trigger.focus();
