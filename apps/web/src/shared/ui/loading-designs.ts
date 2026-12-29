@@ -55,7 +55,18 @@ const orbitLines = mirror(
   '<path d="M43 0H58M73 0H83M98 0H120M46-5Q60-17 84-9M46 5Q60 17 84 9" opacity=".65"/><circle cx="65" r="6"/>' +
   '<path class="foil" d="M65-6a6 6 0 0 1 0 12Q71 0 65-6M92-6a6 6 0 1 0 0 12Q85 0 92-6"/>' + place(124, 0, star)
 );
-const scrollwork = mirror('<g transform="translate(14 0) scale(.88 1)" class="fine"><path d="M44 6C63 9 66-13 85-10C101-7 95 8 87 3Q83 0 88-3M52 6C78 4 69 20 62 13Q60 9 65 10M67-4Q73-19 89-17M91-8Q106 2 125 0M72 5Q84 14 99 5"/><path class="foil" d="M57 4Q59-11 72-16Q68-4 57 4M72 7Q85 9 90 17Q78 17 72 7M99-4Q107-12 118-9Q110-3 99-4M99 0Q110 1 113 8Q104 7 99 0"/><circle cx="94" cy="-16" r="1"/></g>' + place(129, 0, star));
+const roseVines = mirror(`
+  <g transform="translate(24 0) scale(.8 .9)" opacity=".85">
+    <path d="M30 10C52 22 64-22 87-10C102-2 87 12 82 4C79-1 87-4 87 1
+      M41 11C64 8 60 25 50 20C46 18 49 13 52 16M56 1Q74-11 75 2C76 11 65 9 68 3
+      M89-9Q105 4 124 0M43 6Q39-15 52-15C62-15 57-4 52-8"/>
+    <path class="foil" d="M54 3Q55-10 73-20Q71-10 54 3M59 12Q70 11 81 18Q65 20 59 12
+      M97-5Q104-12 117-10Q108-4 97-5M99 0Q106 2 112 8Q101 8 99 0M39-4Q32-11 39-21Q43-14 39-4"/>
+    <path d="M67-13Q84-25 98-14M77 12Q86 16 96 8" opacity=".55"/>
+    <circle cx="101" cy="-13" r="1"/>
+    <path class="foil" d="M123 0Q128-.6 129-4Q130-.6 135 0Q130.6 1 129 4Q128.4 1 123 0"/>
+  </g>
+`);
 const spine = mirror('<path d="M0 25Q13 19 42 23V-17L38-18M0 22Q15 15 39 20V-20M0 19V-19Q11-27 36-22V17Q12 13 0 19Z" class="page"/><path d="M6-13Q15-18 30-15M6-8Q15-13 30-10M6-3Q15-8 30-5M6 2Q15-3 30 0M6 7Q15 2 23 4" class="fine"/><path d="M26 20V32L29 29L32 32V20" class="foil"/>');
 const book = '<g transform="scale(1.14)">' + spine + '<path d="M-4 24Q0 29 4 24"/><path class="foil shadow"/><path class="page leaf"/><path class="fine words"/>' + place(-20, -35, star, .7) + place(24, -32, star, .45) + '</g>';
 const wing = '<g class="wing"><path class="foil feathers"/><g class="cut"><path d="M7-3Q20-18 36-16Q42-15 48-18M12 2Q19-6 24-4Q32-4 39-11Q39-4 31 0Q36 1 45-4Q42 2 33 4Q37 6 42 6Q31 10 21 6Q22 10 28 13Q18 12 12 6M28-12Q32-8 45-14M18-9Q21-6 29-9"/></g></g>';
@@ -73,7 +84,7 @@ export const designs = [
   ['raven', '金色乌鸦', raven, 1.65, flight],
   ['moon', '星月仪', moon, 3.6, orbitLines],
   ['glass', '命运沙漏', glass, 3.8, pocketWatches],
-  ['rose', '永恒玫瑰', rose, 3.2, scrollwork],
+  ['rose', '永恒玫瑰', rose, 3.2, roseVines],
   ['eye', '全知之眼', eye, 3.4, eyeLines],
   ['watch', '蔷薇怀表', watch, 3.6, chain],
 ] as const;

@@ -12,30 +12,15 @@
 .loading-state__content[hidden] { display: none; }
 .loading-state__label { color: var(--subtle); font-size: .8125rem; line-height: 1.6; letter-spacing: .06em; overflow-wrap: anywhere; }
 
-/* 以表盘为中心，藤蔓伸出 SVG，由外层按实际可用宽度决定是否展示。 */
-.loading-watch, .loading-emblem {
-  container: loading-watch / inline-size;
+.loading-emblem {
+  grid-template-columns: 100%;
+  container: loading-emblem / inline-size;
   display: grid;
   place-items: center;
   inline-size: 260px;
   max-inline-size: 100%;
   color: var(--gold);
 }
-.loading-watch > svg {
-  display: block;
-  overflow: visible;
-  inline-size: 54px;
-  block-size: 54px;
-  margin-block: 16px;
-  stroke-width: 1.2;
-}
-.loading-watch__hand {
-  color: var(--gold-bright, var(--gold));
-  stroke: currentColor;
-  transform-origin: 0 0;
-  animation: loading-watch-turn 5s linear infinite;
-}
-.loading-emblem { grid-template-columns: 100%; }
 .loading-emblem > svg {
   display: block;
   inline-size: 89px;
@@ -50,21 +35,16 @@
 .loading-emblem .ornament { stroke-width: .9; }
 .loading-emblem .lid { stroke-width: 1.6; }
 .loading-emblem .hand { stroke: var(--gold-bright, var(--gold)); }
-.loading-state--compact :is(.loading-watch, .loading-emblem) { inline-size: 40px; }
-.loading-state--inline :is(.loading-watch, .loading-emblem) { flex: none; inline-size: 22px; }
-@container loading-watch (width < 256px) {
+.loading-state--compact .loading-emblem { inline-size: 40px; }
+.loading-state--inline .loading-emblem { flex: none; inline-size: 22px; }
+@container loading-emblem (width < 256px) {
   .loading-emblem__sides { display: none; }
   .loading-emblem > svg { inline-size: min(100%, 44px); stroke-width: 2; }
   .loading-emblem > svg[data-design='raven'] { inline-size: min(54%, 44px); }
   .loading-emblem :is(.fine, .cut) { stroke-width: 1.25; }
 }
-@container loading-watch (width < 240px) {
-  .loading-watch__ornaments, .loading-watch__minutes { display: none; }
-  .loading-watch > svg { inline-size: min(100%, 44px); block-size: auto; margin: 0; stroke-width: 2; }
-}
-@container loading-watch (width < 32px) {
-  .loading-watch > svg, .loading-emblem > svg { stroke-width: 3; }
-  .loading-watch__hand { stroke-width: 3; }
+@container loading-emblem (width < 32px) {
+  .loading-emblem > svg { stroke-width: 3; }
 }
 .loading-state--compact { min-block-size: 96px; padding-block: 16px; }
 .loading-state--inline { min-block-size: 0; inline-size: auto; }
@@ -75,8 +55,7 @@
 .room-connection > p { margin: 0; color: var(--muted); font-size: .875rem; }
 .room-connection > .loading-state { min-block-size: 96px; padding-block: 12px; }
 @keyframes loading-appear { from { opacity: 0; } to { opacity: 1; } }
-@keyframes loading-watch-turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {
-  .loading-state__content, .loading-watch__hand { animation: none; }
+  .loading-state__content { animation: none; }
 }
-html[data-reduce-motion] :is(.loading-state__content, .loading-watch__hand) { animation: none; }
+html[data-reduce-motion] .loading-state__content { animation: none; }

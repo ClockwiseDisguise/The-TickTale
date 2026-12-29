@@ -6,21 +6,19 @@ import { setReduceMotion } from '../../src/shared/motionPreference';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
-it('chooses one of eight animations per mount and stops it on unmount', () => {
+const variants = ['book', 'raven', 'moon', 'glass', 'rose', 'eye', 'watch'];
+
+it('chooses one of seven animations per mount and stops it on unmount', () => {
   vi.useFakeTimers();
   const random = vi.spyOn(Math, 'random');
-  const variants = ['book', 'raven', 'moon', 'glass', 'rose', 'eye', 'watch', 'pocket-watch'];
   variants.forEach((id, index) => {
     random.mockReturnValue((index + .5) / variants.length);
     const view = render(<LoadingDots delayMs={0} />);
     const svg = view.container.querySelector('svg')!;
-    if (id === 'pocket-watch') expect(svg.querySelector('.loading-watch__hand')).toBeTruthy();
-    else {
-      expect(svg.dataset.design).toBe(id);
-      const initial = svg.innerHTML;
-      act(() => { vi.advanceTimersByTime(160); });
-      expect(svg.innerHTML).not.toBe(initial);
-    }
+    expect(svg.dataset.design).toBe(id);
+    const initial = svg.innerHTML;
+    act(() => { vi.advanceTimersByTime(160); });
+    expect(svg.innerHTML).not.toBe(initial);
     random.mockReturnValue(index === 0 ? .99 : 0);
     view.rerender(<LoadingDots delayMs={0} label="正在连接…" />);
     expect(view.container.querySelector('svg')).toBe(svg);
@@ -31,7 +29,7 @@ it('chooses one of eight animations per mount and stops it on unmount', () => {
 
 it('keeps a complete static drawing when motion is reduced', () => {
   vi.useFakeTimers();
-  vi.spyOn(Math, 'random').mockReturnValue(.65);
+  vi.spyOn(Math, 'random').mockReturnValue((variants.indexOf('eye') + .5) / variants.length);
   const view = render(<LoadingDots delayMs={0} />);
   try {
     act(() => setReduceMotion('on'));
