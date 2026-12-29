@@ -1,3 +1,4 @@
+import { navigateView } from '../../shared/viewHistory';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, CircleUserRound, LogOut, MessagesSquare, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
 import { NoticeBell } from '../../features/notices/Notices';
@@ -71,9 +72,9 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFeedba
           {!profile.guest && <>
           {onFriends && <FriendEntry key={profile.id} counts={counts} onOpen={() => { setMenuOpen(false); onFriends(); }} />}
           <button type="button" onClick={() => { setMenuOpen(false); onProfile(); }}><UserRound size={17} />个人主页</button>
-          <button type="button" onClick={() => { setMenuOpen(false); if (onFeedback) onFeedback(); else location.hash = 'feedback'; }}><MessagesSquare size={17} />反馈广场</button>
+          <button type="button" onClick={() => { setMenuOpen(false); if (onFeedback) onFeedback(); else navigateView({ accountPage: 'feedback' }, '#feedback'); }}><MessagesSquare size={17} />反馈广场</button>
           {onSettings && <button type="button" onClick={() => { setMenuOpen(false); onSettings(); }}><Settings size={17} />设置</button>}
-          {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else location.hash = 'admin'; }}><ShieldEllipsis size={17} />后台管理</button>}
+          {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else navigateView({ accountPage: 'admin' }, '#admin'); }}><ShieldEllipsis size={17} />后台管理</button>}
           </>}
           <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />{profile.guest ? '退出游客' : '登出'}</button>
         </div>}

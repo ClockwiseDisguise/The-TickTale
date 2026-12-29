@@ -3,11 +3,11 @@ import { flushSync } from 'react-dom';
 import { LoadingDots } from '../shared/ui/LoadingDots';
 import type { ErrorInfo, ReactNode } from 'react';
 import { ACTIVE_ROOM_KEY } from '../shared/types';
-import { readAuthorizedRoom, readSessionProfile, SESSION_KEY } from '../shared/session';
+import { routedRoom, readSessionProfile, SESSION_KEY } from '../shared/session';
 import type { RoomEntry } from '../shared/types';
 import { installInteractionFeedback } from '../shared/feedback';
 import { installMobileInput } from '../shared/mobileInput';
-import { pushView, replaceView } from '../shared/viewHistory';
+import { backView, navigateView, pushView, replaceView, resetView, subscribeView } from '../shared/viewHistory';
 import { readRoomInvite } from '../shared/roomInviteLink';
 import { setAuthNotice } from '../shared/authNotice';
 import { prefersReducedMotion } from '../shared/motionPreference';
@@ -19,7 +19,6 @@ import { NoticeProvider, RoomNotice } from '../features/notices/Notices';
 import { checkRemoteRoom } from '../features/lobby/roomsApi';
 import { SinglePlayerPage, type SinglePlayerMode } from '../features/single-player/SinglePlayerPage';
 import { HttpFailure, setUnauthorizedHandler } from '../shared/network';
-import type { HubPage } from './shell/AccountLobby';
 
 const AccountLobby = lazy(() => import('./shell/AccountLobby').then(module => ({ default: module.AccountLobby })));
 const loadGameRoom = () => import('../features/game/GameRoom');
@@ -33,16 +32,11 @@ async function checkRoom(room: RoomEntry): Promise<RoomCheck> {
   try { return { status: 'ready', room: await checkRemoteRoom(room) }; }
   catch (error) { return { status: error instanceof HttpFailure && [401, 403, 404].includes(error.status) ? 'closed' : 'error' }; }
 }
-function routedRoom(): RoomEntry | null { return location.hash.startsWith('#room/') ? readAuthorizedRoom() : null; }
 function routedSinglePlayer(): SinglePlayerMode | null {
   const route = location.hash.split('/');
   if (route[0] !== '#single-player') return null;
   if (route[1] === 'live-storytelling' && route.length <= 3) return 'live-storytelling';
   return route.length === 2 ? 'manual' : null;
-}
-function hubPage(): HubPage {
-  const page = location.hash.slice(1).split('?')[0]?.split('/')[0];
-  return page === 'feedback' || page === 'friends' || page === 'scripts' || page === 'lobby-3d' || page === 'lobby-2d' || page === 'profile' || page === 'settings' || page === 'admin' || page === 'wiki' || page === 'about' || page === 'welcome' ? page : 'lobby';
 }
 
 function revealRoom(update: () => void) {
@@ -88,7 +82,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
         <button className="button button--primary" onClick={() => location.reload()}>重新打开</button>
         <button className="button button--secondary" onClick={() => {
           try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage can be disabled. */ }
-          location.hash = '';
+          resetView();
           location.reload();
         }}>返回大厅</button>
       </div>
@@ -108,7 +102,6 @@ export function App({ roomHeadingControl }: AppProps = {}) {
   const [entering, setEntering] = useState(false);
   const entrySequence = useRef(0);
   useEffect(() => () => { entrySequence.current++; }, []);
-  const [page, setPage] = useState<HubPage>(hubPage);
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const forceLogin = useCallback((message: string, broadcast = false) => {
     setAuthNotice(message);
@@ -117,8 +110,8 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       const channel = new BroadcastChannel('ticktale-auth');
       channel.postMessage('session-replaced'); channel.close();
     }
-    setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby'); setSessionEpoch(value => value + 1);
-    if (readRoomInvite(location.hash) === undefined) replaceView({ accountPage: 'lobby' }, '#lobby');
+    setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setSessionEpoch(value => value + 1);
+    if (readRoomInvite(location.hash) === undefined) resetView();
     document.title = 'The TickTale · 血染钟楼';
   }, []);
   useEffect(() => {
@@ -133,22 +126,18 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       entrySequence.current++; setEntering(false);
       setPreparedRoom(null);
       const nextRoom = routedRoom();
+      if (!nextRoom && location.hash.startsWith('#room/')) replaceView({ accountPage: 'lobby' }, '#lobby');
       setRoom(nextRoom);
       setSinglePlayer(routedSinglePlayer());
-      setPage(hubPage());
       document.title = nextRoom ? `${nextRoom.title} · The TickTale` : 'The TickTale · 血染钟楼';
     };
-    window.addEventListener('popstate', navigate);
-    window.addEventListener('hashchange', navigate);
-    return () => { window.removeEventListener('popstate', navigate); window.removeEventListener('hashchange', navigate); };
+    return subscribeView(navigate);
   }, []);
   useEffect(() => {
     if (!room && !singlePlayer) return;
     const endSession = () => {
       try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
-      setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby');
-      replaceView({ accountPage: 'lobby' }, '#lobby');
-      document.title = 'The TickTale · 血染钟楼';
+      resetView();
     };
     const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ticktale-auth') : null;
     if (channel) channel.onmessage = event => {
@@ -172,7 +161,7 @@ export function App({ roomHeadingControl }: AppProps = {}) {
         setPreparedRoom({ key: roomKey(authorized), status: checked.status, View: module.GameRoom });
         setRoom(authorized); setSinglePlayer(null); setEntering(false);
         // 入房后不再留下可通过后退恢复的邀请凭证。
-        const writeRoomView = readRoomInvite(origin) !== undefined ? replaceView : pushView;
+        const writeRoomView = readRoomInvite(origin) !== undefined || /^#(?:identity|create|join)$/.test(origin) ? replaceView : pushView;
         writeRoomView({ surface: 'game' }, `#room/${encodeURIComponent(authorized.id)}`);
         document.title = `${authorized.title} · The TickTale`;
         window.scrollTo(0, 0);
@@ -181,55 +170,37 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       if (sequence === entrySequence.current && location.hash === origin) notify('房间加载失败，请重试。', 'error');
     } finally { if (sequence === entrySequence.current) setEntering(false); }
   }
-  async function leaveRoom() {
-    setRoom(null);
-    setSinglePlayer(null);
-    setPreparedRoom(null);
-    setPage('lobby');
-    replaceView({ accountPage: 'lobby' }, '#lobby');
-    document.title = 'The TickTale · 血染钟楼';
+  function leaveRoom() {
+    backView(() => navigateView({ accountPage: 'lobby' }, '#lobby', true), 'lobby');
     window.scrollTo(0, 0);
   }
   async function logout() {
     if (room) {
       try { await remoteLogout(); } catch (error) { notify(error instanceof Error ? error.message : '退出失败，请重试', 'error'); return; }
     }
-    try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Storage may be disabled. */ }
+    try { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch { /* Storage may be disabled. */ }
     if (typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel('ticktale-auth');
       channel.postMessage('logout'); channel.close();
     }
-    replaceView({ accountPage: 'lobby' }, '#lobby');
-    setRoom(null); setSinglePlayer(null); setPreparedRoom(null); setPage('lobby');
-    document.title = 'The TickTale · 血染钟楼';
+    resetView();
     window.scrollTo(0, 0);
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
   return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
     {singlePlayer ? <NoticeProvider accountId={readSessionProfile()?.id}>
-      <SinglePlayerPage key={singlePlayer} initialMode={singlePlayer} onLeave={() => void leaveRoom()} />
+      <SinglePlayerPage key={singlePlayer} initialMode={singlePlayer} onLeave={leaveRoom} />
     </NoticeProvider> : room ? <NoticeProvider accountId={room.profile.guest ? undefined : room.profile.id}>
-      <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={() => void leaveRoom()}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={() => void leaveRoom()} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} void leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFeedback={() => {
-      pushView({ accountPage: 'feedback' }, '#feedback');
-      setRoom(null); setPreparedRoom(null); setPage('feedback'); window.scrollTo(0, 0);
-    }} onFriends={() => {
-      pushView({ accountPage: 'friends' }, '#friends');
-      setRoom(null); setPreparedRoom(null); setPage('friends'); window.scrollTo(0, 0);
-    }} onProfile={() => {
-      pushView({ accountPage: 'profile' }, '#profile');
-      setRoom(null); setPreparedRoom(null); setPage('profile'); window.scrollTo(0, 0);
-    }} onSettings={() => {
-      pushView({ accountPage: 'settings' }, '#settings');
-      setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
-    }} onAiSettings={() => {
-      pushView({ accountPage: 'settings' }, '#settings/ai');
-      setRoom(null); setPreparedRoom(null); setPage('settings'); window.scrollTo(0, 0);
-    }} />}</RoomGate></NoticeProvider> : <AccountLobby key={sessionEpoch} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => {
+      <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={leaveRoom}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={leaveRoom} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFeedback={() => navigateView({ accountPage: 'feedback' }, '#feedback')}
+      onFriends={() => navigateView({ accountPage: 'friends' }, '#friends')}
+      onProfile={() => navigateView({ accountPage: 'profile' }, '#profile')}
+      onSettings={() => navigateView({ accountPage: 'settings' }, '#settings')}
+      onAiSettings={() => navigateView({ accountPage: 'settings' }, '#settings/ai')} />}</RoomGate></NoticeProvider> : <AccountLobby key={sessionEpoch} onEnterRoom={nextRoom => void enterRoom(nextRoom)} onPrepareRoom={preloadGameRoom} onEnterSinglePlayer={mode => {
       entrySequence.current++; setEntering(false); setRoom(null); setPreparedRoom(null);
       setSinglePlayer(mode);
       pushView({ surface: 'single-player' }, `#single-player/${mode}`);
       window.scrollTo(0, 0);
-    }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} initialPage={page} />}
+    }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} />}
   </Suspense>{entering && <LoadingDots className="room-entry-progress loading-state--inline" label="正在进入房间…" />}<ToastViewport />
     <MascotLayer inGame={Boolean(room || singlePlayer)} />
   </ErrorBoundary>;

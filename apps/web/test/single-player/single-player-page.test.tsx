@@ -891,3 +891,15 @@ it('recovers the new server simulation when the restart response was lost', asyn
   fireEvent.click(await screen.findByRole('button', { name: '重试连接' }, { timeout: 3000 }));
   await waitFor(() => expect(location.hash).toBe('#single-player/simulation-recovered'));
 });
+
+it('returns to the simulation from an account settings tab', async () => {
+  history.replaceState({}, '', '#single-player/simulation-one');
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: /真实账号，个人菜单/ }));
+  fireEvent.click(screen.getByRole('button', { name: '设置' }));
+  fireEvent.click(await screen.findByRole('tab', { name: '隐私' }));
+  expect(location.hash).toBe('#settings/privacy');
+  fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
+  await screen.findByRole('button', { name: '切换到说书人' });
+  expect(location.hash).toBe('#single-player/simulation-one');
+});

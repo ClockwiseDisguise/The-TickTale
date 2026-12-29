@@ -6,7 +6,7 @@ import { createRemoteAdapter } from '../game/adapter/createRemoteAdapter';
 import { remoteLogout } from '../account/remoteTransport';
 import { SESSION_KEY } from '../../shared/session';
 import { AppHeader } from '../../app/shell/AppHeader';
-import { replaceView } from '../../shared/viewHistory';
+import { navigateView, replaceView, resetView } from '../../shared/viewHistory';
 import type { AccountMenuProps } from '../../app/shell/AppHeader';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { Modal } from '../../shared/ui/Modal';
@@ -113,7 +113,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
       await remoteLogout();
       try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Cookie logout remains authoritative. */ }
       if (typeof BroadcastChannel !== 'undefined') { const channel = new BroadcastChannel('ticktale-auth'); channel.postMessage('logout'); channel.close(); }
-      location.hash = 'lobby';
+      resetView();
     } catch (failure) { notify(failure instanceof Error ? failure.message : '退出失败，请重试', 'error'); }
     setLogoutOpen(false);
   }
@@ -123,9 +123,9 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
   const roomHeadingControl = <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? '关闭侧边控制栏' : '打开侧边控制栏'} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><span aria-hidden="true" /><span aria-hidden="true" /></button>;
   const account: AccountMenuProps | undefined = owner && {
     profile: owner,
-    onProfile: () => { location.hash = 'profile'; },
-    onSettings: () => { location.hash = 'settings'; },
-    onFriends: () => { location.hash = 'friends'; },
+    onProfile: () => { navigateView({ accountPage: 'profile' }, '#profile'); },
+    onSettings: () => { navigateView({ accountPage: 'settings' }, '#settings'); },
+    onFriends: () => { navigateView({ accountPage: 'friends' }, '#friends'); },
     onLogout: () => setLogoutOpen(true),
   };
   const workspace = <div className="single-player-app" data-controls-open={controlsOpen}>

@@ -9,7 +9,7 @@ import { Modal } from '../../shared/ui/Modal';
 import { useToast } from '../../shared/ui/useToast';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import { setAuthNotice, takeAuthNotice } from '../../shared/authNotice';
-import { readAuthorizedRoom, readSessionProfile, browserStorage, saveSession, SESSION_KEY } from '../../shared/session';
+import { readAuthorizedRoom, routedRoom, readSessionProfile, browserStorage, saveSession, SESSION_KEY } from '../../shared/session';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { AuthForm } from '../../features/account/AuthForms';
 import type { SinglePlayerMode } from '../../features/single-player/SinglePlayerPage';
@@ -22,7 +22,7 @@ import { remoteLogout, remoteMarkTutorialSeen, remoteUpdateProfile } from '../..
 import { remoteActiveRoom } from '../../features/lobby/roomsApi';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { HttpFailure } from '../../shared/network';
-import { hasPreviousView, pushView, replaceView } from '../../shared/viewHistory';
+import { backView, pushView, replaceView, resetView, subscribeView } from '../../shared/viewHistory';
 import { readRoomInvite } from '../../shared/roomInviteLink';
 
 const ProfilePage = lazy(() => import('../../features/account/ProfilePage').then(module => ({ default: module.ProfilePage })));
@@ -43,6 +43,15 @@ function isAuthPage(page?: AccountPage): page is AuthPage { return authPages.som
 const protectedPages: AccountPage[] = ['lobby-3d', 'profile', 'settings', 'feedback', 'friends', 'admin', 'welcome'];
 function needsLogin(page: AccountPage, profile: UserProfile | null) {
   return protectedPages.includes(page) && (!profile || profile.guest);
+}
+// 认证条目只持久化应用内目标，不保存注册参数、邀请令牌或输入内容。
+function authDestination() {
+  const path = history.state?.authTarget;
+  if (!isAuthPage(hashPage()) || typeof path !== 'string') return;
+  const page = path.slice(1).split('/')[0] as AccountPage;
+  if (!pages.includes(page) || isAuthPage(page) || page === 'invite') return;
+  if (path !== '#' + page && !/^#(?:wiki|admin|settings)[/][a-zA-Z0-9_-]+(?:[/][a-zA-Z0-9_-]+)?$/.test(path)) return;
+  return { page, path, back: history.state?.authBack === true };
 }
 function hashPage(): AccountPage | undefined {
   if (readRoomInvite(location.hash) !== undefined) return 'invite';
@@ -72,7 +81,6 @@ function hashInvitationParams(): Record<string, string> | null {
   return Object.keys(params).length > 0 ? params : null;
 }
 
-export type HubPage = Extract<AccountPage, 'lobby' | 'lobby-2d' | 'lobby-3d' | 'profile' | 'settings' | 'feedback' | 'friends' | 'scripts' | 'admin' | 'wiki' | 'about' | 'welcome'>;
 /** 首次登录自动引导：只拦大厅落地页，未读教程的账号进入欢迎页；深链与进行中的对局不打断。 */
 function welcomeTarget(target: AccountPage, current: UserProfile): AccountPage {
   if (current.guest) return needsLogin(target, current) ? 'login' : target;
@@ -81,12 +89,12 @@ function welcomeTarget(target: AccountPage, current: UserProfile): AccountPage {
   if (hashInvitationParams() !== null || readAuthorizedRoom()) return target;
   return 'welcome';
 }
-export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnterSinglePlayer, initialPage }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; onEnterSinglePlayer?(mode: SinglePlayerMode): void; initialPage?: HubPage }) {
+export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnterSinglePlayer }: { onEnterRoom: (room: RoomEntry) => void; onPrepareRoom?(): void; onNavigateAway?(): void; onEnterSinglePlayer?(mode: SinglePlayerMode): void; }) {
   const [profile, setProfile] = useState<UserProfile | null>(readSessionProfile);
   const [checkingSession, setCheckingSession] = useState(true);
   useEffect(() => { if (profile) onPrepareRoom?.(); }, [profile?.id, onPrepareRoom]);
   const [page, setPage] = useState<AccountPage>(() => {
-    const desired = initialPage && initialPage !== 'lobby' ? initialPage : hashPage() ?? 'lobby';
+    const desired = hashPage() ?? 'lobby';
     return needsLogin(desired, profile) ? 'login' : desired;
   });
   const [invitationParams, setInvitationParams] = useState(hashInvitationParams);
@@ -94,17 +102,23 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   const [activeRoom, setActiveRoom] = useState<RoomEntry | null>(null);
   const [resumePrompt, setResumePrompt] = useState(false);
   const [logoutStep, setLogoutStep] = useState(0);
-  const intendedPage = useRef<AccountPage>(protectedPages.includes(hashPage()!) ? hashPage()! : 'lobby');
-  const returnPage = useRef<AccountPage | null>(null);
+  const [restored] = useState(authDestination);
+  const intendedPage = useRef<AccountPage>(restored?.page ?? (protectedPages.includes(hashPage()!) ? hashPage()! : 'lobby'));
+  const returnPage = useRef<AccountPage | null>(restored?.back ? restored.page : null);
   const account = profile?.guest ? null : profile;
   const [friendsTab, setFriendsTab] = useState<FriendsTab>('friends');
   useEffect(() => { if (page !== 'friends') setFriendsTab('friends'); }, [page]);
-  const requestedPageHash = useRef<string | null>(['wiki', 'settings', 'admin'].includes(hashPage() ?? '') ? location.hash : null);
+  const requestedPageHash = useRef<string | null>(restored?.path ?? (['wiki', 'settings', 'admin'].includes(hashPage() ?? '') ? location.hash : null));
   const channelRef = useRef<BroadcastChannel | null>(null);
   const { notify } = useToast();
   const firstRender = useRef(true);
   const lobbyView = useLobbyView();
 
+  function viewState(target: AccountPage) {
+    if (!isAuthPage(target)) return { accountPage: target };
+    const path = pageHash(intendedPage.current, requestedPageHash.current).split('?')[0];
+    return { accountPage: target, authTarget: path, authBack: !!returnPage.current };
+  }
   function navigate(next: AccountPage, replace = false) {
     onNavigateAway?.();
     const target = needsLogin(next, profile) ? 'login' : next;
@@ -113,7 +127,9 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     setInvitationParams(null);
     setInviteToken('');
     setPage(target);
-    (replace || page === 'invite' ? replaceView : pushView)({ accountPage: target }, `#${target}`);
+    // 选择入口和填表共用同一条记录，成功入房后也替换它。
+    const roomForm = page === 'identity' && (target === 'create' || target === 'join');
+    (replace || roomForm || page === 'invite' ? replaceView : pushView)(viewState(target), `#${target}`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
   function openLogin() {
@@ -123,12 +139,13 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     transitionAuth(page === 'lobby' || page === 'lobby-2d' ? 'return' : 'fade', () => navigate('login'));
   }
   function returnFromAuth(target: AccountPage) {
-    const back = target === returnPage.current && hasPreviousView();
+    const back = target === returnPage.current;
     returnPage.current = null;
     intendedPage.current = 'lobby';
     setPage(target);
-    if (back) history.back();
-    else replaceView({ accountPage: target }, pageHash(target, requestedPageHash.current));
+    const fallback = () => replaceView({ accountPage: target }, pageHash(target, requestedPageHash.current));
+    if (back) backView(fallback, target);
+    else fallback();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
   function cancelLogin() {
@@ -139,10 +156,8 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     return <AuthForm registration={entry === 'register'} invitationParams={invitationParams} onLogin={login} notify={notify}
       onNavigate={next => transitionAuth(next, () => navigate(next, true))} />;
   }
-  // 子页面左上角“返回上一页”；直接打开或刷新进来的页没有应用内上一页，退回大厅。
   function goBack() {
-    if (hasPreviousView()) history.back();
-    else navigate('lobby', true);
+    backView(() => navigate('lobby', true));
   }
   function acceptIdentity(next: UserProfile) {
     if (next.id !== profile?.id) rememberActiveRoom(null);
@@ -197,7 +212,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
         setPage('lobby');
         intendedPage.current = 'lobby';
         returnPage.current = null;
-        replaceView({ accountPage: 'lobby' }, '#lobby');
+        resetView();
       }
       if (broadcast) channelRef.current?.postMessage('logout');
     };
@@ -209,17 +224,17 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     void remoteCurrentProfile(true).then(current => {
       if (!active) return;
       saveSession(current); setProfile(current); setCheckingSession(false);
-      const landing = hashPage() ?? initialPage ?? 'lobby';
+      const landing = hashPage() ?? 'lobby';
       if (!current.guest && hashInvitationParams() !== null) notify('当前已登录，如需通过邀请链接注册新账号，请先退出登录。');
       if (!current.guest) setInvitationParams(null);
       const requested = isAuthPage(landing) && !current.guest ? intendedPage.current : landing;
       const target = welcomeTarget(requested, current);
       setPage(target);
-      replaceView({ accountPage: target }, target === 'register' ? location.hash : pageHash(target, requestedPageHash.current));
+      replaceView(viewState(target), target === 'register' ? location.hash : pageHash(target, requestedPageHash.current));
     }).catch(error => {
       if (!active) return;
       if (error instanceof HttpFailure && error.code === 'session-replaced') setAuthNotice(error.message);
-      const landing = hashPage() ?? initialPage ?? 'lobby';
+      const landing = hashPage() ?? 'lobby';
       const target = needsLogin(landing, null) ? 'login' : landing;
       if (!isAuthPage(target)) {
         const notice = takeAuthNotice() || (profile ? '登录已失效，请重新登录' : '');
@@ -227,29 +242,34 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       }
       setCheckingSession(false); setProfile(null); browserStorage()?.removeItem(SESSION_KEY);
       setPage(target);
+      if (target === 'login' && landing !== 'login') replaceView(viewState(target), '#login');
       setInvitationParams(hashInvitationParams());
       if (!(error instanceof HttpFailure && error.status === 401)) notify(error instanceof Error ? error.message : '登录状态无法确认，请重新登录', 'error');
     });
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (firstRender.current) { firstRender.current = false; replaceView({ accountPage: page }, page === 'register' && hashPage() === 'register' ? location.hash : pageHash(page, requestedPageHash.current)); }
+    if (firstRender.current) { firstRender.current = false; replaceView(viewState(page), page === 'register' && hashPage() === 'register' ? location.hash : pageHash(page, requestedPageHash.current)); }
     const onPop = () => {
-      if (location.hash.startsWith('#room/')) return;
+      if (routedRoom()) return;
       const next = hashPage() ?? 'lobby';
       const current = readSessionProfile();
       setInvitationParams(hashInvitationParams()); setInviteToken(roomInviteToken());
-      if (!isAuthPage(next)) returnPage.current = null;
+      const destination = authDestination();
+      returnPage.current = destination?.back ? destination.page : null;
+      if (isAuthPage(next)) {
+        intendedPage.current = destination?.page ?? 'lobby';
+        requestedPageHash.current = destination?.path ?? null;
+      }
       if (needsLogin(next, current)) {
         requestedPageHash.current = location.hash;
-        intendedPage.current = next; setPage('login'); replaceView({ accountPage: 'login' }, '#login');
+        intendedPage.current = next; setPage('login'); replaceView(viewState('login'), '#login');
       } else if (current && !current.guest && isAuthPage(next)) {
         if (hashInvitationParams() !== null) notify('当前已登录，如需通过邀请链接注册新账号，请先退出登录。');
         setInvitationParams(null); setPage('lobby'); replaceView({ accountPage: 'lobby' }, '#lobby');
       } else setPage(next);
     };
-    window.addEventListener('popstate', onPop); window.addEventListener('hashchange', onPop);
-    return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onPop); };
+    return subscribeView(onPop);
   }, []);
   useEffect(() => {
     // A cached profile is only a hint. Fetching protected data before /auth/me
@@ -321,7 +341,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
       </>}
       <Activity mode={authPage ? 'hidden' : 'visible'}>
         {(formPage === 'create' || formPage === 'join') && <RoomForm key={formPage} creating={formPage === 'create'} profile={profile}
-          onNavigate={navigate} onProfile={acceptIdentity} onLogin={openLogin}
+          onNavigate={next => navigate(next, true)} onProfile={acceptIdentity} onLogin={openLogin}
           onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
         {formPage === 'scripts' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在进入剧本工坊…" fill /></main>}>
           <ScriptWorkshopPage guest={!account} onHome={goBack} />

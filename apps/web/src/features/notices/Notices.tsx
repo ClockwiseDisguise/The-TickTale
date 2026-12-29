@@ -6,7 +6,7 @@ import {
 } from '@ticktale/protocol';
 import { APP_VERSION } from '../../shared/appVersion';
 import { FriendCountsContext, pendingSummary, useFriendNotifications, type FriendNotifications } from '../friends/useFriendNotifications';
-import { replaceView } from '../../shared/viewHistory';
+import { replaceView, subscribeView } from '../../shared/viewHistory';
 import { NoticeDrawer, type NoticeView } from './NoticeDrawer';
 import { useNoticeMarks, useNotices } from './useNotices';
 import './notices.css';
@@ -38,9 +38,7 @@ export function NoticeProvider({ accountId, children, publicLinks = false, onPen
   useEffect(() => {
     if (!publicLinks) return;
     const change = () => setView(publicLink());
-    window.addEventListener('hashchange', change);
-    window.addEventListener('popstate', change);
-    return () => { window.removeEventListener('hashchange', change); window.removeEventListener('popstate', change); };
+    return subscribeView(change);
   }, [publicLinks]);
   function close() {
     setView(null);

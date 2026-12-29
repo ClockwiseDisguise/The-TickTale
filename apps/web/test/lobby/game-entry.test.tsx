@@ -67,3 +67,27 @@ it('stays in the lobby on refresh after declining to resume from a room entry li
   await screen.findByRole('button', { name: '返回房间' });
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+it('does not push a return loop when opening the join form directly', async () => {
+  history.replaceState({}, '', '#join');
+  openLobby();
+  const button = await screen.findByRole('button', { name: '返回进入方式' });
+  const push = vi.spyOn(history, 'pushState');
+  fireEvent.click(button);
+  expect(location.hash).toBe('#identity');
+  fireEvent.click(await screen.findByRole('button', { name: '返回上一页' }));
+  expect(location.hash).toBe('#lobby');
+  expect(push).not.toHaveBeenCalled();
+});
+
+it('restores a protected tab after refreshing login without retaining query parameters', async () => {
+  history.replaceState({}, '', '#settings/ai?token=secret');
+  vi.stubGlobal('fetch', async () => new Response('{}', { status: 401 }));
+  const first = render(<AccountLobby onEnterRoom={vi.fn()} />);
+  await screen.findByRole('heading', { name: '欢迎回到钟楼' });
+  expect(location.hash).toBe('#login');
+  expect(JSON.stringify(history.state)).not.toContain('secret');
+  first.unmount();
+  openLobby();
+  await waitFor(() => expect(location.hash).toBe('#settings/ai'));
+});

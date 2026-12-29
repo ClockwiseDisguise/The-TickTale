@@ -2,7 +2,7 @@ import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
 import { lazy, Suspense, useMemo } from 'react';
 import { roleById, type Role, type ScriptPreset } from '../../shared/roles/catalog';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
-import { hasPreviousView } from '../../shared/viewHistory';
+import { backView } from '../../shared/viewHistory';
 import { ScriptImageExport } from '../scripts/ScriptImageExport';
 import { ScriptJsonExport } from '../scripts/ScriptJsonExport';
 import { FavoriteError, scriptKinds, ScriptStar, type WikiFavorites } from './ScriptWikiIndex';
@@ -31,8 +31,7 @@ export function ScriptWikiPage({ script, favorites, onOpenRole, onBack, onHome }
   const roles = useMemo(() => script.roles.map(previewRole).filter(role => role !== undefined), [script]);
   const missing = script.previewOnly ? roles.filter(role => !roleById(role.id)).map(role => role.name) : [];
   function goBack() {
-    if (hasPreviousView()) history.back();
-    else onBack();
+    backView(onBack);
   }
   return <main className="account-main wiki-page wiki-role-page wiki-script-page">
     <div className="wiki-role-nav">

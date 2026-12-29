@@ -7,7 +7,7 @@ import { ViewportRoleIcon } from '../../shared/roles/RoleIcon';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { MotionTabs } from '../../shared/motion';
-import { pushView, replaceView } from '../../shared/viewHistory';
+import { pushView, replaceView, subscribeView } from '../../shared/viewHistory';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
 import { ScriptWikiIndex } from './ScriptWikiIndex';
@@ -69,12 +69,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
       commitHash();
       if (nextRoute !== previousRoute) window.scrollTo({ top: 0, behavior: 'instant' });
     };
-    window.addEventListener('hashchange', sync);
-    window.addEventListener('popstate', sync);
-    return () => {
-      window.removeEventListener('hashchange', sync);
-      window.removeEventListener('popstate', sync);
-    };
+    return subscribeView(sync);
   }, []);
 
   function openRole(roleId: string) {

@@ -9,7 +9,7 @@ import { isCustomRole } from '@ticktale/content/roles';
 import { wikiSectionUrl, wikiUrl as wikiSourceUrl } from '@ticktale/content/wiki-reference';
 import { wikiRoleHash } from './wikiLinks';
 import type { WikiRoleSection } from './wikiLinks';
-import { hasPreviousView } from '../../shared/viewHistory';
+import { backView, navigateView } from '../../shared/viewHistory';
 import { WikiText } from './WikiText';
 
 function focusSection(section: WikiRoleSection) {
@@ -34,8 +34,7 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
   ];
   const target = sections.some(item => item.id === section) ? section : null;
   function goBack() {
-    if (hasPreviousView()) history.back();
-    else onBack();
+    backView(onBack);
   }
   useEffect(() => {
     if (!target) return;
@@ -64,7 +63,12 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
       <nav className="wiki-role-contents" aria-label="本页目录">
         <p>本页目录</p>
         {sections.map(item => <a key={item.id} href={wikiRoleHash(role.id, item.id)} onClick={event => {
-          if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0 && location.hash === wikiRoleHash(role.id, item.id)) { event.preventDefault(); focusSection(item.id); }
+          if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+            event.preventDefault();
+            const hash = wikiRoleHash(role.id, item.id);
+            if (location.hash === hash) focusSection(item.id);
+            else navigateView({ accountPage: 'wiki', roleId: role.id }, hash, true);
+          }
         }}><span>{item.label}</span><small>{item.description}</small></a>)}
       </nav>
       <div className="wiki-role-reading">
