@@ -6,7 +6,6 @@ import { authenticate, guardRateLimitKey, parseBody, sendJson, type RouteRequest
 import type { HttpDependencies } from '../dependencies.js';
 import { HttpError } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
-import { logAction } from './admin.js';
 
 export async function handleFeedback({ path, req, res, method, url }: RouteRequest, deps: HttpDependencies, limiter: RateLimiter) {
   if (path !== '/api/feedback') return false;
@@ -66,10 +65,6 @@ export async function handleFeedback({ path, req, res, method, url }: RouteReque
   if (result === 'blocked') throw new HttpError(403, 'forbidden', '管理员已禁止此账号提交反馈');
   if (result === 'full') throw new HttpError(409, 'invalid-request', '该账号的未处理反馈已达上限');
   if (result === 'missing') throw new HttpError(404, 'invalid-request', '反馈或用户已不存在');
-  if (input.action !== 'add' && input.action !== 'like') {
-    const label = input.action === 'block' && !input.blocked ? 'unblock' : input.action;
-    logAction(deps.logger, actor.id, 'feedback.' + label, input.id);
-  }
   sendJson(res, 200, { ok: true, ...(typeof result === 'object' && result) });
   return true;
 }
