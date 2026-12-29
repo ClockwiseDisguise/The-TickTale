@@ -6,6 +6,8 @@
 
 狂热者（`Zealot.webp`）使用为本项目绘制的火盏图标。失忆者（`Amnesiac.webp`）、幽魂（`Wraith.webp`）和暴乱（`Riot.webp`）使用用户提供的 240 × 240 透明 PNG 原图，转为无损 WebP。
 
+无神论者（`Atheist.webp`）使用用户提供的蓝色行星图标。400 × 400 透明 PNG 原图等比缩放至 240 × 240，保存为无损 WebP。
+
 华灯初上与山雨欲来的 47 名角色图标取自集石官方中文维基（`clocktower-wiki.gstonegames.com`）各角色页面的 PNG 原图（其中暴君对应 `Baojun_new.png`），经 Pillow 以 Lanczos 缩放到 240 × 240 并保留透明通道，以 WebP 质量 85 转换。
 
 ## 2026-11-12 补齐的 20 张
