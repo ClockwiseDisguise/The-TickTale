@@ -1,0 +1,118 @@
+.amnesiac-ruling {
+  container: amnesiac / inline-size;
+  display: grid;
+  grid-template-rows: minmax(4.5em, max-content);
+  align-content: safe center;
+  gap: 10px;
+  flex: 1 0 0;
+  min-height: 0;
+  text-align: start;
+  font: 400 .9375rem/1.5 var(--font-body);
+}
+
+/* The two texts can be long. Keep the feedback rows in reach while reading either side. */
+.amnesiac-comparison {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding-block: 4px;
+}
+.amnesiac-comparison > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.amnesiac-comparison > div:not(:only-child):first-child { padding-inline-end: 12px; }
+.amnesiac-comparison > div + div { padding-inline-start: 12px; border-inline-start: 1px solid var(--line); }
+.amnesiac-comparison strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--blue);
+  font-size: clamp(.75rem, 4.1cqi, .875rem);
+  word-break: keep-all;
+  word-spacing: -.1rem;
+  text-wrap: balance;
+}
+.amnesiac-comparison strong svg { flex: none; }
+.amnesiac-comparison > div + div strong { color: var(--gold-bright); }
+.amnesiac-ruling .amnesiac-comparison p {
+  margin: 0;
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+}
+.amnesiac-options { display: grid; gap: 5px; }
+.amnesiac-options strong { color: var(--muted); font-size: .875rem; }
+.amnesiac-options > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.amnesiac-options button {
+  min-width: 0;
+  min-height: 42px;
+  padding: 4px 1px;
+  border: 1px solid var(--gold-soft);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: 500 .875rem/1.35 var(--font-body);
+  text-wrap: balance;
+}
+@media (hover: hover) {
+  .amnesiac-options button:enabled[aria-pressed=false]:hover { border-color: var(--gold-bright); background: var(--surface-raised); }
+}
+.amnesiac-options button:disabled { opacity: .5; border-color: var(--line); }
+.amnesiac-options button[aria-pressed=true] {
+  background: var(--gold-bright);
+  color: var(--action-surface);
+  border-color: var(--gold-bright);
+  font-weight: 700;
+}
+.amnesiac-options button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.amnesiac-result strong { font: 700 1.625rem/1.4 var(--font-display); color: var(--gold-bright); }
+.amnesiac-result p { margin: 6px 0 0; color: var(--muted); line-height: 1.5; }
+.action-shell__choice .amnesiac-ability { font-size: .875rem; line-height: 1.5; text-align: start; overflow-wrap: anywhere; }
+
+.game-field.amnesiac-guess {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 0 0;
+  min-height: 0;
+  max-height: 172px;
+}
+.amnesiac-guess > div { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.amnesiac-guess label { font-weight: 700; font-size: .9375rem; }
+.amnesiac-guess .ability-picker-trigger { min-height: 36px; padding: 4px 8px; font-size: .875rem; }
+.day-form .game-field.amnesiac-guess textarea { flex: 1; min-height: 4rem; resize: none; field-sizing: fixed; }
+
+@container amnesiac (max-width: 310px) {
+  .amnesiac-comparison strong svg { display: none; }
+  .amnesiac-options button { font-size: .8125rem; }
+}
+
+@media (max-width: 600px) {
+  .amnesiac-ruling { gap: 6px; font-size: .875rem; }
+  .amnesiac-comparison { padding-block: 0; }
+  .amnesiac-comparison > div { gap: 3px; }
+  .amnesiac-comparison > div:not(:only-child):first-child { padding-inline-end: 8px; }
+  .amnesiac-comparison > div + div { padding-inline-start: 8px; }
+  .amnesiac-comparison strong, .amnesiac-options strong { line-height: 1.35; }
+  .amnesiac-options strong { font-size: .8125rem; }
+  .amnesiac-options, .amnesiac-options > div { gap: 4px; }
+  .amnesiac-options button { min-height: 38px; font-size: .8125rem; }
+}
+@media (max-width: 600px) and (max-height: 760px) {
+  .amnesiac-ruling { gap: 4px; }
+  .amnesiac-options button { min-height: 32px; }
+  .amnesiac-options { gap: 2px; }
+  .amnesiac-guess .ability-picker-trigger { min-height: 32px; }
+}

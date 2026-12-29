@@ -22,10 +22,10 @@ export function renderAmnesiacInformation(message: Receipt, name: (seat: number)
 }
 
 export const amnesiacFeedback = {
-  cold: { label: '冰冷', description: '你的猜测与答案相去甚远。' },
-  warm: { label: '温暖', description: '你找对了一些方向。' },
-  hot: { label: '火热', description: '你已经非常接近答案了。' },
-  correct: { label: '猜中', description: '你准确地猜出了自己的能力。' },
+  cold: { label: '相差较远', description: '你的猜测和实际能力还有较大差距。' },
+  warm: { label: '部分符合', description: '你猜对了能力的一部分。' },
+  hot: { label: '非常接近', description: '你已经非常接近答案了。' },
+  correct: { label: '完全正确', description: '你准确地猜出了自己的能力。' },
 } as const;
 
 export function renderFeedback(message: Feedback) {

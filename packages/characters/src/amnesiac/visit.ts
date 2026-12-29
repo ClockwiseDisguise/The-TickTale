@@ -36,7 +36,7 @@ export const amnesiacVisit: NonNullable<CharacterHooks['onPrivateVisit']> = asyn
       .map(feedback => ({ type: 'amnesiacFeedback', question, feedback }));
     const answer = await decideSubjectiveInformation(ctx, {
       label: '失忆者', references,
-      prompt: '请判断失忆者的猜测与实际能力有多接近。冰冷表示相去甚远，温暖表示方向部分正确，火热表示非常接近，猜中表示准确猜出。只给出反馈，不揭示实际能力。',
+      prompt: '请判断失忆者的猜测与实际能力有多接近。只反馈接近程度，不揭示实际能力。',
       ...(role ? { referenceContext: { amnesiacRole: role, amnesiacAbility: ability?.text ?? '' } } : {}),
     });
     if (!ctx.ability.active || !ctx.self.alive) return;

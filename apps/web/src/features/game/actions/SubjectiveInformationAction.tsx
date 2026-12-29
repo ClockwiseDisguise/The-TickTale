@@ -1,7 +1,7 @@
 import type { RoomTime } from '../roomTime';
 import { useState } from 'react';
 import type { GameInformation } from '@ticktale/core';
-import { GuessRuling, guessFeedbackType, rulingPrompt } from '../amnesiac/Feedback';
+import { GuessRuling, guessFeedbackType } from '../amnesiac/Feedback';
 import { isStoryteller, type NightAction, type RoomSnapshot } from '../model';
 import type { SendCommand } from '../panels/types';
 import { journalRoleName, renderInformation } from '../journal/journalRendering';
@@ -13,6 +13,7 @@ import type { BeginSelection } from '../selection/types';
 import { PlayerSelection } from '../selection/SelectionChoices';
 import { playerName } from '../text/playerName';
 import { GameText } from '../text/GameText';
+import { resolveOwnerRoleId } from './abilityOwnership';
 import { informationConstraint, informationOverrideNote } from './informationEffects';
 
 const key = (message: GameInformation) => JSON.stringify(message);
@@ -40,7 +41,7 @@ export function SubjectiveInformationAction({ action, snapshot, send, now, begin
   const team = fisherman?.alignment === 'good' ? '善良阵营' : '邪恶阵营';
   const description = fisherman ? fisherman.truthPolicy === 'helpful' ? `请给渔夫一条能帮助${team}获胜的建议。` : '请给渔夫一条行动建议。'
     : kind === 'artistAnswer' ? '你会怎样回答艺术家的问题？'
-    : kind === guessFeedbackType ? rulingPrompt
+    : kind === guessFeedbackType ? resolveOwnerRoleId(action, snapshot.secretSeats) ? '请判断猜测与实际能力有多接近。' : null
     : kind === 'abilityMalfunctionCount' ? reference && form?.policy !== 'truthful' ? '要告诉数学家几人？'
       : '自上个黎明以来，有几名其他玩家的能力因其他角色而未正常生效？'
     : kind === 'generalAdvantage' ? '哪一方占优？'

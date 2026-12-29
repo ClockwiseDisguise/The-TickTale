@@ -59,7 +59,7 @@ it('现场展示失忆者线索及反馈时不补上能力来源', () => {
   expect(lines.textContent).toMatch(/一条提示.*另一条提示/);
   expect(lines.textContent).not.toContain('博学者');
   const result = heldResult({ type: 'amnesiacFeedback', question: '我能保护别人', feedback: 'correct' }, 'monk');
-  expect(result.textContent).toMatch(/我能保护别人.*猜中.*你准确地猜出了自己的能力/);
+  expect(result.textContent).toMatch(/我能保护别人.*完全正确.*你准确地猜出了自己的能力/);
   expect(result.textContent).not.toContain('僧侣');
 });
 

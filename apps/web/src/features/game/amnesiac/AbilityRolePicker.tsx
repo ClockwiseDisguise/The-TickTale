@@ -6,6 +6,7 @@ import { Modal } from '../../../shared/ui/Modal';
 import type { NightAction, RoomSnapshot } from '../model';
 import { FactionRoleName } from '../text/GameText';
 import { AbilityLibrary } from '../selection/AbilityLibrary';
+import './amnesiac.css';
 
 type Props = {
   snapshot: Pick<RoomSnapshot, 'script' | 'phase'>;
@@ -37,6 +38,7 @@ export function AbilityRolePicker(props: Props) {
       {selected ? <><RoleIcon role={selected} size={36} /><span id={selectionId}>{selected.name}</span>更换</>
         : <><BookOpen size={18} />{props.label}</>}
     </button>
+    {selected && <p className="amnesiac-ability" aria-live="polite">{selected.text}</p>}
     {open && <AbilityDialog {...props} close={() => setOpen(false)} />}
   </>;
 }

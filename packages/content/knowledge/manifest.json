@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-29.1",
+  "version": "wiki-2026-12-29.2",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -1982,7 +1982,7 @@
     "roles/Zealot.json": "c183fc52f261a69219ef60d28685851d15dc86e8ee6d82a29a3216f93c7f1e56",
     "roles/Wraith.json": "6df4fc74506e3e0fc387611070835cb8b3f35f687ff5bafe1991665999e41a67",
     "roles/Riot.json": "4d4ff38eb041513534d6550db46691a62429b26acf839271f107eacf0d286dba",
-    "roles/Amnesiac.json": "d90e34f8c2160ab6cf9a27d145a0c6deae4cbe6a6a54751b0b1820186f6b14e5",
+    "roles/Amnesiac.json": "f7eeea743439e03123aae1c2fe6dd446b682c46ee9130bdd3ea6b9e07f59e2dd",
     "roles/Atheist.json": "4f1beaec9a596ab3f594b093c3c778201a6e011c319f37724a27835be198519a",
     "roles/Banxian.json": "9d3ad2744703904411e0d350c006b6c916e263918389d2968ce7713b545c11a6",
     "roles/Bianlianshi.json": "1f21ba019faa75a2b04125793128a39b2d90a41d021f2d73910b4452990a19f5",
@@ -2040,5 +2040,5 @@
     "role-catalogue": "87754851e48459dbbdee53b2ee2a13805cfe68ef414fc4c0b54967cf8b9121cd",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "6a1a03e791342cd0a9da672bf2eb34d5fe1752b6df970251541e21e1e0293646"
+  "sha256": "3518a50aedc193710b38b5379bd6512f6d2a71fae8ff1cfd2d3d57df6d7e457c"
 }
