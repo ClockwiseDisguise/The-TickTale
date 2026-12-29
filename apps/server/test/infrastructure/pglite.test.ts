@@ -76,17 +76,52 @@ describe('account HTTP API with the in-process PGlite database', () => {
       const store = container.feedback;
       const add = (id: string) => store.add({ userId, displayName, id, content: id, kind: 'role', status: 'pending', createdAt: 1 });
       expect((await Promise.all(['a', 'b', 'c', 'd'].map(add))).sort()).toEqual(['full', 'ok', 'ok', 'ok']);
-      const [item] = (await store.list(userId, 0, true, false)).items;
+      const [item] = (await store.list(userId, { mine: true, admin: false })).items;
       const id = item!.id;
       await Promise.all([store.like(id, userId, true), store.like(id, userId, true)]);
-      expect((await store.list(userId, 0, false, false)).items[0]).toMatchObject({ likes: 1, liked: true });
-      expect(await store.mark(id, 'done')).toBe('ok');
+      expect((await store.list(userId, { mine: false, admin: false })).items[0]).toMatchObject({ likes: 1, liked: true });
+      const owner = { id: userId, admin: false };
+      const other = { id: 'other', admin: false };
+      const fields = { kind: 'bug', content: 'edited' } as const;
+      expect(await store.edit(id, other, fields)).toBe('forbidden');
+      expect(await store.remove(id, other)).toBe('forbidden');
+      expect(await store.mark(id, 'needsInfo')).toBe('ok');
+      expect(await store.edit(id, owner, fields)).toBe('ok');
+      expect(await store.list(userId, { mine: true, admin: false, status: 'needsInfo' }))
+        .toMatchObject({ pending: 3, items: [{ ...fields, likes: 1 }] });
+      expect(await store.mark(id, 'duplicate')).toBe('ok');
       expect(await add('extra')).toBe('ok');
       expect(await store.mark(id, 'pending')).toBe('full');
       expect(await store.block(userId, true)).toBe('ok');
-      expect(await store.remove(id)).toBe('ok');
-      expect((await store.list(userId, 0, false, true)).bans).toEqual([{ userId, displayName }]);
+      expect(await store.edit(id, owner, fields)).toBe('blocked');
+      expect(await store.edit(id, { ...other, admin: true }, fields)).toBe('ok');
+      expect(await store.remove(id, owner)).toBe('ok');
+      expect((await store.list(userId, { mine: false, admin: true })).bans).toEqual([{ userId, displayName }]);
       expect(await add('blocked')).toBe('blocked');
+      await store.block(userId, false);
+      await store.mark('extra', 'done');
+      for (let i = 0; i < 16; i++) {
+        expect(await add('old-' + i)).toBe('ok');
+        await store.mark('old-' + i, 'done');
+      }
+      const filters = { mine: true, admin: false, kind: 'role', status: 'done' } as const;
+      await store.like('extra', userId, true);
+      for (const sort of ['likes', 'oldest'] as const) {
+        const page = await store.list(userId, { ...filters, sort });
+        expect(page.items[0]?.id).toBe('extra');
+        const next = await store.list(userId, { ...filters, sort, before: page.items.at(-1) });
+        expect(next.items).toHaveLength(2);
+        expect(new Set([...page.items, ...next.items].map(row => row.id)).size).toBe(17);
+      }
+      const first = await store.list(userId, { mine: false, admin: false });
+      expect(first.more).toBe(true);
+      const anchor = first.items.at(-1)!;
+      const remaining = (await store.list(userId, { before: anchor, mine: false, admin: false })).items;
+      expect(remaining).toHaveLength(4);
+      await store.remove(anchor.id, owner);
+      await store.remove(first.items[0]!.id, owner);
+      expect(await store.add({ userId, displayName, id: 'new', content: 'new', kind: 'bug', status: 'pending', createdAt: 2 })).toBe('ok');
+      expect((await store.list(userId, { before: anchor, mine: false, admin: false })).items).toEqual(remaining);
     } finally { await container.close(); }
   }, 30_000);
   it('uses the injected clock for durable account services and session expiration', async () => {

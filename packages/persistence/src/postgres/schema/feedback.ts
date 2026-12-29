@@ -7,7 +7,7 @@ export const feedback = pgTable('feedback', {
   userId: user(),
   kind: text('kind', { enum: ['feature', 'bug', 'role'] }).notNull(),
   content: text('content').notNull(),
-  status: text('status', { enum: ['pending', 'working', 'done', 'declined'] }).notNull(),
+  status: text('status', { enum: ['pending', 'working', 'needsInfo', 'done', 'duplicate', 'declined'] }).notNull(),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
 }, t => [index('feedback_user_status').on(t.userId, t.status), index('feedback_time').on(t.createdAt, t.id)]);
 

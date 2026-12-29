@@ -1,6 +1,7 @@
 import { Activity, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, LogOut } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
+import { LobbyLoading } from '../../features/lobby3d/LobbyLoading';
 import { AppHeader } from './AppHeader';
 import type { FriendsTab } from '../../features/friends/FriendsPage';
 import { LobbyNotice, NoticeProvider } from '../../features/notices/Notices';
@@ -307,7 +308,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
           onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} onManual={() => navigate('join', true)} notify={notify} />
           : authPage && authContent(page)}
       /> : page === 'about' ? <AboutPage onBack={goBack} onWelcome={account ? () => navigate('welcome') : undefined} /> : <>
-        {lobby3D && account && <Suspense fallback={<main className="loading-screen"><LoadingDots label="正在前往大厅…" /></main>}><LobbyPage3D profile={account} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
+        {lobby3D && account && <Suspense fallback={<main className="loading-screen"><LobbyLoading progress={0} /></main>}><LobbyPage3D profile={account} activeRoom={activeRoom} onNavigate={navigate} onResume={resume} onEnterSimulation={onEnterSinglePlayer} onLogout={() => setLogoutStep(1)} /></Suspense>}
         {page === 'welcome' && account && <WelcomePage profile={account} transport={{ updateProfile: remoteUpdateProfile }} onUpdate={updateProfile} notify={notify} locked={account.tutorialSeen !== true}
           onBack={goBack} onStay={() => finishWelcome('lobby')} />}
         {page === 'admin' && account && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在读取后台…" fill /></main>}><AdminPage profile={account} onHome={goBack} /></Suspense>}

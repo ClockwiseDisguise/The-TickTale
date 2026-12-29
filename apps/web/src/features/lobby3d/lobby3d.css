@@ -412,9 +412,6 @@
   .lobby3d-detail, .lobby3d-detail * { animation: none; }
 }
 
-.lobby3d-loading { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; color: rgba(247, 242, 230, 0.7); pointer-events: none; }
-.lobby3d-loading .loading-state { min-block-size: 0; }
-.lobby3d-loading .loading-state__label { color: rgba(247, 242, 230, 0.62); }
 .lobby3d-note {
   position: absolute;
   top: calc(clamp(16px, 2.6vw, 30px) + 56px);
