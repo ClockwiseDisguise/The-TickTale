@@ -47,11 +47,13 @@ it('jumps to a section on the first table-of-contents click without resetting sc
   render(<WikiPage onHome={() => {}} />);
   const scrollTo = vi.mocked(window.scrollTo);
   scrollTo.mockClear();
+  const entries = history.length;
   const contents = screen.getByRole('navigation', { name: '本页目录' });
   fireEvent.click(within(contents).getByRole('link', { name: /伪装建议/ }));
   const heading = screen.getByRole('heading', { name: '伪装成调查员' });
   await waitFor(() => expect(document.activeElement).toBe(heading));
   expect(location.hash).toBe('#wiki/Investigator?section=bluff');
+  expect(history.length).toBe(entries);
   expect(heading.scrollIntoView).toHaveBeenCalled();
   expect(scrollTo).not.toHaveBeenCalled();
 });

@@ -9,7 +9,6 @@ import { allowPageAutoFocus } from '../../shared/mobileInput';
 import { Modal } from '../../shared/ui/Modal';
 import { RoomEntrySteps } from '../../shared/ui/RoomEntrySteps';
 import { HttpFailure } from '../../shared/network';
-import { hasPreviousView } from '../../shared/viewHistory';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
 import type { Notify } from '../../shared/ui/useToast';
 import { useCountdown } from './useCountdown';
@@ -92,7 +91,7 @@ export function RoomForm({ creating, profile, onProfile, onLogin, onNavigate, on
   }
   function enterCreated(room: RoomEntry) { setRedirectAt(0); onEnterRoom(room); }
   return <main className="account-main room-entry-page">
-    <button type="button" className="back-link" onClick={() => { if (hasPreviousView()) history.back(); else onNavigate('identity'); }}><ArrowLeft size={16} />返回进入方式</button>
+    <button type="button" className="back-link" onClick={() => onNavigate('identity')}><ArrowLeft size={16} />返回进入方式</button>
     <div className="room-entry-layout">
       <div className="room-entry-copy">
         <span className="eyebrow">{creating ? 'SET THE SCENE' : 'YOUR SEAT AWAITS'}</span>

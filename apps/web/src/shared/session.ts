@@ -8,3 +8,10 @@ export function readSessionProfile(): UserProfile | null {
   try { const saved = JSON.parse(browserStorage()?.getItem(SESSION_KEY) ?? 'null'); return saved && Object.keys(saved).length === 1 && validProfile(saved.profile) ? saved.profile : null; } catch { return null; }
 }
 export function readAuthorizedRoom(): RoomEntry | null { const profile = readSessionProfile(); const room = readActiveRoom(); return room && profile && room.profile.id === profile.id ? { ...room, profile } : null; }
+
+/** 旧历史条目不能借用当前账号的另一间房。 */
+export function routedRoom(): RoomEntry | null {
+  if (!location.hash.startsWith('#room/')) return null;
+  const room = readAuthorizedRoom();
+  return room && location.hash === '#room/' + encodeURIComponent(room.id) ? room : null;
+}

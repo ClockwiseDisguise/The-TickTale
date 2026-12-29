@@ -1,3 +1,4 @@
+import { navigateView } from '../../shared/viewHistory';
 import { createRoomTime } from './roomTime';
 import { useRoomSelection } from './selection/useRoomSelection';
 import { useRoomPanels } from './room/useRoomPanels';
@@ -274,7 +275,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   }, [snapshot.network.connection, snapshot.storytellerKind, snapshot.rolesDealt]);
 
   function goToFeedback() {
-    const open = onFeedback ?? (() => { location.hash = 'feedback'; });
+    const open = onFeedback ?? (() => { navigateView({ accountPage: 'feedback' }, '#feedback'); });
     if (snapshot.storytellerKind !== undefined && (snapshot.phase === 'setup' || snapshot.phase === 'finished')) open();
     else confirm('前往反馈广场', '当前对局仍会保留，未提交的内容需重新录入。可从大厅返回房间。', open);
   }

@@ -52,10 +52,13 @@ it('uses captcha login, closed registration and room keys in the original accoun
  fireEvent.change(screen.getByLabelText(/^用户名/),{target:{value:'player2'}});fireEvent.change(screen.getByLabelText(/^密码/),{target:{value:'explicit password'}});fireEvent.change(screen.getByLabelText('验证码'),{target:{value:'ABCD'}});fireEvent.click(screen.getByRole('button',{name:'登录钟楼'}));
  await screen.findByText('欢迎回来，玩家2', undefined, { timeout: 5000 });
  expect(document.querySelector('.clock-dial')).toBe(clock);
+ const lobbyState = history.state;
  fireEvent.click(screen.getByRole('tab',{name:'联机对局'}));
  fireEvent.click(await screen.findByRole('button',{name:/联机对局/}));fireEvent.click(screen.getByRole('button',{name:'加入房间'}));
  fireEvent.change(screen.getByPlaceholderText('输入 6 位房间 ID'),{target:{value:'123456'}});fireEvent.change(screen.getByLabelText(/^房间密钥/),{target:{value:'secret42'}});fireEvent.click(screen.getByRole('button',{name:'加入房间'}));await screen.findByRole('heading',{name:'原对局页面 · player'});
  expect(JSON.parse(sessionStorage.getItem(ACTIVE_ROOM_KEY)!)).not.toHaveProperty('roomKey');fireEvent.click(screen.getByRole('button',{name:'返回大厅'}));await screen.findByRole('button',{name:'返回房间'});
+ expect(location.hash).toBe('#lobby');
+ expect(history.state).toEqual(lobbyState);
 }, 15_000);
 
 it('restores the active room from the server on a device without a local room cache', async () => {
@@ -218,4 +221,21 @@ it('tells members when the host dissolves the room',async()=>{
  expect(screen.getByText('房间已解散，已返回大厅。').closest('.toast')).toBeTruthy();
  expect(screen.queryByRole('dialog')).toBeNull();
  expect(sessionStorage.getItem(ACTIVE_ROOM_KEY)).toBeNull();
+});
+
+it('does not open a different cached room for an old room URL', async () => {
+  const cached = { ...profile, avatar: undefined };
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: cached }));
+  sessionStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ id: room.id, title: room.title, viewer: 'player', profile: cached, mode: 'joined' }));
+  history.replaceState({}, '', '#room/654321');
+  const fetcher = vi.fn(async (path: string) => {
+    if (path === '/api/auth/me') return new Response(JSON.stringify(profile));
+    if (path === '/api/rooms/mine') return new Response(JSON.stringify({ activeRoom: null }));
+    throw new Error(path);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<App />);
+  await screen.findByText('欢迎回来，玩家2');
+  expect(location.hash).toBe('#lobby');
+  expect(fetcher.mock.calls.map(([path]) => path)).not.toContain('/api/rooms/123456');
 });

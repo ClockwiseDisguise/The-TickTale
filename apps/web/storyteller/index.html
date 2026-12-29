@@ -19,23 +19,22 @@
       #guest-boot {
         position: fixed; inset: 0; display: grid; place-content: center; gap: 12px;
         text-align: center; font: 14px/1.6 system-ui, sans-serif;
-        background: #eee9d8; color: #695e4d;
+        --surface: #eee9d8; --gold: #856128; --gold-bright: #a26e1c;
+        background: var(--surface); color: #695e4d; justify-items: center;
       }
-      [data-theme="dark"] #guest-boot { background: #20262a; color: #f2f3ef; }
+      [data-theme="dark"] #guest-boot {
+        --surface: #20262a; --gold: #e3c18d; --gold-bright: #f4d69e; color: #f2f3ef;
+      }
       #guest-boot a { color: inherit; padding: 10px; }
-      #guest-boot::before {
-        content: ""; justify-self: center; width: 6px; height: 6px; border-radius: 50%;
-        background: currentColor; box-shadow: -14px 0, 14px 0;
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        html:not([data-reduce-motion]) #guest-boot::before { animation: guest-pulse 1s ease-in-out infinite alternate; }
-      }
-      @keyframes guest-pulse { from { opacity: .35; } to { opacity: 1; } }
+      #guest-boot .loading-emblem { width: min(260px, 90vw); }
     </style>
   </head>
   <body class="guest-table">
     <div id="root">
       <main id="guest-boot">
+        <span class="loading-emblem" aria-hidden="true">
+          <svg width="89" viewBox="-50 -60 100 120" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></svg>
+        </span>
         <span id="guest-status" role="status">正在准备线下说书…</span>
         <a id="guest-retry" href="" hidden>重新加载</a>
       </main>

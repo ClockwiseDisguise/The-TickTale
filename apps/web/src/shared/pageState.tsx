@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { replaceView } from './viewHistory';
+import { replaceView, subscribeView } from './viewHistory';
 
 const ViewScope = createContext<string | undefined>(undefined);
 export function ViewStateProvider({ scope, children }: { scope?: string; children: ReactNode }) {
@@ -43,9 +43,7 @@ export function useHashTab<T extends string>(page: string, parse: (hash: string)
     const sync = () => {
       if (location.hash.slice(1).split(/[/?]/)[0] === page) setTab(parse(location.hash) ?? fallback);
     };
-    window.addEventListener('popstate', sync);
-    window.addEventListener('hashchange', sync);
-    return () => { window.removeEventListener('popstate', sync); window.removeEventListener('hashchange', sync); };
+    return subscribeView(sync);
   }, [page, parse, fallback]);
   function change(next: T) {
     setTab(next);
