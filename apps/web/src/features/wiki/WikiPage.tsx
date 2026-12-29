@@ -7,7 +7,8 @@ import { ViewportRoleIcon } from '../../shared/roles/RoleIcon';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { MotionTabs } from '../../shared/motion';
-import { pushView, replaceView, subscribeView } from '../../shared/viewHistory';
+import { navigateView, pushView, replaceView, subscribeView } from '../../shared/viewHistory';
+import { roleFeedbackHash } from '../feedback/feedbackLinks';
 import { RoleWikiPage } from './RoleWikiPage';
 import { RuleWikiArticle } from './RuleWikiArticle';
 import { ScriptWikiIndex } from './ScriptWikiIndex';
@@ -19,6 +20,8 @@ import type { WikiTab } from './wikiLinks';
 import './wiki.css';
 
 const categories = Object.keys(CATEGORY_NAMES) as Category[];
+// 独立阅读包不包含主应用，需从线上站点进入登录流程。
+const appRoot = import.meta.env.MODE === 'wiki-reading' ? 'https://ticktale.online/' : '/';
 const ROLES = GAME_ROLES.map(role => ({ ...role, name: wikiRoleTitle(role.id), text: wikiAbilityText(role.id) }));
 const roleGroups = categories.map(category => ({ category, roles: ROLES.filter(role => role.category === category) }));
 const isEvilCategory = (category: Category) => category === 'minion' || category === 'demon';
@@ -143,7 +146,14 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
             {roleGroups.map(({ category: id, roles }) => <button key={id} type="button" data-category={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{CATEGORY_NAMES[id]}<span>{roles.length}</span></button>)}
           </div>
         </div>
-        <p className="wiki-count" role="status">找到 {count} 个角色</p>
+        <div className="wiki-count">
+          <span role="status">找到 {count} 个角色</span>
+          <a href={offline ? appRoot + roleFeedbackHash : roleFeedbackHash} onClick={event => {
+            if (offline || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            navigateView({ accountPage: 'feedback' }, roleFeedbackHash);
+          }}>去反馈广场建议添加角色<ChevronRight size={14} aria-hidden="true" /></a>
+        </div>
         {count === 0
           ? <div className="wiki-empty">
             <EmptyState icon={<Search size={30} />} title="没有找到匹配的角色" description="换个关键词，或清除类别筛选。" />

@@ -185,7 +185,8 @@
 }
 .wiki-filters > button[aria-pressed='true'] span { color: var(--wiki-tone); opacity: .95; }
 
-.wiki-count { margin: 0 0 20px; color: var(--subtle); font-size: .84rem; font-variant-numeric: tabular-nums; }
+.wiki-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0 0 20px; color: var(--subtle); font-size: .84rem; font-variant-numeric: tabular-nums; }
+.wiki-count > a { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; color: var(--gold-bright); text-underline-offset: .2em; }
 
 /* Editorial group headings & calm, grounded role cards */
 .wiki-group + .wiki-group { margin-top: 44px; }
@@ -460,8 +461,8 @@
 .wiki-source-error .button { margin-top: 6px; }
 
 @media (max-width: 900px) {
-  .wiki-toolbar { flex-direction: column; align-items: stretch; }
-  .wiki-search-box { max-width: none; }
+  .wiki-toolbar { flex-flow: column nowrap; align-items: stretch; }
+  .wiki-search-box { flex: none; max-width: none; }
   .wiki-article__layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .wiki-toc { position: static; order: -1; max-height: none; }
   .wiki-role-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
@@ -477,8 +478,7 @@
   .wiki-page .wiki-tabs { margin-bottom: 14px; }
   .wiki-toolbar { gap: 10px; margin-bottom: 12px; }
   .wiki-search-box { height: 40px; }
-  .wiki-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; padding-bottom: 2px; }
-  .wiki-filters::-webkit-scrollbar { display: none; }
+  .wiki-filters { gap: 6px; padding-bottom: 2px; }
   .wiki-filters > button { flex: 0 0 auto; white-space: nowrap; height: 34px; min-height: 34px; padding: 0 10px; gap: 4px; font-size: .8125rem; }
   .wiki-count { margin-bottom: 12px; }
   .wiki-group + .wiki-group { margin-top: 28px; }
