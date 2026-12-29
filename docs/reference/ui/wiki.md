@@ -21,7 +21,7 @@
 
 ## 数据分层与覆盖口径
 
-当前[清单](../../../packages/content/knowledge/manifest.json)版本为 `wiki-2026-12-28.4`。更新时以 `manifest.version` 和 `coverage` 为准。
+当前[清单](../../../packages/content/knowledge/manifest.json)版本为 `wiki-2026-12-29.1`。更新时以 `manifest.version` 和 `coverage` 为准。
 
 | 数据 | 负责的事实 |
 | --- | --- |

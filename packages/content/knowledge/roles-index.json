@@ -1209,7 +1209,7 @@
     "id": "Eviltwin",
     "name": "邪恶双子",
     "category": "minion",
-    "text": "你与一名善良玩家知道彼此是谁。如果善良双子被处决，邪恶获胜。双方存活时善良不能获胜。",
+    "text": "你与一名对立阵营的玩家互相知道对方是什么角色。如果其中善良玩家被处决，邪恶阵营获胜。如果你们都存活，善良阵营无法获胜。",
     "edition": "base",
     "source": {
       "url": "https://clocktower-wiki.gstonegames.com/index.php?title=%E9%95%9C%E5%83%8F%E5%8F%8C%E5%AD%90&oldid=6145",
