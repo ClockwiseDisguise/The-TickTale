@@ -166,7 +166,7 @@
 .game-app .field input, .game-app .field textarea, .game-app .field select { min-height: 42px; padding: 8px 10px; line-height: 1.5; }
 .settings-panel > .game-section:first-of-type { padding-top: 0; }
 .settings-panel > .game-section + .game-section { margin-top: 4px; }
-body.guest-table .setup-seats > .button-row:has(> button + button) {
+.settings-panel .setup-seats > .button-row:has(> button + button) {
   container-type: inline-size;
   gap: 8px 6px;
   & > .setup-seat-editor { flex-basis: 100%; }
