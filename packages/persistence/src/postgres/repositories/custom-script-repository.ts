@@ -4,17 +4,20 @@ import type {
   ImportCustomScriptResult, RemoveCustomScriptRefResult, UpdateCustomScriptInput, UpdateCustomScriptResult,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
+import { publicationInfo } from '@ticktale/accounts';
+import { createPostgresScriptPool } from './script-pool.js';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from '../schema/index.js';
 
-const { accountScriptPreferences: preferences, customScriptRefs: refs, customScripts: scripts } = schema;
+const { accountScriptPreferences: preferences, customScriptRefs: refs, customScripts: scripts, scriptPublications: publications } = schema;
 type ScriptRow = typeof scripts.$inferSelect;
 
 /** 全部写入先按账号串行，再按需锁定剧本行，避免保存偏好时与移除、写时复制交错。 */
 const accountLock = (accountId: AccountId) => sql`select pg_advisory_xact_lock(hashtext(${accountId}))`;
 
 const toRecord = (row: ScriptRow): CustomScriptRecord => ({
+  ...(row.origin && { origin: row.origin }),
   id: row.id,
   creatorId: row.creatorAccountId,
   name: row.name,
@@ -44,6 +47,7 @@ export function createPostgresCustomScriptRepository<TResult extends PgQueryResu
   };
 
   return {
+    pool: createPostgresScriptPool(database, accountLock),
     async getPreferences(accountId) {
       const [row] = await database.select({ favorites: preferences.favorites, pinned: preferences.pinned })
         .from(preferences).where(eq(preferences.accountId, accountId));
@@ -72,14 +76,20 @@ export function createPostgresCustomScriptRepository<TResult extends PgQueryResu
     },
     async listMine(accountId, options) {
       const rows = await database
-        .select({ script: scripts })
+        .select({ script: scripts, publication: {
+          id: publications.id, revision: publications.revision, status: publications.status, description: publications.description,
+        } })
         .from(scripts)
         .innerJoin(refs, and(eq(refs.scriptId, scripts.id), eq(refs.accountId, accountId)))
+        .leftJoin(publications, and(eq(publications.sourceId, scripts.id), eq(publications.publisherId, accountId)))
         .orderBy(desc(scripts.updatedAt), desc(scripts.id))
         .offset(options.offset)
         .limit(options.limit);
       const counts = await countRefs(rows.map((row) => row.script.id));
-      return rows.map((row) => ({ script: toRecord(row.script), refCount: counts.get(row.script.id) ?? 0 }));
+      return rows.map((row) => ({
+        script: toRecord(row.script), refCount: counts.get(row.script.id) ?? 0,
+        ...(row.publication && { publication: publicationInfo(row.publication) }),
+      }));
     },
     async find(scriptId) {
       const [row] = await database
@@ -174,6 +184,7 @@ export function createPostgresCustomScriptRepository<TResult extends PgQueryResu
         }
 
         const [copy] = await tx.insert(scripts).values({
+          origin: script.origin,
           id: input.copyId,
           creatorAccountId: input.accountId,
           name: input.name,
@@ -186,6 +197,8 @@ export function createPostgresCustomScriptRepository<TResult extends PgQueryResu
         }).returning();
         await tx.insert(refs).values({ scriptId: input.copyId, accountId: input.accountId, createdAt: input.updatedAt });
         await tx.delete(refs).where(and(eq(refs.scriptId, input.scriptId), eq(refs.accountId, input.accountId)));
+        await tx.update(publications).set({ sourceId: input.copyId })
+          .where(and(eq(publications.publisherId, input.accountId), eq(publications.sourceId, input.scriptId)));
         await tx.update(preferences).set({
           favorites: sql`array_replace(${preferences.favorites}, ${input.scriptId}, ${input.copyId})`,
           pinned: sql`array_replace(${preferences.pinned}, ${input.scriptId}, ${input.copyId})`,

@@ -16,6 +16,7 @@ import { handleAuthRoutes } from './routes/auth.js';
 import { handleFriendsRoutes } from './routes/friends.js';
 import { handleRoomsRoutes } from './routes/rooms.js';
 import { handleScriptsRoutes } from './routes/scripts.js';
+import { handleScriptPool } from './routes/script-pool.js';
 import { handleSinglePlayerRoutes } from './routes/single-player.js';
 import { createGuestRoutes } from './routes/guest-storyteller.js';
 import { handleSystemRoutes } from './routes/system.js';
@@ -66,6 +67,7 @@ export function createHttpHandler(deps: HttpDependencies): (req: IncomingMessage
     if (await handleAdminRoutes(route, deps, adminLimiter)) return;
     if (await handleFriendsRoutes(route, deps, friendsLimiter)) return;
     if (await handleScriptsRoutes(route, deps, scriptsLimiter)) return;
+    if (await handleScriptPool(route, deps, scriptsLimiter)) return;
     if (await handleRoomsRoutes(route, deps, roomLimiter)) return;
     sendError(res, 404, 'invalid-request', 'not found');
   }

@@ -16,6 +16,7 @@ export * from './rest/single-player.js';
 export * from './rest/friends.js';
 export * from './rest/notices.js';
 export * from './rest/scripts.js';
+export * from './rest/script-pool.js';
 export * from './rest/admin.js';
 export * from './errors.js';
 export * from './envelope.js';

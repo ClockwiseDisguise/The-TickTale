@@ -32,6 +32,8 @@ export interface CustomScriptListInput {
 
 /** 对外投影；held 表示当前账号是否持有引用，持有即可编辑、删除与房间选用。 */
 export interface CustomScriptView {
+  readonly origin?: CustomScriptRecord['origin'];
+  readonly publication?: CustomScriptSummary['publication'];
   readonly id: string;
   readonly name: string;
   readonly roles: readonly RoleId[];
@@ -86,7 +88,9 @@ export function createCustomScriptService(deps: CustomScriptServiceDeps): Custom
     const creatorIds = [...new Set(rows.map(row => row.script.creatorId))];
     const creators = creatorIds.length > 0 ? await deps.accounts.findMany(creatorIds) : [];
     const names = new Map(creators.map(account => [account.id, account.displayName]));
-    return rows.map(({ script, refCount }) => ({
+    return rows.map(({ script, refCount, publication }) => ({
+      ...(script.origin && { origin: script.origin }),
+      ...(publication && { publication }),
       id: script.id,
       name: script.name,
       roles: script.roles,

@@ -228,6 +228,7 @@ describe('account HTTP API with the in-process PGlite database', () => {
       bubbleThemes: container.bubbleThemes,
       cardBacks: container.cardBacks,
       customScripts: container.customScripts,
+      scriptPool: container.scriptPool,
       captcha,
       logger: silentLogger,
     }));

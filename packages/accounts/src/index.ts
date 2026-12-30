@@ -14,6 +14,7 @@ export type {
   RegistrationInput,
 } from './account-service.js';
 export { AccountError } from './errors.js';
+export * from './script-pool.js';
 export type { AccountErrorCode } from './errors.js';
 export { INVITATION_CODE_LENGTH, normalizeInvitationCode } from './invitations/invitation-code.js';
 export type { InvitationCode, InvitationCodeKind } from './invitations/invitation-code.js';

@@ -63,6 +63,9 @@ const messages: Partial<Record<ApiErrorCode, string>> = {
   'script-not-found': '剧本不存在或已删除',
   'script-forbidden': '没有权限操作该剧本',
   'script-limit-reached': '剧本数量已达上限',
+  'script-unplayable': '请移除不可用角色，并确保至少有一种人数可开局。',
+  'publication-limit-reached': '公开剧本已达上限，请先撤回一部再发布。',
+  'publication-removed': '该剧本已由管理员下架，无法重新发布。',
 };
 
 /** Never forward domain messages, database failures, stack traces or submitted input. */

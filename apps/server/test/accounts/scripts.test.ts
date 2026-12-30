@@ -52,6 +52,88 @@ const errorCode = (result: CallResult): unknown =>
   (result.body?.error as { code?: unknown } | undefined)?.code;
 
 describe('custom script HTTP API', () => {
+  it('公开池只展示主动发布的快照，按可用人数和角色筛选，更新、撤回与个人库隔离', async () => {
+    const { login, call } = await start();
+    const owner = await login('traveler');
+    const reader = await login('player1');
+    const pool = '/api/script-pool';
+    const source = await call(owner.cookie, 'POST', '/api/scripts', {
+      name: '钟声', roles: ['chef', 'empath', 'soldier', 'poisoner', 'imp'], minPlayers: 5, maxPlayers: 15,
+    });
+    const script = source.body!.script as { id: string; updatedAt: number };
+    const publish = { action: 'publish', sourceId: script.id, sourceUpdatedAt: script.updatedAt, previous: 0, description: '五人试局' };
+    expect((await call('', 'GET', pool)).body!.items).toEqual([]);
+    expect((await call('', 'POST', pool, publish)).status).toBe(401);
+    expect((await call(reader.cookie, 'POST', pool, publish)).status).toBe(403);
+    expect((await call(owner.cookie, 'POST', pool, publish)).status).toBe(200);
+    expect((await call(owner.cookie, 'POST', pool, publish)).status).toBe(409);
+    const page = (await call('', 'GET', pool + '?players=5&role=imp&q=traveler')).body!;
+    expect(page.items).toMatchObject([{ revision: 1, snapshot: { name: '钟声', playable: [5] }, mine: false }]);
+    expect(JSON.stringify(page)).not.toContain(script.id);
+    expect(JSON.stringify(page)).not.toContain(owner.id);
+    const id = (page.items as { id: string }[])[0]!.id;
+    expect((await call('', 'GET', pool + '?players=6')).body!.items).toEqual([]);
+    expect((await call('', 'GET', pool + '?role=monk')).body!.items).toEqual([]);
+    expect((await call('', 'GET', pool + '?scope=mine')).status).toBe(401);
+    const collect = { action: 'collect', id, revision: 1 };
+    expect((await call(reader.cookie, 'POST', pool, collect)).status).toBe(200);
+    expect((await call(reader.cookie, 'POST', pool, collect)).status).toBe(200);
+    const changed = (await call(owner.cookie, 'PATCH', '/api/scripts/' + script.id, { name: '新钟声' })).body!.script as { updatedAt: number };
+    expect((await call(reader.cookie, 'GET', pool)).body!.items).toMatchObject([
+      { snapshot: { name: '钟声' }, collections: 1, collected: true },
+    ]);
+    expect((await call(owner.cookie, 'POST', pool, { ...publish, previous: 1, sourceUpdatedAt: changed.updatedAt })).status).toBe(200);
+    expect((await call(reader.cookie, 'POST', pool, collect)).status).toBe(409);
+    expect((await call(reader.cookie, 'POST', pool, { ...collect, revision: 2 })).status).toBe(200);
+    await call(owner.cookie, 'DELETE', '/api/scripts/' + script.id);
+    expect((await call(owner.cookie, 'GET', pool + '?scope=mine')).body!.items).toMatchObject([{ id, revision: 2, collections: 1 }]);
+    const withdraw = { action: 'withdraw', id, revision: 2 };
+    expect((await call(reader.cookie, 'POST', pool, withdraw)).status).toBe(403);
+    expect((await call(owner.cookie, 'POST', pool, withdraw)).status).toBe(200);
+    expect((await call('', 'GET', pool)).body!.items).toEqual([]);
+    expect((await call(reader.cookie, 'POST', pool, { ...collect, revision: 2 })).status).toBe(404);
+    const library = (await call(reader.cookie, 'GET', '/api/scripts')).body!.items;
+    expect(library).toHaveLength(2);
+    expect(library).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: '钟声', origin: { author: 'traveler', publisher: 'traveler', publicationId: id, revision: 1 } }),
+      expect.objectContaining({ name: '新钟声' }),
+    ]));
+  });
+
+  it('公开前核验角色和人数，仅管理员能处理举报并下架，发布者无法直接覆盖下架状态', async () => {
+    const { login, call, server } = await start();
+    await server.services.administration.setRoleByUsername('observer', 'admin');
+    const admin = await login('observer');
+    const owner = await login('traveler');
+    const reader = await login('player1');
+    const pool = '/api/script-pool';
+    const publish = async (roles: string[]) => {
+      const source = await server.services.customScripts.create(owner.id, { name: '新稿', roles, minPlayers: 5, maxPlayers: 5 });
+      return { action: 'publish', sourceId: source.id, sourceUpdatedAt: source.updatedAt, previous: 0, description: '' };
+    };
+    const roles = ['chef', 'empath', 'soldier', 'poisoner', 'imp'];
+    for (const invalid of [['imp'], [...roles, 'unknown']]) {
+      expect(errorCode(await call(owner.cookie, 'POST', pool, await publish(invalid)))).toBe('script-unplayable');
+    }
+    const input = await publish(roles);
+    expect((await call(owner.cookie, 'POST', pool, input)).status).toBe(200);
+    const { id, revision } = ((await call('', 'GET', pool)).body!.items as { id: string; revision: number }[])[0]!;
+    const report = { id, revision, action: 'report', reason: 'spam' };
+    await call(reader.cookie, 'POST', pool, report);
+    await call(reader.cookie, 'POST', pool, report);
+    expect((await call(reader.cookie, 'GET', pool + '?scope=reported')).status).toBe(403);
+    expect(JSON.stringify((await call('', 'GET', pool)).body)).not.toContain('spam');
+    expect((await call(admin.cookie, 'GET', pool + '?scope=reported')).body!.items).toMatchObject([{ reports: { spam: 1 } }]);
+    const takedown = { action: 'takedown', id, revision };
+    expect((await call(owner.cookie, 'POST', pool, takedown)).status).toBe(403);
+    expect((await call(admin.cookie, 'POST', pool, takedown)).status).toBe(200);
+    expect((await call('', 'GET', pool)).body!.items).toEqual([]);
+    expect(errorCode(await call(owner.cookie, 'POST', pool, { ...input, previous: 1 }))).toBe('publication-removed');
+    expect((await call(owner.cookie, 'GET', '/api/scripts')).body!.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: input.sourceId, publication: expect.objectContaining({ status: 'removed' }) }),
+    ]));
+  });
+
   it('protects preferences and preserves an explicit empty list across logins', async () => {
     const { login, call, server } = await start();
     const path = '/api/scripts/preferences';

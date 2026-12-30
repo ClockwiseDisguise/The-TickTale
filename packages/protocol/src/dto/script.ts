@@ -24,6 +24,13 @@ export const customScriptNameSchema = z.string().refine((value) => {
 
 /** 自定义剧本投影；held 表示当前账号是否持有引用（能否编辑、删除与房间选用）。 */
 export const customScriptSchema = z.strictObject({
+  origin: z.strictObject({
+    publicationId: identifierSchema, revision: z.number().int().positive(), author: z.string(), publisher: z.string(),
+  }).optional(),
+  publication: z.strictObject({
+    id: identifierSchema, revision: z.number().int().positive(), description: z.string(),
+    status: z.enum(['published', 'withdrawn', 'removed']),
+  }).optional(),
   id: identifierSchema,
   name: customScriptNameSchema,
   roles: z.array(customScriptRoleIdSchema).min(1).max(100),

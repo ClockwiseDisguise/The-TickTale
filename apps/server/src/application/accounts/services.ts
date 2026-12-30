@@ -40,6 +40,7 @@ export interface AccountServices {
   readonly bubbleThemes: BubbleThemeService;
   readonly cardBacks: CardBackService;
   readonly customScripts: CustomScriptService;
+  readonly scriptPool: CustomScriptRepository['pool'];
 }
 
 export interface AccountServiceOptions {
@@ -180,5 +181,6 @@ export function createAccountServices(
       return valid && account?.status === 'active';
     },
     accounts, sessions, friends, gameStats, administration, invitationCodes, admissions, aiPresets, aiSettings, aiTrial, avatarFrames, bubbleThemes, cardBacks, customScripts,
+    scriptPool: options.customScriptRepository.pool,
   };
 }

@@ -1,4 +1,5 @@
 import type { AccountId, AiModelCapabilities, RoleId } from '@ticktale/core';
+import type { ScriptOrigin, ScriptPoolRepository, ScriptPublication } from './script-pool.js';
 import type { Account, AccountRole, AccountStatus, RecordsVisibility } from './account.js';
 import type { SessionRecord } from './session/session.js';
 
@@ -243,6 +244,7 @@ export interface AiPresetRepository {
 
 /** 自定义剧本本体；roles 保存后端 RoleId，creatorId 只用于展示与统计。 */
 export interface CustomScriptRecord {
+  readonly origin?: ScriptOrigin;
   readonly id: string;
   readonly creatorId: AccountId;
   readonly name: string;
@@ -274,6 +276,7 @@ export interface CustomScriptListOptions {
 
 /** 列表与详情共用的投影：refCount 是引用总量（含创建者）。 */
 export interface CustomScriptSummary {
+  readonly publication?: ScriptPublication;
   readonly script: CustomScriptRecord;
   readonly refCount: number;
 }
@@ -308,6 +311,7 @@ export type UpdateCustomScriptResult =
  * 保证归零删除与写时复制不会互相踩踏。
  */
 export interface CustomScriptRepository {
+  readonly pool: ScriptPoolRepository;
   /** 未设置时返回 undefined，显式清空后保留空数组。 */
   getPreferences(accountId: AccountId): Promise<ScriptPreferencesRecord | undefined>;
   /** 原子检查所有非内置收藏的持有权并整体替换。移除与写时复制在各自的事务内同步维护偏好。 */

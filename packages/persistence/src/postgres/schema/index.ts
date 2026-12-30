@@ -5,7 +5,7 @@ export { aiPresets } from './ai-presets.js';
 export { avatarFrames } from './avatar-frames.js';
 export { bubbleThemes } from './bubble-themes.js';
 export { cardBacks } from './card-backs.js';
-export { accountScriptPreferences, customScriptRefs, customScripts } from './custom-scripts.js';
+export { accountScriptPreferences, customScriptRefs, customScripts, scriptPublications, scriptPoolActivity } from './custom-scripts.js';
 export { accountAiSettings } from './ai-settings.js';
 export { accountAiTrialUsage, aiTrialAttempts, aiTrialConfig, aiTrialDailyUsage } from './ai-trial.js';
 export { invitationCodes } from './invitation-codes.js';

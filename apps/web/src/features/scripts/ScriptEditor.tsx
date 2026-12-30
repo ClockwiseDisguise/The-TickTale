@@ -185,8 +185,10 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
     {(view.sheet?.count ?? 1) > 1 ? '下载本张' : '导出 PNG'}
   </button>;
   const storage = local && !draftError && <span className="script-editor__saved" role="status">{dirty ? '草稿已自动保存在本机' : '仅保存在当前浏览器'}</span>;
-  const origin = source && <p className="script-editor__source" role="status">
+  const origin = source ? <p className="script-editor__source" role="status">
     {source.state === 'loading' ? '正在确认副本来源…' : source.state === 'deleted' ? '原剧本已被删除' : source.state === 'found' ? `副本来源：${source.name}` : '副本来源'}（来源 id {script?.derivedFromId}）
+  </p> : script?.publication?.status === 'published' && <p className="script-editor__source" role="status">
+    保存只修改个人库。要更新公共版，请返回剧本库选择「更新发布」。
   </p>;
   const status = minProblem ? '请检查人数' : unavailable.length ? '有不可用角色' : !roles.length ? '查看基础配比'
     : playerLabel ? playerLabel + '可配' : maxPlayers ? '手动配角' : '查看角色缺口';
@@ -317,7 +319,8 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
     </>}>
       {local ? <p>将删除本机的「{script.name}」及其草稿，无法恢复。</p> : script.refCount > 1
         ? <p>该剧本仍被 {script.refCount} 人引用，只会从你的库中移除；其他引用者不受影响。</p>
-        : <p>你是最后一个引用者，移除后「{script.name}」将被彻底删除，无法恢复。</p>}
+        : <p>你是最后一个引用者，移除后「{script.name}」的个人库原稿将被删除，无法恢复。</p>}
+      {script.publication?.status === 'published' && <p>公共版仍会保留。如需撤回，请前往「公共共享池 → 我的发布」。</p>}
     </Modal>}
   </section>;
 }

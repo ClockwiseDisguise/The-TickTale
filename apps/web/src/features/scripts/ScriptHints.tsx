@@ -5,6 +5,10 @@ import { CATEGORY_NAMES, workshopRole, type WorkshopRole } from './roles';
 
 export function playableRange(feasibility: ScriptFeasibility | null) {
   const counts = feasibility?.players.filter(entry => entry.playable).map(entry => entry.players) ?? [];
+  return playerCountLabel(counts);
+}
+
+export function playerCountLabel(counts: readonly number[]) {
   const ranges: string[] = [];
   for (let i = 0; i < counts.length; i++) {
     const start = counts[i];

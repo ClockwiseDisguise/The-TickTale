@@ -1,6 +1,7 @@
 import type { AccountId, RoleId } from '@ticktale/core';
+import type { ReportReason, ScriptOrigin, ScriptPublication, ScriptSnapshot } from '@ticktale/accounts';
 import { sql } from 'drizzle-orm';
-import { bigint, check, index, integer, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { accounts } from './accounts.js';
 
 const SAFE_INTEGER = sql`9007199254740991`;
@@ -19,6 +20,7 @@ export const accountScriptPreferences = pgTable('account_script_preferences', {
  * 指针；引用归零时物理删除。内置剧本仍由代码定义，不写入此表。
  */
 export const customScripts = pgTable('custom_scripts', {
+  origin: jsonb('origin').$type<ScriptOrigin>(),
   id: text('id').primaryKey(),
   creatorAccountId: text('creator_account_id').$type<AccountId>().notNull(),
   name: text('name').notNull(),
@@ -51,3 +53,27 @@ export const customScriptRefs = pgTable('custom_script_refs', {
   index('custom_script_refs_account_created_idx').on(table.accountId, table.createdAt),
   check('custom_script_refs_created_at_safe', sql`${table.createdAt} between 0 and ${SAFE_INTEGER}`),
 ]);
+
+/** 原稿可能早于公开版删除。sourceId 只在发布者自己的库中关联，不设级联删除。 */
+export const scriptPublications = pgTable('script_publications', {
+  id: text('id').primaryKey(),
+  publisherId: text('publisher_id').$type<AccountId>().notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  sourceId: text('source_id').notNull(),
+  snapshot: jsonb('snapshot').$type<ScriptSnapshot>().notNull(),
+  description: text('description').notNull(),
+  revision: integer('revision').notNull(),
+  status: text('status').$type<ScriptPublication['status']>().notNull(),
+  publishedAt: bigint('published_at', { mode: 'number' }).notNull(),
+}, t => [
+  uniqueIndex('script_publications_source').on(t.publisherId, t.sourceId),
+  index('script_publications_time').on(t.status, t.publishedAt, t.id),
+  check('script_publications_status', sql`${t.status} in ('published', 'withdrawn', 'removed') and ${t.revision} > 0`),
+]);
+
+/** 收录人数跨版本去重，与用户手上是否还留着某一版分开计算。 */
+export const scriptPoolActivity = pgTable('script_pool_activity', {
+  publicationId: text('publication_id').notNull().references(() => scriptPublications.id, { onDelete: 'cascade' }),
+  accountId: text('account_id').$type<AccountId>().notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  collected: boolean('collected').notNull().default(false),
+  report: text('report').$type<ReportReason>(),
+}, t => [primaryKey({ columns: [t.publicationId, t.accountId] })]);

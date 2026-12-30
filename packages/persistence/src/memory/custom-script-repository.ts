@@ -4,9 +4,11 @@ import type {
   ImportCustomScriptResult, RemoveCustomScriptRefResult, ScriptPreferencesRecord, UpdateCustomScriptInput, UpdateCustomScriptResult,
 } from '@ticktale/accounts';
 import type { AccountId } from '@ticktale/core';
+import { publicationInfo } from '@ticktale/accounts';
+import { createMemoryScriptPool } from './script-pool.js';
 
 const keyOf = (scriptId: string, accountId: AccountId): string => `${scriptId}\u0000${accountId}`;
-const clone = (script: CustomScriptRecord): CustomScriptRecord => ({ ...script, roles: [...script.roles] });
+const clone = (script: CustomScriptRecord): CustomScriptRecord => structuredClone(script);
 
 /**
  * 单进程内存实现。每个方法在同步段落内完成判重、计数与写入，
@@ -38,8 +40,17 @@ export function createInMemoryCustomScriptRepository(): CustomScriptRepository {
   };
   const summary = (script: CustomScriptRecord): CustomScriptSummary =>
     ({ script: clone(script), refCount: countRefs(script.id) });
+  const heldScripts = (accountId: AccountId) => [...refs.values()].flatMap(ref =>
+    ref.accountId === accountId ? [scripts.get(ref.scriptId)!] : []);
+  function add(script: CustomScriptRecord) {
+    if (scripts.has(script.id)) throw new Error('custom script already exists');
+    scripts.set(script.id, clone(script));
+    refs.set(keyOf(script.id, script.creatorId), { scriptId: script.id, accountId: script.creatorId, createdAt: script.createdAt });
+  }
+  const { pool, bySource } = createMemoryScriptPool(heldScripts, add);
 
   return {
+    pool,
     async getPreferences(accountId) {
       const current = preferences.get(accountId);
       return current && structuredClone(current);
@@ -52,14 +63,13 @@ export function createInMemoryCustomScriptRepository(): CustomScriptRepository {
       return 'saved';
     },
     async listMine(accountId, options) {
-      return [...refs.values()]
-        .filter((ref) => ref.accountId === accountId)
-        .flatMap((ref) => {
-          const script = scripts.get(ref.scriptId);
-          return script ? [summary(script)] : [];
-        })
-        .sort((left, right) => right.script.updatedAt - left.script.updatedAt || right.script.id.localeCompare(left.script.id))
-        .slice(options.offset, options.offset + options.limit);
+      return heldScripts(accountId)
+        .sort((left, right) => right.updatedAt - left.updatedAt || right.id.localeCompare(left.id))
+        .slice(options.offset, options.offset + options.limit)
+        .map(script => {
+          const publication = bySource(accountId, script.id);
+          return { ...summary(script), ...(publication && { publication: publicationInfo(publication) }) };
+        });
     },
     async find(scriptId) {
       const script = scripts.get(scriptId);
@@ -67,9 +77,7 @@ export function createInMemoryCustomScriptRepository(): CustomScriptRepository {
     },
     async create(script, limit): Promise<CreateCustomScriptResult> {
       if (countAccountRefs(script.creatorId) >= limit) return 'limit-reached';
-      if (scripts.has(script.id)) throw new Error('custom script already exists');
-      scripts.set(script.id, clone(script));
-      refs.set(keyOf(script.id, script.creatorId), { scriptId: script.id, accountId: script.creatorId, createdAt: script.createdAt });
+      add(script);
       return 'created';
     },
     async importRef(scriptId, accountId, createdAt, limit): Promise<ImportCustomScriptResult> {
@@ -106,6 +114,7 @@ export function createInMemoryCustomScriptRepository(): CustomScriptRepository {
 
       if (scripts.has(input.copyId)) throw new Error('custom script already exists');
       const copy: CustomScriptRecord = {
+        ...(script.origin && { origin: script.origin }),
         id: input.copyId,
         creatorId: input.accountId,
         name: input.name,
@@ -120,6 +129,8 @@ export function createInMemoryCustomScriptRepository(): CustomScriptRepository {
       refs.delete(keyOf(input.scriptId, input.accountId));
       refs.set(keyOf(copy.id, input.accountId), { scriptId: copy.id, accountId: input.accountId, createdAt: input.updatedAt });
       replacePreference(input.accountId, input.scriptId, copy.id);
+      const publication = bySource(input.accountId, input.scriptId);
+      if (publication) publication.sourceId = copy.id;
       return { status: 'copied', script: clone(copy), refCount: 1 };
     },
     async hasRef(scriptId, accountId) {

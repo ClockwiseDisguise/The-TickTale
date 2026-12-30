@@ -31,6 +31,7 @@ export const apiErrorCodeSchema = z.enum([
   'invalid-bubble-theme', 'bubble-theme-not-found', 'bubble-theme-disabled',
   'invalid-card-back', 'card-back-not-found', 'card-back-disabled',
   'script-not-found', 'script-forbidden', 'script-limit-reached',
+  'script-unplayable', 'publication-limit-reached', 'publication-removed',
 ]);
 export const apiErrorSchema = z.strictObject({ code: apiErrorCodeSchema, message: z.string().min(1).max(256), retryAfterMs: z.number().int().nonnegative().optional() });
 export const errorResponseSchema = z.strictObject({ error: apiErrorSchema });

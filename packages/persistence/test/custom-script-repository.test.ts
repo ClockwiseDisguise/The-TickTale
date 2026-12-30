@@ -89,6 +89,59 @@ describe('custom script repositories', () => {
     });
     afterAll(async () => { await database?.client.close(); });
 
+    it('按账号串行收录，分叉迁移发布入口，原稿和收录副本都能独立编辑', async () => {
+      await database.client.exec(`
+        INSERT INTO accounts (id, username, email, display_name, password_hash, status, created_at)
+        VALUES ('writer', 'writer', 'writer@example.com', 'Writer', 'test', 'active', 1000),
+               ('reader', 'reader', 'reader@example.com', 'Reader', 'test', 'active', 1000)
+      `);
+      const repo = createPostgresCustomScriptRepository(database.db);
+      const writer = { id: account('writer'), admin: false };
+      const reader = { id: account('reader'), admin: false };
+      const original = script('personal', { creatorId: writer.id });
+      await repo.create(original, LIMIT);
+      const entry = {
+        id: 'published', publisherId: writer.id, sourceId: original.id, status: 'published' as const,
+        revision: 1, description: '', publishedAt: 1200,
+        snapshot: { name: original.name, roles: original.roles, minPlayers: 5, maxPlayers: 7, author: 'Writer', publisher: 'Writer', playable: [5, 7] },
+      };
+      expect(await repo.pool.publish({ entry, previous: 0, limit: LIMIT, sourceUpdatedAt: 1000 })).toBe('ok');
+      const page = { offset: 0, limit: 12, sort: 'popular', scope: 'all' } as const;
+      expect((await repo.pool.list(undefined, { ...page, players: 6 })).items).toHaveLength(0);
+      expect((await repo.pool.list(reader, { ...page, q: 'writ', players: 7, role: 'spy' })).items).toMatchObject([{ mine: false }]);
+      const target = { id: entry.id, revision: 1 };
+      const collect = { ...target, action: 'collect', limit: 1, now: 1300 } as const;
+      expect(await Promise.all(['first', 'second'].map(copyId => repo.pool.act(reader, { ...collect, copyId })))).toEqual(['ok', 'ok']);
+      const copies = await repo.listMine(reader.id, page);
+      expect(copies).toHaveLength(1);
+      expect(copies[0]!.script.origin?.publicationId).toBe(entry.id);
+      await repo.pool.act(reader, { ...target, action: 'report', reason: 'spam' });
+      expect((await repo.pool.list(reader, page)).items).toMatchObject([{ collections: 1, collected: true, reported: true }]);
+      const admin = { ...writer, admin: true };
+      const flagged = { ...page, scope: 'reported' as const };
+      expect((await repo.pool.list(admin, flagged)).items).toMatchObject([{ reports: { spam: 1 } }]);
+      await repo.pool.act(admin, { ...target, action: 'dismiss' });
+      expect((await repo.pool.list(admin, flagged)).items).toHaveLength(0);
+      await repo.importRef(original.id, reader.id, 1400, LIMIT);
+      await repo.update({ scriptId: original.id, accountId: writer.id, copyId: 'fork', name: '新版',
+        roles: original.roles, minPlayers: 5, maxPlayers: 7, updatedAt: 1500 });
+      expect(await repo.listMine(writer.id, page)).toMatchObject([{ script: { id: 'fork' }, publication: { id: entry.id } }]);
+      expect((await repo.pool.list(undefined, page)).items[0]?.snapshot.name).toBe(original.name);
+      await repo.removeRef(copies[0]!.script.id, reader.id);
+      expect(await repo.pool.act(reader, { ...collect, copyId: 'full' })).toBe('library-full');
+      expect(await repo.pool.act(reader, { ...collect, limit: 2, copyId: 'again' })).toBe('ok');
+      expect(await repo.pool.act(writer, { ...target, action: 'withdraw' })).toBe('ok');
+      expect((await repo.pool.list(undefined, page)).items).toHaveLength(0);
+      expect((await repo.find('again'))?.script.name).toBe(original.name);
+      const next = {
+        entry: { ...entry, sourceId: 'fork', revision: 2, snapshot: { ...entry.snapshot, name: '新版' } },
+        previous: 1, sourceUpdatedAt: 1500, limit: LIMIT,
+      };
+      expect(await repo.pool.publish(next)).toBe('conflict');
+      expect(await repo.pool.publish({ ...next, restoring: true })).toBe('ok');
+      expect((await repo.pool.list(reader, page)).items).toMatchObject([{ revision: 2, collected: false, collections: 1 }]);
+    });
+
     it('persists preferences through edits and removals, scoped to the account', async () => {
       await database.client.exec(`
         INSERT INTO accounts (id, username, email, display_name, password_hash, status, created_at)

@@ -344,7 +344,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
           onNavigate={next => navigate(next, true)} onProfile={acceptIdentity} onLogin={openLogin}
           onEnterRoom={enterRoom} onResume={resume} onRefreshActiveRoom={refreshActiveRoom} activeRoom={activeRoom} notify={notify} />}
         {formPage === 'scripts' && <Suspense fallback={<main className="account-main loading-page"><LoadingDots label="正在进入剧本工坊…" fill /></main>}>
-          <ScriptWorkshopPage guest={!account} onHome={goBack} />
+          <ScriptWorkshopPage guest={!account} admin={account?.role === 'admin'} accountId={account?.id} onLogin={openLogin} onHome={goBack} />
         </Suspense>}
       </Activity>
     </Suspense>
