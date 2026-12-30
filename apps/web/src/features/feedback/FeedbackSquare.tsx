@@ -4,6 +4,7 @@ import { feedbackKinds, feedbackStatuses, feedbackSorts, type FeedbackQuery, typ
 import { http, HttpFailure } from '../../shared/http';
 import { AccountPageHeader } from '../../shared/ui/AccountPageHeader';
 import { Modal } from '../../shared/ui/Modal';
+import { roleFeedbackHash } from './feedbackLinks';
 import './feedback.css';
 
 type Kind = keyof typeof feedbackKinds;
@@ -74,6 +75,9 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
       if (signal?.aborted) return;
       setVoteErrors({});
       setPage(result);
+      if (signal && location.hash === roleFeedbackHash && !result.blocked && result.pending < result.limit) {
+        setEditor({ kind: 'role', content: '' });
+      }
       setQuery(options);
       setMine(own);
       setCursors(history);

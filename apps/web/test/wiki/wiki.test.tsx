@@ -157,6 +157,11 @@ it('restores the user guide tab from a url hash', async () => {
   expect(location.hash).toBe('#wiki/guide');
 });
 
+it('links standalone readers to the main app for role suggestions', () => {
+  render(<WikiPage offline />);
+  expect(screen.getByText('去反馈广场建议添加角色').getAttribute('href')).toBe('/#feedback/role');
+});
+
 it('reads a script and follows role links back to the script and index offline', async () => {
   render(<WikiPage offline />);
   fireEvent.click(screen.getByRole('tab', { name: /剧本图鉴/ }));

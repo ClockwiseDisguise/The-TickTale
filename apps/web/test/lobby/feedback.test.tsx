@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mockDialogMethods } from '../fixtures/dialog';
+import { profile } from '../fixtures/snapshots';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FeedbackSquare } from '../../src/features/feedback/FeedbackSquare';
 import { App } from '../../src/app/App';
@@ -8,6 +9,34 @@ import { SESSION_KEY } from '../../src/shared/session';
 
 beforeEach(mockDialogMethods);
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); history.replaceState({}, '', '/'); });
+
+it('keeps the role suggestion destination when asking visitors to sign in', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.stubGlobal('BroadcastChannel', undefined);
+  vi.stubGlobal('fetch', async () => Response.json({}, { status: 401 }));
+  history.replaceState({}, '', '#feedback/role');
+  render(<App />);
+  await waitFor(() => expect(location.hash).toBe('#login'));
+  expect(history.state.authTarget).toBe('#feedback/role');
+});
+
+it('opens a role suggestion from the wiki without publishing it', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.stubGlobal('BroadcastChannel', undefined);
+  history.replaceState({}, '', '#wiki');
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile }));
+  const requests = vi.fn(async (path: string, _init?: RequestInit) => {
+    if (path === '/api/auth/me') return Response.json({ ...profile, avatar: null });
+    if (path.startsWith('/api/notices')) return Response.json({ now: Date.now(), notices: [] });
+    return Response.json({ items: [], pending: 0, limit: 3, blocked: false });
+  });
+  vi.stubGlobal('fetch', requests);
+  render(<App />);
+  fireEvent.click(await screen.findByText('去反馈广场建议添加角色', {}, { timeout: 4000 }));
+  expect(location.hash).toBe('#feedback/role');
+  expect((await screen.findByLabelText('反馈类型') as HTMLSelectElement).value).toBe('role');
+  expect(requests.mock.calls.some(([path, init]) => path.startsWith('/api/feedback') && init?.method === 'POST')).toBe(false);
+});
 
 it('skips unchanged cards while drafting, voting and selecting a moderation target', async () => {
   const items = Array.from({ length: 15 }, (_, i) => ({

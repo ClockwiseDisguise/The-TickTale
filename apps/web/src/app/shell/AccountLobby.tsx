@@ -23,6 +23,7 @@ import { remoteActiveRoom } from '../../features/lobby/roomsApi';
 import { remoteCurrentProfile } from '../../shared/sessionApi';
 import { HttpFailure } from '../../shared/network';
 import { backView, pushView, replaceView, resetView, subscribeView } from '../../shared/viewHistory';
+import { roleFeedbackHash } from '../../features/feedback/feedbackLinks';
 import { readRoomInvite } from '../../shared/roomInviteLink';
 
 const ProfilePage = lazy(() => import('../../features/account/ProfilePage').then(module => ({ default: module.ProfilePage })));
@@ -50,7 +51,7 @@ function authDestination() {
   if (!isAuthPage(hashPage()) || typeof path !== 'string') return;
   const page = path.slice(1).split('/')[0] as AccountPage;
   if (!pages.includes(page) || isAuthPage(page) || page === 'invite') return;
-  if (path !== '#' + page && !/^#(?:wiki|admin|settings)[/][a-zA-Z0-9_-]+(?:[/][a-zA-Z0-9_-]+)?$/.test(path)) return;
+  if (path !== '#' + page && path !== roleFeedbackHash && !/^#(?:wiki|admin|settings)[/][a-zA-Z0-9_-]+(?:[/][a-zA-Z0-9_-]+)?$/.test(path)) return;
   return { page, path, back: history.state?.authBack === true };
 }
 function hashPage(): AccountPage | undefined {
@@ -62,6 +63,7 @@ function roomInviteToken() { return readRoomInvite(location.hash) ?? ''; }
 function pageHash(target: AccountPage, requestedHash?: string | null): string {
   const raw = location.hash.slice(1);
   const base = raw.split('?')[0] ?? '';
+  if (target === 'feedback' && (location.hash === roleFeedbackHash || requestedHash === roleFeedbackHash)) return roleFeedbackHash;
   if (target === 'invite' && readRoomInvite(location.hash) !== undefined) return location.hash;
   if (target === 'lobby' && /^#notices(?:\/|$)/u.test(location.hash)) return location.hash;
   if (target === 'wiki' || target === 'settings' || target === 'admin') {
@@ -108,7 +110,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
   const account = profile?.guest ? null : profile;
   const [friendsTab, setFriendsTab] = useState<FriendsTab>('friends');
   useEffect(() => { if (page !== 'friends') setFriendsTab('friends'); }, [page]);
-  const requestedPageHash = useRef<string | null>(restored?.path ?? (['wiki', 'settings', 'admin'].includes(hashPage() ?? '') ? location.hash : null));
+  const requestedPageHash = useRef<string | null>(restored?.path ?? (['wiki', 'settings', 'admin', 'feedback'].includes(hashPage() ?? '') ? location.hash : null));
   const channelRef = useRef<BroadcastChannel | null>(null);
   const { notify } = useToast();
   const firstRender = useRef(true);
