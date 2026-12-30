@@ -38,16 +38,16 @@ describe('seat ring', () => {
     expect(Boolean(view.container.querySelector('.table-view--mobile-list'))).toBe(list);
   });
 
-  it.each([14, 15])('arranges %i seats clockwise around the long table', count => {
+  it.each([
+    { count: 14, pairs: [[14, 1], [13, 2], [12, 3], [11, 4], [10, 5], [9, 6], [8, 7]] },
+    { count: 15, pairs: [[15, 2], [14, 3], [13, 4], [12, 5], [11, 6], [10, 7], [9, 8]] },
+  ])('arranges $count seats clockwise around the long table', ({ count, pairs }) => {
     const { container } = renderRing(count);
     const seats = Array.from(container.querySelectorAll<HTMLElement>('.seat-position'));
-    const positions = seats.map(seat => [seat.dataset.tableSide, seat.style.gridRow]);
-    expect(positions[0]).toEqual(['center', '1']);
-    for (let i = 1; i < count / 2; i++) {
-      expect(positions[i]).toEqual(['right', String(i + 1)]);
-      expect(positions[count - i]).toEqual(['left', String(i + 1)]);
-    }
-    if (count === 14) expect(positions[7]).toEqual(['center', '8']);
+    const seatAt = (side: string, row: number) => seats.findIndex(seat => seat.dataset.tableSide === side && seat.style.gridRow === String(row)) + 1;
+    const firstRow = count === 14 ? 1 : 2;
+    if (count === 15) expect(seatAt('center', 1)).toBe(1);
+    expect(pairs.map((_, i) => [seatAt('left', firstRow + i), seatAt('right', firstRow + i)])).toEqual(pairs);
   });
 
   it('keeps the long table and its seat actions while picking players', () => {

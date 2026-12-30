@@ -18,7 +18,7 @@
 
 - **外围页面**保留文档滚动，短屏能到页脚和提交按钮。经典大厅的钟盘与卡宽由[局部样式](../../features/lobby/clock-lobby.css)和舞台测量共同决定。勿把登录表单固定在钟盘上。
 - **房间**用 `100dvh` 工作区。桌面两栏独立滚动，窄屏只显示底栏选中的逻辑面板。窄屏顶栏、底栏和选择栏分别为 40px、56px 和 52px，600px 及以下分别为 44px、48px 和 44px。顶栏和底栏另计安全区。长桌在底部为选择栏预留空间。
-- **座位**由 [SeatRing](../../features/game/seats/SeatRing.tsx) 统一渲染。[seatLayout](../../features/game/seats/seatLayout.ts) 按可用宽高计算圆桌。窄屏未指定偏好时 [seatView](../../features/game/seats/seatView.ts) 从 13 座起使用长桌，1 号居中，沿右列向下、左列向上顺时针排列，偶数局对座在底部居中。600px 及以下提供圆桌与长桌的快捷切换。选人时保持当前布局。
+- **座位**由 [SeatRing](../../features/game/seats/SeatRing.tsx) 统一渲染。[seatLayout](../../features/game/seats/seatLayout.ts) 按可用宽高计算圆桌。窄屏未指定偏好时 [seatView](../../features/game/seats/seatView.ts) 从 13 座起使用长桌。偶数局左右两列等分，1 号在右上角。奇数局 1 号在顶部居中，其余座位等分。座号沿右列向下、左列向上顺时针排列。600px 及以下提供圆桌与长桌的快捷切换。选人时保持当前布局。
 - **聊天**由 [ChatPanel](../../features/game/panels/ChatPanel.tsx)维护访问过的对话。列表和消息各自滚动，隐藏面不能接收操作或误读消息。手机打开会话再返回，分别保留阅读位置和输入草稿。
 - **单设备**的[工作区](../../features/single-player/SimulationWorkspace.tsx)在普通模拟桌面显示左侧身份控制，窄屏收进抽屉。线下说书使用单一主持工作区，没有切换玩家的侧栏。[局部样式](../../features/single-player/single-player.css)负责外围容器。
 
