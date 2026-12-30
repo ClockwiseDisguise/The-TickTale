@@ -333,6 +333,10 @@ it('returns a completed player selection to the retained action card and submits
   expect(finish.disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: '1号，玩家1' }));
   expect(finish.disabled).toBe(true);
+  navigate('日志');
+  const journal = screen.getByRole('dialog', { name: '全局日志' });
+  fireEvent.click(within(journal).getByRole('button', { name: '返回选择' }));
+  expect(screen.getByRole('button', { name: '1号，玩家1', pressed: true })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^2号，玩家2/ }));
   expect(finish.disabled).toBe(false);
   fireEvent.click(finish);

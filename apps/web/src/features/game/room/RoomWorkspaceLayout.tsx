@@ -89,7 +89,8 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   const exitGuest = useGuestExit();
   const host = isStoryteller(snapshot);
   const controls = useLive();
-  const journalEnabled = !!controls && host && active && !tour && !publicDeclarationOpen && !controls.isShielded();
+  const journalEnabled = active && !tour && !publicDeclarationOpen
+    && (controls ? host && !controls.isShielded() : isCompactViewport && selection?.kind === 'players');
   const [journalSource, setJournalSource] = useState<string>();
   useEffect(() => { if (!journalEnabled) setJournalSource(undefined); }, [journalEnabled]);
   const openSelectionJournal = journalEnabled && selection ? () => setJournalSource(selection.title) : undefined;
@@ -153,7 +154,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   const displayedTab = tour?.tab ?? dynamicTab;
   const displayedTabs = !tour ? tabs : live ? liveRoomTabs(displayed).flatMap(id => storytellerTabs.filter(tab => tab.id === id)) : storytellerTabs;
 
-  return <OpenSelectionJournal.Provider value={journalEnabled ? setJournalSource : undefined}>
+  return <OpenSelectionJournal.Provider value={controls && journalEnabled ? setJournalSource : undefined}>
     {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest && live ? '线下说书' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
       customTitle={customTitle} details={mobileDetails} settings={<>{headerAction}<VoiceBar mobile />{settings}</>}

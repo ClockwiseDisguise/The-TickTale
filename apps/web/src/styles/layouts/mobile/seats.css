@@ -94,6 +94,15 @@
 .settlement-table-result strong { font-family: var(--font-display); font-size: 1.125rem; white-space: nowrap; }
 .settlement-table-result span { font-size: .8125rem; }
 /* 长桌沿用圆桌的座位和操作。每行的头像朝外，名字和身份朝向桌内。 */
+.game-box--static:has(.table-view--mobile-list) .game-box__heading > :is(.game-panel-summary, .mobile-selection-banner) {
+  min-height: 28px;
+  padding-block: 1px;
+  align-items: center;
+}
+/* 操作栏出现时占用预留的桌尾空间。短屏优先保证每行的最小高度。 */
+.game-workspace:not(:has(> .mobile-selection-dock)) .game-box--static .table-view--mobile-list .seat-ring-viewport {
+  padding-bottom: var(--mobile-room-dock-height);
+}
 .table-view--mobile-list .seat-ring-viewport { overflow: hidden auto; }
 .table-view--mobile-list .settlement-table-result { display: none; }
 .seat-list-nomination { margin-block: 6px; font-size: .8125rem; }
@@ -103,7 +112,8 @@
   grid-auto-rows: minmax(50px, 1fr);
   column-gap: 12px;
   width: 100% !important;
-  height: 100% !important;
+  height: auto !important;
+  min-height: 100%;
   padding-inline: 4px;
 }
 .table-view--mobile-list .seat-ring .seat-position {
@@ -168,9 +178,8 @@
 .table-quick-view { display: none; }
 
 @media (max-height: 700px) {
-  .table-view--mobile-list { padding-block: 2px; }
-  .table-view--mobile-list .seat-ring-viewport { margin-top: 2px; }
-  .game-box--selecting:has(.table-view--mobile-list) .game-tabs--table { display: none; }
+  .table-view--mobile-list { padding-block: 1px; }
+  .table-view--mobile-list .seat-ring-viewport { margin-top: 0; }
 }
 
 @media (max-width: 600px) {

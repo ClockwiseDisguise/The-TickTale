@@ -386,7 +386,12 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 .game-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 210px; padding: 24px; text-align: center; }
 
 @media (max-width: 600px) {
-  .game-app { --mobile-header-height: calc(44px + var(--mobile-header-inset)); }
+  .game-app {
+    --mobile-header-height: calc(44px + var(--mobile-header-inset));
+    --mobile-room-nav-height: calc(48px + env(safe-area-inset-bottom));
+    --mobile-room-dock-height: 44px;
+  }
+  .mobile-selection-dock { padding-block: 3px; }
   .mobile-room-header__info h1 { font: 500 .9375rem/1.4 var(--font-body); }
   .mobile-room-header__phase .game-clock > strong, .game-app .game-clock > strong { font-weight: 500; }
   .game-box__heading .game-tabs--table > button {
