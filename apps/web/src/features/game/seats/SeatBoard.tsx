@@ -27,10 +27,10 @@ export function useSeatBoard(count: number, compact?: boolean) {
   return { viewportRef, layout, ringStyle };
 }
 
-export function SeatViewToggle({ list, onChange }: { list: boolean; onChange(view: SeatView): void }) {
+export function SeatViewToggle({ list, listLabel = '列表', onChange }: { list: boolean; listLabel?: string; onChange(view: SeatView): void }) {
   return <div className="table-quick-view" role="group" aria-label="座位布局快捷切换">
     <button type="button" aria-pressed={!list} onClick={() => onChange('circle')}>圆桌</button>
-    <button type="button" aria-pressed={list} onClick={() => onChange('list')}>列表</button>
+    <button type="button" aria-pressed={list} onClick={() => onChange('list')}>{listLabel}</button>
   </div>;
 }
 

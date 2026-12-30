@@ -27,7 +27,7 @@ const STEP_NAMES: Record<WelcomeStep, string> = {
 };
 
 const SPOTS: readonly Spot[] = [
-  { id: 'seats', target: 'seats', panel: 'role', title: '圆桌与座位', body: '每局游戏适合 5–15 人游玩，人数不足时可由 AI 补齐。座位以环形或列表排布，环坐身旁的既可能是同伴，也可能是敌人。' },
+  { id: 'seats', target: 'seats', panel: 'role', title: '圆桌与座位', body: '每局游戏适合 5–15 人游玩，人数不足时可由 AI 补齐。手机上可以切换圆桌和长桌，两种布局的座号都按顺时针排列。' },
   { id: 'tabs', target: 'tabs', panel: 'role', title: '右侧页签', body: '「我的角色」显示身份与夜晚行动卡，「提名投票」发起提名与举手，「聊天室」有公聊、私聊与邪恶方小群，「全局日志」按时间记录公开事件与你的能力，「公开声明」在白天公开使用角色能力。' },
   { id: 'role', target: 'role', panel: 'role', title: '我的角色', body: '你只会看到自己的角色与能力，身份不会公开。入夜后，这里会出现只属于你的行动卡。' },
   { id: 'vote', target: 'vote', panel: 'vote', title: '提名与投票', body: '白天可以在「提名投票」里选择提名对象，查看票数和处决门槛。指针顺时针计票，在你的票确定前，你可以随时举手或放下。' },

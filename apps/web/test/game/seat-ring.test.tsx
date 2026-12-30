@@ -38,17 +38,32 @@ describe('seat ring', () => {
     expect(Boolean(view.container.querySelector('.table-view--mobile-list'))).toBe(list);
   });
 
-  it('uses the circle while picking a player and restores the saved list layout afterward', () => {
-    const props = { snapshot: hostSnapshot(), seatView: 'list' as const, onChoose() {}, onSeat() {}, onManage() {}, now: 0 };
+  it.each([14, 15])('arranges %i seats clockwise around the long table', count => {
+    const { container } = renderRing(count);
+    const seats = Array.from(container.querySelectorAll<HTMLElement>('.seat-position'));
+    const positions = seats.map(seat => [seat.dataset.tableSide, seat.style.gridRow]);
+    expect(positions[0]).toEqual(['center', '1']);
+    for (let i = 1; i < count / 2; i++) {
+      expect(positions[i]).toEqual(['right', String(i + 1)]);
+      expect(positions[count - i]).toEqual(['left', String(i + 1)]);
+    }
+    if (count === 14) expect(positions[7]).toEqual(['center', '8']);
+  });
+
+  it('keeps the long table and its seat actions while picking players', () => {
+    const props = { snapshot: hostSnapshot(), seatView: 'list' as const, onChoose: vi.fn(), onSeat() {}, onManage() {}, onSeatViewChange: vi.fn(), now: 0 };
     const selection = { kind: 'players' as const, count: 1, eligible: ['s2'], selected: [], title: '选择玩家', complete() {} };
     const view = render(<SeatRing {...props} selection={selection} />);
-    expect(view.container.querySelector('.table-view--mobile-list')).toBeNull();
+    expect(view.container.querySelector('.table-view--mobile-list')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '长桌', pressed: true })).toBeTruthy();
     expect(view.container.querySelectorAll('.game-seat--eligible')).toHaveLength(1);
+    fireEvent.click(view.container.querySelector('.game-seat--eligible')!);
+    expect(props.onChoose).toHaveBeenCalledWith('s2');
     view.rerender(<SeatRing {...props} selection={null} />);
     expect(view.container.querySelector('.table-view--mobile-list')).toBeTruthy();
   });
 
-  it('offers a compact mobile list for a crowded table and preserves seat actions when switching', () => {
+  it('offers a mobile long table for crowded rooms and preserves seat actions when switching', () => {
     const snapshot = hostSnapshot();
     snapshot.seats = Array.from({ length: 15 }, (_, index) => ({
       ...snapshot.seats[index % 7]!, id: `seat-${index}`, number: index + 1, name: `玩家${index + 1}`,
@@ -62,7 +77,7 @@ describe('seat ring', () => {
     fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
     fireEvent.click(screen.getByRole('button', { name: '圆桌' }));
     expect(container.querySelector('.table-view--mobile-list')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '座位列表' }));
+    fireEvent.click(screen.getByRole('button', { name: '长桌' }));
     expect(container.querySelectorAll('.seat-position')).toHaveLength(15);
     expect(screen.getByRole('button', { name: /^15号，/ })).toBeTruthy();
   });

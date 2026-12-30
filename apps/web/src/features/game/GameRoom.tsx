@@ -379,7 +379,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     <div className="game-box__heading"><SelectionBanner selection={selection} cancel={cancelSelection} contentRef={publicSelectionContent} /></div>
     <div className="game-box__content" ref={publicSelectionContent} tabIndex={-1}>
       {selection.kind === 'players'
-        ? <SeatRing snapshot={tableSnapshot} avatars={avatars} selection={selection} onChoose={choose} onSeat={() => {}} onManage={() => {}} now={now} />
+        ? <SeatRing snapshot={tableSnapshot} avatars={avatars} seatView={seatView} selection={selection} onChoose={choose} onSeat={() => {}} onManage={() => {}} now={now} />
         : scriptInfo}
     </div>
   </div> : undefined;

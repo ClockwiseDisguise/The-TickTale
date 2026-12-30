@@ -12,7 +12,7 @@ import { SeatConditions, SeatNumbers, SeatViewToggle, useSeatBoard } from './Sea
 import { SeatPortrait } from './SeatPortrait';
 import { VoiceIndicator } from '../voice/VoiceRoom';
 import { SeatLabels } from './SeatLabels';
-import { seatListActive, type SeatView } from './seatView';
+import { longTablePosition, seatListActive, type SeatView } from './seatView';
 import { visibleSeatRole } from './visibleSeatRole';
 import { hasSeatRoleChoice } from './perceivedRole';
 import type { SeatNotesMap } from './useSeatNotes';
@@ -26,7 +26,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
   seatNotes?: SeatNotesMap;
   onOpenPublicClaim?(): void;
 }) {
-  const mobileList = selection?.kind !== 'players' && seatListActive(seatView, snapshot.seats.length);
+  const mobileList = seatListActive(seatView, snapshot.seats.length);
   const { viewportRef, layout, ringStyle } = useSeatBoard(snapshot.seats.length, compact);
   const host = isStoryteller(snapshot);
   const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
@@ -52,10 +52,10 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
       </div>
       {resultInHeader && result}
       {!compact && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
-      {selection?.kind !== 'players' && onSeatViewChange && <SeatViewToggle list={mobileList} onChange={onSeatViewChange} />}
+      {onSeatViewChange && <SeatViewToggle list={mobileList} listLabel="长桌" onChange={onSeatViewChange} />}
     </div>
     {mobileList && nomination && <p className="seat-list-nomination">{name(nomination.actorId)} 提名 {name(nomination.targetId)}{votingId ? ` · 正在为 ${name(votingId)} 计票` : ''}</p>}
-    <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位圆环">
+    <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位">
     <div className="seat-ring" style={ringStyle}>
       <NominationDisplay snapshot={snapshot} layout={layout} />
       <SeatNumbers numbers={snapshot.seats.map(seat => seat.number)} layout={layout} />
@@ -88,7 +88,9 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         const confirmed = !hideVoteForBlind && !!ballots && Object.hasOwn(ballots, seat.id);
         const raised = hideVoteForBlind ? false : confirmed ? ballots![seat.id] : nomination?.hands?.[seat.id]?.raised;
         const seatVoteCount = hideVoteForBlind ? undefined : confirmed ? nomination?.voteCounts?.[seat.id] : nomination?.hands?.[seat.id]?.votes;
-        return <div key={seat.id} className="seat-position" data-seat-id={seat.id} style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y }}>
+        const position = mobileList ? longTablePosition(index, snapshot.seats.length) : undefined;
+        return <div key={seat.id} className="seat-position" data-seat-id={seat.id} data-table-side={position?.side}
+          style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y, gridRow: position?.row }}>
           <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected || review?.selectedSeatId === seat.id ? 'game-seat--selected' : ''} ${review?.relatedSeats.includes(seat.number) ? 'game-seat--review-related' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={choosing ? selected : review ? review.selectedSeatId === seat.id : undefined} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${displayRole ? `，${notedRoleLabel ?? displayRole.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}
             aria-description={truthful ? '真实结果' : undefined}>
             {!seat.playerId && !displayRole

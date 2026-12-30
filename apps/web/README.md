@@ -67,7 +67,7 @@ pnpm dev
 
 ## 样式、动效与看板娘
 
-[分端布局](src/styles/layouts/README.md)按 900px 分界。桌面房间双栏独立滚动，窄屏底栏切换，聊天另有列表和对话导航。窄屏默认 13 座起用列表，选人回圆桌。共享窄屏顶栏正文 40px，600px 及以下游戏界面 44px，另加顶部安全区。底栏、选择控件和键盘独立留位。
+[分端布局](src/styles/layouts/README.md)按 900px 分界。桌面房间双栏独立滚动，窄屏底栏切换，聊天另有列表和对话导航。窄屏默认 13 座起使用长桌，选人时保持当前布局。共享窄屏顶栏正文 40px，600px 及以下游戏界面 44px，另加顶部安全区。底栏、选择控件和键盘独立留位。
 
 「设置 → 显示」的界面主题、默认大厅、减少动态效果和看板娘存在当前浏览器。`ticktale.theme` 默认跟随系统，`ticktale.lobby.view` 默认 `2d`。`ticktale.reduce-motion` 或系统任一开启减少动态效果时，[统一判断](src/shared/motionPreference.ts)生效。[全局通知](src/shared/ui/ToastViewport.tsx)按调用显示，持续错误仍须在相应区域可见。
 

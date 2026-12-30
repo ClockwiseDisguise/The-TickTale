@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, CircleEllipsis, ClipboardList, Gavel, Hand, MessagesSquare, ScrollText, UserRound, Users, X } from 'lucide-react';
 import { DoorClosedCog } from '../../../shared/ui/icons';
 import { canEditAiSpeech, isStoryteller, type RoomSnapshot } from '../model';
+import { seatListActive, type SeatView } from '../seats/seatView';
 
 export type RoomTab = 'role' | 'decisions' | 'settings' | 'vote' | 'chat' | 'declaration' | 'logs' | 'settlement';
 type Destination = RoomTab | 'table';
@@ -36,8 +37,9 @@ function mobileRoomDestinations(snapshot: RoomSnapshot, live: boolean): { main: 
   return { main: ['table', 'role', 'vote', 'chat', 'logs'] };
 }
 
-export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSelect, onOpenJournal, live = false }: {
+export function MobileRoomNav({ snapshot, seatView, current, unread, locked, panelId, onSelect, onOpenJournal, live = false }: {
   live?: boolean;
+  seatView: SeatView | null;
   snapshot: RoomSnapshot; current: Destination; unread: boolean; locked: boolean; panelId: string;
   onSelect(destination: Destination): void;
   onOpenJournal?(): void;
@@ -66,6 +68,7 @@ export function MobileRoomNav({ snapshot, current, unread, locked, panelId, onSe
   }, [open]);
 
   function labelFor(destination: Destination, inMore = false) {
+    if (destination === 'table' && seatListActive(seatView, snapshot.seats.length)) return '长桌';
     if (destination === 'settings' && snapshot.storytellerKind === 'ai') return 'AI 主持';
     if (inMore && destination === 'vote') return '提名投票';
     if (inMore && destination === 'logs') return '全局日志';

@@ -232,6 +232,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
         onReturn={() => { if (selectionReady(selection)) finishSelection(true); }} />}
       {active && isCompactViewport && <PrivateVoicePanel invitationsOnly />}
       {active && isCompactViewport && <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}
+        seatView={tour ? null : header.seatDisplay.seatView}
         current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onOpenJournal={openSelectionJournal}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}

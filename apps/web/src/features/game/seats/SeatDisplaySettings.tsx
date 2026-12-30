@@ -69,7 +69,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
         <h3>本机显示</h3>
         <div className="table-config__row table-config__layout"><span id={`${settingsId}-layout`}>座位布局</span><div className="seat-view-switch" role="group" aria-labelledby={`${settingsId}-layout`}>
           <button type="button" aria-pressed={!listView} onClick={() => onSeatViewChange('circle')}>圆桌</button>
-          <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>座位列表</button>
+          <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>长桌</button>
         </div></div>
         <div className="table-config__row"><span id={`${settingsId}-label`}>显示玩家头像</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>
         {themeRow}
