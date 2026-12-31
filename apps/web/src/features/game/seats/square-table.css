@@ -29,16 +29,6 @@
   place-items: center;
   pointer-events: none;
   color: var(--gold-bright);
-  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
-  border-radius: 24px;
-}
-.square-tabletop::before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border-radius: 19px;
-  border: 1px solid currentColor;
-  opacity: .12;
 }
 .square-compass {
   position: absolute;
