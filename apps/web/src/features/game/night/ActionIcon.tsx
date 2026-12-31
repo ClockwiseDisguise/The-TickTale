@@ -1,6 +1,6 @@
 import { Sun } from 'lucide-react';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 
 const EVIL_SETUP_ROLES = new Set(['__recognition', '__minions', '__demon']);
 
@@ -18,5 +18,5 @@ export function ActionIcon({ roleId, size = 56 }: { roleId?: string; size?: numb
   }
   if (roleId === '__alignment_good') return <AlignmentIcon alignment="good" size={size} />;
   if (roleId === '__alignment_evil' || (roleId && EVIL_SETUP_ROLES.has(roleId))) return <AlignmentIcon alignment="evil" size={size} />;
-  return <RoleIcon role={roleById(roleId)} size={size} />;
+  return <RoleIcon role={roomRoleById(roleId)} size={size} />;
 }

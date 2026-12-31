@@ -4,7 +4,7 @@ import { choiceResults, sameInvocation, sameTargets, targetThenRole } from './in
 import type { DeckGroup } from './useActionDeck';
 import { nightActionName } from '../night/actionNames';
 import { playerName } from '../text/playerName';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { isPerceivedOwner, resolveOwnerRoleId } from './abilityOwnership';
 
 export type StorytellerTimelineItem = {
@@ -290,7 +290,7 @@ function composeActionOutcomes(items: StorytellerTimelineItem[], seats: readonly
       if (choice) {
         const actor = seats.find(seat => seat.id === a.actorId);
         const target = actor ? `${actor.number}号` : `${a.actorId}号`;
-        const cause = `今晚首次选中${target}（${roleById(a.roleId)?.name ?? '目标'}），选择者醉酒，本次行动无效。`;
+        const cause = `今晚首次选中${target}（${roomRoleById(a.roleId)?.name ?? '目标'}），选择者醉酒，本次行动无效。`;
         choice.action = { ...choice.action, effects: choice.action.effects?.filter(text => text !== '该玩家醉酒，这次行动不会生效。') };
         appendOutcome(choice, item, undefined, [cause]);
         continue;
@@ -376,10 +376,10 @@ export function storytellerTimelineGroups(timeline: readonly StorytellerTimeline
       const actor = seats.find(seat => seat.id === item.actorId);
       const actorTitle = item.actorId === '0' ? '说书人' : actor ? playerName(actor.number, actor.name) : undefined;
       const ownerRoleId = item.queueRoleId ? undefined : resolveOwnerRoleId(item, secretSeats);
-      const ownerRole = ownerRoleId ? roleById(ownerRoleId) : undefined;
-      const abilityRole = ownerRole && !isPerceivedOwner(ownerRoleId) ? roleById(item.roleId) : undefined;
+      const ownerRole = ownerRoleId ? roomRoleById(ownerRoleId) : undefined;
+      const abilityRole = ownerRole && !isPerceivedOwner(ownerRoleId) ? roomRoleById(item.roleId) : undefined;
       const label = item.queueLabel ?? (ownerRole && abilityRole ? `${ownerRole.name}·${abilityRole.name}` : ownerRole?.name)
-        ?? (!roleById(item.roleId) && item.choiceContext ? item.choiceContext : nightActionName(item));
+        ?? (!roomRoleById(item.roleId) && item.choiceContext ? item.choiceContext : nightActionName(item));
       const roleId = item.queueRoleId ?? ownerRole?.id ?? item.roleId;
       group = { id, label, roleId,
         title: `${label}${actorTitle ? ` · ${actorTitle}` : ''}`, cards: [] };

@@ -1,6 +1,6 @@
 import { Modal } from '../../../shared/ui/Modal';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleName } from '../text/GameText';
 import { AllocationCounts, SetupIssues, readyToDistribute } from '../preparation/SetupFeedback';
 import { remoteWriteBlocked, type StorytellerSnapshot } from '../model';
@@ -31,7 +31,7 @@ export function DistributionDialog({ snapshot, live, aiConfigIssue, onClose, onC
     <div className="distribution-review">
       {snapshot.seats.map(seat => {
         const secret = snapshot.secretSeats.find(item => item.id === seat.id);
-        const role = roleById(secret?.presetRole);
+        const role = roomRoleById(secret?.presetRole ?? seat.publicRole);
         return <div key={seat.id}>
           <span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} />
           <span>{role ? <RoleName id={role.id} /> : '未分配'}{secret?.presetPerceivedRole && <small className="drunk-perception">{role?.id === 'Alchemist' ? '能力' : '认知'}：<RoleName id={secret.presetPerceivedRole} /></small>}</span>

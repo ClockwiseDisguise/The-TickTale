@@ -20,6 +20,14 @@ export function archiveCursor(game: GameArchiveSummary) {
   return { at: game.startedAt ?? game.endedAt ?? 0, gameId: game.gameId };
 }
 
+/** Rebinding a seat keeps each participant's private delivery history under its own account. */
+export function archiveAdmission(game: GameArchiveSummary, changes: GameArchiveUpdate): GameArchiveActor | undefined {
+  if (!changes.admission || game.status !== 'running' || game.source !== 'room') return;
+  const { accountId, seat, displayName } = changes.admission;
+  if (!Number.isSafeInteger(seat) || seat <= 0 || seat > 20) throw new Error('invalid arrival seat');
+  return { kind: 'player', actorType: 'human', accountId, actorId: accountId, seat, displayName };
+}
+
 export function archiveUpdate(game: GameArchiveSummary, changes: GameArchiveUpdate) {
   const metadata = {
     ...(changes.deal && !game.deal && { deal: changes.deal, startedAt: changes.dealtAt ?? game.startedAt }),

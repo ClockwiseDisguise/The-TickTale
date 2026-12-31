@@ -3,7 +3,7 @@ import { useLive } from '../../single-player/live-storytelling/context';
 import type { ConfirmationPresentation } from '../actions/actionReferenceCopy';
 import { journalRoleId, journalRoleName } from '../journal/journalRendering';
 import { Modal } from '../../../shared/ui/Modal';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { AlignmentIcon } from './ActionIcon';
 import type { Seat } from '../model';
@@ -93,7 +93,7 @@ export function ReceivedNightInformation({ information, seats, embedded = false 
 export function InformationContent({ info, seats, showDescription = true }: { info: NightInformation; seats: Seat[]; showDescription?: boolean }) {
   const showAlignmentToken = !!info.alignment && !info.roleId;
   const hasTokens = !info.empty && (info.playerIds.length > 0 || !!info.roleId || showAlignmentToken || info.value !== undefined);
-  const label = info.sourceLabel ?? `${roleById(info.sourceRoleId)?.name ?? '夜晚'}信息`;
+  const label = info.sourceLabel ?? `${roomRoleById(info.sourceRoleId)?.name ?? '夜晚'}信息`;
   const description = showDescription ? info.text : undefined;
   return <>
     {info.recognition && <InformationCard label="邪恶互认">{[
@@ -129,7 +129,7 @@ export function NightInformationNotice({ information, storageKey, blocked, onVie
   const identity = pending.messageType === 'identity';
   const alignmentChange = pending.messageType === 'alignment' ? pending.alignment : undefined;
   const abilityChange = pending.messageType === 'abilityState' || pending.messageType === 'preacherChosen';
-  const role = roleById(pending.roleId);
+  const role = roomRoleById(pending.roleId);
   const day = (pending.phaseKey ?? phaseKey)?.startsWith('D');
   const received = day ? pending.messageType === 'fishermanAdvice' ? '收到渔夫的建议' : '收到白天信息' : '收到夜晚信息';
   const title = identity ? '你的身份变更为：' : alignmentChange ? '你的阵营变更为：' : abilityChange ? '能力状态变更' : received;

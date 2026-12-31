@@ -12,8 +12,8 @@ export interface SetupPreset extends SetupSeatWithOutsiderAdjustment { choices?:
 /** Pure generator: no room mutation, transport or game runtime. Both the local
  * editor and room setup API use this same implementation. */
 export function randomSetupPresets(script: SetupScript, count: number, registry: CharacterRegistry, random: RandomSource,
-  reservedMinion?: RoleId): SetupPreset[] | null {
-  for (const plan of random.shuffle(poolPlans(script, count, registry, reservedMinion))) {
+  reservedMinion?: RoleId, fabled?: readonly string[]): SetupPreset[] | null {
+  for (const plan of random.shuffle(poolPlans(script, count, registry, reservedMinion, fabled))) {
     const adjustments = new Map(plan.fixed.map(preset => [preset.role, preset.outsiderAdjustment]));
     const fixedChoices = new Map(plan.fixed.map(preset => [preset.role, preset.choices]));
     for (let attempt = 0; attempt < 64; attempt++) {
@@ -34,7 +34,7 @@ export function randomSetupPresets(script: SetupScript, count: number, registry:
         if (Object.keys(choices).length) preset.choices = choices;
       }
       const setupChoices = new Map(presets.map(preset => [preset.seat, preset.choices ?? {}]));
-      if (validateSetup({ script, seats: presets, setupChoices, outsiderChoices: outsiderChoicesFromPresets(presets), reservedMinion }, { registry }).ok) return presets;
+      if (validateSetup({ script, seats: presets, setupChoices, outsiderChoices: outsiderChoicesFromPresets(presets), reservedMinion, fabled }, { registry }).ok) return presets;
     }
   }
   return null;

@@ -1,7 +1,9 @@
 import type { RoomSnapshot } from '../model';
+import type { Placement } from '../table-extras/table';
 import { allowsPlayerCount } from '@ticktale/core';
 
 export interface Selection {
+  placement?: Placement;
   trigger?: HTMLElement;
   decisionId?: string;
   roleField?: 'role' | 'perceivedRole';

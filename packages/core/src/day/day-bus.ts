@@ -19,6 +19,7 @@ import type {
 import type { PlayerRef } from '../domain/player-ref.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
+import { syncTableAbilities } from '../plugin/table-abilities.js';
 
 /**
  * 白天事件总线上跑的事件（Architecture.md §5）。
@@ -58,6 +59,7 @@ export interface DayBusDeps {
  * 提名前的打断跳过投票，计票后的请求保留已提交的提名结果。
  */
 export interface DayEmitResult {
+  readonly verdict?: import('../plugin/hooks.js').GameVerdict;
   readonly immediateExecution: PlayerRef | null;
   readonly storytellerVoteBy?: number;
   readonly preventDeath?: true;
@@ -72,6 +74,7 @@ const listeners = {
 } as const;
 
 export interface DayBus {
+  replaceExecution?(player: PlayerRef): Promise<PlayerRef>;
   /**
    * 分发一个白天事件。
    *
@@ -114,6 +117,7 @@ export interface DayBus {
  */
 export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
   const emit: DayBus['emit'] = async (event, facts, progress) => {
+    syncTableAbilities(state, deps.registry);
     if (progress?.finished) return progress.preventDeath ? {immediateExecution: null, preventDeath: true} : CONTINUE;
     let preventDeath = progress?.preventDeath === true;
     const conceal = event.type === 'execution' && state.ruleState?.['execution.conceal'] === event.player.seat;
@@ -175,7 +179,7 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
       }
       const id = entry.grant ? entry.grant.id : (progress ? abilityIdentityFor(entry.player!).instanceId : '');
       const result = await deliver(id, hooks, entry.buildContext);
-      if (result.immediateExecution || result.storytellerVoteBy !== undefined) return result;
+      if (result.immediateExecution || result.storytellerVoteBy !== undefined || result.verdict) return result;
       if (result.preventDeath) { preventDeath = true; if (progress) progress.preventDeath = true; }
     }
     if (progress) progress.finished = true;
@@ -234,7 +238,16 @@ export function createDayBus(state: GameState, deps: DayBusDeps): DayBus {
     return invalidated;
   };
 
-  return { emit, settleVotes };
+  const replaceExecution = async (player: PlayerRef) => {
+    for (const entry of activeAbilityBindings(state, deps.registry, deps)) {
+      const replace = entry.plugin.hooks.onReplaceExecution;
+      if (!replace) continue;
+      const replacement = await replace(await entry.buildContext(), { player });
+      if (replacement) return replacement;
+    }
+    return player;
+  };
+  return { emit, settleVotes, replaceExecution };
 }
 
 /**
@@ -283,7 +296,7 @@ async function dispatchDayHook(event: DayEvent, hooks: CharacterHooks, context: 
       break;
     case 'dusk': {
       const response = await hooks.onDusk?.(await context(), event);
-      if (response) return { immediateExecution: null, storytellerVoteBy: response.storytellerVoteBy };
+      if (response) return { immediateExecution: null, ...response };
       break;
     }
   }

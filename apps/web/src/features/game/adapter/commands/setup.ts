@@ -28,7 +28,7 @@ export function createSetupHandlers(ctx: CommandContext) {
       const maxPlayers = workshopPlayerLimit(selected);
       if (maxPlayers === null) throw new Error('当前剧本无法组成可开局的角色配置');
       const script = { id: selected.id, name: selected.name, roles, minPlayers: selected.minPlayers, maxPlayers };
-      if (latest.room.members.some(member => !member.ai && member.seat !== null && member.seat > maxPlayers)) {
+      if (latest.room.members.some(member => !member.ai && member.seat !== null && member.seat <= latest.room.seatCount && member.seat > maxPlayers)) {
         throw new Error(`本剧本最多支持 ${maxPlayers} 人，请先调整超出范围的真人座位。`);
       }
       if (ctx.aiHost()) return ctx.send({ type: 'room.setScript', payload: { roomId: ctx.roomId, script } });

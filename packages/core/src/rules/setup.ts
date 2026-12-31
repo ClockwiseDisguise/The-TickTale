@@ -10,6 +10,7 @@ import type { SetupParticipant } from './setup-character-rules.js';
 import { incompatibleWithAllGood, requiresAllGood } from './no-evil-setup.js';
 import { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
 import type { SetupComposition, SetupTeam } from './setup-composition.js';
+import { setupCompositions } from '../table/participants.js';
 
 export { baseSetupComposition, SETUP_TEAMS } from './setup-composition.js';
 export type { SetupComposition, SetupTeam } from './setup-composition.js';
@@ -52,6 +53,7 @@ export function outsiderChoicesFromPresets(presets: readonly SetupSeatWithOutsid
 }
 
 export interface SetupRequest {
+  readonly fabled?: readonly string[];
   readonly script: SetupScript;
   readonly seats: readonly SetupSeat[];
   readonly reservedMinion?: RoleId;
@@ -145,7 +147,7 @@ export function canReserveMinion(script: SetupScript, count: number, presets: re
 /** Uses numbered presets, including any explicit outsider adjustment already chosen. */
 export function expectedSetupCompositionForSeats(
   playerCount: number, presets: readonly SetupSeatWithOutsiderAdjustment[], registry: CharacterRegistry, scriptRoles?: readonly RoleId[],
-  reservedMinion?: RoleId,
+  reservedMinion?: RoleId, fabled?: readonly string[],
 ): SetupComposition | null {
   if (reservedMinion !== undefined) {
     const source = reservationSource(playerCount, presets, registry, scriptRoles ?? [], reservedMinion);
@@ -153,7 +155,15 @@ export function expectedSetupCompositionForSeats(
     if (!presets.some(p => p.role === source.id)) presets = [...presets, { seat: 0, role: source.id }];
   }
   const options = setupOptionsForSeats(playerCount, presets, registry, scriptRoles, reservedMinion);
-  return options.length === 1 ? options[0]! : null;
+  if (options.length !== 1) return null;
+  const targets = setupCompositions(options, fabled);
+  if (targets.length === 1) return targets[0]!;
+  // 多个合法目标中，优先保留普通配比；已选人数超出时跟随实际配角。
+  const count = (team: SetupTeam) => presets.filter(p => registry.get(p.role)?.team === team).length;
+  const townsfolk = count('townsfolk'), outsider = count('outsider');
+  const overflow = (target: SetupComposition) =>
+    Math.max(0, townsfolk - target.townsfolk) + Math.max(0, outsider - target.outsider);
+  return targets.reduce((best, target) => overflow(target) < overflow(best) ? target : best, options[0]!);
 }
 
 function setupOptionsForSeats(
@@ -202,7 +212,7 @@ function setupOptionsForSeats(
 
 /**
  * 兼容 StartGameRequest 的一次性结构/配比入口：保留剧本人数范围、未选的
- * 未实现候选及不检查 alignment 的边界，当前不允许旅行者/传奇开局。
+ * 未实现候选及不检查 alignment 的边界。旅行者和传奇独立于普通配角。
  * 配比、依赖、插件契约与座位规则复用同一内核。
  */
 export function validateSetup(request: SetupRequest, { registry }: SetupDeps): SetupValidation {
@@ -220,6 +230,7 @@ export function validateSetup(request: SetupRequest, { registry }: SetupDeps): S
   if (validRange && !withinRange) issues.push({ code: 'player-count-out-of-range', message: 'player count is outside the script range' });
 
   const result = validateSetupKernel({
+    fabled: request.fabled,
     players: request.seats.map(({ seat, role }) => ({
       seat, role,
       alignment: registry.get(role)?.team === 'minion' || registry.get(role)?.team === 'demon' ? 'evil' : 'good',
@@ -338,7 +349,8 @@ function includeRequiredSetupRoles(presets: readonly SetupSeatWithOutsiderAdjust
 /** Resolve setup modifiers before drawing the ordinary roles. Search alternatives,
  * so an impossible Baron draw never poisons all subsequent retries. Failures also
  * record why no plan survived, which the editor surfaces as a readable reason. */
-function searchPoolPlans(script: SetupScript, count: number, registry: CharacterRegistry, reservedMinion?: RoleId): PoolPlanSearch {
+function searchPoolPlans(script: SetupScript, count: number, registry: CharacterRegistry,
+  reservedMinion?: RoleId, fabled?: readonly string[]): PoolPlanSearch {
   const none: PoolPlanSearch = {
     plans: [], shortages: [], tooManyModifiers: false, unresolvable: false, negativeSlots: false,
   };
@@ -378,7 +390,7 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
   }
   if (base && deferredMinionCapacity(roles, registry) >= base.minion) {
     for (const role of roles.filter(id => registry.get(id)?.setup?.deferredMinionSetup)) {
-      for (const target of deferredSetupDistributions(count)) {
+      for (const target of setupCompositions(deferredSetupDistributions(count), fabled)) {
         const pools = (['townsfolk','outsider'] as const).map(team => ({
           roles: roles.filter(id => registry.get(id)?.team === team && !requiresAllGood(registry.get(id))).flatMap(id =>
             Array.from({length:registry.get(id)?.setup?.maxInstances ?? 1}, () => id)),
@@ -403,7 +415,7 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
       // A seated no-Demon source suppresses virtual matching in the final validator.
       if (fixed.some(p => registry.get(p.role)?.setup?.virtual)
         && fixed.some(p => !registry.get(p.role)?.setup?.virtual && registry.get(p.role)?.setup?.noStartingDemon)) continue;
-      const options = setupOptionsForSeats(count, fixed, registry, undefined, reservedMinion);
+      const options = setupCompositions(setupOptionsForSeats(count, fixed, registry, undefined, reservedMinion), fabled);
       if (!options.length) {
         unresolvable = true;
         continue;
@@ -447,8 +459,9 @@ function rolesFromPlans(plans: readonly SetupPoolPlan[]): Set<RoleId> {
 }
 
 /** Raw plans for one player count; shared by random distribution and feasibility queries. */
-export function poolPlans(script: SetupScript, count: number, registry: CharacterRegistry, reservedMinion?: RoleId): SetupPoolPlan[] {
-  return [...searchPoolPlans(script, count, registry, reservedMinion).plans];
+export function poolPlans(script: SetupScript, count: number, registry: CharacterRegistry,
+  reservedMinion?: RoleId, fabled?: readonly string[]): SetupPoolPlan[] {
+  return [...searchPoolPlans(script, count, registry, reservedMinion, fabled).plans];
 }
 
 /** 随机分配也要留下足够的伪装。按角色种类计数，同一身份的多个座位只占一种。 */
@@ -527,7 +540,8 @@ function hasPrematureNeighbor(seats: readonly SetupSeatWithOutsiderAdjustment[],
 /** Without a seat, query complete pool plans. During manual editing an incomplete
  * table may need several changes, so only enforce constraints on this assignment. */
 export function feasibleSetupRoles(script: SetupScript, count: number, registry: CharacterRegistry,
-  edit?: { readonly seat: number; readonly presets: readonly SetupSeatWithOutsiderAdjustment[]; readonly reservedMinion?: RoleId }): ReadonlySet<RoleId> {
+  edit?: { readonly seat: number; readonly presets: readonly SetupSeatWithOutsiderAdjustment[]; readonly reservedMinion?: RoleId;
+    readonly fabled?: readonly string[] }): ReadonlySet<RoleId> {
   if (!edit) return rolesFromPlans(poolPlans(script, count, registry));
   const { seat, presets, reservedMinion } = edit;
   const other = presets.filter(preset => preset.seat !== seat);
@@ -551,7 +565,9 @@ export function feasibleSetupRoles(script: SetupScript, count: number, registry:
     const view = { scriptRoles: script.roles, seats, registry };
     if (constraints.some(rule => rule.hooks.setupAllowed?.(view) === false)) return false;
     const expected = expectedSetupCompositionForSeats(count, seats, registry, script.roles, reservedMinion);
-    return !expected || other.filter(preset => registry.get(preset.role)?.team === character.team).length < expected[character.team as SetupTeam];
+    if (!expected) return true;
+    const assigned = other.filter(preset => registry.get(preset.role)?.team === character.team).length;
+    return setupCompositions([expected], edit.fabled).some(target => assigned < target[character.team as SetupTeam]);
   }));
 }
 

@@ -187,11 +187,15 @@ import { teaLady } from './townsfolk/tea-lady.js';
 import { undertaker } from './townsfolk/undertaker.js';
 import { virgin } from './townsfolk/virgin.js';
 import { washerwoman } from './townsfolk/washerwoman.js';
+import { officialFabled, officialTravelers } from './table/index.js';
 /**
 * 通用注册表实现：宿主夜间运行时只按接口消费（plugin-registry.ts）。
 */
-export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = [], interactions = officialInteractions): CharacterRegistry {
-  const byId = new Map<RoleId, CharacterPlugin>(plugins.map((plugin) => [plugin.id, plugin]));
+export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = [], interactions = officialInteractions,
+  tablePlugins: readonly CharacterPlugin[] = [...officialTravelers, ...officialFabled]): CharacterRegistry {
+  const byId = new Map<RoleId, CharacterPlugin>([...tablePlugins, ...plugins].map((plugin) => [plugin.id, plugin]));
+  const isTableRole = (plugin: CharacterPlugin) => plugin.team === 'traveler' || plugin.team === 'fabled';
+  const all = () => [...byId.values()].filter(plugin => !isTableRole(plugin));
   const actionValue = (plugin: CharacterPlugin, firstNight: boolean): number | undefined => (firstNight ? plugin.firstNightOrder : plugin.order);
   return {
     systemAbilities:[evilInformation, successionInformation],
@@ -201,9 +205,10 @@ export function createCharacterRegistry(plugins: readonly CharacterPlugin[] = []
     },
     get: (id) => byId.get(id),
     has: (id) => byId.has(id),
-    all: () => [...byId.values()],
+    all,
+    get tableCharacters() { return [...byId.values()].filter(isTableRole); },
     byTeam: (team: Team) => [...byId.values()].filter((plugin) => plugin.team === team),
-    byActionValue: (firstNight) => [...byId.values()]
+    byActionValue: (firstNight) => all()
       .filter((plugin) => actionValue(plugin, firstNight) !== undefined)
       .sort((a, b) => actionValue(a, firstNight)! - actionValue(b, firstNight)!),
   };
@@ -363,6 +368,6 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
 * 组合根拿到注册表之前就暴露，而不是等到第一次夜晚调度。
 */
 export function createOfficialRegistry(): CharacterRegistry {
-  assertCharacterContracts(officialCharacters);
+  assertCharacterContracts([...officialCharacters, ...officialTravelers, ...officialFabled]);
   return createCharacterRegistry(officialCharacters);
 }

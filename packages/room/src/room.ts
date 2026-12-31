@@ -1,3 +1,4 @@
+import { projectTable } from './table/roster.js';
 import type { AccountId, RoleId, RoomId, SetupComposition, SetupIssue } from '@ticktale/core';
 import type { GameTimes } from './timing.js';
 import type { DeliveryDelay } from './delivery-clock.js';
@@ -131,6 +132,7 @@ export interface RoomMember extends RoomActor {
  * 开局后座位、剧本与预设一起冻结，正常结算进入 `finished`，中止则直接关闭。
  */
 export interface Room {
+  table?: import('./table/roster.js').TableRoster;
   confirmRoutineActions?: boolean;
   deliveryDelay: DeliveryDelay;
   /** 旧房间记录可缺省，公开准备快照回退到均衡预设。 */
@@ -166,6 +168,7 @@ export interface Room {
 }
 
 export interface RoomView {
+  readonly extras?: import('@ticktale/core').TableExtras;
   readonly id: RoomId;
   readonly title: string;
   readonly hasKey?: boolean;
@@ -203,6 +206,7 @@ export function roomSeatIds(room: Room): string[] {
 export function cloneRoom(room: Room): Room {
   return {
     ...room,
+    ...(room.table ? { table: structuredClone(room.table) } : {}),
     storyteller: { ...room.storyteller },
     ...(room.seatIds ? { seatIds: [...room.seatIds] } : {}),
     ...(room.times ? { times: { ...room.times } } : {}),
@@ -219,8 +223,9 @@ export function cloneRoom(room: Room): Room {
 }
 
 /** 逐字段投影；将来 Room/RoomMember 加私有属性时，也不会沿对象展开流入网络。 */
-export function roomView(room: Room): RoomView {
+export function roomView(room: Room, actor?: AccountId, session?: import('./game-session.js').GameSession): RoomView {
   return {
+    ...(room.table || (actor && room.storyteller.kind === 'human') ? { extras: projectTable(room, actor, session) } : {}),
     id: room.id, title: room.title, status: room.status, hostId: room.hostId,
     hasKey: room.keyHash !== undefined, allowGuests: room.allowGuests ?? true, linksEnabled: room.linksEnabled ?? true,
     storyteller: { ...room.storyteller },
@@ -243,7 +248,7 @@ export function roomView(room: Room): RoomView {
 export function roomSummary(room: Room): RoomSummary {
   return {
     id: room.id, title: room.title, memberCount: room.members.length, memberLimit: room.memberLimit,
-    occupiedSeats: room.members.filter((member) => member.seat !== null).length,
+    occupiedSeats: room.members.filter((member) => member.seat !== null && member.seat <= room.seatCount).length,
     seatCount: room.seatCount, createdAt: room.createdAt,
   };
 }

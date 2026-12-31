@@ -81,6 +81,7 @@ export interface SetupModifier {
 export type ProvidedAbilityView = Pick<import('./plugin-context.js').PluginContext, 'character' | 'state' | 'players' | 'self' | 'ability'>;
 
 export interface CharacterPlugin {
+  readonly tableRules?: import('./table-abilities.js').TableRules;
   /** Private storyteller-held grants follow the game's night order. Their source may
    * narrow legal targets or the script seen by the granted ability. */
   readonly storytellerGrants?: {

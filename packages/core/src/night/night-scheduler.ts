@@ -6,6 +6,7 @@ import {
   hasRetainedAbilityLink,
 } from '../plugin/ability-presence.js';
 import { STORYTELLER_SEAT, type GrantedAbility } from '../plugin/granted-ability.js';
+import { syncTableAbilities } from '../plugin/table-abilities.js';
 import type { AbilityInstanceId } from '../status/status-effects.js';
 import { findPlayer, isFirstNight } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
@@ -197,7 +198,8 @@ export function createNightScheduler(
     if (queue.some(entry => entry.action.kind === 'role' && entry.action.granted?.id === grant.id)) return;
     const ownerAlive = grant.seat === STORYTELLER_SEAT ? true : (findPlayer(state, grant.seat)?.alive ?? false);
     const gameSchedule = grant.seat === STORYTELLER_SEAT && grant.sourceRole && registry.get(grant.sourceRole)?.storytellerGrants;
-    if (gameSchedule && firstNight && !plugin.hooks.onFirstNight) return;
+    const followsGame = gameSchedule || grant.sourceRole && registry.get(grant.sourceRole)?.team === 'traveler';
+    if (followsGame && firstNight && !plugin.hooks.onFirstNight) return;
     const useFirst = !grant.firstNightCompleted && !!plugin.hooks.onFirstNight && (!gameSchedule || firstNight || !plugin.hooks.onNight);
     const rawOrder = useFirst ? (plugin.firstNightOrder ?? plugin.order) : plugin.order;
     const run = useFirst ? plugin.hooks.onFirstNight : plugin.hooks.onNight;
@@ -245,6 +247,7 @@ export function createNightScheduler(
     });
   }
 
+  syncTableAbilities(state, registry);
   for (const grant of activeGrantedAbilities(state, registry)) {
     enqueueGrantedEntry(grant, false);
   }

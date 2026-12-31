@@ -147,6 +147,7 @@ export interface RoomJournalObservation {
 }
 
 export interface RoomArchiveObserver {
+  admitted?(gameId: GameId, member: { accountId: AccountId; seat: number; displayName: string; guest?: boolean }): void;
   interrupted(gameId: GameId): void;
   journal(gameId: GameId, entries: readonly RoomJournalObservation[]): void;
   players(gameId: GameId, players: readonly Pick<GameState['players'][number], 'seat' | 'role' | 'alignment' | 'alive'>[]): void;
@@ -179,6 +180,7 @@ export interface GameSessionDeps {
 }
 /** Internal session: the manager owns admission, authentication, queue and persistence. */
 export interface GameSession {
+  updateTable(update: import('@ticktale/core').TableUpdate): void;
   readonly evilChatMembers: readonly ChatParticipant[] | undefined;
   getStorytellerContext(): StorytellerContextSnapshot;
   syncMembers(members: readonly { readonly accountId: AccountId; readonly seat: number | null }[]): void;

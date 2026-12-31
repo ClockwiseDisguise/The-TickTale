@@ -31,6 +31,7 @@ export interface ExecutionDeps {
 
 /** An approved execution whose ballot has already been committed. */
 export interface PendingExecution {
+  actualSeat?: number;
   readonly seat: number;
   readonly before: DayDelivery;
   readonly after: DayDelivery;
@@ -85,7 +86,7 @@ export async function settleExecution(
   }
 
   const nomination = [...state.dayState.nominations].reverse().find(record => record.nominee === seat && record.result === 'passed');
-  const settlement = await executeSeat(state, seat, deps, nomination?.nominator);
+  const settlement = await executeSeat(state, seat, deps, nomination?.nominator || undefined);
   state.dayState.pendingExecution = null;
   return settlement;
 }
@@ -113,12 +114,16 @@ export async function executeSeat(
     }
     return { seat, died: false, outcome: { actuallyDied: [], preventedBy: [], chainTriggered: [] }, verdict };
   }
-  const target = findPlayer(state, seat);
-  if (!target) {
+  const proposed = findPlayer(state, seat);
+  if (!proposed) {
     throw new ExecutionError(`no player occupies seat ${seat}`);
   }
 
   const progress = deps.progress;
+  seat = progress?.actualSeat ?? (await deps.bus.replaceExecution?.({ seat, alive: proposed.alive }))?.seat ?? seat;
+  if (progress) progress.actualSeat = seat;
+  const target = findPlayer(state, seat);
+  if (!target) throw new ExecutionError('invalid substitute execution target');
   if (progress?.failedInsideDeath) {
     throw new ExecutionError('The death resolver stopped mid-execution; the retained target requires host recovery');
   }

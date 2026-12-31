@@ -30,7 +30,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { compactViewportQuery, phoneViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { createRemoteAdapter } from './adapter/createRemoteAdapter';
-import { roleById } from '../../shared/roles/catalog';
+import { roomRoleById } from '../../shared/roles/roomCatalog';
 import { isPreparing, isStoryteller, remoteWriteBlocked, type GameAdapter } from './model';
 import { DawnDialog, useDawnNotice } from './room/DawnNotice';
 import { RoomMembersPanel } from './room/RoomMembersPanel';
@@ -46,6 +46,9 @@ import { SetRoomKeyDialog } from './room/SetRoomKeyDialog';
 import { RoomInviteDialog } from './room/RoomInviteDialog';
 import { SeatRing } from './seats/SeatRing';
 import { SeatNoteDialog } from './seats/SeatNoteDialog';
+import { useTableExtras } from './table-extras/useTableExtras';
+import { TablePanels, historyActions } from './table-extras/TablePanels';
+import { Exile } from './table-extras/Exile';
 import { SelectionBanner } from './selection/SelectionBanner';
 import type { SeatView } from './seats/seatView';
 import { ChatPanel } from './panels/ChatPanel';
@@ -181,7 +184,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   // 只有真正经历过准备期（连接中看到过未发牌快照）的客户端才播发牌动画，刷新/重连进入进行中对局时不重播。
   const witnessedSetup = useRef(false);
   const [revealedGameId, setRevealedGameId] = useState(() => snapshot.rolesDealt ? snapshot.gameId : undefined);
-  const dealtRole = roleById(snapshot.myRole?.roleId);
+  const dealtRole = roomRoleById(snapshot.myRole?.roleId);
   const dealing = active && witnessedSetup.current && snapshot.viewer === 'player' && !!snapshot.rolesDealt && !!snapshot.gameId && !!dealtRole && revealedGameId !== snapshot.gameId;
   const previousPhase = useRef(snapshot.phase);
   const previousDay = useRef(snapshot.dayStage);
@@ -212,6 +215,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     onDistributed: () => closeDialog('distribution'),
   });
   const { send } = commands;
+  const tableControls = useTableExtras({ snapshot, picker, dialogs, send, manual: simulation || !!live,
+    disabled: !active || !!tour || !!live?.busy || !!editingGrimoire || publicDeclarationOpen });
   const seats = useSeatManagement({ roomId: room.id, snapshot, access, panels, begin, dialogs, commands, editingGrimoire });
   const historyOpen = dialog?.kind === 'seatHistory' && live && host && snapshot.rolesDealt && snapshot.phase !== 'finished';
   const openHistory = (seatId?: string) => setDialog({ kind: 'seatHistory', seatId });
@@ -397,7 +402,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   const table = {
     snapshot: tableSnapshot,
     status: <SeatRing {...seats.ring} snapshot={tableSnapshot} avatars={avatars} seatView={seatView}
-      compact={isCompactViewport} onSeatViewChange={isCompactViewport && isPhone ? setSeatView : undefined}
+      compact={isCompactViewport} onSeatViewChange={setSeatView}
+      tableControls={tableControls}
       onOpenPublicClaim={showPublicClaimEntry && !publicDeclarationOpen ? () => setDialog({ kind: 'publicClaim' }) : undefined}
       selection={selection} onChoose={choose} now={now} />,
     members: <RoomMembersPanel {...seats.members} snapshot={snapshot} endOptions={isCompactViewport ? undefined : endOptions}
@@ -443,8 +449,10 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
         send={send} onClose={() => closeDialog('end')} />}
     {active && isPhone && !tour && snapshot.network.connection === 'connected' &&
       <MobilePhaseTransition phase={snapshot.phase} />}
+    {active && !publicDeclarationOpen && !live?.isShielded() && tableControls?.panel && <TablePanels controls={tableControls} />}
     {historyOpen && !live.isShielded() && !publicDeclarationOpen && <SeatHistoryDialog
-      directSeatId={dialog.seatId} snapshot={snapshot} close={() => closeDialog('seatHistory')} />}
+      directSeatId={dialog.seatId} snapshot={snapshot} close={() => closeDialog('seatHistory')}
+      renderActions={seat => historyActions(tableControls, seat)} />}
     {tour && <GuestTour step={tour} navigate={setTourIndex} />}
     {active && !publicDeclarationOpen && viewRoom.viewer === 'player' && <NightInformationNotice key={room.id + room.profile.id + snapshot.selfSeatId} information={simulation
       ? (snapshot.nightInformation ?? []).filter(info => ['identity', 'alignment', 'abilityState', 'preacherChosen', 'permanentCaretaker'].includes(info.messageType))
@@ -469,6 +477,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     {active && !publicDeclarationOpen && dialog?.kind === 'rename' && <RenameRoomDialog title={roomTitle} busy={remoteWriteBlocked(snapshot)}
       onClose={() => closeDialog('rename')} onSubmit={title => send({ type: 'renameRoom', text: title }, () => closeDialog('rename'))} />}
     {active && !publicDeclarationOpen && seatNotesActive && noteSeat && <SeatNoteDialog seat={noteSeat} note={seatNotes.notes[noteSeat.id]}
+      actions={<Exile snapshot={snapshot} send={send} seat={noteSeat} />}
       onPickRole={slotIndex => pickSeatNoteRole(noteSeat, slotIndex)}
       onRemoveRole={slotIndex => seatNotes.setRoleSlot(noteSeat.id, slotIndex, undefined)}
       onToggleAlignment={alignment => seatNotes.toggleAlignment(noteSeat.id, alignment)}
@@ -504,7 +513,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       onContinue={() => { cancelSelection(); continueDeclaration(); }}
       picker={!publicDeclaration.result && !publicDeclaration.interrupted ? declarationPicker : undefined} />}
     {active && snapshot.phase === 'night' && snapshot.viewer === 'player' && snapshot.network.connection === 'connected'
-      && canViewBook(grant, Number(snapshot.selfSeatId)) && <GrimoireViewer key={grant.id} book={grant}
+      && canViewBook(grant, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number ?? NaN) && <GrimoireViewer key={grant.id} book={grant}
         names={snapshot.seats.map(({ number, name }) => ({ number, name }))} night={snapshot.round}
         blocked={remoteWriteBlocked(snapshot)} onCover={() => send({ type: 'grimoireClose', id: grant.id })}
         onFinish={() => send({ type: 'grimoireFinish', id: grant.id })} />}

@@ -47,9 +47,9 @@ export function GroupRecording({ action, snapshot, begin, now, send }: Selection
     : q.type === 'choosePlayer' ? q.candidates.includes(Number(value)) : q.options?.some(o => o.id === value));
   const pick = (id: string, value: string | null) => setAnswers(old => ({ ...old, [id]: value }));
   const picker = (eligible: number[], value: string, update: (value: string) => void, title: string) =>
-    <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible.map(String)} selected={value ? [value] : []}
+    <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible.map(n => seat(n)?.id ?? String(n))} selected={value ? [seat(Number(value))?.id ?? value] : []}
       count={1} min={1} label={title} title={title} decisionId={action.id} disabled={blocked}
-      onChange={ids => update(ids[0] ?? '')} />;
+      onChange={ids => update(String(snapshot.seats.find(s => s.id === ids[0])?.number ?? ''))} />;
   async function commit() {
     if (!ready || blocked || live.isShielded() || (hostFist && !hostCommitted)) return;
     const rows: Parameters<LiveControls['group']>[0] = entries.map(({ q, value }) => ({

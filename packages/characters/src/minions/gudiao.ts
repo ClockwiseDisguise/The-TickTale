@@ -19,7 +19,7 @@ async function move(ctx: NightContext) {
       });
       if (answers.get(ctx.self.seat) === 'reverse') await ctx.update(d => { d.state.guReversed = true; });
     }
-    const circle = [...ctx.players].sort((a, b) => a.seat - b.seat);
+    const circle = [...ctx.players];
     if (ctx.state.guReversed) circle.reverse();
     const i = circle.findIndex(p => p.seat === (ctx.state.guCursor ?? ctx.self.seat));
     const target = [...circle.slice(i + 1), ...circle.slice(0, i + 1)].find(p =>

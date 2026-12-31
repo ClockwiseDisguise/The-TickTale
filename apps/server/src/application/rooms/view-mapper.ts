@@ -77,6 +77,7 @@ export function mapGameSnapshot(snapshot: GameSessionSnapshot): GameDto | null {
     executedToday: snapshot.executedToday, dayPreview: snapshot.dayPreview,
     ...(snapshot.dawn ? { dawn: { day: snapshot.dawn.day, deaths: [...snapshot.dawn.deaths] } } : {}),
     ...(snapshot.pendingNomination ? { pendingNomination: snapshot.pendingNomination } : {}),
+    ...(view.kind === 'storyteller' && snapshot.nominationCandidates && { nominationCandidates: snapshot.nominationCandidates }),
     ...(snapshot.phaseDeadline ? { phaseDeadline: snapshot.phaseDeadline } : {}),
     players: view.players.map(player => {
       const revealed = snapshot.revealedIdentities?.find(identity => identity.seat === player.seat);

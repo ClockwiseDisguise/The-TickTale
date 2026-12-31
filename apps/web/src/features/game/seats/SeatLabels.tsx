@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react';
-import type { Role } from '../../../shared/roles/catalog';
+import type { RoomRole } from '../../../shared/roles/roomCatalog';
 import type { Faction, Seat } from '../model';
 import { GameText } from '../text/GameText';
 import { playerName } from '../text/playerName';
 
 export function SeatLabels({ seat, role, roleLabel, alignment, me = false, disabled = false, onClick, style }: {
   seat: Pick<Seat, 'number' | 'name' | 'guest'>;
-  role?: Role;
+  role?: RoomRole;
   roleLabel?: string;
   alignment?: Faction;
   me?: boolean;

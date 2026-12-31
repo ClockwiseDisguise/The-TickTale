@@ -1,20 +1,21 @@
-import { ROLES, roleById, type Category } from '../../../shared/roles/catalog';
+import { ROLES, type Category } from '../../../shared/roles/catalog';
+import { roomRoleById, type RoomRole } from '../../../shared/roles/roomCatalog';
 import type { Faction } from '../model';
 import { playerName } from './playerName';
 
 type Tone = 'good' | 'evil' | 'seat' | 'quantity' | 'victory' | 'warning' | 'positive' | 'muted' | 'poisoned' | 'drunk' | 'madness';
-export const roleTone = (category?: Category): 'good' | 'evil' | undefined =>
+export const roleTone = (category?: RoomRole['category']): 'good' | 'evil' | undefined =>
   category === 'townsfolk' || category === 'outsider' ? 'good' : category === 'minion' || category === 'demon' ? 'evil' : undefined;
 
 export function RoleName({ id, fallback = '身份未知' }: { id?: string; fallback?: string }) {
-  const role = roleById(id);
+  const role = roomRoleById(id);
   const tone = roleTone(role?.category);
   return <span data-role-kind={role?.category} className={tone ? `game-text game-text--${tone}` : undefined}>{role?.name ?? fallback}</span>;
 }
 
 /** Same name, coloured by the role's own team instead of the good/evil pair. */
 export function FactionRoleName({ id, fallback = '身份未知' }: { id?: string; fallback?: string }) {
-  const role = roleById(id);
+  const role = roomRoleById(id);
   return <span className={`game-text game-text--${role?.category ?? 'unknown'}`}>{role?.name ?? fallback}</span>;
 }
 

@@ -125,6 +125,12 @@ export interface DayDelivery {
  * （ProjectStructure.md §15），所以不用操心并发。
  */
 export interface GameState {
+  /** Public modifiers selected for this game. They have no seat or character token. */
+  fabled?: readonly string[];
+  /** Keep clockwise positions independent of permanent seat numbers. */
+  tableOrder?: boolean;
+  /** Earliest private event for the current occupant of a reusable seat. */
+  seatEntrySeq?: Record<number, number>;
   /** Demon token carrier; its role, alignment and intrinsic ability stay unchanged. */
   demonHolderSeat?: number;
   /** An interrupted death pipeline may have applied only part of its effects and cannot be replayed. */

@@ -88,6 +88,7 @@ export { choirboy } from './townsfolk/choirboy.js';
 export { officialInteractions } from './interactions/index.js';
 export { troubleBrewingCatalogue } from './trouble-brewing-catalogue.js';
 export { createCharacterRegistry, createOfficialRegistry, officialCharacters, } from './registry.js';
+export { officialFabled, officialTravelers } from './table/index.js';
 export { learnTwoPlayersOneRole, } from './ability/first-night-info.js';
 export type { FirstNightAbsentInfo, LearnTwoPlayersOneRoleOptions, TwoPlayersOneRoleInfo, } from './ability/first-night-info.js';
 export { baron } from './minions/baron.js';

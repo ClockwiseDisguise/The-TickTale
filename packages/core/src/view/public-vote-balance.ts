@@ -17,7 +17,14 @@ export function visibleVoteBalances(state: GameState, publicAlive?: ReadonlyMap<
   const spentAt = new Map<number, number>();
   const released = (day: number) => day < state.dayNumber || state.phase === 'night' || state.dayState.dayEnded || state.status === 'ended';
   for (const {event, audience, seq, day} of state.journal.entries) {
+    if (event.type === 'ability.announced' && audience.kind === 'public') {
+      if (event.fact?.key === 'voteTokenDonated') spentAt.set(event.fact.seat, seq);
+      if (event.fact?.key === 'voteTokensRestored') {
+        for (const seat of deadSince.keys()) deadSince.set(seat, seq);
+      }
+    }
     if (event.type === 'life.announced' && audience.kind === 'public') {
+      if (state.tableOrder && !balances.has(event.seat) || seq < (state.seatEntrySeq?.[event.seat] ?? 0)) continue;
       if (!balances.has(event.seat)) throw new GameProjectionError('invalid public life announcement');
       if (event.alive) deadSince.delete(event.seat);
       else if (!deadSince.has(event.seat)) deadSince.set(event.seat, seq);

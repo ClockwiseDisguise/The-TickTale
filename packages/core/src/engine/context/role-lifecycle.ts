@@ -1,4 +1,5 @@
 import { createSetupWaitGraph } from '../setup-waits.js';
+import { tableAlignments } from '../../plugin/table-abilities.js';
 import { STORYTELLER_SEAT, type GrantedAbility } from '../../plugin/granted-ability.js';
 import { findPlayer, type GameState } from '../../domain/game-state.js';
 import type { Alignment } from '../../domain/alignment.js';
@@ -83,7 +84,7 @@ export function createRoleLifecycle(deps: RoleLifecycleDeps): RoleLifecycle {
   function lastKnownIdentity(seat: number, afterSeq = 0): PlayerKnownIdentity | undefined {
     for (let i = state.journal.entries.length - 1; i >= 0; i--) {
       const entry = state.journal.entries[i]!;
-      if (entry.seq <= afterSeq) break;
+      if (entry.seq <= afterSeq || entry.seq < (state.seatEntrySeq?.[seat] ?? 0)) break;
       const event = entry.event;
       if (event.type === 'information.received' && event.recipientSeat === seat && event.actualMessage.type === 'identity') {
         return { role: event.actualMessage.role, alignment: event.actualMessage.alignment };
@@ -180,12 +181,17 @@ export function createRoleLifecycle(deps: RoleLifecycleDeps): RoleLifecycle {
     deliverOverride: boolean, sourceGrant?: GrantedAbility, setupDependencies?: ReadonlySet<AbilityInstanceId>,
   ): Promise<ReadonlyMap<number, PlayerKnownIdentity>> {
     if (committingRoles) throw new EngineContextError('another role change is being committed');
+    mutations = tableAlignments(context, mutations);
     const requested = planRoleChanges(state, mutations);
     const mapped: RoleMutation[] = [];
     const afterCommit: (() => void | Promise<void>)[] = [];
     for (const [index, mutation] of mutations.entries()) {
       const declaration = registry.get(mutation.nextRole);
       if (!declaration) throw new RoleChangeError(`role ${mutation.nextRole} is not registered`);
+      // A redirected exchange may hit a public Traveler after target selection.
+      // Preserve both ends of the batch, including their previous abilities.
+      if (mutation.nextRole !== requested[index]!.before && (declaration.team === 'traveler' || declaration.team === 'fabled'
+        || registry.get(requested[index]!.before)?.team === 'traveler')) return new Map();
       if (!declaration.setup?.virtual) {
         mapped.push(mutation);
         continue;

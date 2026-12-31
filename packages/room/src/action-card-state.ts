@@ -351,6 +351,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
       if (card.phaseKey === phaseKey && card.stage === 'accepted') update(card, card.content, 'completed');
   }
   return {
+    releaseSeat(seat: number) { seats.delete(seat); ownActions.delete(seat); },
     opened, answered, groupSettled, observe, delivered: deliveredToPlayer, complete,
     sealedWindowFor(cardId: string) { return sealedWindow.get(cardId); },
     project(viewer: { kind: 'storyteller' } | { kind: 'player'; seat: number; revealed?: boolean }): readonly ActionCard[] {

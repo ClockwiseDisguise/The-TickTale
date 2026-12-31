@@ -1,3 +1,4 @@
+import { initializeTable, informTraveler, updateTable, type TableUpdate } from '../table/participants.js';
 import {recordGameEvent} from '../journal/index.js';
 import type { NominationResolution } from '../day/nomination.js';
 import { createDeathResolver } from '../death/death-resolver.js';
@@ -119,8 +120,11 @@ export interface GameEngineDeps {
  * （ProjectStructure.md §15-3）；`start()` 也应作为房间队列的首个操作。
  */
 export interface GameEngine {
+  updateTable(change: TableUpdate): void;
   assertCanAttemptNomination(request: import('../day/nomination.js').NominationRequest): void;
   prepareVoteVisibility(token: string): import('../day/policy.js').VoteVisibility;
+  getVoteThreshold(): number | undefined;
+  canCloseNominations(): boolean;
   getPublicDayPolicy(seat: number): import('../day/policy.js').ResolvedDayPolicy;
   prepareDeclarationReview(request: PublicClaimRequest): Promise<import('../registration/registration-context.js').RegistrationPlan> | undefined;
   cancelDeclarationReview(request: PublicClaimRequest): void;
@@ -156,7 +160,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
   type Lifecycle = 'idle' | 'starting' | 'ready' | 'running' | 'failed';
 
   let lifecycle: Lifecycle = 'idle';
-  let current: { readonly state: GameState; readonly loop: GameLoop; readonly contexts: ContextFactory } | null = null;
+  let current: { readonly state: GameState; readonly loop: GameLoop; readonly contexts: ContextFactory; readonly pluginStates: Map<number, PluginState> } | null = null;
 
   const requireStarted = (): { state: GameState; loop: GameLoop; contexts: ContextFactory } => {
     if (!current) {
@@ -277,7 +281,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
         created.setup.initialOutsiderCount = created.players.filter(player => registry.get(player.role)?.team === 'outsider').length;
         const final = await dealIdentities(created, registry, contexts.buildContext, 'finalize');
         for (const [seat,known] of final) {
-          const initial = dealt.get(seat)!;
+          // A late arrival has already received their identity on admission.
+          const initial = dealt.get(seat);
+          if (!initial) continue;
           if (initial.role === known.role && initial.alignment === known.alignment) continue;
           await deps.beforeInformation?.(seat,{type:'identity',...known});
           recordIdentity(created,seat,known);
@@ -300,7 +306,7 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     // 首夜可能在决策点挂起：状态先就位，宿主等待期间仍能读到已初始化的
     // 权威状态；但 `dispatch()` 在 lifecycle 进入 running 前一律拒绝，首夜
     // 失败则整局作废 —— 不能把半截首夜当成跑完。
-    current = { state: created, loop: gameLoop, contexts };
+    current = { state: created, loop: gameLoop, contexts, pluginStates };
     lifecycle = 'starting';
     try {
       for (const grant of created.grantedAbilities ?? []) {
@@ -312,6 +318,9 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
       inDeal = false;
       deps.onDealt?.(dealt);
       for (const [seat,known] of dealt) recordIdentity(created,seat,known);
+      for (const visitor of request.table?.travelers ?? []) {
+        if (visitor.alignment === 'evil') informTraveler(created, visitor.seat, registry);
+      }
       if (deps.deferFirstNight) {
         lifecycle = 'ready';
         return snapshot(created, []);
@@ -430,8 +439,14 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
   };
 
   return {
+    updateTable(change) {
+      const { state } = requireRunning();
+      updateTable(state, change, registry, current!.pluginStates);
+    },
     assertCanAttemptNomination: request => requireStarted().loop.assertCanAttemptNomination(request),
     prepareVoteVisibility: token => requireRunning().loop.prepareVoteVisibility(token),
+    getVoteThreshold: () => requireStarted().loop.getVoteThreshold(),
+    canCloseNominations: () => requireStarted().loop.canCloseNominations(),
     getPublicDayPolicy: seat => requireStarted().loop.getPublicDayPolicy(seat),
     prepareDeclarationReview: request => requireRunning().loop.prepareDeclarationReview(request),
     cancelDeclarationReview: request => requireRunning().loop.cancelDeclarationReview(request),
@@ -581,6 +596,7 @@ function createInitialState(
 ): { state: GameState; alignmentOwner: Player | undefined } {
   const validated = assertValidSetup(
     {
+      fabled: request.table?.fabled,
       script: request.script,
       seats: request.seats,
       reservedMinion: request.reservedMinion,
@@ -648,6 +664,7 @@ function createInitialState(
     dayState: { nominations: [], pendingExecution: null, executedToday: false, dayEnded: false },
     journal: { entries: [], revealed: false },
   };
+  if (request.table) initializeTable(state, request.table, registry);
   const alignmentOwner = owner && evilSeat === undefined ? players.find(player => player.seat === owner.seat) : undefined;
   return { state, alignmentOwner };
 }

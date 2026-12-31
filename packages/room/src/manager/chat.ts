@@ -1,3 +1,4 @@
+import { canWhisper } from '../table/roster.js';
 import type { AccountId, RoomId } from '@ticktale/core';
 import { createChatLog, type ChatChannel, type ChatLog } from '../chat-log.js';
 import { RoomError } from '../errors.js';
@@ -66,6 +67,9 @@ export function createRoomChat(deps: Pick<RoomManagerDeps, 'repository' | 'now' 
     }
     const peer = room.members.find(candidate => candidate.accountId === input.peerAccountId);
     if (!peer && requirePeer) throw new RoomError('forbidden', 'chat peer is not in this room');
+    if (requirePeer && room.status === 'playing' && member.seat && peer?.seat &&
+        !canWhisper(sessions.get(room.id), member.seat, peer.seat))
+      throw new RoomError('forbidden', '女舍监在场时只能和相邻玩家私聊');
     return {
       kind: 'direct',
       peer: { accountId: input.peerAccountId, displayName: peer?.displayName ?? '' },

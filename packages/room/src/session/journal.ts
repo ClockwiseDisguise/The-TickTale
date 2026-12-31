@@ -71,6 +71,7 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
   const fullStream: number[] = [];
   const publicStream: number[] = [];
   let revealedStream: readonly number[] = [];
+  const seatGenerations = new Map<number, number>();
   const seatStreams = new Map<number, number[]>();
   /** 已提前送达、尚未进入提交基线的条目；提交时跳过，避免重复进流。 */
   const provisionalSeqs = new Set<number>();
@@ -141,7 +142,7 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
   function commitBaseline(state: GameState): GameState {
     baseline = cloneBaseline(state);
     if (fixedEvilChatAllowed && evilChatMembers === undefined && state.phase === 'day' && state.dayNumber >= 1) {
-      const evilSeats = new Set(state.players.filter(player => player.alignment === 'evil').map(player => player.seat));
+      const evilSeats = new Set(state.players.filter(player => player.alignment === 'evil' && deps.registry.get(player.role)?.team !== 'traveler').map(player => player.seat));
       evilChatMembers = members.flatMap(member => member.seat !== null && evilSeats.has(member.seat)
         ? [{ accountId: member.accountId, displayName: member.displayName ?? String(member.seat) }] : []);
     }
@@ -246,7 +247,9 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
     if (baseline?.journal.revealed) return 'revealed';
     const resolved = resolveJournalViewer(viewer, baseline?.setup ?? { spectatorVisibility: 'public' });
     if (resolved.kind === 'storyteller' || resolved.kind === 'spectator' && resolved.fullTruth) return 'truth';
-    return resolved.kind === 'player' ? `seat${resolved.seat}` : 'public';
+    if (resolved.kind !== 'player') return 'public';
+    const version = seatGenerations.get(resolved.seat);
+    return 'seat' + resolved.seat + (version ? '-' + version : '');
   }
   function epochOf(viewer: GameViewer): string { return `${deps.gameId}:${scopeOf(viewer)}`; }
   const projections = new WeakMap<readonly number[], { entries: JournalEntry[]; actions: Map<string, string> }>();
@@ -311,7 +314,28 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
       fixedEvilChatAllowed = request.seats.filter(seat => deps.registry.get(seat.role)?.team !== 'traveler').length >= 7
         && !request.script.roles.some(id => deps.registry.get(id)?.recognition?.concealsTeam === true);
     },
-    syncMembers(next: NonNullable<GameSessionDeps['members']>) { members = next.map(member => ({ ...member })); },
+    releaseSeat(seat: number) {
+      knowledge.delete(seat);
+      knownIdentityOrigins.delete(seat);
+      knownIdentityChanges.delete(seat);
+      captureCards();
+      actionState.releaseSeat(seat);
+      cardState.releaseSeat(seat);
+      seatStreams.delete(seat);
+      seatGenerations.set(seat, (seatGenerations.get(seat) ?? 0) + 1);
+      publicAlive.delete(seat);
+      votePublications.delete(seat);
+      roleActionPublications.delete(seat);
+    },
+    syncMembers(next: NonNullable<GameSessionDeps['members']>) {
+      members = next.map(member => ({ ...member }));
+      for (const member of members) {
+        if (member.seat === null || !member.displayName) continue;
+        const previous = seatNames.find(row => row.seat === member.seat);
+        if (previous) previous.name = member.displayName;
+        else seatNames.push({ seat: member.seat, name: member.displayName });
+      }
+    },
     onPublicAnnouncement(entry: JournalEntry) {
       announcedSeqs.add(entry.seq);
       changed();

@@ -22,6 +22,7 @@ export interface SystemContext {
 }
 
 export interface SystemPlanView extends Pick<SystemContext, 'nightNumber' | 'players' | 'scriptRoles' | 'allowsBluffs'> {
+  readonly recognizeSmallGames?: boolean;
   readonly requests: readonly import('./recognition.js').SystemRequest[];
   readonly contexts: readonly Pick<PluginContext, 'self' | 'players' | 'state' | 'ability'>[];
 }

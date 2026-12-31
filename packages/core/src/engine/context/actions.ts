@@ -213,6 +213,8 @@ function buildRevival(site: LifeSite): PluginContext['revive'] {
     onRevived: async (seat) => {
       restoreUses(pluginStates.get(seat));
       const player = findPlayer(state, seat)!;
+      const initialVotes = registry.get(player.role)?.dayAbilities?.startingVotes;
+      if (initialVotes !== undefined) player.votes = initialVotes;
       const revived = reactionContexts.buildContext(player);
       await registry.get(player.role)?.hooks.onRevived?.(revived);
       const plans = registry.get(player.role)?.hooks.onNightSchedule?.({

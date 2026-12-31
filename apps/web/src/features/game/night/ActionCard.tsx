@@ -26,7 +26,7 @@ import { BluffBatchAction, RoleSetAction, RoleAssignmentAction, SelectionAction 
 import type { SendCommand } from '../panels/types';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { formatActionCopy } from '../actions/actionCopy';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { playerName } from '../text/playerName';
 import { SubjectiveInformationAction } from '../actions/SubjectiveInformationAction';
@@ -105,7 +105,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
   const hiddenSource = snapshot.viewer !== 'storyteller' && (!!noticeLabel || info && ['drunk', 'lunatic', 'marionette', 'wudaozhe'].includes(info.sourceRoleId.toLowerCase()));
   const displayInformation = info && hiddenSource ? { ...info, sourceRoleId: '', sourceLabel: noticeLabel ?? '收到的信息' } : info;
   const abilityOwnership = resolveAbilityOwnership(action, snapshot);
-  const displayRole = hiddenSource || info?.sourceLabel ? undefined : roleById(abilityOwnership.usingAbilityRoleId || abilityOwnership.perceivedRoleId ? abilityOwnership.headerRoleId : (info ? info.sourceRoleId : action.roleId));
+  const displayRole = hiddenSource || info?.sourceLabel ? undefined : roomRoleById(abilityOwnership.usingAbilityRoleId || abilityOwnership.perceivedRoleId ? abilityOwnership.headerRoleId : (info ? info.sourceRoleId : action.roleId));
   const abilityRoleId = specialAction || noticeLabel || !displayRole ? undefined
     : abilityOwnership.usingAbilityRoleId ?? abilityOwnership.perceivedRoleId ?? displayRole.id;
   const informationRoleId = info && ['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '__recognition'
@@ -205,7 +205,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
   const choice = changes ? <OutsiderRows action={action} snapshot={snapshot} /> : rows ? <ul className="action-deliveries" aria-label={deliveries ? (live ? '告知明细' : '送达明细') : '选择明细'}>
     {rows.map(({ recipientId, text, roleId, targets }) => {
       const recipient = seatFor(recipientId);
-      const role = roleId && roleById(roleId);
+      const role = roleId && roomRoleById(roleId);
       return <li key={recipientId}>
         <span className="action-deliveries__recipient">
           {recipient && <Avatar profile={{ displayName: recipient.name ?? playerName(recipient.number), avatar: recipient.avatar }} size={36} />}
@@ -230,7 +230,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
     : confirmation && (confirmation.targetSeats.length || confirmation.roleIds.length || confirmation.emptyChoiceText)
       ? <ConfirmationChoice presentation={confirmation} seats={snapshot.seats} />
     : emptyCopy ? <EmptySelectionResult text={emptyCopy.emptyChoiceText ?? roleEmptyChoiceText(action, copyViewer, !!live)} optionLabel={emptyCopy.emptyOptionLabel} />
-    : action.assignmentRoles ? <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} />
+    : action.assignmentRoles ? <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles.map(id => roomRoleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} />
     : action.targets.length || action.roleTargets.length ? <ChoiceResultCard playerIds={action.targets} roleIds={action.roleTargets} seats={snapshot.seats} />
     : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role={waiting ? 'status' : undefined}><GameText text={waiting ? roleReadOnlyPrompt(action, copyViewer, snapshot, !!live) : roleEmptyChoiceText(action, copyViewer, !!live)} seats={snapshot.seats} /></p></div>;
   const pendingReceipt = snapshot.viewer === 'player' && !info && action.cardStage !== 'completed' && !snapshot.phaseCompletions?.some(completion=>completion.phaseKey===action.phaseKey) || action.cardStage === 'waitingPlayer';

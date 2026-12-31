@@ -2,6 +2,7 @@ import { Modal } from '../../../shared/ui/Modal';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { roleById } from '../../../shared/roles/catalog';
 import { playerName } from '../text/playerName';
+import { regularSeats } from '../table-extras/table';
 import { remoteWriteBlocked, type Command, type RoomMember, type RoomSnapshot, type Seat } from '../model';
 
 export function SeatManageDialog({ snapshot, seat, member, host, live, canManageAiSeats, canRemoveAiSeats, onClose, onChooseAiSeat, onKickAi, onPreset, send, confirm }: {
@@ -41,7 +42,7 @@ export function SeatManageDialog({ snapshot, seat, member, host, live, canManage
             onClose();
             confirm('移出座位', `确认将 ${seat.name} 移出座位？玩家仍留在房间。`, () => send({ type: 'removePlayer', id: seat.id }));
           }}>将玩家移出座位</button>}
-          {!live && <button className="button button--danger" disabled={busy || snapshot.seats.length <= 5} onClick={() => {
+          {!live && <button className="button button--danger" disabled={busy || regularSeats(snapshot).length <= 5} onClick={() => {
             onClose();
             confirm('移除座位', `确认${seat.playerId ? '移出玩家并' : ''}移除 ${seat.number} 号座位？该座位的角色预设将被清除，其余座位的配置会按新编号保留。`, () => send({ type: 'removeSeat', id: seat.id }));
           }}>移除{seat.playerId ? '玩家及' : ''}座位</button>}

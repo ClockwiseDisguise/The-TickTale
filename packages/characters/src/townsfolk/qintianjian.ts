@@ -6,7 +6,7 @@ import { forcedFalseInformation } from '../ability/ability.js';
 
 async function learn(ctx: NightContext) {
   await ctx.action.run('information', async () => {
-    const circle = [...ctx.players].sort((a,b) => a.seat - b.seat);
+    const circle = [...ctx.players];
     const origin = circle.findIndex(p => p.seat === ctx.self.seat);
     const others = [...circle.slice(origin + 1), ...circle.slice(0, origin)];
     const all = (['clockwise','counterclockwise','equal'] as const).map(direction => ({ type: 'qintianjianDirection' as const, direction }));

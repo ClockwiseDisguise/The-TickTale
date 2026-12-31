@@ -1,3 +1,4 @@
+import { allowsTableNomination, isTraveler } from '../table/participants.js';
 import type { Alignment } from '../domain/alignment.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { GameState } from '../domain/game-state.js';
@@ -282,6 +283,7 @@ export function assertCommand(state: GameState, command: Command, registry?: Cha
     case 'nominate':
       // 说书人不是玩家。是否开放此目标由本局的公开剧本策略校验。
       if (command.nominee !== STORYTELLER_SEAT) assertSeat(state, command.nominee, 'nominee');
+      if (isTraveler(findPlayer(state, command.nominee)?.role ?? '')) throw new CommandError('旅行者请使用流放表决');
       return;
     case 'storytellerKill':
       assertSeat(state, command.target, 'target');
@@ -327,6 +329,7 @@ function assertPlayer(actor: CommandActor, state: GameState, type: CommandType):
   if (actor.kind !== 'player') {
     throw new CommandError(`${type} can only be dispatched by a player`);
   }
+  if (actor.seat === STORYTELLER_SEAT && type === 'nominate' && allowsTableNomination(state)) return;
   assertSeat(state, actor.seat, 'actor');
 }
 

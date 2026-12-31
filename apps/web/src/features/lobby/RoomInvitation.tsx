@@ -51,8 +51,8 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
   const needsKey = preview?.hasKey && !preview.bypass;
   const loginRequired = (!profile || profile.guest) && preview && !preview.allowGuests;
   const valid = (profile || !validateDisplayName(name)) && (!needsKey || !validateRoomKey(roomKey));
-  const unavailable = preview && (preview.status === 'playing' ? '房间已开局，暂时无法加入'
-    : preview.status !== 'lobby' ? expiredMessage : preview.memberCount >= preview.memberLimit ? '房间已满' : '');
+  const unavailable = preview && (preview.status === 'playing' && !preview.canRequest ? '房间已开局，暂时无法加入'
+    : preview.status !== 'lobby' && preview.status !== 'playing' ? expiredMessage : preview.memberCount >= preview.memberLimit ? '房间已满' : '');
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!preview || unavailable || activeRoom || loginRequired || !valid || busy || remaining) return;
@@ -99,6 +99,7 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
         <p>{activeRoom.id === preview?.id ? '你已在这间房间中。' : `你有一场未结束的对局，${activeRoom.title} · 房间 ${activeRoom.id}`}</p>
         <button type="button" className="button button--primary" onClick={onResume}>返回已有房间<ArrowRight size={16} /></button>
       </> : unavailable ? <p role="alert" className="inline-error">{unavailable}</p> : preview && <>
+        {preview.status === 'playing' && <p>对局正在进行。加入后可旁观或申请成为旅行者。</p>}
         {loginRequired ? <p className="inline-error" role="alert">房主已暂停接收新游客，请登录账号后加入。</p> : <>
           {!profile && <GuestNameField value={name} onChange={value => { setName(value); setError(''); }} />}
           {needsKey && <Field label="房间密钥" error={roomKey ? validateRoomKey(roomKey) : undefined}>

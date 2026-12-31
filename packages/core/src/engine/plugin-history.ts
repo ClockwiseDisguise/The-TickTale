@@ -70,7 +70,7 @@ export function pluginHistory(state: GameState, registry: CharacterRegistry): Pl
       const role = roles.get(event.nominator)!; const team = registry.get(role)?.team;
       if (team) nominations.push({day:entry.day,phase:entry.phase,seat:event.nominator,role,team});
     } else if (event.type === 'vote.cast') {
-      const seats = event.casts.filter(cast => cast.inFavor).map(cast => cast.voter);
+      const seats = event.casts.filter(cast => cast.inFavor && roles.has(cast.voter)).map(cast => cast.voter);
       const selectedRoles = seats.map(seat => roles.get(seat)!);
       votes.push({day:entry.day,phase:entry.phase,seats,roles:selectedRoles,teams:selectedRoles.map(role => registry.get(role)!.team)});
     } else if (event.type === 'execution.resolved') executions.push({day:entry.day,phase:entry.phase,seat:event.seat});

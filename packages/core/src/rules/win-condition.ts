@@ -1,3 +1,4 @@
+import { countRegularAlive } from '../table/participants.js';
 import {recordGameEvent} from '../journal/index.js';
 import type { GameState } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
@@ -35,8 +36,7 @@ export interface WinConditionOutcome {
  * 基础规则给出的胜负结论（Architecture.md §10）。
  *
  * 只认两条官方基础条件：恶魔全部死亡 → 善良；存活玩家不超过两人 → 邪恶。
- * 同时成立时善良优先（DemandDesign/06 §1.2）。旅行者尚未进入 core
- * （Architecture.md §11-4），这里的存活人数按全体计。
+ * 同时成立时善良优先。旅行者不计入邪恶阵营的存活人数胜利条件。
  *
  * 座位表里一个恶魔都没有时（自定义剧本）不触发"恶魔全灭"，否则开局即结束。
  * 角色未注册的座位不参与恶魔统计 —— 引擎应当在开局校验角色全部注册。
@@ -45,13 +45,13 @@ export function baseWinVerdict(
   state: GameState,
   registry: CharacterRegistry,
 ): GameVerdict | null {
-  const alive = state.players.filter((player) => player.alive);
+  const alive = countRegularAlive(state.players, registry);
   const demons = demonPlayers(state, registry);
 
   if (demons.length > 0 && demons.every((demon) => !demon.alive)) {
     return { winner: 'good', reason: 'all-demons-dead' };
   }
-  if (alive.length <= 2) {
+  if (alive <= 2) {
     return { winner: 'evil', reason: 'two-players-left' };
   }
   return null;

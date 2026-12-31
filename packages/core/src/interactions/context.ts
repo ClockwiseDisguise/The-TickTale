@@ -49,6 +49,9 @@ export function createInteractionContext(
     allowsImmediateExecution: event => registry.all().every(rule => rule.hooks.allowsImmediateExecution?.(ctx, event) !== false),
     async onTargetsChosen(targets) { for (const rule of registry.all()) await rule.hooks.onTargetsChosen?.(ctx, targets); },
     allowsRoleChange(target, nextRole) {
+      const team = ctx.character?.(nextRole)?.team;
+      if (team === 'traveler' || team === 'fabled'
+        || ctx.players.some(p => p.seat === target.seat && p.team === 'traveler')) return false;
       for (const rule of registry.all()) if (rule.hooks.allowsRoleChange?.(roleChangePolicyContext(ctx), target, nextRole) === false) { applied(rule, 'roleChangeConstraint'); return false; }
       return true;
     },

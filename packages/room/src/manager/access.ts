@@ -10,7 +10,8 @@ import {
 } from '../lobby.js';
 import { assertRoomAction } from '../room-state.js';
 import { roomSummary, roomView, type Room, type RoomActor, type RoomView } from '../room.js';
-import type { RoomTransactions } from './lifecycle.js';
+import type { RoomSessions, RoomTransactions } from './lifecycle.js';
+import { canJoinRunningRoom, projectTable, supportsTable } from '../table/roster.js';
 import type { RoomManager, RoomManagerDeps } from './types.js';
 
 const ROOM_ID_ATTEMPTS = 8;
@@ -19,11 +20,17 @@ let nextRoomInstance = 0;
 
 type Access = Pick<RoomManager,
   'create' | 'list' | 'active' | 'get' | 'peek' | 'join' | 'joinByInvitation' | 'access' | 'share' | 'preview' | 'rename' | 'setKey'>;
-type AccessDeps = Pick<RoomManagerDeps, 'repository' | 'now' | 'joinThrottle' | 'keys' | 'roomId'>;
+type AccessDeps = Pick<RoomManagerDeps, 'repository' | 'now' | 'joinThrottle' | 'keys' | 'roomId' | 'registry'>;
 
 /** 创建和入房按账号互斥，凭证校验后再进入房间写队列。已在房内的真人可以直接重连。 */
 export function createRoomAccess(deps: AccessDeps, rooms: RoomTransactions,
-  invitations: ReturnType<typeof createRoomInvitations>): Access {
+  invitations: ReturnType<typeof createRoomInvitations>, games: RoomSessions): Access {
+  const enabled = supportsTable(deps.registry);
+  const view = (room: Room, actor: AccountId) => roomView(room, enabled ? actor : undefined, games.sessions.get(room.id));
+  function assertJoinable(room: Room) {
+    if (!enabled || !canJoinRunningRoom(room) || !games.sessions.get(room.id)?.initialized || games.sessions.get(room.id)?.closed)
+      assertRoomAction(room, 'lobby');
+  }
   const { find, change, changeIn, loadLobby, loadReadable, queue, writing } = rooms;
   /** 单房间限制是账号级不变量，与房间写队列分开，避免与房间锁交叉等待。 */
   const accountQueue = createRoomCommandQueue();
@@ -90,7 +97,7 @@ export function createRoomAccess(deps: AccessDeps, rooms: RoomTransactions,
     const reconnect = async (): Promise<RoomView | null> => {
       const room = await reload();
       if (room.bannedAccountIds.includes(member.accountId)) throw new RoomError('banned', 'account is banned from this room');
-      return isMember(room) ? roomView(room) : null;
+      return isMember(room) ? view(room, member.accountId) : null;
     };
     if (isMember(current)) {
       // 进行中的引擎写入可能暂停等待玩家，此时重连只读，不能排在引擎之后。
@@ -102,10 +109,10 @@ export function createRoomAccess(deps: AccessDeps, rooms: RoomTransactions,
       const lobby = await reload();
       if (isMember(lobby)) {
         if (lobby.bannedAccountIds.includes(member.accountId)) throw new RoomError('banned', 'account is banned from this room');
-        return roomView(lobby);
+        return view(lobby, member.accountId);
       }
       await assertNoOtherActiveRoom(member.accountId, id);
-      assertRoomAction(lobby, 'lobby');
+      assertJoinable(lobby);
       const bypass = credential === 'friend' || (token !== undefined && invitations.resolve(token, lobby).bypass);
       if (!bypass && lobby.keyHash !== undefined) {
         if (!credential.roomKey) throw new RoomError(token ? 'room-key-required' : 'wrong-room-key', 'room key required');
@@ -114,7 +121,7 @@ export function createRoomAccess(deps: AccessDeps, rooms: RoomTransactions,
       // 在写队列中重新解析凭证、检查当前密钥与成员限制，避免校验期间撤销或换房。
       return changeIn(async () => {
         const room = await reload();
-        assertRoomAction(room, 'lobby');
+        assertJoinable(room);
         return room;
       }, id, (room, joinedAt) => {
         if (!bypass && room.keyHash !== undefined && (room.keyVersion !== lobby.keyVersion || room.keyHash !== lobby.keyHash)) {
@@ -126,7 +133,7 @@ export function createRoomAccess(deps: AccessDeps, rooms: RoomTransactions,
         if (room.members.length >= room.memberLimit) throw new RoomError('room-full', 'room is full');
         room.members.push({ ...member, seat: null, joinedAt });
         return true;
-      });
+      }, undefined, true).then(async () => view(await reload(), member.accountId));
     });
   };
 
@@ -163,7 +170,7 @@ export function createRoomAccess(deps: AccessDeps, rooms: RoomTransactions,
             invitations.revoke(id);
             return true;
           });
-          if (inserted) return roomView(room);
+          if (inserted) return view(room, owner.accountId);
         }
         throw new RoomError('room-id-conflict', 'could not allocate a unique room code');
       });
@@ -183,13 +190,13 @@ export function createRoomAccess(deps: AccessDeps, rooms: RoomTransactions,
     async active(viewerId) {
       assertIdentifier(viewerId);
       const room = await findActiveRoom(viewerId);
-      return room ? roomView(room) : null;
+      return room ? view(room, viewerId) : null;
     },
     async get(id, actorId) {
       const room = await find(id);
       assertRoomAction(room, 'read');
       requireMember(room, actorId);
-      return roomView(room);
+      return view(room, actorId);
     },
     async peek(id) {
       return roomView(await find(id));
@@ -218,7 +225,8 @@ export function createRoomAccess(deps: AccessDeps, rooms: RoomTransactions,
     },
     async preview(token) {
       const { room, bypass } = await findInvitedRoom(invitations.resolve(token).id, token);
-      return { room: roomView(room), bypass };
+      const preview = roomView(room);
+      return { room: enabled && canJoinRunningRoom(room) ? { ...preview, extras: projectTable(room) } : preview, bypass };
     },
     rename: (id, actorId, title) => changeIn(loadReadable, id, (room) => {
       requireHost(room, actorId);

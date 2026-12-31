@@ -16,6 +16,7 @@ import { createStoryLibrary } from './story-library.js';
 import { createNightObservation } from './night-observation.js';
 import { createLiveActions } from './live-storytelling/index.js';
 import { createHandoff, type Handoff } from './live-storytelling/handoff.js';
+import { applyTableAction, isTableActor } from './table-actors.js';
 
 export interface SinglePlayerRuntime {
   application: Application;
@@ -103,8 +104,7 @@ export function createSinglePlayerService(options: {
     current.tail = task.then(() => undefined, () => undefined);
     return task;
   }
-  function profile(sim: Simulation, name: string): AccountProfileDto {
-    const id = sim.story?.playerId() ?? randomUUID();
+  function profile(sim: Simulation, name: string, id = sim.story?.playerId() ?? randomUUID()): AccountProfileDto {
     const actor: AccountProfileDto = {
       id, username: `sim_${id.replaceAll('-', '').slice(0, 24)}`, displayName: name,
       email: `${id}@simulation.invalid`, avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, createdAt: clock(sim), recordsVisibility: 'private', tutorialSeen: true, role: 'user',
@@ -285,7 +285,8 @@ export function createSinglePlayerService(options: {
       const seat = index + 1;
       if (!view.room.members.some(member => member.seat === seat)) {
         const reusableId = [...sim.reusable].find(id => view.room.members.some(member => member.accountId === id && member.seat === null));
-        const player = reusableId ? actor(sim, reusableId) : profile(sim, `玩家 ${sim.profiles.size}`);
+        const player = reusableId ? actor(sim, reusableId)
+          : profile(sim, `玩家 ${[...sim.profiles.keys()].filter(id => !isTableActor(id)).length}`);
         if (reusableId) sim.reusable.delete(reusableId);
         else await send(sim, player, 'room.join', { roomId: sim.roomId, roomKey: sim.roomKey });
         await send(sim, player, 'room.sit', { roomId: sim.roomId, seat });
@@ -383,7 +384,9 @@ export function createSinglePlayerService(options: {
     const targets = command.payload as Record<string, unknown>;
     for (const key of ['targetId', 'peerAccountId']) if (key in targets) actor(sim, targets[key] as string);
     const before = command.type === 'room.removeSeat' || command.type === 'room.setSeatCount' ? (await read(sim)).room : undefined;
-    const result = await sim.runtime.application.request(requester, command);
+    const result = command.type === 'room.tableAction'
+      ? await applyTableAction(sim, requester, command, (name, id) => profile(sim, name, id))
+      : await sim.runtime.application.request(requester, command);
     assertOpen();
     if (live && operation.type === 'act' && operation.recordBluff) await liveActions.recordBluff(sim, operation);
     access?.accept();

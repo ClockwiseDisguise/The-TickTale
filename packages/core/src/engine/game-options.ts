@@ -32,6 +32,7 @@ export interface StartGameSeat extends SetupSeat {
  * 与初始状态构造。
  */
 export interface StartGameRequest {
+  readonly table?: import('../table/participants.js').TableSetup;
   readonly gameId: GameId;
   readonly script: SetupScript;
   readonly seats: readonly StartGameSeat[];

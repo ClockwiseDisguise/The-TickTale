@@ -1,5 +1,5 @@
 import { publicRoleDescription } from '@ticktale/content/roles';
-import type { GameInformation } from '@ticktale/core';
+import { tableRole, type GameInformation } from '@ticktale/core';
 import { alchemistHasNoBorrowedAbility } from './interactions/alchemist/ability-policy.js';
 import { isAmnesiacInformation, renderAmnesiacInformation } from './amnesiac/feedback.js';
 
@@ -9,7 +9,7 @@ export { usableAbilities as storytellerAbilityNotes } from './atheist/abilities.
 export { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
 export { currentCannibalVoteGrant } from './interactions/cannibal/butler-policy.js';
 
-const roleName = (id: string) => publicRoleDescription(id)?.name ?? id;
+const roleName = (id: string) => publicRoleDescription(id)?.name ?? tableRole(id)?.name ?? id;
 const faction = (value: 'good' | 'evil') => value === 'good' ? '善良' : '邪恶';
 const defaultName = (seat: number) => `${seat}号`;
 
@@ -38,6 +38,7 @@ export function unhandledInformation(_message: never): never {
 export function renderInformation(message: GameInformation, name = defaultName): string {
   if (isAmnesiacInformation(message)) return renderAmnesiacInformation(message, name, roleName);
   switch (message.type) {
+    case 'tableNotice': return message.text;
     case 'nightWake': return `你看到${name(message.seat)}醒来。`;
     case 'abilityState': return message.permanent ? '你没有能力。此后即使换角也不会恢复。' : message.active ? '你的能力现已恢复。' : '你的能力现已失效。';
     case 'abilityChoice': return `你得知${roleName(message.role)}选择了${informationPlayerNames(message.players, name).join('、')}。`;

@@ -159,7 +159,7 @@ export function roomReadiness(room: Room, registry: CharacterRegistry): RoomStar
   const complete = script !== null && seatCountInRange && allSeatsPreset;
   const assignment: SetupSeat[] = seats.map((seat) => ({ seat, role: presets.get(seat)! }));
   // 已选设置参与配比校验；尚未填写的必选项只阻止开局，不使座位表失效。
-  const validation = complete && validateSetup({
+  const validation = complete && validateSetup({ fabled: room.table?.fabled,
     script: toSetupScript(script),
     seats: assignment,
     reservedMinion: room.reservedMinion,
@@ -222,14 +222,14 @@ export function roomConfigurationView(room: Room, registry: CharacterRegistry): 
   const { reservedMinion } = room;
   const canReserveMarionette = reservedMinion === 'marionette'
     || !!room.script && canReserveMinion(room.script, room.seatCount, rolePresets, registry, 'marionette');
-  const target = expectedSetupCompositionForSeats(room.seatCount, rolePresets, registry, room.script?.roles, reservedMinion);
+  const target = expectedSetupCompositionForSeats(room.seatCount, rolePresets, registry, room.script?.roles, reservedMinion, room.table?.fabled);
   const setupIssues = room.script && rolePresets.length === room.seatCount
-    ? validateSetup({ script: toSetupScript(room.script), seats: rolePresets, reservedMinion, setupChoices: setupChoices(room),
+    ? validateSetup({ fabled: room.table?.fabled, script: toSetupScript(room.script), seats: rolePresets, reservedMinion, setupChoices: setupChoices(room),
       outsiderChoices: outsiderChoicesFromPresets(rolePresets),
     }, { registry }).issues
     : [];
   const presetCandidates = seatNumbers(room).map(seat => ({ seat, roles: room.script
-    ? [...feasibleSetupRoles(room.script, room.seatCount, registry, { seat, presets: rolePresets, reservedMinion })] : [] }));
+    ? [...feasibleSetupRoles(room.script, room.seatCount, registry, { seat, presets: rolePresets, reservedMinion, fabled: room.table?.fabled })] : [] }));
   return {
     ...roomSetupView(room, registry),
     confirmRoutineActions: room.confirmRoutineActions ?? true,
@@ -247,7 +247,7 @@ export function randomRolePresets(room: Room, registry: CharacterRegistry, rando
   if (room.seatCount < room.script.minPlayers || room.seatCount > room.script.maxPlayers) {
     throw new RoomError('invalid-player-count', 'seat count is outside the script range');
   }
-  const presets = randomSetupPresets(room.script, room.seatCount, registry, random);
+  const presets = randomSetupPresets(room.script, room.seatCount, registry, random, room.reservedMinion, room.table?.fabled);
   if (!presets) throw new RoomError('invalid-game-setup', '当前已实现角色无法组成此人数的有效配置');
   return presets;
 }
@@ -303,7 +303,7 @@ export function startSeats(
   }));
   const choices = setupChoices(room);
   const outsiderChoices = outsiderChoicesFromPresets(room.rolePresets);
-  const validation = validateSetup({
+  const validation = validateSetup({ fabled: room.table?.fabled,
     script: toSetupScript(script),
     seats: assignment,
     reservedMinion: room.reservedMinion,

@@ -24,10 +24,10 @@ type NominationDeps = Pick<GameLoopDeps,
 export function createNominationCommands(deps: NominationDeps, lifecycle: LoopLifecycle, bus: DayBus) {
   const { state, registry, gateway, deathResolver, contexts } = deps;
   const { assertRunningDay, result, checkpoint, announcePublicLifecycle } = lifecycle;
-  const defaults = createDayPolicies(state, registry, contexts, deps.scriptRoles);
-  const policies = { ...defaults, public: deps.publicDayPolicy ?? defaults.public };
+  const policies = createDayPolicies(state, registry, contexts, deps.scriptRoles, deps.publicDayPolicy);
   const assertCanAttemptNomination = (request: NominationRequest) => {
-    assertCanNominate(state, request, policies.public(request.nominator), 'public', !!policies.storytellerExecution);
+    assertCanNominate(state, request, request.nominator ? policies.public(request.nominator) : undefined, 'public',
+      !!policies.storytellerExecution, policies.storytellerNominations?.());
   };
 
   // The ballot remains the sole writer. An execution or day end invalidates any outstanding votes.
@@ -58,7 +58,7 @@ export function createNominationCommands(deps: NominationDeps, lifecycle: LoopLi
       await confirmDayAction(ctx, '确认受理本次提名', {
         action: 'accept-nomination', targets: [request.nominator], storyteller: true,
       });
-    } else if (!state.dayState.acceptedNomination?.acceptance) {
+    } else if (request.nominator !== STORYTELLER_SEAT && !state.dayState.acceptedNomination?.acceptance) {
       const nominee = findPlayer(state, request.nominee)!;
       const ctx = contexts.buildContext(nominee);
       const event = {
@@ -120,6 +120,8 @@ export function createNominationCommands(deps: NominationDeps, lifecycle: LoopLi
     assertRunningDay('startVote');
     assertNominationDeathSettled();
     const outcome = await voteAcceptedNomination(state, token, { bus, gateway, interruption, policies });
+    if (state.ruleState?.additionalNomination === token && outcome.executionSeat === undefined)
+      state.dayState.executedToday = true;
     return finishNomination(outcome, checkpoints);
   };
 
@@ -137,18 +139,33 @@ export function createNominationCommands(deps: NominationDeps, lifecycle: LoopLi
   };
 
   const finishNomination = async (outcome: NominationResolution, checkpoints: readonly WinCheckpoint[]): Promise<NominationCommandResult> => {
+    const progress = state.dayState.acceptedNomination?.completion?.execution;
+    // On retry a death after the ballot can already belong to the retained
+    // execution. Its own delivery publishes that life change exactly once.
+    if (!progress?.resolution && !progress?.failedInsideDeath && !outcome.interrupted && !outcome.cancelled) {
+      const lastBallot = state.journal.entries.findLastIndex(entry => entry.event.type === 'vote.cast');
+      if (lastBallot >= 0 && state.journal.entries.slice(lastBallot + 1).some(({ event }) =>
+        event.type === 'death.resolved' && event.outcome === 'killed')) {
+        announcePublicLifecycle();
+        checkpoints = [...checkpoints, await checkpoint('death')];
+        if (state.status === 'ended') {
+          delete state.dayState.acceptedNomination;
+          return { outcome, result: result(checkpoints) };
+        }
+      }
+    }
     if (outcome.executionSeat === undefined) {
       return { outcome, result: result(checkpoints) };
     }
 
-    const progress = state.dayState.acceptedNomination?.completion?.execution;
     const execution = await executeSeat(state, outcome.executionSeat, { bus, registry, deathResolver, progress,
       storytellerExecution: policies.storytellerExecution },
-      !outcome.interrupted && outcome.executionSeat === outcome.nominee ? outcome.nominator : undefined);
+      !outcome.interrupted && outcome.nominator && outcome.executionSeat === outcome.nominee ? outcome.nominator : undefined);
     // 贞洁者的立即处决就是今天的处决：此前通过的提名不再执行。
     state.dayState.pendingExecution = null;
     const settled = result([...checkpoints, await checkpoint('execution', execution.verdict)]);
     if (progress) delete state.dayState.acceptedNomination;
+    if (!settled.ended) await offerAdditionalNomination();
     return { outcome, result: settled };
   };
 
@@ -158,13 +175,45 @@ export function createNominationCommands(deps: NominationDeps, lifecycle: LoopLi
    */
   const endNominations = async (): Promise<GameLoopResult> => {
     assertRunningDay('endNominations');
+    assertCanCloseNominations();
     return result();
   };
 
+  function closureError() {
+    if (!state.dayState.executedToday && policies.canCloseNominations?.() === false)
+      return '今天的说书人提名要求尚未满足';
+    if (state.dayState.acceptedNomination && state.ruleState?.additionalNomination === state.dayState.acceptedNomination.token)
+      return '请先完成追加提名的投票';
+  }
+
+  function assertCanCloseNominations() {
+    const error = closureError();
+    if (error) throw new GameLoopError(error);
+  }
+
+  async function offerAdditionalNomination() {
+    if (!state.dayState.executedToday || state.dayState.acceptedNomination || policies.storytellerNominations?.()) return false;
+    for (const entry of activeAbilityBindings(state, registry, contexts)) {
+      const offer = entry.plugin.hooks.onAfterExecution;
+      if (!offer) continue;
+      const target = await offer(entry.buildContext());
+      if (!target) continue;
+      const stopped = await acceptDay(state, { nominator: entry.seat, nominee: target.seat }, { bus, gateway, policies, additional: true });
+      announcePublicLifecycle();
+      if (stopped) await finishNomination(stopped, []);
+      return !stopped;
+    }
+    return false;
+  }
+
   return {
+    assertCanCloseNominations,
+    offerAdditionalNomination,
     storytellerExecution: policies.storytellerExecution,
     assertCanAttemptNomination,
     getPublicDayPolicy: policies.public,
+    getVoteThreshold: () => policies.voteThreshold?.(),
+    canCloseNominations: () => !closureError(),
     prepareVoteVisibility: (token: string) => prepareVoteVisibility(state, token, policies),
     acceptNomination, nominate, startVote, endNominations,
     get canInterruptDay() { return interruption.available; },

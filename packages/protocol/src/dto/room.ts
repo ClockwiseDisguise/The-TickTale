@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { avatarUrlSchema } from './account.js';
-import { identifierSchema, roomCodeSchema, roomTitleSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { identifierSchema, roomCodeSchema, roomTitleSchema, seatSchema, sequenceSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
+import { tableExtrasSchema, validTableSeats } from './table.js';
+export { seatSchema };
 
 export const spectatorVisibilitySchema = z.enum(['public', 'storyteller']);
 export const roomStateSchema = z.enum(['lobby', 'playing', 'finished', 'closed']);
-export const seatSchema = z.number().int().min(1).max(20);
 export const seatIdsSchema = z.array(identifierSchema).min(1).max(20)
   .refine(ids => new Set(ids).size === ids.length, 'duplicate seat identity');
 export const memberLimitSchema = z.number().int().min(2).max(64);
@@ -35,7 +36,7 @@ export const storytellerSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ai') }),
 ]);
 
-/** 大厅与对局状态的公开投影；真实角色、游戏真相和房间黑名单均不在网络投影内。 */
+/** 大厅与对局状态按接收者投影，旅行者阵营和申请名单仅授权可见。 */
 export const roomViewSchema = z.strictObject({
   id: roomCodeSchema,
   hasKey: z.boolean().optional(),
@@ -47,6 +48,7 @@ export const roomViewSchema = z.strictObject({
   storyteller: storytellerSchema,
   seatCount: seatSchema,
   seatIds: seatIdsSchema.optional(),
+  extras: tableExtrasSchema.optional(),
   memberLimit: memberLimitSchema,
   spectatorVisibility: spectatorVisibilitySchema,
   members: z.array(roomMemberSchema).max(64),
@@ -60,7 +62,7 @@ export const roomViewSchema = z.strictObject({
   const storyteller = room.members.find(member => member.accountId === humanId);
   if (ids.size !== room.members.length || new Set(seats).size !== seats.length
     || (room.seatIds && room.seatIds.length !== room.seatCount)
-    || seats.some((seat) => seat > room.seatCount) || room.members.length > room.memberLimit
+    || !validTableSeats(room) || room.members.length > room.memberLimit
     || room.updatedAt < room.createdAt
     || room.members.some((member) => member.joinedAt < room.createdAt || member.joinedAt > room.updatedAt)
     /** AI 必须占座，且不能同时是房主：AI 不经 join 进入，房主职责仍需真人承担。 */

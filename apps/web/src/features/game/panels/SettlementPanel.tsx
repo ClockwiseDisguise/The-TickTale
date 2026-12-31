@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { Check, Trophy } from 'lucide-react';
 import type { JournalEntry } from '@ticktale/core';
 import { Modal } from '../../../shared/ui/Modal';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { JournalList } from '../journal/JournalList';
 import { journalPhase } from '../journal/journalRendering';
@@ -65,8 +65,8 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
   const [reviewOpen, setReviewOpen] = useState(!live || !!selectedSeatId);
   const [phaseFilter, setPhaseFilter] = useState(selectedSeatId ? 'all' : 'latest');
   const seat = snapshot.seats.find(item => item.id === selectedSeatId);
-  const role = roleById(seat?.revealedRole);
-  const perceivedRole = roleById(seat?.perceivedReveal);
+  const role = roomRoleById(seat?.revealedRole);
+  const perceivedRole = roomRoleById(seat?.perceivedReveal);
   const phases = [...new Set(snapshot.journal.map(journalPhase))];
   const phase = phaseFilter === 'latest' ? phases.at(-1) : phaseFilter;
   const includeEntry = (entry: JournalEntry) => (!seat || journalSeats([entry]).includes(seat.number))
@@ -77,7 +77,7 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
   const hereticInverted = snapshot.winnerReasonKey === 'heretic-inverted';
   const individualVerdicts = Object.entries(snapshot.playerVerdicts ?? {}).map(([seatNumber, result]) => {
     const matched = snapshot.seats.find(item => String(item.number) === seatNumber);
-    return { seatNumber, result, seat: matched, role: roleById(matched?.revealedRole) };
+    return { seatNumber, result, seat: matched, role: roomRoleById(matched?.revealedRole) };
   });
   const lastLife = seat && snapshot.journal.findLast(entry => {
     const event = entry.event;

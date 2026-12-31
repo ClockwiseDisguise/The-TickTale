@@ -12,15 +12,17 @@ import type { JournalView } from './journalSync';
 import { projectActionCards } from './projectActionCards';
 import { projectStorytellerQueue, setupQueueGroup } from './projectStorytellerQueue';
 import { knownSeatRole } from './knownExtraAbilities';
+import { tableSeats } from './tableSeats';
 
 const asRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const refSeats = (value: unknown): string[] => Array.isArray(value) ? value.flatMap(item => typeof asRecord(item).seat === 'number' ? [String(asRecord(item).seat)] : []) : [];
+const refSeats = (value: unknown): number[] => Array.isArray(value) ? value.flatMap(item => typeof asRecord(item).seat === 'number' ? [Number(asRecord(item).seat)] : []) : [];
 
 function deriveStorytellerPhraseTools(
   actions: readonly NightAction[] | undefined,
   entries: readonly GameSnapshot['journal'][number][],
   secretSeats: readonly SecretSeat[],
   round: number,
+  number: (seatId: string) => number,
 ): StorytellerPhraseTool[] {
   if (!actions?.length) return [];
   const tools: StorytellerPhraseTool[] = [];
@@ -44,7 +46,7 @@ function deriveStorytellerPhraseTools(
       if (seat && seat.trueRole && seat.trueRole.toLowerCase() !== 'mezepheles') continue;
       seen.add(`mezepheles:${seatId}`);
       const wordEntry = entries.findLast(entry =>
-        entry.event.type === 'information.received' && entry.event.recipientSeat === Number(seatId)
+        entry.event.type === 'information.received' && entry.event.recipientSeat === number(seatId)
         && entry.event.actualMessage.type === 'secretWord',
       );
       const wordFromCard = actions.findLast(item =>
@@ -61,7 +63,7 @@ function deriveStorytellerPhraseTools(
       seen.add(`yaggababble:${seatId}`);
       const instanceId = phraseKey.slice('yaggababble.phrase:'.length) || undefined;
       const phraseEntry = entries.findLast(entry =>
-        entry.event.type === 'information.received' && entry.event.recipientSeat === Number(seatId)
+        entry.event.type === 'information.received' && entry.event.recipientSeat === number(seatId)
         && entry.event.actualMessage.type === 'secretPhrase',
       );
       const phraseFromCard = actions.findLast(item =>
@@ -103,6 +105,8 @@ interface ProjectionInput {
 export function projectSnapshot({
   latest, room, local, isStoryteller, selfSeat, uiRole, drafts, submitted, accepted, journal, connectionState, busy, error, commandFailure, now, liveStorytelling = false,
 }: ProjectionInput): RoomSnapshot {
+  const table = tableSeats(latest?.room);
+  const { id: seatId } = table;
   const avatar = (member: RoomMemberDto) => (room.profile.guest ? undefined : member.avatar)
     ?? (member.ai ? aiAvatarUrl(member.aiAvatarId) : undefined);
   const roomMembers: RoomMember[] = (latest?.room.members ?? []).map(member => ({
@@ -116,9 +120,9 @@ export function projectSnapshot({
     self: member.accountId === room.profile.id,
   }));
   const name = (id: string | number | undefined): string => {
-    const seat = Number(id);
+    const seat = table.number(id);
     const member = latest?.room.members.find(candidate => candidate.seat === seat);
-    return Number.isSafeInteger(seat) && seat > 0
+    return Number.isSafeInteger(seat) && seat >= 0 && id !== ''
       ? playerName(seat, member ? remarkName(member.accountId, member.displayName) : undefined) : '玩家';
   };
 
@@ -131,12 +135,13 @@ export function projectSnapshot({
     const selectedBluffs = drafts.bluffs[decision.id];
     const reference = asRecord(decision.reference);
     const recognition = decision.type === 'recognition';
-    const minions = refSeats(reference.minions);
-    const demon = String(asRecord(reference.demon).seat ?? '');
-    const demons = Array.isArray(reference.demons) ? refSeats(reference.demons) : demon ? [demon] : [];
-    const recipients = Array.isArray(reference.recipientSeats) ? reference.recipientSeats.filter((seat): seat is number => typeof seat === 'number').map(String) : reference.audience === 'minions' ? minions : [demon];
+    const minions = refSeats(reference.minions).map(seatId);
+    const demonSeat = asRecord(reference.demon).seat;
+    const demon = typeof demonSeat === 'number' ? seatId(demonSeat) : '';
+    const demons = Array.isArray(reference.demons) ? refSeats(reference.demons).map(seatId) : demon ? [demon] : [];
+    const recipients = Array.isArray(reference.recipientSeats) ? reference.recipientSeats.filter((seat): seat is number => typeof seat === 'number').map(seatId) : reference.audience === 'minions' ? minions : [demon];
     return {
-      decision, draftNotice: drafts.notices[decision.id], trigger: decision.prompt, id: decision.id, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: recognition ? reference.audience === 'minions' ? '__minions' : '__demon' : bluffs ? '__bluffs' : role,
+      decision, draftNotice: drafts.notices[decision.id], trigger: decision.prompt, id: decision.id, actorId: actorSeat === undefined ? '' : seatId(actorSeat), roleId: recognition ? reference.audience === 'minions' ? '__minions' : '__demon' : bluffs ? '__bluffs' : role,
       ...(recognition ? { recognition: { recipientIds: recipients, playerIds: [...demons, ...minions], text: decision.prompt } } : {}),
       mode: bluffs ? 'M7' : decision.type === 'pairInformation' ? 'M1' : 'M3',
       stage: bluffs ? selectedBluffs?.length === decision.max ? 'decision' : 'choose' : ['abilitySet', 'pairInformation', 'information', 'confirmation', 'registerPlayer', 'dreamerInformation', 'savantInformation', 'artistInformation', 'madness', 'booleanRuling', 'textInput', 'subjectiveInformation', 'fishermanAdvice', 'informationPlan', 'informationPlanFilter', 'roleListInformation'].includes(decision.type) ? 'decision' : 'choose',
@@ -148,10 +153,10 @@ export function projectSnapshot({
       targets: [], roleTargets: selectedBluffs?.map(uiRole) ?? [],
       targetCount: decision.type === 'choosePlayer' ? decision.max : 0,
       roleCount: bluffs ? decision.max : decision.type === 'chooseRole' ? 1 : 0,
-      eligiblePlayers: decision.candidates.map(String), eligibleRoles: decision.roles.map(uiRole),
+      eligiblePlayers: decision.candidates.map(seatId), eligibleRoles: decision.roles.map(uiRole),
       ...(role === 'Fortuneteller' && decision.kind === 'storyteller' && decision.type === 'choosePlayer' && decision.max === 1 ? { setup: 'redHerring' as const } : {}),
       canAdjust: reference.reason === 'malady',
-      ...(decision.type === 'pairInformation' && decision.canAnswer ? { informationChoice: informationChoice(decision, drafts, uiRole) } : {}),
+      ...(decision.type === 'pairInformation' && decision.canAnswer ? { informationChoice: informationChoice(decision, drafts, uiRole, seatId) } : {}),
     };
   }
 
@@ -181,13 +186,13 @@ export function projectSnapshot({
       }
     }
   }
-  const seats = Array.from({ length: latest?.room.seatCount ?? 0 }, (_, index) => {
-    const number = index + 1;
+  const seats = table.order.map(number => {
+    const traveler = table.travelers.get(number);
     const member = latest?.room.members.find(candidate => candidate.seat === number);
     const player = gamePlayers.find(candidate => candidate.seat === number);
-    const publicRole = publicRoles.get(number);
-    return { id: String(number), number, playerId: member?.accountId, guest: member?.guest, cardBackId: member?.cardBackId,
-      name: member ? remarkName(member.accountId, member.displayName) : undefined, avatar: member && avatar(member), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
+    const publicRole = traveler?.role ?? publicRoles.get(number);
+    return { id: seatId(number), number, playerId: member?.accountId ?? traveler?.accountId, guest: member?.guest, cardBackId: member?.cardBackId,
+      name: member ? remarkName(member.accountId, member.displayName) : traveler?.name, avatar: member && avatar(member), online: !!member && connectionState === 'connected', alive: player?.alive ?? true,
       deadVoteUsed: player?.alive === false && player.deadVoteAvailable === false,
       ...(publicRole ? { publicRole } : {}),
       ...(game?.lifecycle === 'ended' && player?.role ? { revealedRole: uiRole(player.role), revealedFaction: player.alignment } : {}),
@@ -198,21 +203,23 @@ export function projectSnapshot({
   const round = game ? game.phase === 'night' || game.operation === 'enterNight' ? game.dayNumber + 1 : Math.max(1, game.dayNumber) : 1;
   const secretSeats: SecretSeat[] = seats.map(seat => {
     const player = gamePlayers.find(candidate => candidate.seat === seat.number);
-    return { id: seat.id, trueRole: player?.role ? uiRole(player.role) : undefined, perceivedRole: (player?.role === 'drunk' || player?.role === 'marionette' || player?.role === 'lunatic') ? uiRole(historicalDisplayRole(seat.number)) || undefined : player?.role ? uiRole(player.role) : undefined,
-      trueFaction: player?.alignment ?? 'good', drunk: player?.drunk ?? false, poisoned: player?.poisoned ?? false,
+    const traveler = table.travelers.get(seat.number);
+    const trueRole = player?.role ? uiRole(player.role) : traveler?.role;
+    return { id: seat.id, trueRole, perceivedRole: (player?.role === 'drunk' || player?.role === 'marionette' || player?.role === 'lunatic') ? uiRole(historicalDisplayRole(seat.number)) || undefined : trueRole,
+      trueFaction: player?.alignment ?? traveler?.alignment ?? 'good', drunk: player?.drunk ?? false, poisoned: player?.poisoned ?? false,
       ...(!game && configuration?.rolePresets.find(preset => preset.seat === seat.number) ? { presetRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.role), presetPerceivedRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.requirements.find(requirement => requirement.value)?.value) || undefined } : {}),
     };
   });
-  const information = viewer === 'player' && game ? ownInformationEntries(journal.entries, selfSeat).map(entry => informationReceipt(entry, journal.epoch, name)) : [];
-  const nativeActions = game?.actionCards !== undefined && viewer !== 'spectator' ? projectActionCards(game, viewer, actionFor, uiRole, name, submitted, accepted, liveStorytelling) : undefined;
+  const information = viewer === 'player' && game ? ownInformationEntries(journal.entries, selfSeat).map(entry => table.info(informationReceipt(entry, journal.epoch, name))) : [];
+  const nativeActions = game?.actionCards !== undefined && viewer !== 'spectator' ? projectActionCards(game, viewer, actionFor, uiRole, name, submitted, accepted, liveStorytelling, table) : undefined;
   const pendingActions = nativeActions?.filter(action => action.decision) ?? game?.decisions.map(decision => actionFor(decision, game)) ?? [];
   const history: NightAction[] = nativeActions?.filter(action => !action.decision) ?? (game?.actions ?? []).map(summary => ({
-    id: summary.id, actorId: String(summary.actorSeat),
+    id: summary.id, actorId: seatId(summary.actorSeat),
     roleId: summary.setup ? { minionRecognition: '__minions', demonRecognition: '__demon', demonBluffs: '__bluffs' }[summary.setup.kind] : uiRole(summary.roleId), mode: 'M3',
-    ...(summary.setup ? { recipientIds: summary.setup.recipientSeats.map(String) } : {}),
+    ...(summary.setup ? { recipientIds: summary.setup.recipientSeats.map(seatId) } : {}),
     ...setupQueueGroup(summary, game?.actions, uiRole, game?.players.find(player => player.seat === summary.actorSeat)?.role),
     stage: 'complete', status: summary.state === 'queued' ? 'waiting' : summary.state === 'skipped' ? 'skipped' : ['choosing','running','submitted'].includes(summary.state) ? 'active' : 'done',
-    targets: summary.targets.map(String), roleTargets: summary.roleTargets.map(uiRole), targetCount: 0, roleCount: 0,
+    targets: summary.targets.map(seatId), roleTargets: summary.roleTargets.map(uiRole), targetCount: 0, roleCount: 0,
     eligiblePlayers: [], eligibleRoles: [], canAnswer: false, round: summary.night,
     result: summary.state === 'received' ? (liveStorytelling ? '本夜信息已告知。' : '本夜信息已送达。') : summary.state === 'submitted' ? '选择已记录，等待处理。' : summary.state === 'queued' ? '等待行动' : '行动已结束。',
   }));
@@ -226,18 +233,20 @@ export function projectSnapshot({
     return action.round === 1 && action.roleId === uiRole('drunk') ? [] : [action];
   });
   legacyQueue.push(...pendingActions.filter(action => !placed.has(action.id)));
-  const queue = nativeActions && isStoryteller && game ? projectStorytellerQueue(game, nativeActions, round, uiRole) : legacyQueue;
+  const queue = nativeActions && isStoryteller && game ? projectStorytellerQueue(game, nativeActions, round, uiRole, seatId) : legacyQueue;
   const voting = game?.voting;
   const pendingNomination = game?.pendingNomination;
   const nomination = voting ? {
-    actorId: String(voting.nominator), targetId: String(voting.nominee), order: voting.order.map(String), cursor: voting.cursor,
+    actorId: seatId(voting.nominator), targetId: seatId(voting.nominee), order: voting.order.map(seatId), cursor: voting.cursor,
     ...(voting.visibility ? { visibility: voting.visibility } : {}),
-    votes: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined).map(ballot => [String(ballot.seat), !!ballot.counted])),
-    voteCounts: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined && ballot.votes !== undefined).map(ballot => [String(ballot.seat), ballot.votes!])),
-    hands: Object.fromEntries(voting.ballots.map(ballot => [String(ballot.seat), { raised: ballot.raised, ...(ballot.votes !== undefined ? { votes: ballot.votes } : {}), useDeadVote: ballot.useDeadVote === true }])),
-  } : pendingNomination ? { actorId: String(pendingNomination.nominator), targetId: String(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
+    votes: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined).map(ballot => [seatId(ballot.seat), !!ballot.counted])),
+    voteCounts: Object.fromEntries(voting.ballots.filter(ballot => ballot.counted !== undefined && ballot.votes !== undefined).map(ballot => [seatId(ballot.seat), ballot.votes!])),
+    hands: Object.fromEntries(voting.ballots.map(ballot => [seatId(ballot.seat), { raised: ballot.raised, ...(ballot.votes !== undefined ? { votes: ballot.votes } : {}), useDeadVote: ballot.useDeadVote === true }])),
+  } : pendingNomination ? { actorId: seatId(pendingNomination.nominator), targetId: seatId(pendingNomination.nominee), order: [], cursor: 0, votes: {} } : undefined;
   const networkError = error ?? game?.error ?? (connectionState === 'connected' ? journal.error : undefined);
+  const selfSeatId = selfSeat === undefined ? undefined : seatId(selfSeat);
   const snapshot: GameSnapshot = {
+    extras: latest?.room.extras,
     ...(nativeActions ? { unifiedActions: true } : {}),
     phaseCompletions: game?.phaseCompletions,
     confirmRoutineActions: isStoryteller ? game?.confirmRoutineActions ?? latest?.configuration?.confirmRoutineActions : undefined,
@@ -257,10 +266,10 @@ export function projectSnapshot({
     usedDeclarationsToday: game?.self?.usedDeclarationsToday,
     dayAbilities:game?.self?.dayAbilities,
     dayPolicy: viewer === 'player' ? game?.self?.dayPolicy : undefined,
-    nominationCandidates: viewer === 'player' && game?.self?.nominationCandidates ? game.self.nominationCandidates.map(String) : undefined,
+    nominationCandidates: (isStoryteller ? game?.nominationCandidates : game?.self?.nominationCandidates)?.map(seatId),
     tallyConcealed: game?.tallyConcealed,
     dayPreview: isStoryteller ? game?.dayPreview : undefined, executedToday: game?.executedToday, voteThreshold: game?.voting?.threshold,
-    dawn: game?.dawn ? { day: game.dawn.day, deathIds: game.dawn.deaths.map(String) } : undefined,
+    dawn: game?.dawn ? { day: game.dawn.day, deathIds: game.dawn.deaths.map(seatId) } : undefined,
     lifecycle: game?.lifecycle,
     resolving: game?.busy === true,
     rolesDealt: !!game,
@@ -273,7 +282,7 @@ export function projectSnapshot({
     } : {}),
     interactionRules: game?.interactionRules,
     viewer, phase, dayStage: game?.dayStage ?? (voting ? 'vote' : game?.executionResolved ? 'complete' : 'chat'), round, scriptId: setup?.script?.id ?? '', script: setup?.script ? { ...setup.script, roles: setup.script.roles.map(uiRole) } : null, roles: latest?.roles ?? [],
-    seats, selfSeatId: selfSeat === undefined ? undefined : String(selfSeat), times: setup?.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+    seats, selfSeatId, times: setup?.times ?? { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
     deadline: game?.manualProgression ? undefined : voting?.deadline ?? game?.phaseDeadline, paused: !!game?.pendingDeclaration, startedAt: latest?.room.createdAt ?? now(),
     checklist: Object.entries(setup?.readiness ?? {}).map(([key, done]) => ({ text: ({ scriptSelected: '已选择剧本', seatCountInRange: '座位数符合剧本范围', allSeatsOccupied: '玩家已全部入座', allSeatsPreset: '角色已全部预设', assignmentValid: '角色配置与设置选项有效', canStart: '准备完成，可以分发' } as Record<string,string>)[key] ?? key, done })),
     setupChoices: configuration?.rolePresets.flatMap(preset => preset.requirements.map(requirement => ({ ...requirement, seat: preset.seat, candidates: requirement.candidates.map(uiRole), value: requirement.value ? uiRole(requirement.value) : undefined }))) ?? [],
@@ -289,17 +298,17 @@ export function projectSnapshot({
         : [];
       return { myRole: knownSeatRole(game.self, journal.entries, uiRole, hermitRoles) };
     })() : {}),
-    myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === String(selfSeat)) ?? history.findLast(action => action.actorId === String(selfSeat) && action.round === round) : undefined,
+    myAction: viewer === 'player' ? pendingActions.find(action => action.actorId === selfSeatId) ?? history.findLast(action => action.actorId === selfSeatId && action.round === round) : undefined,
     actionHistory: viewer === 'player' ? history : undefined,
     nightInformation: information, journal: journal.entries, journalStatus: { loading: journal.loading ?? false, error: journal.error, hasEarlier: journal.hasEarlier, loadingEarlier: journal.loadingEarlier }, nomination,
-    ...(viewer === 'player' && game?.butlerVote ? { butlerVote: { master: game.butlerVote.master === null ? null : String(game.butlerVote.master), unlocked: game.butlerVote.unlocked } } : {}),
+    ...(viewer === 'player' && game?.butlerVote ? { butlerVote: { master: game.butlerVote.master === null ? null : seatId(game.butlerVote.master), unlocked: game.butlerVote.unlocked } } : {}),
     voteResults: game?.nominations.flatMap<VoteResult>(item =>
       typeof item.votes === 'number'
-        ? [{ actorId: String(item.nominator), targetId: String(item.nominee), votes: item.votes, result: item.result, ...(item.tallyConcealed ? { tallyConcealed: true as const } : {}) }]
+        ? [{ actorId: seatId(item.nominator), targetId: seatId(item.nominee), votes: item.votes, result: item.result, ...(item.tallyConcealed ? { tallyConcealed: true as const } : {}) }]
         : [],
     ) ?? [],
-    nominated: game?.nominations.map(item => String(item.nominee)) ?? [], nominators: game?.nominations.map(item => String(item.nominator)) ?? [],
-    candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : String(game.pendingExecution),
+    nominated: game?.nominations.map(item => seatId(item.nominee)) ?? [], nominators: game?.nominations.map(item => seatId(item.nominator)) ?? [],
+    candidateId: game?.pendingExecution === null || game?.pendingExecution === undefined ? null : seatId(game.pendingExecution),
     winner: game?.verdict?.winner,
     winnerReasonKey: game?.verdict?.reason,
     playerVerdicts: game?.verdict?.playerVerdicts,
@@ -314,7 +323,7 @@ export function projectSnapshot({
     storytellerControl: game?.storytellerControl,
     network: { connection: connectionState, busy, commandFailure, ...(networkError ? { error: networkError } : {}), enabledRoleIds: latest?.roles.filter(role => role.enabled).map(role => uiRole(role.id)) ?? [] },
   };
-  const storytellerPhraseTools = isStoryteller && game ? deriveStorytellerPhraseTools(nativeActions, journal.entries, secretSeats, round) : undefined;
+  const storytellerPhraseTools = isStoryteller && game ? deriveStorytellerPhraseTools(nativeActions, journal.entries, secretSeats, round, table.number) : undefined;
   return isStoryteller ? { ...snapshot, viewer: 'storyteller', secretSeats, queue,
     ...(game?.immediateMadness ? { immediateMadness: { ...game.immediateMadness, role: uiRole(game.immediateMadness.role) } } : {}),
     ...(storytellerPhraseTools?.length ? { storytellerPhraseTools } : {}) } : snapshot;

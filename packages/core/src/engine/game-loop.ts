@@ -86,6 +86,8 @@ export interface GameLoop {
   assertCanAttemptNomination(request: NominationRequest): void;
   prepareVoteVisibility(token: string): VoteVisibility;
   getPublicDayPolicy(seat: number): ResolvedDayPolicy;
+  getVoteThreshold(): number | undefined;
+  canCloseNominations(): boolean;
   recordPhraseTrigger(request: Extract<Command, { type: 'recordPhraseTrigger' }>): Promise<GameLoopResult>;
   useStorytellerAbility(request: Extract<Command, { type: 'useStorytellerAbility' }>): Promise<GameLoopResult>;
   /** Trusted host approval consumes only this declaration's original confirmation. */
@@ -163,9 +165,12 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     if (state.dayState.dayEnded) {
       throw new GameLoopError('cannot execute after the day has ended');
     }
+    nominations.assertCanCloseNominations();
     const settled = await settleExecution(state, execution);
     if (!settled) return result();
-    return result([await checkpoint('execution', settled.verdict)]);
+    const checked = await checkpoint('execution', settled.verdict);
+    if (state.status !== 'ended') await nominations.offerAdditionalNomination();
+    return result([checked]);
   };
 
   /**
@@ -178,6 +183,7 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       throw new GameLoopError('endDay has already run today');
     }
 
+    nominations.assertCanCloseNominations();
     const checkpoints: WinCheckpoint[] = [];
     const settled = await settleExecution(state, execution);
     if (settled) {
@@ -185,9 +191,11 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
       if (state.status === 'ended') {
         return result(checkpoints);
       }
+      if (await nominations.offerAdditionalNomination()) return result(checkpoints);
     }
 
     const dusk = await bus.emit({ type: 'dusk' });
+    if (dusk.verdict) return lifecycle.forceEnd(dusk.verdict);
     if (dusk.storytellerVoteBy !== undefined) {
       acceptStorytellerBallot(state, dusk.storytellerVoteBy, !!nominations.storytellerExecution);
       announcePublicLifecycle();
@@ -219,6 +227,8 @@ export function createGameLoop(deps: GameLoopDeps): GameLoop {
     prepareVoteVisibility: nominations.prepareVoteVisibility,
     assertCanAttemptNomination: nominations.assertCanAttemptNomination,
     getPublicDayPolicy: nominations.getPublicDayPolicy,
+    getVoteThreshold: nominations.getVoteThreshold,
+    canCloseNominations: nominations.canCloseNominations,
     recordPhraseTrigger: storyteller.recordPhraseTrigger,
     useStorytellerAbility: storyteller.useStorytellerAbility,
     approveDeclaration: declarations.approveDeclaration,

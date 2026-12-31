@@ -21,6 +21,8 @@ const FUNCTION_HOOKS: readonly string[] = ['planRoleMutation', 'onAbilityTrigger
   'onNominationAccepted',
   'onNomination',
   'onExecution',
+  'onReplaceExecution',
+  'onAfterExecution',
   'onExecutionCommitted',
   'onBeforeExecutionDeath',
   'onPublicClaim',

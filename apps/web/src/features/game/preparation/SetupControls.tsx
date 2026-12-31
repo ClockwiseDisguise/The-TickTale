@@ -1,4 +1,5 @@
 import { CompactGroup } from '../../../shared/ui/CompactControls';
+import { regularSeats } from '../table-extras/table';
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { speechPresets } from './AiSpeechField';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -98,7 +99,7 @@ export function getSeatBounds(snapshot: RoomSnapshot) {
   const seatMin = snapshot.script?.minPlayers ?? 5;
   const seatMax = snapshot.script?.maxPlayers ?? 15;
   const aiIds = new Set(snapshot.roomMembers.filter(member => member.aiControlled).map(member => member.id));
-  const humanSeats = snapshot.seats.flatMap(seat => seat.playerId && !aiIds.has(seat.playerId) ? [seat.number] : []);
+  const humanSeats = regularSeats(snapshot).flatMap(seat => seat.playerId && !aiIds.has(seat.playerId) ? [seat.number] : []);
   return { min: Math.max(seatMin, ...humanSeats), max: seatMax };
 }
 

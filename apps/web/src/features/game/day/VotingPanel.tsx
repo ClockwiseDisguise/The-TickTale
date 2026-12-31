@@ -34,6 +34,7 @@ function NominationPlayer({ seat, side, storyteller }: { seat?: Seat; side: 'act
 }
 
 function nominationCandidates(snapshot: RoomSnapshot) {
+  if (isStoryteller(snapshot) && snapshot.phase === 'day' && snapshot.dayStage === 'nominations') return snapshot.nominationCandidates ?? [];
   const me = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   if (snapshot.viewer !== 'player' || snapshot.phase !== 'day' || snapshot.dayStage !== 'nominations' || !me) return [];
   if (snapshot.nominationCandidates !== undefined) return snapshot.nominationCandidates;
@@ -60,7 +61,8 @@ function NominationForm({ snapshot, begin, send }: Pick<PanelProps, 'snapshot' |
   const policy = snapshot.dayPolicy;
   const remaining = Math.max(0, (policy?.maxNominationsPerDay ?? 1) - snapshot.nominators.filter(id => id === me?.id).length);
   const golem = snapshot.myRole?.roleId === 'Golem';
-  const note = !me ? '请先入座。'
+  const note = isStoryteller(snapshot) ? '本轮由说书人发起提名。'
+    : !me ? '请先入座。'
     : golem && !remaining ? '你已经用过本局唯一的提名机会。'
     : !me.alive && !policy?.allowWhileDead ? '你已死亡，无法提名。'
     : policy?.allowWhileDead && policy.maxNominationsPerDay > 1
@@ -230,14 +232,15 @@ export function VotingPanel(props: VotingProps) {
     : live && paused ? voting ? '计票暂停' : '请处理当前行动'
     : snapshot.paused ? `${voting ? '投票' : '对局'}暂停 · 等待声明裁定` : null;
   const timer = !interrupted && !snapshot.manualProgression && snapshot.deadline && stage ? timers[stage] : null;
-  const notice = live && paused && voting && nomination?.cursor ? `已计至 ${nomination.order[nomination.cursor - 1]} 号。`
+  const notice = live && paused && voting && nomination?.cursor ? `已计至 ${snapshot.seats.find(seat => seat.id === nomination.order[nomination.cursor - 1])?.number} 号。`
     : interrupted || (live && voterId) ? null
     : voting && voterId ? myTurn ? '正在为你计票' : `正在计票 · ${nameOf(snapshot, voterId)}`
     : stage === 'accepting' ? host ? '请在「能力决策」中确认提名。' : '等待说书人确认提名'
     : stage === 'debate' ? '请提名双方发言。'
     : stage === 'execution' && !host ? '等待说书人宣布处决结果'
     : stage === 'complete' && snapshot.executedToday ? '今天已有人被处决。' : null;
-  const controls = host && stage && !(live && (voting || stage === 'nominations' || paused || day?.busy)) ? storytellerControls(props) : null;
+  const hostNomination = host && stage === 'nominations' && !!snapshot.nominationCandidates?.length;
+  const controls = host && stage && !(live && (voting || (stage === 'nominations' && !hostNomination) || paused || day?.busy)) ? storytellerControls(props) : null;
   const candidateRow = showCandidate && <div className={`voting-candidate${candidate ? ' voting-candidate--active' : ''}`} role="status" aria-label="当前处决候选">
     <strong>{candidate ? `待处决 · ${nameOf(snapshot, candidate)}${candidateVotes === undefined ? '' : ` · ${candidateVotes} 票`}` : '暂无人待处决'}</strong>
   </div>;
@@ -267,7 +270,7 @@ export function VotingPanel(props: VotingProps) {
         {initiatives.some(item => item.kinds.length) && <button type="button" className="button button--secondary"
           onClick={() => live.focus('decisions')}>查看白天行动卡</button>}
       </div>}
-      {live && nomination && <LivePair actor={snapshot.seats.find(seat => seat.id === nomination.actorId)}
+      {live && nomination && <LivePair actor={nomination.actorId === STORYTELLER_ID ? 'storyteller' : snapshot.seats.find(seat => seat.id === nomination.actorId)}
         target={nomination.targetId === STORYTELLER_ID ? 'storyteller' : snapshot.seats.find(seat => seat.id === nomination.targetId)} />}
       {blind && voting && <p className="voting-blind-banner" role="status">{host
         ? (live ? '本轮盲投，请让玩家闭眼投票，暂不公布票数。' : '本轮盲投，只有你能看到举手和票数。')
@@ -275,7 +278,7 @@ export function VotingPanel(props: VotingProps) {
       {!live && pair && <>
         <div className="voting-round" aria-label="当前提名次数">第 {round} 次提名</div>
         {pair.actorId && <div className="voting-pair voting-pair--players">
-          <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.actorId)} side="actor" />
+          <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.actorId)} storyteller={pair.actorId === STORYTELLER_ID} side="actor" />
           <ChevronRight size={18} aria-hidden="true" />
           <NominationPlayer seat={snapshot.seats.find(seat => seat.id === pair.targetId)} storyteller={pair.targetId === STORYTELLER_ID} side="target" />
         </div>}
@@ -291,9 +294,9 @@ export function VotingPanel(props: VotingProps) {
       {notice && <div className={`voting-notice${myTurn ? ' voting-notice--mine' : ''}`} role="status" aria-label="投票阶段提示">
         <strong>{notice}</strong>
       </div>}
-      {player && stage === 'nominations' && <NominationForm key={`${snapshot.round}:${snapshot.selfSeatId}`} {...props} />}
+      {((player && stage === 'nominations') || (hostNomination && !paused)) && <NominationForm key={`${snapshot.round}:${snapshot.selfSeatId}`} {...props} />}
       {player && voting && nomination && <Ballot key={`${snapshot.round}:${nomination.targetId}:${snapshot.selfSeatId}`} {...props} />}
-      {live && stage === 'nominations' && !paused && <LiveNomination key={snapshot.round} {...props} />}
+      {live && stage === 'nominations' && !hostNomination && !paused && <LiveNomination key={snapshot.round} {...props} />}
       {live && voting && nomination && <LiveBallot key={game?.voting?.id} snapshot={snapshot} />}
       {live && stage && !voting && paused && <button className="button button--primary" onClick={() => live.focus('decisions')}>处理当前行动</button>}
       {controls && <div className="voting-action-controls">{controls}</div>}

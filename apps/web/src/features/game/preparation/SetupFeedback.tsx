@@ -3,6 +3,7 @@ import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import { playerRange } from '../../scripts/roles';
 import { guestAiRestricted, isStoryteller, type Category, type RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
+import { regularSeats } from '../table-extras/table';
 
 const mustClearAi = (snapshot: RoomSnapshot) => guestAiRestricted(snapshot) && snapshot.roomMembers.some(member => member.aiControlled);
 export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt && !mustClearAi(snapshot)
@@ -48,7 +49,7 @@ function describeIssue(issue: NonNullable<RoomSnapshot['setupIssues']>[number], 
   if (issue.code === 'duplicate-role') return `${seat}${role}已达到人数上限，请更换角色。`;
   if (issue.code === 'demon-neighbor-required') return `${seat}${role}必须与恶魔相邻，请调整座位或更换预设角色。`;
   if (issue.code === 'seat-topology') return `${seat}所有爪牙和恶魔必须连坐，${role}的两侧都要有邪恶角色。`;
-  if (issue.code === 'majority-role-required') return `军团人数必须过半，本局至少需要 ${Math.floor(snapshot.seats.length / 2) + 1} 名军团。`;
+  if (issue.code === 'majority-role-required') return `军团人数必须过半，本局至少需要 ${Math.floor(regularSeats(snapshot).length / 2) + 1} 名军团。`;
   if (issue.code === 'replacement-role-required') return '军团以外的座位只能预设镇民或外来者，请替换其他恶魔和爪牙。';
   if (issue.code === 'conflicting-setup-rules') return '多个角色的开局配比规则冲突，请更换其中一个角色。';
   if (issue.code === 'missing-extra-role' && issue.role && isStoryteller(snapshot)) {
@@ -71,10 +72,11 @@ function describeIssue(issue: NonNullable<RoomSnapshot['setupIssues']>[number], 
   return `${seat}无法分发角色，请核对座位人数、角色配比和开局选项。`;
 }
 
-function seatCountHint({ script, seats }: RoomSnapshot) {
+function seatCountHint(snapshot: RoomSnapshot) {
+  const { script } = snapshot;
   if (!script) return;
   const { minPlayers, maxPlayers, name } = script;
-  const count = seats.length;
+  const count = regularSeats(snapshot).length;
   if (count >= minPlayers && count <= maxPlayers) return;
   const change = count < minPlayers ? `增加 ${minPlayers - count}` : `减少 ${count - maxPlayers}`;
   return `《${name}》需要 ${playerRange(minPlayers, maxPlayers)}，当前 ${count} 人。请${change} 个座位或更换剧本。`;
@@ -93,11 +95,12 @@ export function SetupIssues({ snapshot, seatsDirty = false }: { snapshot: RoomSn
   if (!snapshot.scriptId) {
     missing.push('尚未选择剧本');
   } else {
-    const emptySeats = snapshot.seats.filter(seat => !seat.playerId).length;
+    const seats = regularSeats(snapshot);
+    const emptySeats = seats.filter(seat => !seat.playerId).length;
     if (emptySeats > 0) missing.push(`尚有 ${emptySeats} 个空座位`);
     if (isStoryteller(snapshot)) {
-      const unset = snapshot.seats.filter(seat => !snapshot.secretSeats.find(secret => secret.id === seat.id)?.presetRole);
-      if (unset.length && unset.length === snapshot.seats.length) {
+      const unset = seats.filter(seat => !snapshot.secretSeats.find(secret => secret.id === seat.id)?.presetRole);
+      if (unset.length && unset.length === seats.length) {
         missing.push(snapshot.canRandomize === false
           ? '当前无法随机预设，请点击座位逐一选择角色。'
           : '尚未分配角色。请点「随机预设角色」，或点击座位逐一选择。');

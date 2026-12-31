@@ -5,7 +5,7 @@ import { seatSchema } from './room.js';
 export const roleIdSchema = z.string().min(1).max(64).regex(/^[a-z][a-z0-9_-]*$/);
 export const voteVisibilitySchema = z.enum(['public', 'blind']);
 export const nomineeSchema = z.union([seatSchema, z.literal(STORYTELLER_SEAT)]);
-export const nominationSeats = { nominator: seatSchema, nominee: nomineeSchema };
+export const nominationSeats = { nominator: nomineeSchema, nominee: nomineeSchema };
 export const nominationRecordSchema = z.union([z.strictObject({
   ...nominationSeats,
   visibility: voteVisibilitySchema.optional(), tallyConcealed: z.literal(true).optional(),

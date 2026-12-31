@@ -253,6 +253,10 @@ export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
         granted?.hiddenFromOwner === true,
         () => getContext().publiclyAlive,
         !!granted?.maskedBy,
+        candidates => {
+          for (const id of state.fabled ?? []) candidates = registry.get(id)?.tableRules?.choices?.(getContext(), candidates) ?? candidates;
+          return candidates;
+        },
       );
   const collectChoices: PluginContext['collectChoices'] = async request => {
     const policy = granted?.maskedBy && registry.get(granted.maskedBy)?.maskGrants;
@@ -279,7 +283,8 @@ export function buildChoiceSection(site: ChoiceSite): ChoiceSection {
     const player = findPlayer(state, target.seat);
     if (!player) throw new EngineContextError('unknown choice actor');
     // The granted ability is not the chooser's identity. Preserve only their delivered identity.
-    const identityReceipt = [...state.journal.entries].reverse().find(entry => entry.event.type === 'information.received'
+    const identityReceipt = [...state.journal.entries].reverse().find(entry => entry.seq >= (state.seatEntrySeq?.[player.seat] ?? 0)
+      && entry.event.type === 'information.received'
       && entry.event.recipientSeat === player.seat && entry.event.actualMessage.type === 'identity');
     const displayRole = player.seat === self.seat ? presentationRole : identityReceipt?.event.type === 'information.received' && identityReceipt.event.actualMessage.type === 'identity'
       ? identityReceipt.event.actualMessage.role : 'unknown';

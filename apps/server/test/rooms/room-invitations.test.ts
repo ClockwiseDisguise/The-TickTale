@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebSocket, { type RawData } from 'ws';
-import { adminGameRecordDetailSchema, adminGameRecordListSchema, PROTOCOL_VERSION, serverMessageSchema, type ServerResponse } from '@ticktale/protocol';
+import { adminGameRecordDetailSchema, adminGameRecordListSchema, journalPageSchema, PROTOCOL_VERSION, roomViewSchema, serverMessageSchema, snapshotSchema, type ServerResponse, type SnapshotDto } from '@ticktale/protocol';
 import { troubleBrewingCatalogue } from '@ticktale/characters';
 import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
 
@@ -34,10 +34,14 @@ async function setup() {
     const account = await signIn();
     return account.headers.get('set-cookie')!.split(';')[0]!;
   }
-  async function connect(cookie: string) {
+  async function connect(cookie: string, onSnapshot?: (snapshot: SnapshotDto) => void) {
     const socket = new WebSocket(origin.replace('http:', 'ws:') + '/ws', { headers: { Cookie: cookie, Origin: origin } });
     sockets.push(socket);
     await once(socket, 'open');
+    if (onSnapshot) socket.on('message', data => {
+      const message = serverMessageSchema.parse(JSON.parse(data.toString()));
+      if (message.kind === 'event' && message.type === 'session.updated') onSnapshot(message.payload);
+    });
     return (type: string, payload: unknown) => new Promise<ServerResponse>((resolve, reject) => {
       const requestId = randomUUID();
       const timer = setTimeout(() => { socket.off('message', receive); reject(new Error('No response to ' + type)); }, 4000);
@@ -67,6 +71,83 @@ it('切换账号不能无提示地撤销活跃房间的游客身份', async () =
   const idle = await guest('暂未入座');
   expect((await signIn(idle)).status).toBe(200);
 });
+
+it('开局后凭邀请旁观并申请旅行者，广播仅给说书人和本人发送阵营', async () => {
+  const { guest, send, connect } = await setup();
+  const owner = await guest('说书人');
+  const { id: roomId } = roomViewSchema.parse(await (await send('rooms', owner, { title: '旅行团' })).json());
+  const path = 'rooms/' + roomId;
+  const invite = await (await send(path + '/share', owner, { kind: 'normal' })).json() as { token: string };
+  const host = await connect(owner);
+  const updates: SnapshotDto[] = [];
+  for (let seat = 1; seat <= 5; seat++) {
+    const player = await guest('玩家' + seat);
+    expect((await send(path + '/join', player, {})).status).toBe(200);
+    const client = await connect(player, seat === 1 ? snapshot => updates.push(snapshot) : undefined);
+    expect(await client('room.sit', { roomId, seat })).toMatchObject({ ok: true });
+    if (seat === 1) await client('session.get', { roomId });
+  }
+  const configuration = {
+    seatCount: 5, script: { id: 'trouble-brewing', name: '暗流涌动', roles: troubleBrewingCatalogue.map(role => role.id), minPlayers: 5, maxPlayers: 15 },
+    times: { night: 45, chat: 300, nomination: 30, debate: 60, vote: 5 },
+    rolePresets: ['mayor', 'soldier', 'virgin', 'poisoner', 'imp'].map((role, index) => ({ role, seat: index + 1 })),
+  };
+  expect(await host('game.start', { roomId, configuration })).toMatchObject({ ok: true });
+  await expect.poll(() => host('session.get', { roomId })).toMatchObject({ ok: true, result: { game: { lifecycle: 'ready', busy: false } } });
+  expect(await (await send('room-invites/preview', '', invite)).json()).toMatchObject({ status: 'playing', canRequest: true });
+  const late = await guest('来客');
+  const joined = roomViewSchema.parse(await (await send(path + '/join', late, { inviteToken: invite.token })).json());
+  const newcomer = joined.members.find(member => member.displayName === '来客')!;
+  expect(newcomer.seat).toBeNull();
+  const observer = await connect(late);
+  expect(await observer('room.tableAction', { roomId, action: { kind: 'request' } })).toMatchObject({ ok: true });
+  expect(await host('session.get', { roomId })).toMatchObject({ result: { room: { extras: { requests: [newcomer.accountId] } } } });
+  const action = { kind: 'admit', accountId: newcomer.accountId, alignment: 'evil', role: 'judge', after: 2 };
+  expect(await observer('room.tableAction', { roomId, action })).toMatchObject({ ok: false });
+  expect(await host('room.tableAction', { roomId, action })).toMatchObject({
+    ok: true, result: { seatCount: 5, extras: { order: [1, 2, 6, 3, 4, 5], travelers: [{ seat: 6, alignment: 'evil' }] } },
+  });
+  const personal = await observer('session.get', { roomId });
+  expect(personal).toMatchObject({
+    result: { room: { extras: { travelers: [{ seat: 6, alignment: 'evil' }] } },
+      game: { self: { seat: 6, role: 'judge', alignment: 'evil' } } },
+  });
+  await expect.poll(() => updates.at(-1)?.room.extras?.travelers[0]?.role).toBe('judge');
+  for (const { room, game } of updates) {
+    expect(room.extras?.requests).toBeUndefined();
+    expect(room.extras?.travelers[0]?.alignment).toBeUndefined();
+    expect(game?.players.find(player => player.seat === 6)?.alignment).toBeUndefined();
+  }
+
+  // 同一座号的下一位旅行者只能读取本人的身份，不能取得前任的恶魔互认信息或私聊。
+  const snapshot = snapshotSchema.parse(personal.ok && personal.result);
+  const journal = { roomId, afterOffset: 0, epoch: snapshot.game!.journalEpoch };
+  const messages = async (client: typeof observer) => {
+    const page = await client('session.journal', journal);
+    return journalPageSchema.parse(page.ok && page.result).entries.flatMap(({ event }) =>
+      event.type === 'information.received' ? [event.actualMessage] : []);
+  };
+  expect(await messages(observer)).toContainEqual(expect.objectContaining({ type: 'teamRecognition' }));
+  expect(await host('chat.send', { roomId, channel: 'direct', peerAccountId: newcomer.accountId, body: '仅前任可见' })).toMatchObject({ ok: true });
+  const history = { roomId, channel: 'direct', peerAccountId: joined.hostId, afterOffset: 0 };
+  expect(await observer('chat.history', history)).toMatchObject({ result: { entries: [{ body: '仅前任可见' }] } });
+  const id = snapshot.room.extras!.travelers[0]!.id;
+  expect(await host('room.tableAction', { roomId, action: { kind: 'depart', id } })).toMatchObject({ ok: true });
+  const replacement = await guest('新客');
+  const lobby = roomViewSchema.parse(await (await send(path + '/join', replacement, { inviteToken: invite.token })).json());
+  const accountId = lobby.members.find(member => member.displayName === '新客')!.accountId;
+  const next = await connect(replacement);
+  expect(await next('room.tableAction', { roomId, action: { kind: 'request' } })).toMatchObject({ ok: true });
+  expect(await host('room.tableAction', { roomId, action: { ...action, accountId, alignment: 'good' } })).toMatchObject({ ok: true });
+  const current = await next('session.get', { roomId });
+  const game = snapshotSchema.parse(current.ok && current.result).game!;
+  expect(game.self).toMatchObject({ seat: 6, alignment: 'good' });
+  expect(game.journalEpoch).not.toBe(journal.epoch);
+  expect(await messages(next)).toEqual([expect.objectContaining({ type: 'identity', alignment: 'good' })]);
+  expect(await next('chat.history', history)).toMatchObject({ result: { entries: [], head: 0 } });
+  expect(await next('room.leave', { roomId })).toMatchObject({ ok: false });
+  expect(await observer('room.leave', { roomId })).toMatchObject({ ok: true });
+}, 15_000);
 
 it('keeps multiplayer guests out of accounts, supports mixed keyless rooms and restores the same seat over WebSocket', async () => {
   const { guest, send, login, connect } = await setup();

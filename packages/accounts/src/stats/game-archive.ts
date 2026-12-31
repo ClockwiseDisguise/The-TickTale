@@ -58,6 +58,8 @@ export interface GameDeal {
 }
 
 export interface GameArchiveUpdate {
+  /** A confirmed human arrival. The seat may have been released by an earlier participant. */
+  readonly admission?: { accountId: AccountId; seat: number; displayName: string; guest?: boolean };
   readonly deal?: GameDeal;
   readonly dealtAt?: number;
   readonly progress?: string;

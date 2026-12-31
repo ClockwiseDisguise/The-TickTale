@@ -1,4 +1,5 @@
 import { isAliveForRules } from '../../domain/player.js';
+import { publiclyAliveSeats } from '../../day/public-life.js';
 import { recordGameEvent, revealJournal } from '../../journal/index.js';
 import { runNight } from '../../night/night-pipeline.js';
 import { createNightScheduler } from '../../night/night-scheduler.js';
@@ -117,12 +118,7 @@ export function createLoopLifecycle(deps: Pick<GameLoopDeps, 'state' | 'registry
 
   /** Reconstruct the public life markers, then publish only changes in seat order. */
   function announcePublicLifecycle(atDawn = false): void {
-    const publiclyAlive = new Set(state.players.map(player => player.seat));
-    for (const { audience, event } of state.journal.entries) {
-      if (audience.kind !== 'public' || event.type !== 'life.announced' || typeof event.seat !== 'number') continue;
-      if (event.alive) publiclyAlive.add(event.seat);
-      else publiclyAlive.delete(event.seat);
-    }
+    const publiclyAlive = publiclyAliveSeats(state);
 
     for (const player of state.players) {
       const alive = isAliveForRules(player);

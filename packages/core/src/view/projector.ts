@@ -1,3 +1,4 @@
+import { clockwisePlayers } from '../table/participants.js';
 import {copyJournalEntry, resolveJournalViewer} from '../journal/index.js';
 import { GameProjectionError, visibleVoteBalances } from './public-vote-balance.js';
 export { GameProjectionError } from './public-vote-balance.js';
@@ -59,7 +60,7 @@ export function projectGameView(
   }
   const logViewer: JournalViewer = resolveJournalViewer(viewer, state.setup);
   const fields = projectFields(state, logViewer, options);
-  const players = [...state.players].sort((a, b) => a.seat - b.seat);
+  const players = clockwisePlayers(state);
 
   if (viewer.kind === 'storyteller' || (logViewer.kind === 'spectator' && logViewer.fullTruth)) {
     return {
@@ -121,7 +122,9 @@ function projectFields(
       pendingExecution: conceal ? null : state.dayState.pendingExecution,
       dayEnded: state.dayState.dayEnded,
     },
-    journal: options.withJournal === false ? [] : journalEntriesFor(state.journal, viewer, options).map(copyJournalEntry),
+    journal: options.withJournal === false ? [] : journalEntriesFor(state.journal, viewer, {
+      ...options, privateSince: viewer.kind === 'player' ? state.seatEntrySeq?.[viewer.seat] : undefined,
+    }).map(copyJournalEntry),
   };
 }
 

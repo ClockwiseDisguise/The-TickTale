@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Role } from './catalog';
+import type { RoomRole } from './roomCatalog';
 
 function UnknownRoleMark() {
   return <svg className="role-icon__unknown-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
@@ -9,7 +9,7 @@ function UnknownRoleMark() {
   </svg>;
 }
 
-function RoleImage({ role }: { role: Role }) {
+function RoleImage({ role }: { role: RoomRole }) {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -26,7 +26,7 @@ function RoleImage({ role }: { role: Role }) {
   return <img src={src} alt="" decoding="async" onError={() => setFailed(true)} />;
 }
 
-interface IconProps { role?: Role; size?: number }
+interface IconProps { role?: RoomRole; size?: number }
 
 export function RoleIcon({ role, size = 48 }: IconProps) {
   return <span className={`role-icon role-icon--${role?.category ?? 'unknown'}`} style={{ width: size, height: size }}>

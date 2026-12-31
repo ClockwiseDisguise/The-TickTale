@@ -60,6 +60,97 @@ async function prepare(service: ReturnType<typeof fixture>, assignment = roles, 
   return { sim: state(configured), run };
 }
 
+describe('旅行者的模拟身份', () => {
+  const assignment = ['slayer', 'soldier', 'mayor', 'boomdandy', 'imp'];
+  const admit = { kind: 'admit', name: '旅人', role: 'bureaucrat', alignment: 'good', after: 2 };
+
+  it('只由模拟器创建可行动的身份，旅行者不占普通发牌位置', async () => {
+    const service = fixture();
+    const lobby = state(await service.create(owner));
+    const add = (action: object) => service.operate(owner, lobby.id, { type: 'request', actorId: owner.id,
+      request: request('room.tableAction', { roomId: lobby.snapshot.room.id, action }) });
+    await expect(add({ ...admit, accountId: 'foreign' })).rejects.toMatchObject({ code: 'forbidden' });
+    const joined = state(await add(admit));
+    const actor = joined.actors.find(member => member.name === '旅人')!;
+    expect(actor.seat).toBe(6);
+    expect(joined.snapshot.room).toMatchObject({ seatCount: 5, extras: { order: [1, 2, 6, 3, 4, 5] } });
+    const { sim, run } = await prepare(service, assignment);
+    expect(sim.snapshot.game?.players).toHaveLength(6);
+    const firstNight = state(await run(owner.id, 'game.command', { command: { type: 'enterNight' } }));
+    const task = firstNight.tasks.find(task => task.actorId === actor.id)!;
+    const personal = state(await service.operate(owner, lobby.id, { type: 'snapshot', actorId: actor.id }));
+    expect(personal.snapshot.game?.self).toMatchObject({ seat: 6, role: 'bureaucrat', alignment: 'good' });
+    expect(personal.snapshot.game?.decisions).toContainEqual(expect.objectContaining({ id: task.id, canAnswer: true }));
+    await run(actor.id, 'decision.answer', { decisionId: task.id, answer: [2] });
+  });
+
+  it('线下存档保留旅行者身份，遮屏、复制和回退不带出已移除的身份', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, assignment, 'live-storytelling');
+    const action = { ...admit, role: 'judge', alignment: 'evil' };
+    const joined = state(await run(owner.id, 'room.tableAction', { action }));
+    const person = joined.snapshot.room.extras!.travelers[0]!;
+    const step = joined.liveUndo!.find(item => item.label === '旅行者入场')!;
+    expect(joined.liveSave?.seatCount).toBe(5);
+    expect((await service.operate(owner, sim.id, { type: 'reveal', seat: person.seat })).result)
+      .toMatchObject({ identity: { role: 'judge', alignment: 'evil' } });
+    const moved = state(await run(owner.id, 'room.tableAction', { action: { kind: 'move', id: person.id, after: 3 } }));
+    const move = moved.liveUndo!.find(item => item.label === '移动旅行者')!;
+    await service.operate(owner, sim.id, { type: 'rename', memberId: person.accountId!, name: '青梅' });
+    const locked = state(await service.operate(owner, sim.id, { type: 'lock', pin: '1024' }));
+    expect(locked.snapshot.room.extras).toBeUndefined();
+    const unlocked = state(await service.operate(owner, sim.id, { type: 'unlock', pin: '1024' }));
+    const { id, version } = unlocked.liveSave!;
+    const copy = state(await service.manageSave(owner, { type: 'copy', id, version }));
+    expect(copy.actors.some(actor => actor.id === person.accountId)).toBe(false);
+    expect(copy.snapshot.room.extras?.travelers).toEqual([]);
+    const reopened = state(await service.manageSave(owner, { type: 'open', id, version }));
+    expect(reopened.snapshot.room.extras?.travelers).toEqual([{ ...person, name: '青梅' }]);
+    const restored = state(await service.operate(owner, reopened.id, {
+      type: 'undo', expectedVersion: reopened.liveSave!.version, step: move.step,
+    }));
+    expect(restored.actors.find(actor => actor.id === person.accountId)?.name).toBe('青梅');
+    expect(restored.snapshot.room.extras?.order).toEqual([1, 2, 6, 3, 4, 5]);
+    const rewound = state(await service.operate(owner, restored.id, {
+      type: 'undo', expectedVersion: restored.liveSave!.version, step: step.step,
+    }));
+    expect(rewound.snapshot.room.extras?.travelers).toEqual([]);
+    expect(rewound.snapshot.game?.players).toHaveLength(5);
+  });
+
+  it('线下说书人可以主持流放，不混入提名和处决', async () => {
+    const service = fixture();
+    const { run } = await prepare(service, assignment, 'live-storytelling');
+    const table = (action: object) => run(owner.id, 'room.tableAction', { action }).then(state);
+    const joined = await table({ ...admit, role: 'judge' });
+    const traveler = joined.snapshot.room.extras!.travelers[0]!;
+    for (const type of ['enterNight', 'enterDay']) await run(owner.id, 'game.command', { command: { type } });
+    const poll = await table({ kind: 'exile', id: traveler.id });
+    expect(poll.snapshot.room.extras?.exile).toEqual({ seat: 6, proposer: 0, threshold: 3, supporters: [] });
+    for (const seat of [1, 2, 3]) await table({ kind: 'support', seat, support: true });
+    const result = await table({ kind: 'settleExile' });
+    expect(result.snapshot.room.extras?.exiledToday).toEqual([6]);
+    expect(result.snapshot.game?.players.find(player => player.seat === 6)?.alive).toBe(false);
+    expect(result.snapshot.game).toMatchObject({ nominations: [], pendingExecution: null });
+  });
+
+  it('主教在场时说书人可直接提名，投票顺序包含旅行者且不包含说书人', async () => {
+    const service = fixture();
+    const { run } = await prepare(service, assignment, 'live-storytelling');
+    await run(owner.id, 'room.tableAction', { action: { ...admit, role: 'bishop' } });
+    const command = (type: string, args = {}) => run(owner.id, 'game.command', { command: { type, ...args } }).then(state);
+    await command('enterNight');
+    await command('enterDay');
+    const open = await command('nominations');
+    expect(open.snapshot.game?.nominationCandidates).toEqual([1, 2, 3, 4, 5]);
+    const debate = await command('nominate', { nominee: 1 });
+    expect(debate.snapshot.game?.pendingNomination).toMatchObject({ nominator: 0, nominee: 1 });
+    expect(debate.liveUndo?.at(-1)?.label).toBe('说书人 提名 1 号');
+    const vote = await command('startVote');
+    expect(vote.snapshot.game?.voting?.order).toEqual([2, 6, 3, 4, 5, 1]);
+  });
+});
+
 describe('幽魂的夜间观察', () => {
   async function secondNight(mode: 'manual' | 'live-storytelling') {
     const service = fixture();

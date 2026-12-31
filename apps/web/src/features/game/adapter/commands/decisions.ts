@@ -3,6 +3,7 @@ import { notify } from '../../../../shared/ui/useToast';
 import { numberSeat } from '../../day/dayCommand';
 import type { DecisionAnswer } from '../../model';
 import { emptyInformation, informationChoice } from '../decisionDrafts';
+import { tableSeats } from '../tableSeats';
 import type { CommandContext, CommandHandlers } from './context';
 
 const unique = <T,>(items: readonly T[]): T[] => [...new Set(items)];
@@ -30,7 +31,7 @@ export function createDecisionsHandlers(ctx: CommandContext) {
       const decision = ctx.current(command);
       if (decision.type !== 'pairInformation') throw new Error('此行动不是组合信息');
       const draft = ctx.drafts.information[decision.id] ??= emptyInformation();
-      const choices = informationChoice(decision, ctx.drafts, ctx.uiRole);
+      const choices = informationChoice(decision, ctx.drafts, ctx.uiRole, tableSeats(ctx.latest()?.room).id);
       if (command.key === 'none') {
         if (command.yes && !decision.allowNone) throw new Error('当前行动不允许选择“无信息”');
         draft.none = !!command.yes;
@@ -69,7 +70,7 @@ export function createDecisionsHandlers(ctx: CommandContext) {
         return ctx.send({ type: 'decision.answer', payload: { roomId: ctx.roomId, decisionId: decision.id, answer: roles } }, decision.id);
       }
       if (decision.type === 'choosePlayer') {
-        const ids = (command.ids ?? []).map(numberSeat);
+        const ids = (command.ids ?? []).map(id => numberSeat(id, ctx.snapshot().seats));
         const missing = decision.requiredSeats?.filter(seat => !ids.includes(seat));
         if (decision.atLeastOneOf && !decision.atLeastOneOf.some(seat => ids.includes(seat))) throw new Error('至少保留一名恶魔。');
         if (missing?.length) throw new Error(`必须选中${missing.map(seat => seat + '号').join('、')}。`);
@@ -112,10 +113,10 @@ export function createDecisionsHandlers(ctx: CommandContext) {
         return ctx.send({ type: 'decision.answer', payload: { roomId: ctx.roomId, decisionId: decision.id, answer: roles } }, decision.id);
       }
       if (decision.type !== 'pairInformation') throw new Error('当前行动需由对应玩家本人提交');
-      const choice = informationChoice(decision, ctx.drafts, ctx.uiRole);
+      const choice = informationChoice(decision, ctx.drafts, ctx.uiRole, tableSeats(ctx.latest()?.room).id);
       if (!choice.ready) throw new Error('请选择有效的两名玩家与角色组合');
       if (choice.noneSelected && !decision.noneType) throw new Error('当前暂不支持提交“无信息”');
-      const answer: DecisionAnswer = choice.noneSelected ? { type: decision.noneType! } : { type: 'twoPlayersOneRole', players: choice.players.map(id => ({ seat: numberSeat(id!) })), role: ctx.backendRole(choice.roleId!) };
+      const answer: DecisionAnswer = choice.noneSelected ? { type: decision.noneType! } : { type: 'twoPlayersOneRole', players: choice.players.map(id => ({ seat: numberSeat(id!, ctx.snapshot().seats) })), role: ctx.backendRole(choice.roleId!) };
       return ctx.send({ type: 'decision.answer', payload: { roomId: ctx.roomId, decisionId: decision.id, answer } }, decision.id);
     },
     control: (command) => {

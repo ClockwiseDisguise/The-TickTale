@@ -47,6 +47,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       && (engine.state.phase === 'night' || day.stage !== 'complete'),
     () => !deps.automatedHost && control.view.mode === 'human');
   const journal = createSessionJournal(runtime, deps);
+  let resumeTableClock: (() => void) | undefined;
   const day = createSessionDay(runtime, deps, journal, (): DecisionGateway => gateway);
   const decisions = createSessionDecisions(runtime, deps, journal, day, delivery);
   const { gateway, control, routine, grimoire } = decisions;
@@ -83,6 +84,20 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     },
     get evilChatMembers() { return journal.evilChatMembers; },
     seatNames: journal.seatNames,
+    updateTable(update) {
+      for (const old of engine.state.players) if (!update.order.includes(old.seat)) {
+        declarations.releaseSeat(old.seat);
+        journal.releaseSeat(old.seat);
+      }
+      engine.updateTable(update);
+      if (update.polling) resumeTableClock ??= day.pause('all');
+      else if (resumeTableClock) {
+        resumeTableClock();
+        resumeTableClock = undefined;
+      }
+      journal.commit(engine.state);
+      changed();
+    },
     syncMembers(next) {
       journal.syncMembers(next);
       grimoire.syncMembers(next);
@@ -132,7 +147,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       declarations.tick();
       journal.capture();
       decisions.tick();
-      return day.tick(control.view);
+      if (!resumeTableClock) return day.tick(control.view);
     },
 
     get chatPosition() { return journal.chatPosition; },

@@ -32,7 +32,7 @@ export async function deferredMarionetteIdentity(ctx: PluginContext): Promise<Ro
 }
 
 function neighbors(ctx: PluginContext, demonSeat: number) {
-  const players = [...ctx.players].sort((left, right) => left.seat - right.seat);
+  const players = [...ctx.players];
   const index = players.findIndex(player => player.seat === demonSeat);
   if (index < 0) return [];
   return [players[(index + players.length - 1) % players.length]!, players[(index + 1) % players.length]!]

@@ -51,7 +51,7 @@ export function createRegistrationService(services: RegistrationServices) {
     const readIdentity: RegistrationContext['identity'] = async (target, reading, purpose, queryOptions) => {
       const originatingAction = registrationAction();
       const query: RegistrationQuery = Object.freeze({
-        askerSeat: seat, abilityRole: ability.role, abilityInstanceId: ability.instanceId,
+        askerSeat: seat || null, abilityRole: ability.role, abilityInstanceId: ability.instanceId,
         abilityMode: ability.mode, targetSeat: target.seat, reading,
         actionId: originatingAction.id, actionKey: originatingAction.key,
         ...(queryOptions ? { queryId: queryOptions.queryId } : {}),
@@ -63,7 +63,7 @@ export function createRegistrationService(services: RegistrationServices) {
       const parent = runtime.activeAction;
       runtime.activeAction = originatingAction;
       try {
-        return await identityResolver(target, reading, seat, query);
+        return await identityResolver(target, reading, seat || null, query);
       } finally {
         runtime.activeAction = parent;
       }
@@ -74,7 +74,7 @@ export function createRegistrationService(services: RegistrationServices) {
       source: () => {
         const action = registrationAction();
         return {
-          actionId: action.id, actionKey: action.key, askerSeat: seat,
+          actionId: action.id, actionKey: action.key, askerSeat: seat || null,
           abilityRole: ability.role, abilityInstanceId: ability.instanceId, abilityMode: ability.mode,
         };
       },
@@ -85,7 +85,7 @@ export function createRegistrationService(services: RegistrationServices) {
     return {
       ...plans,
       identity: readIdentity,
-      status: target => status(target, seat),
+      status: target => status(target, seat || null),
       candidates: (filter = {}) => findCandidates(state, filter, readIdentity),
     };
   }

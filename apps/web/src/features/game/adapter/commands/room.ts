@@ -5,6 +5,7 @@ import type { CommandContext, CommandHandlers } from './context';
 
 export function createRoomHandlers(ctx: CommandContext) {
   return {
+    tableAction: ({ action }) => ctx.send({ type: 'room.tableAction', payload: { roomId: ctx.roomId, action } }),
     transferHost: (command) => {
       if (!ctx.roomHost() || !command.id) throw new Error('仅房主可以转让房主身份');
       return ctx.send({ type: 'room.transferHost', payload: { roomId: ctx.roomId, targetId: command.id } });
@@ -78,7 +79,8 @@ export function createRoomHandlers(ctx: CommandContext) {
     },
     leave: () => {
       const latest = ctx.latest()!;
-      if (latest.room.status !== 'lobby')
+      const spectator = latest.room.status === 'playing' && latest.room.extras?.canRequest && ctx.selfSeat() === undefined;
+      if (latest.room.status !== 'lobby' && !spectator)
         throw new Error(latest.room.status === 'playing'
           ? '对局进行中不能离开房间；可以先返回大厅，对局结束后由房主解散房间'
           : '对局已结束，房间将在超时后自动解散，或由房主解散');

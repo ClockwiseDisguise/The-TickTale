@@ -103,79 +103,6 @@
 .game-workspace:not(:has(> .mobile-selection-dock)) .game-box--static .table-view--mobile-list .seat-ring-viewport {
   padding-bottom: var(--mobile-room-dock-height);
 }
-.table-view--mobile-list .seat-ring-viewport { overflow: hidden auto; }
-.table-view--mobile-list .settlement-table-result { display: none; }
-.seat-list-nomination { margin-block: 6px; font-size: .8125rem; }
-.table-view--mobile-list .seat-ring {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(50px, 1fr);
-  column-gap: 12px;
-  width: 100% !important;
-  height: auto !important;
-  min-height: 100%;
-  padding-inline: 4px;
-}
-.table-view--mobile-list .seat-ring .seat-position {
-  container-type: size;
-  --seat-size: clamp(44px, min(34cqw, 100cqh - 8px), 66px);
-  position: relative;
-  left: auto !important;
-  top: auto !important;
-  transform: none;
-  display: grid;
-  grid-column: 1;
-  grid-template-areas: "portrait labels";
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  align-content: center;
-  column-gap: 9px;
-  width: 100%;
-  height: auto;
-  border-bottom: 1px solid var(--line);
-}
-.table-view--mobile-list .seat-position[data-table-side="right"] {
-  grid-column: 2;
-  grid-template-areas: "labels portrait";
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.table-view--mobile-list .seat-position[data-table-side="center"] {
-  grid-column: 1 / -1;
-  justify-self: center;
-  justify-content: center;
-  grid-template-columns: auto minmax(0, max-content);
-  width: calc(50% - 6px);
-}
-.table-view--mobile-list .seat-position > .game-seat { grid-area: portrait; }
-.table-view--mobile-list .seat-ring .seat-labels { grid-area: labels; position: static; align-items: flex-start; min-width: 0; width: 100%; height: auto; gap: 2px; }
-.table-view--mobile-list .seat-ring .seat-name { justify-content: flex-start; font-size: 14px; line-height: 18px; }
-.table-view--mobile-list [data-table-side="right"] .seat-labels { align-items: flex-end; }
-.table-view--mobile-list [data-table-side="right"] .seat-name { justify-content: flex-end; }
-.table-view--mobile-list .seat-ring__number { display: none; }
-.table-view--mobile-list .seat-list-number { display: inline; flex: none; color: var(--gold-bright); }
-.table-view--mobile-list .seat-ring .seat-role { font-size: 13px; line-height: 17px; }
-.table-view--mobile-list .seat-ring .seat-status-tags {
-  --status-tag-size: min(18px, (var(--seat-size) + 4px) / 3);
-  grid-area: portrait;
-  top: -2px;
-  bottom: auto;
-  right: -4px;
-  pointer-events: none;
-}
-.table-view--mobile-list .seat-perceived-role {
-  --perceived-role-size: 26px;
-  grid-area: portrait;
-  top: auto;
-  bottom: -3px;
-  right: -4px;
-  width: var(--perceived-role-size);
-  height: var(--perceived-role-size);
-}
-.table-view--mobile-list [data-table-side="right"] :is(.seat-status-tags, .seat-perceived-role) { right: auto; left: -4px; }
-.table-view--mobile-list .seat-perceived-role .role-icon { width: 22px !important; height: 22px !important; }
-.table-view--mobile-list .seat-perceived-role__name { display: none; }
-.table-view--mobile-list .nomination-display { display: none; }
-.table-quick-view { display: none; }
 
 @media (max-height: 700px) {
   .table-view--mobile-list { padding-block: 1px; }
@@ -196,26 +123,6 @@
   .table-metrics { margin-top: 6px; padding-block: 6px; }
   .table-config__row { flex-wrap: wrap; }
   .table-status__script { font-size: .8125rem; }
-  .table-quick-view {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    margin-left: auto;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-  }
-  .table-quick-view > button {
-    position: relative;
-    height: 28px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: var(--radius-xs);
-    background: transparent;
-    color: var(--muted);
-    font-size: .75rem;
-  }
-  .table-quick-view > button::after { position: absolute; inset: -8px 0; content: ''; }
-  .table-quick-view > button[aria-pressed="true"] { background: var(--surface-raised); color: var(--gold-bright); }
 }
 @media (max-width: 359px) {
   .mobile-room-header .table-config > .icon-button { width: 36px; }

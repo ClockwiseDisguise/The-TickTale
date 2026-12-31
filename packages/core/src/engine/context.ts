@@ -1,4 +1,6 @@
 import type { DeclarationRegistration } from '../day/declaration-review.js';
+import { tableOperations } from './context/table.js';
+import { tableAlignments } from '../plugin/table-abilities.js';
 import type { DeclarationRegistrationReview } from '../day/ability-types.js';
 import type { DeathTag } from '../death/death-intent.js';
 import type { DeathResolver } from '../death/death-resolver.js';
@@ -250,6 +252,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
     const scriptRoles = granted?.maskedBy && role === granted.role
       ? grantSetupRoles(registry, role, deps.scriptRoles, state.players, granted.maskedBy) : deps.scriptRoles;
     const context: PluginContext = {
+      table: tableOperations(state, ability),
       knownIdentityFor: views.knownIdentityFor,
       demons: views.demons,
       demonHolder: views.demonHolder,
@@ -257,7 +260,8 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
       collectChoices: choices.collectChoices,
       character: role => registry.get(role),
       get abilityCandidates() {
-        return [...new Set([...(deps.scriptRoles ?? []), ...registry.all().map(plugin => plugin.id)])];
+        const pool = registry.all().map(plugin => plugin.id);
+        return [...new Set([...(deps.scriptRoles ?? []).filter(id => pool.includes(id)), ...pool])];
       },
       get interactions() {
         return createInteractionContext(context, interactionRegistry, (rule, stage) => {
@@ -299,6 +303,7 @@ function createRuntimeContexts(deps: ContextFactoryDeps): ContextFactory & Previ
         if (!player) throw new EngineContextError(`no player occupies seat ${target.seat}`);
         if (alignment === 'evil' && registry.get(player.role)?.setup?.rules?.includes('replace-good-with-self')) return;
         if (player.alignment === alignment || !context.interactions.allowsAlignmentChange(target, alignment)) return;
+        if (tableAlignments(context, [{ seat: player.seat, nextRole: player.role, alignment }])[0]?.alignment !== alignment) return;
         const before = player.alignment;
         player.alignment = alignment;
         emitTruth({ type: 'alignment.changed', seat: player.seat, before, after: alignment });

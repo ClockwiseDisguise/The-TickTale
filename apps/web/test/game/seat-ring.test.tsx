@@ -215,6 +215,21 @@ describe('seat ring', () => {
     expect(layout.roleFont).toBeGreaterThanOrEqual(12);
   });
 
+  it('手机圆桌在 9–12 人时逐档收窄昵称，给头像保留可点选空间', () => {
+    const layouts = [9, 10, 11, 12].map(count => circularSeatLayout(count, 370, 582, true));
+    for (const [index, layout] of layouts.entries()) {
+      expect(layout.seatSize).toBeGreaterThanOrEqual(44);
+      expect(layout.nameFont).toBeGreaterThanOrEqual(11);
+      if (index) expect(layout.nameFont).toBeLessThan(layouts[index - 1]!.nameFont);
+    }
+  });
+
+  it('只公开一个魔典座位时仍有有效坐标', () => {
+    const layout = circularSeatLayout(1, 370, 582, true);
+    expect(layout.positions).toHaveLength(1);
+    expect(Object.values(layout.positions[0]!).every(Number.isFinite)).toBe(true);
+  });
+
   it('fits a 20-seat grimoire when measuring its narrow list or switching back to the circle', () => {
     for (const height of [310, 600]) {
       const layout = circularSeatLayout(20, 284, height, true);

@@ -12,6 +12,7 @@ import type { Command, GameAdapter } from '../model';
 import { reconcileDrafts, type DecisionDrafts } from './decisionDrafts';
 import { createJournalSync } from './journalSync';
 import { projectSnapshot } from './projectSnapshot';
+import { tableSeats } from './tableSeats';
 import { createCommandHandlers } from './commands';
 import type { CommandHandler, CommandContext } from './commands/context';
 
@@ -203,7 +204,7 @@ export function createRemoteAdapter(room: RoomEntry, onRemoved: (reason: Removal
     journal.receiveSnapshot(next);
     for (const id of submitted) if (!next.game?.decisions.some(decision => decision.id === id)) submitted.delete(id);
     for (const id of accepted) if (!next.game?.decisions.some(decision => decision.id === id)) accepted.delete(id);
-    reconcileDrafts(next.game?.decisions ?? [], drafts, uiRole);
+    reconcileDrafts(next.game?.decisions ?? [], drafts, uiRole, tableSeats(next.room).id);
     publish();
     journal.pull();
   }

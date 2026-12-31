@@ -1,4 +1,5 @@
 import { findPlayer, type GameState } from '../../domain/game-state.js';
+import { publiclyAliveSeats } from '../../day/public-life.js';
 import { isAliveForRules, type Player } from '../../domain/player.js';
 import type { RoleId } from '../../domain/role.js';
 import { statusOf } from '../../domain/status.js';
@@ -185,13 +186,7 @@ export function buildPlayerViews(site: PlayerViewSite) {
   }
 
   function publiclyAlive(): readonly number[] {
-    const life = new Set(state.players.map(player => player.seat));
-    for (const entry of state.journal.entries) {
-      if (entry.audience.kind !== 'public' || entry.event.type !== 'life.announced') continue;
-      if (entry.event.alive) life.add(entry.event.seat);
-      else life.delete(entry.event.seat);
-    }
-    return Object.freeze([...life]);
+    return Object.freeze([...publiclyAliveSeats(state)]);
   }
 
   const knownIdentityFor: PluginContext['knownIdentityFor'] = target => {

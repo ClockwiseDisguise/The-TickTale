@@ -69,9 +69,10 @@ export function RoomMembersPanel({ snapshot, endOptions, aiSeats, aiConfigIssue,
   const showStorytellerBar = snapshot.storytellerKind === 'ai' || storytellerHostControls || canTransferStoryteller;
 
   function renderMember(member: RoomMember) {
-    const canSeat = canArrange && !member.storyteller && !member.aiControlled;
+    const traveler = snapshot.extras?.travelers.some(person => person.seat === member.seat);
+    const canSeat = canArrange && !member.storyteller && !member.aiControlled && !traveler;
     const canRemove = member.aiControlled ? !!aiSeats : canKick && !member.self && !member.host && !member.storyteller;
-    const canTransfer = canTransferStoryteller && !member.self && !member.storyteller && !member.aiControlled;
+    const canTransfer = canTransferStoryteller && !member.self && !member.storyteller && !member.aiControlled && !traveler;
     const transferHost = !member.self && !member.aiControlled ? onTransferHost : undefined;
     const hasActions = canSeat || !!transferHost || canTransfer || canRemove;
     const name = <>{member.name}{member.self && <em>（我）</em>}</>;
@@ -88,12 +89,13 @@ export function RoomMembersPanel({ snapshot, endOptions, aiSeats, aiConfigIssue,
           <FramedAvatar profile={{ displayName: member.name, avatar: member.avatar }} size={32} />
           <div className="member-list__copy">
             <div className="member-list__name-line">
-              {onRename && !member.storyteller && !member.self
+              {onRename && !member.storyteller && !member.self && !traveler
                 ? <MemberNickname member={member} busy={busy} onRename={onRename} />
                 : !member.self && !member.aiControlled && !member.guest && onViewProfile
                 ? <button type="button" className="member-list__name member-list__profile" aria-label={`查看${member.name}的个人主页`} title="查看个人主页" onClick={() => onViewProfile(member)}>{name}</button>
                 : <span className="member-list__name">{name}</span>}
               {member.guest && <span className="member-list__badge">游客</span>}
+              {traveler && <span className="member-list__badge">旅行者</span>}
               {member.host && <span className="member-list__badge">房主</span>}
               {member.storyteller && <span className="member-list__badge">说书人</span>}
               {member.aiControlled && <span className="member-list__badge member-list__badge--ai">AI</span>}

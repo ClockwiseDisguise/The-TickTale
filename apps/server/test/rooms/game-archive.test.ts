@@ -117,6 +117,27 @@ const registrationRoom: RoomView = {
   version: 1, createdAt: 1, updatedAt: 10,
 };
 
+it('旅行者离场后复用同一座号，原始战绩仍对应本人', async () => {
+  const archive = createInMemoryGameArchiveRepository();
+  const recorder = createGameArchiveRecorder(archive, () => 20, { info() {}, warn() {}, error() {} });
+  const id = 'reuse-seat' as GameId;
+  const accountId = 'first-guest' as AccountId;
+  const members = [...registrationRoom.members, { accountId, seat: 6, displayName: '旅人', joinedAt: 1 }];
+  await recorder.start({ ...registrationRoom, members }, id, members[0]!);
+  const ordinary = { seat: 1, role: 'soldier', alignment: 'good', alive: true } as const;
+  recorder.observer.players(id, [ordinary, { seat: 6, role: 'judge', alignment: 'good', alive: true }]);
+  recorder.observer.players(id, [ordinary]);
+  const replacement = 'latecomer' as AccountId;
+  recorder.observer.admitted!(id, { accountId: replacement, seat: 6, displayName: '新旅人' });
+  recorder.observer.players(id, [ordinary, { seat: 6, role: 'thief', alignment: 'evil', alive: false }]);
+  await recorder.dispose();
+  const result = await archive.detail({ kind: 'admin' }, id);
+  expect(result?.participants.find(actor => actor.accountId === accountId))
+    .toMatchObject({ role: 'judge', alignment: 'good', alive: true, seat: null });
+  expect(result?.participants.find(actor => actor.accountId === replacement))
+    .toMatchObject({ role: 'thief', alignment: 'evil', alive: false, seat: 6 });
+});
+
 it('线下说书撤销并改选后，同一局的管理和说书人复盘只保留新选择', async () => {
   const owner: AccountProfileDto = { id: 'host', username: 'host', displayName: 'Host', email: 'host@test.invalid',
     avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null,

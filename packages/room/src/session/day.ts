@@ -1,5 +1,5 @@
 import {
-  isAliveForRules, NominationError, projectPublicDayPolicy, publicVoteBalance, STORYTELLER_SEAT, type CommandActor, type CommandResult,
+  afterSeat, allowsTableNomination, isTraveler, isAliveForRules, NominationError, projectPublicDayPolicy, publicVoteBalance, STORYTELLER_SEAT, type CommandActor, type CommandResult,
   type DecisionGateway, type DecisionId, type GameState, type PendingDecision, type ResolvedDayPolicy, type VoteVisibility,
 } from '@ticktale/core';
 import { nextAutomaticCommand, type AutomaticCommand } from '../automated-host.js';
@@ -64,7 +64,9 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
   }
 
   function deliveredDayPolicy(seat: number): ResolvedDayPolicy {
+    const occupant = journal.baseline?.players.find(player => player.seat === seat);
     return ballotPolicies.get(seat) ?? projectPublicDayPolicy(deps.registry, {
+      ...(occupant?.alive && isTraveler(occupant.role) ? { availableVotes: occupant.votes } : {}),
       seat, day: journal.baseline?.dayNumber ?? 0, entries: journal.deliveredEntries(seat), scriptRoles: journal.scriptRoles.map(role => role.id),
     });
   }
@@ -148,6 +150,8 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
         : type === 'startVote' ? dayStage === 'debate'
         : type === 'extend' ? dayStage === 'chat' : dayStage === 'nominations';
       if (!allowed) throw new RoomError('invalid-game', '请按当前白天阶段操作');
+      if (type === 'endNominations' && !engine.canCloseNominations())
+        throw new RoomError('command-not-allowed', '请先完成本日要求的提名');
       if (type === 'startVote' && !engine.state.dayState.acceptedNomination) throw new RoomError('invalid-game', '提名尚未受理');
     },
     control(type: 'nominations' | 'lastCall' | 'extend' | 'endNominations') {
@@ -168,7 +172,7 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
       const token = engine.state.dayState.acceptedNomination!.token;
       engine.prepareVoteVisibility(token);
       // Freeze one complete set before any vote decision opens; both gateway and room read this map.
-      ballotPolicies = new Map(engine.state.players.map(player => [player.seat, deliveredDayPolicy(player.seat)]));
+      ballotPolicies = new Map(engine.state.players.map(player => [player.seat, engine.getPublicDayPolicy(player.seat)]));
       dayStage = 'vote';
       phaseDeadline = undefined;
       return token;
@@ -177,10 +181,12 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
       const { engine } = runtime;
       if (decision.kind === 'vote' && decision.ownerSeat !== undefined && nomination) {
         if (!voting) {
-          const eligible = engine.state.players.filter(player => ballotPolicies.get(player.seat)!.maxVotesPerNomination > 0).sort((a, b) => a.seat - b.seat);
+          const eligible = afterSeat(engine.state, nomination.nominee).filter(player => ballotPolicies.get(player.seat)!.maxVotesPerNomination > 0);
+          const threshold = engine.getVoteThreshold();
           voting = { visibility: engine.state.dayState.acceptedNomination!.voteVisibility!,
-            publicThreshold: Math.ceil([...publicAlive.values()].filter(Boolean).length / 2), threshold: Math.ceil(engine.state.players.filter(isAliveForRules).length / 2), id: `${deps.gameId}:vote${++voteCounter}`, ...nomination,
-            order: [...eligible.filter(p => p.seat > nomination!.nominee), ...eligible.filter(p => p.seat <= nomination!.nominee)].map(p => p.seat),
+            publicThreshold: threshold ?? Math.ceil([...publicAlive.values()].filter(Boolean).length / 2),
+            threshold: threshold ?? Math.ceil(engine.state.players.filter(isAliveForRules).length / 2), id: `${deps.gameId}:vote${++voteCounter}`, ...nomination,
+            order: eligible.map(p => p.seat),
             cursor: 0, deadline: now() + duration() };
           firstRaises.set(voting.id, new Set());
         }
@@ -252,7 +258,7 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
       const { engine, lifecycle } = runtime;
       // 能力可能在最初的提名或无人提名的黄昏触发连续提名。只为最后受理的目标开票。
       const accepted = engine.state.dayState.acceptedNomination;
-      if (accepted && (name === 'nominate' || name === 'endDay' || name === 'enterNight')) {
+      if (accepted && (name === 'nominate' || name === 'execute' || name === 'endDay' || name === 'enterNight')) {
         nomination = { nominator: accepted.nominator, nominee: accepted.nominee };
         executionResolved = false;
         openDebate();
@@ -310,16 +316,20 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
       if (busy || lifecycle !== 'running' || engine.state.phase !== 'day' || phaseDeadline === undefined || now() < phaseDeadline) return;
       if (dayStage === 'debate') return 'startVote';
       if (dayStage === 'chat') openNominations();
-      else if (dayStage === 'nominations') { dayStage = 'execution'; phaseDeadline = undefined; }
+      else if (dayStage === 'nominations') {
+        phaseDeadline = undefined;
+        if (engine.canCloseNominations()) dayStage = 'execution';
+      }
       changed();
     },
     snapshot(seat: number | null, isStoryteller: boolean, truth: boolean, visiblePhase?: GameState['phase']) {
       const { engine, busy, declaring, lifecycle } = runtime;
       const own = seat === null || !journal.baseline ? undefined : engine.state.players.find(player => player.seat === seat);
-      const dayPolicy = own && visiblePhase === 'day' ? deliveredDayPolicy(own.seat) : undefined;
-      const nominationCandidates = own && dayPolicy && dayStage === 'nominations' && !busy && !executionResolved
+      const dayPolicy = own && visiblePhase === 'day' ? ballotPolicies.get(own.seat) ?? engine.getPublicDayPolicy(own.seat) : undefined;
+      const actor = own && dayPolicy ? own.seat : isStoryteller && visiblePhase === 'day' && allowsTableNomination(engine.state) ? STORYTELLER_SEAT : undefined;
+      const nominationCandidates = actor !== undefined && dayStage === 'nominations' && !busy && !executionResolved
         ? [...engine.state.players.map(player => player.seat), STORYTELLER_SEAT].filter(nominee => {
-          try { engine.assertCanAttemptNomination({nominator: own.seat, nominee}); return true; }
+          try { engine.assertCanAttemptNomination({nominator: actor, nominee}); return true; }
           catch (cause) { if (cause instanceof NominationError) return false; throw cause; }
         }) : undefined;
       const dayKnowledge = seat === null ? undefined : knownAbilities(seat);
@@ -327,7 +337,8 @@ export function createSessionDay(runtime: SessionRuntime, deps: GameSessionDeps,
       const voteIndex = seat === null ? -1 : (voting?.order.indexOf(seat) ?? -1);
       const writePaused = declaring && lifecycle === 'running' && voting && voteIndex >= voting.cursor;
       return {
-        ...(dayPolicy ? {dayPolicy, nominationCandidates} : {}),
+        ...(dayPolicy ? {dayPolicy} : {}),
+        ...(nominationCandidates ? {nominationCandidates} : {}),
         ...(dayKnowledge ? {dayAbilities: dayKnowledge.abilities,
           ...(dayKnowledge.remaining === undefined ? {} : {knownAbilityRemaining: dayKnowledge.remaining})} : {}),
         executedToday: isStoryteller ? engine.state.dayState.executedToday : journal.baseline?.dayState.executedToday ?? false,

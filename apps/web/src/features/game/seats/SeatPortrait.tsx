@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { UserRound } from 'lucide-react';
-import type { Role } from '../../../shared/roles/catalog';
+import type { RoomRole } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import type { Seat } from '../model';
 
-export function SeatPortrait({ seat, role, avatars = true }: { seat: Pick<Seat, 'number' | 'name' | 'playerId' | 'avatar'>; role?: Role; avatars?: boolean }) {
+export function SeatPortrait({ seat, role, avatars = true }: { seat: Pick<Seat, 'number' | 'name' | 'playerId' | 'avatar'>; role?: RoomRole; avatars?: boolean }) {
   const [failedAvatar, setFailedAvatar] = useState<string>();
   if (avatars && seat.playerId) return seat.avatar && failedAvatar !== seat.avatar
     ? <img src={seat.avatar} alt="" onError={() => setFailedAvatar(seat.avatar)} />

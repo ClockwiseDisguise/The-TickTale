@@ -1,3 +1,4 @@
+import { allowsTableNomination, STORYTELLER_SEAT } from '@ticktale/core';
 import type { AccountId, CommandActor, GameViewer, PendingDecision, RoomId } from '@ticktale/core';
 import { copyAiSpeechConfig } from '../ai-speech.js';
 import { RoomError } from '../errors.js';
@@ -71,6 +72,11 @@ export function createGameOperations(deps: GameDeps, rooms: RoomTransactions, ga
 
   const gameActor = (room: Room, actorId: AccountId, type: RoomGameCommand['type']): CommandActor => {
     const member = requireMember(room, actorId);
+    if (room.table?.exile && type !== 'forceEnd') throw new RoomError('game-busy', '请先结束流放表决');
+    if (type === 'nominate' && isHumanStoryteller(room, actorId)) {
+      const game = sessions.get(room.id);
+      if (game?.initialized && allowsTableNomination(game.state)) return { kind: 'player', seat: STORYTELLER_SEAT };
+    }
     if (isStorytellerCommand(type)) {
       const simulationHost = deps.manualProgression && room.hostId === actorId &&
         ['enterNight', 'enterDay', 'nominations', 'startVote', 'endNominations', 'execute'].includes(type);
@@ -185,6 +191,7 @@ export function createGameOperations(deps: GameDeps, rooms: RoomTransactions, ga
           notify(id);
           await session.start({
             gameId,
+            ...(prepared.table ? { table: prepared.table } : {}),
             script: { roles: [...script.roles], minPlayers: script.minPlayers, maxPlayers: script.maxPlayers },
             seats,
             reservedMinion: prepared.reservedMinion,

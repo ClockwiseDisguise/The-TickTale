@@ -1,4 +1,7 @@
 import { X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { extraRoleById } from '../../../shared/roles/roomCatalog';
+import { Emblem } from '../table-extras/RoleLibrary';
 import { Modal } from '../../../shared/ui/Modal';
 import { roleById } from '../../../shared/roles/catalog';
 import { CharacterToken } from '../selection/SelectionTokens';
@@ -8,8 +11,9 @@ import type { Faction, Seat } from '../model';
 import { isSeatNoteEmpty, type SeatNote } from './useSeatNotes';
 import './seat-notes.css';
 
-export function SeatNoteDialog({ seat, note, onPickRole, onRemoveRole, onToggleAlignment, onToggleStatus, onChangeText, onClear, onClose }: {
+export function SeatNoteDialog({ seat, note, actions, onPickRole, onRemoveRole, onToggleAlignment, onToggleStatus, onChangeText, onClear, onClose }: {
   seat: Seat;
+  actions?: ReactNode;
   note: SeatNote | undefined;
   onPickRole(slotIndex: number): void;
   onRemoveRole(slotIndex: number): void;
@@ -22,14 +26,17 @@ export function SeatNoteDialog({ seat, note, onPickRole, onRemoveRole, onToggleA
   const roles = note?.roles ?? [];
   const slotCount = roles.length >= 1 ? 2 : 1;
   const empty = isSeatNoteEmpty(note);
+  const known = extraRoleById(seat.publicRole);
 
-  return <Modal title={`备注 · ${playerName(seat.number, seat.name)}`} onClose={onClose}
+  return <Modal title={`备注 · ${playerName(seat.number, seat.name)}`} onClose={onClose} period={known ? 'theme' : undefined}
     footer={<div className="seat-note-dialog__footer">
       <button type="button" className="button button--ghost" disabled={empty} onClick={onClear}>清空备注</button>
       <button type="button" className="button button--primary" onClick={onClose}>完成</button>
     </div>}>
     <div className="seat-note-dialog">
-      <section className="seat-note-dialog__section" aria-label="推测角色">
+      {known ? <section className="extras-known" aria-label="公开角色">
+        <Emblem role={known} /><div><strong>旅行者 · {known.name}</strong><p>{known.text}</p></div>
+      </section> : <section className="seat-note-dialog__section" aria-label="推测角色">
         <div className="seat-note-dialog__slots">
           {Array.from({ length: slotCount }, (_, index) => {
             const roleId = roles[index];
@@ -48,7 +55,7 @@ export function SeatNoteDialog({ seat, note, onPickRole, onRemoveRole, onToggleA
             </div>;
           })}
         </div>
-      </section>
+      </section>}
 
       <section className="seat-note-dialog__section" aria-label="阵营与状态">
         <div className="seat-note-dialog__toggles">
@@ -68,6 +75,7 @@ export function SeatNoteDialog({ seat, note, onPickRole, onRemoveRole, onToggleA
         <span className="sr-only">简短备注</span>
         <input type="text" maxLength={80} value={note?.text ?? ''} placeholder="记一句线索（仅自己可见）" onChange={event => onChangeText(event.target.value)} />
       </label>
+      {known && actions}
     </div>
   </Modal>;
 }

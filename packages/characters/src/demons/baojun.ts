@@ -19,7 +19,7 @@ export const baojun = defineCharacter('baojun', '暴君', {
           ctx.action.resolve({ outcome: 'ineffective', targetSeat: target.seat });
           break;
         }
-        const circle = [...ctx.players].sort((a, b) => a.seat - b.seat);
+        const circle = [...ctx.players];
         const at = circle.findIndex(p => p.seat === target.seat);
         const adjacent = [-1, 1].some(d => circle[(at + d + circle.length) % circle.length]!.team === 'minion');
         const result = await ctx.kill(target, { tags: ['demon-ability'] });

@@ -26,7 +26,7 @@ export const dagengren = defineCharacter('dagengren','打更人',{
   team:'townsfolk',order:72,
   hooks:{
     onNight:ctx => ctx.action.run('guess',async () => {
-      const circle = [...ctx.players].sort((a,b) => a.seat-b.seat);
+      const circle = [...ctx.players];
       const origin = circle.findIndex(p => p.seat === ctx.self.seat);
       const options = Array.from({length:Math.floor(circle.length/2)+1},(_,i) => ({id:String(i),label:i ? '距离 '+i:'距离 0（自己）'}));
       ctx.awakenSelf();

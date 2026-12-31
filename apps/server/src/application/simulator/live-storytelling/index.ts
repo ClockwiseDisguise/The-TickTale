@@ -183,7 +183,7 @@ export function createLiveActions({ read, settle, send, actor, clock, snapshot }
   async function admit(sim: Simulation, operation: Extract<SimulationOperation, { type: 'request' | 'act' }>) {
     const command = operation.request;
     let requester = actor(sim);
-    const receipt = ['game.start', 'game.command', 'decision.answer', 'vote.set', 'vote.advance', 'grimoire.open', 'grimoire.close', 'grimoire.finish', 'grimoire.wait'].includes(command.type)
+    const receipt = ['room.tableAction', 'game.start', 'game.command', 'decision.answer', 'vote.set', 'vote.advance', 'grimoire.open', 'grimoire.close', 'grimoire.finish', 'grimoire.wait'].includes(command.type)
       ? `request:${command.requestId}` : undefined;
     if (receipt && sim.receipts.has(receipt)) {
       if (sim.receipts.get(receipt) !== fingerprint(operation)) throw new SinglePlayerError(400, 'invalid-request');

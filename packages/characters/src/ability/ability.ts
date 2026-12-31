@@ -1,7 +1,8 @@
-import { informationOverride, mischief } from './role-information.js';
+import { accurateInformation, informationOverride, mischief } from './role-information.js';
 import type { FreeformQuestion, InformationForm, JsonObject, GameInformation, PairInformationForm, PlayerRef, PluginContext, Team } from '@ticktale/core';
 import { informationEqual, informationSchema, validateFakeInfo } from '../validation/fake-info.js';
 import { pairInformationSchema } from '../validation/pair-information.js';
+import { offerMisinformation } from '../table/information.js';
 import type { ChooseContext, ChoosePlayerOptions, ChooseRoleOptions } from '@ticktale/core';
 
 export async function choosePlayerAndRole(choose: ChooseContext, player: ChoosePlayerOptions, role: ChooseRoleOptions) {
@@ -22,11 +23,11 @@ export function impairmentCause(ctx: Pick<PluginContext, 'ability' | 'self'>) {
 export { informationOverride };
 /** Selecting from the full message domain does not itself disable any ability. */
 export function adjustableInformation(ctx: PluginContext): boolean {
-  return impaired(ctx) || !!informationOverride(ctx);
+  return !accurateInformation(ctx) && (impaired(ctx) || !!informationOverride(ctx));
 }
 /** Vortox overrides malady freedom: the delivered Townsfolk information must be false. */
 export function forcedFalseInformation(ctx: PluginContext): boolean {
-  if (informationOverride(ctx)) return false;
+  if (accurateInformation(ctx) || informationOverride(ctx)) return false;
   return mischief(ctx) || !!ctx.informationPolicy?.falseTownsfolk && (ctx.self.team === 'townsfolk'
     || ctx.ability.mode === 'actual' && ctx.character?.(ctx.ability.role)?.team === 'townsfolk');
 }
@@ -62,6 +63,14 @@ export interface LearnInformationOptions {
 export async function learnInformation(ctx: PluginContext, truth: GameInformation, options?: LearnInformationOptions): Promise<void> {
   if (forcedFalseInformation(ctx)) {
     await learnFalseInformation(ctx, truth, options);
+    return;
+  }
+  const optional = await offerMisinformation(ctx, () => !accurateInformation(ctx) && !adjustableInformation(ctx)
+    && !options?.question && !options?.deception && ('count' in truth || 'yes' in truth || truth.type === 'artistAnswer'
+      || (truth.type === 'playerRole' || truth.type === 'executedRole') && ctx.scriptRoles.some(role => role.id !== truth.role)));
+  if (optional) {
+    await learnFalseInformation(ctx, truth, options, optional);
+    await optional.commit();
     return;
   }
   if (!adjustableInformation(ctx) && options?.question) {
@@ -146,7 +155,8 @@ export async function learnInformation(ctx: PluginContext, truth: GameInformatio
 }
 
 /** Every alternative has the same semantic subject. Changing only a target never makes information false. */
-async function learnFalseInformation(ctx: PluginContext, truth: GameInformation, options?: LearnInformationOptions): Promise<void> {
+async function learnFalseInformation(ctx: PluginContext, truth: GameInformation, options?: LearnInformationOptions,
+  optional?: { readonly reason: string; readonly prompt: string }): Promise<void> {
   if (options?.deception && options.question?.form?.type === 'pairInformation') {
     const real = options.question.form;
     const roles = ctx.scriptRoles.filter(role => role.team === options.deception!.team).map(role => role.id);
@@ -187,12 +197,12 @@ async function learnFalseInformation(ctx: PluginContext, truth: GameInformation,
     const targets = 'player' in truth ? [truth.player.seat] : 'players' in truth ? truth.players.map(player => player.seat) : [];
     const form: InformationForm = { type: 'information', shape: 'choice', editable: true, targets, value: truth, choices };
     const schema = informationSchema(form);
-    const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: '涡流：必须告知错误信息；醉酒或中毒也不能选择真实结果', form, schema, reference: { reason: 'vortox', truth } });
+    const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: optional?.prompt ?? '涡流：必须告知错误信息；醉酒或中毒也不能选择真实结果', form, schema, reference: { reason: optional?.reason ?? 'vortox', truth } });
     const message = schema.parse(answer);
-    if (informationEqual(message, truth)) throw new Error('涡流不能告知真实信息');
+    if (informationEqual(message, truth)) throw new Error('本次不能告知真实信息');
     await ctx.inform(message);
   }
-  ctx.action.resolve({ outcome: 'ineffective', reason: 'vortox', referenceMessage: truth,
+  ctx.action.resolve({ outcome: 'ineffective', reason: optional?.reason ?? 'vortox', referenceMessage: truth,
     ...(options?.consideredSeats ? { consideredSeats: options.consideredSeats } : {}) });
 }
 

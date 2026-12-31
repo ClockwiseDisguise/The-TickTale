@@ -4,7 +4,7 @@ import type {
 } from '@ticktale/accounts';
 import type { AccountId, GameId } from '@ticktale/core';
 import {
-  validateSimulationActors, archiveCursor, archiveEventGrants, archiveParticipant, archiveParticipantUpdate, archiveUpdate,
+  archiveAdmission, validateSimulationActors, archiveCursor, archiveEventGrants, archiveParticipant, archiveParticipantUpdate, archiveUpdate,
   projectArchiveParticipant, projectArchiveSummary, visibleArchiveEvent, type StoredArchiveParticipant,
 } from '../game-archive.js';
 import { compareRecordIds, recordPageSize, recordsPage } from '../records-page.js';
@@ -15,7 +15,7 @@ interface VisibleStream {
 }
 
 interface StoredArchive {
-  readonly guestArchive: boolean;
+  guestArchive: boolean;
   summary: GameArchiveSummary;
   readonly participants: Map<string, StoredArchiveParticipant>;
   events: Map<string, GameArchiveEvent>;
@@ -77,6 +77,18 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
     async update(gameId, changes) {
       const game = games.get(gameId);
       if (!game) throw new Error('game archive does not exist');
+      const arrival = archiveAdmission(game.summary, changes);
+      if (arrival) {
+        const previous = game.participants.get(arrival.actorId);
+        for (const [id, actor] of game.participants) {
+          if (actor.seat === arrival.seat && id !== arrival.actorId) game.participants.set(id, { ...actor, seat: null });
+        }
+        game.participants.set(arrival.actorId, previous ? { ...previous, ...arrival } : archiveParticipant(arrival));
+        game.guestArchive ||= !!changes.admission?.guest;
+        if (game.guestArchive) game.streams.clear();
+        else if (arrival.accountId && !game.streams.has(arrival.accountId))
+          game.streams.set(arrival.accountId, { seen: new Set(), events: [] });
+      }
       const finished = game.summary.status === 'finished';
       game.summary = { ...game.summary, ...archiveUpdate(game.summary, changes) };
       const confirm = changes.status === 'finished';

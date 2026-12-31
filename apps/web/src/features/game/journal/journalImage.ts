@@ -1,4 +1,4 @@
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import type { RoomSnapshot } from '../model';
 import type { GameTextPart } from '../text/GameText';
 import { journalGroups } from './journalGroups';
@@ -74,7 +74,7 @@ function drawTable(ctx: Context, snapshot: RoomSnapshot, icons: (HTMLImageElemen
   const radius = dense ? 436 : 420;
   const size = dense ? 74 : count > 12 ? 98 : 128;
   snapshot.seats.forEach((seat, index) => {
-    const role = roleById(seat.revealedRole);
+    const role = roomRoleById(seat.revealedRole);
     const angle = Math.PI * 2 * index / count;
     const x = Math.sin(angle) * radius;
     const y = -Math.cos(angle) * radius;
@@ -156,14 +156,14 @@ export async function createJournalImages(snapshot: RoomSnapshot): Promise<Blob[
   const groups = exportGroups(snapshot);
   if (!groups.length) throw new Error('暂无可导出的对局日志');
   const icons = snapshot.seats.map(async seat => {
-    const role = roleById(seat.revealedRole);
+    const role = roomRoleById(seat.revealedRole);
     if (!role) return undefined;
     const image = new Image();
     image.src = role.icon;
     try { await image.decode(); return image; } catch { return undefined; }
   });
   const headings = [snapshot.script?.name, '第夜天善良邪恶阵营获胜未揭晓对局日志（续）0123456789',
-    ...snapshot.seats.map(seat => roleById(seat.revealedRole)?.name)].join('');
+    ...snapshot.seats.map(seat => roomRoleById(seat.revealedRole)?.name)].join('');
   const text = groups.flatMap(group => group.rows.map(row => row.text)).join('');
   const [portraits] = await Promise.all([Promise.all(icons), Promise.allSettled([
     document.fonts.load(display(54), headings), document.fonts.load(body, text + '人夜对局日志 · 0123456789'),

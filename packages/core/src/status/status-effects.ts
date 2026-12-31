@@ -23,6 +23,7 @@ export type EffectTag = 'demon-ability';
 
 /** Non-death harmful effect, with provenance supplied by the host ability. */
 export interface EffectIntent {
+  readonly suspensions?: readonly EffectSuspension[];
   readonly target: PlayerRef;
   readonly kind: Malady;
   readonly source: AbilityIdentity;

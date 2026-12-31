@@ -15,9 +15,9 @@ export function draftKey(card: Pick<ActionCardDto, 'cardId' | 'decisionId' | 're
 
 type RoleIcon = (roleId: string) => string;
 
-export function informationChoice(decision: DecisionDto, drafts: DecisionDrafts, uiRole: RoleIcon): InformationChoice {
+export function informationChoice(decision: DecisionDto, drafts: DecisionDrafts, uiRole: RoleIcon, seatId: (seat: number) => string = String): InformationChoice {
   const draft = drafts.information[decision.id] ?? emptyInformation();
-  const pairs = decision.pairs.map(pair => ({ first: String(pair.first), second: String(pair.second), roles: pair.roles.map(uiRole) }));
+  const pairs = decision.pairs.map(pair => ({ first: seatId(pair.first), second: seatId(pair.second), roles: pair.roles.map(uiRole) }));
   const matchesPlayers = (pair: typeof pairs[number], selected: readonly (string | null)[]) => selected.every(id => id === null || pair.first === id || pair.second === id);
   const matchingRole = pairs.filter(pair => !draft.roleId || pair.roles.includes(draft.roleId));
   const eligiblePairs: InformationChoice['eligiblePairs'] = matchingRole.map(pair => [pair.first, pair.second]);
@@ -33,7 +33,7 @@ export function informationChoice(decision: DecisionDto, drafts: DecisionDrafts,
 }
 
 /** Keep still-authorized picks, including incomplete bluff drafts, for the same decision. */
-export function reconcileDrafts(decisions: readonly DecisionDto[], drafts: DecisionDrafts, uiRole: RoleIcon) {
+export function reconcileDrafts(decisions: readonly DecisionDto[], drafts: DecisionDrafts, uiRole: RoleIcon, seatId: (seat: number) => string = String) {
   const ids = new Set(decisions.map(decision => decision.id));
   for (const group of [drafts.information, drafts.bluffs, drafts.notices, drafts.noticeVersions]) {
     for (const id of Object.keys(group)) if (!ids.has(id)) delete group[id];
@@ -45,7 +45,7 @@ export function reconcileDrafts(decisions: readonly DecisionDto[], drafts: Decis
       if (decision.type !== 'pairInformation') {
         drafts.information[decision.id] = emptyInformation();
       } else {
-        const pairs = decision.pairs.map(pair => ({ players: [String(pair.first), String(pair.second)], roles: pair.roles.map(uiRole) }));
+        const pairs = decision.pairs.map(pair => ({ players: [seatId(pair.first), seatId(pair.second)], roles: pair.roles.map(uiRole) }));
         draft.players = draft.players.map(id => id && pairs.some(pair => pair.players.includes(id)) ? id : null) as InformationDraft['players'];
         if (!pairs.some(pair => draft.players.every(id => id === null || pair.players.includes(id)))) draft.players[1] = null;
         if (draft.roleId && !pairs.some(pair => pair.roles.includes(draft.roleId!) && draft.players.every(id => id === null || pair.players.includes(id)))) draft.roleId = null;

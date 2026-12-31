@@ -3,6 +3,7 @@ import { canOpenPublicClaim } from '../day/PublicClaimModal';
 import { isStoryteller, type RoomMember, type RoomSnapshot } from '../model';
 import type { AiConfigIssue } from '../preparation/SetupControls';
 import type { RoomEndAction } from './RoomEndDialog';
+import type { TablePanel } from '../table-extras/table';
 
 type RoomDialog =
   | { kind: 'confirm'; title: string; body: string; action(): void }
@@ -13,6 +14,7 @@ type RoomDialog =
   | { kind: 'distribution' }
   | { kind: 'publicClaim' }
   | { kind: 'seatHistory'; seatId?: string }
+  | { kind: 'table'; panel: TablePanel }
   | { kind: 'seat'; seatId: string }
   | { kind: 'member'; member: RoomMember }
   | { kind: 'aiPrompt'; issue: AiConfigIssue }
@@ -47,7 +49,7 @@ export function useRoomDialogs({
   const seatNotesActive = !isStoryteller(snapshot) && (snapshot.phase === 'night' || snapshot.phase === 'day');
   const showPublicClaimEntry = canOpenPublicClaim(snapshot);
   const blockingDialog = dialog?.kind === 'publicClaim' || dialog?.kind === 'confirm' || dialog?.kind === 'end'
-    || dialog?.kind === 'seatHistory' || dialog?.kind === 'aiPrompt' || dialog?.kind === 'distribution' || !!managedSeat;
+    || dialog?.kind === 'seatHistory' || dialog?.kind === 'table' || dialog?.kind === 'aiPrompt' || dialog?.kind === 'distribution' || !!managedSeat;
 
   useEffect(() => { if (!seatNotesActive) closeDialog('seatNote'); }, [seatNotesActive, closeDialog]);
   useEffect(() => {
@@ -56,7 +58,7 @@ export function useRoomDialogs({
   useEffect(() => {
     if (!publicDeclarationOpen) return;
     resetSelection();
-    closeDialog('confirm', 'aiPrompt', 'distribution', 'publicClaim', 'seat', 'seatHistory', 'member', 'rename', 'roomKey');
+    closeDialog('confirm', 'aiPrompt', 'distribution', 'publicClaim', 'seat', 'seatHistory', 'table', 'member', 'rename', 'roomKey');
   }, [publicDeclarationOpen, resetSelection, closeDialog]);
   useEffect(() => { if (!showPublicClaimEntry) closeDialog('publicClaim'); }, [showPublicClaimEntry, closeDialog]);
   useEffect(() => { closeDialog('end'); }, [roomAction, canFinish, snapshot.gameId, publicDeclarationOpen, closeDialog]);
@@ -65,7 +67,7 @@ export function useRoomDialogs({
   useEffect(() => { if (!aiConfigIssue) closeDialog('aiPrompt'); }, [aiConfigIssue, closeDialog]);
   useEffect(() => {
     if (!snapshot.rolesDealt) return;
-    closeDialog('seat', 'distribution', 'confirm', 'aiPrompt');
+    closeDialog('seat', 'distribution', 'confirm', 'aiPrompt', 'table');
     resetSelection();
   }, [snapshot.rolesDealt, resetSelection, closeDialog]);
 

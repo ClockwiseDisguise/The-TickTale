@@ -103,10 +103,14 @@ describe('canonical transport', () => {
       nominations: [], pendingExecution: null, executionResolved: false, verdict: null };
     for (const patch of [
       { pendingNomination: pair }, { voting },
+      { pendingNomination: { nominator: 0, nominee: 1 } },
+      { voting: { ...voting, nominator: 0, nominee: 1 } },
+      { nominations: [{ nominator: 6, nominee: 1, result: 'rejected', votes: 1 }] },
       { nominations: [{ ...pair, result: 'passed', votes: 2 }], pendingExecution: 0 },
     ]) expect(gameSchema.parse({ ...game, ...patch })).toMatchObject(patch);
     for (const patch of [
-      { pendingNomination: { nominator: 0, nominee: 1 } }, { voting: { ...voting, order: [0, 1, 2] } },
+      { pendingNomination: { nominator: 0, nominee: 0 } }, { voting: { ...voting, order: [0, 1, 2] } },
+      { pendingNomination: { nominator: 6, nominee: 1 } },
       { players: [...game.players, { seat: 0, alive: true }] }, { pendingExecution: 0 },
     ]) expect(gameSchema.safeParse({ ...game, ...patch }).success).toBe(false);
   });

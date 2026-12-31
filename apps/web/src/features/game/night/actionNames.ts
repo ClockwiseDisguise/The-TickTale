@@ -1,4 +1,4 @@
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import type { NightAction } from '../model';
 
 export const DIRECT_TARGET_ROLES = ['Monk', 'Butler', 'Poisoner'];
@@ -11,5 +11,5 @@ export function nightActionName(action: Pick<NightAction, 'roleId' | 'setup' | '
   if (action.roleId === '__minions') return '爪牙认识恶魔';
   if (action.roleId === '__demon') return '恶魔认识爪牙';
   if (action.roleId === '__bluffs') return '向恶魔发放伪装';
-  return roleById(action.roleId)?.name ?? (action.phaseKey?.startsWith('D') ? '白天行动' : '夜晚行动');
+  return roomRoleById(action.roleId)?.name ?? (action.phaseKey?.startsWith('D') ? '白天行动' : '夜晚行动');
 }

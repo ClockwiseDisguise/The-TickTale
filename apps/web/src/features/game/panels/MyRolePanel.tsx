@@ -1,7 +1,7 @@
 import { BookOpen, Moon, Sun } from 'lucide-react';
 import { useContext } from 'react';
 import { NightEyes, NightObservationContext } from '../../single-player/NightEyes';
-import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
+import { ROOM_CATEGORY_NAMES, roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { Disclosure } from '../../../shared/ui/Disclosure';
@@ -19,6 +19,7 @@ import { composePlayerTimeline, playerPhaseGroups, type PlayerTimelineItem as Ti
 import { DayAbilityCard, lostDayAbilities, ownDayAbilityKinds, type DayAbilityKind } from '../day/DayAbilityCard';
 
 import { DeclarationSummary } from '../day/DeclarationContent';
+import { tableDeclaration } from '../table-extras/DayActions';
 import { declarationRole, type DeclarationClaim } from '../day/declarations';
 
 type RoleDeckItem = TimelineItem & { dayAbility?: DayAbilityKind; declaration?: DeclarationClaim };
@@ -26,7 +27,7 @@ type RoleDeckItem = TimelineItem & { dayAbility?: DayAbilityKind; declaration?: 
 export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const phone = useViewportMatch(phoneViewportQuery);
   const observation = useContext(NightObservationContext);
-  const role = roleById(snapshot.myRole?.roleId);
+  const role = roomRoleById(snapshot.myRole?.roleId);
   if (room.viewer === 'spectator' && snapshot.phase !== 'setup') return <EmptyState title="观众席" description="你可以查看公开对局状态、剧本与公开事件。角色和技能内容对观众保密。" icon={<BookOpen />} />;
   // Kazali can be asked to assign minions before the first identity is delivered.
   const setupChoice = snapshot.myAction;
@@ -95,7 +96,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
       : claim.type === 'teamGuess'
         ? { ...claim, guesses: claim.guesses.map(({ target, team }) => ({ target: target.seat, team })) }
         : claim;
-    if (declarationRole(declaration)) cards.push({ id: `claim:${id}`, phaseKey: `D${day}`, declaration });
+    if (declarationRole(declaration) || tableDeclaration(declaration)) cards.push({ id: `claim:${id}`, phaseKey: `D${day}`, declaration });
   }
   if (snapshot.phase === 'day') {
     for (const kind of ownDayAbilityKinds(snapshot)) {
@@ -112,13 +113,13 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const extraAbilities = [...new Set([
     ...(snapshot.myRole?.abilityRoleIds ?? []),
     ...(snapshot.myRole?.abilityRoleId ? [snapshot.myRole.abilityRoleId] : []),
-  ])].filter(id => id !== role.id).map(id => roleById(id)).filter((item): item is NonNullable<typeof item> => !!item);
+  ])].filter(id => id !== role.id).map(id => roomRoleById(id)).filter((item): item is NonNullable<typeof item> => !!item);
   const eyes = snapshot.phase === 'night' && observation?.view.seat === selfSeat && observation?.view.night === snapshot.round ? observation : undefined;
   const idle = snapshot.phase === 'night' ? eyes ? '当前没有需要提交的选择。' : snapshot.grimoireCompleted ? '本夜魔典展示已结束，等待黎明。'
     : roleIdle(role.id, snapshot.round, snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.alive, extraAbilities.map(item => item.id), snapshot.myRole?.remaining)
     : snapshot.phase === 'finished' ? '本局已结束。' : '当前无需操作。';
   return <div className="game-panel-body"><div className="my-role-summary">
-    <div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><div className="my-role-meta"><span className={`faction-label faction-label--${faction}`}><GameText text={faction === 'good' ? '善良阵营' : '邪恶阵营'} /></span><span className={`role-category-label role-category-label--${role.category}`}>{CATEGORY_NAMES[role.category]}</span>{snapshot.myRole?.remaining !== undefined && <span className="remaining-uses-inline">剩余 <strong>{snapshot.myRole.remaining}</strong> 次</span>}</div></div></div>
+    <div className="my-role-heading"><RoleIcon role={role} size={94} /><div><h2><RoleName id={role.id} /></h2><div className="my-role-meta"><span className={`faction-label faction-label--${faction}`}><GameText text={faction === 'good' ? '善良阵营' : '邪恶阵营'} /></span><span className={`role-category-label role-category-label--${role.category}`}>{ROOM_CATEGORY_NAMES[role.category]}</span>{snapshot.myRole?.remaining !== undefined && <span className="remaining-uses-inline">剩余 <strong>{snapshot.myRole.remaining}</strong> 次</span>}</div></div></div>
     <p className="ability-description">{forgotten ? '你没有能力。' : role.text}</p>
     {!forgotten && extraAbilities.length > 0 && <div className="my-role-abilities" aria-label="当前拥有的额外能力">
       <div className="my-role-abilities__rule" aria-hidden="true" />
@@ -141,7 +142,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
       <ActionDeck groups={groups} onGroupChange={key => send({ type: 'loadHistory', key })} current={currentItem && { groupId: currentItem.phaseKey, cardId: currentItem.id }}
         returnHint={needsDecision(currentItem?.action) ? '有行动待你选择' : undefined} render={item => {
         if (item.dayAbility) return <DayAbilityCard kind={item.dayAbility} snapshot={snapshot} begin={begin} send={send} />;
-        if (item.declaration && selfSeat !== undefined) return <ActionCardShell viewer="player" abilityRoleId={declarationRole(item.declaration)} header={null} prompt={null} footer={null}
+        if (item.declaration && selfSeat !== undefined) return <ActionCardShell viewer="player" abilityRoleId={declarationRole(item.declaration) ?? tableDeclaration(item.declaration)} header={null} prompt={null} footer={null}
           choice={<DeclarationSummary actor={selfSeat} claim={item.declaration} snapshot={snapshot} />} />;
         if (item.action) return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
         const info = item.information;

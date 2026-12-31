@@ -17,16 +17,24 @@ import { visibleSeatRole } from './visibleSeatRole';
 import { hasSeatRoleChoice } from './perceivedRole';
 import type { SeatNotesMap } from './useSeatNotes';
 import { playerName, STORYTELLER_ID } from '../text/playerName';
+import { ExilePoll } from '../table-extras/Exile';
+import { PlacementDock, PlacementTargets, usePlacement } from '../table-extras/Placement';
+import { TableBadges, TableFooter } from '../table-extras/TableHeader';
+import type { TableControls } from '../table-extras/useTableExtras';
+import './long-table.css';
 
-export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPerceivedRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange, seatNotes, onOpenPublicClaim }: {
+export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPerceivedRole, now, avatars = snapshot.viewer !== 'storyteller', seatView = null, review, compact, onSeatViewChange, seatNotes, onOpenPublicClaim, tableControls }: {
   snapshot: RoomSnapshot; selection: Selection | null; onChoose(id: string): void; onSeat(seat: Seat): void; onManage(seat: Seat): void; onPerceivedRole?(seat: Seat): void; now: RoomTime; avatars?: boolean; seatView?: SeatView | null;
   review?: { selectedSeatId?: string; relatedSeats: readonly number[] };
   compact?: boolean;
   onSeatViewChange?(view: SeatView): void;
   seatNotes?: SeatNotesMap;
   onOpenPublicClaim?(): void;
+  tableControls?: TableControls;
 }) {
   const mobileList = seatListActive(seatView, snapshot.seats.length);
+  const trial = usePlacement(selection, snapshot.seats, onChoose);
+  const travelers = new Map(snapshot.extras?.travelers.map(person => [person.seat, person]));
   const { viewportRef, layout, ringStyle } = useSeatBoard(snapshot.seats.length, compact);
   const host = isStoryteller(snapshot);
   const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
@@ -37,31 +45,37 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
     const seat = snapshot.seats.find(seat => seat.id === id);
     return seat ? playerName(seat.number, seat.name) : '玩家';
   };
-  const resultInHeader = layout.numberRadius < 50;
+  const resultInHeader = mobileList || layout.numberRadius < 50;
   const result = snapshot.phase === 'finished' && snapshot.seats.length > 0 && <div
     className={`settlement-table-result settlement-table-result--${snapshot.winner}${layout.numberRadius < 90 ? ' settlement-table-result--compact' : ''}`}
     style={resultInHeader ? undefined : { left: layout.center.x, top: layout.center.y }}>
     {!resultInHeader && <Trophy size={28} strokeWidth={1.25} aria-hidden="true" />}
     <strong>{snapshot.winner === 'good' ? '善良' : '邪恶'}获胜</strong><span>点击座位回顾经历</span>
   </div>;
-  return <div className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}`}>
+  return <div data-arranging={trial ? 'true' : undefined} className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}${snapshot.extras ? ' table-extras' : ''}`}>
     <div className="table-status">
       {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">{host ? '点击座位编辑本次展示的魔典' : '魔典查看中 · 只读'}</p>}
       <div className="table-status__identity"><h2>{!compact && <><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span></>}<span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
         {onOpenPublicClaim && <button type="button" className="table-public-claim-trigger" disabled={!!selection} onClick={onOpenPublicClaim}><Megaphone size={14} aria-hidden="true" /><span>发表公开声明</span></button>}
       </div>
       {resultInHeader && result}
+      {tableControls && <TableBadges controls={tableControls} />}
       {!compact && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
-      {onSeatViewChange && <SeatViewToggle list={mobileList} listLabel="长桌" onChange={onSeatViewChange} />}
+      {trial ? <span className="extras-instruction" role="status">{trial.hint}</span>
+        : onSeatViewChange && <SeatViewToggle list={mobileList} listLabel="长桌" onChange={onSeatViewChange} />}
     </div>
+    {tableControls && <ExilePoll snapshot={snapshot} send={tableControls.send} />}
     {mobileList && nomination && <p className="seat-list-nomination">{name(nomination.actorId)} 提名 {name(nomination.targetId)}{votingId ? ` · 正在为 ${name(votingId)} 计票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位">
-    <div className="seat-ring" style={ringStyle}>
+    <div className="seat-ring" style={ringStyle} onPointerLeave={trial ? () => trial.preview() : undefined}>
       <NominationDisplay snapshot={snapshot} layout={layout} />
-      <SeatNumbers numbers={snapshot.seats.map(seat => seat.number)} layout={layout} />
+      <SeatNumbers numbers={snapshot.seats.map(seat => seat.number)} layout={layout} travelers={new Set(travelers.keys())} />
       {!resultInHeader && result}
       {snapshot.seats.map((seat, index) => {
-        const choosing = selection?.kind === 'players'; const eligible = !choosing || canPick(selection, seat.id); const selected = selection?.selected.includes(seat.id);
+        const visitor = travelers.get(seat.number);
+        const choosing = !trial && selection?.kind === 'players';
+        const eligible = !choosing || canPick(selection, seat.id);
+        const selected = !trial && selection?.selected.includes(seat.id);
         const truthful = host && choosing && eligible && selection.truthfulId === seat.id;
         const authorized = snapshot.grimoire?.state === 'viewing' ? snapshot.grimoire.players?.find(item => item.seat === seat.number) : undefined;
         const secret: (Omit<SecretSeat, 'trueFaction'> & { trueFaction?: SecretSeat['trueFaction'] }) | undefined = authorized
@@ -89,13 +103,17 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         const raised = hideVoteForBlind ? false : confirmed ? ballots![seat.id] : nomination?.hands?.[seat.id]?.raised;
         const seatVoteCount = hideVoteForBlind ? undefined : confirmed ? nomination?.voteCounts?.[seat.id] : nomination?.hands?.[seat.id]?.votes;
         const position = mobileList ? longTablePosition(index, snapshot.seats.length) : undefined;
+        const placement = trial?.seatProps(seat.number);
+        const pressed = trial ? placement?.['data-mark'] === 'neighbor' && !trial.hovering
+          : choosing ? selected : review ? review.selectedSeatId === seat.id : undefined;
         return <div key={seat.id} className="seat-position" data-seat-id={seat.id} data-table-side={position?.side}
+          data-visitor={visitor ? (host ? visitor.alignment ?? 'public' : 'public') : undefined} {...placement}
           style={{ left: layout.positions[index]!.x, top: layout.positions[index]!.y, gridRow: position?.row }}>
-          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected || review?.selectedSeatId === seat.id ? 'game-seat--selected' : ''} ${review?.relatedSeats.includes(seat.number) ? 'game-seat--review-related' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={choosing ? selected : review ? review.selectedSeatId === seat.id : undefined} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${displayRole ? `，${notedRoleLabel ?? displayRole.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}
+          <button className={`game-seat ${!seat.playerId ? 'game-seat--empty' : ''} ${!seat.alive ? 'game-seat--dead' : ''} ${me ? 'game-seat--me' : ''} ${choosing && eligible ? 'game-seat--eligible' : ''} ${selected || review?.selectedSeatId === seat.id ? 'game-seat--selected' : ''} ${review?.relatedSeats.includes(seat.number) ? 'game-seat--review-related' : ''} ${votingId === seat.id ? 'game-seat--voting' : ''} ${nomination?.actorId === seat.id || snapshot.pendingDeclaration?.actor === seat.number ? 'game-seat--nominator' : ''} ${nomination?.targetId === seat.id || snapshot.pendingDeclaration?.target === seat.number ? 'game-seat--nominee' : ''}`} aria-pressed={pressed} disabled={disabled} onClick={() => choosing ? onChoose(seat.id) : onSeat(seat)} aria-label={`${seat.number}号，${seat.name ?? '空座位'}${displayRole ? `，${notedRoleLabel ?? displayRole.name}` : ''}${!seat.alive ? '，死亡' : ''}${!eligible ? '，不可选择' : ''}`}
             aria-description={truthful ? '真实结果' : undefined}>
             {!seat.playerId && !displayRole
               ? <Armchair className="seat-avatar-default seat-empty-number" aria-hidden="true" />
-              : <SeatPortrait seat={seat} role={displayRole} avatars={selection?.showAvatars ?? avatars} />}
+              : <SeatPortrait seat={seat} role={displayRole} avatars={visitor ? false : selection?.showAvatars ?? avatars} />}
             <VoiceIndicator account={seat.playerId} />
             {truthful && <TruthBadge />}
             {!seat.online && <WifiOff className="seat-disconnected" size={15} />}
@@ -117,7 +135,10 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
           </span> : null}
         </div>;
       })}
+      {trial && <PlacementTargets trial={trial} layout={mobileList ? undefined : layout} />}
     </div>
     </div>
+    {tableControls && (trial ? <PlacementDock controls={tableControls} trial={trial} />
+      : <TableFooter controls={tableControls} viewport={viewportRef} />)}
   </div>;
 }

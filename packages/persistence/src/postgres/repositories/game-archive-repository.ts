@@ -3,7 +3,7 @@ import type { GameId, RoomId } from '@ticktale/core';
 import { and, asc, eq, exists, gt, gte, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
-  validateSimulationActors, archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
+  archiveAdmission, validateSimulationActors, archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
   projectArchiveParticipant, projectArchiveSummary, visibleArchiveEvent,
 } from '../../game-archive.js';
 import { storeEventPayload, readEventPayload, type StoredEventPayload } from '../schema/game-results.js';
@@ -127,7 +127,17 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
       await database.transaction(async tx => {
         const [game] = await tx.select().from(gameRecords).where(eq(gameRecords.gameId, gameId)).for('update');
         if (!game) throw new Error('game archive does not exist');
-        await tx.update(gameRecords).set(archiveUpdate(game, changes)).where(eq(gameRecords.gameId, gameId));
+        const arrival = archiveAdmission(game, changes);
+        await tx.update(gameRecords).set({ ...archiveUpdate(game, changes),
+          ...(arrival && changes.admission?.guest ? { guestArchive: true } : {}) }).where(eq(gameRecords.gameId, gameId));
+        if (arrival?.seat) {
+          await tx.update(participants).set({ seat: null })
+            .where(and(eq(participants.gameId, gameId), eq(participants.seat, arrival.seat)));
+          await tx.insert(participants).values({ gameId, ...arrival }).onConflictDoUpdate({
+            target: [participants.gameId, participants.actorId],
+            set: { seat: arrival.seat, displayName: arrival.displayName },
+          });
+        }
         const confirm = changes.status === 'finished';
         if (game.status === 'finished' && !confirm) return;
         if (!changes.participants?.length) return;

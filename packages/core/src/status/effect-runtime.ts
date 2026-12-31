@@ -68,6 +68,7 @@ export function createEffectRuntime(
     const target = findPlayer(game, effect.target)!;
     return Object.freeze({
       target: Object.freeze({ seat: target.seat, alive: target.alive }),
+      ...(effect.suspensions.length ? { suspensions: effect.suspensions } : {}),
       kind: effect.kind,
       source: Object.freeze({ ...effect.source }),
       tags: Object.freeze([...effect.tags]),

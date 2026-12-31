@@ -162,6 +162,7 @@ export function createGrantRuntime(deps: GrantRuntimeDeps): GrantRuntime {
         }
         const grant: GrantedAbility = Object.freeze({
           id,
+          ...(input.currentNight && state.dayNumber > 0 ? { firstNightCompleted: true } : {}),
           seat: targetSeat,
           role: input.role,
           sourceRole: ability.role,

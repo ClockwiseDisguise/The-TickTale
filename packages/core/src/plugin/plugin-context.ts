@@ -131,6 +131,17 @@ export interface ActionContext {
     }): void;
 }
 export interface PluginContext<S extends PluginState = PluginState> {
+    /** Table operations keep seat identities intact. The engine journals public token changes. */
+    readonly table?: {
+      readonly fabled: readonly string[];
+      readonly rules: readonly string[];
+      /** A later occupant at the same seat must not inherit an earlier player's private choices. */
+      entry(seat: number): number;
+      votes(target: PlayerRef): number;
+      donateVote(from: PlayerRef, to: PlayerRef): boolean;
+      restoreVotes(): void;
+      swap(first: PlayerRef, second: PlayerRef): void;
+    };
     character(role: RoleId): import('./character-plugin.js').CharacterPlugin | undefined;
     /** Available for cross-script choices. The script comes first in its public order. */
     readonly abilityCandidates?: readonly RoleId[];

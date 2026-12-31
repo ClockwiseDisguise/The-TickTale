@@ -158,6 +158,7 @@ export interface RoomManagerDeps {
 }
 
 export interface RoomManager {
+  tableAction(roomId: RoomId, actorId: AccountId, action: import('@ticktale/core').TableAction): Promise<RoomView>;
   grimoireOperation(roomId: RoomId, actorId: AccountId, operation: GrimoireOperation, grantId: string, guard?: SeatActionGuard): Promise<void>;
   chooseStoryteller(roomId: RoomId, actorId: AccountId, kind: 'human' | 'ai'): Promise<RoomView>;
   retryStoryteller(roomId: RoomId, actorId: AccountId): Promise<void>;

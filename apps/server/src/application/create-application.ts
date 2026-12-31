@@ -358,6 +358,7 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'room.leave': result = await manager.leave(id!, aid); break;
         case 'room.sit': result = await manager.sit(id!, aid, request.payload.seat); break;
         case 'room.stand': result = await manager.stand(id!, aid); break;
+        case 'room.tableAction': result = await manager.tableAction(id, aid, request.payload.action); break;
         case 'room.assignSeat': result = await manager.assignSeat(id!, aid, request.payload.targetId as AccountId, request.payload.seat); break;
         case 'room.removeFromSeat': result = await manager.removeFromSeat(id!, aid, request.payload.targetId as AccountId); break;
         case 'room.transferHost': result = await manager.transferHost(id!, aid, request.payload.targetId as AccountId); break;

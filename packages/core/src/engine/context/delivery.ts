@@ -1,4 +1,5 @@
 import { findPlayer, type GameState } from '../../domain/game-state.js';
+import { lastPublicLife } from '../../day/public-life.js';
 import { isAliveForRules } from '../../domain/player.js';
 import { statusOf } from '../../domain/status.js';
 import type { PlayerRef } from '../../domain/player-ref.js';
@@ -120,10 +121,8 @@ export function buildDeliverySection(site: DeliverySite): DeliverySection {
   const announceLife: PluginContext['announceLife'] = async target => {
     const player = findPlayer(state, target.seat);
     if (!player) throw new EngineContextError('unknown life announcement target');
-    const latest = state.journal.entries.findLast(entry => entry.audience.kind === 'public'
-      && entry.event.type === 'life.announced' && entry.event.seat === player.seat)?.event;
     const alive = isAliveForRules(player);
-    if (latest?.type === 'life.announced' && latest.alive === alive) return;
+    if (lastPublicLife(state, player.seat) === alive) return;
     const entry = recordGameEvent(state, { audience: { kind: 'public' }, event: { type: 'life.announced', seat: player.seat, alive, atDawn: false } });
     deps.onPublicAnnouncement?.(entry);
   };

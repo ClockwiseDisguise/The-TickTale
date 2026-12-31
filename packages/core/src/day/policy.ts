@@ -1,10 +1,12 @@
 import type { GameState } from '../domain/game-state.js';
 import { findPlayer } from '../domain/game-state.js';
+import { isAliveForRules } from '../domain/player.js';
 import type { ContextFactory } from '../engine/context.js';
 import { journalEntriesFor } from '../journal/index.js';
 import { abilityPresent, activeGrantedAbilities } from '../plugin/ability-presence.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { CharacterDayAbilities } from './ability-types.js';
+import { lastPublicLife } from './public-life.js';
 
 export type VoteVisibility = 'public' | 'blind';
 
@@ -19,6 +21,9 @@ export interface DayPolicy {
 
 export type ResolvedDayPolicy = Required<Omit<DayPolicy, 'maxNominationsPerGame'>> & Pick<DayPolicy, 'maxNominationsPerGame'>;
 export interface DayPolicies {
+  storytellerNominations?(): boolean;
+  canCloseNominations?(): boolean;
+  voteThreshold?(): number | undefined;
   readonly storytellerExecution?: CharacterDayAbilities['storytellerExecution'];
   voteVisibility?(): VoteVisibility;
   public(seat: number): ResolvedDayPolicy;
@@ -50,14 +55,29 @@ function combine(policies: readonly DayPolicy[]): ResolvedDayPolicy {
 
 /** Compute entry permissions from the caller's already-authorized journal stream. */
 export function projectPublicDayPolicy(registry: CharacterRegistry, view: {
+  readonly availableVotes?: number;
   readonly seat: number; readonly day: number; readonly entries: readonly import('../journal/index.js').JournalEntry[];
   readonly scriptRoles: readonly string[];
 }): ResolvedDayPolicy {
-  return combine(registry.all().flatMap(plugin => plugin.dayAbilities?.publicPolicy?.(view) ?? []));
+  const projected = combine(registry.all().flatMap(plugin => plugin.dayAbilities?.publicPolicy?.(view) ?? []));
+  return view.availableVotes === 0 ? { ...projected, maxVotesPerNomination: 0 } : projected;
 }
 
-export function createDayPolicies(state: GameState, registry: CharacterRegistry, contexts: Pick<ContextFactory, 'buildContext' | 'buildGrantedContext'>, scriptRoles?: readonly string[]): DayPolicies {
+export function createDayPolicies(state: GameState, registry: CharacterRegistry, contexts: Pick<ContextFactory, 'buildContext' | 'buildGrantedContext'>,
+  scriptRoles?: readonly string[], delivered?: DayPolicies['public']): DayPolicies {
+  function tablePolicies<T>(rule: 'storytellerNominations' | 'canCloseNominations' | 'voteThreshold',
+    select: (value: number | boolean | undefined) => T | undefined) {
+    for (const player of state.players) {
+      const check = registry.get(player.role)?.dayAbilities?.[rule];
+      if (!check || !abilityPresent(state, registry, player)) continue;
+      const result = select(check(contexts.buildContext(player)));
+      if (result !== undefined) return result;
+    }
+  }
   return {
+    storytellerNominations: () => tablePolicies('storytellerNominations', value => value === true ? true : undefined) ?? false,
+    canCloseNominations: () => tablePolicies('canCloseNominations', value => value === false ? false : undefined) ?? true,
+    voteThreshold: () => tablePolicies('voteThreshold', value => typeof value === 'number' ? value : undefined),
     storytellerExecution: scriptRoles?.map(id => registry.get(id)?.dayAbilities?.storytellerExecution).find(Boolean),
     voteVisibility() {
       for (const owner of state.players) {
@@ -73,10 +93,23 @@ export function createDayPolicies(state: GameState, registry: CharacterRegistry,
       return 'public';
     },
     public(seat) {
-      if (!registry.all().some(plugin => plugin.dayAbilities?.publicPolicy)) return DEFAULT_DAY_POLICY;
-      return projectPublicDayPolicy(registry, {seat, day: state.dayNumber,
-        entries: journalEntriesFor({...state.journal, revealed: false}, {kind: 'player', seat}),
-        scriptRoles: scriptRoles ?? registry.all().map(plugin => plugin.id)});
+      const player = findPlayer(state, seat);
+      const base = delivered?.(seat) ?? (!registry.all().some(plugin => plugin.dayAbilities?.publicPolicy)
+        ? DEFAULT_DAY_POLICY : projectPublicDayPolicy(registry, {seat, day: state.dayNumber,
+        entries: journalEntriesFor({...state.journal, revealed: false}, {kind: 'player', seat}, { privateSince: state.seatEntrySeq?.[seat] }),
+        scriptRoles: scriptRoles ?? registry.all().map(plugin => plugin.id)}));
+      if (!player) return base;
+      const visible: DayPolicy[] = [base];
+      if (player.votes === 0 && registry.get(player.role)?.team === 'traveler' && lastPublicLife(state, seat) !== false)
+        visible.push({ maxVotesPerNomination: 0 });
+      for (const owner of state.players) {
+        const plugin = registry.get(owner.role);
+        const rule = plugin?.hooks.passive?.dayPolicy;
+        if (plugin?.team !== 'traveler' || !rule || !abilityPresent(state, registry, owner)) continue;
+        const policy = rule(contexts.buildContext(owner), { seat, alive: lastPublicLife(state, seat) ?? true });
+        if (policy) visible.push(policy);
+      }
+      return visible.length === 1 ? base : combine(visible);
     },
     actual(seat) {
       const target = findPlayer(state, seat);
@@ -86,7 +119,8 @@ export function createDayPolicies(state: GameState, registry: CharacterRegistry,
       for (const owner of state.players) {
         const read = registry.get(owner.role)?.hooks.passive?.dayPolicy;
         if (!read || !abilityPresent(state, registry, owner)) continue;
-        const policy = read(contexts.buildContext(owner), ref);
+        const policy = read(contexts.buildContext(owner), registry.get(owner.role)?.team === 'traveler'
+          ? { seat, alive: isAliveForRules(target) } : ref);
         if (policy) policies.push(policy);
       }
       if (contexts.buildGrantedContext) {

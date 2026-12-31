@@ -1,6 +1,7 @@
 import type { NightContext, PluginContext } from '@ticktale/core';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
+import { roleChangePlayers } from '../ability/role-mutation.js';
 
 interface BarberRecord { readonly dueNight: number }
 
@@ -17,7 +18,7 @@ async function exchange(ctx: NightContext): Promise<void> {
     }))[0]!;
     const targets = await ctx.chooseFor(demon).players({
       prompt: '请选择两名玩家交换角色，或本次不使用：', choiceOperation: 'exchange',
-      candidates: ctx.players.filter(player => !ctx.demons().some(d => d.seat === player.seat) || player.seat === demon.seat).map(playerRef),
+      candidates: roleChangePlayers(ctx).filter(player => !ctx.demons().some(d => d.seat === player.seat) || player.seat === demon.seat).map(playerRef),
       count: 2, optional: true,
     });
     if (!targets) {

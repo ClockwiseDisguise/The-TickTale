@@ -8,7 +8,8 @@ export function SelectionBanner({ selection, cancel, clearPreset, contentRef, ex
   mobile?: boolean; showCancel?: boolean; clearPreset?: { disabled: boolean; onClick(): void };
 }) {
   const minimum = selection.min ?? selection.count;
-  const count = !selection.allowedCounts && minimum < selection.count
+  const count = selection.placement ? mobile ? '确认后生效' : '点击玩家选座，再点同一人换边。确认后生效。'
+    : !selection.allowedCounts && minimum < selection.count
     ? `已选 ${selection.selected.length} 项 · 可选 ${minimum}–${selection.count} 项`
     : selection.count > 1 && selection.selected.length === selection.count
     ? selectionReady(selection) ? `已选满 ${selection.count} 项，请返回预览后确认` : '请先取消一人，再选入必选玩家。'

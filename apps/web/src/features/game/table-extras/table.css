@@ -1,0 +1,81 @@
+.game-app { --table-accent:#d7bcf6; --table-warn:#ffb6a0 }
+.game-app [data-visitor] { --table-role:var(--table-accent) }
+.game-app [data-visitor=good] { --table-role:var(--faction-townsfolk) }
+.game-app [data-visitor=evil] { --table-role:var(--faction-minion) }
+html[data-theme=light] .game-app { --table-accent:#6c4289; --table-warn:#93332f; }
+.table-extras .table-status { gap:7px; justify-content:flex-start }
+.table-extras .table-status__identity { flex:0 1 auto; min-width:0 }
+.table-extras .table-quick-view { flex:none; margin-left:auto }
+.table-extras .table-quick-view button { white-space:nowrap; padding-inline:8px }
+.table-badges { display:flex; align-items:center; flex:none; }
+.table-badges button { position:relative; flex:none; display:inline-flex; align-items:center; justify-content:center; width:30px; height:40px; background:none; padding:0; border:0; font-size:12px; color:var(--gold-bright) }
+.table-badges button.table-plus { width:40px }
+.table-badges button:is(:focus-visible,:hover) { color:var(--text); background:color-mix(in srgb,var(--gold-bright) 7%,transparent); border-radius:var(--radius-sm) }
+.table-badges .table-plus i { display:block; width:7px; height:7px; background:#fa695e; border-radius:50%; box-shadow:0 0 0 2px var(--surface) }
+.table-plus i { position:absolute; top:7px; right:7px }
+.table-emblem { display:inline-grid; place-items:center; flex:none; border-radius:50%; width:40px; height:40px; background:#fdf1d3; border:1px solid #bf9855 }
+.table-emblem--traveler { border-color:color-mix(in srgb,var(--table-accent) 68%,#947659) }
+.table-emblem .role-icon { width:31px!important; height:31px!important }
+.table-badges .table-emblem { width:24px; height:24px }
+.table-badges .table-emblem .role-icon { width:20px!important; height:20px!important }
+.table-extras.table-view--mobile-list .seat-ring-viewport { display:flex; flex-direction:column; overflow:visible }
+.table-extras.table-view--mobile-list .seat-ring-viewport>.seat-ring:first-child { min-height:0; flex:1 1 0; overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:thin }
+.table-extras.table-view--mobile-list .seat-ring .seat-position[data-visitor] { --seat-size:clamp(36px,100cqh - 8px,42px) }
+.table-extras .seat-ring [data-visitor]>.game-seat:not(.game-seat--selected,.game-seat--eligible) { border-color:color-mix(in srgb,var(--table-accent) 67%,#92794e) }
+.table-extras .seat-ring [data-visitor] .seat-role,.table-copy .extras-job,.extras-person .extras-job { color:var(--table-role) }
+/* 旅行者标记与座号连在一起，普通座位保留原来的编号。 */
+.table-extras.table-view--mobile-list .seat-ring .seat-position[data-visitor] .seat-name>.seat-list-number,
+.table-extras .seat-ring .seat-ring__number[data-visitor]{
+ color:var(--table-accent); font-variant-numeric:tabular-nums; font-weight:650;
+ background:color-mix(in srgb,currentColor 10%,transparent); border-radius:4px; line-height:1.1;
+}
+.table-extras.table-view--mobile-list .seat-ring .seat-position[data-visitor] .seat-name>.seat-list-number{
+ display:inline-flex; height:17px; align-items:center; gap:2px; padding:0 4px; font-size:13px;
+}
+.table-extras .seat-position[data-visitor] .seat-list-number::before,.table-extras .seat-ring__number[data-visitor]::before{
+ content:"旅"; font-size:.84em; font-weight:600;
+}
+.table-extras .seat-ring .seat-ring__number[data-visitor] { padding:2px 1px; text-shadow:none }
+.table-extras button,.table-panel button,.table-actions button { cursor:pointer; touch-action:manipulation }
+.table-extras button:disabled,.table-panel button:disabled { cursor:default }
+.table-extras button:focus-visible,.table-panel button:focus-visible,.table-actions button:focus-visible { outline:2px solid var(--gold-bright); outline-offset:2px }
+.table-extras .table-status { min-height:40px }
+.table-extras.table-view--mobile-list .seat-ring [data-visitor]>.game-seat .role-icon { width:var(--seat-size)!important; height:var(--seat-size)!important }
+.game-app [data-role-kind=traveler], .game-app .game-text--traveler, .game-app .role-category-label--traveler { color:var(--table-accent) }
+.game-app [data-role-kind=fabled], .game-app .game-text--fabled { color:var(--gold-bright) }
+.table-badges button.table-request { gap:4px; padding:0 6px; width:auto; white-space:nowrap }
+.table-badges button:disabled, .table-panel button:disabled, .table-actions button:disabled { opacity:.56 }
+.table-result { position:absolute; inset:auto 14px 5px; display:grid; align-items:center; height:var(--mobile-room-dock-height,42px) }
+.table-result > .extras-undo { padding:0; border:0; color:var(--gold-bright) }
+.table-result > .extras-undo span { min-width:0; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+@media (min-width:901px) {
+  .table-extras .table-status { align-items:center }
+  .table-extras:has(.table-result) .seat-ring-viewport { margin-bottom:42px }
+}
+@media (max-width:900px) {
+  .table-extras:not(.table-view--mobile-list) .seat-ring-viewport { overflow:hidden }
+.game-workspace:not(:has(> .mobile-selection-dock)) .game-box--static .table-extras:not(.table-view--mobile-list) .seat-ring-viewport { margin-bottom:var(--mobile-room-dock-height) }
+.game-box--static:has(.table-extras:not(.table-view--mobile-list)) .game-box__heading>:is(.game-panel-summary,.mobile-selection-banner) { min-height:28px; padding-block:1px; align-items:center }
+}
+@media (max-height:750px){
+ .table-extras.table-view--mobile-list .seat-ring { grid-auto-rows:minmax(46px,1fr) }
+ .table-extras.table-view--mobile-list .seat-ring .seat-position { --seat-size:clamp(38px,min(34cqw,100cqh - 6px),60px) }
+}
+@media (max-height:700px){
+ .table-extras .table-result { bottom:1px }
+ .table-extras.table-view--mobile-list .seat-ring { grid-auto-rows:minmax(45px,1fr) }
+}
+@media (max-width:380px){
+ .table-extras .table-status { gap:5px }
+ .table-extras .table-quick-view button { padding-inline:6px }
+ .table-badges button:not(.table-plus,.table-request) { width:27px }
+}
+@media (max-width:350px){
+ .table-extras .table-status { gap:3px }
+ .table-extras .table-quick-view button { padding-inline:4px }
+ .table-badges button:not(.table-plus,.table-request) { width:25px }
+ .table-badges .table-emblem { width:22px; height:22px }
+ .table-result { font-size:12px }
+}
+@media (max-width:380px) { .table-request svg { display:none } }
+@media (max-width:350px) { .table-badges button.table-request { padding-inline:2px } }

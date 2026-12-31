@@ -13,7 +13,7 @@ import { dayCommand } from './dayCommand';
 import { unavailableReason } from './declarations';
 import { dayBlocked, dayPanelBlocked, useLiveDay } from './LiveDayProvider';
 import { knownSeatRole } from '../adapter/knownExtraAbilities';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { DayAbilityCard, dayRole, seatDayAbilityKinds, type DayAbilityKind } from './DayAbilityCard';
 import { isPrivateVisit } from './PrivateVisit';
 import { PublicClaimForm, scriptPublicClaimRoles } from './PublicClaimModal';
@@ -24,7 +24,7 @@ function options(snapshot: RoomSnapshot, self: NonNullable<GameDto['self']>, vot
   const seat = snapshot.seats.find(item => item.number === self.seat);
   if (!seat?.playerId) return [];
   const inherited = self.role === 'hermit' ? (snapshot.script?.roles ?? []).filter(id =>
-    id !== 'Hermit' && id !== 'Drunk' && roleById(id)?.category === 'outsider') : [];
+    id !== 'Hermit' && id !== 'Drunk' && roomRoleById(id)?.category === 'outsider') : [];
   const actor: RoomSnapshot = {
     ...snapshot, selfSeatId: seat.id, myAction: undefined, actionHistory: [], nightInformation: [],
     dayAbilities: self.dayAbilities, usedDeclarationsToday: self.usedDeclarationsToday,
@@ -54,7 +54,7 @@ export type LiveDayCard = { id: string; kind: 'initiative'; source: SeatOptions;
 export function liveDayGroups(choices: SeatOptions[]) {
   return choices.flatMap(source => source.kinds.map(ability => {
     const roleId = dayRole(ability);
-    const label = isMaskedAction(ability) ? maskedActionTitle : roleById(roleId)?.name ?? roleId;
+    const label = isMaskedAction(ability) ? maskedActionTitle : roomRoleById(roleId)?.name ?? roleId;
     const id = `live-day:${source.seat.number}:${ability}`;
     return {
       id, label, seatNumber: source.seat.number, roleId, isStatic: true,
@@ -73,7 +73,7 @@ function useRecording(source?: SeatOptions) {
     setError('');
     const backendRole = (id: string) => source.actor.roles.find(role =>
       role.icon === id || role.id === id || publicRoleDescription(role.id)?.id === id)?.id ?? id;
-    day.submit(source.seat.number, dayCommand(command, backendRole))
+    day.submit(source.seat.number, dayCommand(command, backendRole, source.actor.seats))
       .catch(cause => setError(cause instanceof Error ? cause.message : '记录失败，请重试。'));
     // Keep the draft until the authoritative seat snapshot updates.
     return false;

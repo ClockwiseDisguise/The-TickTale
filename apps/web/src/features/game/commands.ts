@@ -1,4 +1,5 @@
 import type { AiSpeechConfigDto, GameActionDto, ScriptDto } from '@ticktale/protocol';
+import type { TableAction } from '@ticktale/core';
 import type { Request } from '../../shared/network';
 import type { privateVisitInputs } from './day/dayCommand';
 
@@ -19,6 +20,7 @@ export interface CommandMap {
   chooseStoryteller: { type: 'chooseStoryteller'; key: 'human' | 'ai' };
   transferStoryteller: { type: 'transferStoryteller'; id: string };
   retryStoryteller: { type: 'retryStoryteller' };
+  tableAction: { type: 'tableAction'; action: TableAction };
   deliveryDelay: { type: 'deliveryDelay'; minSeconds: number; maxSeconds: number };
   aiSpeech: { type: 'aiSpeech'; aiSpeech: AiSpeechConfigDto };
   sit: { type: 'sit'; id: string };

@@ -1,3 +1,4 @@
+import { setupCompositions } from '../table/participants.js';
 import type { Alignment } from '../domain/alignment.js';
 import type { RoleId } from '../domain/role.js';
 import { setupRequirements, type SetupCandidateView } from '../plugin/character-plugin.js';
@@ -18,6 +19,7 @@ export interface SetupPlayer {
 export type SetupChoices = ReadonlyMap<number, Readonly<Record<string, RoleId>>>;
 
 export interface GameSetupInput {
+  readonly fabled?: readonly string[];
   readonly players: readonly SetupPlayer[];
   readonly scriptRoles: readonly RoleId[];
   /** 无初始恶魔时预留的爪牙，尚未指定座位。 */
@@ -177,7 +179,7 @@ export function validateSetupKernel(
   const virtual = matchingVirtualSetups({count, ...context}, input.scriptRoles);
   if (virtual.length > 1) report('conflicting-setup-rules', 'scriptRoles', 'multiple virtual abilities match the selected setup');
   if (virtual.length === 1) active.push(virtual[0]!);
-  const expected = evaluateSetupRules({ ...context, checkAlignments: policy.checkAlignments });
+  const expected = setupCompositions(evaluateSetupRules({ ...context, checkAlignments: policy.checkAlignments }), input.fabled);
   if (base && expected.length === 0) report('impossible-composition', 'players', 'setup modifiers leave no nonnegative seat-conserving composition');
   if (expected.length > 0 && !expected.some((target) =>
     target.townsfolk === actual.townsfolk && target.outsider === actual.outsider &&

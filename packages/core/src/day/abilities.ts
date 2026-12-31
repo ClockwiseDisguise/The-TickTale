@@ -1,4 +1,5 @@
 import type { GameState } from '../domain/game-state.js';
+import { lastPublicLife } from './public-life.js';
 import type { JournalEntry } from '../journal/index.js';
 import type { PublicClaim } from '../plugin/hooks.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
@@ -9,7 +10,8 @@ import type { DayAbilityKnowledgeInput, DayAbilityStage, DayDeclarationDefinitio
 const ORDINARY_STAGES: readonly DayAbilityStage[] = Object.freeze(['chat', 'nominations', 'debate']);
 
 export function resolveDayDeclaration(registry: CharacterRegistry, claim: PublicClaim): DayDeclarationDefinition {
-  const matches = registry.all().flatMap(plugin => plugin.dayAbilities?.declarations ?? []).filter(def => def.matches(claim));
+  const matches = [...registry.all(), ...registry.tableCharacters ?? []]
+    .flatMap(plugin => plugin.dayAbilities?.declarations ?? []).filter(def => def.matches(claim));
   if (matches.length > 1) throw new Error('Ambiguous day declaration policy');
   return matches[0] ?? { id: claim.type, matches: candidate => candidate.type === claim.type, quota: { key: claim.type, limit: 1 } };
 }
@@ -101,6 +103,5 @@ export function getActualDayAbility(ctx: PluginContext, registry: CharacterRegis
 
 /** Public admission never probes an unannounced actual death or apparent-life ability. */
 export function isPubliclyAlive(state: GameState, seat: number): boolean {
-  const latest = state.journal.entries.findLast(entry => entry.audience.kind === 'public' && entry.event.type === 'life.announced' && entry.event.seat === seat);
-  return latest?.event.type === 'life.announced' ? latest.event.alive : true;
+  return lastPublicLife(state, seat) ?? true;
 }

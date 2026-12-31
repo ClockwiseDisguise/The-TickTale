@@ -1,4 +1,5 @@
 import type { GameState } from '../domain/game-state.js';
+import { enabledRules } from '../plugin/table-abilities.js';
 import { findPlayer } from '../domain/game-state.js';
 import type { Player } from '../domain/player.js';
 import { gameInformationSchema, recordGameEvent, type GameInformation } from '../journal/index.js';
@@ -30,6 +31,7 @@ export function createSystemRuntime(deps: SystemRuntimeDeps) {
   function view(): SystemPlanView {
     const context = buildContext(state.players[0]!);
     return {
+      recognizeSmallGames: enabledRules(state, registry).some(rule => rule.recognizeSmallGames),
         allowsBluffs: seat => {
           const player = findPlayer(state, seat);
           return !!player && registry.get(player.role)?.recognition?.bluffs !== false;

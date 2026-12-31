@@ -1,6 +1,6 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Eye, Moon, Sun } from 'lucide-react';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { Modal } from '../../../shared/ui/Modal';
 import { ActionDeck } from '../../game/actions/ActionDeck';
@@ -43,8 +43,9 @@ export function SeatTimeline({ entries, phase, demo }: {
     }} />;
 }
 
-export function SeatHistoryDialog({ directSeatId, snapshot, close }: {
+export function SeatHistoryDialog({ directSeatId, snapshot, close, renderActions }: {
   directSeatId?: string; snapshot: RoomSnapshot; close(): void;
+  renderActions?(seat: Seat): ReactNode;
 }) {
   const live = useLive()!;
   const [pickedSeatId, setPickedSeatId] = useState<string>();
@@ -56,7 +57,8 @@ export function SeatHistoryDialog({ directSeatId, snapshot, close }: {
   // 每行最多五席，尽量均分，避免六人桌单独留下一人。
   const rows = Math.ceil(players.length / 5);
   const columns = rows ? Math.ceil(players.length / rows) : 1;
-  return <Modal title={title} period="theme" onClose={seat && pickedSeatId ? () => setPickedSeatId(undefined) : close}>
+  return <Modal title={title} period="theme" footer={seat && renderActions?.(seat)}
+    onClose={seat && pickedSeatId ? () => setPickedSeatId(undefined) : close}>
     {!seat && <div className="live-seats" style={{ '--columns': columns } as CSSProperties}>
       {players.map(player => <button type="button" key={player.id} aria-label={player.number + '号'}
         disabled={live.busy || remoteWriteBlocked(snapshot)} onClick={() => setPickedSeatId(player.id)}>
@@ -89,7 +91,7 @@ function SeatHistory({ seat, snapshot }: { seat: Seat; snapshot: RoomSnapshot })
   }, [read, isShielded, seat.number, attempt]);
 
   const identity = entries?.find(entry => entry.info?.id === 'current-identity')?.info;
-  const role = roleById(identity?.roleId);
+  const role = roomRoleById(identity?.roleId);
   const day = snapshot.phase === 'day';
   return <div className="seat-history">
     {error ? <div role="alert">{error} <button type="button" className="text-button"
@@ -97,9 +99,11 @@ function SeatHistory({ seat, snapshot }: { seat: Seat; snapshot: RoomSnapshot })
       : !entries ? <p role="status">正在读取…</p> : <>
         {identity && role && <div className="seat-history__role">
           <RoleIcon role={role} size={44} />
-          <div><h3>{role.name}</h3><span>{identity.alignment === 'evil' ? '邪恶阵营' : '善良阵营'}</span></div>
+          <div><h3 data-visitor={role.category === 'traveler' ? identity.alignment : undefined}>{role.name}</h3>
+            <span>{identity.alignment === 'evil' ? '邪恶阵营' : '善良阵营'}</span></div>
           <ShowInformation identity seat={seat.number} />
         </div>}
+        {role?.category === 'traveler' && <p className="extras-history-ability">{role.text}</p>}
         <SeatTimeline entries={entries} phase={`${day ? 'D' : 'N'}${snapshot.round}`} />
       </>}
   </div>;

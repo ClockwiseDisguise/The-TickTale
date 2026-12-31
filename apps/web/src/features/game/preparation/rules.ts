@@ -48,11 +48,11 @@ export function prunePreparationChoices(draft: PreparationDraft, registry: Chara
   });
 }
 
-function resolveOutsiderAdjustments(draft: PreparationDraft, registry: CharacterRegistry, current: number) {
+function resolveOutsiderAdjustments(draft: PreparationDraft, registry: CharacterRegistry, current: number, fabled?: readonly string[]) {
   const presets = preparationChoices(draft, registry);
   const pending = presets.flatMap(({ seat, outsiderAdjustment, outsiderAdjustmentOptions }) =>
     outsiderAdjustment === undefined && outsiderAdjustmentOptions ? [{ seat, options: outsiderAdjustmentOptions }] : []);
-  const targetFor = (roles: SetupPreset[]) => expectedSetupCompositionForSeats(draft.seatCount, roles, registry, draft.script?.roles, draft.reservedMinion);
+  const targetFor = (roles: SetupPreset[]) => expectedSetupCompositionForSeats(draft.seatCount, roles, registry, draft.script?.roles, draft.reservedMinion, fabled);
   if (!pending.length) return { rolePresets: presets, target: targetFor(presets) };
 
   // Fixed modifiers and the zero floor make subtracting a delta from the target unreliable.
@@ -88,7 +88,8 @@ function describeMismatches({ issues, expectedOptions, actual }: SetupValidation
   });
 }
 
-export function inspectPreparation(draft: PreparationDraft, occupied: readonly number[], registry: CharacterRegistry): Omit<ConfigurationDto, 'deliveryDelay' | 'aiSpeech'> & { canRandomize: boolean } {
+export function inspectPreparation(draft: PreparationDraft, occupied: readonly number[], registry: CharacterRegistry,
+  fabled?: readonly string[]): Omit<ConfigurationDto, 'deliveryDelay' | 'aiSpeech'> & { canRandomize: boolean } {
   const { script, seatCount, reservedMinion } = draft;
   const seats = Array.from({ length: seatCount }, (_, i) => i + 1);
   const current = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
@@ -96,9 +97,9 @@ export function inspectPreparation(draft: PreparationDraft, occupied: readonly n
     const team = registry.get(preset.role)?.team;
     if (team && team in current) current[team as keyof typeof current]++;
   }
-  const { rolePresets, target } = resolveOutsiderAdjustments(draft, registry, current.outsider);
+  const { rolePresets, target } = resolveOutsiderAdjustments(draft, registry, current.outsider, fabled);
   const allSeatsPreset = rolePresets.length === seatCount && seats.every(seat => rolePresets.some(preset => preset.seat === seat));
-  const validation = script && allSeatsPreset ? validateSetup({ script, seats: rolePresets, reservedMinion,
+  const validation = script && allSeatsPreset ? validateSetup({ script, seats: rolePresets, reservedMinion, fabled,
     setupChoices: new Map(rolePresets.map(preset => [preset.seat, preset.choices ?? {}])),
     outsiderChoices: outsiderChoicesFromPresets(rolePresets),
   }, { registry }) : null;
@@ -114,7 +115,7 @@ export function inspectPreparation(draft: PreparationDraft, occupied: readonly n
   const canReserveMarionette = !!script && canReserveMinion(script, seatCount, draft.rolePresets, registry, 'marionette');
   // Only manual choices constrain the next seat. Automatic choices follow the roster.
   const presetCandidates = seats.map(seat => ({ seat, roles: script
-    ? [...feasibleSetupRoles(script, seatCount, registry, { seat, presets: draft.rolePresets, reservedMinion })] : [] }));
+    ? [...feasibleSetupRoles(script, seatCount, registry, { seat, presets: draft.rolePresets, reservedMinion, fabled })] : [] }));
   return { seatCount, script, times: draft.times, rolePresets, readiness, presetCandidates,
     ...(canReserveMarionette || reservedMinion ? { canReserveMarionette: true } : {}),
     ...(reservedMinion ? { reservedMinion } : {}),
@@ -126,6 +127,6 @@ export function inspectPreparation(draft: PreparationDraft, occupied: readonly n
       ...(preset.outsiderAdjustmentOptions && preset.outsiderAdjustment === undefined
         ? [{ seat: preset.seat, requirementId: 'outsider-adjustment', prompt: '调整外来者数量' }] : []),
     ]),
-    canRandomize: !!script && poolPlans(script, seatCount, registry, reservedMinion).length > 0,
+    canRandomize: !!script && poolPlans(script, seatCount, registry, reservedMinion, fabled).length > 0,
   };
 }

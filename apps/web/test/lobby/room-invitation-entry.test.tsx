@@ -96,6 +96,15 @@ it('previews without joining, explicitly signs in a guest, replaces the invite U
   expect(fetcher.mock.calls.some(([path]) => /friends|accounts|scripts/.test(path))).toBe(false);
 });
 
+it('offers late spectator entry only when the invitation permits traveler requests', async () => {
+  const { bodies } = serve({ signedIn: guest, invitation: { status: 'playing', canRequest: true } });
+  render(<App />);
+  await screen.findByText(/申请成为旅行者/);
+  click('加入房间');
+  await screen.findByText('已入房 · 小青 · player');
+  expect(bodies('/join')).toEqual([{ inviteToken: token }]);
+});
+
 it('allows account login and retry on the original invitation when new guests are blocked, skipping the welcome page', async () => {
   const token = '7mK9dYp4';
   history.replaceState({}, '', '#i/' + token);

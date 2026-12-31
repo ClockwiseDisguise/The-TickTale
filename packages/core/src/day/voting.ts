@@ -1,3 +1,4 @@
+import { afterSeat } from '../table/participants.js';
 import { visibleVoteBalances } from '../view/public-vote-balance.js';
 export { publicVoteBalance } from '../view/public-vote-balance.js';
 import type { DayBus, DayEmitResult } from './day-bus.js';
@@ -74,6 +75,7 @@ export interface VoteRequest {
 }
 
 export interface VotingDeps {
+  readonly additional?: boolean;
   readonly visibility?: import('./policy.js').VoteVisibility;
   readonly policies?: DayPolicies;
   readonly ineligibleNomination?: boolean;
@@ -142,20 +144,23 @@ async function collectAndSettleVotes(
     throw new VotingError(`no player occupies seat ${request.nominee}`);
   }
   const target = (): PlayerRef => nominee ? toRef(nominee) : { seat: STORYTELLER_SEAT, alive: true };
-  const nominator = findPlayer(state, request.nominator);
-  if (!nominator) {
+  const author = findPlayer(state, request.nominator);
+  if (!author && !(request.nominator === STORYTELLER_SEAT && deps.policies?.storytellerNominations?.())) {
     throw new VotingError(`no player occupies seat ${request.nominator}`);
   }
+  const nominator = () => author ? toRef(author) : { seat: STORYTELLER_SEAT, alive: true };
 
   const visibility = deps.visibility ?? deps.policies?.voteVisibility?.() ?? 'public';
   if (visibility === 'blind') state.dayState.tallyConcealed = true;
   const tallyConcealed = state.dayState.tallyConcealed;
   const privacy = tallyConcealed ? {visibility, tallyConcealed} : {};
   const livingCount = state.players.filter(isAliveForRules).length;
-  const threshold = Math.ceil(livingCount / 2);
+  const threshold = deps.policies?.voteThreshold?.() ?? Math.ceil(livingCount / 2);
 
   const publicBalances = visibleVoteBalances(state);
-  const ordered = clockwiseFromNext(state.players, request.nominee);
+  if (request.nominee !== STORYTELLER_SEAT && !findPlayer(state, request.nominee))
+    throw new VotingError(`no player occupies seat ${request.nominee}`);
+  const ordered = afterSeat(state, request.nominee);
 
   const nominationSeq = state.dayState.nominations.length + 1;
   type Sealed = { voter?: PlayerRef; debit: boolean; weight: number; raw: number };
@@ -193,10 +198,11 @@ async function collectAndSettleVotes(
             const actual = deps.policies?.actual(voter.seat) ?? DEFAULT_DAY_POLICY;
             sealed.voter = toRef(current);
             sealed.raw = parsed;
-            const needsDeadVote = current.votes !== UNLIMITED_VOTES && actual.consumeDeadVote;
-            sealed.weight = needsDeadVote && (current.votes <= 0 || !shown.consumeDeadVote || useDeadVote === false)
+            const needsToken = current.votes !== UNLIMITED_VOTES && actual.consumeDeadVote;
+            const refusedGhostVote = !isAliveForRules(current) && (!shown.consumeDeadVote || useDeadVote === false);
+            sealed.weight = needsToken && (current.votes <= 0 || refusedGhostVote)
               ? 0 : Math.min(parsed, actual.maxVotesPerNomination);
-            sealed.debit = needsDeadVote && sealed.weight > 0;
+            sealed.debit = needsToken && sealed.weight > 0;
             return parsed;
           },
         }),
@@ -270,7 +276,7 @@ async function collectAndSettleVotes(
   const rawHands = Object.freeze(rawBallots.map(({voter, votes}) => Object.freeze({voter: Object.freeze({...voter}), votes})));
   const draft: VoteDraft = {
     visibility, rawBallots: rawHands,
-    nominator: toRef(nominator),
+    nominator: nominator(),
     nominee: target(),
     ballots,
   };
@@ -293,14 +299,14 @@ async function collectAndSettleVotes(
   const priorVotes = state.dayState.nominations
     .filter(record => !state.dayState.ineligibleNominees?.includes(record.nominee))
     .map(record => record.votes);
-  const bestBefore = priorVotes.length > 0 ? Math.max(...priorVotes) : Number.NEGATIVE_INFINITY;
+  const bestBefore = priorVotes.length > 0 && !deps.additional ? Math.max(...priorVotes) : Number.NEGATIVE_INFINITY;
   const reached = votes >= threshold && !deps.ineligibleNomination;
-  const tied = !invalidated && reached && votes === bestBefore;
-  const result =
-    !invalidated && reached && votes > bestBefore ? 'passed' : 'rejected';
+  const forced = !!draft.immediateExecution && !deps.ineligibleNomination;
+  const tied = !forced && !invalidated && reached && votes === bestBefore;
+  const result = forced || (!invalidated && reached && votes > bestBefore) ? 'passed' : 'rejected';
 
   const tally: VoteTally = {
-    nominator: toRef(nominator),
+    nominator: nominator(),
     nominee: target(),
     // 结算后复制一份：`onVoteResult` 只观察结论，不能再改已落账的票数。
     ballots: ballots.map((ballot) => ({ voter: ballot.voter, votes: ballot.votes })),
@@ -326,7 +332,10 @@ async function collectAndSettleVotes(
     }});
   }
   spent.clear();
-  const postEvent = { ...event, rawBallots: rawHands };
+  // Retain an approved extra execution in the ordinary completion receipt.
+  // A failed listener can then resume without replaying the ballot.
+  const immediateExecution = draft.immediateExecution ?? (deps.additional && result === 'passed' ? tally.nominee : undefined);
+  const postEvent = { ...event, rawBallots: rawHands, ...(immediateExecution ? { immediateExecution } : {}) };
   const post = deps.completeTally
     ? await deps.completeTally(postEvent)
     : await notifyVoteListeners(deps.bus, postEvent, undefined, deps.ineligibleNomination);
@@ -346,29 +355,15 @@ async function collectAndSettleVotes(
 export async function notifyVoteListeners(bus: DayBus, event: PostVoteEvent, receipts?: {
   resultDelivery: import('../domain/game-state.js').DayDelivery; postDelivery: import('../domain/game-state.js').DayDelivery;
 }, ineligibleNomination = false): Promise<DayEmitResult> {
-  const {rawBallots, ...tally} = event;
+  const {rawBallots, immediateExecution, ...tally} = event;
   await bus.emit({type: 'voteResult', ...tally}, undefined, receipts?.resultDelivery);
   if (ineligibleNomination) return {immediateExecution: null};
-  return bus.emit({type: 'postVote', ...tally, rawBallots}, undefined, receipts?.postDelivery);
+  const response = await bus.emit({type: 'postVote', ...tally, rawBallots}, undefined, receipts?.postDelivery);
+  return immediateExecution ? { immediateExecution } : response;
 }
 
 function toRef(player: Player): PlayerRef {
   return { seat: player.seat, alive: isAliveForRules(player) };
-}
-
-/**
- * 指针顺序：从被提名者的下一位起，按座位号顺时针排完整一圈，被提名者最后
- * （官方规则里被提名者可以投给自己，但排在最后）。
- */
-function clockwiseFromNext(players: readonly Player[], seat: number): readonly Player[] {
-  const ordered = [...players].sort((a, b) => a.seat - b.seat);
-  if (seat === STORYTELLER_SEAT) return ordered;
-  const nomineeIndex = ordered.findIndex((player) => player.seat === seat);
-  if (nomineeIndex === -1) {
-    throw new VotingError(`no player occupies seat ${seat}`);
-  }
-  const start = nomineeIndex + 1;
-  return [...ordered.slice(start), ...ordered.slice(0, start)];
 }
 
 /**

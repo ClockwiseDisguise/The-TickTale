@@ -1,0 +1,23 @@
+.exile-poll {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  margin-block: 4px;
+  border: 1px solid currentColor;
+  border-radius: 24px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.exile-voters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  gap: 6px;
+}
+.exile-voters .button { min-width: 0; padding: 8px 0; }

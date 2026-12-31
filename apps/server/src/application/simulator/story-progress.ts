@@ -8,6 +8,7 @@ import {
 } from '@ticktale/protocol';
 import { SinglePlayerError } from './error.js';
 import { gameRound } from '../records/activity-labels.js';
+import { isTableActor, tableActorId } from './table-actors.js';
 
 interface Step { at: number; operation: StoredSimulationOperation }
 interface StoryData {
@@ -129,9 +130,11 @@ export class StoryProgress {
       data.players = [...source.players];
       // 仅重建排座和昵称。独立的剧本配置不携带旧局的身份或开局选择。
       for (const { operation } of source.steps) {
-        if (operation.type === 'rename') data.steps.push({ at: now, operation });
+        if (operation.type === 'rename' && !isTableActor(operation.memberId)) data.steps.push({ at: now, operation });
         if (operation.type !== 'request') continue;
         const { request } = operation;
+        // 副本只复用普通排座和公开传奇，不继承旅行者身份、阵营或流放。
+        if (request.type === 'room.tableAction' && request.payload.action.kind !== 'fabled') continue;
         if (request.type === 'game.start') {
           const config = request.payload.configuration;
           if (config) data.draft = { ...config, rolePresets: [] };
@@ -167,9 +170,16 @@ export class StoryProgress {
     const removed = branch.data.steps.splice(step);
     const at = removed[0]!.at;
     branch.data.clock = at;
-    // 昵称不参与结算，沿用说书人最后修改的名字。
+    // 昵称不参与结算，沿用说书人最后修改的名字。入场已经撤销的虚拟身份除外。
+    const admitted = new Set(branch.data.steps.flatMap(({ operation }) => {
+      if (operation.type !== 'request' || operation.request.type !== 'room.tableAction') return [];
+      const { action } = operation.request.payload;
+      return action.kind === 'admit' && !action.accountId ? [tableActorId(operation.request.requestId)] : [];
+    }));
     for (const { operation } of removed) {
-      if (operation.type === 'rename') branch.data.steps.push({ at, operation });
+      if (operation.type === 'rename' && (!isTableActor(operation.memberId) || admitted.has(operation.memberId))) {
+        branch.data.steps.push({ at, operation });
+      }
     }
     return branch;
   }

@@ -10,6 +10,8 @@
 
 华灯初上与山雨欲来的 47 名角色图标取自集石官方中文维基（`clocktower-wiki.gstonegames.com`）各角色页面的 PNG 原图（其中暴君对应 `Baojun_new.png`），经 Pillow 以 Lanczos 缩放到 240 × 240 并保留透明通道，以 WebP 质量 85 转换。
 
+传奇角色（16 名：官方 14 名 + 华灯初上《麒麟》 + 山雨欲来《赦令承旨》）与旅行者（19 名：官方 18 名 + 华灯初上《叫花子》）共 35 张角色图标同样取自集石官方中文维基各角色页面的 PNG 原图（其中失败的上帝对应 `Deusexfiasco_new.png`），经 Pillow 以 Lanczos 缩放到 240 × 240 并保留透明通道，以 WebP 质量 85 转换。
+
 ## 2026-11-12 补齐的 20 张
 
 以下角色原先借用其他角色头像或使用文字兜底，现从社区资料镜像 `clocktower-wiki` 的 `script_tool/hosted-icons/` 取同源 PNG（256 × 256），经 ffmpeg 等比缩放并以 WebP 质量 85 转换：

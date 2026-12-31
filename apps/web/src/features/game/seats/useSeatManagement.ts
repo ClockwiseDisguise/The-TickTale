@@ -14,6 +14,7 @@ import type { useRoomPanels } from '../room/useRoomPanels';
 import type { useRoomSelection } from '../selection/useRoomSelection';
 import { playerName } from '../text/playerName';
 import { useSeatNotes } from './useSeatNotes';
+import { regularSeats, travelerAt } from '../table-extras/table';
 
 interface AccessOptions {
   room: RoomEntry;
@@ -162,7 +163,7 @@ export function useSeatManagement({ roomId, snapshot, access, panels, begin, dia
   }
 
   function arrangeMember(member: RoomMember) {
-    const candidates = (state: RoomSnapshot) => state.seats.filter(seat => live ? seat.playerId !== member.id : !seat.playerId);
+    const candidates = (state: RoomSnapshot) => regularSeats(state).filter(seat => live ? seat.playerId !== member.id : !seat.playerId);
     const free = candidates(snapshot);
     if (!free.length) { notify('当前没有空座位', 'info'); return; }
     begin({ kind: 'players', count: 1, eligible: free.map(seat => seat.id),
@@ -239,15 +240,17 @@ export function useSeatManagement({ roomId, snapshot, access, panels, begin, dia
   }
 
   function manageSeat(seat: Seat) {
+    const traveler = travelerAt(snapshot, seat);
     if (editingGrimoire) editingGrimoire.open(seat.number);
     else if (snapshot.phase === 'finished') reviewSeat(seat);
-    else if (preparing) setDialog({ kind: 'seat', seatId: seat.id });
     else if (live && host && seat.playerId && snapshot.rolesDealt) setDialog({ kind: 'seatHistory', seatId: seat.id });
     else if (seatNotesActive) setDialog({ kind: 'seatNote', seatId: seat.id });
+    else if (traveler) setDialog({ kind: 'table', panel: { page: 'person', id: traveler.id } });
+    else if (preparing) setDialog({ kind: 'seat', seatId: seat.id });
   }
 
   function seatClick(seat: Seat) {
-    if (editingGrimoire || !preparing) return manageSeat(seat);
+    if (editingGrimoire || !preparing || travelerAt(snapshot, seat)) return manageSeat(seat);
     if (host) preset(seat);
     else if (seat.id === snapshot.selfSeatId || (canRemoveAiSeats && snapshot.roomMembers.some(member => member.id === seat.playerId && member.aiControlled))) manageSeat(seat);
     else if (!seat.playerId) send({ type: 'sit', id: seat.id });
@@ -274,7 +277,8 @@ export function useSeatManagement({ roomId, snapshot, access, panels, begin, dia
     members: {
       ...storyteller, aiSeats,
       canArrange: host && preparing, canKick: roomManagement && roomHost && preparing,
-      canLeave: roomManagement && preparing && !roomHost && !host,
+      canLeave: roomManagement && !roomHost && !snapshot.isRoomHost && !host && (preparing
+        || (snapshot.viewer === 'spectator' && !snapshot.selfSeatId && !!snapshot.extras?.canRequest)),
       canTransferStoryteller: roomManagement && preparing && (roomHost || host),
       onTransferStoryteller: transferStoryteller,
       onTransferHost: roomManagement && snapshot.isRoomHost ? transferHost : undefined,

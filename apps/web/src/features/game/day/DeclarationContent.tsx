@@ -5,6 +5,7 @@ import type { RoomSnapshot } from '../model';
 import { ChoiceResultCard, InformationCard } from '../night/NightInformation';
 import { PlayerToken } from '../selection/SelectionTokens';
 import { SeatLabels } from '../seats/SeatLabels';
+import { tableDeclaration, TableClaim } from '../table-extras/DayActions';
 import { CLAIM_META, declarationRole, declaredFormula, performanceInvitation, type DeclarationClaim } from './declarations';
 
 export function Invitation({ performance }: { performance: boolean }) {
@@ -28,6 +29,8 @@ export function DeclarationSummary({ actor, claim, snapshot }: { actor: number; 
 }
 
 export function DeclarationContent({ claim, seats }: { claim: DeclarationClaim; seats: RoomSnapshot['seats'] }) {
+  const table = tableDeclaration(claim);
+  if (table && claim.type === 'custom') return <TableClaim kind={table} text={claim.text} seats={seats} />;
   const anonymous = claim.type === 'custom' && anonymousClaimText(claim,
     seat => playerName(seat, seats.find(item => item.number === seat)?.name), journalRoleName);
   if (anonymous) return <p className="public-declaration__text">{anonymous}</p>;

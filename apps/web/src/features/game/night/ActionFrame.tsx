@@ -9,7 +9,7 @@ import { nightActionName } from './actionNames';
 import { ActionCardShell, HostWakeReminder } from '../actions/ActionCardShell';
 import { formatActionCopy } from '../actions/actionCopy';
 import { ActionIcon } from './ActionIcon';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { presentationForRole, roleActionPrompt, roleSubmittedPrompt, roleUsesContentReceipt, roleWaitingText, stripRolePrefix, toLiveChoosingPrompt } from '../actions/rolePresentation';
 import { resolveAbilityOwnership } from '../actions/abilityOwnership';
 import { Avatar } from '../../../shared/ui/Avatar';
@@ -52,7 +52,7 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
   const abilityOwnership = resolveAbilityOwnership(action, snapshot);
   const headerRoleId = abilityOwnership.headerRoleId;
   const evilSetup = ['__recognition', '__minions', '__demon', '__bluffs'].includes(headerRoleId);
-  const headerTitle = eventTitle ?? (roleById(headerRoleId) ? <RoleName id={headerRoleId} />
+  const headerTitle = eventTitle ?? (roomRoleById(headerRoleId) ? <RoleName id={headerRoleId} />
     : evilSetup ? <span className="game-text game-text--evil">{title ?? nightActionName(action)}</span>
     : title ?? nightActionName(action));
   const choosing = live && action.decision?.kind === 'choose' && !action.decision.group && allowed;
@@ -70,7 +70,7 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
     ? presentationForRole(abilityOwnership.usingAbilityRoleId)?.targetPrompt
     : undefined;
   const rawPromptText = frozenPrompt ?? waitingPrompt ?? description ?? grantedPlayerPrompt ?? roleActionPrompt(action, copyViewer, snapshot, !!live) ?? action.decision?.prompt ?? action.trigger ?? '';
-  const perceived = roleById(abilityOwnership.perceivedRoleId);
+  const perceived = roomRoleById(abilityOwnership.perceivedRoleId);
   const liveTarget = choosing && action.decision?.type === 'choosePlayer' && action.decision.min === action.decision.max
     && !action.grantedByOther && !action.decision.requiredSeats?.length && !action.decision.atLeastOneOf?.length
     && !action.choiceContext && !action.decision.choiceContext
@@ -79,7 +79,7 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
   const stripped = stripRolePrefix(rawPromptText);
   const body = liveTarget && action.decision?.type === 'choosePlayer' && liveTarget.count === action.decision.max
     ? liveTarget.prompt : choosing && !pending && !accepted ? toLiveChoosingPrompt(stripped) : stripped;
-  const promptRole = perceived ?? (snapshot.viewer === 'storyteller' && informationStep ? roleById(abilityOwnership.usingAbilityRoleId) : undefined);
+  const promptRole = perceived ?? (snapshot.viewer === 'storyteller' && informationStep ? roomRoleById(abilityOwnership.usingAbilityRoleId) : undefined);
   const promptText = promptRole ? body.replaceAll(`告诉${promptRole.name}`, '告诉他').replaceAll(`告知${promptRole.name}`, '告知他') : body;
   const abilityLead = !eventTitle && perceived
     ? <span className="action-shell__ability-lead">{actor ? `${actor.number}号玩家` : '该玩家'}以为自己是<RoleName id={perceived.id} />。</span>

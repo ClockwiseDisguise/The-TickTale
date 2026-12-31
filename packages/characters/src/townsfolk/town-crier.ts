@@ -7,6 +7,7 @@ async function reset(ctx: PluginContext): Promise<void> {
   await ctx.update(draft => { draft.state.towncrier = { day: ctx.clock.dayNumber, minionNominated: false } satisfies TowncrierRecord; });
 }
 async function nominate(ctx: PluginContext, event: NominationEvent): Promise<void> {
+  if (event.nominator.seat === 0) return;
   if ((ctx.state.towncrier as TowncrierRecord | undefined)?.day !== ctx.clock.dayNumber) await reset(ctx);
   if ((await ctx.registration.identity(event.nominator, 'role')).team !== 'minion') return;
   await ctx.update(draft => { draft.state.towncrier = { day: ctx.clock.dayNumber, minionNominated: true } satisfies TowncrierRecord; });

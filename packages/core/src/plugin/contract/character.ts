@@ -14,6 +14,7 @@ const TEAMS: readonly Team[] = [
 ];
 
 const CHARACTER_FIELDS: readonly string[] = [
+  'tableRules',
   'maskGrants',
   'storytellerGrants',
   'winConditionWhileInactive',
@@ -78,6 +79,10 @@ export function validateCharacterAt(
 
   if (value.winConditionWhileInactive !== undefined && value.winConditionWhileInactive !== true)
     add(issues,path+'.winConditionWhileInactive','invalid-value','expected true');
+  if (value.tableRules !== undefined && (value.team !== 'fabled' || !isRecord(value.tableRules)
+    || Object.entries(value.tableRules).some(([key, item]) => key === 'recognizeSmallGames'
+      ? item !== true : !['beforeWake', 'choices', 'alignments'].includes(key) || typeof item !== 'function')))
+    add(issues, path + '.tableRules', 'invalid-value', 'expected public table rules');
   if (value.registrationTeams !== undefined && (!Array.isArray(value.registrationTeams)
     || value.registrationTeams.some(team=>!TEAMS.includes(team as Team))
     || new Set(value.registrationTeams).size !== value.registrationTeams.length))
@@ -139,8 +144,11 @@ export function validateCharacterAt(
 function validateDayAbilities(value: unknown, path: string, issues: CharacterContractIssue[]): void {
   const invalid = (at: string, message: string) => add(issues, at, 'invalid-day-abilities', message);
   if (!isRecord(value)) { invalid(path, 'dayAbilities must be an object'); return; }
-  const callbacks = ['project', 'actual', 'nominationReference', 'preview', 'publicPolicy', 'storytellerExecution'];
-  const fields = ['declarations', 'visits', ...callbacks];
+  const callbacks = ['project', 'actual', 'nominationReference', 'preview', 'publicPolicy', 'storytellerExecution',
+    'storytellerNominations', 'canCloseNominations', 'voteThreshold'];
+  const fields = ['declarations', 'visits', 'startingVotes', ...callbacks];
+  if (value.startingVotes !== undefined && (!Number.isSafeInteger(value.startingVotes) || (value.startingVotes as number) < 0))
+    invalid(path + '.startingVotes', 'expected a non-negative integer');
   for (const field of Object.keys(value)) if (!fields.includes(field)) invalid(`${path}.${field}`, 'unknown day ability field');
   for (const field of callbacks) {
     if (value[field] !== undefined && typeof value[field] !== 'function') invalid(`${path}.${field}`, 'must be a function');

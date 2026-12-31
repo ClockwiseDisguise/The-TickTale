@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseSetupComposition, expectedSetupComposition, validateSetup } from '../src/rules/setup.js';
+import { baseSetupComposition, expectedSetupComposition, expectedSetupCompositionForSeats, validateSetup } from '../src/rules/setup.js';
 import { validateGameSetup } from '../src/rules/game-setup.js';
 import { feasibleSetupRoles, randomSetupPresets } from '../src/rules/random-setup.js';
 import type { CharacterPlugin } from '../src/plugin/character-plugin.js';
@@ -22,6 +22,26 @@ function standard() {
 }
 
 describe('integrated setup API', () => {
+  it('哨兵使手动候选、配比预览、随机分配和开局校验都允许额外一名外来者', () => {
+    const { registry, request } = standard();
+    registry.register({ id: 'wanderer', team: 'outsider', hooks: {} });
+    const { script, seats } = request;
+    script.roles[0] = 'wanderer';
+    seats[0]!.role = 'wanderer';
+    const fabled = ['sentinel'];
+    const edit = { seat: 1, presets: seats.slice(1) };
+    expect(feasibleSetupRoles(script, 5, registry, edit)).not.toContain('wanderer');
+    expect(feasibleSetupRoles(script, 5, registry, { ...edit, fabled })).toContain('wanderer');
+    expect(expectedSetupCompositionForSeats(5, seats, registry, script.roles, undefined, fabled))
+      .toEqual({ townsfolk: 2, outsider: 1, minion: 1, demon: 1 });
+    expect(validateSetup(request, { registry }).ok).toBe(false);
+    const drawn = randomSetupPresets(script, 5, registry, {
+      next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => [...items],
+    }, undefined, fabled);
+    expect(drawn).toHaveLength(5);
+    expect(validateSetup({ script, seats: drawn!, fabled }, { registry }).ok).toBe(true);
+  });
+
   it('preserves script bounds and permits an unassigned not-yet-implemented script candidate', () => {
     const { registry, request } = standard();
     request.script.roles.push('future-role');

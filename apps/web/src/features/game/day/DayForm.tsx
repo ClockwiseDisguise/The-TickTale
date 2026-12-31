@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode, type SetStateAction } from 'react';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import type { RoomSnapshot } from '../model';
@@ -54,7 +54,7 @@ export function DayForm({ role, headerRole = role, title, timing, recording, pro
 }) {
   const subtitle = [recording?.onCancel ? undefined : recording?.name, timing].filter(Boolean).join(' · ');
   const header = <div className="action-shell__role">
-    <RoleIcon role={roleById(headerRole)} size={56} />
+    <RoleIcon role={roomRoleById(headerRole)} size={56} />
     <div className="action-shell__identity">
       <h3>{title ?? <RoleName id={headerRole} />}</h3>
       {subtitle && <span className="action-shell__source">{subtitle}</span>}

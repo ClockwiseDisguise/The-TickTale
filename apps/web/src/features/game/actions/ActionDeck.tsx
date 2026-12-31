@@ -3,7 +3,7 @@ import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'l
 import { useActionDeck, type DeckCursor, type DeckGroup } from './useActionDeck';
 import { formatActionCopy } from './actionCopy';
 import { ActionIcon } from '../night/ActionIcon';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { positionTabIndicator } from '../../../shared/motion';
 import { roleTone } from '../text/GameText';
 import './action-cards.css';
@@ -100,7 +100,7 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, retu
             tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title ?? group.label}
             className={group.isStatic ? 'action-deck__tab--static' : undefined}
             onClick={() => { deck.browse({ groupId: group.id, cardId: group.cards[0]!.id }); onGroupChange?.(group.id); }}>{roleQueue ? (() => {
-              const category = group.roleId === '__minions' ? 'minion' : group.roleId === '__demon' ? 'demon' : roleById(group.roleId)?.category;
+              const category = group.roleId === '__minions' ? 'minion' : group.roleId === '__demon' ? 'demon' : roomRoleById(group.roleId)?.category;
               const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(category);
               return <>
                 <span className="action-deck__number">{group.seatNumber ? group.seatNumber + '号' : group.isStatic ? '常驻' : String(dynamicIndex ?? index + 1).padStart(2, '0')}</span>

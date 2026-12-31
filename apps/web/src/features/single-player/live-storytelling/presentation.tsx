@@ -10,7 +10,8 @@ import { informationContent, renderInformation } from '../../game/journal/journa
 import type { NightInformation } from '../../game/night/types';
 import type { Seat } from '../../game/model';
 import { playerName } from '../../game/text/playerName';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
+import { tableSeats } from '../../game/adapter/tableSeats';
 import type { GameDto } from '@ticktale/protocol';
 import { messageKey } from '../../game/actions/storytellerTimeline';
 
@@ -37,10 +38,14 @@ export function preventHoldMenu(button: HTMLButtonElement | null) {
 // Only a fresh recipient projection can supply the answer. No host card or secret seat is passed through.
 export function readPresentation(seat: number, { state, result }: { state: SimulationState; result: unknown }): Presentation[] {
   if (!result || typeof result !== 'object' || !('seat' in result) || result.seat !== seat) throw new Error('展示对象已变化');
-  const seats: Seat[] = state.snapshot.room.members.flatMap(m => m.seat === null ? [] : [{
-    id: String(m.seat), number: m.seat, name: m.displayName, avatar: m.avatar ?? undefined,
-    alive: true, online: true, deadVoteUsed: false,
-  }]);
+  const table = tableSeats(state.snapshot.room);
+  const seats: Seat[] = table.order.flatMap(number => {
+    const member = state.snapshot.room.members.find(m => m.seat === number);
+    return member ? [{
+      id: table.id(number), number, name: member.displayName, avatar: member.avatar ?? undefined,
+      alive: true, online: true, deadVoteUsed: false,
+    }] : [];
+  });
   const name = (n: number) => playerName(n, seats.find(s => s.number === n)?.name);
   const base = { sessionId: state.id, seats, seat };
   const entries: Presentation[] = [];
@@ -64,7 +69,7 @@ export function readPresentation(seat: number, { state, result }: { state: Simul
   if ('identity' in result && result.identity && typeof result.identity === 'object'
     && 'role' in result.identity && typeof result.identity.role === 'string'
     && 'alignment' in result.identity && (result.identity.alignment === 'evil' || result.identity.alignment === 'good')) {
-    const id = roleById(result.identity.role);
+    const id = roomRoleById(result.identity.role);
     if (id) entries.unshift({ ...base, message: { type: 'identity', role: id.id, alignment: result.identity.alignment }, info: {
       id: 'current-identity', channel: 'setup', messageType: 'identity', round: 0,
       sourceRoleId: id.id, roleId: id.id, alignment: result.identity.alignment, playerIds: [], text: '当前身份 · ' + id.name,

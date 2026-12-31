@@ -32,7 +32,7 @@ function actors(room: RoomView, simulator?: Simulator): GameArchiveActor[] {
 export function createGameArchiveRecorder(repository: GameArchiveRepository, recordingNow: () => number, logger: Logger, simulator?: Simulator) {
   type Recording = {
     guestArchive: boolean;
-    actors: GameArchiveActor[];
+    seatOwners: Map<number, string>;
     accounts: Set<AccountId>;
     orders: Map<string, number>;
     players: Map<number, PlayerSnapshot>;
@@ -117,6 +117,17 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
   }
   const payload = (entry: JournalEntry): GameArchiveEventPayload => ({ kind: 'journal', entry });
   const observer: RoomArchiveObserver = {
+    admitted(gameId, admission) {
+      const record = active.get(gameId);
+      if (simulator || !record || record.finished) return;
+      const { accountId, seat, guest } = admission;
+      record.guestArchive ||= !!guest;
+      record.accounts.add(accountId);
+      record.seatOwners.set(seat, accountId);
+      record.players.delete(seat);
+      // Write participation before the new occupant's private delivery is queued.
+      void enqueue(gameId, () => repository.update(gameId, { admission }));
+    },
     interrupted: gameId => interrupt(gameId, 'error'),
     journal(gameId, entries) {
       const record = active.get(gameId);
@@ -141,13 +152,17 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
     players(gameId, players) {
       const record = active.get(gameId);
       if (!record) return;
+      // 离席后停止向旧账号写入该座位的身份。
+      for (const seat of record.seatOwners.keys()) {
+        if (record.players.has(seat) && !players.some(player => player.seat === seat)) record.seatOwners.delete(seat);
+      }
       const changes: PlayerSnapshot[] = [];
       for (const { seat, role, alignment, alive } of players) {
         const previous = record.players.get(seat);
         if (previous?.role === role && previous.alignment === alignment && previous.alive === alive) continue;
-        const actor = record.actors.find(row => row.seat === seat);
-        if (!actor) continue;
-        const snapshot = { actorId: actor.actorId, role, alignment, alive };
+        const actorId = record.seatOwners.get(seat);
+        if (!actorId) continue;
+        const snapshot = { actorId, role, alignment, alive };
         changes.push(snapshot);
         record.players.set(seat, snapshot);
       }
@@ -210,7 +225,8 @@ export function createGameArchiveRecorder(repository: GameArchiveRepository, rec
       const guestArchive = !!simulator?.guest || room.members.some(member => member.guest);
       const rewind = rewindNextStart ? [] : undefined;
       rewindNextStart = false;
-      active.set(gameId, { guestArchive, actors: participants, accounts, orders: new Map(), players: new Map(), finished: false, rewind });
+      const seatOwners = new Map(players.map(actor => [actor.seat!, actor.actorId]));
+      active.set(gameId, { guestArchive, seatOwners, accounts, orders: new Map(), players: new Map(), finished: false, rewind });
       if (rewind || simulator?.restoring?.()) return;
       await track(gameId, register({ gameId, roomId: simulator?.live ? null : room.id, title: room.title, startedAt: recordingNow(),
         ...(guestArchive && { guestArchive: true }),

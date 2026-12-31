@@ -48,6 +48,24 @@ const chat = {
 } as const;
 
 function archiveContract(repository: () => GameArchiveRepository, statsRepository: () => GameStatsRepository) {
+  it('中途复用座号按账号分开交付，重试入座不重置已收到的事件', async () => {
+    const archive = repository();
+    await archive.start(mixed);
+    await archive.upsertEvents(gameId, [privateEvent]);
+    const admission = { accountId: stranger, seat: 1, displayName: '旅人' };
+    await archive.update(gameId, { admission });
+    await archive.upsertEvents(gameId, [{ ...privateEvent, id: 'second', order: 2,
+      deliveries: privateEvent.deliveries!.map(entry => ({ ...entry, accountId: stranger })) }]);
+    await archive.update(gameId, { admission });
+    expect((await archive.detail(asAdmin, gameId))?.participants).toEqual(expect.arrayContaining([
+      expect.objectContaining({ seat: null, accountId: human }), expect.objectContaining({ seat: 1, accountId: stranger }),
+    ]));
+    for (const account of [human, stranger]) expect((await archive.events(viewer(account), gameId, { limit: 10 }))?.items).toHaveLength(1);
+    await archive.update(gameId, { admission: { accountId: 'guest-1' as AccountId, seat: 3, displayName: '游客', guest: true } });
+    expect(await archive.detail(viewer(human), gameId)).toBeUndefined();
+    expect(await archive.detail(viewer(stranger), gameId)).toBeUndefined();
+  });
+
   it('游客与账号共用归档，游客局即使已揭示也仅供管理查看，到期不误删账号局', async () => {
     const archive = repository();
     const other = 'ordinary' as GameId;

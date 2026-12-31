@@ -48,6 +48,8 @@ export interface GrantedAbility {
 }
 
 export interface GrantAbilityInput {
+  /** A duplicate of a current ability follows the existing night, without replaying its first night. */
+  readonly currentNight?: boolean;
   readonly allowStorytellerOverrideChoice?: boolean;
   /** Carrier seat; defaults to the caller's own seat. Use `STORYTELLER_SEAT` (0) for storyteller-held abilities. */
   readonly seat?: number;

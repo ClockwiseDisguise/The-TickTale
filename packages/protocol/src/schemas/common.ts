@@ -6,6 +6,7 @@ export const identifierSource = '[A-Za-z0-9_-]{1,128}';
 
 /** 网络 id 是有限长字符串，不引入 core 的品牌类型或运行时对象。 */
 export const identifierSchema = z.string().regex(new RegExp(`^${identifierSource}$`));
+export const seatSchema = z.number().int().min(1).max(20);
 
 /** 房号、密钥与标题的规则源在 core，协议层只把同一规则包成 schema。 */
 export const roomCodeSchema = z.string().regex(ROOM_CODE_PATTERN);

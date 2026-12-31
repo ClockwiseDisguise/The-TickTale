@@ -5,7 +5,7 @@ import { informChangedRoles } from '../../ability/role-mutation.js';
 import { pendingMarionette } from '../marionette/deferred.js';
 
 function neighbors(ctx: Pick<PluginContext, 'players'>, seat: number) {
-  const table = [...ctx.players].sort((a, b) => a.seat - b.seat);
+  const table = [...ctx.players];
   const index = table.findIndex(player => player.seat === seat);
   if (index < 0 || table.length < 3) return [];
   return [table[(index + table.length - 1) % table.length]!, table[(index + 1) % table.length]!];

@@ -1,24 +1,27 @@
 import { STORYTELLER_SEAT } from '@ticktale/core';
 import { dayCommand, numberSeat } from '../../day/dayCommand';
 import { STORYTELLER_ID } from '../../text/playerName';
+import type { DayClaimCommand } from '../../model';
 import type { CommandContext, CommandHandlers } from './context';
 
 export function createDayHandlers(ctx: CommandContext) {
+  const seatNumber = (id: string) => numberSeat(id, ctx.snapshot().seats);
+  const submitClaim = (command: DayClaimCommand) => ctx.gameCommand(dayCommand(command, ctx.backendRole, ctx.snapshot().seats));
   return {
-    publicClaim: (command) => ctx.gameCommand(dayCommand(command, ctx.backendRole)),
-    privateVisit: (command) => ctx.gameCommand(dayCommand(command, ctx.backendRole)),
-    customClaim: (command) => ctx.gameCommand(dayCommand(command, ctx.backendRole)),
-    alsaahirClaim: (command) => ctx.gameCommand(dayCommand(command, ctx.backendRole)),
-    damselGuess: (command) => ctx.gameCommand(dayCommand(command, ctx.backendRole)),
-    jugglerClaim: (command) => ctx.gameCommand(dayCommand(command, ctx.backendRole)),
-    klutzClaim: (command) => ctx.gameCommand(dayCommand(command, ctx.backendRole)),
-    slayerClaim: (command) => ctx.gameCommand(dayCommand(command, ctx.backendRole)),
-    moonchildClaim: (command) => ctx.gameCommand(dayCommand(command, ctx.backendRole)),
+    publicClaim: submitClaim,
+    privateVisit: submitClaim,
+    customClaim: submitClaim,
+    alsaahirClaim: submitClaim,
+    damselGuess: submitClaim,
+    jugglerClaim: submitClaim,
+    klutzClaim: submitClaim,
+    slayerClaim: submitClaim,
+    moonchildClaim: submitClaim,
     judgeMadness: (command) => {
       ctx.requireStoryteller();
       return ctx.gameCommand({
         type: 'judgeMadness',
-        target: numberSeat(command.id),
+        target: seatNumber(command.id),
         evidence: command.text?.trim() ?? '',
         intentId: command.intentId!,
         ...(command.speech ? { speech: command.speech } : {}),
@@ -32,7 +35,7 @@ export function createDayHandlers(ctx: CommandContext) {
       if (count !== undefined && (!Number.isSafeInteger(count) || count < 1 || count > 1000)) throw new Error('触发次数须为正整数');
       return ctx.gameCommand({
         type: 'recordPhraseTrigger',
-        seat: numberSeat(command.id),
+        seat: seatNumber(command.id),
         phraseKey,
         channel: command.channel,
         ...(count !== undefined ? { count } : {}),
@@ -42,11 +45,11 @@ export function createDayHandlers(ctx: CommandContext) {
     useStorytellerAbility: (command) => {
       ctx.requireStoryteller();
       const abilityId = command.abilityId?.trim();
-      const targets = (command.ids ?? []).map(numberSeat);
+      const targets = (command.ids ?? []).map(seatNumber);
       if (!abilityId || !targets.length && abilityId !== 'yaggababble.kill') throw new Error('请选择至少一名目标玩家');
       return ctx.gameCommand({
         type: 'useStorytellerAbility',
-        seat: numberSeat(command.id),
+        seat: seatNumber(command.id),
         abilityId,
         targets,
         ...(command.instanceId ? { instanceId: command.instanceId } : {}),
@@ -58,7 +61,7 @@ export function createDayHandlers(ctx: CommandContext) {
       return ctx.gameCommand({
         type: 'reviewDeclaration',
         id: command.id ?? '',
-        actor: numberSeat(command.actorId),
+        actor: seatNumber(command.actorId),
         day: command.value!,
         allow: command.yes === true,
         ...(command.yes && command.statementTruth !== undefined ? { statementTruth: command.statementTruth } : {}),
@@ -67,18 +70,18 @@ export function createDayHandlers(ctx: CommandContext) {
     },
     storytellerKill: (command) => {
       ctx.requireStoryteller();
-      return ctx.gameCommand({ type: 'storytellerKill', target: numberSeat(command.id) });
+      return ctx.gameCommand({ type: 'storytellerKill', target: seatNumber(command.id) });
     },
     nominate: (command) => {
-      if (command.actorId && command.actorId !== String(ctx.selfSeat())) throw new Error('只能以自己的座位提名');
-      const nominee = command.id === STORYTELLER_ID ? STORYTELLER_SEAT : numberSeat(command.id);
+      if (command.actorId && command.actorId !== (ctx.host() ? STORYTELLER_ID : ctx.snapshot().selfSeatId)) throw new Error('只能以自己的座位提名');
+      const nominee = command.id === STORYTELLER_ID ? STORYTELLER_SEAT : seatNumber(command.id);
       return ctx.gameCommand({ type: 'nominate', nominee });
     },
     vote: (command) => {
       const latest = ctx.latest()!;
       const vote = latest.game?.voting;
       const seat = ctx.selfSeat();
-      if (!vote || seat === undefined || ctx.host() || (command.actionId && command.actionId !== vote.id) || (command.voterId && command.voterId !== String(seat)) || (command.voteTargetId && command.voteTargetId !== String(vote.nominee))) throw new Error('本轮投票或投票身份已失效');
+      if (!vote || seat === undefined || ctx.host() || (command.actionId && command.actionId !== vote.id) || (command.voterId && command.voterId !== ctx.snapshot().selfSeatId) || (command.voteTargetId && command.voteTargetId !== ctx.snapshot().nomination?.targetId)) throw new Error('本轮投票或投票身份已失效');
       const index = vote.order.indexOf(seat);
       if (index < vote.cursor || index < 0 || (!latest.game?.manualProgression && index === vote.cursor && ctx.now() >= vote.deadline)) throw new Error('指针已经过你的座位或计票已截止');
       if (command.value !== undefined) {

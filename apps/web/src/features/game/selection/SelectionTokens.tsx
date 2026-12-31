@@ -1,6 +1,5 @@
 import { Armchair } from 'lucide-react';
-import { roleById } from '../../../shared/roles/catalog';
-import type { Role } from '../../../shared/roles/catalog';
+import { roomRoleById, type RoomRole } from '../../../shared/roles/roomCatalog';
 import type { Seat } from '../model';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { AlignmentIcon } from '../night/ActionIcon';
@@ -10,14 +9,14 @@ export function TruthBadge() {
   return <span className="round-option__truth" aria-hidden="true">真</span>;
 }
 
-export function PlayerToken({ seat, showRevealedRole = true, role = showRevealedRole ? roleById(seat?.revealedRole) : undefined, avatars = !role, truthful }: { seat?: Seat; role?: Role; showRevealedRole?: boolean; avatars?: boolean; truthful?: boolean }) {
+export function PlayerToken({ seat, showRevealedRole = true, role = showRevealedRole ? roomRoleById(seat?.revealedRole) : undefined, avatars = !role, truthful }: { seat?: Seat; role?: RoomRole; showRevealedRole?: boolean; avatars?: boolean; truthful?: boolean }) {
   return <span className={`information-token game-seat${seat ? !seat.alive ? ' game-seat--dead' : '' : ' game-seat--empty'}`} aria-hidden="true">
     {seat ? <SeatPortrait seat={seat} role={role} avatars={avatars} /> : <Armchair className="seat-empty-number" size={26} />}
     {truthful && <TruthBadge />}
   </span>;
 }
 export function CharacterToken({ roleId, truthful }: { roleId?: string | null; truthful?: boolean }) {
-  return <span className={`information-token game-seat${roleId ? '' : ' game-seat--empty'}`} aria-hidden="true">{roleId ? <RoleIcon role={roleById(roleId)} size={56} /> : <svg className="role-choice-placeholder seat-empty-number" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+  return <span className={`information-token game-seat${roleId ? '' : ' game-seat--empty'}`} aria-hidden="true">{roleId ? <RoleIcon role={roomRoleById(roleId)} size={56} /> : <svg className="role-choice-placeholder seat-empty-number" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" focusable="false">
     <rect x="4.5" y="3" width="15" height="18" rx="2.5" />
     <circle cx="12" cy="9" r="2.25" />
     <path d="M8 17a4 4 0 0 1 8 0" />

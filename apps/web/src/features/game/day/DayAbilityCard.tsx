@@ -1,13 +1,14 @@
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { MaskedAction, isMaskedAction, maskedActionAvailable, type MaskedActionKind } from '../amnesiac/MaskedAction';
 import type { DayClaimCommand, RoomSnapshot } from '../model';
 import type { PanelProps } from '../panels/types';
 import { ClaimCard } from './ClaimCard';
+import { isTableAction, tableDayActions, TableDayCard, type TableDayAction } from '../table-extras/DayActions';
 import type { DayRecording } from './DayForm';
 import { PUBLIC_CLAIM_ROLE_IDS, ownAlchemistGuess, unavailableReason, type PublicClaimRoleId } from './declarations';
 import { isPrivateVisit, visitCompleted, visitWindow, PrivateVisit, VisitFields, type PrivateVisitKind } from './PrivateVisit';
 
-export type DayAbilityKind = PrivateVisitKind | Exclude<PublicClaimRoleId, 'Damsel'> | 'DamselGuess' | MaskedActionKind;
+export type DayAbilityKind = PrivateVisitKind | Exclude<PublicClaimRoleId, 'Damsel'> | 'DamselGuess' | MaskedActionKind | TableDayAction;
 
 export function dayRole(kind: DayAbilityKind) {
   return kind === 'DamselGuess' ? 'Damsel' : kind;
@@ -23,13 +24,14 @@ export function lostDayAbilities(snapshot: RoomSnapshot, seat: number | undefine
  * Never infer abilities from the storyteller's real identity or impairment flags. */
 export function seatDayAbilityKinds(snapshot: RoomSnapshot): DayAbilityKind[] {
   if (snapshot.phase !== 'day' || !snapshot.myRole) return [];
-  const primary = roleById(snapshot.myRole.roleId);
+  const primary = roomRoleById(snapshot.myRole.roleId);
   const me = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   if (!primary || !me?.playerId) return [];
   const candidates = new Set([primary.id, ...(snapshot.myRole.abilityRoleIds ?? []),
     ...(snapshot.myRole.abilityRoleId ? [snapshot.myRole.abilityRoleId] : [])]);
   const kinds: DayAbilityKind[] = [];
   if (lostDayAbilities(snapshot, me.number)) candidates.clear();
+  kinds.push(...tableDayActions(snapshot, me, candidates));
   for (const id of candidates) {
     // A script request and an invited guess belong to the requesting demon.
     if (id === 'Xizi' || id === 'Shusheng' || id === 'Damsel') continue;
@@ -66,6 +68,7 @@ type DayCardProps = Pick<PanelProps, 'snapshot' | 'begin'> & { kind: DayAbilityK
 
 export function DayAbilityCard(props: DayCardProps) {
   const { kind, snapshot, begin, recording, send } = props;
+  if (isTableAction(kind)) return <TableDayCard kind={kind} snapshot={snapshot} begin={begin} send={send} recording={recording} />;
   if (isMaskedAction(kind)) return <MaskedAction kind={kind} snapshot={snapshot} begin={begin} recording={recording} send={send} />;
   if (isPrivateVisit(kind)) {
     return props.recording

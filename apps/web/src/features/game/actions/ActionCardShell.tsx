@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { AbilityInfo } from './AbilityInfo';
 import { formatActionCopy } from './actionCopy';
 import './action-cards.css';
@@ -21,7 +21,7 @@ type Props = {
 export function ActionCardShell(props: Props) {
   const reminder = useContext(HostWakeReminder);
   const wake = props.viewer === 'storyteller' && reminder;
-  const ability = roleById(props.abilityRoleId);
+  const ability = roomRoleById(props.abilityRoleId);
   const merged = props.viewer === 'storyteller' && props.effects === null;
   const prompt = props.choice == null ? null : props.prompt;
   const classes = ['action-card', 'action-shell', `action-shell--${props.viewer}`, `action-shell--${props.contentMode ?? 'standard'}`,

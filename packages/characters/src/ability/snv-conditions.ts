@@ -41,7 +41,7 @@ export async function adjudicateMadness(ctx: PluginContext, player: PlayerRef, e
 
 /** 两侧分别越过非镇民，死者仍占座且仍可中毒。 */
 export function adjacentTownsfolk(ctx: PluginContext, seat: number, direction: 1 | -1): PlayerRef | undefined {
-  const players = [...ctx.players].sort((a, b) => a.seat - b.seat);
+  const players = [...ctx.players];
   const origin = players.findIndex(player => player.seat === seat);
   for (let distance = 1; origin >= 0 && distance < players.length; distance++) {
     const player = players[(origin + direction * distance + players.length) % players.length]!;

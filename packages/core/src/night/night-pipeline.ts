@@ -1,4 +1,5 @@
 import type { GameState } from '../domain/game-state.js';
+import { enabledRules } from '../plugin/table-abilities.js';
 import {
   abilityPresent,
   canWakeAtNight,
@@ -262,7 +263,11 @@ export async function runNight(
             night: control,
           });
           if (deps.registry.get(entry.role)?.team === 'demon') await context.nightDeathPolicy.resolve();
-          if (canWakeAtNight(state, deps.registry, player) && player.role === entry.role) await entry.run(context);
+          let wake = true;
+          if (entry.kind === 'role') for (const rule of enabledRules(state, deps.registry)) {
+            if (await rule.beforeWake?.(context) === false) { wake = false; break; }
+          }
+          if (wake && canWakeAtNight(state, deps.registry, player) && player.role === entry.role) await entry.run(context);
         }
         if (entry.kind === 'role' && entry.resolve) {
           const current = findPlayer(state, entry.owner.seat);

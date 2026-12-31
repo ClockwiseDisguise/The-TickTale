@@ -172,5 +172,14 @@ export function createRoleInteractionState(perceived: (seat: number) => string |
     return [...actions.values()].findLast(action => action.actorSeat === seat && action.perceivedRole === roleId
       && action.identityRevision === (identityRevisions.get(seat) ?? 0) && action.visible && action.targets.length > 0)?.targets[0];
   }
-  return { progress, opened, answered, delivered, complete, project, identityChanged, knownTarget };
+  function releaseSeat(seat: number) {
+    identityChanged(seat);
+    // Keep the storyteller's historical rows, but detach all receipts for the previous occupant.
+    for (const action of actions.values()) if (action.actorSeat === seat) action.visible = false;
+    for (const [id, receipt] of journalActions) if (receipt.action.actorSeat === seat) journalActions.delete(id);
+    for (let i = pendingChoices.length - 1; i >= 0; i--)
+      if (pendingChoices[i]!.action.actorSeat === seat) pendingChoices.splice(i, 1);
+    playerActionSeq.delete(seat);
+  }
+  return { progress, opened, answered, delivered, complete, project, identityChanged, releaseSeat, knownTarget };
 }

@@ -1,9 +1,9 @@
 import { Info, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { CATEGORY_NAMES, type Role } from '../../../shared/roles/catalog';
+import { ROOM_CATEGORY_NAMES, type RoomRole } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 
-export function AbilityInfo({ role }: { role: Role }) {
+export function AbilityInfo({ role }: { role: RoomRole }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -49,7 +49,7 @@ export function AbilityInfo({ role }: { role: Role }) {
       <div className="ability-info__heading">
         <RoleIcon role={role} size={32} />
         <strong>{role.name}</strong>
-        <span>{CATEGORY_NAMES[role.category]}</span>
+        <span>{ROOM_CATEGORY_NAMES[role.category]}</span>
         <button type="button" aria-label="关闭技能说明" onClick={close}><X size={16} aria-hidden="true" /></button>
       </div>
       <p>{role.text}</p>

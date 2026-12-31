@@ -160,6 +160,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'madnessAlignment': return viewer === 'storyteller'
       ? `${prefix}告知${actor}：明天需要尽力证明${target}是邪恶的，否则两名玩家有可能死亡。`
       : `你明天需要尽力证明${target}是邪恶的，否则你们有可能死亡`;
+    case 'tableNotice': return message?.type === 'tableNotice' ? told(message.text) : undefined;
     case 'nightwatchmanKnown': return told('以下玩家是守夜人');
     case 'kingKnown': return told('以下玩家是国王');
     case 'noTownsfolk': return viewer === 'storyteller' ? `${prefix}告知${actor}：没有可告知的镇民。` : '你得知场上没有可告知的镇民。';

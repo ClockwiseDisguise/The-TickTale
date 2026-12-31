@@ -1,7 +1,7 @@
 import type { PluginContext } from '@ticktale/core';
 
 export function neighbours(ctx: PluginContext, origin: number, living = true) {
-  const circle = [...ctx.players].sort((a, b) => a.seat - b.seat);
+  const circle = [...ctx.players];
   const index = circle.findIndex(p => p.seat === origin);
   if (index < 0) return [];
   const others = [...circle.slice(index + 1), ...circle.slice(0, index)].filter(p => !living || p.alive);

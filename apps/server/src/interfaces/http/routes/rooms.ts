@@ -24,6 +24,7 @@ export async function handleRoomsRoutes(
     sendJson(res, 200, roomInvitePreviewSchema.parse({
       id: room.id, title: room.title, status: room.status, memberCount: room.members.length,
       memberLimit: room.memberLimit, hasKey: room.hasKey, allowGuests: room.allowGuests, bypass,
+      ...(room.status === 'playing' && room.extras?.canRequest && { canRequest: true }),
     }));
     return true;
   }

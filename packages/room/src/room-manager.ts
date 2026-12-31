@@ -1,3 +1,4 @@
+import { tableOperations } from './table/operations.js';
 import type { RoomAdministration } from './administration.js';
 import { createRoomAccess } from './manager/access.js';
 import { createRoomChat } from './manager/chat.js';
@@ -21,9 +22,9 @@ export type {
  */
 export function createRoomManager(deps: RoomManagerDeps): RoomManager & { readonly administration: RoomAdministration } {
   const { rooms, games, invitations, chats, administration, maintenance } = createRoomLifecycle(deps);
-  const access = createRoomAccess(deps, rooms, invitations);
+  const access = createRoomAccess(deps, rooms, invitations, games);
   const preparation = createRoomPreparation(deps, rooms, games);
   const chat = createRoomChat(deps, rooms, games, chats);
   const game = createGameOperations(deps, rooms, games);
-  return Object.assign(game, access, preparation, chat, maintenance, { administration });
+  return Object.assign(game, access, preparation, chat, tableOperations(deps, rooms, games), maintenance, { administration });
 }

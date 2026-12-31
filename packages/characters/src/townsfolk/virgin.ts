@@ -30,6 +30,7 @@ async function executeTownsfolkNominator(ctx: PluginContext, event: NominationEv
     ctx.action.rule({
       type: 'rule.applied', rule: 'abilityConsumed'
     });
+    if (event.nominator.seat === 0) return;
     if (impaired(ctx)) {
       ctx.action.resolve({
         outcome: 'ineffective', reason: 'impaired', targetSeat: event.nominator.seat

@@ -35,6 +35,7 @@ const identity = z.strictObject({
     role, team, alignment
 });
 export const gameInformationSchema = z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('tableNotice'), text: z.string().trim().min(1).max(4096) }),
     ...amnesiacMessages(boundedArray(ref), boundedArray(role)),
     z.strictObject({ type: z.literal('nightWake'), seat }),
     z.strictObject({ type: z.literal('abilityState'), active: z.boolean(), permanent:z.literal(true).optional() }),
@@ -207,7 +208,7 @@ export const journalEventSchema = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('declaration.resolved'), actor: seat, ability: role, target: seat, intentId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/), died: z.boolean() }),
     z.strictObject({ type: z.literal('grimoire.display'), recipientSeat: seat, state: z.enum(['authorized', 'opened', 'collapsed', 'ended']) }),
     z.strictObject({
-        type: z.literal('nomination.made'), nominator: seat, nominee
+        type: z.literal('nomination.made'), nominator: nominee, nominee
     }),
     z.strictObject({
         type: z.literal('vote.cast'), ...concealedTally, privateDebits: z.literal(true).optional(), nominee, casts: boundedArray(z.strictObject({
@@ -217,9 +218,9 @@ export const journalEventSchema = z.discriminatedUnion('type', [
     z.strictObject({
         type: z.literal('vote.handsShown'), nominee, casts: boundedArray(z.strictObject(raisedHand)),
     }),
-    z.strictObject({type: z.literal('vote.completed'), nominator: seat, nominee, visibility: voteVisibility}),
+    z.strictObject({type: z.literal('vote.completed'), nominator: nominee, nominee, visibility: voteVisibility}),
     z.strictObject({
-        type: z.literal('vote.settled'), ...concealedTally, nominator: seat, nominee, votes: z.number().int(), threshold: z.number().int(), tied: z.boolean(), invalidated: z.boolean(), result: z.enum([
+        type: z.literal('vote.settled'), ...concealedTally, nominator: nominee, nominee, votes: z.number().int(), threshold: z.number().int(), tied: z.boolean(), invalidated: z.boolean(), result: z.enum([
             'passed', 'rejected'
         ])
     }),
@@ -414,6 +415,8 @@ export type JournalViewer = {
 };
 export interface JournalQueryOptions {
     afterSeq?: number;
+    /** First private event of the current seat occupant, before public sequence renumbering. */
+    privateSince?: number;
 }
 function freeze<T>(value: T): T {
     if (value && typeof value === 'object') {
@@ -472,7 +475,7 @@ export function journalEntriesFor(journal: GameJournal, viewer: JournalViewer, o
         return journal.entries.filter(e => e.seq > (options.afterSeq ?? 0)).map(copyJournalEntry);
     if (journal.revealed)
         return disclosedJournal(journal.entries).filter(e => e.seq > (options.afterSeq ?? 0)).map(copyJournalEntry);
-    const visible = journal.entries.filter(e => e.audience.kind === 'public' || (viewer.kind === 'player' && e.audience.kind === 'seat' && e.audience.seat === viewer.seat));
+    const visible = journal.entries.filter(e => e.audience.kind === 'public' || (viewer.kind === 'player' && e.audience.kind === 'seat' && e.audience.seat === viewer.seat && e.seq >= (options.privateSince ?? 0)));
     const actions = new Map<string, string>();
     return visible.map((entry, index) => {
         if (entry.actionId && !actions.has(entry.actionId))

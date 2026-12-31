@@ -34,10 +34,13 @@ export function SeatViewToggle({ list, listLabel = '列表', onChange }: { list:
   </div>;
 }
 
-export function SeatNumbers({ numbers, layout }: { numbers: number[]; layout: ReturnType<typeof circularSeatLayout> }) {
+export function SeatNumbers({ numbers, layout, travelers }: {
+  numbers: number[]; layout: ReturnType<typeof circularSeatLayout>; travelers?: ReadonlySet<number>;
+}) {
   return numbers.map((number, index) => {
     const { numberX, numberY } = layout.positions[index]!;
     return <span key={number} className="seat-ring__number" aria-hidden="true"
+      data-visitor={travelers?.has(number) || undefined}
       style={{ left: numberX, top: numberY, fontSize: layout.numberFont }}>{number}</span>;
   });
 }

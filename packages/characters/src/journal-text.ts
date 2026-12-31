@@ -1,7 +1,7 @@
 import { publicRoleDescription } from '@ticktale/content/roles';
 import { interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
-import { STORYTELLER_SEAT, type JournalEntry, type JournalEvent } from '@ticktale/core';
+import { STORYTELLER_SEAT, tableRole, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import { alchemistReceipt, anonymousClaimText, renderInformation } from './reference.js';
 
 const abilityNames: Record<string, string> = {
@@ -140,7 +140,7 @@ function renderVoteCasts(casts: readonly VoteCast[], nominee: number, name: (sea
   return `处决${name(nominee)}：${groups.join('；') || '无人投票'}。`;
 }
 export function journalRoleId(id: string): string { return publicRoleDescription(id)?.id ?? id; }
-export function journalRoleName(id: string): string { return publicRoleDescription(id)?.name ?? id; }
+export function journalRoleName(id: string): string { return publicRoleDescription(id)?.name ?? tableRole(id)?.name ?? id; }
 export function journalPhase(entry: JournalEntry): string { return `第 ${entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day)} ${entry.phase === 'night' ? '夜' : '天'}`; }
 export function journalAudience(entry: JournalEntry): string { return entry.audience.kind === 'public' ? '公开' : entry.audience.kind === 'truth' ? '机制真相' : `仅${entry.audience.seat}号`; }
 
@@ -191,6 +191,10 @@ export function renderJournalEntry(entry: JournalEntry, playerName = defaultName
     case 'public.claim': {
       const claim = event.claim;
       const anonymous = claim.type === 'custom' && anonymousClaimText(claim, name, journalRoleName);
+      if (claim.type === 'custom' && tableRole(claim.tag)) {
+        const target = claim.text && Number.isSafeInteger(Number(claim.text)) ? '，目标为' + name(Number(claim.text)) : '';
+        return name(event.seat) + '声明使用' + journalRoleName(claim.tag) + '的能力' + target + '。';
+      }
       if (anonymous) return name(event.seat) + anonymous + '。';
       if (claim.type === 'custom' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) {
         if (claim.tag === 'magician-wraith') return `${name(event.seat)}以魔术师身份公开猜测${name(Number(claim.text))}是幽魂。`;

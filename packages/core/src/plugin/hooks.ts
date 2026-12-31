@@ -97,6 +97,8 @@ export interface VoteBallot {
  * 按改后的值重新求和。`ballots` 只收指针定格在账的票，按指针顺序。
  */
 export interface VoteDraft {
+  /** A ruling may force an immediate execution when this ballot finishes. */
+  immediateExecution?: PlayerRef;
   /** Populated by the engine before settlement rules can adjust signed weights. */
   readonly visibility?: import('../day/policy.js').VoteVisibility;
   readonly rawBallots?: readonly VoteBallotView[];
@@ -146,6 +148,7 @@ export interface VoteResultEvent extends VoteTally {
 }
 
 export interface PostVoteEvent extends VoteResultEvent {
+  readonly immediateExecution?: PlayerRef;
   /** Every opened ballot in clockwise order, including a zero for a lowered hand. */
   readonly rawBallots: readonly VoteBallotView[];
 }
@@ -478,6 +481,10 @@ export interface PassiveModifier {
 }
 
 export interface CharacterHooks {
+  /** Select the actual execution target before any execution event is delivered. */
+  readonly onReplaceExecution?: (ctx: PluginContext, event: ExecutionCommittedEvent) => Promise<PlayerRef | undefined>;
+  /** A living ability may offer another nomination after the first execution. */
+  readonly onAfterExecution?: (ctx: PluginContext) => Promise<PlayerRef | undefined>;
   /** Called on each final target before an evil player's choice or effect takes hold. */
   readonly onEvilInfluence?: (ctx: PluginContext, event: { actor: number; kind: 'choice' | 'effect' }) => Promise<void>;
   /** Offered by a source ability at night, after the actor has committed a legal choice. */
@@ -487,7 +494,7 @@ export interface CharacterHooks {
   /** May only decide and record a pending status exception. The effect draft is still private. */
   readonly onBeforeStatus?: (ctx: PluginContext, intent: EffectIntent) => Promise<boolean>;
   readonly onExternalIdentityOption?: (ctx: PluginContext, target: PlayerRef) =>
-    { identity: RegisteredIdentity; accept: () => Promise<boolean> } | undefined;
+    { identity: RegisteredIdentity; accept: () => Promise<boolean>; onCommitted?: () => Promise<void> } | undefined;
   readonly onRedirectChoice?: (ctx: PluginContext, event: { target: PlayerRef; chooser: PlayerRef }) => {
     readonly candidates: readonly PlayerRef[];
     readonly optional?: boolean;
@@ -610,7 +617,7 @@ export interface CharacterHooks {
    * 夜晚调度之前。分发规则同 `onDawn`：默认为活着的角色，`actsWhileDead`
    * 的死者同样收到。
    */
-  readonly onDusk?: (ctx: PluginContext, event: DuskEvent) => Promise<void | { readonly storytellerVoteBy: number }>;
+  readonly onDusk?: (ctx: PluginContext, event: DuskEvent) => Promise<void | { readonly storytellerVoteBy?: number; readonly verdict?: GameVerdict }>;
 
   /**
    * 回答别人对我方状态发起的查询；不写就是"真相直通"。

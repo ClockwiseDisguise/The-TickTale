@@ -2,21 +2,25 @@ import type { ReactNode } from 'react';
 import { isAmnesiacInformation, unhandledInformation } from '@ticktale/characters/reference';
 import { GuessResult, isGuessFeedback } from '../../game/amnesiac/Feedback';
 import type { GameInformation } from '@ticktale/core';
-import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
+import { ROOM_CATEGORY_NAMES, roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import type { Seat } from '../../game/model';
 import type { NightInformation } from '../../game/night/types';
 
 type Props = { info: NightInformation; message: GameInformation; seats: Seat[]; showAbility?: boolean };
 
+const player = (seats: Seat[], id: string) => seats.find(seat => seat.id === id || seat.number === Number(id));
+
 function Players({ ids, seats, marionettes }: { ids: string[]; seats: Seat[]; marionettes?: string[] }) {
   if (!ids.length) return null;
   return <ul className="held-players" data-compact={ids.length > 4}>
     {ids.map((id, index) => {
-      const name = seats.find(seat => seat.number === Number(id))?.name?.trim();
+      const seat = player(seats, id);
+      const name = seat?.name?.trim();
+      const number = seat?.number ?? id;
       return <li key={index}>
-        <span className="held-number">{id}<small>号</small></span>
-        {name && name !== '玩家' + id && name !== id + '号' && <span className="held-name">{name}</span>}
+        <span className="held-number">{number}<small>号</small></span>
+        {name && name !== '玩家' + number && name !== number + '号' && <span className="held-name">{name}</span>}
         {marionettes?.includes(id) && <span className="held-mark">提线木偶</span>}
       </li>;
     })}
@@ -24,10 +28,10 @@ function Players({ ids, seats, marionettes }: { ids: string[]; seats: Seat[]; ma
 }
 
 function Roles({ ids }: { ids: string[] }) {
-  if (ids.length > 6) return <div className="held-role-list">{ids.map(id => roleById(id)?.name ?? id).join('、')}</div>;
+  if (ids.length > 6) return <div className="held-role-list">{ids.map(id => roomRoleById(id)?.name ?? id).join('、')}</div>;
   return <ul className="held-roles" data-count={ids.length}>
     {ids.map((id, index) => {
-      const role = roleById(id);
+      const role = roomRoleById(id);
       return <li key={index}>
         <RoleIcon role={role} size={144} />
         <strong>{role?.name ?? id}</strong>
@@ -36,7 +40,8 @@ function Roles({ ids }: { ids: string[] }) {
   </ul>;
 }
 
-const bySeat = (a: string, b: string) => Number(a) - Number(b);
+const bySeat = (seats: Seat[]) => (a: string, b: string) =>
+  (player(seats, a)?.number ?? Number(a)) - (player(seats, b)?.number ?? Number(b));
 
 function Recognition({ team, seats }: { team: NonNullable<NightInformation['recognition']>; seats: Seat[] }) {
   const demons = team.demonIds ?? (team.demonId ? [team.demonId] : []);
@@ -44,12 +49,12 @@ function Recognition({ team, seats }: { team: NonNullable<NightInformation['reco
   return <>
     {team.minionIds.length ? <>
       <span>爪牙玩家为</span>
-      <Players ids={[...team.minionIds].sort(bySeat)} seats={seats} marionettes={demonView ? team.marionetteIds : undefined} />
+      <Players ids={[...team.minionIds].sort(bySeat(seats))} seats={seats} marionettes={demonView ? team.marionetteIds : undefined} />
     </> : <span>本次未展示爪牙</span>}
     {!demonView && <div className="held-demons">
       {demons.length ? <>
         <span>{demons.length > 1 ? '恶魔候选为' : '恶魔玩家为'}</span>
-        <Players ids={[...demons].sort(bySeat)} seats={seats} />
+        <Players ids={[...demons].sort(bySeat(seats))} seats={seats} />
       </> : <span>本次未展示恶魔</span>}
     </div>}
   </>;
@@ -73,10 +78,10 @@ function result({ info, message, seats, showAbility }: Props): ReactNode {
   if (isAmnesiacInformation(message)) return isGuessFeedback(message) ? <GuessResult message={message} held /> : <Conclusion>{text}</Conclusion>;
   switch (message.type) {
     case 'identity': {
-      const role = roleById(roleId);
+      const role = roomRoleById(roleId);
       return <>
         <span>{info.channel === 'setup' ? '您的身份是' : '您的新身份是'}</span>{characters}
-        <span className="held-faction" data-alignment={alignment}>{faction}{role && ' · ' + CATEGORY_NAMES[role.category]}</span>
+        <span className="held-faction" data-alignment={alignment}>{faction}{role && ' · ' + ROOM_CATEGORY_NAMES[role.category]}</span>
         {showAbility && role?.text && <div className="held-ability">{role.text}</div>}
       </>;
     }
@@ -84,7 +89,7 @@ function result({ info, message, seats, showAbility }: Props): ReactNode {
     case 'evilRecognition':
       if (info.recognition) return <Recognition team={info.recognition} seats={seats} />;
       // 军团收到的是同组玩家，不能从通用互认文案中补出其他名单。
-      return <><span>与您同组的军团玩家为</span><Players ids={[...playerIds].sort(bySeat)} seats={seats} /></>;
+      return <><span>与您同组的军团玩家为</span><Players ids={[...playerIds].sort(bySeat(seats))} seats={seats} /></>;
     case 'demonBluffs': return characters
       ? <><span>以下角色不在场，您可以伪装成他们</span>{characters}</>
       : <Conclusion>本次没有可供伪装的角色</Conclusion>;
@@ -125,7 +130,7 @@ function result({ info, message, seats, showAbility }: Props): ReactNode {
     case 'gudiaoRole': return <><span>本次蛊毒标记移至</span>{characters}</>;
     case 'yishiAnswer': return <>{characters}<Conclusion>{message.yes ? '您声明时，该角色在场' : '您声明时，该角色不在场'}</Conclusion></>;
     case 'abilityGrant': return <><span>{message.direction === 'given' ? '您授予了以下角色的能力' : '您获得了以下角色的能力'}</span>{characters}</>;
-    case 'abilityChoice': return <><span>{roleById(message.role)?.name ?? message.role}本次的选择</span>
+    case 'abilityChoice': return <><span>{roomRoleById(message.role)?.name ?? message.role}本次的选择</span>
       {playerIds.length ? players : <Conclusion>未选择玩家</Conclusion>}</>;
     case 'lunaticChoice': return <>
       <Players ids={playerIds.slice(0, 1)} seats={seats} />
@@ -160,7 +165,7 @@ function result({ info, message, seats, showAbility }: Props): ReactNode {
     case 'savantStatements': return message.statements.map((statement, index) =>
       <div className="held-statement" key={index}><span>{index === 0 ? '第一条' : '第二条'}</span><Conclusion>{statement}</Conclusion></div>);
     // 已经完整描述条件、时限或结果的消息复用玩家可见文案。
-    case 'roleInPlay': case 'madness': case 'abilityState': case 'permanentCaretaker': case 'preacherChosen':
+    case 'tableNotice': case 'roleInPlay': case 'madness': case 'abilityState': case 'permanentCaretaker': case 'preacherChosen':
     case 'demonVoted': case 'minionNominated': case 'zhifuDeath': case 'yinlurenHit':
     case 'chongfeiException': case 'heshangTriggered': case 'noExecutionToday':
     case 'noTownsfolk': case 'noOutsiders': case 'noMinions':

@@ -6,7 +6,7 @@ import { defineCharacter } from '../define-character.js';
 const record = (ctx: PluginContext) => ctx.state.jiubao as BmrMaladyRecord | undefined;
 async function refresh(ctx: PluginContext) {
   if (ctx.ability.mode !== 'actual' || !ctx.ability.active || (!ctx.self.alive && !ctx.state.jiubaoExecuted)) return;
-  const circle = [...ctx.players].sort((a,b) => a.seat - b.seat);
+  const circle = [...ctx.players];
   const i = circle.findIndex(p => p.seat === ctx.self.seat);
   const good = [...circle.slice(i+1), ...circle.slice(0,i)]
     .filter(p => p.alignment === 'good' && p.team !== 'traveler' && p.team !== 'fabled');

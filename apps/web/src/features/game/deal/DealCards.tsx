@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CATEGORY_NAMES, type Role } from '../../../shared/roles/catalog';
+import { ROOM_CATEGORY_NAMES, type RoomRole } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { BUILT_IN_CARD_BACK, BUILT_IN_CARD_BACK_SIZE } from '../../../shared/cardBack';
 import { useCardBacks } from '../../account/useCardBacks';
@@ -24,7 +24,7 @@ function orderAroundSelf(seats: readonly Seat[], selfSeatId?: string) {
 }
 
 export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
-  role: Role; faction?: Faction; selfSeatId?: string; seats: readonly Seat[]; guest?: boolean; onDone(): void;
+  role: RoomRole; faction?: Faction; selfSeatId?: string; seats: readonly Seat[]; guest?: boolean; onDone(): void;
 }) {
   const cardBacks = useCardBacks(!guest);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -261,7 +261,7 @@ export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
                 <span className={`deal-front__meta deal-front__meta--${side}`}>
                   <span className="deal-front__side">{side === 'evil' ? '邪恶阵营' : '善良阵营'}</span>
                   <span className="deal-front__sep" aria-hidden="true" />
-                  <span>{CATEGORY_NAMES[role.category]}</span>
+                  <span>{ROOM_CATEGORY_NAMES[role.category]}</span>
                 </span>
                 <span className="deal-front__mark" aria-hidden="true" />
               </span>

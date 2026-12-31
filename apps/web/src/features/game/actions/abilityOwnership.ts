@@ -1,4 +1,5 @@
-import { roleById, ROLES } from '../../../shared/roles/catalog';
+import { ROLES } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { isStoryteller, type NightAction, type RoomSnapshot, type SecretSeat } from '../model';
 
 const normalize = (id?: string) => (id ?? '').replaceAll('-', '').toLowerCase();
@@ -24,8 +25,8 @@ function canUseExtraAbility(ownerRoleId: string, abilityRoleId: string, knownExt
   if (knownExtraRoles?.some(id => normalize(id) === normAbility)) return true;
   const normOwner = normalize(ownerRoleId);
   if (ABILITY_GAINING_ROLES.has(normOwner)) return true;
-  const owner = roleById(ownerRoleId);
-  const ability = roleById(abilityRoleId);
+  const owner = roomRoleById(ownerRoleId);
+  const ability = roomRoleById(abilityRoleId);
   if (normOwner === 'lunatic' && ability?.category === 'demon') return true;
   return owner?.category === 'demon' && (ability?.category === 'townsfolk' || ability?.category === 'outsider');
 }
@@ -38,11 +39,11 @@ export function resolveOwnerRoleId(
 ): string | undefined {
   if (!action.roleId || action.roleId.startsWith('__') || action.grantedByOther) return undefined;
   if (action.information && (!action.information.sourceRoleId || action.information.sourceLabel || NON_ABILITY_NOTICES.has(action.information.messageType))) return undefined;
-  if (!roleById(action.roleId)) return undefined;
+  if (!roomRoleById(action.roleId)) return undefined;
   const ownerRoleId = action.ownerRoleId ?? (secretSeats
     ? secretSeats.find(seat => seat.id === action.actorId)?.trueRole
     : selfRoleId);
-  if (!ownerRoleId || !roleById(ownerRoleId) || normalize(ownerRoleId) === normalize(action.roleId)) return undefined;
+  if (!ownerRoleId || !roomRoleById(ownerRoleId) || normalize(ownerRoleId) === normalize(action.roleId)) return undefined;
   if (secretSeats && isPerceivedOwner(ownerRoleId)) return ownerRoleId;
   if (!canUseExtraAbility(ownerRoleId, action.roleId, knownExtraRoles)) return undefined;
   return ownerRoleId;
@@ -69,6 +70,6 @@ export function resolveAbilityOwnership(action: NightAction, snapshot: RoomSnaps
   return {
     headerRoleId: ownerRoleId,
     ...(isPerceivedOwner(ownerRoleId) && isStoryteller(snapshot)
-      ? { perceivedRoleId: action.roleId } : { usingAbilityRoleId: roleById(action.roleId)?.id ?? action.roleId }),
+      ? { perceivedRoleId: action.roleId } : { usingAbilityRoleId: roomRoleById(action.roleId)?.id ?? action.roleId }),
   };
 }

@@ -1,6 +1,7 @@
 export * from './version.js';
 export * from './dto/account.js';
 export * from './dto/room.js';
+export * from './dto/table.js';
 export * from './dto/preparation.js';
 export * from './dto/game.js';
 export * from './dto/chat.js';

@@ -4,6 +4,14 @@ import { atheistInformation } from '../atheist/information.js';
 
 export const informationOverride = atheistInformation;
 
+export function accurateInformation(ctx: PluginContext) {
+  const source = ctx.gameFlags?.get('accurateInformation:' + ctx.self.seat);
+  if (!source || typeof source !== 'object' || !('seat' in source) || typeof source.seat !== 'number'
+    || typeof source.role !== 'string' || typeof source.instance !== 'string'
+    || source.entry !== (ctx.table?.entry(ctx.self.seat) ?? 0)) return false;
+  return ctx.abilityIsEffective({ seat: source.seat, alive: true }, source.role, source.instance);
+}
+
 /** A storyteller's Demon ability can trigger a reading without any player being the killer. */
 export function demonKillerSeat(ctx: PluginContext, event: DeathEvent) {
   if (!event.tags.includes('demon-ability')) return;

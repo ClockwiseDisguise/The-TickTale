@@ -1,3 +1,4 @@
+import { canJoinRunningRoom, supportsTable } from '../table/roster.js';
 import type { AccountId, RoomId } from '@ticktale/core';
 import { aiSeatProfiles } from '../ai-profiles.js';
 import { assertAiSpeechConfig, copyAiSpeechConfig, DEFAULT_AI_SPEECH_CONFIG, sameAiSpeechConfig } from '../ai-speech.js';
@@ -32,7 +33,7 @@ function seatRange(room: Room): { readonly min: number; readonly max: number } {
 
 function resizeSeats(room: Room, seatCount: number) {
   const occupied = room.members.flatMap(member =>
-    !member.ai && member.seat !== null && member.seat > seatCount ? [member.seat] : []).sort((a, b) => a - b);
+    !member.ai && member.seat !== null && member.seat <= room.seatCount && member.seat > seatCount ? [member.seat] : []).sort((a, b) => a - b);
   if (occupied.length) {
     throw new RoomError('invalid-player-count', `seats ${occupied.join(', ')} are occupied; move those players before reducing seats`);
   }
@@ -66,7 +67,9 @@ export function createRoomPreparation(deps: PreparationDeps, rooms: RoomTransact
   });
 
   return {
-    leave: (id, actorId) => change(id, (room) => {
+    leave: (id, actorId) => changeIn(loadReadable, id, (room) => {
+      if (!canJoinRunningRoom(room) || !supportsTable(deps.registry) ||
+          !room.members.some(m => m.accountId === actorId && m.seat === null)) assertRoomAction(room, 'lobby');
       requireHumanMember(room, actorId);
       if (room.members.every(member => member.accountId === actorId || member.ai)) {
         transitionRoom(room, 'close');
@@ -76,8 +79,9 @@ export function createRoomPreparation(deps: PreparationDeps, rooms: RoomTransact
       if (room.hostId === actorId) throw new RoomError('must-transfer-host', 'transfer host authority before leaving');
       if (isHumanStoryteller(room, actorId)) throw new RoomError('must-transfer-storyteller', 'transfer storyteller authority before leaving');
       room.members = room.members.filter((member) => member.accountId !== actorId);
+      if (room.table) room.table.requests = room.table.requests.filter(id => id !== actorId);
       return true;
-    }),
+    }, undefined, true),
     sit: (id, actorId, seat) => change(id, (room) => takeSeat(room, actorId, seat)),
     stand: (id, actorId) => change(id, (room) => leaveSeat(room, actorId)),
     assignSeat: (id, actorId, targetId, seat) => change(id, (room) => {

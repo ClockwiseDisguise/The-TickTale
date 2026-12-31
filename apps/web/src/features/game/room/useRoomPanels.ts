@@ -33,7 +33,10 @@ export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport
     if (host) return defaultTab;
     return initialViewer === 'storyteller' || aiHostSettings || speechHost ? 'settings' : 'role';
   });
-  const [mobileView, setMobileView] = useState<'table' | 'dynamic'>(() => snapshot.phase === 'setup' && initialViewer !== 'storyteller' && !snapshot.isRoomHost ? 'table' : 'dynamic');
+  const [mobileView, setMobileView] = useState<'table' | 'dynamic'>(() => {
+    if (snapshot.viewer === 'spectator' && (snapshot.extras?.canRequest || snapshot.extras?.requested)) return 'table';
+    return snapshot.phase === 'setup' && initialViewer !== 'storyteller' && !snapshot.isRoomHost ? 'table' : 'dynamic';
+  });
   const dynamicTab = liveSettingsOpen ? 'settings' : isCompactViewport && snapshot.viewer === 'spectator' && !['vote', 'chat', 'logs', 'settlement'].includes(requestedDynamicTab) ? 'vote' : requestedDynamicTab;
   const [retainedTabs, setRetainedTabs] = useState<RoomTab[]>([]);
   useEffect(() => {

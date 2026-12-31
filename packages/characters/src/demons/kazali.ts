@@ -2,17 +2,18 @@ import {baseSetupComposition, RoleChangeError, type NightContext, type PluginCon
 import {defineCharacter, characterName} from '../define-character.js';
 import {confirmAction, impaired, playerRef} from '../ability/ability.js';
 import {kazaliFeasibleMinionChoices, kazaliMinionChoices} from '../interactions/kazali/marionette.js';
+import {roleChangePlayers} from '../ability/role-mutation.js';
 
 async function assign(ctx: PluginContext): Promise<void> {
   if (!ctx.inPreSetup || ctx.ability.mode !== 'actual' || ctx.state.kazaliAssigned === true) return;
-  const count = baseSetupComposition(ctx.players.length)?.minion;
+  const count = baseSetupComposition(roleChangePlayers(ctx).length)?.minion;
   if (count === undefined) throw new Error('卡扎力：人数没有基础爪牙配比');
   await ctx.action.run('assignMinions', async () => {
     for (;;) {
       const players = {
         choiceOperation: 'assign' as const, count,
         prompt: count === 1 ? '请选择一名玩家并指定其爪牙角色。' : `请选择 ${count} 名玩家，并为每人指定不同的爪牙角色。`,
-        candidates: ctx.players.filter(player => player.seat !== ctx.self.seat && player.alignment === 'good').map(playerRef),
+        candidates: roleChangePlayers(ctx).filter(player => player.seat !== ctx.self.seat && player.alignment === 'good').map(playerRef),
       };
       const minions = ctx.scriptRoles.filter(role => role.team === 'minion').map(role => ({...role, name: characterName(role.id) ?? role.id}));
       const assignment = await ctx.choose.assignRoles?.(players, target => kazaliMinionChoices(ctx, target, minions));

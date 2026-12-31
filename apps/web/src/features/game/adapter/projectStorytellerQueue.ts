@@ -20,7 +20,7 @@ export function setupQueueGroup(summary: Scheduled, schedule: readonly Scheduled
 
 /** The authoritative schedule supplies future slots; card receipts supply only their progress. */
 export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial<Pick<GameDto, 'players'>>, cards: readonly NightAction[], round: number,
-  uiRole: (id: string | undefined) => string): NightAction[] {
+  uiRole: (id: string | undefined) => string, seatId: (seat: number) => string = String): NightAction[] {
   // A dusk ruling can still belong to D(n) after the clock has moved to N(n+1).
   // Only a live decision can cross that boundary. Never pull in its old history.
   const scheduled = game.actions.filter(summary => summary.night === round && !summary.id.startsWith('decision-action:'));
@@ -29,7 +29,7 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
   const current = cards.filter(card => card.round === round || !!card.decision).map(card => {
     if (!card.parentActionId || card.phaseKey !== `N${round}`
       || !game.actions.some(old => old.id === card.groupId && old.night < round)) return card;
-    const slot = scheduled.find(item => !item.setup && String(item.actorSeat) === card.actorId
+    const slot = scheduled.find(item => !item.setup && seatId(item.actorSeat) === card.actorId
       && uiRole(item.roleId) === card.roleId && item.state !== 'queued' && item.state !== 'skipped');
     return slot ? { ...card, groupId: slot.id } : card;
   });
@@ -70,7 +70,7 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
   for (const card of current) {
     if (used.has(card.id) || !card.preparation) continue;
     used.add(card.id);
-    const slots = scheduled.filter(slot => !slot.setup && String(slot.actorSeat) === card.actorId && uiRole(slot.roleId) === card.roleId);
+    const slots = scheduled.filter(slot => !slot.setup && seatId(slot.actorSeat) === card.actorId && uiRole(slot.roleId) === card.roleId);
     if (slots.length === 1) {
       const groupId = slots[0]!.id;
       const choices = beforeSlot.get(groupId) ?? [];
@@ -89,14 +89,14 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
     const roleId = summary.setup ? setupRole[summary.setup.kind] : uiRole(summary.roleId);
     const placeholder: NightAction = {
       id: summary.id, groupId: summary.id, actionId: summary.id, phaseKey: `N${summary.night}`, round: summary.night,
-      actorId: String(summary.actorSeat), roleId, mode: 'M3', stage: 'complete',
+      actorId: seatId(summary.actorSeat), roleId, mode: 'M3', stage: 'complete',
       status: summary.state === 'queued' ? 'waiting' : summary.state === 'skipped' ? 'skipped'
         : ['running', 'choosing', 'submitted'].includes(summary.state) ? 'active' : 'done',
-      targets: summary.targets.map(String), roleTargets: summary.roleTargets.map(uiRole),
+      targets: summary.targets.map(seatId), roleTargets: summary.roleTargets.map(uiRole),
       targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [], canAnswer: false,
       result: summary.state === 'queued' ? '尚未开始' : summary.state === 'skipped' ? '已跳过'
         : ['running', 'choosing', 'submitted'].includes(summary.state) ? '进行中' : '已结算',
-      ...(summary.setup ? { recipientIds: summary.setup.recipientSeats.map(String) } : {}),
+      ...(summary.setup ? { recipientIds: summary.setup.recipientSeats.map(seatId) } : {}),
     };
     if (summary.setup) {
       // Keep the real payload for each recipient until the timeline groups the send.
@@ -105,7 +105,7 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
       const steps = children.filter(card => card.decision || card.information || card.cardStage === 'failed'
         || card.effects?.length || card.targets.length || card.roleTargets.length
         || card.decisionType && (!delivered || !['recognition', 'bluffs'].includes(card.decisionType)));
-      const assignment = summary.setup.kind === 'demonBluffs' ? assignments.find(card => card.actorId === String(summary.actorSeat)) : undefined;
+      const assignment = summary.setup.kind === 'demonBluffs' ? assignments.find(card => card.actorId === seatId(summary.actorSeat)) : undefined;
       if (!children.length && placeholder.status === 'skipped') continue;
       const group = setupQueueGroup(summary, scheduled, uiRole, game.players?.find(player => player.seat === summary.actorSeat)?.role);
       if (!steps.length) steps.push(children.at(-1) ?? placeholder);
@@ -113,7 +113,7 @@ export function projectStorytellerQueue(game: Pick<GameDto, 'actions'> & Partial
         result.push({ ...step, ...group, ...(assignment?.groupId ? { groupId: assignment.groupId } : {}),
           displayId: step === steps[0] ? summary.id : step.id, roleId,
           status: steps.length === 1 ? placeholder.status : step.status,
-          actorId: String(summary.actorSeat), recipientIds: summary.setup.recipientSeats.map(String) });
+          actorId: seatId(summary.actorSeat), recipientIds: summary.setup.recipientSeats.map(seatId) });
       }
     } else if (children.length) {
       // A triggered ability can require a different player to act during this

@@ -39,6 +39,7 @@ export function createChooseContext(
   concealSource = false,
   publiclyAlive?: () => readonly number[],
   masked = false,
+  tableChoices?: (candidates: readonly PlayerRef[]) => readonly PlayerRef[],
 ): ChooseContext {
   const originals = new WeakMap<PlayerRef, PlayerRef>();
   async function openPlayerChoice(
@@ -48,7 +49,8 @@ export function createChooseContext(
     rolesFor?: (target: PlayerRef) => readonly Role[],
   ): Promise<{ targets: readonly PlayerRef[]; role?: Role; roles?: readonly Role[] }> {
     const policies = interactions?.();
-    const legal = policies?.playerChoiceCandidates({ candidates: options.candidates, count: requested.max }) ?? options.candidates;
+    const pool = tableChoices?.(options.candidates) ?? options.candidates;
+    const legal = policies?.playerChoiceCandidates({ candidates: pool, count: requested.max }) ?? pool;
     const query = { chooserSeat: self.seat, candidates: legal, count: requested.max };
     const requiredSeats = policies?.requiredPlayerSeats(query) ?? [];
     // Player choices here are fixed-size, with an optional pass. A required seat rules out passing.

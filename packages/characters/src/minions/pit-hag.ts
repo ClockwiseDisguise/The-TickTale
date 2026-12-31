@@ -1,6 +1,7 @@
 import { choosePlayerAndRole, confirmAction, impaired, playerRef } from '../ability/ability.js';
 import { characterName, defineCharacter } from '../define-character.js';
 import { creationCandidates } from '../interactions/leviathan/creation.js';
+import { roleChangePlayers } from '../ability/role-mutation.js';
 
 /** New roles retain the player's alignment; dead characters are still in play. */
 export const pitHag = defineCharacter('pithag', '麻脸巫婆', {
@@ -9,9 +10,10 @@ export const pitHag = defineCharacter('pithag', '麻脸巫婆', {
     onNight: async ctx => {
       await ctx.action.run('transform', async () => {
         const roles = creationCandidates(ctx);
-        if (!roles.length || !ctx.players.length) return;
+        const players = roleChangePlayers(ctx);
+        if (!roles.length || !players.length) return;
         const { target, role } = await choosePlayerAndRole(ctx.choose,
-          { prompt: '请选择一名玩家和要变成的角色。', candidates: ctx.players.map(playerRef) },
+          { prompt: '请选择一名玩家和要变成的角色。', candidates: players.map(playerRef) },
           { prompt: '请选择希望对方变成的角色。', candidates: roles.map(role => ({ ...role, name: characterName(role.id) ?? role.id })) });
         const duplicate = ctx.players.some(player => player.role === role.id)
           && !ctx.interactions.allowsDuplicateRole({ target, role: role.id });

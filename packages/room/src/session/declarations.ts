@@ -320,6 +320,12 @@ export function createSessionDeclarations(runtime: SessionRuntime, deps: Pick<Ga
   }
 
   return {
+    releaseSeat(seat: number) {
+      declarationReviewResults.delete(seat);
+      const prefix = seat + ':';
+      for (const cache of [declarationUses, declarationIntents, abilityIntents])
+        for (const key of cache.keys()) if (key.startsWith(prefix)) cache.delete(key);
+    },
     get inProgress() { return declarationInProgress; },
     get ballotDeclaration() { return ballotDeclaration; },
     canInterruptDeclaration, supportsDeclarationInterrupt, interruptDeclaration,

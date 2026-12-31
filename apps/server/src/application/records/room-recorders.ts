@@ -19,7 +19,12 @@ export function createRoomRecorders(services: AccountServices, now: () => number
   const persistent = create(services);
   const temporary = new Map<string, ReturnType<typeof create>>();
   const forGame = (id: string) => temporary.get(id) ?? persistent;
+  const joinedGuests = new Set<string>();
   const observer: RoomArchiveObserver = {
+    admitted(id, member) {
+      if (member.guest) joinedGuests.add(id);
+      forGame(id).archive.observer.admitted?.(id, member);
+    },
     interrupted: id => forGame(id).archive.observer.interrupted(id),
     journal: (id, entries) => forGame(id).archive.observer.journal(id, entries),
     players: (id, players) => forGame(id).archive.observer.players(id, players),
@@ -65,7 +70,9 @@ export function createRoomRecorders(services: AccountServices, now: () => number
     async dispose() {
       await Promise.all([persistent, ...temporary.values()].map(store => store.archive.dispose()));
       temporary.clear();
+      joinedGuests.clear();
     },
   };
-  return { archive, traces, isGuest: (id: string) => temporary.has(id), release: (id: string) => temporary.delete(id) };
+  return { archive, traces, isGuest: (id: string) => temporary.has(id) || joinedGuests.has(id),
+    release: (id: string) => { joinedGuests.delete(id); temporary.delete(id); } };
 }

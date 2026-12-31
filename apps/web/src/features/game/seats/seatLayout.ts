@@ -21,7 +21,16 @@ export function circularSeatLayout(count: number, availableWidth: number, availa
     width, height, seatSize: 0, labelWidth: 0, labelHeight: 0, center: { x: width / 2, y: height / 2 }, numberRadius: 0,
     nameFont: 15, roleFont: 13, numberFont: 16, dense: false, positions: [],
   };
+  // 魔典有时只公开一席，使用双座的首位，避免横纵跨度同时为零。
+  if (count === 1) {
+    const pair = circularSeatLayout(2, width, height, mobile);
+    return { ...pair, positions: pair.positions.slice(0, 1) };
+  }
   const compact = width < 440;
+  // 9–12 人时下方两行标签先于头像发生碰撞。按人数收窄昵称，给头像保留更多空间。
+  const medium = count >= 9 && count <= 12;
+  const narrow = mobile && compact;
+  const inset = medium ? 12 : 16;
   const units = Array.from({ length: count }, (_, index) => {
     const angle = index * Math.PI * 2 / count;
     return { x: Math.sin(angle), y: -Math.cos(angle) };
@@ -31,15 +40,17 @@ export function circularSeatLayout(count: number, availableWidth: number, availa
   const minY = Math.min(...units.map(unit => unit.y));
   const maxY = Math.max(...units.map(unit => unit.y));
   function attempt(seatSize: number): SeatLayout | undefined {
-    const dense = count >= 10 || seatSize < 64;
+    const dense = count >= 9 || seatSize < 64;
     const tight = seatSize < 40;
-    const nameFont = compact ? dense ? 12 : 14 : tight ? 12 : dense ? 13 : 15;
+    const nameFont = medium ? narrow ? 11.75 - (count - 9) * .25 : Math.max(12, 13 - (count - 9) * .5)
+      : compact ? dense ? 12 : 14 : tight ? 12 : dense ? 13 : 15;
     const roleFont = dense ? 12 : 13;
-    const labelHeight = tight || compact && dense ? 28 : dense ? 32 : 44;
-    const labelWidth = Math.min(compact ? 100 : 124, Math.max(tight ? 36 : dense ? compact ? 40 : 44 : 64, seatSize + 8));
+    const labelHeight = medium ? compact ? 25 : 28 : tight || compact && dense ? 28 : dense ? 32 : 44;
+    const labelWidth = medium ? Math.max(compact ? 36 : 40, seatSize + 12 - count)
+      : Math.min(compact ? 100 : 124, Math.max(tight ? 36 : dense ? compact ? 40 : 44 : 64, seatSize + 8));
     const labelTail = 4 + labelHeight;
     // Reserve the bottom label before sizing the circle, including odd-count extents.
-    const radius = Math.min((width - Math.max(seatSize, labelWidth) - 16) / (maxX - minX), (height - seatSize - labelTail - 16) / (maxY - minY));
+    const radius = Math.min((width - Math.max(seatSize, labelWidth) - inset) / (maxX - minX), (height - seatSize - labelTail - inset) / (maxY - minY));
     if (radius <= 0 || count > 1 && 2 * radius * Math.sin(Math.PI / count) < seatSize + 4) return undefined;
     const center = { x: width / 2 - radius * (minX + maxX) / 2, y: (height - labelTail) / 2 - radius * (minY + maxY) / 2 };
     const seats = units.map(unit => ({ x: width / 2 + radius * (unit.x - (minX + maxX) / 2), y: (height - labelTail) / 2 + radius * (unit.y - (minY + maxY) / 2) }));
@@ -65,7 +76,7 @@ export function circularSeatLayout(count: number, availableWidth: number, availa
     };
   }
   const maximumSeat = compact ? 88 : count <= 7 ? 116 : count <= 9 ? 104 : count <= 12 ? 88 : 80;
-  for (let size = maximumSeat; size >= 12; size -= 2) {
+  for (let size = maximumSeat; size >= 12; size -= medium ? 1 : 2) {
     const layout = attempt(size);
     if (layout) return layout;
   }

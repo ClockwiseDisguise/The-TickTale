@@ -155,6 +155,7 @@ export function informationText(message: GameInformation, recipient?: number, re
       return `${name(message.demon.seat)}是恶魔，${others.length ? `同伴爪牙是${names(others)}` : '场上没有其他爪牙'}`;
     }
     case 'demonBluffs': return message.bluffs.length ? `伪装角色是${message.bluffs.map(journalRoleName).join('、')}` : '未提供伪装角色';
+    case 'tableNotice': return message.text;
     default: return unhandledInformation(message);
   }
 }

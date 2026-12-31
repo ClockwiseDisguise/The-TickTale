@@ -1,13 +1,14 @@
 import type { PlayerRef, PluginContext } from '@ticktale/core';
 import { impaired, playerRef } from '../ability/ability.js';
 import { defineCharacter } from '../define-character.js';
+import { roleChangePlayers } from '../ability/role-mutation.js';
 
 async function succeed(ctx: PluginContext): Promise<void> {
   // onDeath 的真实上下文已是死亡状态，不能用 ability.active 否定死亡能力。
   if (impaired(ctx)) return;
   await ctx.action.run('succession', async () => {
     const candidates: PlayerRef[] = [];
-    for (const player of ctx.players) {
+    for (const player of roleChangePlayers(ctx)) {
       if (player.alive && player.seat !== ctx.self.seat && player.role !== 'farmer'
         && (await ctx.registration.identity(player, 'alignment', 'selectedRole')).alignment === 'good') candidates.push(playerRef(player));
     }

@@ -24,7 +24,7 @@ function countVote(game: GameDto, after: GameDto) {
 
 export function isGameStep(op: SimulationOperation) {
   return op.type === 'finishVote' || op.type === 'group' || op.type === 'progress' ||
-    ('request' in op && ['game.command', 'decision.answer', 'vote.set', 'vote.advance', 'grimoire.finish'].includes(op.request.type));
+    ('request' in op && ['room.tableAction', 'game.command', 'decision.answer', 'vote.set', 'vote.advance', 'grimoire.finish'].includes(op.request.type));
 }
 
 /** 回放到计时边界时必须仍能重做原决定，不能让计时结算越过目标。魔典授权会重新签发。 */
@@ -92,13 +92,22 @@ export function describeStep(step: number, op: SimulationOperation, before: Snap
     entry.label = join(actor, req.payload.raised || req.payload.votes ? '举手' : '放手');
   } else if (req?.type === 'grimoire.finish') {
     entry.label = join(seat(game.grimoire?.actorSeat), '结束魔典展示');
+  } else if (req?.type === 'room.tableAction') {
+    const action = req.payload.action;
+    const traveler = 'id' in action && before.room.extras?.travelers.find(t => t.id === action.id);
+    entry.label = ({
+      admit: '旅行者入场', depart: '旅行者离场', move: '移动旅行者', edit: '更换旅行者角色',
+      request: '申请成为旅行者', withdraw: '撤回旅行者申请', fabled: '调整传奇',
+      exile: '发起流放', support: '记录流放支持', settleExile: '结算流放',
+    })[action.kind];
+    if (traveler) entry.detail = seat(traveler.seat);
   } else if (req?.type === 'game.command') {
     const command = req.payload.command;
     entry.label = join(actor, commands[command.type]);
     switch (command.type) {
       case 'enterDay': entry.caution = 'public'; break;
       case 'enterNight': if (game.lifecycle === 'ready') entry.label = '进入首夜'; break;
-      case 'nominate': entry.label = actor + ' 提名 ' + seat(command.nominee); break;
+      case 'nominate': entry.label = (actor || seat(0)) + ' 提名 ' + seat(command.nominee); break;
       case 'startVote': entry.detail = countVote(game, after); break;
       case 'execute': entry.detail = seat(game.pendingExecution) || '无人处决'; break;
       case 'reviewDeclaration': entry.detail = join(seat(command.actor), command.allow ? '通过' : '驳回'); break;

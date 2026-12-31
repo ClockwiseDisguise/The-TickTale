@@ -21,6 +21,7 @@ export const roomInvitePreviewSchema = z.strictObject({
   id: roomCodeSchema, title: roomSummarySchema.shape.title,
   memberCount: roomSummarySchema.shape.memberCount, memberLimit: memberLimitSchema,
   hasKey: z.boolean(), allowGuests: z.boolean(), bypass: z.boolean(), status: roomStateSchema,
+  canRequest: z.literal(true).optional(),
 });
 export type RoomInvitePreviewDto = z.infer<typeof roomInvitePreviewSchema>;
 

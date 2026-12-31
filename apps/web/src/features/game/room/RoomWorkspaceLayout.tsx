@@ -229,7 +229,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
           </div>
         </section>
       </div>
-      {showSelectionDock && selection && <MobileSelectionDock selection={selection} names={selectionNames} onCancel={cancelSelection}
+      {showSelectionDock && selection && !selection.placement && <MobileSelectionDock selection={selection} names={selectionNames} onCancel={cancelSelection}
         onReturn={() => { if (selectionReady(selection)) finishSelection(true); }} />}
       {active && isCompactViewport && <PrivateVoicePanel invitationsOnly />}
       {active && isCompactViewport && <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}

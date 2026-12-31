@@ -3,7 +3,7 @@ import type { RoomChat } from './chat/transport';
 import type { InformationChoice, NightInformation } from './night/types';
 export type { Category } from '../../shared/roles/catalog';
 import type { AiSpeechConfigDto, ConfigurationDto, DecisionDto, GameDto, RoleDto, ScriptDto, CardContentDto, PhaseCompletionDto } from '@ticktale/protocol';
-import type { JournalEntry } from '@ticktale/core';
+import type { JournalEntry, TableExtras } from '@ticktale/core';
 import type { Command, CommandType, DayClaimCommand, DecisionAnswer, DeclarationRegistration, Faction } from './commands';
 export type { Command, CommandType, DayClaimCommand, DecisionAnswer, DeclarationRegistration, Faction };
 type Mode = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6' | 'M7';
@@ -42,6 +42,7 @@ export interface VoteResult { actorId?: string; targetId: string; votes?: number
 export interface SelfRole { roleId: string; abilityRoleId?: string; abilityRoleIds?: string[]; faction: Faction; remaining?: number; evilInfo?: string[] }
 export interface RoomMember { id: string; name: string; guest?: true; avatar?: string; avatarFrameId?: string; bubbleThemeId?: string; aiControlled?: boolean; personaId?: string; seat: number | null; host: boolean; storyteller: boolean; self: boolean }
 export interface GameSnapshot {
+  extras?: TableExtras;
   confirmRoutineActions?: boolean;
   phaseCompletions?: PhaseCompletionDto[];
   unifiedActions?: true;

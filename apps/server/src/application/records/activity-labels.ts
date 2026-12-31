@@ -8,7 +8,7 @@ const manual = new Set<ClientRequest['type']>([
   'room.ban', 'room.unban', 'room.rename', 'room.setKey',
   'room.setVisibility', 'room.setSeatCount', 'room.setDeliveryDelay', 'room.setAiSpeech',
   'room.addAiAtSeat', 'room.clearAiSeats', 'room.fillAiSeats', 'room.setAiPersona',
-  'room.addSeat', 'room.removeSeat', 'room.setScript',
+  'room.addSeat', 'room.removeSeat', 'room.setScript', 'room.tableAction',
   'room.setTime', 'room.setRoutineConfirmation', 'decision.answer', 'decision.abandon',
   'vote.advance', 'storyteller.control', 'storyteller.retry', 'grimoire.open',
   'grimoire.close', 'grimoire.finish', 'chat.send', 'game.start',

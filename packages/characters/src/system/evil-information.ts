@@ -66,7 +66,7 @@ export const evilInformation: SystemAbility = {
     const participants = view.players.filter(player => player.team !== 'traveler');
     const requests = view.requests.filter(request => request.systemId === 'system-evil-information'
       && request.key === 'recognition' && request.night === view.nightNumber);
-    if ((view.nightNumber !== 1 && !requests.length) || participants.length < 7) return [];
+    if ((view.nightNumber !== 1 && !requests.length) || (participants.length < 7 && !view.recognizeSmallGames)) return [];
     const demons = seats(view.players, 'demon');
     const minions = seats(view.players, 'minion');
     const plans: SystemNightPlan[] = [];

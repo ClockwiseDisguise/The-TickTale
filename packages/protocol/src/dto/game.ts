@@ -298,6 +298,7 @@ export const gameSchema = z.strictObject({
   phase: z.enum(['day', 'night']), dayNumber: z.number().int().nonnegative(),
   dayStage: z.enum(['chat', 'nominations', 'accepting', 'debate', 'vote', 'execution', 'complete']).optional(),
   pendingNomination: z.strictObject(nominationSeats).optional(),
+  nominationCandidates: z.array(nomineeSchema).max(21).optional(),
   phaseDeadline: timestampSchema.optional(),
   players: z.array(playerSchema).max(20),
   self: z.strictObject({ dayPolicy: publicDayPolicySchema.optional(), nominationCandidates: z.array(nomineeSchema).max(21).optional(), dayAbilities:z.array(dayAbilitySchema).max(100).optional(), usedDeclarationsToday: z.array(z.string().min(1).max(100)).optional(), completedDeclarationIntents: z.array(z.string()).optional(), remaining: z.number().int().nonnegative().safe().optional(), seat: seatSchema, role: identifierSchema.nullable(), alignment: z.enum(['good', 'evil']).nullable() }).optional(),
@@ -312,7 +313,8 @@ export const gameSchema = z.strictObject({
 }).superRefine((game, ctx) => {
   const seats = new Set(game.players.map(player => player.seat));
   const isTarget = (seat: number) => seat === STORYTELLER_SEAT || seats.has(seat);
-  const hasNominationSeats = (nomination: { nominator: number; nominee: number }) => seats.has(nomination.nominator) && isTarget(nomination.nominee);
+  const hasNominationSeats = (nomination: { nominator: number; nominee: number }) => isTarget(nomination.nominator) && isTarget(nomination.nominee)
+    && !(nomination.nominator === STORYTELLER_SEAT && nomination.nominee === STORYTELLER_SEAT);
   if (game.voting?.writePaused && (game.phase !== 'day' || game.lifecycle !== 'running'
     || !game.self || game.voting.order.indexOf(game.self.seat) < game.voting.cursor)) {
     ctx.addIssue({ code: 'custom', message: 'inconsistent private ballot availability' });
@@ -326,7 +328,10 @@ export const gameSchema = z.strictObject({
     || (game.phase === 'day' && game.dayNumber < 1)
     || (game.lifecycle === 'ended' && game.verdict === null)
     || game.self?.nominationCandidates?.some(seat => !isTarget(seat))
-    || game.nominations.some(nomination => !hasNominationSeats(nomination))
+    || game.nominationCandidates?.some(seat => !isTarget(seat))
+    // 已结算的提名可能由已离场的旅行者发起，保留历史票数。当前提名和投票仍要求在场。
+    || game.nominations.some(({ nominator, nominee }) => !isTarget(nominee)
+      || (nominator === STORYTELLER_SEAT && nominee === STORYTELLER_SEAT))
     || (game.pendingNomination && !hasNominationSeats(game.pendingNomination))
     || (game.voting && (!hasNominationSeats(game.voting) || game.voting.order.some(seat => !seats.has(seat))))
     || (game.pendingExecution !== null && !game.nominations.some(nomination => nomination.nominee === game.pendingExecution && nomination.result === 'passed'))) {

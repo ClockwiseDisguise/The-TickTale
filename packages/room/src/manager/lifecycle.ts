@@ -2,6 +2,7 @@ import type { AccountId, GameId, GameViewer, RoomId } from '@ticktale/core';
 import { roomAdminSummary, type RoomAdministration } from '../administration.js';
 import type { ChatLog } from '../chat-log.js';
 import { createRoomCommandQueue } from '../command-queue.js';
+import { reconcileLobby } from '../table/roster.js';
 import { RoomError } from '../errors.js';
 import type { FinishedGamePlayer } from '../game-outcome.js';
 import type { GameSession } from '../game-session.js';
@@ -49,6 +50,7 @@ export function roomOperation<T>(start: (accept: (gameId: GameId) => void) => Pr
 /** 房间写队列、进程内会话及回收策略只在此处持有，调用方通过注册与回收操作变更会话。 */
 export function createRoomLifecycle(deps: LifecycleDeps) {
   const queue = deps.queue ?? createRoomCommandQueue();
+  const waitingRoom = createRoomCommandQueue();
   const invitations = createRoomInvitations(deps.inviteToken);
   const sessions = new Map<RoomId, GameSession>();
   const initialRoster = new WeakMap<GameSession, { members: Room['members']; starter: RoomActor }>();
@@ -140,13 +142,18 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
     id: RoomId,
     mutate: RoomMutation,
     afterSave?: () => void,
+    membershipOnly = false,
   ): Promise<RoomView> => {
     // Reject against authoritative state before joining a writer that may be
     // suspended on a decision. A reserved startup may not have saved playing yet.
     const observed = await load(id);
-    if (writers.has(id)) throw new RoomError('game-busy', 'room writer is unavailable');
-    return queue.run(id, async () => {
+    // An engine command can suspend on a human decision. Only unseated membership
+    // and applications can use the separate queue, never a live table mutation.
+    const waiting = membershipOnly && observed.status === 'playing' && sessions.get(id)?.initialized;
+    if (!waiting && writers.has(id)) throw new RoomError('game-busy', 'room writer is unavailable');
+    const write = async () => {
       const current = await load(id);
+      if (waiting && current.status !== 'playing') throw new RoomError('game-ended', 'game has ended');
       if (current.instanceId !== observed.instanceId) throw new RoomError('room-not-found', 'room has been replaced');
       const draft = cloneRoom(current);
       const now = Math.max(readRoomTime(deps.now), current.updatedAt);
@@ -164,6 +171,7 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
         notify(id);
         return roomView(draft);
       }
+      reconcileLobby(current, draft);
       stamp(draft, current, now);
       if (draft.keyHash !== current.keyHash) draft.keyVersion = draft.version;
       if (!await deps.repository.save(draft, current.version)) {
@@ -175,7 +183,9 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
       afterSave?.();
       notify(id);
       return roomView(draft);
-    });
+    };
+    if (waiting) return waitingRoom.run(id, write);
+    return queue.run(id, () => observed.status === 'playing' ? waitingRoom.run(id, write) : write());
   };
   const change = (id: RoomId, mutate: RoomMutation): Promise<RoomView> =>
     changeIn(loadLobby, id, mutate);
@@ -255,21 +265,30 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
     }
   };
   const finishRoom = async (id: RoomId, session: GameSession): Promise<RoomView> => {
-    const latest = await find(id);
     const verdict = session.state.verdict;
     if (deps.onGameFinished && !verdict) throw new RoomError('invalid-game', 'ended game has no verdict');
-    const draft = cloneRoom(latest);
-    transitionRoom(draft, 'finish');
-    const endedAt = Math.max(readRoomTime(deps.now), latest.updatedAt);
-    stamp(draft, latest, endedAt);
-    if (!await deps.repository.save(draft, latest.version)) throw new RoomError('version-conflict', 'room changed; reload before retrying');
+    // A late application must not race the final save and leave an ended session in a playing room.
+    const { latest, draft, endedAt } = await waitingRoom.run(id, async () => {
+      const latest = await find(id);
+      const draft = cloneRoom(latest);
+      transitionRoom(draft, 'finish');
+      if (draft.table) {
+        draft.table.requests = [];
+        delete draft.table.exile;
+      }
+      const endedAt = Math.max(readRoomTime(deps.now), latest.updatedAt);
+      stamp(draft, latest, endedAt);
+      if (!await deps.repository.save(draft, latest.version)) throw new RoomError('version-conflict', 'room changed; reload before retrying');
+      return { latest, draft, endedAt };
+    });
     nextReclaimAt = Math.min(nextReclaimAt, endedAt + finishedRoomTtlMs);
     notify(id);
     // 先停掉在途模型请求，再交给宿主落战绩；清理失败不能让已提交的终局回滚。
     runHook(() => deps.onRoomEnded?.(id, session.gameId));
     if (deps.onGameFinished && verdict) {
       const players = session.state.players.flatMap<FinishedGamePlayer>(player => {
-        const member = initialRoster.get(session)?.members.find(candidate => candidate.seat === player.seat);
+        const member = player.seat > latest.seatCount ? latest.members.find(candidate => candidate.seat === player.seat)
+          : initialRoster.get(session)?.members.find(candidate => candidate.seat === player.seat);
         return member ? [{
           accountId: member.accountId,
           ...(member.ai ? { ai: true as const } : {}),
@@ -293,10 +312,10 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
     }
     return roomView(draft);
   };
-  const rollbackStart = async (id: RoomId, playing: Room): Promise<void> => {
+  const rollbackStart = (id: RoomId, playing: Room): Promise<void> => waitingRoom.run(id, async () => {
     try {
       const stored = await deps.repository.find(id);
-      if (!stored || stored.version !== playing.version || stored.status !== 'playing') return;
+      if (!stored || stored.instanceId !== playing.instanceId || stored.status !== 'playing') return;
       const draft = cloneRoom(stored);
       transitionRoom(draft, 'rollback');
       stamp(draft, stored, Math.max(readRoomTime(deps.now), stored.updatedAt));
@@ -304,7 +323,7 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
     } catch {
       // 回滚失败不能覆盖首夜失败本身；房间留在 playing 时会话缺失可被宿主发现。
     }
-  };
+  });
 
   const isGameRunning = (id: RoomId): boolean => {
     const session = sessions.get(id);

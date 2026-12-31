@@ -157,6 +157,9 @@ export function createRegistrationPlanner(state: GameState, deps: RegistrationPl
         return;
       }
       const entries = prepareGameEvents(state, inputs);
+      for (const [seat, selected] of linked) {
+        if (selected) await (await externalOption(state, deps, { seat, alive: findPlayer(state, seat)!.alive }))?.onCommitted?.();
+      }
       state.journal.entries.push(...entries);
       saved.committed = commitment;
     },

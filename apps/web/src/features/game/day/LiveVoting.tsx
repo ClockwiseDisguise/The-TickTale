@@ -12,7 +12,7 @@ import { dayBlocked, dayPanelBlocked, useLiveDay } from './LiveDayProvider';
 type Side = 'actor' | 'target';
 
 export function LivePair({ actor, target, active, onEdit }: {
-  actor?: Seat; target?: Seat | 'storyteller'; active?: Side; onEdit?(side: Side): void;
+  actor?: Seat | 'storyteller'; target?: Seat | 'storyteller'; active?: Side; onEdit?(side: Side): void;
 }) {
   function pick(side: Side, seat?: Seat | 'storyteller') {
     const first = side === 'actor';

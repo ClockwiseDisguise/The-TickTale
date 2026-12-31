@@ -43,7 +43,7 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     if (limit !== null) draft.script.maxPlayers = limit;
   }
   const inspect = () => ({
-    ...inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry),
+    ...inspectPreparation(draft, latest.room.members.flatMap(member => member.seat === null ? [] : [member.seat]), registry, latest.room.extras?.fabled),
     deliveryDelay: latest.setup.deliveryDelay,
     aiSpeech: structuredClone(latest.setup.aiSpeech),
   });
@@ -127,7 +127,7 @@ export function createPreparationDraft(initial: SnapshotDto, restored?: Preparat
     },
     randomize() {
       if (!draft.script) return;
-      const presets = randomSetupPresets(draft.script, draft.seatCount, registry, random, draft.reservedMinion);
+      const presets = randomSetupPresets(draft.script, draft.seatCount, registry, random, draft.reservedMinion, latest.room.extras?.fabled);
       if (presets) draft.rolePresets = presets;
     },
     submission(): StartConfigurationDto {

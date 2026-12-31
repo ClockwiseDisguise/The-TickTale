@@ -3,11 +3,12 @@ import { informationContent, renderInformation } from '../journal/journalRenderi
 import type { NightAction } from '../model';
 import { formatActionCopy } from '../actions/actionCopy';
 import { storytellerDetails } from '../actions/storytellerDetails';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
+import { tableSeats } from './tableSeats';
 
 /** Consume the server's causal grouping; never join two steps by a player's seat. */
 export function projectActionCards(game: GameDto, viewer: 'player' | 'storyteller', actionFor: (decision: GameDto['decisions'][number], game: GameDto) => NightAction,
-  uiRole: (id: string | undefined) => string, name: (seat: number) => string, submitting: ReadonlySet<string>, accepted: ReadonlySet<string>, live = false): NightAction[] {
+  uiRole: (id: string | undefined) => string, name: (seat: number) => string, submitting: ReadonlySet<string>, accepted: ReadonlySet<string>, live = false, table = tableSeats()): NightAction[] {
   return (game.actionCards ?? []).filter(card => card.viewer === viewer).map(card => {
     const decision = card.decisionId ? game.decisions.find(decision => decision.id === card.decisionId) : viewer === 'storyteller' && card.stage === 'waitingPlayer'
       ? game.decisions.find(decision => decision.presentation?.actionId === card.actionId && decision.presentation.stepIndex === card.stepIndex) : undefined;
@@ -26,21 +27,21 @@ export function projectActionCards(game: GameDto, viewer: 'player' | 'storytelle
       choiceOperation: card.choiceOperation ?? current?.choiceOperation, choiceIndex: card.choiceIndex ?? current?.choiceIndex, choiceTotal: card.choiceTotal ?? current?.choiceTotal,
       choiceContext: card.choiceContext ?? current?.choiceContext,
       cardStage: card.decisionId && accepted.has(card.decisionId) ? 'accepted' : card.decisionId && submitting.has(card.decisionId) ? 'submitting' : stage,
-      content, grantedByOther: card.grantedByOther ?? current?.grantedByOther, cardFamily: card.family, actorId: actorSeat === undefined ? '' : String(actorSeat), roleId: current?.roleId.startsWith('__') ? current.roleId : uiRole(card.displayRoleId),
+      content, grantedByOther: card.grantedByOther ?? current?.grantedByOther, cardFamily: card.family, actorId: actorSeat === undefined ? '' : table.id(actorSeat), roleId: current?.roleId.startsWith('__') ? current.roleId : uiRole(card.displayRoleId),
       round: Number(card.phaseKey.slice(1)),
-      targets: targets.map(String), roleTargets: roles.map(uiRole),
+      targets: targets.map(table.id), roleTargets: roles.map(uiRole),
       ...(card.viewer === 'storyteller' && card.storytellerDetails.questionKind === 'storyteller' && content.type === 'selection'
         && targets.length > 1 && roles.length === targets.length ? { assignmentRoles: roles.map(uiRole) } : {}),
       canAnswer: !!decision?.canAnswer && (card.canSubmit || decision.delegated === true) && !submitting.has(decision.id),
       status: stage === 'skipped' ? 'skipped' : ['waitingPlayer', 'editing', 'awaitingRuling', 'submitting'].includes(stage) ? decision?.delegated ? 'delegated' : 'active' : 'done',
       ...(content.type === 'selection' && content.prompt ? { trigger: content.prompt } : {}),
-      ...(content.type === 'information' ? { information: informationContent(content.message, {
+      ...(content.type === 'information' ? { information: table.info(informationContent(content.message, {
         id: card.cardId, eventId: card.eventId, channel: ['identity', 'evilRecognition', 'teamRecognition', 'demonBluffs'].includes(content.message.type) ? 'setup' : 'ability',
         actionId: card.actionId, phaseKey: card.phaseKey, round: Number(card.phaseKey.slice(1)), messageType: content.message.type,
         sourceRoleId: uiRole(card.displayRoleId), ...(card.displayRoleId ? {} : { sourceLabel: '收到的信息' }), playerIds: [], text: renderInformation(content.message, name),
-      }) } : {}),
-      ...(card.viewer === 'storyteller' ? { effects: storytellerDetails(card, id => roleById(uiRole(id))?.name ?? id, name),
-        ...(card.storytellerDetails.recipientSeat !== undefined ? { cardRecipientId: String(card.storytellerDetails.recipientSeat) } : {}),
+      })) } : {}),
+      ...(card.viewer === 'storyteller' ? { effects: storytellerDetails(card, id => roomRoleById(uiRole(id))?.name ?? id, name),
+        ...(card.storytellerDetails.recipientSeat !== undefined ? { cardRecipientId: table.id(card.storytellerDetails.recipientSeat) } : {}),
         preparation: card.storytellerDetails.preparation, parallelChoiceId: card.storytellerDetails.parallelChoiceId,
         decisionKind: card.storytellerDetails.questionKind, decisionType: card.storytellerDetails.questionType,
         cardReference: card.storytellerDetails.reference,

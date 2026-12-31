@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { apiErrorSchema } from './errors.js';
 import { roomViewSchema } from './dto/room.js';
+import { tableActionRequestSchema } from './dto/table.js';
 import {
   chooseStorytellerRequestSchema, activeRoomResponseSchema, assignSeatRequestSchema, createRoomRequestSchema, joinRoomRequestSchema, preparationRequestSchemas, listRoomsRequestSchema, listRoomsResponseSchema,
   memberRequestSchema, mineRoomRequestSchema, renameRoomRequestSchema, roomRequestSchema, setRoomKeyRequestSchema, setVisibilityRequestSchema, sitRequestSchema,
@@ -39,6 +40,7 @@ function createClientRequestSchema(version: z.ZodType<number>) {
   roomCommand('room.join', joinRoomRequestSchema),
   roomCommand('room.leave', roomRequestSchema),
   roomCommand('room.sit', sitRequestSchema),
+  roomCommand('room.tableAction', tableActionRequestSchema),
   roomCommand('room.stand', roomRequestSchema),
   roomCommand('room.assignSeat', assignSeatRequestSchema),
   roomCommand('room.removeFromSeat', memberRequestSchema),
