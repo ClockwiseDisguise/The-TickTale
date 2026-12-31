@@ -1,6 +1,5 @@
 import { ArrowLeft, ArrowRight, Bot, Compass, ScrollText, ShieldCheck, Trophy, Users } from 'lucide-react';
-import { APP_VERSION } from '../../shared/appVersion';
-import { VersionLink } from '../notices/Notices';
+import { useReleaseVersion, VersionLink } from '../notices/Notices';
 import './about.css';
 
 const features = [
@@ -23,6 +22,7 @@ const principles = [
 ];
 
 export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome?: () => void }) {
+  const version = useReleaseVersion();
   return <main className="account-main about-page">
     <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>
     <header className="about-hero">
@@ -89,7 +89,7 @@ export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome
     <footer className="about-credits">
       <p>The TickTale 是非官方作品，与《血染钟楼》（Blood on the Clocktower）的出版方 The Pandemonium Institute 无隶属关系；角色名称与规则灵感归原作者所有。</p>
       <p>本站用于学习与娱乐，请支持正版游戏。</p>
-      <span>The TickTale · v{APP_VERSION}</span>
+      <span>The TickTale · v{version}</span>
     </footer>
   </main>;
 }

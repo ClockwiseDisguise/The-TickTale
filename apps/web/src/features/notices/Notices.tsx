@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Bell, ChevronRight, Megaphone, RefreshCw, Wrench, X } from 'lucide-react';
 import {
-  formatNoticeTime, maintenanceLobbyVisible, maintenanceRoomStage, noticeStatus,
+  compareNoticeDates, formatNoticeTime, maintenanceLobbyVisible, maintenanceRoomStage, noticeStatus,
   noticeStatusLabels, reminderPolicyOf, type MaintenanceNotice, type Notice,
 } from '@ticktale/protocol';
 import { APP_VERSION } from '../../shared/appVersion';
@@ -71,13 +71,22 @@ export function NoticeBell() {
   </button>;
 }
 
+export function useReleaseVersion() {
+  const state = useContext(NoticeContext);
+  if (!state?.ready || state.failed) return APP_VERSION;
+  // 打开通知后会取回完整列表，置顶或编辑旧日志不应改变当前版本。
+  const latest = state.notices.filter(item => item.kind === 'release').sort(compareNoticeDates)[0];
+  return latest?.version || APP_VERSION;
+}
+
 export function VersionLink({ about = false }: { about?: boolean }) {
   const state = useContext(NoticeContext);
+  const version = useReleaseVersion();
   const unread = state?.notices.some(n => n.kind === 'release' && state.unread(n));
   return <button type="button" className={about ? 'notice-version about-hero__version' : 'notice-version'}
-    aria-label={'v' + APP_VERSION + '，查看更新' + (unread ? '，有新版本' : '')} aria-haspopup="dialog"
+    aria-label={'v' + version + '，查看更新' + (unread ? '，有新版本' : '')} aria-haspopup="dialog"
     onClick={() => state?.open({ filter: 'release' })}>
-    <span>v{APP_VERSION}</span>{!about && <span> · 查看更新</span>}{unread && <i className="notice-dot" />}
+    <span>v{version}</span>{!about && <span> · 查看更新</span>}{unread && <i className="notice-dot" />}
   </button>;
 }
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { MaintenanceNotice, Notice } from '@ticktale/protocol';
 import { AccountLobby } from '../../src/app/shell/AccountLobby';
+import { AboutPage } from '../../src/features/about/AboutPage';
 import { LobbyNotice, NoticeBell, NoticeProvider, RoomNotice, VersionLink } from '../../src/features/notices/Notices';
 import { APP_VERSION } from '../../src/shared/appVersion';
 
@@ -127,6 +128,27 @@ it('clears the whole list on one bell click, including notices loaded after the 
   expect(bell.getAttribute('aria-label')).toContain('有未读');
   view.rerender(<Reader accountId="first" />);
   expect(bell.getAttribute('aria-label')).toBe('通知');
+});
+
+it('shows the latest public release in the lobby and about page regardless of pins or edits', async () => {
+  notices = [
+    { ...release, pinned: true, updatedAt: now, version: '1.0.0' },
+    { ...release, id: 'current', publishAt: now - 1000, version: '1.1.0' },
+    { ...release, id: 'scheduled', publishAt: now + minute, version: '1.2.0' },
+  ];
+  render(<NoticeProvider><VersionLink /><AboutPage onBack={() => {}} /></NoticeProvider>);
+  await screen.findByText('The TickTale · v1.1.0');
+  const links = screen.getAllByRole('button', { name: 'v1.1.0，查看更新' });
+  expect(links.map(link => link.textContent)).toEqual(['v1.1.0 · 查看更新', 'v1.1.0']);
+});
+
+it('falls back to the build version if release updates become unavailable', async () => {
+  notices = [{ ...release, version: '1.1.0' }];
+  render(<Reader />);
+  await screen.findByRole('button', { name: 'v1.1.0，查看更新' });
+  vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
+  refresh();
+  expect(await screen.findByRole('button', { name: 'v' + APP_VERSION + '，查看更新' })).toBeTruthy();
 });
 
 it('ignores old releases and clears only updates when an account clicks the version', async () => {
