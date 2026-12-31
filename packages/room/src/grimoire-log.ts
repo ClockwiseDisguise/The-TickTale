@@ -1,8 +1,9 @@
-import { disclosedJournal, grimoireEntryAllowed, grimoireOutcomeReason, type GrimoireSeat, type JournalEntry, type JournalEvent } from '@ticktale/core';
+import { tableBookVisibility, tableFactSeats, disclosedJournal, grimoireEntryAllowed, grimoireOutcomeReason, type GrimoireSeat, type JournalEntry, type JournalEvent } from '@ticktale/core';
 
 // 原日志、普通玩家的日志流和魔典不共享游标、编号或缓存。只保留原文案所需的关联。
 export function projectGrimoireLog(entries: readonly JournalEntry[], players: readonly GrimoireSeat[]): JournalEntry[] {
   const visible = new Set(players.filter(p => p.role !== null).map(p => p.seat));
+  const visibleAt = tableBookVisibility(entries, visible);
   const hidden = new Set<string>();
   const started = new Set<string>();
   const settled = new Set<string>();
@@ -71,7 +72,10 @@ export function projectGrimoireLog(entries: readonly JournalEntry[], players: re
     if (event.type === 'group-choice.resolved' && event.visibility !== 'public') continue;
     const row: JournalEntry = { id: raw.id, day: raw.day, phase: raw.phase, category: raw.category,
       seq: raw.seq, audience: raw.audience, event: clean(event), ...(actorSeat && { actorSeat }), ...(actionId && { actionId }) };
-    if (!grimoireEntryAllowed(row, visible)) {
+    const allowed = visibleAt(raw.seq);
+    // 清理公告会去掉扩展事实，先核对原本引用的所有座位。
+    const announced = event.type === 'ability.announced' ? tableFactSeats(event.fact) : undefined;
+    if (announced?.some(seat => !allowed.has(seat)) || !grimoireEntryAllowed(row, allowed)) {
       // 无权看某个目标时，整次行动都不显示，避免余下的结果句泄露或误导。
       if (actionId && grimoireEntryAllowed(row)) hidden.add(actionId);
       continue;

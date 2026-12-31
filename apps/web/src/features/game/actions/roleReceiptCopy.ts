@@ -3,7 +3,7 @@ import { playerName } from '../text/playerName';
 import { wraithState } from '../journal/journalRendering';
 import { rolePresentation } from './roleCopy';
 import { isAmnesiacKind, receiptPrompt } from '../amnesiac/copy';
-import { publicRoleDescription } from '@ticktale/content/roles';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { isFormulaOnly } from '@ticktale/characters/reference';
 
 const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -35,7 +35,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     return seat ? playerName(seat.number, seat.name) : /^\d+$/.test(id) ? `${id}号` : '该玩家';
   };
   const role = (id: string | undefined) => {
-    const known = (id && publicRoleDescription(id)?.name) || snapshot?.roles.find(role => role.id === id || role.icon === id)?.name
+    const known = roomRoleById(id)?.name || snapshot?.roles.find(role => role.id === id || role.icon === id)?.name
       || Object.entries(rolePresentation).find(([key]) => id && normalized(key) === normalized(id))?.[1].name;
     return known ?? '该角色';
   };
@@ -52,6 +52,8 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
   const self = snapshot?.seats.find(seat => seat.id === snapshot.selfSeatId);
   const ownDemonRecognition = info.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot?.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const prefix = live && !shown ? '请' : '已';
+  if (info.recognition?.demonOnly) return viewer === 'storyteller'
+    ? (live ? `${prefix}向${actor}展示恶魔：` : `已向${actor}发送恶魔信息：`) : '你得知的恶魔是：';
   if (isAmnesiacKind(info.messageType)) return receiptPrompt(message, viewer, actor, prefix);
   const told = (statement: string) => viewer === 'storyteller' ? `${prefix}告知${actor}：${statement}。` : `你得知${statement}：`;
   switch (info.messageType) {
@@ -160,7 +162,7 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
     case 'madnessAlignment': return viewer === 'storyteller'
       ? `${prefix}告知${actor}：明天需要尽力证明${target}是邪恶的，否则两名玩家有可能死亡。`
       : `你明天需要尽力证明${target}是邪恶的，否则你们有可能死亡`;
-    case 'tableNotice': return message?.type === 'tableNotice' ? told(message.text) : undefined;
+    case 'tableNotice': return viewer === 'storyteller' ? (live ? `${prefix}告知${actor}：` : `已向${actor}发送以下信息：`) : '你收到的提示：';
     case 'nightwatchmanKnown': return told('以下玩家是守夜人');
     case 'kingKnown': return told('以下玩家是国王');
     case 'noTownsfolk': return viewer === 'storyteller' ? `${prefix}告知${actor}：没有可告知的镇民。` : '你得知场上没有可告知的镇民。';

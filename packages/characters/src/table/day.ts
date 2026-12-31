@@ -27,7 +27,8 @@ const judge: TableAbility = {
         ]);
         if (verdict !== 'pardon' && verdict !== 'condemn') return false;
         await ctx.update(d => { (d.state.usesRemaining ??= {}).judge = 0; });
-        await ctx.announce('法官决定让 ' + draft.nominee.seat + ' 号的处决' + (verdict === 'pardon' ? '失败。' : '通过。'));
+        await ctx.announce('法官决定让 ' + draft.nominee.seat + ' 号的处决' + (verdict === 'pardon' ? '失败。' : '通过。'),
+          { key: 'table.judge', seat: draft.nominee.seat, value: verdict });
         if (!active(ctx)) return false;
         if (verdict === 'condemn') draft.immediateExecution = draft.nominee;
         return verdict === 'pardon';
@@ -80,7 +81,8 @@ const matron: TableAbility = {
         const [a, b] = chosen;
         if (!a || !b) return;
         ctx.table?.swap(a, b);
-        await ctx.announce('女舍监让 ' + a.seat + ' 号与 ' + b.seat + ' 号互换了座位。');
+        await ctx.announce('女舍监让 ' + a.seat + ' 号与 ' + b.seat + ' 号互换了座位。',
+          { key: 'table.swap', seat: a.seat, value: b.seat });
       }
     },
   },
@@ -100,9 +102,10 @@ const gangster: TableAbility = {
       if (left.seat !== target.seat && right.seat !== target.seat || !await onceToday(ctx)) return;
       const partner = target.seat === left.seat ? right : left;
       const answer = await decide(ctx, partner.seat, '是否同意黑帮杀死 ' + target.seat + ' 号？',
-        [['yes', '同意'], ['no', '拒绝']]);
+        [['yes', '同意击杀'], ['no', '拒绝击杀']]);
       if (answer !== 'yes') return;
-      await ctx.announce(partner.seat + ' 号同意黑帮杀死 ' + target.seat + ' 号。');
+      await ctx.announce(partner.seat + ' 号同意黑帮杀死 ' + target.seat + ' 号。',
+        { key: 'table.consent', seat: partner.seat, value: target.seat });
       if (active(ctx)) await ctx.kill(playerRef(target));
     },
   },
@@ -114,7 +117,8 @@ async function nameFriend(ctx: PluginContext) {
   const friend = await ruling(ctx, '为侏儒指定一名同阵营的公开同伴。', candidates);
   if (!friend) return;
   await ctx.update(d => { d.state.friend = participant(ctx, friend.seat); });
-  await ctx.announce(ctx.self.seat + ' 号侏儒与 ' + friend.seat + ' 号起始阵营相同。');
+  await ctx.announce(ctx.self.seat + ' 号侏儒与 ' + friend.seat + ' 号起始阵营相同。',
+    { key: 'table.friend', seat: ctx.self.seat, value: friend.seat });
 }
 
 const gnome: TableAbility = {

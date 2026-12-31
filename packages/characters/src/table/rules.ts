@@ -60,12 +60,15 @@ const revolutionary: TableAbility = {
     async onFirstNight(ctx) {
       const players = ctx.players;
       const heads = players.filter((p, i) => players[(i + 1) % players.length]?.alignment === p.alignment);
-      const head = await ruling(ctx, '革命者，请选择左侧起点。该玩家与其顺时针下一位阵营相同。', heads);
+      const head = await ruling(ctx, '革命者，请选择左侧起点。该玩家与其顺时针下一位阵营相同。', heads,
+        false, { choiceIndex: 1, choiceTotal: 2 });
       if (!head) return;
       const next = players[(players.findIndex(p => p.seat === head.seat) + 1) % players.length]!;
       const seats = [head.seat, next.seat];
-      await ctx.announce('革命者指定 ' + head.seat + ' 号与 ' + next.seat + ' 号始终同阵营。');
-      const chosen = await ruling(ctx, '选择其中一名可在本局异常登记一次的玩家。', [head, next]);
+      await ctx.announce('革命者指定 ' + head.seat + ' 号与 ' + next.seat + ' 号始终同阵营。',
+        { key: 'table.pair', seat: head.seat, value: next.seat });
+      const chosen = await ruling(ctx, '选择其中一名可在本局异常登记一次的玩家。', [head, next],
+        false, { choiceIndex: 2, choiceTotal: 2 });
       if (!chosen || !ctx.scriptRoles.length) return;
       const role = await ctx.storyteller.decide({ type: 'chooseRole', prompt: '指定一次异常登记时使用的角色。',
         candidates: ctx.scriptRoles.map(r => ({ ...r, name: characterName(r.id) ?? r.id })) });

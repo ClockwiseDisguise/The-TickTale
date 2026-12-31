@@ -1,4 +1,5 @@
 import type { JournalEntry, JournalEvent } from '@ticktale/core';
+import { tableDuplicate } from '../../table-extras/summary';
 import { verdictReasonText } from '@ticktale/characters/journal-text';
 import { journalRoleName } from '../journalRendering';
 import { joinNames, joinSubjects, seatName, voteSettledText, type JournalReader } from '../summaryText';
@@ -360,6 +361,12 @@ const demonAmongTwoRule: AdjacentRule = ({ combined, previous, row, event }) => 
 };
 
 const adjacentRules: readonly AdjacentRule[] = [
+  ({ combined, previous, row }) => {
+    const keep = tableDuplicate(previous.entries, row.entries);
+    if (!keep) return false;
+    combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], keep === 'previous' ? previous.text : row.text);
+    return true;
+  },
   bansheeRule,
   klutzClaimRule,
   damselClaimRule,

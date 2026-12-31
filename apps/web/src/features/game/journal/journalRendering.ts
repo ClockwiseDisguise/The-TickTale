@@ -1,4 +1,4 @@
-import { JOURNAL_CATEGORIES, type GameInformation, type JournalCategory, type JournalEntry, type JournalEvent } from '@ticktale/core';
+import { demonNotice, JOURNAL_CATEGORIES, type GameInformation, type JournalCategory, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import { alchemistReceipt, isAmnesiacInformation, renderInformation, unhandledInformation } from '@ticktale/characters/reference';
 import { journalPhase, journalRoleId } from '@ticktale/characters/journal-text';
 import type { NightInformation } from '../night/types';
@@ -87,6 +87,8 @@ export function informationContent(message: GameInformation, base: NightInformat
     case 'alignmentPlayers': return { ...base, alignment: message.alignment, playerIds: playerIds(message.players) };
     case 'teamRecognition': {
       const demonIds = playerIds(message.demons);
+      if (demonNotice(message)) return { ...base, sourceLabel: '恶魔信息',
+        recognition: { demonOnly: true, demonId: '', demonIds, audience: 'minions', minionIds: [] } };
       if (message.audience === 'demon' && (message.groupRole === 'legion' || base.sourceRoleId.toLowerCase() === 'legion')) {
         return { ...base, sourceRoleId: 'Legion', sourceLabel: '邪恶互认', text: '同组军团玩家', playerIds: demonIds };
       }

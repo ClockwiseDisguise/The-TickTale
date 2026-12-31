@@ -1,6 +1,7 @@
 import type { NightAction } from '../model';
 import { isFormulaOnly } from '@ticktale/characters/reference';
-import { roleById } from '../../../shared/roles/catalog';
+import { roomRoleById } from '../../../shared/roles/roomCatalog';
+import { tableConfirmation } from '../table-extras/cards';
 import { journalRoleName } from '@ticktale/characters/journal-text';
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -36,7 +37,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
   const reference = record(action.decision?.reference ?? action.cardReference);
   const operation = typeof reference.action === 'string' ? reference.action : '';
   const madnessRuling = operation === 'madness' && (action.decision?.type ?? action.decisionType) === 'madness';
-  const name = roleById(action.roleId)?.name ?? '本次行动';
+  const name = roomRoleById(action.roleId)?.name ?? '本次行动';
   if (operation === 'no-false-information') {
     return { actionLabel: '跳过告知', targetSeats: [], roleIds: [], deathPreview: false,
       prompt: action.decision?.prompt ?? '没有合法的错误信息，请确认跳过本次告知。',
@@ -138,6 +139,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'accept-nomination': prompt = '请确认本次提名：'; break;
     case 'mayor-victory': prompt = `镇长的获胜条件已达成，请确认宣布${reference.winner === 'evil' ? '邪恶' : '善良'}阵营获胜。`; break;
   }
+  prompt = tableConfirmation(action.roleId, operation) ?? prompt;
   if (reference.ability === 'slayer') prompt = '猎手选择射杀：';
   const actual = record(action.cardActualResult);
   const executionDecision = actual.type === 'ruling.made' && typeof actual.answer === 'boolean' ? actual.answer

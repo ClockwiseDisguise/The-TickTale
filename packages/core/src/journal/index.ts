@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { STORYTELLER_SEAT } from '../plugin/granted-ability.js';
 import { choicePresentationSchema } from '../action/presentation.js';
 import { amnesiacMessages } from './amnesiac.js';
+import { travelerRecognition } from '../table/records.js';
 import { disclosedJournal } from './private-abilities.js';
 export { disclosedJournal } from './private-abilities.js';
 export const MAX_JOURNAL_ENTRY_BYTES = 65_536;
@@ -127,7 +128,7 @@ export const gameInformationSchema = z.discriminatedUnion('type', [
         type: z.literal('noExecutionToday')
     }),
     z.strictObject({
-        type: z.literal('teamRecognition'), groupRole: z.literal('legion').optional(), audience:z.enum(['demon','minions']), demons:boundedArray(ref), minions:boundedArray(ref), marionetteSeats:boundedArray(seat).optional()
+        type: z.literal('teamRecognition'), groupRole: z.enum(['legion', travelerRecognition]).optional(), audience:z.enum(['demon','minions']), demons:boundedArray(ref), minions:boundedArray(ref), marionetteSeats:boundedArray(seat).optional()
     }), z.strictObject({
         type: z.literal('alignmentPlayers'), alignment, players: boundedArray(ref)
     }), z.strictObject({type:z.literal('roleInPlay'),role,selected:z.literal(true).optional()}), z.strictObject({

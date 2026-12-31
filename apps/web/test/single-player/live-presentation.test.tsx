@@ -23,6 +23,16 @@ function heldResult(message: GameInformation, displayRoleId?: string) {
   return render(<RecipientContent content={content!} />).container;
 }
 
+it('递屏只展示旅行者实收的恶魔和私密提示，不补充其他邪恶成员', () => {
+  const team = heldResult({ type: 'teamRecognition', groupRole: 'traveler', audience: 'minions',
+    demons: [{ seat: 1 }], minions: [] });
+  expect(team.textContent).toContain('恶魔');
+  expect(team.textContent).not.toMatch(/爪牙|互认|旅行者|窃贼/);
+  const notice = heldResult({ type: 'tableNotice', text: '公爵夫人的三名访客中有 2 名邪恶玩家。' });
+  expect(notice.textContent).toContain('2 名邪恶玩家');
+  expect(notice.textContent).not.toMatch(/错误|真实|说书人/);
+});
+
 it('长按结果说明人数与对数，零值也保留单位', () => {
   expect(heldResult({ type: 'evilNeighborCount', count: 0 }).textContent).toMatch(/存活.*邪恶.*0\s*名/);
   expect(heldResult({ type: 'evilNeighborPairs', count: 1 }).textContent).toMatch(/相邻.*邪恶.*1\s*对/);

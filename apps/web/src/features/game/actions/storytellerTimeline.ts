@@ -1,4 +1,5 @@
-import type { NightAction, Seat, SecretSeat } from '../model';
+import type { NightAction, Seat, SecretSeat, StorytellerSnapshot } from '../model';
+import { historicalCardSnapshot } from '../table-extras/history';
 import { composeJinxSteps } from './jinxTimeline';
 import { choiceResults, sameInvocation, sameTargets, targetThenRole } from './interactionSteps';
 import type { DeckGroup } from './useActionDeck';
@@ -366,16 +367,18 @@ function appendOutcome(parent: StorytellerTimelineItem, child: StorytellerTimeli
 }
 
 /** Both the tabs and the overview count planned actions, not their raw receipts. */
-export function storytellerTimelineGroups(timeline: readonly StorytellerTimelineItem[], seats: readonly Seat[], secretSeats?: readonly SecretSeat[]): DeckGroup<StorytellerTimelineItem>[] {
+export function storytellerTimelineGroups(timeline: readonly StorytellerTimelineItem[], seats: readonly Seat[],
+  secretSeats?: readonly SecretSeat[], snapshot?: StorytellerSnapshot): DeckGroup<StorytellerTimelineItem>[] {
   const groups: DeckGroup<StorytellerTimelineItem>[] = [];
   for (const card of timeline) {
     const item = card.action;
     const id = item.groupId ?? item.actionId ?? item.id;
     let group = groups.find(group => group.id === id);
     if (!group) {
-      const actor = seats.find(seat => seat.id === item.actorId);
+      const at = snapshot && historicalCardSnapshot(snapshot, item.eventId);
+      const actor = (at?.seats ?? seats).find(seat => seat.id === item.actorId);
       const actorTitle = item.actorId === '0' ? '说书人' : actor ? playerName(actor.number, actor.name) : undefined;
-      const ownerRoleId = item.queueRoleId ? undefined : resolveOwnerRoleId(item, secretSeats);
+      const ownerRoleId = item.queueRoleId ? undefined : resolveOwnerRoleId(item, at && 'secretSeats' in at ? at.secretSeats : secretSeats);
       const ownerRole = ownerRoleId ? roomRoleById(ownerRoleId) : undefined;
       const abilityRole = ownerRole && !isPerceivedOwner(ownerRoleId) ? roomRoleById(item.roleId) : undefined;
       const label = item.queueLabel ?? (ownerRole && abilityRole ? `${ownerRole.name}·${abilityRole.name}` : ownerRole?.name)

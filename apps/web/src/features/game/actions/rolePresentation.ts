@@ -2,6 +2,7 @@ import type { NightAction, RoomSnapshot } from '../model';
 import { allowsPlayerCount } from '@ticktale/core';
 import { ROLES } from '../../../shared/roles/catalog';
 import { organGrinderChoice, rolePresentation, type RolePresentation } from './roleCopy';
+import { tablePresentations, tableReview, tableSelection } from '../table-extras/cards';
 import { receiptCopy } from './roleReceiptCopy';
 import { playerName } from '../text/playerName';
 import { confirmationPresentation, storytellerInformationState } from './actionReferenceCopy';
@@ -9,10 +10,11 @@ import { storytellerResultCopy } from './roleResultCopy';
 
 export { rolePresentation } from './roleCopy';
 const normalize = (id: string) => id.replaceAll('-', '').toLowerCase();
-const normalizedPresentations = new Map(Object.entries(rolePresentation).map(([id, presentation]) => [normalize(id), presentation]));
+const normalizedPresentations = new Map(tablePresentations);
+for (const [id, presentation] of Object.entries(rolePresentation)) normalizedPresentations.set(normalize(id), presentation);
 const KNOWN_ROLE_NAMES = new Set<string>([
   ...ROLES.map(role => role.name),
-  ...Object.values(rolePresentation).map(item => item.name),
+  ...Array.from(normalizedPresentations.values(), item => item.name),
 ]);
 
 /** Strips a redundant leading `角色名：` prefix when the card header or ability lead already names the role. */
@@ -171,10 +173,13 @@ export function playerSelectionCopy(action: NightAction, snapshot?: RoomSnapshot
     if (id === 'pithag') return { ...copy, prompt: `请选择希望${name}变成的角色：`, waitingPrompt: '等待{actor}选择新角色…' };
     if (target) copy.prompt = live ? `召唤师让${name}成为哪位恶魔？` : `你想让${name}成为哪位恶魔？`;
   }
+  copy.prompt = tableSelection(action, snapshot) ?? copy.prompt;
   return copy;
 }
 
 export function roleSubmittedPrompt(action: NightAction): string | undefined {
+  const table = tableReview(action, 'player');
+  if (table) return table;
   // During submission the draft, including an explicit pass, is still local to the picker.
   if (hasEmptySubmission(action) || action.stage !== 'complete' && canPassSelection(action.decision)) return '你今晚的选择是：';
   if (!action.grantedByOther && normalize(action.roleId) === 'organgrinder' && action.targets.length && action.content?.type !== 'statement') return '你选择了醉至黄昏。';
@@ -206,6 +211,7 @@ export function roleActionPrompt(action: NightAction, viewer: Viewer = 'player',
   }
   const presentation = presentationForRole(action.roleId);
   if (!presentation) return undefined;
+  if (decision?.type === 'chooseOption' && tablePresentations.has(normalize(action.roleId))) return decision.prompt;
   if (viewer === 'player') return presentation.playerPrompt;
   if (decision?.type === 'registerPlayer' || decision?.type === 'chooseAlignment') return undefined;
   if (decision?.type === 'informationPlanFilter') {
@@ -283,6 +289,8 @@ export function roleReadOnlyPrompt(action: NightAction, viewer: Viewer, snapshot
     if (delivery && !delivery.delivered) return delivery.fallbackPrompt;
     return receiptCopy(action, viewer, snapshot, live, shown) ?? (viewer === 'storyteller' ? (live ? (shown ? '已告知以下信息：' : '请告知以下信息：') : '本次已发送的信息：') : '你本次收到的信息是：');
   }
+  const table = tableReview(action, viewer);
+  if (table) return table;
   if (viewer === 'storyteller') {
     if (action.decisionType === 'grimoire') return '已展示魔典。';
     if (action.grantedByOther && action.decisionType === 'chooseRole') return action.roleTargets.length ? '选择的角色：' : '未选择角色。';

@@ -1,6 +1,7 @@
 import type { JournalEntry } from '@ticktale/core';
 import type { Faction, Seat } from '../model';
 import { journalPhase } from './journalRendering';
+import { tableHistory } from '../table-extras/history';
 import { summarizeJournal, type JournalSummary } from './journalSummary';
 import type { JournalReader } from './summaryText';
 
@@ -37,6 +38,7 @@ export function journalGroups(entries: readonly JournalEntry[], seats: readonly 
       ? new Map(seats.filter(seat => seat.revealedRole).map(seat => [seat.number, seat.revealedRole!])) : undefined),
   }, history);
   const groups: JournalGroup[] = [];
+  const table = tableHistory(history);
   const factionsAt = journalFactions(seats, history);
   for (const row of summaries) {
     const entry = row.entries[0]!;
@@ -45,7 +47,7 @@ export function journalGroups(entries: readonly JournalEntry[], seats: readonly 
       group = { id: row.id, day: entry.day, phase: entry.phase, title: journalPhase(entry), rows: [] };
       groups.push(group);
     }
-    group.rows.push({ ...row, factions: factionsAt(entry.seq) });
+    group.rows.push({ ...row, factions: table.colors(entry.seq, factionsAt(entry.seq), !!reader.storyteller) });
   }
   return groups;
 }

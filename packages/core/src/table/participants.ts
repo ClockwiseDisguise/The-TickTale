@@ -10,6 +10,8 @@ import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { PluginState } from '../plugin/plugin-state.js';
 import { demonPlayers } from '../rules/demon-presence.js';
 import { tableRole, MAX_TRAVELERS } from './catalog.js';
+import { travelerRecognition } from './records.js';
+import type { JournalEvent } from '../journal/index.js';
 
 export interface TableSetup {
   order: number[];
@@ -18,6 +20,7 @@ export interface TableSetup {
 }
 export interface TableUpdate extends TableSetup {
   announcement: string;
+  fact?: Extract<JournalEvent, { type: 'ability.announced' }>['fact'];
   polling?: boolean;
   exiled?: number;
 }
@@ -76,7 +79,7 @@ export function informTraveler(state: GameState, seat: number, registry: Charact
   if (demons.length) recordGameEvent(state, {
     audience: { kind: 'seat', seat },
     event: { type: 'information.received', recipientSeat: seat, channel: 'setup',
-      actualMessage: { type: 'teamRecognition', audience: 'minions', demons, minions: [] } },
+      actualMessage: { type: 'teamRecognition', groupRole: travelerRecognition, audience: 'minions', demons, minions: [] } },
   });
 }
 
@@ -136,7 +139,7 @@ export function updateTable(state: GameState, update: TableUpdate, registry: Cha
   }
   arrange(state, update);
   if (update.announcement) recordGameEvent(state, { audience: { kind: 'public' },
-    event: { type: 'ability.announced', text: update.announcement } });
+    event: { type: 'ability.announced', text: update.announcement, ...(update.fact && { fact: update.fact }) } });
   const target = state.players.find(p => p.seat === update.exiled);
   if (target && applyDeath(target)) {
     forgetSeat(state, target.seat, false);

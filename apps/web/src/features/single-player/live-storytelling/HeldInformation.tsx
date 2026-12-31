@@ -47,10 +47,10 @@ function Recognition({ team, seats }: { team: NonNullable<NightInformation['reco
   const demons = team.demonIds ?? (team.demonId ? [team.demonId] : []);
   const demonView = team.audience === 'demon';
   return <>
-    {team.minionIds.length ? <>
+    {!team.demonOnly && (team.minionIds.length ? <>
       <span>爪牙玩家为</span>
       <Players ids={[...team.minionIds].sort(bySeat(seats))} seats={seats} marionettes={demonView ? team.marionetteIds : undefined} />
-    </> : <span>本次未展示爪牙</span>}
+    </> : <span>本次未展示爪牙</span>)}
     {!demonView && <div className="held-demons">
       {demons.length ? <>
         <span>{demons.length > 1 ? '恶魔候选为' : '恶魔玩家为'}</span>

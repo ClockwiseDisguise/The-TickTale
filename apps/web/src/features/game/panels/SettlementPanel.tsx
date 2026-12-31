@@ -9,6 +9,7 @@ import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { JournalList } from '../journal/JournalList';
 import { journalPhase } from '../journal/journalRendering';
+import { tableHistory } from '../table-extras/history';
 import { journalSeats } from '../journal/journalSeats';
 import type { RoomSnapshot, Seat } from '../model';
 import type { AskConfirm, SendCommand } from './types';
@@ -69,7 +70,8 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
   const perceivedRole = roomRoleById(seat?.perceivedReveal);
   const phases = [...new Set(snapshot.journal.map(journalPhase))];
   const phase = phaseFilter === 'latest' ? phases.at(-1) : phaseFilter;
-  const includeEntry = (entry: JournalEntry) => (!seat || journalSeats([entry]).includes(seat.number))
+  const table = tableHistory(snapshot.journal);
+  const includeEntry = (entry: JournalEntry) => (!seat || table.currentSeat(seat.number, entry.seq) && journalSeats([entry]).includes(seat.number))
     && (phase === 'all' || journalPhase(entry) === phase);
   const self = snapshot.seats.find(item => item.id === snapshot.selfSeatId);
   const selfOutcome = playerOutcome(snapshot, self);

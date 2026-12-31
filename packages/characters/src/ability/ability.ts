@@ -2,7 +2,7 @@ import { accurateInformation, informationOverride, mischief } from './role-infor
 import type { FreeformQuestion, InformationForm, JsonObject, GameInformation, PairInformationForm, PlayerRef, PluginContext, Team } from '@ticktale/core';
 import { informationEqual, informationSchema, validateFakeInfo } from '../validation/fake-info.js';
 import { pairInformationSchema } from '../validation/pair-information.js';
-import { offerMisinformation } from '../table/information.js';
+import { accurateReference, offerMisinformation } from '../table/information.js';
 import type { ChooseContext, ChoosePlayerOptions, ChooseRoleOptions } from '@ticktale/core';
 
 export async function choosePlayerAndRole(choose: ChooseContext, player: ChoosePlayerOptions, role: ChooseRoleOptions) {
@@ -104,7 +104,7 @@ export async function learnInformation(ctx: PluginContext, truth: GameInformatio
       : { ...base, shape: 'none' };
     const schema = informationSchema(form);
     const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: editable ? '请选择本次告知的信息（可保留真实结果）' : '请确认并发送本次信息', form, schema,
-      reference: { reason: impaired(ctx) ? 'malady' : 'information', truth, ...informationOverride(ctx) } });
+      reference: { reason: impaired(ctx) ? 'malady' : 'information', truth, ...informationOverride(ctx), ...accurateReference(accurateInformation(ctx)) } });
     await ctx.inform(schema.parse(answer));
     ctx.action.resolve({ outcome: impaired(ctx) ? 'ineffective' : 'effective', referenceMessage: truth,
       ...(options?.consideredSeats ? { consideredSeats: options.consideredSeats } : {}) });
@@ -141,7 +141,7 @@ export async function learnInformation(ctx: PluginContext, truth: GameInformatio
       form
     } : {}),
     reference: {
-      reason: impaired(ctx) ? 'malady' : 'information', truth: JSON.parse(JSON.stringify(truth)), ...informationOverride(ctx)
+      reason: impaired(ctx) ? 'malady' : 'information', truth: JSON.parse(JSON.stringify(truth)), ...informationOverride(ctx), ...accurateReference(accurateInformation(ctx))
     },
   });
   await ctx.inform(schema.parse(lie));

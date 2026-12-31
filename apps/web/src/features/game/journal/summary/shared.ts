@@ -1,3 +1,4 @@
+import { tableInformationCause } from '../../table-extras/information';
 import type { JournalCategory, JournalEntry, JournalEvent } from '@ticktale/core';
 import { journalRoleName } from '../journalRendering';
 import { compactEntry, seatName, seatShowsRole, selfProtection, subject, type JournalReader } from '../summaryText';
@@ -86,7 +87,7 @@ export function informationActor(entry: JournalEntry & { event: EventOf<'informa
   const { recipientSeat, displayRole } = entry.event;
   const actor = actorSubjectWithSource(recipientSeat, displayRole, start, reader, sameOwner);
   if (!sameOwner || !reader.storyteller || reader.selfSeat === recipientSeat || entry.event.channel !== 'ability') return actor;
-  const state = historicalMalady(history, recipientSeat, entry.seq)
+  const state = tableInformationCause(result?.reason) ?? historicalMalady(history, recipientSeat, entry.seq)
     ?? (result?.outcome === 'ineffective' && result.reason !== 'vortox' && !actor.simulated ? '本次能力失效' : undefined);
   if (!state) return actor;
   const who = actor.who + state + '，';

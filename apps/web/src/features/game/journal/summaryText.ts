@@ -4,7 +4,8 @@ import { playerName } from '../text/playerName';
 import { organGrinderChoice, rolePresentation } from '../actions/roleCopy';
 import { amnesiacSummary, isAmnesiacInformation } from '../amnesiac/copy';
 import { alchemistReceipt, anonymousClaimText, informationPlayerNames, unhandledInformation } from '@ticktale/characters/reference';
-import { verdictReasonText } from '@ticktale/characters/journal-text';
+import { demonNotice } from '@ticktale/core';
+import { tableAbilityNames, tableAnnouncement, tableClaimText, tableChoiceText, tableNoticeClause, verdictReasonText } from '@ticktale/characters/journal-text';
 
 export interface JournalReader {
   selfSeat?: number;
@@ -49,6 +50,7 @@ export const joinNames = (seats: readonly number[], reader: JournalReader = {}) 
 export const joinSubjects = (seats: readonly number[], reader: JournalReader = {}) => joinList(seats.map(seat => subject(seat, undefined, reader)));
 
 export const abilityNames: Record<string, string> = {
+  ...tableAbilityNames,
   information: '获取信息', divination: '占卜', executionInformation: '查验处决角色', protection: '保护',
   deathInformation: '死亡后查验', setup: '开局设置', identityEffect: '身份效果', master: '选择主人',
   voteSettlement: '计票', winCondition: '胜负判定', poison: '投毒', recognition: '邪恶互认', kill: '袭击',
@@ -140,6 +142,7 @@ export function informationText(message: GameInformation, recipient?: number, re
     case 'roleInPlay': return displayRole?.toLowerCase() === 'alchemist'
       ? alchemistReceipt(message.role, isSelf ? '你' : '自己') : receipt();
     case 'teamRecognition': {
+      if (demonNotice(message)) return receipt();
       if (message.audience === 'demon' && (message.groupRole === 'legion' || displayRole?.toLowerCase() === 'legion')) return `同组军团玩家是${names(message.demons)}`;
       if (message.audience === 'demon') return `爪牙候选：${names(message.minions) || '无'}`;
       return receipt();
@@ -155,7 +158,7 @@ export function informationText(message: GameInformation, recipient?: number, re
       return `${name(message.demon.seat)}是恶魔，${others.length ? `同伴爪牙是${names(others)}` : '场上没有其他爪牙'}`;
     }
     case 'demonBluffs': return message.bluffs.length ? `伪装角色是${message.bluffs.map(journalRoleName).join('、')}` : '未提供伪装角色';
-    case 'tableNotice': return message.text;
+    case 'tableNotice': return tableNoticeClause(message.text, displayRole, name, isSelf);
     default: return unhandledInformation(message);
   }
 }
@@ -199,6 +202,8 @@ export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 
     return `${who}选择${drunk ? organGrinderChoice.on : organGrinderChoice.off}`;
   }
   if (event.type === 'choice.passed') {
+    const passed = tableChoiceText(event, who, '');
+    if (passed) return passed;
     if (roleName === '珀') return `${who}选择本夜不袭击并蓄力`;
     if (rolePresentation[journalRoleId(event.displayRole).toLowerCase()]?.preservesAbility) return `${who}选择暂不使用能力`;
     return `${who}放弃了本次选择`;
@@ -212,7 +217,7 @@ export function choiceText(event: Extract<JournalEvent, { type: 'choice.made' | 
   const seats = event.selection.seats;
   if (!seats.length) return `${who}没有选择玩家`;
   const targets = joinList(seats.map(seat => seat === event.chooserSeat ? '自己' : name(seat)));
-  return playerChoiceVerb(roleName, targets, who);
+  return tableChoiceText(event, who, targets) ?? playerChoiceVerb(roleName, targets, who);
 }
 
 type Choice = Extract<JournalEvent, { type: 'choice.made' | 'choice.passed' }>;
@@ -386,7 +391,7 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     }
     case 'information.rulingRecorded': return '已确认本次信息。';
     case 'interaction.applied': return renderJournalEntry(entry, name);
-    case 'ability.announced': return sentence(event.text);
+    case 'ability.announced': return tableAnnouncement(event, seat => reader.selfSeat === seat ? '你' : name(seat)) ?? sentence(event.text);
     case 'attack.declared': return event.kind === 'charge' ? `${who}本次蓄力。` : event.kind === 'pass' ? `${who}本次不使用能力。` : `${who}本次选择${event.targets.length ? joinNames(event.targets, reader) : event.selectedRole ? journalRoleName(event.selectedRole) : '行动目标'}。`;
     case 'game.started': return '对局开始。';
     case 'game.ended': return renderJournalEntry(entry, name);
@@ -409,6 +414,8 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
           return `${actor}公开猜测，${claim.guesses.map(guess => `${name(guess.target.seat)}是${journalRoleName(guess.role)}`).join('，')}。`;
         case 'teamGuess': return `${actor}公开猜测，${claim.guesses.map(guess => `${name(guess.target.seat)}是${guess.team === 'demon' ? '恶魔' : '爪牙'}`).join('，')}。`;
         case 'custom': {
+          const table = tableClaimText(claim, actor, seat => seat === event.seat ? '自己' : name(seat), seatShowsRole(reader, event.seat, claim.tag));
+          if (table) return table;
           const action = anonymousClaimText(claim, name, journalRoleName);
           if (action) return actor + action + '。';
           if (claim.tag.startsWith('alchemist-')) return renderJournalEntry(entry, seat => seat === event.seat ? actor : name(seat));

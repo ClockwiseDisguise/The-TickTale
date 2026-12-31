@@ -1,3 +1,4 @@
+import { tableRulingCard } from './table/card.js';
 import { choicePresentationFor, gameInformationSchema } from '@ticktale/core';
 import type { ActionCard, ActionPresentationRef, ChoicePresentation, CardContent, CardFamily, CardStage, JournalEntry,
   PendingDecision, PhaseCompletion, PhaseKey, StorytellerCardDetails } from '@ticktale/core';
@@ -169,6 +170,7 @@ export function createActionCardState(perceived: (seat: number) => string | unde
           }
         }
       }
+      content = tableRulingCard(decision, cards.truth.displayRoleId, answer) ?? content;
       const form = question.form;
       if (form?.type === 'abilitySet' && Array.isArray(answer) && answer.every(id => typeof id === 'string'))
         content = { type: 'selection', seats: [], roles: [...answer] };

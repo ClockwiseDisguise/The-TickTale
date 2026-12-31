@@ -1,4 +1,5 @@
 import type { JournalEntry } from '@ticktale/core';
+import { visitSummary } from '../../table-extras/summary';
 import { amnesiacSummary, isAmnesiacInformation } from '../../amnesiac/copy';
 import { journalRoleName } from '../journalRendering';
 import { rolesAt, teamRecognitionText } from '../journalOpening';
@@ -165,6 +166,8 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
       ? [entry.event] : []);
   const prefix = matchingChoices.length ? combinedChoicesClause(matchingChoices, reader, roleOverride)! : who;
 
+  const visit = visitSummary(receipt, matchingChoices, prefix);
+  if (visit) return visit;
   if (message.type === 'fishermanAdvice') return `${who}收到建议「${message.advice.replace(/。$/u, '')}」。`;
   if (message.type === 'artistAnswer') {
     return `${who}私下提问「${message.question}」，得知答案是「${artistAnswerLabel(message.answer)}」。`;
@@ -176,7 +179,7 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   if (message.type === 'madnessAlignment') {
     return `${who}须疯狂地证明${seatName(message.player.seat, reader)}属于${factionName(message.alignment)}阵营。`;
   }
-  const actual = informationText(message, owner, reader);
+  const actual = informationText(message, owner, reader, displayRole);
   if (reader.storyteller && message.type === 'langzhongWord') {
     const redirect = eventsOf(entries, 'rule.applied').find(rule => rule.redirect?.chooserSeat === owner)?.redirect;
     if (redirect) return `${who}得知，${seatName(redirect.seat, reader)}的${actual}。`;

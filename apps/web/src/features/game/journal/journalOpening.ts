@@ -1,3 +1,5 @@
+import { demonNotice } from '@ticktale/core';
+import { tableHistory } from '../table-extras/history';
 import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
 import { journalRoleName } from './journalRendering';
 import { joinList, seatName, type JournalReader } from './summaryText';
@@ -31,7 +33,9 @@ export function rolesAt(history: readonly JournalEntry[], reader: JournalReader,
 
 /** Build once per history. Only authorized views can label seats with real roles. */
 export function journalReaders(history: readonly JournalEntry[], reader: JournalReader) {
-  if (!reader.storyteller || (!reader.seatCount && !reader.seatNames?.size && !reader.seatRoles?.size)) return () => reader;
+  const table = tableHistory(history);
+  if (!reader.storyteller || (!reader.seatCount && !reader.seatNames?.size && !reader.seatRoles?.size))
+    return (seq: number) => table.read(seq, reader);
   const initial = rolesAt(history, reader, 0);
   const snapshots = [{ seq: 0, roles: initial }];
   for (const { seq, event } of history) {
@@ -40,7 +44,7 @@ export function journalReaders(history: readonly JournalEntry[], reader: Journal
     roles.set(event.seat, event.after);
     snapshots.push({ seq, roles });
   }
-  return (seq: number): JournalReader => ({
+  return (seq: number): JournalReader => table.read(seq, {
     ...reader, eventRoles: snapshots.findLast(snapshot => snapshot.seq <= seq)?.roles ?? initial,
   });
 }
@@ -72,7 +76,8 @@ export function teamRecognitionText(receipts: Receipt[], roles: ReadonlyMap<numb
     // A Magician, Legion or an incomplete delivery can give each side a different view.
     const views = new Map<string, number[]>();
     for (const { seat, message } of teams) {
-      const view = message.groupRole === 'legion' ? `认出了同组的军团玩家${shown(message.demons)}`
+      const view = demonNotice(message) ? '得知恶魔是' + shown(message.demons)
+        : message.groupRole === 'legion' ? `认出了同组的军团玩家${shown(message.demons)}`
         : message.audience === 'demon'
           ? message.minions.length ? `看到的爪牙候选是${shown(message.minions)}` : '没有看到爪牙'
           : message.demons.length ? `看到的恶魔候选是${shown(message.demons)}` : '没有看到恶魔';

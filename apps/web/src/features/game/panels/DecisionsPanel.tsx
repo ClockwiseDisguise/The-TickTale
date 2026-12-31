@@ -87,7 +87,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     seenGroups.add(group.id);
     return true;
   }), snapshot.seats);
-  const baseGroups = storytellerTimelineGroups(timeline, snapshot.seats, snapshot.secretSeats);
+  const baseGroups = storytellerTimelineGroups(timeline, snapshot.seats, snapshot.secretSeats, snapshot);
   const dawnReady = night && !waitingForNight && !snapshot.grimoire?.id;
   const phraseTools = (snapshot.storytellerPhraseTools ?? []).filter(tool => snapshot.seats.some(seat => seat.id === tool.seatId && seat.alive));
   const speech = snapshot.immediateMadness;

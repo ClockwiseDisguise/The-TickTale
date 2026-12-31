@@ -90,8 +90,10 @@ export function ActionCard(props: Props) {
 }
 import { GrimoirePreparation } from '../panels/GrimoirePanel';
 import { SectsDecisionAction } from './SectsDecisionAction';
+import { historicalCardSnapshot } from '../table-extras/history';
 import { GroupChoiceAction } from './GroupChoiceAction';
-function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
+function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: Props) {
+  const snapshot = historicalCardSnapshot(current, action.eventId ?? action.information?.eventId);
   const live = useLive();
   const shownDelivery = useLiveDeliveryShown(action);
   const info = action.information;
@@ -101,7 +103,7 @@ function ReadOnlyAction({ action, snapshot, send, now, stepControls }: Props) {
   const content = action.content;
   const specialAction = action.roleId.startsWith('__');
   const copyViewer = snapshot.viewer === 'storyteller' ? 'storyteller' : 'player';
-  const noticeLabel = info && (['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '邪恶互认' : info.messageType === 'demonBluffs' ? '伪装角色' : info.messageType === 'alignment' && action.decisionType !== 'chooseAlignment' ? '阵营变更' : ['lunaticChoice', 'madness', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType) ? '收到的信息' : undefined);
+  const noticeLabel = info?.recognition?.demonOnly ? info.sourceLabel : info && (['evilRecognition', 'teamRecognition'].includes(info.messageType) ? '邪恶互认' : info.messageType === 'demonBluffs' ? '伪装角色' : info.messageType === 'alignment' && action.decisionType !== 'chooseAlignment' ? '阵营变更' : ['lunaticChoice', 'madness', 'kingKnown', 'nightwatchmanKnown'].includes(info.messageType) ? '收到的信息' : undefined);
   const hiddenSource = snapshot.viewer !== 'storyteller' && (!!noticeLabel || info && ['drunk', 'lunatic', 'marionette', 'wudaozhe'].includes(info.sourceRoleId.toLowerCase()));
   const displayInformation = info && hiddenSource ? { ...info, sourceRoleId: '', sourceLabel: noticeLabel ?? '收到的信息' } : info;
   const abilityOwnership = resolveAbilityOwnership(action, snapshot);

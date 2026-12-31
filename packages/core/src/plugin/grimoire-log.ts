@@ -1,5 +1,6 @@
 import type { JournalEntry, JournalEvent } from '../journal/index.js';
 import { STORYTELLER_SEAT } from './granted-ability.js';
+import { tableClaim } from '../table/records.js';
 
 // 魔典的传输白名单，与原日志的 audience、过滤器及权限完全分开。
 const outcomeReasons = new Set(['impaired', 'simulated', 'abilityGained', 'nightSuppressed', 'targetIneligible', 'notDead']);
@@ -47,6 +48,8 @@ export function grimoireEventSeats(event: JournalEvent): (number | null | undefi
     case 'execution.resolved': return event.concealed ? undefined : [nomineeSeat(event.seat)];
     case 'public.claim': {
       const claim = event.claim;
+      const extra = tableClaim(claim);
+      if (extra) return !extra.valid ? undefined : extra.target ? [event.seat, extra.target] : [event.seat];
       if (claim.type === 'custom' && ['klutz', 'psychopath', 'magician-wraith', 'alchemist-spy', 'alchemist-wraith', 'alchemist-widow'].includes(claim.tag)) {
         const target = Number(claim.text);
         if (Number.isSafeInteger(target) && target > 0) return [event.seat, target];

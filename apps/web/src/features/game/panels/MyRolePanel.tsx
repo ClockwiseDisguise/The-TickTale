@@ -19,10 +19,11 @@ import { composePlayerTimeline, playerPhaseGroups, type PlayerTimelineItem as Ti
 import { DayAbilityCard, lostDayAbilities, ownDayAbilityKinds, type DayAbilityKind } from '../day/DayAbilityCard';
 
 import { DeclarationSummary } from '../day/DeclarationContent';
+import { historicalCardSnapshot, tableHistory } from '../table-extras/history';
 import { tableDeclaration } from '../table-extras/DayActions';
 import { declarationRole, type DeclarationClaim } from '../day/declarations';
 
-type RoleDeckItem = TimelineItem & { dayAbility?: DayAbilityKind; declaration?: DeclarationClaim };
+type RoleDeckItem = TimelineItem & { dayAbility?: DayAbilityKind; declaration?: DeclarationClaim; declarationId?: string };
 
 export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   const phone = useViewportMatch(phoneViewportQuery);
@@ -42,6 +43,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   if (!role) return <div className="game-panel-body"><EmptyState title="角色尚未分发" description={snapshot.selfSeatId ? '你已落座，等待说书人完成配置并分发角色。' : '请选择一个空座位入座。'} icon={<Moon size={38} />} /></div>;
   const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId)?.number;
   const personalEntries = personalJournalEntries(snapshot.journal, selfSeat);
+  const seatId = (number: number) => snapshot.seats.find(seat => seat.number === number)?.id ?? String(number);
   const forgotten = lostDayAbilities(snapshot, selfSeat);
   const initialEventIds = new Set(personalEntries.filter(entry => entry.event.type === 'information.received'
     && entry.event.channel === 'setup' && entry.event.actualMessage.type === 'identity' && entry.day === 0 && !entry.actionId).map(entry => entry.id));
@@ -69,12 +71,12 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
     const phaseKey: TimelineItem['phaseKey'] = `${entry.phase === 'night' ? 'N' : 'D'}${entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day)}`;
     const seats = event.type === 'choice.made' && 'seats' in event.selection ? event.selection.seats : [];
     const roles = event.type === 'choice.made' && 'role' in event.selection ? [event.selection.role] : [];
-    timeline.push({ id: `journal:${entry.id}`, phaseKey, action: { id: `journal:${entry.id}`, eventId: entry.id, actionId: visibleActionId(entry.actionId), actorId: String(event.chooserSeat), roleId: journalRoleId(event.displayRole), phaseKey, mode: 'M3', stage: 'complete', status: 'done',
+    timeline.push({ id: `journal:${entry.id}`, phaseKey, action: { id: `journal:${entry.id}`, eventId: entry.id, actionId: visibleActionId(entry.actionId), actorId: seatId(event.chooserSeat), roleId: journalRoleId(event.displayRole), phaseKey, mode: 'M3', stage: 'complete', status: 'done',
       cardStage: snapshot.phaseCompletions?.some(completion => completion.phaseKey === phaseKey) ? 'completed' : 'accepted',
       grantedByOther: event.grantedByOther,
       choiceOperation: event.choiceOperation, choiceIndex: event.choiceIndex, choiceTotal: event.choiceTotal,
       choiceContext: event.choiceContext,
-      content: { type: 'selection', seats, roles }, targets: seats.map(String), roleTargets: roles.map(journalRoleId),
+      content: { type: 'selection', seats, roles }, targets: seats.map(seatId), roleTargets: roles.map(journalRoleId),
       targetCount: 0, roleCount: 0, eligiblePlayers: [], eligibleRoles: [] } });
   }
   if (action) timeline.push({ id: action.id, phaseKey: action.phaseKey ?? currentPhase, action });
@@ -88,15 +90,16 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
   }
   const cards: RoleDeckItem[] = composePlayerTimeline(timeline);
   // Only the actor's published choices belong in their own read-only history.
-  for (const { id, day, event } of snapshot.journal) {
-    if (event.type !== 'public.claim' || event.seat !== selfSeat || nativeEventIds.has(id)) continue;
+  const table = tableHistory(snapshot.journal);
+  for (const { id, day, event, seq } of snapshot.journal) {
+    if (event.type !== 'public.claim' || event.seat !== selfSeat || !table.currentSeat(event.seat, seq) || nativeEventIds.has(id)) continue;
     const claim = event.claim;
     const declaration: DeclarationClaim = claim.type === 'roleGuess'
       ? { ...claim, guesses: claim.guesses.map(({ target, role }) => ({ target: target.seat, role })) }
       : claim.type === 'teamGuess'
         ? { ...claim, guesses: claim.guesses.map(({ target, team }) => ({ target: target.seat, team })) }
         : claim;
-    if (declarationRole(declaration) || tableDeclaration(declaration)) cards.push({ id: `claim:${id}`, phaseKey: `D${day}`, declaration });
+    if (declarationRole(declaration) || tableDeclaration(declaration)) cards.push({ id: `claim:${id}`, phaseKey: `D${day}`, declaration, declarationId: id });
   }
   if (snapshot.phase === 'day') {
     for (const kind of ownDayAbilityKinds(snapshot)) {
@@ -143,7 +146,7 @@ export function MyRolePanel({ room, snapshot, send, begin, now }: PanelProps) {
         returnHint={needsDecision(currentItem?.action) ? '有行动待你选择' : undefined} render={item => {
         if (item.dayAbility) return <DayAbilityCard kind={item.dayAbility} snapshot={snapshot} begin={begin} send={send} />;
         if (item.declaration && selfSeat !== undefined) return <ActionCardShell viewer="player" abilityRoleId={declarationRole(item.declaration) ?? tableDeclaration(item.declaration)} header={null} prompt={null} footer={null}
-          choice={<DeclarationSummary actor={selfSeat} claim={item.declaration} snapshot={snapshot} />} />;
+          choice={<DeclarationSummary actor={selfSeat} claim={item.declaration} snapshot={historicalCardSnapshot(snapshot, item.declarationId)} />} />;
         if (item.action) return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host={false} now={now} />;
         const info = item.information;
         if (info) return <ActionCard action={{ id: item.id, eventId: info.eventId, phaseKey: item.phaseKey, actionId: info.actionId,

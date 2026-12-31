@@ -45,10 +45,11 @@ export function roleChoices(ctx: PluginContext, allowed: (role: PluginContext['s
     .map(role => ({ ...role, name: characterName(role.id) ?? role.id }));
 }
 
-export async function ruling(ctx: PluginContext, prompt: string, candidates: readonly PlayerRef[], optional = false) {
+export async function ruling(ctx: PluginContext, prompt: string, candidates: readonly PlayerRef[], optional = false,
+  step?: { choiceIndex: number; choiceTotal: number }) {
   if (!candidates.length) return;
   const [selected] = await ctx.storyteller.decide({
-    type: 'choosePlayer', prompt, candidates: candidates.map(playerRef), count: { min: optional ? 0 : 1, max: 1 },
+    type: 'choosePlayer', prompt, ...step, candidates: candidates.map(playerRef), count: { min: optional ? 0 : 1, max: 1 },
   });
   return selected;
 }

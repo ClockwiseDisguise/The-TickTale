@@ -1,5 +1,6 @@
 export { afterSeat, isTraveler, activeTableRole, allowsTableNomination, type TableSetup, type TableUpdate } from './table/participants.js';
 export { tableRole, tableRoles, MAX_TRAVELERS } from './table/catalog.js';
+export { tableClaims, tableClaim, isTableClaim, tableFactSeats, tableBookVisibility, travelerDeparture, demonNotice, type TableClaimKind } from './table/records.js';
 export type { TravelerView, TableExtras, TableAction } from './table/types.js';
 export type { AccountId, Brand, DecisionId, GameId, RoomId } from './domain/ids.js';
 export { ASSET_ID_PATTERN, ASSET_INT4_MAX, MAX_ASSET_NAME_LENGTH } from './domain/asset.js';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { roleById } from '../../shared/roles/catalog';
+import { roomRoleById } from '../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
 import { SeatConditions, SeatNumbers, SeatViewToggle, useSeatBoard, useSeatView } from '../game/seats/SeatBoard';
 import { SeatLabels } from '../game/seats/SeatLabels';
@@ -15,7 +15,7 @@ function seatSummary(row: Row) {
   const parts: string[] = [];
   if (row.role) {
     if (row.alignment) parts.push(row.alignment === 'good' ? '善良' : '邪恶');
-    if (row.perceivedRole) parts.push('认知为' + (roleById(row.perceivedRole)?.name ?? row.perceivedRole));
+    if (row.perceivedRole) parts.push('认知为' + (roomRoleById(row.perceivedRole)?.name ?? row.perceivedRole));
     if (row.poisoned) parts.push('中毒');
     if (row.drunk) parts.push('醉酒');
   }
@@ -45,8 +45,8 @@ export function GrimoireSeats({ book, names, onRelated }: {
             const number = row.seat;
             const name = names.find(item => item.number === number)?.name || `玩家${number}`;
             const seat = { number, name, playerId: String(number) };
-            const role = roleById(row.role ?? undefined);
-            const perceived = row.role && row.perceivedRole ? roleById(row.perceivedRole) : undefined;
+            const role = roomRoleById(row.role ?? undefined);
+            const perceived = row.role && row.perceivedRole ? roomRoleById(row.perceivedRole) : undefined;
             const me = number === book.actorSeat;
             const chosen = selected === number;
             const select = () => setSelected(chosen ? undefined : number);
@@ -74,7 +74,7 @@ export function GrimoireSeats({ book, names, onRelated }: {
     </div>
     <div className="grimoire-note" aria-live="polite">
       {current ? <>
-        <div><b>{current.seat}号 · {roleById(current.role ?? undefined)?.name ?? current.role ?? '身份已遮挡'}</b>
+        <div><b>{current.seat}号 · {roomRoleById(current.role ?? undefined)?.name ?? current.role ?? '身份已遮挡'}</b>
           <span><GameText text={seatSummary(current)} /></span>
         </div>
         <button type="button" onClick={() => onRelated(current.seat)}>相关日志<ChevronRight size={15} /></button>

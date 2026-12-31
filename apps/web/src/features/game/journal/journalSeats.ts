@@ -1,4 +1,4 @@
-import { STORYTELLER_SEAT, type GameInformation, type JournalEntry, type JournalEvent } from '@ticktale/core';
+import { tableClaim, tableFactSeats, STORYTELLER_SEAT, type GameInformation, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import { isAmnesiacInformation, isGuessFeedback } from '@ticktale/characters/reference';
 
 function informationSeats(message: GameInformation): number[] {
@@ -21,12 +21,18 @@ function informationSeats(message: GameInformation): number[] {
 
 function eventSeats(event: JournalEvent): number[] {
   switch (event.type) {
-    case 'group-choice.resolved': return event.seat > 0 ? [event.seat] : [];
+    case 'group-choice.resolved': return [
+      ...(event.seat > 0 ? [event.seat] : []),
+      ...(event.visibility === 'public' && typeof event.value === 'number' ? [event.value] : []),
+    ];
     case 'phrase.triggered': return [event.player];
     case 'attack.declared': return event.targets;
-    case 'information.rulingRecorded': case 'interaction.applied': case 'ability.announced': return [];
+    case 'information.rulingRecorded': case 'interaction.applied': return [];
+    case 'ability.announced': return tableFactSeats(event.fact) ?? [];
     case 'public.claim': {
       const claim = event.claim;
+      const table = tableClaim(claim);
+      if (table) return table.target ? [event.seat, table.target] : [event.seat];
       const klutzSeat = claim.type === 'custom' && claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? [Number(claim.text)] : [];
       const targets = 'target' in claim ? [claim.target]
         : claim.type === 'roleGuess' || claim.type === 'teamGuess' ? claim.guesses.map(guess => guess.target.seat)

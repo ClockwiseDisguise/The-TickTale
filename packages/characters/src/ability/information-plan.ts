@@ -5,7 +5,7 @@ import type {
 } from '@ticktale/core';
 import { forcedFalseInformation, impaired, impairmentCause, informationOverride } from './ability.js';
 import { informationEqual } from '../validation/fake-info.js';
-import { offerMisinformation } from '../table/information.js';
+import { accurateReference, offerMisinformation } from '../table/information.js';
 
 export interface InformationOutcome {
   readonly reference: GameInformation;
@@ -243,7 +243,7 @@ export async function deliverInformationPlan(ctx: PluginContext, registration: R
   const reason = brew ? 'niangjiushi' : !constrained ? 'information' : forced ? forcedReason : malady ? 'malady' : 'information';
   const impairment = impairmentCause(ctx);
   const answer = await ctx.storyteller.decide({ type: 'freeform', prompt: options.prompt, form, schema,
-    reference: { reason, ...override, ...(options.actual ? { truth: options.actual } : {}),
+    reference: { reason, ...override, ...accurateReference(accurate), ...(options.actual ? { truth: options.actual } : {}),
       ...(proposed && !brew ? { conflictingBrew: proposed } : {}),
       ...(reason === 'malady' && impairment ? { impairment } : {}),
       ...(constrained && exemptVariants.size ? { exemptVariants: form.registrationVariants.filter(variant => exemptVariants.has(variant.id)) } : {}),

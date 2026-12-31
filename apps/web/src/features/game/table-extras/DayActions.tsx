@@ -1,3 +1,5 @@
+import { isTableClaim, type TableClaimKind } from '@ticktale/core';
+import { tableHistory } from './history';
 import { Check } from 'lucide-react';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { DayForm, dayFormKey, useDayField, type DayRecording } from '../day/DayForm';
@@ -9,16 +11,16 @@ import type { BeginSelection } from '../selection/types';
 
 const actions = {
   beggar: { label: '赠送投票标记', prompt: '将自己的投票标记送给乞丐。对方会得知你的阵营。' },
-  gangster: { label: '选择击杀目标', prompt: '与一位存活邻座商议后，选另一位存活邻座作为击杀目标。' },
+  gangster: { label: '选择击杀目标', prompt: '选择一名存活邻座作为击杀目标，另一名存活邻座将决定是否同意。' },
   jiaohuazi: { label: '发起乞讨', prompt: '选择另一名玩家向其乞讨。' },
-  cacklejack: { label: '保护一名玩家', prompt: '选择一名玩家。今晚，其他某位玩家的角色可能改变。' },
+  cacklejack: { label: '指定免除对象', prompt: '今晚，这名玩家不会因笑匠的能力改变角色。' },
   matron: { label: '安排换座', prompt: '发起换座，随后逐组选定互换座位的两名玩家。' },
-  duchess: { label: '拜访公爵夫人', prompt: '今晚得知来访者中邪恶玩家的人数，其中一人的信息有误。' },
+  duchess: { label: '拜访公爵夫人', prompt: '若今天恰有三名访客，今晚每人都会得知其中的邪恶人数，有一人会收到错误数字。' },
   doomsayer: { label: '呼唤末日', prompt: '至少四人存活时，呼唤末日会让一名与你同阵营的玩家死亡。' },
 };
 
-export type TableDayAction = keyof typeof actions;
-export const isTableAction = (id: string): id is TableDayAction => Object.hasOwn(actions, id);
+export type TableDayAction = TableClaimKind;
+export const isTableAction = isTableClaim;
 export function tableDeclaration(claim: DeclarationClaim) {
   return claim.type === 'custom' && isTableAction(claim.tag) ? claim.tag : undefined;
 }
@@ -52,7 +54,8 @@ export function tableDayActions(snapshot: RoomSnapshot, actor: Seat, owned: Set<
   if (table.fabled.includes('doomsayer') && actor.alive && snapshot.seats.filter(seat => seat.playerId && seat.alive).length >= 4) {
     result.push('doomsayer');
   }
-  return result.filter(kind => !snapshot.usedDeclarationsToday?.includes(kind) && !snapshot.journal.some(({ event, day }) =>
+  const tableLog = tableHistory(snapshot.journal);
+  return result.filter(kind => !snapshot.usedDeclarationsToday?.includes(kind) && !snapshot.journal.some(({ event, day, seq }) => tableLog.currentSeat(actor.number, seq) &&
     (kind === 'doomsayer' || day === snapshot.round) && event.type === 'public.claim' && event.seat === actor.number
       && event.claim.type === 'custom' && event.claim.tag === kind));
 }

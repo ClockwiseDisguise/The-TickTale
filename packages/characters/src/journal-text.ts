@@ -3,8 +3,11 @@ import { interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
 import { STORYTELLER_SEAT, tableRole, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import { alchemistReceipt, anonymousClaimText, renderInformation } from './reference.js';
+import { tableAbilityNames, tableAnnouncement, tableClaimText, tableChoiceText } from './table/text.js';
+export { tableAbilityNames, tableAnnouncement, tableClaimText, tableChoiceText, tableNoticeClause } from './table/text.js';
 
 const abilityNames: Record<string, string> = {
+  ...tableAbilityNames,
   information: '获取信息', divination: '占卜', executionInformation: '获知处决角色', protection: '保护',
   deathInformation: '死亡后获取信息', setup: '开局设置', identityEffect: '认知身份效果', master: '选择主人',
   voteSettlement: '投票结算', winCondition: '胜负判定', winClaim: '胜利条件', poison: '投毒', recognition: '邪恶互认', kill: '夜间击杀',
@@ -174,7 +177,7 @@ export function renderJournalEntry(entry: JournalEntry, playerName = defaultName
     case 'phrase.triggered': return `说书人确认${name(event.player)}${event.channel === 'public' ? '公开' : '私下'}触发短语，共 ${event.count} 次。`;
     case 'interaction.applied': return interactionText(event);
     case 'attack.declared': return `${name(entry.actorSeat ?? 0)}的${journalRoleName(event.role)}${event.mode === 'simulated' ? '模拟' : ''}${{attack:'攻击',charge:'蓄力',pass:'放弃攻击'}[event.kind]}：${event.targets.map(name).join('、') || '无玩家目标'}${event.selectedRole ? `；选择角色：${journalRoleName(event.selectedRole)}` : ''}。`;
-    case 'ability.announced': return event.text;
+    case 'ability.announced': return tableAnnouncement(event, name) ?? event.text;
     case 'group-choice.resolved':
       if (event.value === 'attend' || event.value === 'skipShow') return `${name(event.seat)}${event.value === 'attend' ? '举手报名' : '不报名'}观看演出。`;
       return `${event.seat === 0 ? '说书人' : `${event.seat}号`}完成群体选择：${event.value === undefined ? '未选择' : event.optionLabel ?? String(event.value)}`;
@@ -191,10 +194,8 @@ export function renderJournalEntry(entry: JournalEntry, playerName = defaultName
     case 'public.claim': {
       const claim = event.claim;
       const anonymous = claim.type === 'custom' && anonymousClaimText(claim, name, journalRoleName);
-      if (claim.type === 'custom' && tableRole(claim.tag)) {
-        const target = claim.text && Number.isSafeInteger(Number(claim.text)) ? '，目标为' + name(Number(claim.text)) : '';
-        return name(event.seat) + '声明使用' + journalRoleName(claim.tag) + '的能力' + target + '。';
-      }
+      const extra = tableClaimText(claim, name(event.seat), name);
+      if (extra) return extra;
       if (anonymous) return name(event.seat) + anonymous + '。';
       if (claim.type === 'custom' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0) {
         if (claim.tag === 'magician-wraith') return `${name(event.seat)}以魔术师身份公开猜测${name(Number(claim.text))}是幽魂。`;
@@ -222,11 +223,17 @@ export function renderJournalEntry(entry: JournalEntry, playerName = defaultName
     case 'vote.settled': return `${name(event.nominator)}提名${name(event.nominee)}：${event.votes}票，门槛 ${event.threshold} 票；${event.invalidated ? '本次提名作废' : event.tied ? '平票' : event.result === 'passed' ? '通过' : '未通过'}。`;
     case 'execution.resolved': return event.seat === STORYTELLER_SEAT ? '说书人被处决。' : `${name(event.seat)}被处决，${event.died ? '死亡' : '未死亡'}。`;
     case 'choice.made':
+    case 'choice.passed': {
+      const targets = event.type === 'choice.made' && 'seats' in event.selection ? event.selection.seats.map(name).join('、') : '';
+      const table = tableChoiceText(event, name(event.chooserSeat) + '（' + journalRoleName(event.displayRole) + '）', targets);
+      if (table) return table + '。';
+      if (event.type === 'choice.passed') {
+        if (event.displayRole === 'geling') return `${name(event.chooserSeat)}未选择演出观众。`;
+        return `${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）放弃选择${event.choiceKind === 'player' ? '玩家' : '角色'}。`;
+      }
       if (event.displayRole === 'geling' && 'seats' in event.selection) return `${name(event.chooserSeat)}以歌伶身份选择${event.selection.seats.map(name).join('、')}为观众。`;
       return `${event.choiceContext ? event.choiceContext + ' · ' : ''}${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）选择${'seats' in event.selection ? event.selection.seats.map(name).join('、') || '无玩家' : [event.selection.role, ...event.selection.additionalRoles ?? []].map(id => journalRoleName(id)).join('、')}。`;
-    case 'choice.passed':
-      if (event.displayRole === 'geling') return `${name(event.chooserSeat)}未选择演出观众。`;
-      return `${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）放弃选择${event.choiceKind === 'player' ? '玩家' : '角色'}。`;
+    }
     case 'information.received': {
       if (event.displayRole?.toLowerCase() === 'alchemist' && event.actualMessage.type === 'roleInPlay') {
         return alchemistReceipt(event.actualMessage.role, name(event.recipientSeat)) + '。';

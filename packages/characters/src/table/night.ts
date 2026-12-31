@@ -82,7 +82,7 @@ const harlot: TableAbility = {
       await ctx.action.run('visit', async () => {
         const target = await ctx.choose.player({ prompt: '流莺拜访一名存活玩家，对方可以拒绝。', candidates });
         const accepts = active(ctx) ? await decide(ctx, target.seat, '是否向流莺展示你的角色？同意后你们两人都有死亡风险。',
-          [['yes', '同意'], ['no', '拒绝']]) === 'yes'
+          [['yes', '同意拜访'], ['no', '拒绝拜访']]) === 'yes'
           : await ctx.storyteller.decide(booleanRuling('流莺能力失效，是否模拟对方接受拜访？', '同意', '拒绝'));
         if (!accepts) {
           await ctx.inform({ type: 'tableNotice', text: target.seat + ' 号拒绝了你的拜访。' });

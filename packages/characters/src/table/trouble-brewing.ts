@@ -47,7 +47,7 @@ const gunslinger: TableAbility = {
           prompt: '枪手可以击杀一名刚刚举手的玩家，也可以放弃。', candidates, optional: true,
         });
         if (!selected) { ctx.action.resolve({ outcome: 'passed' }); return; }
-        await ctx.announce('枪手选择向 ' + selected.seat + ' 号开枪。');
+        await ctx.announce('枪手选择向 ' + selected.seat + ' 号开枪。', { key: 'table.shot', seat: selected.seat, value: true });
         if (active(ctx) && (unrestrictedTargets(ctx) || voters.some(p => p.seat === selected.seat))) {
           const outcome = await ctx.kill(selected);
           for (const death of outcome.actuallyDied) await ctx.announceLife(death);

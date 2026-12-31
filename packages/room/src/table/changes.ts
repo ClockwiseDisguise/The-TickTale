@@ -43,7 +43,8 @@ function exile(room: Room, actor: AccountId, action: Extract<TableAction, { kind
     if (action.spare && activeTableRole(state, 'deviant')?.seat !== seat) reject('该旅行者无法免于流放');
     const killed = passed && !action.spare;
     delete table.exile;
-    return { announcement: seat + '号的流放表决有 ' + supporters.length + ' 人支持，' +
+    return { fact: { key: 'table.exileResult', seat, value: { votes: supporters.length, passed, killed } },
+      announcement: seat + '号的流放表决有 ' + supporters.length + ' 人支持，' +
       (killed ? '流放通过。' : passed ? '流放通过，但该玩家没有死亡。' : '流放未通过。'), ...(killed ? { exiled: seat } : {}) };
   }
   if (member.seat === null && !(host && manual)) throw new RoomError('forbidden', '只有玩家可以参与流放');
@@ -55,7 +56,8 @@ function exile(room: Room, actor: AccountId, action: Extract<TableAction, { kind
     if (table.attempts.ids.includes(action.id)) reject('今天已对该旅行者发起过流放');
     table.attempts.ids.push(action.id);
     table.exile = { seat: traveler.seat, proposer: member.seat ?? 0, threshold: Math.ceil(state.players.length / 2), supporters: [] };
-    return { announcement: (member.seat ? member.seat + '号' : '说书人') + '发起了对' + traveler.seat + '号的流放表决。' };
+    return { fact: { key: 'table.exile', seat: traveler.seat, value: member.seat ?? 0 },
+      announcement: (member.seat ? member.seat + '号' : '说书人') + '发起了对' + traveler.seat + '号的流放表决。' };
   }
   const poll = table.exile;
   if (!poll) reject('当前没有流放表决');
@@ -75,7 +77,7 @@ export function changeTable(room: Room, session: GameSession | undefined, actor:
   if (tableBusy(room, session) && !(settlement && room.table?.exile && !session?.busy && state))
     throw new RoomError('game-busy', '请等当前行动或表决结束后再试');
   const table = room.table = activeTable(room, state);
-  const change = (): Pick<TableUpdate, 'announcement' | 'exiled'> => {
+  const change = (): Pick<TableUpdate, 'announcement' | 'exiled' | 'fact'> => {
     if (action.kind === 'exile' || action.kind === 'support' || action.kind === 'settleExile')
       return exile(room, actor, action, table, session, !!deps.manualProgression);
     requireStoryteller(room, actor);
@@ -114,24 +116,29 @@ export function changeTable(room: Room, session: GameSession | undefined, actor:
       table.requests = table.requests.filter(id => id !== accountId);
       table.travelers.push({ seat, accountId, id: 'traveler-' + (room.version + 1), role: action.role, alignment: action.alignment, ...(virtual ? { virtual: true } : {}) });
       table.order = insert(table.order, seat, action.after);
-      return { announcement: seat + '号以旅行者「' + tableRole(action.role)!.name + '」入座。' };
+      return { fact: { key: 'table.arrive', seat, value: action.role },
+        announcement: seat + '号以旅行者「' + tableRole(action.role)!.name + '」入座。' };
     }
     const guest = table.travelers.find(t => t.id === action.id);
     if (!guest) throw new RoomError('invalid-seat', '该旅行者已离席');
     if (action.kind === 'move') {
       table.order = insert(table.order, guest.seat, action.after);
-      return { announcement: guest.seat + '号移至' + action.after + '号的顺时针下一席。' };
+      return { fact: { key: 'table.move', seat: guest.seat, value: action.after },
+        announcement: guest.seat + '号移至' + action.after + '号的顺时针下一席。' };
     }
     if (action.kind === 'edit') {
       guest.role = action.role;
-      return { announcement: guest.seat + '号的旅行者角色为「' + tableRole(guest.role)!.name + '」。' };
+      return { fact: { key: 'table.edit', seat: guest.seat, value: action.role },
+        announcement: guest.seat + '号的旅行者角色为「' + tableRole(guest.role)!.name + '」。' };
     }
     if (action.kind !== 'depart') reject('不支持的操作');
+    const name = requireMember(room, guest.accountId).displayName;
     if (guest.virtual) room.members = room.members.filter(m => m.accountId !== guest.accountId);
     else requireMember(room, guest.accountId).seat = null;
     table.order = table.order.filter(seat => seat !== guest.seat);
     table.travelers = table.travelers.filter(t => t !== guest);
-    return { announcement: guest.seat + '号旅行者已离席。' };
+    return { fact: { key: 'table.leave', seat: guest.seat, value: name },
+      announcement: guest.seat + '号旅行者已离席。' };
   };
   const result = change();
   return { ...result, polling: !!table.exile, order: table.order, fabled: table.fabled, travelers: table.travelers.map(({seat, role, alignment}) => ({seat, role, alignment})) };

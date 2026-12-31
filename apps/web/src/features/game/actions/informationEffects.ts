@@ -1,8 +1,11 @@
 import { gameInformationSchema, journalEventSchema, type GameInformation, type InformationOption, type InformationPlanForm } from '@ticktale/core';
 import type { ActionCardDto } from '@ticktale/protocol';
-import { informationOverrideNote } from '../atheist/information';
+import { informationOverrideNote as atheistNote } from '../atheist/information';
+import { tableInformationNote } from '../table-extras/information';
 
-export { informationOverrideNote };
+export function informationOverrideNote(reference: unknown, questionType?: string) {
+  return tableInformationNote(reference) ?? atheistNote(reference, questionType);
+}
 
 type HostCard = Extract<ActionCardDto, { viewer: 'storyteller' }>;
 type Change = InformationPlanForm['registrationVariants'][number]['changes'][number];
@@ -85,7 +88,7 @@ function matchesChanges(expected: unknown, changes: readonly Change[]): boolean 
 /** Use the selected variant or the committed readings, never the union of alternatives. */
 function planEffects(reference: Record<string, unknown>, policy: unknown, role: string, example: GameInformation | undefined,
   selected: GameInformation | undefined, changes: readonly Change[], roleName: RoleName, name: Name): string[] {
-  const constraint = informationOverrideNote(reference) ?? informationConstraint(policy, example, role, reference.impairment);
+  const constraint = informationOverrideNote({ ...reference, reason: policy }) ?? informationConstraint(policy, example, role, reference.impairment);
   const result = constraint ? [constraint] : [];
   if (reference.conflictingBrew) result.push('酿酒师指定的值与错误信息要求冲突，本次未采用该值。');
   if (!selected || policy === 'malady') return result;

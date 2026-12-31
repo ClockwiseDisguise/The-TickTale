@@ -60,7 +60,7 @@ const duchess: TableAbility = {
       const form: InformationForm = { type: 'information', shape: 'choice', editable: true, targets: [chosen.seat],
         value: report(count), choices: [0, 1, 2, 3].filter(n => n !== count).map(report) };
       const incorrect = await ctx.storyteller.decide({ type: 'freeform', prompt: '请选择告诉 ' + chosen.seat + ' 号的错误数字。',
-        form, schema: informationSchema(form) });
+        form, schema: informationSchema(form), reference: { reason: 'duchess' } });
       for (const visitor of visitors) {
         await ctx.informAbilityPlayer(visitor, visitor.seat === chosen.seat ? incorrect : report(count), { revealSource: true });
       }
@@ -84,7 +84,8 @@ const fiddler: TableAbility = {
       });
       const candidates = ctx.random.shuffle([playerRef(challenger), rival]);
       await ctx.gameFlags.set('fiddler', true);
-      await ctx.announce('小提琴手决胜，所有玩家在 ' + candidates.map(c => c.seat + ' 号').join(' 和 ') + ' 中选择一人获胜。');
+      await ctx.announce('小提琴手决胜，所有玩家在 ' + candidates.map(c => c.seat + ' 号').join(' 和 ') + ' 中选择一人获胜。',
+        { key: 'table.finalists', seat: candidates[0]!.seat, value: candidates.map(c => c.seat) });
       const votes = await ctx.collectChoices({ seats: ctx.players.map(p => p.seat), mode: 'parallel', visibility: 'public',
         prompt: '选择你希望获胜的玩家。所有人各一票，平票时邪恶阵营获胜。',
         questionFor: () => ({ type: 'player', candidates }) });
@@ -111,7 +112,8 @@ const angel: TableAbility = {
     async onFirstNight(ctx) {
       const seats = await markPlayers(ctx, '选择同意接受天使保护的新手。');
       await ctx.gameFlags.set('angel', seats.map(seat => participant(ctx, seat)));
-      if (seats.length) await ctx.announce('天使保护 ' + seats.map(s => s + ' 号').join('、') + '。');
+      if (seats.length) await ctx.announce('天使保护 ' + seats.map(s => s + ' 号').join('、') + '。',
+        { key: 'table.protected', seat: seats[0]!, value: seats });
     },
     async onOtherDeath(ctx, { player }) {
       const seats = ctx.gameFlags.get('angel');
@@ -140,7 +142,8 @@ const buddhist: TableAbility = {
         await ctx.gameFlags.set('buddhist', selected);
       }
       const seats = ctx.players.filter(p => selected.includes(participant(ctx, p.seat))).map(p => p.seat);
-      if (seats.length) await ctx.announce('佛教徒提醒 ' + seats.map(s => s + ' 号').join('、') + ' 在接下来两分钟保持安静。');
+      if (seats.length) await ctx.announce('佛教徒提醒 ' + seats.map(s => s + ' 号').join('、') + ' 在接下来两分钟保持安静。',
+        { key: 'table.silent', seat: seats[0]!, value: seats });
     },
   },
 };

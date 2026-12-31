@@ -1,3 +1,4 @@
+import { tableInformation } from './table/text.js';
 import { publicRoleDescription } from '@ticktale/content/roles';
 import { tableRole, type GameInformation } from '@ticktale/core';
 import { alchemistHasNoBorrowedAbility } from './interactions/alchemist/ability-policy.js';
@@ -36,6 +37,8 @@ export function unhandledInformation(_message: never): never {
 
 /** The receipt records what was delivered, independently of any mechanism reference or current role. */
 export function renderInformation(message: GameInformation, name = defaultName): string {
+  const table = tableInformation(message, name);
+  if (table) return table;
   if (isAmnesiacInformation(message)) return renderAmnesiacInformation(message, name, roleName);
   switch (message.type) {
     case 'tableNotice': return message.text;
