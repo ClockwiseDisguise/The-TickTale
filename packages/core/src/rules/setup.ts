@@ -181,8 +181,9 @@ function setupOptionsForSeats(
     seen.add(role);
     const character = registry.get(role);
     if (!character || !validateCharacterContract(character).ok) return [];
+    const alignment = character.team === 'minion' || character.team === 'demon' ? 'evil' : 'good';
     let owner: SetupParticipant;
-    try { owner = resolveSetupParticipant({ player: { seat, role, alignment: 'good' }, character }, { seats: presets, scriptRoles: scriptRoles ?? registry.all().map(p => p.id), registry }, choices); }
+    try { owner = resolveSetupParticipant({ player: { seat, role, alignment }, character }, { seats: presets, scriptRoles: scriptRoles ?? registry.all().map(p => p.id), registry }, choices); }
     catch { return []; }
     active.push(owner);
     for (const extra of owner.character.setup?.extraRoles ?? []) {
@@ -198,7 +199,10 @@ function setupOptionsForSeats(
       const team = registry.get(preset.role)?.team;
       if (team && team in actual) actual[team as keyof SetupComposition]++;
     }
-    const virtual = matchingVirtualSetups({count:playerCount,actual,active,required,base,choices:outsiderChoicesFromPresets(presets),registry,report:()=>{},reservedMinion},scriptRoles);
+    const virtual = matchingVirtualSetups({
+      count: playerCount, actual, active, participants: active, required, base,
+      choices: outsiderChoicesFromPresets(presets), registry, report: () => {}, reservedMinion,
+    }, scriptRoles);
     if (virtual.length > 1) return [];
     active.push(...virtual);
   }
@@ -367,20 +371,9 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
     const setup = registry.get(id)?.setup;
     return setup && (setup.noStartingDemon || setup.virtual || setup.deferredMinionSetup || setup.outsiderDelta !== undefined || setup.minionDelta !== undefined || setup.extraRoles?.length || setup.rules?.length || setup.dynamic);
   });
-  // Bound work for custom scripts. Unsupported/ambiguous declarations do not
-  // produce an automatic plan; the canonical validator remains authoritative.
+  const collectiveRoles = modifiers.filter(id => registry.get(id)?.setup?.rules?.includes('replace-good-with-self'));
   const base = baseSetupComposition(count);
   const deferredPlans: SetupPoolPlan[] = [];
-  if (base) for (const role of roles.filter(id => registry.get(id)?.setup?.rules?.includes('replace-good-with-self'))) {
-    const fixed = Array.from({length:base.townsfolk+base.outsider},(_,i) => ({seat:i+1,role}));
-    const pools = (['minion','demon'] as const).map(team => ({
-      count:base[team],roles:roles.filter(id => registry.get(id)?.team === team && !modifiers.includes(id)
-        && (registry.interactions?.all() ?? []).every(rule => rule.hooks.setupAllowed?.({
-          registry,scriptRoles:script.roles,seats:[...fixed,{seat:fixed.length+1,role:id}],
-        }) !== false)),
-    }));
-    if (pools.every(pool => pool.roles.length >= pool.count)) deferredPlans.push({fixed,pools});
-  }
   for (const role of roles.filter(id=>registry.get(id)?.setup?.rules?.includes('majority-self'))) {
     const good = roles.filter(id=>!modifiers.includes(id) && (registry.get(id)?.team==='townsfolk' || registry.get(id)?.team==='outsider'));
     for (let copies=Math.floor(count/2)+1; copies<=count; copies++) {
@@ -392,7 +385,7 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
     for (const role of roles.filter(id => registry.get(id)?.setup?.deferredMinionSetup)) {
       for (const target of setupCompositions(deferredSetupDistributions(count), fabled)) {
         const pools = (['townsfolk','outsider'] as const).map(team => ({
-          roles: roles.filter(id => registry.get(id)?.team === team && !requiresAllGood(registry.get(id))).flatMap(id =>
+          roles: roles.filter(id => registry.get(id)?.team === team && !requiresAllGood(registry.get(id)) && !collectiveRoles.includes(id)).flatMap(id =>
             Array.from({length:registry.get(id)?.setup?.maxInstances ?? 1}, () => id)),
           count:target[team],
         }));
@@ -400,15 +393,21 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
       }
     }
   }
-  if (modifiers.length > 10) return { ...none, plans:deferredPlans, tooManyModifiers: true };
+  // 超出枚举上限时仍可用普通邪恶角色搭配整体替换，不展开其他设置的组合。
+  const tooManyModifiers = modifiers.length > 10;
+  const selectionCount = tooManyModifiers ? collectiveRoles.length : 2 ** modifiers.length;
   const ordinary = roles.filter((id) => !modifiers.includes(id)).flatMap(id => Array.from({ length: registry.get(id)?.setup?.maxInstances ?? 1 }, () => id));
   const plans: SetupPoolPlan[] = [...deferredPlans];
   const required = new Map<SetupTeam, number>();
   let unresolvable = false;
   let negativeSlots = false;
-  for (let mask = 0; mask < 2 ** modifiers.length; mask++) {
-    const selected = modifiers.filter((_, index) => (mask & (1 << index)) !== 0);
+  for (let mask = 0; mask < selectionCount; mask++) {
+    const selected = tooManyModifiers ? [collectiveRoles[mask]!]
+      : modifiers.filter((_, index) => (mask & (1 << index)) !== 0);
     if (selected.some(id => registry.get(id)?.setup?.deferredMinionSetup)) continue;
+    const collective = selected.find(id => collectiveRoles.includes(id));
+    // 被替换的善良角色不参与配比，也不应留下开局选择。
+    if (collective && selected.some(id => id !== collective && ['townsfolk', 'outsider'].includes(registry.get(id)!.team))) continue;
     for (const variant of modifierPresets(selected, script.roles, registry)) {
       const fixed = includeRequiredSetupRoles(variant, script.roles, registry);
       if (hasPrematureNeighbor(fixed, script.roles, registry)) continue;
@@ -421,6 +420,22 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
         continue;
       }
       const seated = fixed.filter(preset => !registry.get(preset.role)?.setup?.virtual);
+      if (collective) {
+        const target = options.find(option => option.outsider === 0);
+        if (!target || target.townsfolk < 1 || target.townsfolk > (registry.get(collective)?.setup?.maxInstances ?? 1)) continue;
+        const seats = seated.map((preset, index) => ({ ...preset, seat: index + 1 }));
+        for (let i = 1; i < target.townsfolk; i++) seats.push({ seat: seats.length + 1, role: collective });
+        const constraints = registry.interactions?.all().filter(rule => rule.hooks.setupAllowed) ?? [];
+        const allowed = (candidates: readonly SetupSeat[]) => constraints.every(rule =>
+          rule.hooks.setupAllowed?.({ registry, scriptRoles: script.roles, seats: candidates }) !== false);
+        if (!allowed(seats)) continue;
+        const pools = (['minion', 'demon'] as const).map(team => ({
+          count: target[team] - seats.filter(p => registry.get(p.role)?.team === team).length,
+          roles: ordinary.filter(id => registry.get(id)?.team === team && allowed([...seats, { seat: seats.length + 1, role: id }])),
+        }));
+        if (pools.every(pool => pool.count >= 0 && pool.roles.length >= pool.count)) plans.push({ fixed: seats, pools });
+        continue;
+      }
       const available = SETUP_TEAMS.map(team => ({
         team, roles: ordinary.filter(id => registry.get(id)?.team === team && !fixed.some(p => p.role === id)),
         occupied: seated.filter(preset => registry.get(preset.role)?.team === team).length,
@@ -449,7 +464,7 @@ function searchPoolPlans(script: SetupScript, count: number, registry: Character
     const have = available.get(team) ?? 0;
     return needed !== undefined && have < needed ? [{ team, available: have, required: needed }] : [];
   });
-  return { plans, shortages, tooManyModifiers: false, unresolvable, negativeSlots };
+  return { plans, shortages, tooManyModifiers, unresolvable, negativeSlots };
 }
 
 function rolesFromPlans(plans: readonly SetupPoolPlan[]): Set<RoleId> {

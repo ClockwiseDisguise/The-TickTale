@@ -218,14 +218,11 @@ export function setupDistributions(ctx: SetupCompositionContext): SetupDistribut
     minion = Math.max(minion, minimum.minion);
     demon = Math.max(demon, minimum.demon);
   }
-  // A completed bag may already contain the replacement tokens for all good seats.
-  if (ctx.active.some(owner => hasRule(owner,'replace-good-with-self'))
+  // 已整体替换的善良席位不再分外来者，混合预设仍按替换前的配比校验。
+  const replacedGood = ctx.active.some(owner => hasRule(owner, 'replace-good-with-self'))
     && ctx.participants?.every(owner => !isBasePlayer(owner) || owner.player.alignment === 'evil'
-      || hasRule(owner,'replace-good-with-self'))) {
-    const normal = anyOutsiders ? Array.from({length:count+1},(_,i)=>i) : outsiderDeltas.map(d => Math.max(0,ctx.base!.outsider+d,minimum.outsider));
-    if (!normal.includes(0)) outsiderDeltas.push(-ctx.base.outsider);
-  }
-  const outsiders = anyOutsiders
+      || hasRule(owner, 'replace-good-with-self'));
+  const outsiders = replacedGood ? [0] : anyOutsiders
     ? Array.from({ length: count + 1 }, (_, index) => index)
     : [...new Set(outsiderDeltas.map((delta) => Math.max(0, ctx.base!.outsider + delta, minimum.outsider)))];
   return outsiders.map((outsider) => ({ townsfolk: count - outsider - minion - demon, outsider, minion, demon }))

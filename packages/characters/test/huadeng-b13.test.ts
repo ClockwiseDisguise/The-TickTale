@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import { validateSetup, evaluateWinCondition } from '@ticktale/core';
+import { evaluateWinCondition, expectedSetupCompositionForSeats, randomSetupPresets, validateSetup } from '@ticktale/core';
 import { officialInteractions } from '../src/interactions/index.js';
+import { createOfficialRegistry } from '../src/registry.js';
 import { day, table } from './huadeng-host.js';
 
 it('梼杌仅能消耗有能力的爪牙，排除相克和用尽次数者',async () => {
@@ -125,6 +126,22 @@ it('姑获鸟获得主谋后，自己次日被处决也延迟判胜',async () =>
   const next=day(h,2);
   await next.execute(1);
   expect((await next.verdict()).deferred).toBe(true);
+});
+
+it.each([
+  { evil: ['witch', 'imp'], others: ['chef', 'monk', 'soldier', 'virgin', 'lunatic'], minion: 1, demon: 1 },
+  { evil: ['baron', 'imp'], others: ['chef', 'monk', 'recluse', 'saint', 'lunatic'], minion: 1, demon: 1 },
+  { evil: ['witch', 'assassin'], others: ['lil-monsta'], minion: 2, demon: 0 },
+])('八人随机预设和配比预览都将六名善良玩家替换为戏子，保留 $evil', ({ evil, others, minion, demon }) => {
+  const registry = createOfficialRegistry();
+  const script = { minPlayers: 8, maxPlayers: 8, roles: [...others, 'xizi', ...evil] };
+  const seats = randomSetupPresets(script, 8, registry, {
+    next: () => 0, int: min => min, pick: items => items[0]!, shuffle: items => [...items].reverse(),
+  })!;
+  expect(seats.map(p => p.role).sort()).toEqual([...evil, ...Array<string>(6).fill('xizi')].sort());
+  expect(seats.some(p => p.choices)).toBe(false);
+  expect(validateSetup({ script, seats, setupChoices: new Map() }, { registry }).issues).toEqual([]);
+  expect(expectedSetupCompositionForSeats(8, seats, registry, script.roles)).toEqual({ townsfolk: 6, outsider: 0, minion, demon });
 });
 
 it('已替换的八人袋可以直接开局，堤丰之首和卡扎力只限制初始配置', () => {
