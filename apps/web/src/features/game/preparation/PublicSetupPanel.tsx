@@ -6,8 +6,8 @@ import { DeliveryDelayField } from './DeliveryDelayField';
 import { AiSpeechField } from './AiSpeechField';
 import { AiConfigAlert, AiPlayersLink, ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type AiConfigIssue, type StorytellerSwitchProps } from './SetupControls';
 
-export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryteller, onTakeStoryteller, aiConfigIssue, aiTrialMaxSeats, aiSourceSummary, onConfigureAi, onStartGame, notice }: StorytellerSwitchProps & {
-  notice?: ReactNode;
+export function PublicSetupPanel({ simulation, snapshot, send, onOpenMembers, canTakeStoryteller, onTakeStoryteller, aiConfigIssue, aiTrialMaxSeats, aiSourceSummary, onConfigureAi, onStartGame, notice }: StorytellerSwitchProps & {
+  simulation?: boolean; notice?: ReactNode;
   snapshot: RoomSnapshot;
   send: SendCommand;
   onOpenMembers?(): void;
@@ -24,7 +24,7 @@ export function PublicSetupPanel({ snapshot, send, onOpenMembers, canTakeStoryte
   const locked = snapshot.phase !== 'setup' || !!snapshot.rolesDealt;
   const canConfigure = snapshot.isRoomHost === true && !locked && !guestAiRestricted(snapshot);
   const editableSpeech = canEditAiSpeech(snapshot);
-  const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot);
+  const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot, simulation);
   const seatedCount = snapshot.seats.filter(seat => seat.playerId).length;
   const hasEmptySeats = seatedCount < snapshot.seats.length;
   const checklist = [

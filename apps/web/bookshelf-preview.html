@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>钟楼藏书阁 · 开书预览</title>
+<link rel="stylesheet" href="./preview/bookshelf.css">
+<main>
+  <div id="stage">
+    <div id="wall"></div>
+    <div id="shelf">
+      <h1>钟楼藏书阁</h1>
+      <div class="props"></div>
+    </div>
+    <div id="shade"></div>
+    <div id="book" hidden>
+      <div class="board right"></div>
+      <div class="paper right">
+        <article>
+          <small id="chapter"></small>
+          <h2></h2>
+          <div class="emblem"></div>
+          <p></p>
+          <footer>◆　 01　 ◆</footer>
+        </article>
+      </div>
+      <div id="lid" class="turn">
+        <div class="front"></div>
+        <div class="board back"></div>
+      </div>
+      <div class="turn leaf"><div class="front"></div><div class="paper back"></div></div>
+      <div class="turn leaf"><div class="front"></div><div class="back"></div></div>
+      <div class="turn leaf">
+        <div class="front"></div>
+        <div class="back endpaper"><span>THE ARCHIVES</span></div>
+      </div>
+    </div>
+    <div id="desk"></div>
+  </div>
+  <button id="close" hidden>合上书册　×</button>
+</main>
+<script src="./preview/bookshelf.js"></script>
+</html>

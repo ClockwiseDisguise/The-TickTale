@@ -102,6 +102,7 @@ export interface RoomSeatHistory {
 
 export interface RoomManagerDeps {
   readonly manualProgression?: boolean;
+  readonly simulation?: boolean;
   /** 仅由单设备宿主标记正在重放的存档，客户端不能指定。 */
   readonly restoring?: () => boolean;
   /** Only supplied by the isolated, virtual-seat storyteller runtime. */

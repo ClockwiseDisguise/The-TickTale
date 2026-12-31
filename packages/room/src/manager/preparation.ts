@@ -21,7 +21,7 @@ type Preparation = Pick<RoomManager,
   'setTime' | 'setRoutineConfirmation' | 'setScript' | 'fillAiSeats' | 'addAiAtSeat' | 'setAiPersona' | 'clearAiSeats' |
   'addSeat' | 'removeSeat' | 'setSeatCount'>;
 type PreparationDeps = Pick<RoomManagerDeps,
-  'aiMemberId' | 'aiAvailable' | 'personas' | 'aiAvatarIds' | 'random' | 'aiNicknames' | 'liveStorytelling' | 'registry'>;
+  'aiMemberId' | 'aiAvailable' | 'personas' | 'aiAvatarIds' | 'random' | 'aiNicknames' | 'liveStorytelling' | 'simulation' | 'registry'>;
 
 /** 准备期座位数的合法区间：未选剧本时沿用 5–15，选了剧本取剧本范围并封顶 20。 */
 function seatRange(room: Room): { readonly min: number; readonly max: number } {
@@ -302,8 +302,10 @@ export function createRoomPreparation(deps: PreparationDeps, rooms: RoomTransact
         throw new RoomError('invalid-player-count', `seat count must be between ${min} and ${max}`);
       }
       if (seatCount === room.seatCount) return false;
-      if (deps.liveStorytelling) {
-        for (const member of room.members) if (member.seat !== null && member.seat > seatCount) member.seat = null;
+      if (deps.simulation || deps.liveStorytelling) {
+        for (const member of room.members) {
+          if (!member.ai && member.seat !== null && member.seat <= room.seatCount && member.seat > seatCount) member.seat = null;
+        }
       }
       resizeSeats(room, seatCount);
       return true;

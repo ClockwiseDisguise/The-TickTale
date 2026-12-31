@@ -74,6 +74,12 @@ describe('旅行者的模拟身份', () => {
     const actor = joined.actors.find(member => member.name === '旅人')!;
     expect(actor.seat).toBe(6);
     expect(joined.snapshot.room).toMatchObject({ seatCount: 5, extras: { order: [1, 2, 6, 3, 4, 5] } });
+    for (const count of [7, 5]) {
+      const resized = state(await service.operate(owner, lobby.id, { type: 'request', actorId: owner.id,
+        request: request('room.setSeatCount', { roomId: lobby.snapshot.room.id, seatCount: count }) }));
+      expect(resized.actors.find(person => person.id === actor.id)?.seat).toBe(count + 1);
+      expect(resized.snapshot.room.extras?.order.slice(0, 4)).toEqual([1, 2, count + 1, 3]);
+    }
     const { sim, run } = await prepare(service, assignment);
     expect(sim.snapshot.game?.players).toHaveLength(6);
     const firstNight = state(await run(owner.id, 'game.command', { command: { type: 'enterNight' } }));
@@ -636,6 +642,25 @@ describe('single player runtime', () => {
     await expect(service.mine(undefined as unknown as AccountProfileDto)).rejects.toMatchObject({ status: 401 });
     await expect(service.operate(owner, sim.id, { type: 'request', actorId: sim.hostId,
       request: { ...request('room.addSeat', { roomId: sim.snapshot.room.id }), actorId: rival.hostId } } as never)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('shrinks occupied simulation seats and reuses the displaced actors on expansion', async () => {
+    const service = fixture();
+    const sim = state(await service.create(owner));
+    const roomId = sim.snapshot.room.id;
+    const resize = async (seatCount: number) => state(await service.operate(owner, sim.id, {
+      type: 'request', actorId: sim.hostId, request: request('room.setSeatCount', { roomId, seatCount }),
+    }));
+    const full = await resize(7);
+    const smaller = await resize(5);
+    expect(smaller.snapshot.room.seatCount).toBe(5);
+    expect(smaller.snapshot.room.seatIds).toEqual(full.snapshot.room.seatIds!.slice(0, 5));
+    for (const actor of full.actors.filter(actor => (actor.seat ?? 0) > 5)) {
+      expect(smaller.actors.find(item => item.id === actor.id)?.seat).toBeNull();
+    }
+    const expanded = await resize(7);
+    expect(expanded.actors).toHaveLength(full.actors.length);
+    expect(expanded.actors.filter(actor => actor.seat !== null)).toHaveLength(7);
   });
 
   it('fills only newly created stable seats and keeps voluntary standing empty', async () => {

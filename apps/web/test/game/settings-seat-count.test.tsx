@@ -13,8 +13,9 @@ const room: RoomEntry = {
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-function mount(snapshot: RoomSnapshot, commands: Command[]) {
+function mount(snapshot: RoomSnapshot, commands: Command[], simulation = false) {
   render(<SettingsPanel
+    simulation={simulation}
     room={room}
     snapshot={snapshot}
     send={command => { commands.push(command); return true; }}
@@ -49,6 +50,15 @@ it('allows clipping virtual seats while preserving the highest occupied human se
   expect(input.min).toBe('6');
   fireEvent.change(input, { target: { value: '6' } });
   fireEvent.click(screen.getByRole('button', { name: '确认座位人数' }));
+  expect(commands).toEqual([{ type: 'setSeatCount', value: 6 }]);
+});
+
+it('allows a full simulation to shrink down to the script minimum', () => {
+  const commands: Command[] = [];
+  const state = hostSnapshot({ phase: 'setup' });
+  mount({ ...state, script: { ...state.script!, minPlayers: 6 } }, commands, true);
+  expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: '座位人数' }).min).toBe('6');
+  fireEvent.click(screen.getByRole('button', { name: '减少座位' }));
   expect(commands).toEqual([{ type: 'setSeatCount', value: 6 }]);
 });
 
