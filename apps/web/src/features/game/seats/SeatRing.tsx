@@ -72,7 +72,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位">
     <div className="seat-ring" style={ringStyle} onPointerLeave={trial ? () => trial.preview() : undefined}>
       {layout.tabletop
-        ? <SquareTabletop bounds={layout.tabletop} finished={!!result}
+        ? <SquareTabletop bounds={layout.tabletop}
             actor={nomination && name(nomination.actorId)} target={nomination && name(nomination.targetId)}
             voter={votingId && name(votingId)} />
         : <NominationDisplay snapshot={snapshot} layout={layout} />}
