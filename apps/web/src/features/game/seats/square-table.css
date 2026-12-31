@@ -29,7 +29,39 @@
   place-items: center;
   pointer-events: none;
   color: var(--gold-bright);
+  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  border-radius: 24px;
 }
+.square-tabletop::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 19px;
+  border: 1px solid currentColor;
+  opacity: .12;
+}
+.square-compass {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  --trim: color-mix(in srgb, currentColor 36%, transparent);
+  background:
+    linear-gradient(to right, var(--trim), transparent 15% 85%, var(--trim)) center / 92% 1px no-repeat,
+    radial-gradient(ellipse, color-mix(in srgb, currentColor 4%, transparent), transparent 68%);
+}
+.square-compass svg { position: absolute; width: 64%; height: 64%; opacity: .23; }
+.square-compass::before, .square-compass::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: var(--trim);
+  transform: rotate(45deg);
+}
+.square-compass::before { left: calc(4% - 3px); }
+.square-compass::after { right: calc(4% - 3px); }
+.table-view--finished .square-compass, .table-view[data-arranging] .square-compass { display: none; }
 .square-nomination { display: grid; text-align: center; gap: 8px; max-width: 90%; overflow-wrap: anywhere; }
 .square-nomination strong { color: var(--text); font-size: 1.125rem; }
 .square-nomination strong span { color: var(--muted); font-weight: 400; }
