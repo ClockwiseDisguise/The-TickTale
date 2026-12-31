@@ -87,6 +87,30 @@ it.each(appearanceChoices)('clears the equipped $field with its native option', 
   expect(onUpdate).toHaveBeenCalledWith(cleared);
 });
 
+it('offers seven loading previews and saves random mode independently of the asset catalogs', async () => {
+  stubCatalogs();
+  const updated = { ...profile, loadingAnimation: 'random' as const };
+  const updateProfile = vi.fn(async () => updated);
+  const onUpdate = renderSettings(profile, updateProfile);
+  const group = screen.getByRole('radiogroup', { name: '加载动画' });
+  expect(group.querySelectorAll('svg[data-design]')).toHaveLength(7);
+  expect(within(group).getByRole('radio', { checked: true, name: '翻页之书' })).toBeTruthy();
+  fireEvent.click(within(group).getByRole('radio', { name: '随机' }));
+  await waitFor(() => expect(onUpdate).toHaveBeenCalledWith(updated));
+  expect(updateProfile).toHaveBeenCalledWith(profile, { loadingAnimation: 'random' });
+});
+
+it('keeps the saved loading animation when a new choice cannot be saved', async () => {
+  stubCatalogs();
+  const updateProfile = vi.fn(async () => { throw new Error('offline'); });
+  const onUpdate = renderSettings({ ...profile, loadingAnimation: 'random' }, updateProfile);
+  fireEvent.click(screen.getByRole('radio', { name: '命运沙漏' }));
+  expect(await screen.findByText('加载动画保存失败，请稍后重试。')).toBeTruthy();
+  expect(updateProfile).toHaveBeenCalledWith(expect.anything(), { loadingAnimation: 'glass' });
+  expect(screen.getByRole('radio', { checked: true, name: '随机' })).toBeTruthy();
+  expect(onUpdate).not.toHaveBeenCalled();
+});
+
 it('explains a removed theme and reloads the catalog', async () => {
   const fetcher = stubCatalogs();
   const updateProfile = vi.fn(async () => { throw new HttpFailure('gone', 404, 'bubble-theme-not-found'); });

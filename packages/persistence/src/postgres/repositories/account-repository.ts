@@ -142,6 +142,11 @@ export function createPostgresAccountRepository<TResult extends PgQueryResultHKT
     async clearCardBackReferences(cardBackId) {
       await clearAssetReferences('cardBackId', cardBackId);
     },
+    async updateLoadingAnimation(id, loadingAnimation) {
+      const rows = await database.update(table).set({ loadingAnimation })
+        .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();
+      return rows[0];
+    },
     async updateRecordsVisibility(id, recordsVisibility) {
       const rows = await database.update(table).set({ recordsVisibility })
         .where(and(eq(table.id, id), eq(table.status, 'active'))).returning();

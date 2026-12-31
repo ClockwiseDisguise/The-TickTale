@@ -3,6 +3,7 @@ export { ASSET_ID_PATTERN, ASSET_INT4_MAX, MAX_ASSET_NAME_LENGTH } from './domai
 export { AVATAR_FRAME_ID_PATTERN, MAX_AVATAR_FRAME_NAME_LENGTH } from './domain/avatar-frame.js';
 export { BUBBLE_THEME_ID_PATTERN, BUBBLE_THEME_INT4_MAX, MAX_BUBBLE_THEME_NAME_LENGTH } from './domain/bubble-theme.js';
 export { CARD_BACK_ID_PATTERN, CARD_BACK_INT4_MAX, MAX_CARD_BACK_NAME_LENGTH } from './domain/card-back.js';
+export { DEFAULT_LOADING_ANIMATION, LOADING_ANIMATIONS, type LoadingAnimation } from './domain/loading-animation.js';
 export {
   CHAT_MESSAGE_MAX_CODE_POINTS,
   VISIBLE_TEXT_PATTERN,

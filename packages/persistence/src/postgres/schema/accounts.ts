@@ -1,4 +1,4 @@
-import type { AccountId } from '@ticktale/core';
+import { DEFAULT_LOADING_ANIMATION, LOADING_ANIMATIONS, type AccountId } from '@ticktale/core';
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, pgTable, text, varchar } from 'drizzle-orm/pg-core';
 import {
@@ -24,6 +24,7 @@ export const accounts = pgTable('accounts', {
   bubbleThemeId: text('bubble_theme_id').references(() => bubbleThemes.id, { onDelete: 'set null' }),
   /** 选中的牌背素材；素材删除时由外键置空，服务层另会显式清理。 */
   cardBackId: text('card_back_id').references(() => cardBacks.id, { onDelete: 'set null' }),
+  loadingAnimation: text('loading_animation', { enum: LOADING_ANIMATIONS }).notNull().default(DEFAULT_LOADING_ANIMATION),
   recordsVisibility: text('records_visibility', { enum: ['public', 'friends', 'private'] }).notNull().default('public'),
   /** 是否已完成首次新手教程；false 时登录后自动进入 #welcome。 */
   tutorialSeen: boolean('tutorial_seen').notNull().default(false),
@@ -50,6 +51,7 @@ export const accounts = pgTable('accounts', {
   check('accounts_avatar_frame_id_format', nullableAssetIdFormatCondition(table.avatarFrameId)),
   check('accounts_bubble_theme_id_format', nullableAssetIdFormatCondition(table.bubbleThemeId)),
   check('accounts_card_back_id_format', nullableAssetIdFormatCondition(table.cardBackId)),
+  check('accounts_loading_animation_valid', sql`${table.loadingAnimation} in ('book', 'raven', 'moon', 'glass', 'rose', 'eye', 'watch', 'random')`),
   check('accounts_password_hash_nonempty', sql`length(${table.passwordHash}) > 0`),
   check('accounts_status_valid', sql`${table.status} in ('active', 'disabled')`),
   check('accounts_role_valid', sql`${table.role} in ('user', 'admin')`),

@@ -21,7 +21,7 @@ const alreadyUsed = { code: 'admission-already-used' } satisfies { code: string 
 const invalidConfiguration = { code: 'invalid-configuration' } satisfies { code: string };
 const alice = {
   id: accountA, username: 'alice', email: 'alice@example.com', displayName: 'Alice', passwordHash: 'hash',
-  createdAt: 1000, avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null,
+  createdAt: 1000, avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, loadingAnimation: 'book',
   recordsVisibility: 'public', tutorialSeen: false, lastActiveAt: null, status: 'active', role: 'user',
   sessionEpoch: 0, browserEpoch: 0, browserId: null,
 } as const;

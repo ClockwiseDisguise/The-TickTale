@@ -1,0 +1,2 @@
+ALTER TABLE "accounts" ADD COLUMN "loading_animation" text DEFAULT 'book' NOT NULL;--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_loading_animation_valid" CHECK ("accounts"."loading_animation" in ('book', 'raven', 'moon', 'glass', 'rose', 'eye', 'watch', 'random'));

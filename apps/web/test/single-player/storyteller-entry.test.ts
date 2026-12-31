@@ -13,11 +13,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('游客首屏展示随机纹章，工作台接管后停止动画', async () => {
+it('游客首屏默认展示翻页之书，工作台接管后停止动画', async () => {
   const page = new DOMParser().parseFromString(html, 'text/html');
   document.body.append(page.getElementById('guest-boot')!);
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
-  vi.spyOn(Math, 'random').mockReturnValue(0);
+  vi.spyOn(Math, 'random').mockReturnValue(.99);
   const cancel = vi.fn();
   vi.stubGlobal('requestAnimationFrame', () => 42);
   vi.stubGlobal('cancelAnimationFrame', cancel);

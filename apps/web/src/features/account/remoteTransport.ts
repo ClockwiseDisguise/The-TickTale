@@ -52,7 +52,9 @@ export async function remoteUpdateProfile(profile: UserProfile, patch: ProfilePa
           ? await http('/accounts/me/bubble-theme', { bubbleThemeId: patch.bubbleThemeId }, 'PATCH')
           : patch.cardBackId !== undefined
             ? await http('/accounts/me/card-back', { cardBackId: patch.cardBackId }, 'PATCH')
-            : await http('/accounts/me/records-visibility', { recordsVisibility: patch.recordsVisibility }, 'PATCH');
+            : patch.loadingAnimation !== undefined
+              ? await http('/accounts/me/loading-animation', { loadingAnimation: patch.loadingAnimation }, 'PATCH')
+              : await http('/accounts/me/records-visibility', { recordsVisibility: patch.recordsVisibility }, 'PATCH');
   const next = remoteProfile(accountProfileSchema.parse(updated));
   if (next.id !== profile.id) throw new HttpFailure('登录账号已变化，请重新登录', 401);
   return next;

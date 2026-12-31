@@ -56,6 +56,8 @@ it('carries the role through profile mapping and still accepts legacy caches wit
   expect(validProfile({ ...legacy, bubbleThemeId: 7 })).toBe(false);
   expect(validProfile({ ...legacy, cardBackId: 'back_one' })).toBe(true);
   expect(validProfile({ ...legacy, cardBackId: 7 })).toBe(false);
+  expect(validProfile({ ...legacy, loadingAnimation: 'random' })).toBe(true);
+  expect(validProfile({ ...legacy, loadingAnimation: 'unknown' })).toBe(false);
 });
 
 it('refuses a saved room when the Cookie belongs to another account', async () => {
@@ -64,7 +66,7 @@ it('refuses a saved room when the Cookie belongs to another account', async () =
   await expect(checkRemoteRoom(cached)).rejects.toMatchObject({ status: 401 });
 });
 
-it('writes nickname, avatar, avatar frame, bubble theme and card back through the authenticated account endpoints', async () => {
+it('writes nickname and appearance through the authenticated account endpoints', async () => {
   const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === '/api/accounts/me') {
       expect(init?.method).toBe('PATCH');
@@ -91,6 +93,11 @@ it('writes nickname, avatar, avatar frame, bubble theme and card back through th
       const body = JSON.parse(String(init?.body)) as { cardBackId: string | null };
       return new Response(JSON.stringify({ ...profile, cardBackId: body.cardBackId }));
     }
+    if (path === '/api/accounts/me/loading-animation') {
+      expect(init?.method).toBe('PATCH');
+      expect(JSON.parse(String(init?.body))).toEqual({ loadingAnimation: 'random' });
+      return Response.json({ ...profile, loadingAnimation: 'random' });
+    }
     throw new Error(`Unexpected endpoint ${path}`);
   });
   vi.stubGlobal('fetch', fetcher);
@@ -101,6 +108,7 @@ it('writes nickname, avatar, avatar frame, bubble theme and card back through th
   expect((await remoteUpdateProfile(localProfile, { bubbleThemeId: null })).bubbleThemeId).toBeUndefined();
   expect(await remoteUpdateProfile(localProfile, { cardBackId: 'back_dusk' })).toMatchObject({ cardBackId: 'back_dusk' });
   expect((await remoteUpdateProfile(localProfile, { cardBackId: null })).cardBackId).toBeUndefined();
+  expect(await remoteUpdateProfile(localProfile, { loadingAnimation: 'random' })).toMatchObject({ loadingAnimation: 'random' });
 });
 
 it('loads another player profile and toggles the visibility of your own', async () => {

@@ -31,7 +31,7 @@ async function startServer(overrides: Partial<HttpConfig> = {}, admissionPluginI
   for (const role of ['admin', 'user'] as const) {
     await repository.insert({
       id: `${role}-1` as AccountId, username: role, email: `${role}@qq.com`,
-      displayName: role, avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false,
+      displayName: role, avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, loadingAnimation: 'book', recordsVisibility: 'public', tutorialSeen: false,
       sessionEpoch: 0, browserEpoch: 0, browserId: null, passwordHash: 'unused-fixture-hash', status: 'active', role, createdAt: now(), lastActiveAt: null,
     });
   }

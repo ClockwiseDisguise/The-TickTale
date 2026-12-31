@@ -9,7 +9,7 @@ import { createPgliteTestDatabase } from '../src/testing/index.js';
 const alice: Account = {
   sessionEpoch: 0, browserEpoch: 0, browserId: null,
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture',
+  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, loadingAnimation: 'book', recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture',
   role: 'user', status: 'active', createdAt: 1000, lastActiveAt: null,
 };
 

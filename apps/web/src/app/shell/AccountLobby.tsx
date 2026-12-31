@@ -1,6 +1,6 @@
 import { Activity, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, LogOut } from 'lucide-react';
-import { LoadingDots } from '../../shared/ui/LoadingDots';
+import { LoadingAnimationContext, LoadingDots } from '../../shared/ui/LoadingDots';
 import { LobbyLoading } from '../../features/lobby3d/LobbyLoading';
 import { AppHeader } from './AppHeader';
 import type { FriendsTab } from '../../features/friends/FriendsPage';
@@ -315,7 +315,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     if (mode === 'live-storytelling') window.location.assign('/storyteller/');
     else onEnterSinglePlayer(mode);
   } : onEnterSinglePlayer;
-  return <NoticeProvider accountId={account?.id} publicLinks onPending={account ? tab => {
+  return <LoadingAnimationContext value={account?.loadingAnimation}><NoticeProvider accountId={account?.id} publicLinks onPending={account ? tab => {
     setFriendsTab(tab);
     if (page !== 'friends') navigate('friends');
   } : undefined}><div className="account-shell">
@@ -356,5 +356,5 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
         : activeRoom?.viewer === 'storyteller' ? '你是说书人。如果已经开局，退出会解散房间。'
         : '想保留座位，请留在大厅。'}</p>}
     </Modal>}
-  </div></NoticeProvider>;
+  </div></NoticeProvider></LoadingAnimationContext>;
 }

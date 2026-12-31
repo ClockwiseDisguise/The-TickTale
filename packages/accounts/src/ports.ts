@@ -1,4 +1,4 @@
-import type { AccountId, AiModelCapabilities, RoleId } from '@ticktale/core';
+import type { AccountId, AiModelCapabilities, LoadingAnimation, RoleId } from '@ticktale/core';
 import type { ScriptOrigin, ScriptPoolRepository, ScriptPublication } from './script-pool.js';
 import type { Account, AccountRole, AccountStatus, RecordsVisibility } from './account.js';
 import type { SessionRecord } from './session/session.js';
@@ -94,6 +94,7 @@ export interface AccountRepository {
   updateCardBack(id: AccountId, cardBackId: string | null): Promise<Account | undefined>;
   /** 物理删除牌背后的引用清理：把仍指向该 id 的账号字段置空。幂等。 */
   clearCardBackReferences(cardBackId: string): Promise<void>;
+  updateLoadingAnimation(id: AccountId, loadingAnimation: LoadingAnimation): Promise<Account | undefined>;
   /**
    * 原子地只更新 active 账号的战绩可见范围；语义与 updateDisplayName 相同。
    */

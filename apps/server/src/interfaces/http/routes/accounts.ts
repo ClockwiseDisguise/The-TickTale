@@ -9,9 +9,9 @@ import {
   gameFavoriteResponseSchema,
   publicAccountProfileResponseSchema, updateAvatarRequestSchema, updateDisplayNameRequestSchema,
   updateMyAvatarFrameRequestSchema, updateMyBubbleThemeRequestSchema, updateMyCardBackRequestSchema,
-  updateRecordsVisibilityRequestSchema,
+  updateLoadingAnimationRequestSchema, updateRecordsVisibilityRequestSchema,
   type UpdateAvatarRequest, type UpdateDisplayNameRequest, type UpdateMyAvatarFrameRequest,
-  type UpdateMyBubbleThemeRequest, type UpdateMyCardBackRequest, type UpdateRecordsVisibilityRequest,
+  type UpdateMyBubbleThemeRequest, type UpdateMyCardBackRequest, type UpdateLoadingAnimationRequest, type UpdateRecordsVisibilityRequest,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
 import {
@@ -67,7 +67,7 @@ const ACCOUNT_ASSET_ROUTES: readonly AccountAssetRoute[] = [
   },
 ];
 
-/** 选材 PATCH 共享流程：鉴权 → 限流 → 读体解析 → 更新素材 id → 返回账号投影。 */
+/** 装扮 PATCH 共享流程：鉴权 → 限流 → 读体解析 → 更新选择 → 返回账号投影。 */
 function createAssetSelectionRoute<TInput>(
   path: string,
   schema: RequestSchema<TInput>,
@@ -99,6 +99,11 @@ const ASSET_SELECTION_ROUTES = [
     '/api/accounts/me/card-back',
     updateMyCardBackRequestSchema,
     (accounts, profileId, input) => accounts.updateCardBack(profileId, input.cardBackId),
+  ),
+  createAssetSelectionRoute<UpdateLoadingAnimationRequest>(
+    '/api/accounts/me/loading-animation',
+    updateLoadingAnimationRequestSchema,
+    (accounts, profileId, input) => accounts.updateLoadingAnimation(profileId, input.loadingAnimation),
   ),
 ];
 

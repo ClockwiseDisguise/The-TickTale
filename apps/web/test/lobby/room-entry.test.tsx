@@ -32,7 +32,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflec
 it('keeps the lobby visible until the actual room module is ready, then enters without a loading-screen flash', async () => {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: profile }));
   sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify(room));
-  vi.stubGlobal('fetch',vi.fn(async(path:string)=>new Response(JSON.stringify(path==='/api/auth/me'?{...profile,avatar:null}:networkSnapshot().room))));
+  vi.stubGlobal('fetch',vi.fn(async(path:string)=>new Response(JSON.stringify(path==='/api/auth/me'?{...profile,avatar:null,loadingAnimation:'moon'}:networkSnapshot().room))));
   history.replaceState({}, '', '#lobby');
   render(<App />);
   const enter = await screen.findByRole('button', { name: '返回房间' }, { timeout: 5000 });
@@ -41,7 +41,8 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
   expect(location.hash).toBe('#lobby');
   expect(screen.queryByText('正在前往钟楼…')).toBeNull();
   await act(async () => { roomModule.release(); await vi.dynamicImportSettled(); });
-  expect(await screen.findByRole('status', { name: '正在加载房间' })).toBeTruthy();
+  const loading = await screen.findByRole('status', { name: '正在加载房间' });
+  expect(loading.querySelector('svg')?.dataset.design).toBe('moon');
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
   expect(location.hash).toBe('#room/731204');
   expect(screen.queryByText('正在进入房间…')).toBeNull();

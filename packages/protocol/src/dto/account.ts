@@ -1,6 +1,6 @@
 import {
   AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS, DEFAULT_AI_MODEL_CAPABILITIES, BUBBLE_THEME_INT4_MAX, CARD_BACK_INT4_MAX,
-  MAX_AI_API_KEY_LENGTH,
+  LOADING_ANIMATIONS, MAX_AI_API_KEY_LENGTH,
   MAX_AI_BASE_URL_LENGTH, MAX_AI_DOCS_URL_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, MAX_AI_PRESET_NAME_LENGTH, MAX_AI_PRESETS,
   MAX_AVATAR_FRAME_NAME_LENGTH, MAX_BUBBLE_THEME_NAME_LENGTH, MAX_CARD_BACK_NAME_LENGTH,
 } from '@ticktale/core';
@@ -79,6 +79,7 @@ export const accountRoleSchema = z.enum(['user', 'admin']);
 export const accountStatusSchema = z.enum(['active', 'disabled']);
 /** 汇总统计的可见范围；基本信息不受它影响。 */
 export const recordsVisibilitySchema = z.enum(['public', 'friends', 'private']);
+export const loadingAnimationSchema = z.enum(LOADING_ANIMATIONS);
 export const accountProfileSchema = z.strictObject({
   id: identifierSchema,
   /** 只由联机会话签发，不能据此访问账号接口。 */
@@ -93,6 +94,8 @@ export const accountProfileSchema = z.strictObject({
   bubbleThemeId: identifierSchema.nullable().default(null),
   /** 选中的牌背素材 id；null 表示使用内置牌背。服务端总是输出该键。 */
   cardBackId: identifierSchema.nullable().default(null),
+  /** 游客或旧版资料可以省略，客户端使用翻页之书。 */
+  loadingAnimation: loadingAnimationSchema.optional(),
   createdAt: timestampSchema,
   recordsVisibility: recordsVisibilitySchema,
   /** 是否已完成首次新手教程；false 时客户端会自动进入欢迎页。 */

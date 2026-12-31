@@ -42,4 +42,13 @@
   mask-image: conic-gradient(#000 var(--lit), transparent 0%);
   opacity: .8;
 }
-.lobby3d-loading__ring span { position: relative; }
+.loading-screen > .lobby3d-loading { background: #061421; }
+.lobby3d-loading__center {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  --gold: #c3d2dc;
+  --gold-bright: #f7f2e6;
+  --surface: #0b2436;
+}
+.lobby3d-loading__center .loading-emblem { inline-size: min(7vmin, 54px); }

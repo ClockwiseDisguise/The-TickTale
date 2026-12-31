@@ -372,6 +372,13 @@
       "when": 1798599997204,
       "tag": "0052_script_pool",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798690519639,
+      "tag": "0053_loading_animation",
+      "breakpoints": true
     }
   ]
 }

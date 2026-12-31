@@ -79,8 +79,9 @@ const eye = around(2, '<path d="M-29-10Q0-38 29-10"/>' + series(13, i => '<path 
 const watch = '<circle r="29"/>' + around(8, '<path d="M-11-27Q-4-26 0-34Q4-26 11-27M-6-26L0-29 6-26"/>') + around(2, '<path d="M0-34Q-14-32-11-39Q-8-43-5-37M0-34Q14-32 11-39Q8-43 5-37M0-34L-3-41 0-49 3-41Z"/>') + '<circle r="25"/><circle r="22" stroke-dasharray=".6 2.28" opacity=".62"/>' + around(12, '<path d="M0-23V-19"/>') + '<path class="foil hour" d="M0-13L2-7 0 2-2-7Z"/><path class="minute" stroke-width="1.8" d="M0 2V-17"/><g class="hand"><path d="M0 7V-19"/><path class="lit" d="M0-20L1.7-13 0-15-1.7-13Z"/><circle cy="6" r="1.4"/></g><circle r="2" class="lit"/>';
 const ease = (x: number) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, x)))) / 2;
 
+export const bookDesign = ['book', '翻页之书', book, 1.85, pageLines] as const;
 export const designs = [
-  ['book', '翻页之书', book, 1.85, pageLines],
+  bookDesign,
   ['raven', '金色乌鸦', raven, 1.65, flight],
   ['moon', '星月仪', moon, 3.6, orbitLines],
   ['glass', '命运沙漏', glass, 3.8, pocketWatches],

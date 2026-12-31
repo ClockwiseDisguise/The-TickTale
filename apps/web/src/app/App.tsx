@@ -1,6 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { LoadingDots } from '../shared/ui/LoadingDots';
+import { LoadingAnimationContext, LoadingDots } from '../shared/ui/LoadingDots';
 import type { ErrorInfo, ReactNode } from 'react';
 import { ACTIVE_ROOM_KEY } from '../shared/types';
 import { routedRoom, readSessionProfile, SESSION_KEY } from '../shared/session';
@@ -65,7 +65,7 @@ function RoomGate({ room, preparedStatus, onLeave, children }: { room: RoomEntry
     <p>{status === 'closed' ? '房间已解散、登录已失效，或你已离开。返回大厅即可重新创建或加入。' : '读取房间状态时遇到了问题，请返回大厅重试。'}</p>
     <button className="button button--primary" onClick={onLeave}>返回大厅</button>
   </main>;
-  return children(authorizedRoom);
+  return <LoadingAnimationContext value={authorizedRoom.profile.loadingAnimation}>{children(authorizedRoom)}</LoadingAnimationContext>;
 }
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -187,8 +187,9 @@ export function App({ roomHeadingControl }: AppProps = {}) {
     window.scrollTo(0, 0);
   }
   const RoomView = preparedRoom?.View ?? GameRoom;
-  return <ErrorBoundary><Suspense fallback={<LoadingScreen />}>
-    {singlePlayer ? <NoticeProvider accountId={readSessionProfile()?.id}>
+  const profile = room?.profile ?? readSessionProfile();
+  return <ErrorBoundary><LoadingAnimationContext value={profile?.loadingAnimation}><Suspense fallback={<LoadingScreen />}>
+    {singlePlayer ? <NoticeProvider accountId={profile?.id}>
       <SinglePlayerPage key={singlePlayer} initialMode={singlePlayer} onLeave={leaveRoom} />
     </NoticeProvider> : room ? <NoticeProvider accountId={room.profile.guest ? undefined : room.profile.id}>
       <RoomGate key={roomKey(room)} room={room} preparedStatus={preparedRoom?.key === roomKey(room) ? preparedRoom.status : undefined} onLeave={leaveRoom}>{authorizedRoom => <RoomView room={authorizedRoom} roomHeadingControl={roomHeadingControl} onLeave={leaveRoom} onRemoved={reason => { try { sessionStorage.removeItem(ACTIVE_ROOM_KEY); } catch {} leaveRoom(); notify(reason === 'kicked' ? '你已被移出房间，可以在大厅加入或创建其他房间。' : '房间已解散，已返回大厅。', 'info'); }} onLogout={() => void logout()} onFeedback={() => navigateView({ accountPage: 'feedback' }, '#feedback')}
@@ -201,7 +202,8 @@ export function App({ roomHeadingControl }: AppProps = {}) {
       pushView({ surface: 'single-player' }, `#single-player/${mode}`);
       window.scrollTo(0, 0);
     }} onNavigateAway={() => { entrySequence.current++; setEntering(false); }} />}
-  </Suspense>{entering && <LoadingDots className="room-entry-progress loading-state--inline" label="正在进入房间…" />}<ToastViewport />
+  </Suspense>{entering && <LoadingDots className="room-entry-progress loading-state--inline" label="正在进入房间…" />}</LoadingAnimationContext>
+    <ToastViewport />
     <MascotLayer inGame={Boolean(room || singlePlayer)} />
   </ErrorBoundary>;
 }

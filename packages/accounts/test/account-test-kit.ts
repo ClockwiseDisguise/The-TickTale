@@ -158,6 +158,9 @@ export function createAccountTestKit() {
         if (record.cardBackId === cardBackId) accountRows.set(id, { ...record, cardBackId: null });
       }
     },
+    async updateLoadingAnimation(id, loadingAnimation) {
+      return updateActiveAccount(id, { loadingAnimation });
+    },
     async updateRecordsVisibility(id, visibility) {
       return updateActiveAccount(id, { recordsVisibility: visibility });
     },
@@ -381,6 +384,7 @@ export function createAccountTestKit() {
         avatarFrameId: null,
         bubbleThemeId: null,
         cardBackId: null,
+        loadingAnimation: 'book',
         recordsVisibility: 'public',
         tutorialSeen: false,
         passwordHash: 'unused-by-session-tests',

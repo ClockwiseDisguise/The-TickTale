@@ -1,8 +1,11 @@
-import { animate, designs, type LoadingDesign } from './loading-designs';
+import type { LoadingAnimation } from '@ticktale/core';
+import { animate, bookDesign, designs, type LoadingDesign } from './loading-designs';
 import './loading-dots.css';
 
-export function randomDesign() {
-  return designs[Math.floor(Math.random() * designs.length)]!;
+// 游客首屏也会调用，保持这里仅依赖内置图案，避免提前下载整套工作台依赖。
+export function selectLoadingDesign(preference?: LoadingAnimation): LoadingDesign {
+  if (preference === 'random') return designs[Math.floor(Math.random() * designs.length)]!;
+  return designs.find(([id]) => id === preference) ?? bookDesign;
 }
 
 export function mountEmblem(svg: SVGSVGElement, design: LoadingDesign, clipId: string, reduced: boolean) {

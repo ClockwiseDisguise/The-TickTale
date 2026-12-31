@@ -1,4 +1,4 @@
-import type { AccountId } from '@ticktale/core';
+import { DEFAULT_LOADING_ANIMATION, type AccountId, type LoadingAnimation } from '@ticktale/core';
 import type { Account, RecordsVisibility } from './account.js';
 import type { AvatarFrameService } from './avatar-frames.js';
 import { avatarImage, avatarVersion } from './avatar-url.js';
@@ -88,6 +88,7 @@ export interface AccountService {
    * 这里仍按不存在处理，避免留下悬空引用。
    */
   updateCardBack(id: AccountId, cardBackId: string | null): Promise<AccountProfile>;
+  updateLoadingAnimation(id: AccountId, loadingAnimation: LoadingAnimation): Promise<AccountProfile>;
   /** 可见范围只影响他人查看主页，不影响房间内的昵称与头像投影。 */
   updateRecordsVisibility(id: AccountId, visibility: RecordsVisibility): Promise<AccountProfile>;
   /** 标记新手教程已完成；重复调用保持幂等。 */
@@ -153,6 +154,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
           avatarFrameId: null,
           bubbleThemeId: null,
           cardBackId: null,
+          loadingAnimation: DEFAULT_LOADING_ANIMATION,
           recordsVisibility: 'public',
           tutorialSeen: false,
           passwordHash,
@@ -266,6 +268,12 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         id, cardBackId, cardBackSelection,
         (accountId, selection) => deps.repository.updateCardBack(accountId, selection),
       );
+    },
+
+    async updateLoadingAnimation(id, loadingAnimation) {
+      const account = await deps.repository.updateLoadingAnimation(id, loadingAnimation);
+      if (!account) throw new AccountError('account-unavailable', 'account is unavailable');
+      return accountProfile(account);
     },
 
     async updateRecordsVisibility(id, visibility) {

@@ -7,7 +7,7 @@ import { createPgliteTestDatabase, migratePgliteTestDatabase } from '../src/test
 const alice: Account = {
   sessionEpoch: 0, browserEpoch: 0, browserId: null,
   id: 'account-1' as AccountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝',
-  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000, lastActiveAt: null,
+  avatar: null, avatarVersion: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, loadingAnimation: 'book', recordsVisibility: 'public', tutorialSeen: false, passwordHash: '$argon2id$fixture', role: 'user', status: 'active', createdAt: 1000, lastActiveAt: null,
 };
 const avatar = 'data:image/png;base64,iVBORw0KGgo=';
 const person = (id: string, username: string, displayName: string, status: Account['status'] = 'active'): Account => ({
@@ -269,14 +269,14 @@ describe('PostgreSQL account repository', () => {
     expect(await repository.findById(alice.id)).toEqual(alice);
   });
 
-  it('defaults legacy rows to the user role and rejects invalid roles', async () => {
+  it('defaults legacy rows to the user role and book animation and rejects invalid roles', async () => {
     const repository = createPostgresAccountRepository(database.db);
     await database.client.query(
       `INSERT INTO accounts (id, username, email, display_name, records_visibility, password_hash, status, created_at)
        VALUES ($1, $2, $3, $4, 'public', $5, 'active', 1000)`,
       [alice.id, alice.username, alice.email, alice.displayName, alice.passwordHash],
     );
-    expect((await repository.findById(alice.id))?.role).toBe('user');
+    expect(await repository.findById(alice.id)).toMatchObject({ role: 'user', loadingAnimation: 'book' });
     await expect(database.client.query(
       `INSERT INTO accounts (id, username, email, display_name, records_visibility, password_hash, status, role, created_at)
        VALUES ($1, $2, $3, $4, 'public', $5, 'active', 'owner', 1000)`,
@@ -286,11 +286,20 @@ describe('PostgreSQL account repository', () => {
 
   it.each([
     { username: 'ALICE' }, { email: 'ALICE@GMAIL.COM' }, { email: '' },
-    { createdAt: -1 }, { status: 'unknown' }, { displayName: '' },
+    { createdAt: -1 }, { status: 'unknown' }, { displayName: '' }, { loadingAnimation: 'unknown' },
     { avatar: 'not-a-data-url' }, { avatar: 'data:image/svg+xml;base64,AAAA' },
   ])('enforces storage constraints: %j', async (change) => {
     const repository = createPostgresAccountRepository(database.db);
     await expect(repository.insert({ ...alice, ...change } as Account)).rejects.toThrow();
+  });
+
+  it('persists the animation choice only for active accounts', async () => {
+    const repository = createPostgresAccountRepository(database.db);
+    await repository.insert(alice);
+    expect(await repository.updateLoadingAnimation(alice.id, 'random')).toEqual({ ...alice, loadingAnimation: 'random' });
+    await repository.disable(alice.id);
+    expect(await repository.updateLoadingAnimation(alice.id, 'moon')).toBeUndefined();
+    expect((await repository.findById(alice.id))?.loadingAnimation).toBe('random');
   });
 
   it('updates the bubble theme reference only for active accounts and clears it on delete', async () => {

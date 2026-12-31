@@ -123,6 +123,13 @@ export function createInMemoryAccountRepository(): AccountRepository & {
     async clearCardBackReferences(cardBackId) {
       clearAssetReferences('cardBackId', cardBackId);
     },
+    async updateLoadingAnimation(id, loadingAnimation) {
+      const account = byId.get(id);
+      if (!account || account.status !== 'active') return undefined;
+      const updated = { ...account, loadingAnimation };
+      byId.set(id, updated);
+      return { ...updated };
+    },
     async updateRecordsVisibility(id, recordsVisibility) {
       const account = byId.get(id);
       if (!account || account.status !== 'active') return undefined;

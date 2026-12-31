@@ -39,6 +39,7 @@ it('lights the moon ring with scene progress and fades only after readiness', as
   const { container } = render(<LobbyPage3D profile={profile} activeRoom={null}
     onNavigate={vi.fn()} onResume={vi.fn()} onLogout={vi.fn()} />);
   const bar = screen.getByRole('progressbar');
+  expect(bar.querySelector('svg')?.dataset.design).toBe('book');
   const light = container.querySelector<HTMLElement>('.lobby3d-loading__light')!;
   expect(light.style.getPropertyValue('--lit')).toBe('0%');
   expect(bar.getAttribute('aria-valuenow')).toBe('0');

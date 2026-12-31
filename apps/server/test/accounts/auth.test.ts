@@ -271,6 +271,21 @@ describe('account HTTP API', () => {
     expect((await read<ErrorBody>(revoked)).error.code).toBe('unauthenticated');
   });
 
+  it('saves a fixed loading animation or random mode on the current account', async () => {
+    const server = await startServer();
+    expect(await read<AccountBody>(await register(server))).toMatchObject({ loadingAnimation: 'book' });
+    const cookie = sessionCookie(await submitLogin(server, 'alice', PASSWORD));
+    const choose = (loadingAnimation: string) => fetch(`${server.base}/api/accounts/me/loading-animation`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ loadingAnimation }),
+    });
+    expect(await read<AccountBody>(await choose('moon'))).toMatchObject({ loadingAnimation: 'moon' });
+    expect(await read<AccountBody>(await choose('random'))).toMatchObject({ loadingAnimation: 'random' });
+    expect((await choose('unknown')).status).toBe(400);
+    const login = await submitLogin(server, 'alice', PASSWORD);
+    expect((await read<LoginBody>(login)).profile).toMatchObject({ loadingAnimation: 'random' });
+  });
+
   it('keeps the tutorial unseen until the explicit mark endpoint is called', async () => {
     const server = await startServer();
     const registered = await read<AccountBody>(await register(server));

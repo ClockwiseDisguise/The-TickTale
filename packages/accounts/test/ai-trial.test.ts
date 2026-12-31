@@ -30,6 +30,7 @@ function accountRecord(id: AccountId, username: string, displayName: string): Ac
     avatarFrameId: null,
     bubbleThemeId: null,
     cardBackId: null,
+    loadingAnimation: 'book',
     createdAt: 1,
     lastActiveAt: null,
     recordsVisibility: 'public',

@@ -1,6 +1,7 @@
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { CompactPicker } from '../../shared/ui/CompactControls';
 import { useRef, useState } from 'react';
+import { DEFAULT_LOADING_ANIMATION, type LoadingAnimation } from '@ticktale/core';
 import { Camera, Frame, Layers, MessageCircleHeart, UserRound } from 'lucide-react';
 import { HttpFailure } from '../../shared/network';
 import type { Notify } from '../../shared/ui/useToast';
@@ -10,6 +11,7 @@ import { AvatarFrameOptions, avatarFrameSaveError } from './AvatarFrameOptions';
 import { BubbleThemeOptions, bubbleThemeSaveError } from './BubbleThemeOptions';
 import { CardBackOptions, cardBackSaveError } from './CardBackOptions';
 import { FramedAvatar } from './FramedAvatar';
+import { LoadingAnimationOptions } from './LoadingAnimationOptions';
 import type { ProfileTransport } from './profileTransport';
 import { listAvatarFrames, listBubbleThemes, listCardBacks } from './remoteTransport';
 import { useLiveCatalog } from './useLiveCatalog';
@@ -24,21 +26,21 @@ const FRAME_LIMIT = 8;
 const THEME_LIMIT = 4;
 const CARD_BACK_LIMIT = 8;
 
-/** 三套装扮共享的选择流程：忙碌/未加载/重复选择直接返回，保存失败时提示文案并按错误码刷新目录。 */
-function useAppearanceChoice({ patch, current, loaded, saveError, retryCodes, reload, profile, transport, onUpdate, notify }: {
-  patch(next: string | null): ProfilePatch;
-  current: string | null;
-  loaded: boolean;
+/** 内置装扮可直接选择，远程素材还需等待目录加载并在素材失效时刷新。 */
+function useAppearanceChoice<T extends string | null>({ patch, current, loaded = true, saveError, retryCodes, reload, profile, transport, onUpdate, notify }: {
+  patch(next: T): ProfilePatch;
+  current: T;
+  loaded?: boolean;
   saveError(error: unknown): string;
-  retryCodes: readonly string[];
-  reload(): void;
+  retryCodes?: readonly string[];
+  reload?(): void;
   profile: UserProfile;
   transport: ProfileTransport;
   onUpdate(profile: UserProfile): void;
   notify: Notify;
 }) {
   const [busy, setBusy] = useState(false);
-  async function choose(next: string | null) {
+  async function choose(next: T) {
     if (busy || !loaded) return;
     if (next === current) return;
     setBusy(true);
@@ -46,7 +48,7 @@ function useAppearanceChoice({ patch, current, loaded, saveError, retryCodes, re
       onUpdate(await transport.updateProfile(profile, patch(next)));
     } catch (failure) {
       notify(saveError(failure), 'error');
-      if (failure instanceof HttpFailure && failure.code !== undefined && retryCodes.includes(failure.code)) reload();
+      if (failure instanceof HttpFailure && failure.code !== undefined && retryCodes?.includes(failure.code)) reload?.();
     } finally { setBusy(false); }
   }
   return { busy, choose };
@@ -96,12 +98,19 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
     reload: cardBacks.reload,
     profile, transport, onUpdate, notify,
   });
+  const animation = profile.loadingAnimation ?? DEFAULT_LOADING_ANIMATION;
+  const { busy: animationBusy, choose: chooseAnimation } = useAppearanceChoice<LoadingAnimation>({
+    patch: loadingAnimation => ({ loadingAnimation }),
+    current: animation,
+    saveError: () => '加载动画保存失败，请稍后重试。',
+    profile, transport, onUpdate, notify,
+  });
   const fileInput = useRef<HTMLInputElement>(null);
 
   return <div className="settings-appearance">
     <div className="settings-panel-header">
       <h2>装扮</h2>
-      <p>头像、头像框、气泡主题与卡背随账号保存，换设备登录后仍然生效。</p>
+      <p>装扮随账号保存，换设备登录后仍然生效。</p>
     </div>
     <section className="settings-section" aria-labelledby="settings-avatar-title">
       <div className="settings-section__heading"><h3 id="settings-avatar-title"><UserRound size={16} />头像</h3></div>
@@ -137,6 +146,8 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
       onRetry={cardBacks.reload} capacity={CARD_BACK_LIMIT} total={cardBacks.items ? cardBacks.items.length + 1 : undefined}
       renderOptions={compact => <CardBackOptions cardBacks={cardBacks.items ?? []} selected={cardBackSelected}
         busy={cardBackBusy} onChoose={next => void chooseCardBack(next)} limit={compact ? CARD_BACK_LIMIT : undefined} />} />
+
+    <LoadingAnimationOptions selected={animation} busy={animationBusy} onChoose={chooseAnimation} />
 
     {cropFile && <AvatarCrop file={cropFile} onClose={() => setCropFile(null)} notify={notify}
       onSave={async avatar => { onUpdate(await transport.updateProfile(profile, { avatar })); setCropFile(null); }} />}

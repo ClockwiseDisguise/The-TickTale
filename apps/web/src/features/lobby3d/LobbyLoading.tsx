@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../../shared/motionPreference';
+import { PersonalLoadingEmblem } from '../../shared/ui/LoadingDots';
 import './lobbyLoading.css';
 
 export function LobbyLoading({ progress }: { progress: number }) {
@@ -43,7 +44,7 @@ export function LobbyLoading({ progress }: { progress: number }) {
     role="progressbar" aria-label="正在点亮星环" aria-valuenow={percent}>
     <div className="lobby3d-loading__ring">
       <div className="lobby3d-loading__light" style={{ '--lit': `${percent}%` } as CSSProperties} />
-      <span>{percent}%</span>
+      <div className="lobby3d-loading__center"><PersonalLoadingEmblem /><span>{percent}%</span></div>
     </div>
     <div>正在点亮星环…</div>
   </div>;

@@ -13,7 +13,7 @@ describe('session service', () => {
       sessionEpoch: 0, browserEpoch: null, browserId: null,
     }]);
     expect(grant.profile).toEqual({
-      id: accountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, recordsVisibility: 'public', createdAt: 1000, role: 'user', tutorialSeen: false,
+      id: accountId, username: 'alice', email: 'alice@gmail.com', displayName: '爱丽丝', avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, loadingAnimation: 'book', recordsVisibility: 'public', createdAt: 1000, role: 'user', tutorialSeen: false,
     });
     kit.accountRows.set(accountId, { ...record, displayName: '新昵称' });
     expect(await kit.sessions.resolve(grant.token)).toEqual({ ...grant.profile, displayName: '新昵称' });

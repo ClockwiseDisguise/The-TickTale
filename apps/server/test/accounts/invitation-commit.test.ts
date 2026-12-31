@@ -9,7 +9,7 @@ import { createInvitationRoomRepository } from '../../src/application/friends/in
 function profile(name: string): AccountProfile {
   return {
     id: name as AccountId, username: name, email: name + '@example.com', displayName: name,
-    avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null,
+    avatar: null, avatarFrameId: null, bubbleThemeId: null, cardBackId: null, loadingAnimation: 'book',
     createdAt: 1, recordsVisibility: 'public', tutorialSeen: true, role: 'user',
   };
 }

@@ -71,6 +71,7 @@ export async function createTestServer(
       avatarFrameId: null,
       bubbleThemeId: null,
       cardBackId: null,
+      loadingAnimation: 'book',
       recordsVisibility: 'public',
       tutorialSeen: false,
       sessionEpoch: 0, browserEpoch: 0, browserId: null,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accountProfileSchema, AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, avatarDataUrlSchema, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, recordsVisibilitySchema } from '../dto/account.js';
+import { accountProfileSchema, AI_ENTRY_ID_PATTERN, AI_PRESET_ID_PATTERN, AI_THINKING_MODES, avatarDataUrlSchema, loadingAnimationSchema, MAX_AI_API_KEY_LENGTH, MAX_AI_MODEL_ENTRIES, MAX_AI_MODEL_LENGTH, recordsVisibilitySchema } from '../dto/account.js';
 import { identifierSchema, timestampSchema, visibleTextSchema } from '../schemas/common.js';
 import { AI_REASONING_EFFORTS, MAX_AI_OUTPUT_TOKENS } from '@ticktale/core';
 
@@ -72,6 +72,7 @@ export const updateMyAvatarFrameRequestSchema = assetSelectionRequestSchema('ava
 export const updateMyBubbleThemeRequestSchema = assetSelectionRequestSchema('bubbleThemeId');
 /** 牌背只引用管理员素材；null 表示使用内置牌背。 */
 export const updateMyCardBackRequestSchema = assetSelectionRequestSchema('cardBackId');
+export const updateLoadingAnimationRequestSchema = z.strictObject({ loadingAnimation: loadingAnimationSchema });
 export const updateRecordsVisibilityRequestSchema = z.strictObject({ recordsVisibility: recordsVisibilitySchema });
 
 /** 控制符与格式符（零宽、方向标记等）会导致出站请求头或模型名不可见地变形。 */
@@ -150,6 +151,7 @@ export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>;
 export type UpdateMyAvatarFrameRequest = z.infer<typeof updateMyAvatarFrameRequestSchema>;
 export type UpdateMyBubbleThemeRequest = z.infer<typeof updateMyBubbleThemeRequestSchema>;
 export type UpdateMyCardBackRequest = z.infer<typeof updateMyCardBackRequestSchema>;
+export type UpdateLoadingAnimationRequest = z.infer<typeof updateLoadingAnimationRequestSchema>;
 export type UpdateRecordsVisibilityRequest = z.infer<typeof updateRecordsVisibilityRequestSchema>;
 export type UpdateAiSettingsRequest = z.infer<typeof updateAiSettingsRequestSchema>;
 export type TestAiSettingsRequest = z.infer<typeof testAiSettingsRequestSchema>;

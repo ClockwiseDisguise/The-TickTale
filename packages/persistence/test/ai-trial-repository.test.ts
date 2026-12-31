@@ -256,7 +256,7 @@ it('内存仓储同样隔离重置、跨日回执和并发预占，并拒绝旧�
   await accounts.insert({
     id: alice, username: 'alice', email: 'alice@example.com', displayName: 'Alice', passwordHash: 'h',
     sessionEpoch: 0, browserEpoch: 0, browserId: null, avatar: null, avatarVersion: null,
-    avatarFrameId: null, bubbleThemeId: null, cardBackId: null, createdAt: 1, lastActiveAt: null,
+    avatarFrameId: null, bubbleThemeId: null, cardBackId: null, loadingAnimation: 'book', createdAt: 1, lastActiveAt: null,
     recordsVisibility: 'public', tutorialSeen: true, role: 'user', status: 'active',
   });
   await presets.insert({

@@ -16,6 +16,7 @@ export interface AccountProfile {
   readonly bubbleThemeId: string | null;
   /** 选中的牌背素材 id；null 表示使用内置牌背。 */
   readonly cardBackId: string | null;
+  readonly loadingAnimation: Account['loadingAnimation'];
   readonly createdAt: number;
   readonly recordsVisibility: RecordsVisibility;
   readonly tutorialSeen: boolean;
@@ -65,6 +66,7 @@ export function accountProfile(account: Account): AccountProfile {
     avatarFrameId: account.avatarFrameId,
     bubbleThemeId: account.bubbleThemeId,
     cardBackId: account.cardBackId,
+    loadingAnimation: account.loadingAnimation,
     createdAt: account.createdAt,
     recordsVisibility: account.recordsVisibility,
     tutorialSeen: account.tutorialSeen,
