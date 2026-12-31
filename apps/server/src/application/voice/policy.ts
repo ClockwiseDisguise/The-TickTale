@@ -8,7 +8,7 @@ type Storage = VoiceDashboard['storage'];
 type Config = NonNullable<ServerConfig['voice']>;
 const defaults: VoiceSettings = {
   enabled: false, scope: 'all', roomIds: [], allowSpectators: true, allowHostControl: true,
-  maxRooms: 3, maxMembers: 12, warningMbps: 20,
+  maxRooms: 3, maxMembers: 16, warningMbps: 20,
 };
 
 async function persist(path: string, next: VoiceUpdate) {
