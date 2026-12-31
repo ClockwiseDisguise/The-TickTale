@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { roleById } from '../../shared/roles/catalog';
 import { RoleIcon } from '../../shared/roles/RoleIcon';
-import { SeatConditions, SeatNumbers, SeatViewToggle, useSeatBoard } from '../game/seats/SeatBoard';
+import { SeatConditions, SeatNumbers, SeatViewToggle, useSeatBoard, useSeatView } from '../game/seats/SeatBoard';
 import { SeatLabels } from '../game/seats/SeatLabels';
 import { SeatPortrait } from '../game/seats/SeatPortrait';
-import { seatListActive, type SeatView } from '../game/seats/seatView';
+import { seatListActive } from '../game/seats/seatView';
 import { GameText } from '../game/text/GameText';
 import { voteLabel, type PlayerNames, type ViewedBook } from './grimoireEntries';
 
@@ -26,9 +26,9 @@ function seatSummary(row: Row) {
 export function GrimoireSeats({ book, names, onRelated }: {
   book: ViewedBook; names: PlayerNames; onRelated(seat: number): void;
 }) {
-  const [view, setView] = useState<SeatView | null>(null);
-  const [selected, setSelected] = useState<number>();
   const { players } = book;
+  const [view, setView] = useSeatView(players.length);
+  const [selected, setSelected] = useState<number>();
   const list = seatListActive(view, players.length);
   const { viewportRef, layout, ringStyle } = useSeatBoard(players.length, true);
   const current = players.find(row => row.seat === selected);

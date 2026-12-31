@@ -50,7 +50,7 @@ import { useTableExtras } from './table-extras/useTableExtras';
 import { TablePanels, historyActions } from './table-extras/TablePanels';
 import { Exile } from './table-extras/Exile';
 import { SelectionBanner } from './selection/SelectionBanner';
-import type { SeatView } from './seats/seatView';
+import { useSeatView } from './seats/SeatBoard';
 import { ChatPanel } from './panels/ChatPanel';
 import { VoiceRoom } from './voice/VoiceRoom';
 import { PublicClaimModal } from './day/PublicClaimModal';
@@ -180,7 +180,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   const appliedFocus = useRef<number | undefined>(undefined);
   const [avatarPreference, setAvatars] = useState<boolean>();
   const avatars = avatarPreference ?? (!simulation && snapshot.viewer !== 'storyteller' && snapshot.phase !== 'finished');
-  const [seatView, setSeatView] = useState<SeatView | null>(null);
+  const [seatView, setSeatView] = useSeatView(tableSnapshot.seats.length);
   // 只有真正经历过准备期（连接中看到过未发牌快照）的客户端才播发牌动画，刷新/重连进入进行中对局时不重播。
   const witnessedSetup = useRef(false);
   const [revealedGameId, setRevealedGameId] = useState(() => snapshot.rolesDealt ? snapshot.gameId : undefined);

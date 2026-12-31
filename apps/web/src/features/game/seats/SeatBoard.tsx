@@ -1,7 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { circularSeatLayout } from './seatLayout';
 import { squareTableLayout } from './squareTable';
-import type { SeatView } from './seatView';
+import { seatListActive, type SeatView } from './seatView';
+
+export function useSeatView(count: number) {
+  const [view, setView] = useState<SeatView | null>(null);
+  const defaultList = seatListActive(null, count);
+  // 只有人数跨过默认桌型的分界时，才清除之前手动选择的桌型。
+  useLayoutEffect(() => { setView(null); }, [defaultList]);
+  return [view, setView] as const;
+}
 
 export function useSeatBoard(count: number, compact?: boolean, square = false) {
   const viewportRef = useRef<HTMLDivElement>(null);

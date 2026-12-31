@@ -40,6 +40,43 @@ function mount(snapshot: RoomSnapshot, roomManagement = false) {
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
 const click = (name: string | RegExp) => fireEvent.click(button(name));
+
+it.each(['长桌', '方桌'])('旅行者补到第 13 席时自动切为%s，同一人数区间保留手动选择', large => {
+  const compact = large === '长桌';
+  vi.stubGlobal('matchMedia', () => ({ matches: compact, addEventListener() {}, removeEventListener() {} }));
+  const base = hostSnapshot({ rolesDealt: true });
+  const seats = Array.from({ length: 12 }, (_, i) => ({
+    ...base.seats[0]!, id: `s${i + 1}`, number: i + 1, playerId: `p${i + 1}`, name: `玩家${i + 1}`,
+  }));
+  const ordinary = { ...base, seats };
+  const traveler: TravelerView = { id: 't13', seat: 13, name: '阿宁', role: 'beggar', alignment: 'good' };
+  const expanded = [...seats, { ...seats[0]!, id: traveler.id, number: 13, playerId: 'p13', name: traveler.name, publicRole: traveler.role }];
+  const full = { ...base, seats: expanded, extras: { order: expanded.map(s => s.number), travelers: [traveler], fabled: [] } };
+  const store = mount(ordinary);
+  const nav = () => within(screen.getByRole('navigation', { name: '房间主导航' }));
+  if (compact) fireEvent.click(nav().getByRole('button', { name: '圆桌' }));
+  const toggle = within(screen.getByRole('group', { name: '座位布局快捷切换' }));
+  const circle = toggle.getByRole('button', { name: '圆桌' });
+  fireEvent.click(circle);
+  act(() => store.replace(full));
+  expect(toggle.getByRole('button', { pressed: true }).textContent).toBe(large);
+  expect(document.querySelector(compact ? '.table-view--mobile-list' : '.table-view--square')).toBeTruthy();
+  if (compact) expect(nav().getByRole('button', { name: large })).toBeTruthy();
+  fireEvent.click(toggle.getByRole('button', { name: large }));
+  act(() => store.replace({ ...ordinary, seats: seats.slice(0, 11) }));
+  expect(circle.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(toggle.getByRole('button', { name: large }));
+  act(() => store.replace(ordinary));
+  expect(toggle.getByRole('button', { pressed: true }).textContent).toBe(large);
+  act(() => store.replace(full));
+  fireEvent.click(circle);
+  act(() => store.replace({ ...full, round: 2 }));
+  expect(circle.getAttribute('aria-pressed')).toBe('true');
+  act(() => store.replace(ordinary));
+  act(() => store.replace(full));
+  expect(toggle.getByRole('button', { pressed: true }).textContent).toBe(large);
+});
+
 function startPlacement() {
   click(/^添加旅行者或传奇/);
   click(/新朋友 申请入座/);
