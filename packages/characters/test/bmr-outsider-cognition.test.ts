@@ -17,6 +17,7 @@ import { zombuul } from '../src/demons/zombuul.js';
 import { assassin } from '../src/minions/assassin.js';
 import { chambermaid } from '../src/townsfolk/chambermaid.js';
 import { fool } from '../src/townsfolk/fool.js';
+import { table } from './huadeng-host.js';
 
 const supporting: CharacterPlugin[] = [
   { id: 'picker', team: 'townsfolk', hooks: {} },
@@ -221,6 +222,21 @@ describe('疯子的恶魔认知及私密选择转告', () => {
     expect(h.info(2)).toEqual([]);
     expect(h.info(3)).toEqual([]);
     expect(h.info(1).some(info => info.type === 'lunaticChoice')).toBe(false);
+  });
+
+  it('小怪宝局有三名真爪牙，十二人局认知普卡的疯子只获知两名假爪牙，旅行者不计人数', async () => {
+    const h = table([
+      'lunatic', 'chef', 'soldier', 'monk', 'slayer', 'mayor', 'virgin', 'fool', 'recluse',
+      'poisoner', 'assassin', 'witch', 'thief',
+    ], ['pukka', [2, 11], ['chef', 'monk', 'soldier'], [5]], 1);
+    h.context(1).setDemonHolder(10);
+    const questions = vi.spyOn(h.gateway, 'open');
+    await h.act(1);
+    expect(questions).toHaveBeenCalledWith(expect.objectContaining({
+      question: expect.objectContaining({ type: 'choosePlayer', count: { min: 2, max: 2 } }),
+    }));
+    expect(h.info(1)).toContainEqual({ type: 'evilRecognition', demon: { seat: 1 }, minions: [{ seat: 2 }, { seat: 11 }] });
+    expect(h.info(10)).toContainEqual({ type: 'lunaticChoice', player: { seat: 1 }, targets: [{ seat: 5 }] });
   });
 
   it('常规142模拟小恶魔选择，不杀人、不影响莽夫，仅真恶魔看见目标', async () => {

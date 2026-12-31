@@ -1,11 +1,13 @@
 import { taowu } from '../demons/taowu.js';
 import { ojo } from '../demons/ojo.js';
+import { baseSetupComposition } from '@ticktale/core';
 import type {
   AttackDeclaration, CharacterPlugin, NightContext,
   PluginContext, PluginState, RoleId, SetupCandidateView,
 } from '@ticktale/core';
 import { impaired, playerRef } from '../ability/ability.js';
 import { chooseBluffs } from '../ability/bluffs.js';
+import { roleChangePlayers } from '../ability/role-mutation.js';
 import { characterName, defineCharacter } from '../define-character.js';
 import { baojunLegacy } from '../demons/baojun-legacy.js';
 import { deathRuler } from '../demons/death-ruler.js';
@@ -80,8 +82,14 @@ async function ensureDisguise(ctx: PluginContext): Promise<void> {
 
 /** 假互认只发给疯子；绝不能把假的爪牙关系发给被指向的其他玩家。 */
 async function learnFalseSetup(ctx: NightContext): Promise<void> {
+  const disguise = record(ctx)?.disguise;
+  const playerCount = roleChangePlayers(ctx).length;
+  if (!disguise || disguise === 'taowu' || playerCount < 7) return;
+  const base = baseSetupComposition(playerCount);
+  if (!base) throw new Error('疯子：人数没有基础爪牙配比');
+  // 假互认只按认知恶魔调整基础配比，避免泄露小怪宝等真实配置。
+  const minionCount = base.minion + (ctx.character(disguise)?.setup?.minionDelta ?? 0);
   await ctx.action.run('recognition', async () => {
-    const minionCount = ctx.players.filter(player => player.team === 'minion').length;
     const minions = minionCount ? await ctx.storyteller.decide({
       type: 'choosePlayer', prompt: '疯子：选择要展示给他的假爪牙（可以选择真正的爪牙）',
       candidates: ctx.players.filter(player => player.seat !== ctx.self.seat).map(playerRef),
@@ -143,7 +151,7 @@ export const lunatic = defineCharacter('lunatic', '疯子', {
     onFirstNight: async ctx => {
       if (!ctx.self.alive || ctx.ability.role !== 'lunatic') return;
       await ensureDisguise(ctx);
-      if (record(ctx)?.disguise !== 'taowu' && ctx.players.filter(player => player.team !== 'traveler').length >= 7) await learnFalseSetup(ctx);
+      await learnFalseSetup(ctx);
       await simulateChoice(ctx, true);
     },
     onNight: ctx => simulateChoice(ctx, false),
