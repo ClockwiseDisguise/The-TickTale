@@ -547,6 +547,25 @@ describe('single player runtime', () => {
       request: { ...request('room.addSeat', { roomId: sim.snapshot.room.id }), actorId: rival.hostId } } as never)).rejects.toMatchObject({ status: 400 });
   });
 
+  it('shrinks occupied simulation seats and reuses the displaced actors on expansion', async () => {
+    const service = fixture();
+    const sim = state(await service.create(owner));
+    const roomId = sim.snapshot.room.id;
+    const resize = async (seatCount: number) => state(await service.operate(owner, sim.id, {
+      type: 'request', actorId: sim.hostId, request: request('room.setSeatCount', { roomId, seatCount }),
+    }));
+    const full = await resize(7);
+    const smaller = await resize(5);
+    expect(smaller.snapshot.room.seatCount).toBe(5);
+    expect(smaller.snapshot.room.seatIds).toEqual(full.snapshot.room.seatIds!.slice(0, 5));
+    for (const actor of full.actors.filter(actor => (actor.seat ?? 0) > 5)) {
+      expect(smaller.actors.find(item => item.id === actor.id)?.seat).toBeNull();
+    }
+    const expanded = await resize(7);
+    expect(expanded.actors).toHaveLength(full.actors.length);
+    expect(expanded.actors.filter(actor => actor.seat !== null)).toHaveLength(7);
+  });
+
   it('fills only newly created stable seats and keeps voluntary standing empty', async () => {
     const service = fixture();
     let sim = state(await service.create(owner));

@@ -1,0 +1,89 @@
+@font-face {
+  font-family: Tick;
+  src: url(../../../public/fonts/ticktale-display-app.woff2);
+}
+* { box-sizing: border-box }
+body { margin: 0; background: #221419; color: #ffe8b9; font: 32px Tick, "Songti SC", SimSun, serif }
+button { font: inherit; cursor: pointer; color: inherit; border: none }
+main, #stage, #stage * { position: absolute }
+main, #wall, #shelf, #shade { inset: 0; overflow: hidden }
+#stage { width: 1600px; height: 900px; top: 50%; left: 50%; transform: translate(-50%,-50%) scale(var(--scale)); overflow: hidden }
+#wall {
+  background: radial-gradient(ellipse, transparent 45%, #140a11a8),
+    url(../../../resources/bookshelf/bookshelf0.webp) right center / 1900px 900px;
+}
+#shade { background: radial-gradient(ellipse,#734843,#392225 65%,#201419); pointer-events: none }
+h1 { top: 28px; left: 135px; font: 32px Tick,serif; letter-spacing: 8px; margin: 0; text-shadow: 0 2px 4px #260e0a }
+.props { bottom: -175px; right: -15px; width: 250px; height: 322px; background: url(../../../resources/bookshelf/books-and-vase.webp) center/contain no-repeat }
+#desk { left: -74px; bottom: -100px; width: 355px; height: 378px; background: url(../../../resources/bookshelf/bookstand6.webp) center/contain no-repeat; pointer-events: none }
+#desk::after { content: ""; position: absolute; width: 116px; height: 150px; left: 80px; top: -141px; background: url(../../../resources/bookshelf/quill.webp) center/contain no-repeat }
+.cover {
+  width: 320px; height: 450px; padding: 0; border-radius: 7px 3px 3px 7px;
+  background: url(../../../resources/bookshelf/book-corner-half.webp) center/100% 100%,
+    linear-gradient(90deg,#0005,transparent 3%,#ffffff26 5%,#0003 6%,transparent 7%),
+    linear-gradient(135deg,#ffffff14,transparent 50%,#0002),var(--cloth);
+  box-shadow: inset 0 0 0 2px #ffe6bc69, 0 8px 16px #180d1799;
+  text-shadow: 1px 2px 3px #14050366;
+}
+button.cover { top: 200px; transition: box-shadow .2s }
+button.cover:is(:hover,:focus-visible) { box-shadow: 0 0 5px 3px #ffefbf,0 0 44px #ffc874 }
+button.cover::after {
+  content: ""; position: absolute; left: 50%; top: -72px; transform: translateX(-50%);
+  width: 50px; height: 58px; pointer-events: none;
+  opacity: 0;
+  background: url(../../../resources/bookshelf/arrow-down.png) center/contain no-repeat;
+}
+button.cover:is(:hover,:focus-visible)::after { opacity: 1 }
+@media (prefers-reduced-motion: no-preference) {
+  button.cover:not(:hover, :focus-visible)::after { transform: translate(-50%, -8px) }
+  button.cover:is(:hover,:focus-visible)::after {
+    transition: opacity .2s ease-out, transform .2s ease-out;
+  }
+}
+.cover::before {
+  content: ""; position: absolute; inset: 24px 19px 24px 30px;
+  border: 1px solid #e9d3a470; outline: 1px solid #e9d3a43a; outline-offset: 5px;
+  background: var(--icon) 90% 115% / 80% auto no-repeat; background-blend-mode: luminosity;
+  opacity: .38;
+}
+.stamp { left: 40px; top: 40px; width: 154px; height: 99px; border: 4px double #f6dfb2;
+  background: url(../../../public/login-background-tower.webp) center 45%/100%,linear-gradient(120deg,#242439,#987363) }
+.title { right: 37px; top: 43%; letter-spacing: 4px; font-size: 36px; text-align: right }
+.title small { display: block; position: static !important; font: 12px Georgia; margin-top: 8px; letter-spacing: 3px }
+#book {
+  width: 320px; height: 450px; transform-origin: left center;
+  perspective: 1260px; perspective-origin: left center; pointer-events: none;
+}
+.turn, .front, .back, .right { inset: 0; transform-origin: left center }
+.turn { transform-style: preserve-3d }
+.front, .back { backface-visibility: hidden }
+.back { transform: rotateY(180deg); transform-origin: center }
+.board { background: url(../../../resources/bookshelf/book-cover.webp) right center/200% 100% }
+.paper { background: url(../../../resources/bookshelf/book-open-blank.webp) right center/200% 100% }
+.paper, .leaf { inset: 7px 7px 7px 0 }
+.leaf .front, .leaf:nth-last-child(2) .back {
+  right: 25px; background: linear-gradient(90deg,#bdaf94,#f5efdf 8%,#e4dcc9);
+  box-shadow: 3px 2px 6px #36201245;
+}
+article, .endpaper { inset: 7px 27px 7px 0; text-align: center }
+article {
+  color: #253f55; background: linear-gradient(90deg,#927c5e66, transparent 12%),#f7f1e3;
+  outline: 1px solid #ad9364; outline-offset: -12px;
+}
+#chapter, h2, footer, p, .endpaper span { left: 10%; width: 80%; margin: 0 }
+#chapter, footer, .endpaper span { font: 10px Georgia; letter-spacing: 2px; color: #967241; top: 33px }
+h2 { top: 57px; font: 34px Tick,serif; letter-spacing: 4px }
+.emblem { top: 103px; left: 50%; transform: translateX(-50%); width: 142px; height: 142px;
+  background: var(--icon) center/contain no-repeat; border: 1px solid #c6ac7e; border-radius: 50%; outline: 3px double #d9c6a4; outline-offset: 4px }
+p { top: 275px; font: 16px/1.85 Tick,serif; padding: 0 6px }
+footer { top: auto; bottom: 27px }
+.endpaper {
+  inset: 7px 0 7px 24px; background: linear-gradient(-90deg,#0005,transparent 15%),
+    url(../../../public/login-background-tower.webp) center bottom/82% auto no-repeat,var(--cloth);
+  outline: 1px solid #e5c687a1; outline-offset: -12px;
+}
+.endpaper span { color: #ffe2ac; top: 46px; letter-spacing: 4px }
+#close { position: absolute; top: 2%; right: 1%; padding: 10px; font-size: min(18px,2vw); background: transparent }
+#close:hover { color: white }
+#shade { opacity: 0 }
+.turn > * { filter: brightness(var(--light, 1)) }

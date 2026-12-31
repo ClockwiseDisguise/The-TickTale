@@ -335,10 +335,10 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
           onClearSeat={seats.clearReviewSeat} />;
       case 'settings':
         return snapshot.storytellerKind === 'ai'
-          ? <PublicSetupPanel snapshot={snapshot} send={send} onOpenMembers={openAiPlayers} notice={notice}
+          ? <PublicSetupPanel simulation={simulation} snapshot={snapshot} send={send} onOpenMembers={openAiPlayers} notice={notice}
             aiConfigIssue={aiConfigIssue} aiTrialMaxSeats={aiTrialMaxSeats} aiSourceSummary={aiSourceSummary} onConfigureAi={openAiSettings}
             onStartGame={seats.startGame} canTakeStoryteller={storyteller.canTakeStoryteller} onTakeStoryteller={storyteller.onTakeStoryteller} />
-          : host ? <SettingsPanel {...common} confirm={confirm} distribute={() => setDialog({ kind: 'distribution' })} notice={notice}
+          : host ? <SettingsPanel {...common} simulation={simulation} confirm={confirm} distribute={() => setDialog({ kind: 'distribution' })} notice={notice}
             onOpenSeats={selection ? undefined : openSeats} onOpenMembers={openAiPlayers}
             onClose={liveSettingsOpen ? () => setLiveSettingsOpen(false) : undefined}
             {...storyteller} />

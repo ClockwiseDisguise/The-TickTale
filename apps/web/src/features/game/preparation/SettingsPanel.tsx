@@ -80,7 +80,7 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
   </div>;
 }
 
-export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onClose, onOpenSeats, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller, notice }: PanelProps & StorytellerSwitchProps & { notice?: ReactNode; confirm: AskConfirm; distribute(): void; onClose?(): void; onOpenSeats?(): void; onOpenMembers?(): void }) {
+export function SettingsPanel({ simulation, snapshot, send, begin, confirm, distribute, onClose, onOpenSeats, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller, notice }: PanelProps & StorytellerSwitchProps & { simulation?: boolean; notice?: ReactNode; confirm: AskConfirm; distribute(): void; onClose?(): void; onOpenSeats?(): void; onOpenMembers?(): void }) {
   const live = useLive();
   const showSetup = !live || !!snapshot.script;
   const compact = useViewportMatch(compactViewportQuery);
@@ -93,7 +93,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onCl
   const writeBlocked = remoteWriteBlocked(snapshot);
   const presetsDisabled = writeBlocked || seatsDirty || locked || !snapshot.scriptId;
   const hasPresets = snapshot.secretSeats.some(seat => seat.presetRole);
-  const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot);
+  const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot, simulation || !!live);
   function randomize() {
     const apply = () => send({ type: 'randomize' });
     if (live && hasPresets) confirm('随机预设角色', '将覆盖已填写的角色和开局选择，是否继续？', apply);
@@ -124,7 +124,7 @@ export function SettingsPanel({ snapshot, send, begin, confirm, distribute, onCl
     <section className="game-section setup-seats">
       {(!compact || locked) && <div className="section-heading"><h3>座位与角色</h3><span className="muted">{compact ? `已入座 ${snapshot.seats.filter(seat => seat.playerId).length} / ${snapshot.seats.length}` : `${snapshot.seats.length} / ${seatMax} 个座位`}</span></div>}
       {(!locked || !compact) && <div className="button-row">
-        <SeatCountField onDirty={setSeatsDirty} count={snapshot.seats.length} min={live ? snapshot.script?.minPlayers ?? 5 : seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
+        <SeatCountField onDirty={setSeatsDirty} count={snapshot.seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
         {compact ? <div className="setup-preset-actions">{randomPreset}{manualPreset}</div>
           : <>{manualPreset}{randomPreset}</>}
       </div>}

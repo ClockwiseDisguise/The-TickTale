@@ -94,9 +94,10 @@ export type StorytellerSwitchProps = {
   onUseAiStoryteller?(): void;
 };
 
-export function getSeatBounds(snapshot: RoomSnapshot) {
+export function getSeatBounds(snapshot: RoomSnapshot, simulation = false) {
   const seatMin = snapshot.script?.minPlayers ?? 5;
   const seatMax = snapshot.script?.maxPlayers ?? 15;
+  if (simulation) return { min: seatMin, max: seatMax };
   const aiIds = new Set(snapshot.roomMembers.filter(member => member.aiControlled).map(member => member.id));
   const humanSeats = snapshot.seats.flatMap(seat => seat.playerId && !aiIds.has(seat.playerId) ? [seat.number] : []);
   return { min: Math.max(seatMin, ...humanSeats), max: seatMax };
