@@ -306,7 +306,6 @@ export function SeatCountField({ count, min, max, disabled, send, onDirty }: { o
       <button type="button" aria-label="增加座位" disabled={disabled || pending || count >= max} onClick={() => send({ type: 'setSeatCount', value: count + 1 })}><Plus size={16} /></button>
     </div>
     {pending && <div className="setup-seat-confirm">
-      {!canCommit && !disabled && <span role="alert" className="field__error">可设 {min}–{max} 座</span>}
       <button type="button" className="text-button" onClick={() => setDraft(String(count))}>取消</button>
       <button type="button" className="text-button" aria-label="确认座位人数" disabled={!canCommit} onClick={commit}>确认</button>
     </div>}
