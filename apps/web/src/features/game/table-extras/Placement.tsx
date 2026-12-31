@@ -89,6 +89,20 @@ function gapPosition(i: number, count: number, layout?: Layout) {
     const column = side === 'across' ? '1 / 3' : side === 'left' ? '1 / 2' : '2 / 3';
     return { side, style: { gridColumn: column, gridRow: `${row} / ${row + 1}` } };
   }
+  if (layout.tabletop) {
+    // 方桌的四角和跨越 1 号的间隙都取真实相邻坐标，不沿用圆桌的等分角度。
+    const a = layout.positions[i]!;
+    const b = layout.positions[(i + 1) % count]!;
+    const frame = layout.tabletop;
+    const x = (a.x + b.x) / 2;
+    const y = (a.y + b.y + layout.labelHeight) / 2 + 1;
+    if (a.y === b.y) {
+      const edge = y < layout.center.y ? frame.y : frame.y + frame.height;
+      return { side: 'square-column', style: { left: x - 18, top: edge - 21, width: 36, height: 42 } };
+    }
+    const edge = x < layout.center.x ? frame.x : frame.x + frame.width;
+    return { side: 'square-row', style: { left: edge - 22, top: y - 16, width: 44, height: 32 } };
+  }
   const step = 2 * Math.PI / count;
   const angle = (i + .5) * step;
   const { center, positions } = layout;

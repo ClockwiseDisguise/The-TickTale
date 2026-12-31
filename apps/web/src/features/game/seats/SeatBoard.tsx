@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { circularSeatLayout } from './seatLayout';
+import { squareTableLayout } from './squareTable';
 import type { SeatView } from './seatView';
 
-export function useSeatBoard(count: number, compact?: boolean) {
+export function useSeatBoard(count: number, compact?: boolean, square = false) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [availableSize, setAvailableSize] = useState({ width: 600, height: 600 });
   useEffect(() => {
@@ -22,7 +23,10 @@ export function useSeatBoard(count: number, compact?: boolean) {
     observer.observe(viewport);
     return () => observer.disconnect();
   }, []);
-  const layout = useMemo(() => circularSeatLayout(count, availableSize.width, availableSize.height, compact), [count, availableSize.width, availableSize.height, compact]);
+  const layout = useMemo(() => square
+    ? squareTableLayout(count, availableSize.width, availableSize.height)
+    : circularSeatLayout(count, availableSize.width, availableSize.height, compact),
+  [count, availableSize.width, availableSize.height, compact, square]);
   const ringStyle = { width: layout.width, height: layout.height, '--seat-size': `${layout.seatSize}px`, '--seat-label-width': `${layout.labelWidth}px`, '--seat-label-height': `${layout.labelHeight}px`, '--seat-name-font': `${layout.nameFont}px`, '--seat-role-font': `${layout.roleFont}px`, '--seat-name-line': `${layout.dense ? layout.labelHeight / 2 : 22}px`, '--seat-role-line': `${layout.dense ? layout.labelHeight / 2 : 20}px` } as CSSProperties;
   return { viewportRef, layout, ringStyle };
 }

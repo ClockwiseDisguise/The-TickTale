@@ -1,0 +1,6 @@
+/* 根据原图的透明留白校正图案，保留各个场景原本的外框和点击范围。 */
+.role-icon--traveler > img { scale: 1.16; }
+.role-icon--traveler:is([data-role-id="bureaucrat"], [data-role-id="voudon"]) > img { scale: 1.36; }
+.role-icon--traveler:is([data-role-id="beggar"], [data-role-id="bonecollector"]) > img { scale: 1.25; }
+.role-icon--traveler:is([data-role-id="judge"], [data-role-id="matron"], [data-role-id="butcher"], [data-role-id="gangster"], [data-role-id="deviant"]) > img { scale: 1.07; }
+.role-icon--traveler:is([data-role-id="gunslinger"], [data-role-id="cacklejack"]) > img { scale: .96; }

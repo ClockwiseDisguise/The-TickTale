@@ -1,0 +1,52 @@
+.table-view--square .seat-ring-viewport { overflow: hidden auto; scrollbar-width: thin; }
+.table-view--square .seat-ring__number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--gold-bright) 64%, var(--sheet));
+  background: var(--sheet);
+  box-shadow: 0 1px 4px #0002;
+  text-shadow: none;
+}
+.table-view--square.table-extras .seat-ring .seat-ring__number[data-visitor] {
+  transform: translate(-77%, -50%);
+  border-color: color-mix(in srgb, var(--table-accent) 68%, var(--sheet));
+  border-radius: 1em;
+  padding: 0 .38em;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: color-mix(in srgb, var(--table-accent) 10%, var(--sheet));
+}
+.table-view--square .seat-ring .seat-labels { justify-content: flex-start; }
+.table-view--square .seat-ring .seat-status-tags { top: -1px; bottom: auto; }
+.table-view--square .seat-ring .seat-choice-hint { top: 50%; z-index: 4; }
+.square-tabletop {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--gold-bright);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 24px;
+  background: radial-gradient(ellipse, color-mix(in srgb, currentColor 5%, transparent), transparent 70%);
+}
+.square-tabletop::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 19px;
+  border: 1px solid currentColor;
+  opacity: .14;
+}
+.square-dial { position: absolute; width: 72%; height: 72%; opacity: .29; }
+.square-ornament { position: absolute; inset-inline: 4%; height: 1px; background: linear-gradient(to right, currentColor, transparent 18% 82%, currentColor); opacity: .45; }
+.square-ornament::before, .square-ornament::after { content: ''; position: absolute; top: -3px; width: 7px; height: 7px; background: currentColor; transform: rotate(45deg); }
+.square-ornament::after { right: 0; }
+.square-tabletop:has(.square-nomination) .square-dial,
+.table-view--finished .square-dial { opacity: .07; }
+.square-nomination { position: relative; display: grid; text-align: center; gap: 8px; max-width: 90%; overflow-wrap: anywhere; }
+.square-nomination strong { color: var(--text); font-size: 1.125rem; }
+.square-nomination strong span { color: var(--muted); font-weight: 400; }

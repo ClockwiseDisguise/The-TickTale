@@ -38,6 +38,30 @@ describe('seat ring', () => {
     expect(Boolean(view.container.querySelector('.table-view--mobile-list'))).toBe(list);
   });
 
+  it('keeps the 20-seat desktop perimeter clockwise and picks the player in the inserted seat', () => {
+    viewport = { width: 780, height: 650 };
+    const snapshot = hostSnapshot();
+    const order = [1, 2, 16, 17, 3, 4, 5, 18, 6, 7, 8, 9, 19, 10, 11, 12, 13, 20, 14, 15];
+    snapshot.seats = order.map(number => ({ ...snapshot.seats[0]!, number, id: 's' + number }));
+    const onChoose = vi.fn();
+    const selection = { kind: 'players' as const, count: 1, eligible: ['s16'], selected: [], title: '选人', complete() {} };
+    const { container } = render(<SeatRing compact={false} snapshot={snapshot} selection={selection}
+      onChoose={onChoose} onSeat={() => {}} onManage={() => {}} now={0} />);
+    const rows = new Map<string, HTMLElement[]>();
+    for (const seat of container.querySelectorAll<HTMLElement>('.seat-position')) {
+      const y = seat.style.top;
+      if (!rows.has(y)) rows.set(y, []);
+      rows.get(y)!.push(seat);
+    }
+    const grid = [...rows.values()].map(row => row.sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left)));
+    expect(grid.map(row => row.map(el => el.dataset.seatId))).toEqual([
+      ['s20', 's14', 's15', 's1', 's2', 's16'], ['s13', 's17'], ['s12', 's3'], ['s11', 's4'], ['s10', 's5'],
+      ['s19', 's9', 's8', 's7', 's6', 's18'],
+    ]);
+    fireEvent.click(grid[0]![5]!.querySelector('.game-seat')!);
+    expect(onChoose).toHaveBeenCalledWith('s16');
+  });
+
   it.each([
     { count: 14, pairs: [[14, 1], [13, 2], [12, 3], [11, 4], [10, 5], [9, 6], [8, 7]] },
     { count: 15, pairs: [[15, 2], [14, 3], [13, 4], [12, 5], [11, 6], [10, 7], [9, 8]] },

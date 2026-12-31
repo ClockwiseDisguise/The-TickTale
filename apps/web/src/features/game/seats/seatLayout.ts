@@ -1,9 +1,10 @@
 interface Rect { x: number; y: number; width: number; height: number }
 interface Point { x: number; y: number }
-interface SeatLayout {
+export interface SeatLayout {
   width: number; height: number; seatSize: number; labelWidth: number; labelHeight: number;
   center: Point; numberRadius: number;
   nameFont: number; roleFont: number; numberFont: number; dense: boolean;
+  tabletop?: Rect;
   positions: (Point & { labelX: number; labelY: number; numberX: number; numberY: number })[];
 }
 const intersects = (a: Rect, b: Rect) => a.x < b.x + b.width + 2 && a.x + a.width + 2 > b.x

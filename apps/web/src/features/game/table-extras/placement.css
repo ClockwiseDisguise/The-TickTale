@@ -22,7 +22,7 @@
 .table-extras .extras-gap[data-live]::before { content:""; display:block; position:absolute; height:2px; left:0; right:0; top:calc(50% - 1px); background:currentColor; border-radius:2px; pointer-events:none }
 .table-extras .extras-gap[data-live][data-side=left]::before { left:calc(-1 * var(--portrait)) }
 .table-extras .extras-gap[data-live][data-side=right]::before { right:calc(-1 * var(--portrait)) }
-.table-extras .extras-gap[data-live]:is([data-side=across],[data-side=circle])::before { width:2px; height:100%; left:calc(50% - 1px); top:0 }
+.table-extras .extras-gap[data-live]:is([data-side=across],[data-side=circle],[data-side=square-column])::before { width:2px; height:100%; left:calc(50% - 1px); top:0 }
 .table-extras .extras-gap:focus-visible { outline:1px dotted var(--table-accent); outline-offset:-2px }
 .extras-drop { position:absolute; display:flex; align-items:center; justify-content:center; height:18px; min-width:35px; padding:0 5px; border-radius:4px; font:600 11px/1 var(--font-body); white-space:nowrap; letter-spacing:.02em; background:var(--table-accent); color:var(--sheet); box-shadow:0 0 0 2px var(--sheet); font-variant-numeric:tabular-nums }
 .extras-gap[data-side=left] .extras-drop { right:1px }

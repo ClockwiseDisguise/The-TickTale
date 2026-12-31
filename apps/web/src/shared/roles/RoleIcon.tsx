@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { RoomRole } from './roomCatalog';
+import './traveler-icons.css';
 
 function UnknownRoleMark() {
   return <svg className="role-icon__unknown-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false">
@@ -29,7 +30,7 @@ function RoleImage({ role }: { role: RoomRole }) {
 interface IconProps { role?: RoomRole; size?: number }
 
 export function RoleIcon({ role, size = 48 }: IconProps) {
-  return <span className={`role-icon role-icon--${role?.category ?? 'unknown'}`} style={{ width: size, height: size }}>
+  return <span className={`role-icon role-icon--${role?.category ?? 'unknown'}`} data-role-id={role?.id} style={{ width: size, height: size }}>
     {role ? <RoleImage key={role.icon} role={role} /> : <UnknownRoleMark />}
   </span>;
 }

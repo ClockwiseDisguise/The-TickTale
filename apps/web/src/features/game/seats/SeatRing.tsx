@@ -12,6 +12,7 @@ import { SeatConditions, SeatNumbers, SeatViewToggle, useSeatBoard } from './Sea
 import { SeatPortrait } from './SeatPortrait';
 import { VoiceIndicator } from '../voice/VoiceRoom';
 import { SeatLabels } from './SeatLabels';
+import { SquareTabletop } from './SquareTabletop';
 import { longTablePosition, seatListActive, type SeatView } from './seatView';
 import { visibleSeatRole } from './visibleSeatRole';
 import { hasSeatRoleChoice } from './perceivedRole';
@@ -32,10 +33,12 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
   onOpenPublicClaim?(): void;
   tableControls?: TableControls;
 }) {
-  const mobileList = seatListActive(seatView, snapshot.seats.length);
+  const list = seatListActive(seatView, snapshot.seats.length);
+  const square = list && compact === false;
+  const mobileList = list && !square;
   const trial = usePlacement(selection, snapshot.seats, onChoose);
   const travelers = new Map(snapshot.extras?.travelers.map(person => [person.seat, person]));
-  const { viewportRef, layout, ringStyle } = useSeatBoard(snapshot.seats.length, compact);
+  const { viewportRef, layout, ringStyle } = useSeatBoard(snapshot.seats.length, compact, square);
   const host = isStoryteller(snapshot);
   const nomination = snapshot.phase === 'day' && ['debate', 'vote'].includes(snapshot.dayStage) ? snapshot.nomination : undefined;
   const ballots = nomination?.votes ?? (snapshot.phase === 'day' && snapshot.dayStage !== 'chat' ? snapshot.voteResults.at(-1)?.ballots : undefined);
@@ -52,7 +55,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
     {!resultInHeader && <Trophy size={28} strokeWidth={1.25} aria-hidden="true" />}
     <strong>{snapshot.winner === 'good' ? '善良' : '邪恶'}获胜</strong><span>点击座位回顾经历</span>
   </div>;
-  return <div data-arranging={trial ? 'true' : undefined} className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : ''}${snapshot.extras ? ' table-extras' : ''}`}>
+  return <div data-arranging={trial ? 'true' : undefined} className={`table-view table-view--${snapshot.phase}${mobileList ? ' table-view--mobile-list' : square ? ' table-view--square' : ''}${snapshot.extras ? ' table-extras' : ''}`}>
     <div className="table-status">
       {snapshot.grimoire?.state === 'viewing' && snapshot.grimoire.players && <p role="status">{host ? '点击座位编辑本次展示的魔典' : '魔典查看中 · 只读'}</p>}
       <div className="table-status__identity"><h2>{!compact && <><span className="table-status__phase">{phaseLabel(snapshot)}</span><span className="table-status__separator" aria-hidden="true">·</span></>}<span className="table-status__script" title={snapshot.script?.name ?? '等待剧本选择'}>{snapshot.script?.name ?? '等待剧本选择'}</span></h2>
@@ -62,13 +65,17 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
       {tableControls && <TableBadges controls={tableControls} />}
       {!compact && snapshot.phase !== 'finished' && !snapshot.manualProgression && <Clock deadline={phaseDeadline(snapshot)} now={now} paused={snapshot.paused} disconnected={snapshot.network.connection !== 'connected'} />}
       {trial ? <span className="extras-instruction" role="status">{trial.hint}</span>
-        : onSeatViewChange && <SeatViewToggle list={mobileList} listLabel="长桌" onChange={onSeatViewChange} />}
+        : onSeatViewChange && <SeatViewToggle list={list} listLabel={compact === false ? '方桌' : '长桌'} onChange={onSeatViewChange} />}
     </div>
     {tableControls && <ExilePoll snapshot={snapshot} send={tableControls.send} />}
     {mobileList && nomination && <p className="seat-list-nomination">{name(nomination.actorId)} 提名 {name(nomination.targetId)}{votingId ? ` · 正在为 ${name(votingId)} 计票` : ''}</p>}
     <div ref={viewportRef} className="seat-ring-viewport" role="group" aria-label="顺时针座位">
     <div className="seat-ring" style={ringStyle} onPointerLeave={trial ? () => trial.preview() : undefined}>
-      <NominationDisplay snapshot={snapshot} layout={layout} />
+      {layout.tabletop
+        ? <SquareTabletop bounds={layout.tabletop} finished={!!result}
+            actor={nomination && name(nomination.actorId)} target={nomination && name(nomination.targetId)}
+            voter={votingId && name(votingId)} />
+        : <NominationDisplay snapshot={snapshot} layout={layout} />}
       <SeatNumbers numbers={snapshot.seats.map(seat => seat.number)} layout={layout} travelers={new Set(travelers.keys())} />
       {!resultInHeader && result}
       {snapshot.seats.map((seat, index) => {

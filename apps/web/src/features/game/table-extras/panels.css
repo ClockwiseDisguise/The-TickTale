@@ -17,6 +17,7 @@
 .table-subtle { padding:0 4px; display:inline-flex; gap:6px; background:none; border:0; color:var(--muted); font-size:13px; align-items:center; min-height:36px; white-space:nowrap }
 .extras-known { display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--line); padding-bottom:12px }
 .extras-known .table-emblem { width:44px; height:44px }
+.extras-known .table-emblem--traveler { width:48px; height:48px }
 .extras-known strong { color:var(--table-accent); font-size:15px }
 .extras-known p,.extras-history-ability { font-size:13px; margin:4px 0 0; line-height:1.55; color:var(--muted) }
 .extras-known p,.extras-history-ability { text-wrap:balance }
@@ -42,14 +43,14 @@
 .extras-record .extras-id { color:var(--table-accent); font-variant-numeric:tabular-nums; text-align:center }
 .extras-record .extras-job { font-size:13px; text-align:right; white-space:nowrap }
 .extras-record .table-emblem { width:33px; height:33px }
-.extras-record .table-emblem .role-icon { height:28px!important; width:28px!important }
+.extras-record .table-emblem--fabled .role-icon { height:28px!important; width:28px!important }
 .extras-record>svg { color:var(--muted); justify-self:end }
 .extras-lineup .extras-record:is(:hover,:active,:focus-visible) { background:color-mix(in srgb,var(--gold-bright) 7%,transparent) }
 .extras-record:is(:hover,:focus-visible)>svg { color:var(--gold-bright) }
 .extras-empty { display:block; color:var(--muted); font-size:12px; padding:14px 0 18px }
 .extras-library { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; align-content:start }
 .extras-library button.extras-tile { color:var(--text); display:flex; align-items:center; justify-content:flex-start; gap:4px; flex-direction:column; background:none; font:inherit; font-size:12px; line-height:1.35; min-height:66px; padding:6px 1px; border-radius:6px; border:1px solid transparent; position:relative; overflow-wrap:anywhere }
-.extras-library .table-emblem { width:36px; height:36px }
+.extras-library .table-emblem--fabled { width:36px; height:36px }
 .extras-library button.extras-tile:hover:not(:disabled) { background:color-mix(in srgb,var(--gold-bright) 9%,transparent) }
 .extras-catalog { display:flex; flex-direction:column; height:min(435px,calc(100dvh - 160px)); min-height:260px; gap:10px }
 .extras-edit { height:min(584px,calc(100dvh - 160px)) }
@@ -100,7 +101,9 @@
 @media (pointer:coarse){
  .game-app .modal .extras-find .extras-search input { font-size:16px }
 }
-.table-emblem .role-icon { transform:scale(1.26) }
+.table-emblem--fabled .role-icon { transform:scale(1.26) }
+.table-emblem--traveler { grid-template: 100% / 100% }
+.table-emblem--traveler .role-icon { width:96%!important; height:96%!important }
 .game-app .modal .extras-catalog .extras-find .extras-search input:not(:disabled) { background-color:transparent!important }
 .table-actions .table-warn { border:1px solid color-mix(in srgb,var(--table-warn) 45%,var(--line)); min-width:51px; min-height:32px; border-radius:var(--radius-sm); font-size:12px; color:var(--table-warn); background:transparent; position:relative; padding:0 9px; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center }
 .table-actions .table-warn:hover { background:color-mix(in srgb,var(--table-warn) 9%,transparent) }

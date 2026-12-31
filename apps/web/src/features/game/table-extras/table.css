@@ -20,7 +20,6 @@ html[data-theme=light] .game-app { --table-accent:#6c4289; --table-warn:#93332f;
 .table-badges .table-emblem .role-icon { width:20px!important; height:20px!important }
 .table-extras.table-view--mobile-list .seat-ring-viewport { display:flex; flex-direction:column; overflow:visible }
 .table-extras.table-view--mobile-list .seat-ring-viewport>.seat-ring:first-child { min-height:0; flex:1 1 0; overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:thin }
-.table-extras.table-view--mobile-list .seat-ring .seat-position[data-visitor] { --seat-size:clamp(36px,100cqh - 8px,42px) }
 .table-extras .seat-ring [data-visitor]>.game-seat:not(.game-seat--selected,.game-seat--eligible) { border-color:color-mix(in srgb,var(--table-accent) 67%,#92794e) }
 .table-extras .seat-ring [data-visitor] .seat-role,.table-copy .extras-job,.extras-person .extras-job { color:var(--table-role) }
 /* 旅行者标记与座号连在一起，普通座位保留原来的编号。 */
@@ -40,7 +39,6 @@ html[data-theme=light] .game-app { --table-accent:#6c4289; --table-warn:#93332f;
 .table-extras button:disabled,.table-panel button:disabled { cursor:default }
 .table-extras button:focus-visible,.table-panel button:focus-visible,.table-actions button:focus-visible { outline:2px solid var(--gold-bright); outline-offset:2px }
 .table-extras .table-status { min-height:40px }
-.table-extras.table-view--mobile-list .seat-ring [data-visitor]>.game-seat .role-icon { width:var(--seat-size)!important; height:var(--seat-size)!important }
 .game-app [data-role-kind=traveler], .game-app .game-text--traveler, .game-app .role-category-label--traveler { color:var(--table-accent) }
 .game-app [data-role-kind=fabled], .game-app .game-text--fabled { color:var(--gold-bright) }
 .table-badges button.table-request { gap:4px; padding:0 6px; width:auto; white-space:nowrap }
