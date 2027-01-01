@@ -1,6 +1,5 @@
 import {defineCharacter} from '../define-character.js';
 import {impaired} from '../ability/ability.js';
-import {actualDayUse} from '../ability/day-knowledge.js';
 
 export const psychopath = defineCharacter('psychopath', '精神病患者', {
   team: 'minion',
@@ -13,15 +12,19 @@ export const psychopath = defineCharacter('psychopath', '精神病患者', {
       if (preview.protected) return preview.reasons.some(reason => reason.sourceSeat === target.seat)
         ? '目标会凭自身能力免于死亡。' : '目标受到保护，本次不会死亡。';
     },
-    stages: ['chat'], quota: {key: 'psychopath', limit: 1}, validate: (claim, exists) => {
+    allowDead: true, stages: ['chat'], quota: {key: 'psychopath', limit: 1}, validate: (claim, exists) => {
       if (claim.type !== 'custom' || !/^\d+$/.test(claim.text ?? '') || !exists(Number(claim.text))) throw new Error('精神病患者：必须选择一名玩家');
     }}],
-    actual: (ctx, id) => id === 'psychopath' ? actualDayUse(ctx, ctx.state.psychopathUsedDay === ctx.clock.dayNumber ? 0 : 1) : undefined,
+    actual: (ctx, id) => {
+      if (id !== 'psychopath') return;
+      const remaining = ctx.state.psychopathUsedDay === ctx.clock.dayNumber ? 0 : 1;
+      return { remaining, eligible: ctx.ability.active && remaining > 0 };
+    },
   },
   hooks: {
     onPublicClaim: async (ctx, event) => {
       if (event.player.seat !== ctx.self.seat || event.claim.type !== 'custom' || event.claim.tag !== 'psychopath'
-        || !ctx.self.alive || !ctx.ability.active || ctx.state.psychopathUsedDay === ctx.clock.dayNumber) return;
+        || !ctx.ability.active || ctx.state.psychopathUsedDay === ctx.clock.dayNumber) return;
       await ctx.update(d => { d.state.psychopathUsedDay = ctx.clock.dayNumber; });
       if (impaired(ctx)) return;
       const target = ctx.players.find(p => p.seat === Number(event.claim.type === 'custom' ? event.claim.text : undefined));
@@ -34,7 +37,7 @@ export const psychopath = defineCharacter('psychopath', '精神病患者', {
     },
     onBeforeExecutionDeath: async (ctx, event) => {
       if (ctx.self.role === 'guhuoniao' && ctx.interactions.informationPrerequisite('guhuoniao.psychopath')) return;
-      if (event.player.seat !== ctx.self.seat || !ctx.ability.active || impaired(ctx)
+      if (event.player.seat !== ctx.self.seat || !event.player.alive || !ctx.ability.active || impaired(ctx)
         || ctx.demonHolder()?.seat === ctx.self.seat) return;
       const opponent = event.nominator?.seat === ctx.self.seat ? 0 : event.nominator?.seat ?? 0;
       const answers = await ctx.collectChoices({choiceContext: '猜拳', seats: [ctx.self.seat, opponent], mode: 'parallel', visibility: 'sealed',

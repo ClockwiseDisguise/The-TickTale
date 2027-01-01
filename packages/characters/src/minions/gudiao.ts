@@ -3,7 +3,7 @@ import { defineCharacter } from '../define-character.js';
 import { impaired, playerRef } from '../ability/ability.js';
 import { deliverExperimentalInformation } from '../ability/experimental-information.js';
 import { booleanRuling } from '../ability/storyteller-questions.js';
-import { clearBmrMalady, synchronizeBmrMalady, type BmrMaladyRecord } from '../ability/bmr-malady.js';
+import { clearBmrMalady, synchronizeMinionPoison, type BmrMaladyRecord } from '../ability/bmr-malady.js';
 
 const mark = (ctx: PluginContext) => ctx.state.guPoison as BmrMaladyRecord | undefined;
 
@@ -54,7 +54,7 @@ export const gudiao = defineCharacter('gudiao', '蛊雕', {
       };
     },
     onDusk: ctx => clearBmrMalady(ctx, 'guPoison'),
-    onStatusChanged: (ctx, e) => synchronizeBmrMalady(ctx, e, mark(ctx)),
+    onStatusChanged: ctx => synchronizeMinionPoison(ctx, mark(ctx)),
     onAbilityLost: async (ctx, e) => {
       await clearBmrMalady(ctx, 'guPoison');
       if (e.reason === 'roleChange') await ctx.update(d => { delete d.state.guCursor; delete d.state.guReversed; });

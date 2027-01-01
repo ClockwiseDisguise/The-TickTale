@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EffectId, NightContext } from '@ticktale/core';
+import { vigormortis } from '../src/demons/vigormortis.js';
 import { widow } from '../src/minions/widow.js';
 import { visitRolesFixture } from './visit-roles-fixture.js';
 
@@ -54,12 +55,15 @@ describe('Widow', () => {
     expect(ctx().players.find(p => p.seat === 2)?.status.poisoned).toBe(false); expect(calls(h)).toEqual([]);
   });
 
-  it('death ends the old poison and resurrection grants a fresh first night', async () => {
+  it.each([false, true])('resurrection replaces the old poison with a fresh first night (retained: %s)', async retained => {
     const h = await fixture([{ confirmed: true }, [2], [2], { confirmed: true }, [4], [2]]); await h.run();
     const other = h.host.factory.buildContext(h.state.players[3]!);
+    if (retained) await other.retainAbility({ seat: 1, alive: true }, ['minion']);
     await other.kill({ seat: 1, alive: true });
+    expect(h.context().players.find(p => p.seat === 2)?.status.poisoned).toBe(retained);
+    await other.revive({ seat: 1, alive: false });
     expect(h.context().players.find(p => p.seat === 2)?.status.poisoned).toBe(false);
-    await other.revive({ seat: 1, alive: false }); await h.run();
+    await h.run();
     expect(h.context().players.find(p => p.seat === 4)?.status.poisoned).toBe(true); expect(calls(h)).toHaveLength(2);
   });
 
@@ -117,11 +121,31 @@ describe('Widow', () => {
     expect(h.context().players.find(p => p.seat === 2)?.status.poisoned).toBe(false); expect(calls(h)).toEqual([]);
   });
 
-  it('source death ends poisoning even when another ability retains the dead Minion ability', async () => {
-    const h = await fixture(); await h.run();
+  it('亡骨魔杀死寡妇后保留首夜的毒，和邻座毒分别随来源醉毒暂停、恢复', async () => {
+    const h = await fixture([{ confirmed: true }, [2], [2], [1], [5]]);
+    h.registry.register(vigormortis);
+    h.state.players[2]!.role = 'vigormortis';
+    Object.assign(h.state.players[4]!, { role: 'chef', alignment: 'good' });
+    const poisoned = () => h.context().players.filter(p => p.status.poisoned).map(p => p.seat);
+    await h.run();
+    expect(poisoned()).toEqual([2]);
+    await h.run();
+    expect(h.context().self.alive).toBe(false);
+    expect(h.context().ability.active).toBe(true);
+    expect(poisoned()).toEqual([2, 5]);
+    expect(h.state.journal.entries.some(({ event }) => event.type === 'status.changed' && event.seat === 2 && !event.after.poisoned)).toBe(false);
+
     const other = h.host.factory.buildContext(h.state.players[3]!);
-    await other.retainAbility({ seat: 1, alive: true }, ['minion']); await other.kill({ seat: 1, alive: true });
-    expect(h.context().players.find(p => p.seat === 2)?.status.poisoned).toBe(false);
+    for (const seat of [1, 3]) {
+      let effect!: EffectId;
+      await other.update(d => { effect = d.effects.create({ target: seat, kind: 'drunk' }); });
+      expect(poisoned()).toEqual(seat === 1 ? [5] : []);
+      await other.update(d => { d.effects.end(effect); });
+      expect(poisoned()).toEqual([2, 5]);
+    }
+    expect(calls(h)).toHaveLength(1);
+    await other.kill({ seat: 3, alive: true });
+    expect(poisoned()).toEqual([]);
   });
 
   it('creating Widow after its first-night slot still gives its first action that night', async () => {

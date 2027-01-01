@@ -6,7 +6,7 @@ const executionProtected = (ctx: PluginContext, intent: {readonly tags: readonly
   !intent.tags.includes('execution') || ctx.interactions.informationPrerequisite('executionProtection') !== false;
 
 async function announce(ctx: PluginContext): Promise<void> {
-  if (ctx.self.seat < 1 || !ctx.ability.active || !ctx.self.alive || impaired(ctx) || ctx.state.vizierAnnounced === true) return;
+  if (ctx.self.seat < 1 || !ctx.ability.active || impaired(ctx) || ctx.state.vizierAnnounced === true) return;
   if (!ctx.interactions.allowsAnnouncement('identity')) return;
   await ctx.update(draft => { draft.state.vizierAnnounced = true; });
   await ctx.announce(`${ctx.self.seat}号是维齐尔。`);
@@ -30,7 +30,7 @@ export const vizier = defineCharacter('vizier', '维齐尔', {
       delete draft.state.vizierKnownActive;
     }); },
     onPostVote: async (ctx, event) => {
-      if (event.nominee.seat === STORYTELLER_SEAT || !ctx.ability.active || !ctx.self.alive || impaired(ctx)) return;
+      if (event.nominee.seat === STORYTELLER_SEAT || !ctx.ability.active || impaired(ctx)) return;
       if (!ctx.interactions.allowsImmediateExecution(event)) return;
       if (!await hasGoodVoter(ctx, event.rawBallots)) return;
       return ctx.action.run('immediateExecution', async () => {

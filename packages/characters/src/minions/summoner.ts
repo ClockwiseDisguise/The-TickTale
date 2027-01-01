@@ -15,7 +15,7 @@ async function bluffs(ctx:NightContext):Promise<void> {
   await ctx.update(draft=>{draft.state.summonerBluffs=true;});
 }
 async function summon(ctx: NightContext): Promise<void> {
-  if (ctx.ability.mode !== 'actual' || !ctx.ability.active || !ctx.self.alive || ctx.clock.phase !== 'night'
+  if (ctx.ability.mode !== 'actual' || !ctx.ability.active || ctx.clock.phase !== 'night'
     || ctx.state.summonerCreated === true || ctx.state.summonerAttempted === true || summonSpent(ctx)) return;
   if (ctx.nightNumber !== ctx.clock.nightNumber) return;
   const earlyRoles = ctx.scriptRoles.filter(role => role.team === 'demon'
@@ -77,9 +77,9 @@ async function summon(ctx: NightContext): Promise<void> {
         ...(storytellerTarget ? {choiceIndex: 1, choiceTotal: 1, choiceContext: '仅选恶魔角色'} : {choiceIndex: 2, choiceTotal: 2})});
     if (!host) await confirmAction(ctx, {action: 'summon', targets: [target.seat], role: selected.id,
       ...(storytellerTarget ? {storytellerTarget: true} : {}), impaired: impaired(ctx)});
-    if (!ctx.ability.active || !ctx.self.alive || summonSpent(ctx, owner)) return;
+    if (!ctx.ability.active || summonSpent(ctx, owner)) return;
     await attempt();
-    if (impaired(ctx) || !ctx.ability.active || !ctx.self.alive || !ctx.interactions.allowsRoleChange(target, selected.id)) return;
+    if (impaired(ctx) || !ctx.ability.active || !ctx.interactions.allowsRoleChange(target, selected.id)) return;
     const existing = ctx.demons().filter(player => player.alive).length;
     const arbitrary = existing === 1 && ctx.interactions.informationPrerequisite('summoner.arbitraryDeaths') === true;
     const mutations = legionBatch(ctx, [{seat: target.seat, nextRole: selected.id, alignment: 'evil'}]);

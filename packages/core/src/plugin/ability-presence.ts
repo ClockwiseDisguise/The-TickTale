@@ -18,6 +18,11 @@ function matchingRetention(state: GameState, registry: CharacterRegistry, player
     && source.role === record.sourceRole && abilityIdentityFor(source).instanceId === record.sourceInstance;
 }
 
+/** The link survives temporary impairment, including poison applied by the retained player. */
+export function retentionSources(state: GameState, registry: CharacterRegistry, player: Player): readonly number[] {
+  return (state.retainedAbilities ?? []).filter(record => matchingRetention(state, registry, player, record)).map(record => record.source);
+}
+
 /** Keep future slots queued while a provider is temporarily impaired. */
 export function hasRetainedAbilityLink(state: GameState, registry: CharacterRegistry, player: Player): boolean {
   return !!state.retainedAbilities?.some(record => matchingRetention(state, registry, player, record));

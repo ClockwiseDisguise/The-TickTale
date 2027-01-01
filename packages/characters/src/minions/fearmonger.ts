@@ -45,10 +45,8 @@ export const fearmonger = defineCharacter('fearmonger', '恐惧之灵', {
       const previous = record(ctx);
       if (!previous) return;
       if (previous.committedExecution === ctx.history.executions.length + 1) return;
-      if (impaired(ctx) || !event.tags.includes('execution') || event.executionNominator?.seat !== ctx.self.seat || previous.target !== ctx.self.seat) {
-        await clear(ctx);
-        return;
-      }
+      // 非处决死亡时由 onAbilityLost 清理，保留能力的恐惧之灵仍记得上次公告的目标。
+      if (impaired(ctx) || !event.tags.includes('execution') || event.executionNominator?.seat !== ctx.self.seat || previous.target !== ctx.self.seat) return;
       // 实际处决的死亡先于 execution 事件；不能因能力已随死亡失活漏掉自提名。
       await ctx.update(draft => {
         draft.state.fearmonger = { ...previous, winner: ctx.self.alignment === 'good' ? 'evil' : 'good', resolvedExecution: ctx.history.executions.length + 1 } satisfies FearRecord;

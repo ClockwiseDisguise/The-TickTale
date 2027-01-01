@@ -175,7 +175,8 @@ export function unavailableReason(snapshot: RoomSnapshot, roleId: PublicClaimRol
     const publiclyDead = roleId === 'Klutz' && snapshot.dayAbilities?.find(ability => ability.role === 'klutz')?.publiclyDead;
     if (alive || !(publiclyDead || diedToday(snapshot))) return recording ? '该玩家得知死亡后才能选择玩家。' : '得知自己死亡后才能选择玩家。';
     if (['accepting', 'debate', 'vote'].includes(stage)) return '请等这轮提名结束后再选择。';
-  } else if (!alive && !['Slayer', 'Goblin', 'Damsel'].includes(roleId)) {
+  } else if (!alive && !['Slayer', 'Goblin', 'Damsel'].includes(roleId)
+    && !(roleId === 'Psychopath' && snapshot.script?.roles.includes('Vigormortis'))) {
     return `${actor}已死亡，无法发起这项声明。`;
   }
   if (roleId === 'Slayer' && snapshot.myRole?.roleId === 'Slayer' && snapshot.myRole.remaining === 0) return `${actor}已经用过这局唯一的射击机会了。`;

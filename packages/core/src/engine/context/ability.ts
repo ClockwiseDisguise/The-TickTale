@@ -12,6 +12,7 @@ import {
   grantedAbilityPresent,
   isAbilitySilenced,
   isGrantedAbilityImpaired,
+  retentionSources,
 } from '../../plugin/ability-presence.js';
 import { STORYTELLER_SEAT, type AbilityGranter, type GrantedAbility } from '../../plugin/granted-ability.js';
 import type { PluginAbility, PluginContext, SelfPlayerRef } from '../../plugin/plugin-context.js';
@@ -99,6 +100,9 @@ export function bindAbility(site: AbilitySite) {
         .map(effect => effects.get(effect.id)!));
     },
     get disabledBy() { return Object.freeze(abilitySilencingSources(state, registry, seat, role)); },
+    get retentionSources() {
+      return Object.freeze(current && !current.alive ? retentionSources(state, registry, current) : []);
+    },
     get nightWakeSuppressed() { return state.phase === 'night' && state.nightWakeSuppressions?.[seat] === state.dayNumber + 1; },
     instanceId: identity.instanceId,
     role,

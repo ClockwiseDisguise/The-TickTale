@@ -1,23 +1,9 @@
-import type { EffectId, NightContext, PluginContext } from '@ticktale/core';
+import type { NightContext, PluginContext } from '@ticktale/core';
 import { defineCharacter } from '../define-character.js';
 import { confirmAction, impaired, playerRef } from '../ability/ability.js';
+import { clearBmrMalady, synchronizeMinionPoison, type BmrMaladyRecord } from '../ability/bmr-malady.js';
 
-interface PoisonRecord {
-  readonly target: number;
-  readonly effectId: EffectId;
-}
-function poisonRecord(ctx: PluginContext): PoisonRecord | undefined {
-  return ctx.state.poison as PoisonRecord | undefined;
-}
-async function releasePoison(ctx: PluginContext): Promise<void> {
-  const record = poisonRecord(ctx);
-  if (!record)
-    return;
-  await ctx.update(draft => {
-    draft.effects.end(record.effectId);
-    delete draft.state.poison;
-  });
-}
+const releasePoison = (ctx: PluginContext) => clearBmrMalady(ctx, 'poison');
 async function poison(ctx: NightContext): Promise<void> {
   return ctx.action.run('poison', async () => {
     const target = await ctx.choose.player({
@@ -32,7 +18,7 @@ async function poison(ctx: NightContext): Promise<void> {
       return;
     }
     await ctx.update(draft => {
-      const previous = draft.state.poison as PoisonRecord | undefined;
+      const previous = draft.state.poison as BmrMaladyRecord | undefined;
       if (previous)
         draft.effects.end(previous.effectId);
       const effectId = draft.effects.create({
@@ -40,7 +26,7 @@ async function poison(ctx: NightContext): Promise<void> {
       });
       draft.state.poison = {
         target: target.seat, effectId
-      } satisfies PoisonRecord;
+      } satisfies BmrMaladyRecord;
     });
     ctx.action.resolve({
       outcome: 'effective', targetSeat: target.seat
@@ -56,28 +42,6 @@ export const poisoner = defineCharacter('poisoner', '投毒者', {
     onNight: poison,
     onDusk: releasePoison,
     onAbilityLost: releasePoison,
-    onStatusChanged: async ctx => {
-      const record = poisonRecord(ctx);
-      // Self-poison is an anchor: suspending it would cause recovery/poison oscillation.
-      if (!record)
-        return;
-      const effect = ctx.effects.get(record.effectId);
-      if (!effect || effect.state === 'ended')
-        return;
-      const suspended = effect.suspensions.some(reason => reason.by === ctx.ability.instanceId && reason.reason === 'source-impaired');
-      const disabled = !ctx.ability.active || (record.target !== ctx.self.seat && impaired(ctx));
-      if (disabled === suspended)
-        return;
-      await ctx.update(draft => {
-        if (disabled)
-          draft.effects.suspend(record.effectId, {
-            reason: 'source-impaired'
-          });
-        else
-          draft.effects.resume(record.effectId, {
-            reason: 'source-impaired'
-          });
-      });
-    },
+    onStatusChanged: ctx => synchronizeMinionPoison(ctx, ctx.state.poison as BmrMaladyRecord | undefined),
   },
 });

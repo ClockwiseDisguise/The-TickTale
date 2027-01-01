@@ -29,6 +29,8 @@ export interface PluginAbility {
     readonly rootInstanceId?: AbilityInstanceId;
     readonly impairments?: readonly import('../status/status-effects.js').StatusEffect[];
     readonly disabledBy?: readonly import('../status/status-effects.js').AbilityIdentity[];
+    /** Seats retaining this dead player's ability, even while temporarily impaired. */
+    readonly retentionSources?: readonly number[];
     readonly nightWakeSuppressed?: boolean;
     readonly active: boolean;
     readonly instanceId: AbilityInstanceId;

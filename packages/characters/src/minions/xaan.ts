@@ -18,16 +18,18 @@ async function clear(ctx: PluginContext): Promise<void> {
 
 async function refresh(ctx: PluginContext, dawn = false): Promise<void> {
   const previous = record(ctx);
-  if (!previous || !ctx.ability.active || ctx.ability.mode === 'simulated') return;
+  if (!previous || ctx.ability.mode === 'simulated') return;
   const townsfolk = ctx.players.filter(player => player.team === 'townsfolk');
-  const disabled = impaired(ctx);
+  const disabled = !ctx.ability.active || impaired(ctx);
   const retained = previous.targets.filter(target => townsfolk.some(p => p.seat === target.seat)
     && ctx.effects.get(target.effectId)?.state !== 'ended');
   const added = townsfolk.filter(p => !retained.some(target => target.seat === p.seat));
   // 已生效的毒不追溯。和尚阻止整批新影响，延至黎明再检查当时的镇民。
   let deferred = !!previous.deferred && !dawn;
-  if (!deferred && !disabled && added.length) deferred = !!await ctx.interceptInfluence?.(added);
-  if (!ctx.ability.active) return;
+  if (!deferred && !disabled && added.length) {
+    deferred = !!await ctx.interceptInfluence?.(added);
+    if (!ctx.ability.active) return;
+  }
   const targets = disabled || deferred ? retained.map(t => t.seat) : townsfolk.map(p => p.seat);
   const changed = deferred !== !!previous.deferred || retained.length !== previous.targets.length
     || targets.length !== retained.length
@@ -73,7 +75,9 @@ export const xaan = defineCharacter('xaan', '限', {
   hooks: {
     onFirstNight: poison, onNight: poison,
     onDusk: clear, onAbilityLost: clear,
-    onStatusChanged: async (ctx, event) => { if (event.player.seat === ctx.self.seat) await refresh(ctx); },
+    onStatusChanged: async (ctx, event) => {
+      if (event.player.seat === ctx.self.seat || ctx.ability.retentionSources?.includes(event.player.seat)) await refresh(ctx);
+    },
     onRoleChanged: async (ctx, { before, after }) => {
       // 悟道者先变成另一名镇民，仍在本批目标内，不能递归发动。
       if (ctx.character(before)?.team !== ctx.character(after)?.team) await refresh(ctx);

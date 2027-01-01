@@ -11,7 +11,7 @@ async function informGift(ctx: PluginContext, review = false): Promise<void> {
   const gift = record(ctx);
   if (!gift || gift.informed) return;
   if (review) await confirmAction(ctx, { action: 'grantAbility', targets: [gift.seat], role: gift.role });
-  if (!ctx.ability.active || !ctx.self.alive || record(ctx)?.id !== gift.id || record(ctx)?.informed) return;
+  if (!ctx.ability.active || record(ctx)?.id !== gift.id || record(ctx)?.informed) return;
   if (boffinMayKnowGift(ctx)) await ctx.inform({ type: 'abilityGrant', role: gift.role, direction: 'given' });
   const demon = ctx.players.find(p => p.seat === gift.seat);
   if (demon) await ctx.informPlayer(demon, { type: 'abilityGrant', role: gift.role, direction: 'received' });
@@ -19,7 +19,7 @@ async function informGift(ctx: PluginContext, review = false): Promise<void> {
 }
 
 async function synchronize(ctx: PluginContext, notify: boolean): Promise<void> {
-  if (!ctx.self.alive || !ctx.ability.active) return;
+  if (!ctx.ability.active) return;
   const previous = record(ctx);
   const current = ctx.players.find(p => p.seat === previous?.seat);
   if (current?.alive && ctx.demons().some(demon => demon.seat === current.seat) && ctx.grantedAbilities?.some(g => g.id === previous?.id)) return;
@@ -43,7 +43,7 @@ async function synchronize(ctx: PluginContext, notify: boolean): Promise<void> {
   const target = pair ? demons.find(p => p.seat === pair.seat)! : demons[0]!;
   const chosen = pair ? candidates.find(role => role.id === pair.role)!
     : await ctx.storyteller.decide({ type: 'chooseRole', prompt: '请选择要授予恶魔的善良角色能力。', candidates });
-  if (!ctx.ability.active || !ctx.self.alive || !ctx.demons().some(p => p.seat === target.seat && p.alive)
+  if (!ctx.ability.active || !ctx.demons().some(p => p.seat === target.seat && p.alive)
     || !boffinGoodCandidates(ctx).some(role => role.id === chosen.id)) return;
   const grant = await ctx.grantAbility!({ seat: target.seat, role: chosen.id, impairmentMode: 'granter', persistAfterOwnerDeath: continuesAfterDeath(chosen.id) });
   await ctx.update(d => { d.state.boffin = { id: grant.id, seat: target.seat, role: chosen.id } satisfies Gift; });
@@ -66,6 +66,11 @@ export const boffin = defineCharacter('boffin', '科学怪人', {
     onFirstNight: async ctx => { const previous = record(ctx); await synchronize(ctx, false); await informGift(ctx, !!previous && previous.id === record(ctx)?.id); },
     onRoleChanged: ctx => synchronize(ctx, true),
     onOtherDeath: ctx => synchronize(ctx, true),
-    onAbilityLost: async ctx => { await ctx.update(d => { delete d.state.boffin; }); },
+    onAbilityLost: async (ctx, event) => {
+      // 亡骨魔的保留结束时不会再次触发科学怪人的死亡结算。
+      const gift = record(ctx);
+      if (gift) await ctx.revokeAbility!(gift.id, event.reason);
+      await ctx.update(d => { delete d.state.boffin; });
+    },
   },
 });

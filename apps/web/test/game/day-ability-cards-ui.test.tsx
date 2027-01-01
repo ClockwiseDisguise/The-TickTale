@@ -17,6 +17,16 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('亡骨魔剧本中的死亡精神病患者可以在提名前声明击杀，每天一次', () => {
+  const base = playerSnapshot({ phase: 'day', dayStage: 'chat', round: 2, myRole: { roleId: 'Psychopath', faction: 'evil' } });
+  const snapshot = { ...base, script: { ...base.script!, roles: ['Psychopath', 'Vigormortis'] },
+    seats: base.seats.map(seat => seat.id === base.selfSeatId ? { ...seat, alive: false } : seat) };
+  expect(ownDayAbilityKinds(snapshot)).toEqual(['Psychopath']);
+  expect(ownDayAbilityKinds({ ...snapshot, dayStage: 'nominations' })).toEqual([]);
+  expect(ownDayAbilityKinds({ ...snapshot, usedDeclarationsToday: ['psychopath'] })).toEqual([]);
+  expect(ownDayAbilityKinds({ ...snapshot, script: { ...snapshot.script, roles: ['Psychopath', 'Imp'] } })).toEqual([]);
+});
+
 it('opens the refreshed native day ability ahead of a shared minion guess', () => {
   const base = playerSnapshot({ phase: 'day', dayStage: 'chat', round: 2, myRole: { roleId: 'Psychopath', faction: 'evil' } });
   const snapshot = { ...base, script: { ...base.script!, roles: ['Psychopath', 'Damsel'] } };
