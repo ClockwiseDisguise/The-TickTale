@@ -109,7 +109,7 @@ export interface StorytellerPhraseTool {
   killsUsedToday?: number;
   triggered?: boolean;
 }
-export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; storytellerPhraseTools?: StorytellerPhraseTool[]; immediateMadness?: GameDto['immediateMadness']; }
+export interface StorytellerSnapshot extends GameSnapshot { viewer: 'storyteller'; secretSeats: SecretSeat[]; queue: NightAction[]; storytellerPhraseTools?: StorytellerPhraseTool[]; immediateMadness?: GameDto['immediateMadness']; madnessTasks?: GameDto['madnessTasks']; }
 export type RoomSnapshot = GameSnapshot | StorytellerSnapshot;
 export const isPreparing = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' && !snapshot.rolesDealt;
 export const isStoryteller = (snapshot: RoomSnapshot): snapshot is StorytellerSnapshot => snapshot.viewer === 'storyteller' && 'secretSeats' in snapshot;

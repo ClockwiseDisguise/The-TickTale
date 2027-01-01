@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountId, CharacterPlugin, GameId, RoomId } from '@ticktale/core';
 import { harpy } from '../../characters/src/minions/harpy.js';
+import { vigormortis } from '../../characters/src/demons/vigormortis.js';
 import {
   createGameSession, createInMemoryJoinThrottle, createInMemoryRoomRepository,
   createRoomCommandQueue, createRoomManager,
@@ -25,11 +26,14 @@ async function answerSession(game: GameSession, kind: string, answer: unknown, w
   game.answer(question.id, answer, kind === 'storyteller');
 }
 
-async function session(marks = [2, 3]) {
+async function session(marks = [2, 3], demon: 'imp' | 'vigormortis' = 'imp') {
+  const plugins = registry();
+  plugins.register(vigormortis);
+  const roles = demon === 'imp' ? ROLES : [...ROLES.slice(0, 6), demon, 'juggler'];
   const game = createGameSession({ roomId: '100001' as RoomId, gameId: 'game-1' as GameId,
-    registry: registry(), random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
-  await game.start({ gameId: game.gameId, script: { roles: [...ROLES], minPlayers: 7, maxPlayers: 7 },
-    seats: ROLES.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
+    registry: plugins, random: createTestRandom(), deliveryDelay: { minSeconds: 0, maxSeconds: 0 } });
+  await game.start({ gameId: game.gameId, script: { roles: [...roles], minPlayers: roles.length, maxPlayers: roles.length },
+    seats: roles.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
   const night = game.dispatch({ type: 'enterNight' }, ST);
   await answerSession(game, 'choose', marks, night);
   await answerSession(game, 'storyteller', { confirmed: true }, night);
@@ -49,6 +53,38 @@ async function finishVote(game: GameSession, favor = false) {
 }
 
 describe('Harpy consequences through the room session', () => {
+  it('亡骨魔杀死鹰身女妖后，只给说书人展示仍可裁定的最新指认', async () => {
+    const game = await session([2, 3], 'vigormortis');
+    try {
+      await game.dispatch({ type: 'endDay' }, ST);
+      const night = game.dispatch({ type: 'enterNight' }, ST);
+      await answerSession(game, 'choose', [3, 4], night);
+      await answerSession(game, 'storyteller', { confirmed: true }, night);
+      await answerSession(game, 'choose', [6], night);
+      await answerSession(game, 'storyteller', { confirmed: true }, night);
+      await answerSession(game, 'storyteller', [5], night);
+      await night;
+      await game.dispatch({ type: 'enterDay' }, ST);
+      expect(game.state.players.find(p => p.seat === 6)?.alive).toBe(false);
+      expect(game.snapshot(ST).madnessTasks).toEqual([{ sourceSeat: 6, target: 3, accused: 4 }]);
+      expect(game.snapshot({ kind: 'player', seat: 2 }).madnessTasks).toBeUndefined();
+      expect(game.snapshot({ kind: 'spectator' }).madnessTasks).toBeUndefined();
+      const work = game.dispatch(ruling('harpy', 3), ST);
+      await answerSession(game, 'storyteller', [4], work);
+      await work;
+      expect(game.state.players.find(p => p.seat === 4)?.alive).toBe(false);
+    } finally { game.close(); }
+  });
+
+  it('鹰身女妖普通死亡后不再展示旧指认', async () => {
+    const game = await session();
+    try {
+      expect(game.snapshot(ST).madnessTasks).toEqual([{ sourceSeat: 6, target: 2, accused: 3 }]);
+      await game.dispatch({ type: 'storytellerKill', target: 6 }, ST);
+      expect(game.snapshot(ST).madnessTasks).toEqual([]);
+    } finally { game.close(); }
+  });
+
   it('admits a storyteller judgment during debate and preserves the accepted nomination and later nominations', async () => {
     const game = await session();
     try {

@@ -180,7 +180,10 @@ export function createDeathResolver(
             }
             applyDeath(target, intent.secret);
             const team = deps.registry.get(target.role)?.team;
-            if (team) intent.onDeathCommitted?.(Object.freeze({ role: target.role, team, alignment: target.alignment }));
+            if (team && intent.onDeathCommitted) {
+              await intent.onDeathCommitted(Object.freeze({ role: target.role, team, alignment: target.alignment }),
+                Object.freeze({ seat: target.seat, alive: false }));
+            }
             // Stage 3. The snapshot reads alive: false — hooks observe the
             // death, not the dying.
             frame.deaths.push({ seat: target.seat, alive: false });

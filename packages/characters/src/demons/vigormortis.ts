@@ -48,27 +48,30 @@ async function attack(ctx: NightContext): Promise<void> {
     ctx.attack.record({ kind: 'attack', targets: [target.seat] });
     await confirmAction(ctx, { action: 'kill', targets: [target.seat], impaired: impaired(ctx), ...await ctx.preview.death(target, { tags: ['demon-ability'] }), outcome: 'passive-protection-only' });
     if (!sourceActive(ctx) || impaired(ctx)) { ctx.action.resolve({ outcome: 'ineffective', targetSeat: target.seat }); return; }
-    const minion = ctx.players.find(player => player.seat === target.seat);
-    const canRetain = minion?.alive && minion.team === 'minion';
-    if (canRetain) await ctx.retainAbility(target, ['minion'], ctx.interactions.retention(target));
-    const result = await ctx.kill(target, { tags: ['demon-ability'] });
-    const died = result.actuallyDied.some(player => player.seat === target.seat);
-    if (canRetain && !died) await ctx.releaseRetainedAbility(target);
-    if (canRetain && died && sourceActive(ctx) && !records(ctx).some(record => record.minion === target.seat)) {
-      const clockwise = adjacentTownsfolk(ctx, target.seat, 1);
-      const counterclockwise = adjacentTownsfolk(ctx, target.seat, -1);
+    // 镇长代死仍归原攻击，但由死者触发的连锁死亡不属于这次攻击。
+    let retainedSeat: number | undefined;
+    const result = await ctx.kill(target, { tags: ['demon-ability'], onDeathCommitted: async (identity, victim) => {
+      if (identity.team !== 'minion' || !sourceActive(ctx)) return;
+      await ctx.retainAbility(victim, ['minion'], ctx.interactions.retention(victim));
+      retainedSeat = victim.seat;
+    } });
+    const minion = retainedSeat;
+    if (minion !== undefined && sourceActive(ctx) && ctx.players.some(p => p.seat === minion && p.team === 'minion')
+      && !records(ctx).some(record => record.minion === minion)) {
+      const clockwise = adjacentTownsfolk(ctx, minion, 1);
+      const counterclockwise = adjacentTownsfolk(ctx, minion, -1);
       const candidates = [clockwise, counterclockwise].filter((value): value is NonNullable<typeof value> => value !== undefined).filter((value, index, all) => all.findIndex(other => other.seat === value.seat) === index);
       const [poisoned] = candidates.length ? await ctx.storyteller.decide({ type: 'choosePlayer', choiceContext: '指定中毒者', prompt: '亡骨魔：请选择一名邻近镇民中毒。', candidates, count: { min: 1, max: 1 } }) : [];
       if (sourceActive(ctx)) {
         await ctx.update(draft => {
           const direction = poisoned?.seat === counterclockwise?.seat && poisoned?.seat !== clockwise?.seat ? -1 : 1;
-          const poison = poisoned ? { target: poisoned.seat, effectId: draft.effects.create({ target: poisoned, kind: 'poisoned', key: `vigormortis-${target.seat}` }) } satisfies BmrMaladyRecord : undefined;
+          const poison = poisoned ? { target: poisoned.seat, effectId: draft.effects.create({ target: poisoned, kind: 'poisoned', key: `vigormortis-${minion}` }) } satisfies BmrMaladyRecord : undefined;
           if (poison && impaired(ctx)) draft.effects.suspend(poison.effectId, { reason: 'source-impaired' });
-          draft.state.vigormortis = [...records(ctx), { minion: target.seat, direction, ...(poison ? { poison } : {}) } satisfies RetainedRecord];
+          draft.state.vigormortis = [...records(ctx), { minion, direction, ...(poison ? { poison } : {}) } satisfies RetainedRecord];
         });
       }
     }
-    ctx.action.resolve({ outcome: died ? 'effective' : 'noChange', targetSeat: target.seat });
+    ctx.action.resolve({ outcome: result.actuallyDied.length ? 'effective' : 'noChange', targetSeat: target.seat });
   });
 }
 

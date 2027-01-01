@@ -19,12 +19,12 @@ export interface DeathIntent {
   readonly beforeLethal?: () => Promise<void>;
   /** Simultaneous hits commit before any of their death reactions run. */
   readonly deferReactions?: (react: () => Promise<void>) => void;
-  /** Internal causal snapshot, delivered at committed death before reactions. */
+  /** Actual victim of this hit, including a redirected hit, before death reactions. */
   readonly onDeathCommitted?: (identity: Readonly<{
     role: import('../domain/role.js').RoleId;
     team: import('../domain/alignment.js').Team;
     alignment: import('../domain/alignment.js').Alignment;
-  }>) => void;
+  }>, victim: PlayerRef) => void | Promise<void>;
   readonly presentation?: import('../action/presentation.js').ActionPresentationRef;
   /** Causal nomination only for the executee; never inherited by chain deaths. */
   readonly executionNominator?: PlayerRef;

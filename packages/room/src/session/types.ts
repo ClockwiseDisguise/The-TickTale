@@ -35,6 +35,7 @@ export interface PublicDeclaration { readonly actor: number; readonly ability: s
 export interface DeclarationReview { readonly id: string; readonly actor: number; readonly day: number; readonly claim: PublicClaim }
 export type DeclarationReviewResult = Omit<DeclarationReview, 'claim'> & { readonly allowed: boolean };
 export interface GameSessionSnapshot {
+  readonly madnessTasks?: ReturnType<GameEngine['getMadnessTasks']>;
   readonly immediateMadness?: ImmediateMadnessView;
   readonly declarationPresentation?: DeclarationPresentation;
   readonly declarationReviewDetails?: { readonly ability: string; readonly actualRole: string; readonly alive: boolean;

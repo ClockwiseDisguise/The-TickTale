@@ -276,6 +276,7 @@ export function buildLifeSection(site: LifeSite) {
       ...(killOptions?.replaceLethal ? { replaceLethal: killOptions.replaceLethal } : {}),
       ...(killOptions?.secret ? { secret: true } : {}),
       ...(killOptions?.beforeLethal ? { beforeLethal: killOptions.beforeLethal } : {}),
+      ...(killOptions?.onDeathCommitted ? { onDeathCommitted: killOptions.onDeathCommitted } : {}),
       ...(killOptions?.concealWhileActive ? { secret: true, secretBy: { seat, role, instance: rootInstance } } : {}),
       ...(killOptions?.demonEffect ? { demonEffect: true } : {}),
       target,

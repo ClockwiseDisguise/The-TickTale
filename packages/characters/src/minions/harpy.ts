@@ -9,6 +9,10 @@ interface HarpyTask {
 }
 
 const task = (ctx: PluginContext) => ctx.state.harpy as HarpyTask | undefined;
+function currentTask(ctx: PluginContext) {
+  const marked = task(ctx);
+  return marked && marked.startsDay <= ctx.clock.dayNumber ? marked : undefined;
+}
 
 async function clear(ctx: PluginContext): Promise<void> {
   if (task(ctx)) await ctx.update(draft => { delete draft.state.harpy; });
@@ -42,9 +46,13 @@ export const harpy = defineCharacter('harpy', '鹰身女妖', {
   hooks: {
     onFirstNight: choose, onNight: choose,
     onAbilityLost: clear, onRevived: clear,
+    madnessTasks: ctx => {
+      const marked = currentTask(ctx);
+      return marked ? [{ target: marked.first, accused: marked.second }] : [];
+    },
     onMadness: async (ctx, event) => {
-      const marked = task(ctx);
-      if (!marked || marked.first !== event.player.seat || ctx.clock.dayNumber < marked.startsDay || !ctx.ability.active || impaired(ctx)) return;
+      const marked = currentTask(ctx);
+      if (!marked || marked.first !== event.player.seat || !ctx.ability.active || impaired(ctx)) return;
       const candidates = ctx.players.filter(player =>
         (player.actualAlive ?? player.alive) && (player.seat === marked.first || player.seat === marked.second),
       ).map(playerRef);

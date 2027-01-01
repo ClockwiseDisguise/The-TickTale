@@ -55,7 +55,8 @@ async function redirectDeath(ctx: PluginContext, intent: DeathIntent, phase: Pha
     await ctx.kill(replacement, {
       tags: intent.tags,
       ...(intent.sourceSeat !== null ? {
-        sourceSeat: intent.sourceSeat
+        sourceSeat: intent.sourceSeat,
+        onDeathCommitted: intent.onDeathCommitted,
       } : {}),
     });
     ctx.action.resolve({

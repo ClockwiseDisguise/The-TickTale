@@ -10,6 +10,25 @@ import { createGameSession } from '@ticktale/room';
 import type { GameId } from '@ticktale/core';
 import { butler, ravenkeeper, officialInteractions } from '@ticktale/characters';
 
+it('只在说书人视图传输指认和角色疯狂任务，空任务也能清除旧卡片', async () => {
+  const session = createGameSession({ roomId: '100001' as RoomId, gameId: 'madness' as GameId,
+    registry: createTestRegistry(), random: createTestRandom() });
+  const roles = ['washerwoman', 'librarian', 'investigator', 'poisoner', 'imp'];
+  const madnessTasks = [{ sourceSeat: 4, target: 2, accused: 3 }, { sourceSeat: 0, target: 1, role: 'monk' }];
+  try {
+    await session.start({ gameId: session.gameId, script: { roles, minPlayers: 5, maxPlayers: 5 },
+      seats: roles.map((role, index) => ({ seat: index + 1, role })), options: { spectatorVisibility: 'public' } });
+    const host = { kind: 'storyteller' } as const;
+    await session.dispatch({ type: 'enterNight' }, host);
+    await session.dispatch({ type: 'enterDay' }, host);
+    expect(mapGameSnapshot(session.snapshot(host))!.madnessTasks).toEqual([]);
+    for (const viewer of [host, { kind: 'player', seat: 1 }, { kind: 'spectator' }] as const) {
+      const mapped = mapGameSnapshot({ ...session.snapshot(viewer), madnessTasks });
+      expect(mapped!.madnessTasks).toEqual(viewer === host ? madnessTasks : undefined);
+    }
+  } finally { session.close(); }
+});
+
 it('transports an arbitrary plugin known vote policy without a role gate in the mapper or schema', async () => {
   const registry = createTestRegistry();
   registry.register({id: 'unlisted-researcher', team: 'townsfolk', hooks: {}, dayAbilities: {

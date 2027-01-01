@@ -480,6 +480,11 @@ export interface PassiveModifier {
   voteInvalidation?(ctx: PluginContext, ballots: readonly VoteBallotView[]): boolean | Promise<boolean>;
 }
 
+/** Active demands on another player, for the storyteller's daytime rulings. */
+export type MadnessTask =
+  | { readonly target: number; readonly role: string }
+  | { readonly target: number; readonly accused: number };
+
 export interface CharacterHooks {
   /** Select the actual execution target before any execution event is delivered. */
   readonly onReplaceExecution?: (ctx: PluginContext, event: ExecutionCommittedEvent) => Promise<PlayerRef | undefined>;
@@ -513,6 +518,7 @@ export interface CharacterHooks {
   readonly onRevived?: (ctx: PluginContext) => Promise<void>;
   readonly onAlignmentChanged?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly before: Alignment; readonly after: Alignment }) => Promise<void>;
   readonly onRoleChanged?: (ctx: PluginContext, event: RoleChangeEvent) => Promise<void>;
+  readonly madnessTasks?: (ctx: PluginContext) => readonly MadnessTask[];
   readonly onMadness?: (ctx: PluginContext, event: { readonly player: PlayerRef; readonly evidence: string; /** False once today's execution or day has finished; direct ability consequences remain available. */ readonly executionAllowed?: boolean }) => Promise<NominationResponse | void>;
   /** A witnessed statement, rechecked after any wait for the storyteller. Never dispatched for ordinary madness reviews. */
   readonly onImmediateMadness?: (ctx: PluginContext, event: {

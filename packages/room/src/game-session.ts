@@ -209,7 +209,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
         ...decisions.snapshot(viewer, actorId),
         ...day.snapshot(seat, isStoryteller, view?.kind === 'storyteller', visibleState?.phase),
         ...declarations.snapshot(seat, isStoryteller),
-        ...(isStoryteller ? { immediateMadness: speech.view() } : {}),
+        ...(isStoryteller ? { immediateMadness: speech.view(), madnessTasks: engine.getMadnessTasks() } : {}),
         ...(deps.manualProgression ? { manualProgression: true as const } : {}),
         ...(isStoryteller && deps.manualProgression && view && !view.verdict && (operation === 'enterNight' || view.phase === 'night' && lifecycle === 'running')
           ? { nightObservers: engine.getNightObservers() } : {}),

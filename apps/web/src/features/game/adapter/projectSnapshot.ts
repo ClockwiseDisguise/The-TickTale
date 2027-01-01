@@ -325,6 +325,7 @@ export function projectSnapshot({
   };
   const storytellerPhraseTools = isStoryteller && game ? deriveStorytellerPhraseTools(nativeActions, journal.entries, secretSeats, round, table.number) : undefined;
   return isStoryteller ? { ...snapshot, viewer: 'storyteller', secretSeats, queue,
+    ...(game?.madnessTasks ? { madnessTasks: game.madnessTasks } : {}),
     ...(game?.immediateMadness ? { immediateMadness: { ...game.immediateMadness, role: uiRole(game.immediateMadness.role) } } : {}),
     ...(storytellerPhraseTools?.length ? { storytellerPhraseTools } : {}) } : snapshot;
 }

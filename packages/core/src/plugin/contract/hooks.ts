@@ -1,7 +1,7 @@
 import { add, isRecord, type CharacterContractIssue } from './shared.js';
 
 const FUNCTION_HOOKS: readonly string[] = ['planRoleMutation', 'onAbilityTriggered', 'winTransform', 'onFinalVerdict', 'onPhraseTriggered', 'onStorytellerAction',
-  'onRoleChanged', 'onAlignmentChanged', 'onRevived', 'onMadness', 'onImmediateMadness', 'suggestMadnessReview', 'onPrivateVisit',
+  'onRoleChanged', 'onAlignmentChanged', 'onRevived', 'madnessTasks', 'onMadness', 'onImmediateMadness', 'suggestMadnessReview', 'onPrivateVisit',
   'onSetup', 'onDealIdentity', 'onPreSetup',
   'onFirstNight',
   'onNight',

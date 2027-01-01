@@ -5,6 +5,8 @@ import { characterName, defineCharacter } from '../define-character.js';
 
 interface MadnessRecord { readonly target: number; readonly role: string; readonly startsDay: number; readonly untilDawn: number }
 const records = (ctx: PluginContext) => (ctx.state.cerenovus as readonly MadnessRecord[] | undefined) ?? [];
+const currentTasks = (ctx: PluginContext) => records(ctx).filter(record =>
+  record.startsDay <= ctx.clock.dayNumber && record.untilDawn >= ctx.clock.nightNumber);
 
 async function brainwash(ctx: NightContext): Promise<void> {
   if (!sourceActive(ctx)) return;
@@ -29,9 +31,10 @@ export const cerenovus = defineCharacter('cerenovus', '洗脑师', {
     onFirstNight: brainwash, onNight: brainwash,
     onDawn: async ctx => { await ctx.update(draft => { draft.state.cerenovus = records(ctx).filter(record => record.untilDawn > ctx.clock.dayNumber); }); },
     onAbilityLost: async ctx => { await ctx.update(draft => { delete draft.state.cerenovus; }); },
+    madnessTasks: ctx => currentTasks(ctx).map(({ target, role }) => ({ target, role })),
     onMadness: async (ctx, event) => {
       if (event.executionAllowed === false) return;
-      const marked = records(ctx).find(record => record.target === event.player.seat && record.startsDay <= ctx.clock.dayNumber && record.untilDawn >= ctx.clock.nightNumber);
+      const marked = currentTasks(ctx).find(record => record.target === event.player.seat);
       if (!marked) return;
       return adjudicateMadness(ctx, event.player, event.evidence, marked.role);
     },

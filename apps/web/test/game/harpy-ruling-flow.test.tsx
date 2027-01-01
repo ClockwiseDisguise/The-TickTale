@@ -9,6 +9,26 @@ import { hostSnapshot, playerSnapshot, room, targetAction } from '../fixtures/sn
 beforeEach(() => sessionStorage.clear());
 afterEach(cleanup);
 
+it('按当前任务展示死后保留的鹰身女妖和针对死者的洗脑师，任务撤销时不重放旧记录', () => {
+  const snapshot = hostSnapshot({ phase: 'day', round: 2 });
+  snapshot.secretSeats[0]!.trueRole = 'Harpy';
+  snapshot.secretSeats[1]!.trueRole = 'Cerenovus';
+  snapshot.seats[0]!.alive = false;
+  snapshot.seats[3]!.alive = false;
+  snapshot.madnessTasks = [{ sourceSeat: 1, target: 3, accused: 4 }, { sourceSeat: 2, target: 4, role: 'empath' }];
+  snapshot.journal = [{ id: 'old', seq: 1, day: 1, phase: 'night', category: 'ability', audience: { kind: 'seat', seat: 5 },
+    event: { type: 'information.received', channel: 'ability', recipientSeat: 5,
+      actualMessage: { type: 'madness', source: 'cerenovus', role: 'monk', untilDawn: 2 } } }];
+  const props = { room, send: () => true, begin: () => {}, now: 0, confirm: () => {} };
+  const view = render(<DecisionsPanel {...props} snapshot={snapshot} />);
+  fireEvent.click(screen.getByRole('tab', { name: '鹰身女妖' }));
+  expect(screen.getByText('3 号今天有没有努力让大家相信 4 号是邪恶的？')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: '洗脑师' }));
+  expect(screen.getByText('4 号今天有没有努力让大家相信自己是共情者？')).toBeTruthy();
+  view.rerender(<DecisionsPanel {...props} snapshot={{ ...snapshot, madnessTasks: [] }} />);
+  expect(screen.queryByText(/今天有没有努力让大家相信/)).toBeNull();
+});
+
 it('preserves public declaration review priority when a standing role has a pending ruling', () => {
   const base = targetAction('Mutant');
   const snapshot = hostSnapshot({ phase: 'day', queue: [{ ...base, phaseKey: 'D1',

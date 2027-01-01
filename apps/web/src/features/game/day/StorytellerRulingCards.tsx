@@ -33,6 +33,24 @@ function seatByNumber(seats: readonly Seat[], seatNumber: number): Seat | undefi
   return seats.find(seat => seat.number === seatNumber);
 }
 
+// Older snapshots have receipts only. An explicit empty task list always wins.
+function legacyMadnessTasks(snapshot: StorytellerSnapshot, cerenovus?: Seat, harpy?: Seat) {
+  const roles = new Map<number, string>();
+  let accusation: { sourceSeat: number; target: number; accused: number } | undefined;
+  for (const { event, day } of snapshot.journal) {
+    if (event.type !== 'information.received') continue;
+    const msg = event.actualMessage;
+    if (msg.type === 'madness' && msg.source === 'cerenovus' && cerenovus?.alive !== false
+      && (msg.untilDawn ?? day + 1) >= snapshot.round) roles.set(event.recipientSeat, msg.role);
+    if (msg.type === 'madnessAlignment' && harpy?.alive)
+      accusation = { sourceSeat: harpy.number, target: event.recipientSeat, accused: msg.player.seat };
+  }
+  return [
+    ...Array.from(roles, ([target, role]) => ({ sourceSeat: cerenovus?.number ?? 0, target, role })),
+    ...(accusation ? [accusation] : []),
+  ];
+}
+
 /**
  * Derives independent storyteller madness cards following the enforcer principle:
  * each active madness-inflicting role gets its own card showing the enforcer in
@@ -48,63 +66,35 @@ export function deriveStorytellerMadnessCards(snapshot: StorytellerSnapshot): St
     return secret ? seats.find(seat => seat.id === secret.id) : undefined;
   };
 
-  // 1. Cerenovus: active brainwashed targets (untilDawn >= round)
-  const cerenovusSeat = findSecretSeat('Cerenovus');
-  const cerenovusByTarget = new Map<number, { roleId: string; untilDawn: number }>();
-  for (const entry of snapshot.journal) {
-    if (entry.event.type !== 'information.received') continue;
-    const msg = entry.event.actualMessage;
-    if (msg.type === 'madness' && msg.source === 'cerenovus') {
-      const untilDawn = typeof msg.untilDawn === 'number' ? msg.untilDawn : entry.day + 1;
-      if (untilDawn >= snapshot.round) {
-        cerenovusByTarget.set(entry.event.recipientSeat, {
-          roleId: normalizeRoleId(msg.role) ?? msg.role,
-          untilDawn,
-        });
-      }
-    }
-  }
-  for (const [targetNumber, record] of cerenovusByTarget) {
-    const targetSeat = seatByNumber(seats, targetNumber);
-    if (!targetSeat || !targetSeat.alive) continue;
-    cards.push({
-      id: `__madness:cerenovus:${targetSeat.id}`,
-      enforcerRoleId: 'Cerenovus',
-      enforcerSeat: cerenovusSeat,
-      targetSeat,
-      madRoleId: record.roleId,
-      executionLimited: true,
-      label: '洗脑师',
-      title: `洗脑师 · ${playerName(targetSeat.number, targetSeat.name)}`,
-      prompt: `${targetSeat.number} 号今天有没有努力让大家相信自己是${roleById(record.roleId)?.name ?? '指定的角色'}？`,
-      submitLabel: '裁定是否处决',
-    });
-  }
-
-  // 2. Harpy: latest active madnessAlignment target
-  const harpySeat = findSecretSeat('Harpy');
-  if (harpySeat?.alive) {
-    const latestHarpy = [...snapshot.journal].reverse().find(entry =>
-      entry.event.type === 'information.received' && entry.event.actualMessage.type === 'madnessAlignment',
-    );
-    if (latestHarpy && latestHarpy.event.type === 'information.received' && latestHarpy.event.actualMessage.type === 'madnessAlignment') {
-      const targetSeat = seatByNumber(seats, latestHarpy.event.recipientSeat);
-      const accused = latestHarpy.event.actualMessage.player.seat;
-      const accusedSeat = seatByNumber(seats, accused);
-      if (targetSeat && (targetSeat.alive || accusedSeat?.alive)) {
-        cards.push({
-          id: `__madness:harpy:${targetSeat.id}`,
-          enforcerRoleId: 'Harpy',
-          enforcerSeat: harpySeat,
-          targetSeat,
-          accusedSeat,
-          executionLimited: false,
-          label: '鹰身女妖',
-          title: `鹰身女妖 · ${playerName(targetSeat.number, targetSeat.name)}`,
-          prompt: `${targetSeat.number} 号今天有没有努力让大家相信 ${accused} 号是邪恶的？`,
-          submitLabel: '裁定是否有人死亡',
-        });
-      }
+  const tasks = snapshot.madnessTasks ?? legacyMadnessTasks(snapshot, findSecretSeat('Cerenovus'), findSecretSeat('Harpy'));
+  for (const task of tasks) {
+    const targetSeat = seatByNumber(seats, task.target);
+    if (!targetSeat) continue;
+    const enforcerSeat = seatByNumber(seats, task.sourceSeat);
+    // A dead player can still be executed for breaking Cerenovus madness.
+    if ('role' in task) {
+      const madRoleId = normalizeRoleId(task.role) ?? task.role;
+      cards.push({
+        id: `__madness:cerenovus:${task.sourceSeat}:${targetSeat.id}`,
+        enforcerRoleId: 'Cerenovus', enforcerSeat, targetSeat, madRoleId,
+        executionLimited: true,
+        label: '洗脑师',
+        title: `洗脑师 · ${playerName(targetSeat.number, targetSeat.name)}`,
+        prompt: `${targetSeat.number} 号今天有没有努力让大家相信自己是${roleById(madRoleId)?.name ?? '指定的角色'}？`,
+        submitLabel: '裁定是否处决',
+      });
+    } else {
+      const accusedSeat = seatByNumber(seats, task.accused);
+      if (!targetSeat.alive && !accusedSeat?.alive) continue;
+      cards.push({
+        id: `__madness:harpy:${task.sourceSeat}:${targetSeat.id}`,
+        enforcerRoleId: 'Harpy', enforcerSeat, targetSeat, accusedSeat,
+        executionLimited: false,
+        label: '鹰身女妖',
+        title: `鹰身女妖 · ${playerName(targetSeat.number, targetSeat.name)}`,
+        prompt: `${targetSeat.number} 号今天有没有努力让大家相信 ${task.accused} 号是邪恶的？`,
+        submitLabel: '裁定是否有人死亡',
+      });
     }
   }
 

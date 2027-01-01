@@ -10,6 +10,7 @@ import {
   abilitySilencingSources,
   activeGrantedAbilities,
   grantedAbilityPresent,
+  hasRetainedAbility,
   isAbilitySilenced,
   isGrantedAbilityImpaired,
   retentionSources,
@@ -103,6 +104,7 @@ export function bindAbility(site: AbilitySite) {
     get retentionSources() {
       return Object.freeze(current && !current.alive ? retentionSources(state, registry, current) : []);
     },
+    get retained() { return !!current && !current.alive && hasRetainedAbility(state, registry, current); },
     get nightWakeSuppressed() { return state.phase === 'night' && state.nightWakeSuppressions?.[seat] === state.dayNumber + 1; },
     instanceId: identity.instanceId,
     role,
@@ -174,7 +176,7 @@ export function buildPlayerViews(site: PlayerViewSite) {
     if (!current) return storytellerSelf();
     const value = snapshot(current);
     // A retained dead player acts normally. The table and all life counts stay truthful.
-    return !current.alive && state.retainedAbilities?.some(r => r.untilDusk && r.target === current.seat)
+    return !current.alive && hasRetainedAbility(state, registry, current, 'untilDusk')
       ? Object.freeze({ ...value, alive: true, actualAlive: false }) : value;
   }
 

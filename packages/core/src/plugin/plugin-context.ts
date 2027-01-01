@@ -1,5 +1,5 @@
 import type { DeathOutcome } from '../death/death-outcome.js';
-import type { DeathTag } from '../death/death-intent.js';
+import type { DeathIntent, DeathTag } from '../death/death-intent.js';
 import type { Alignment, Team } from '../domain/alignment.js';
 import type { Phase } from '../domain/phase.js';
 import type { GameInformation, JournalEvent } from '../journal/index.js';
@@ -31,6 +31,8 @@ export interface PluginAbility {
     readonly disabledBy?: readonly import('../status/status-effects.js').AbilityIdentity[];
     /** Seats retaining this dead player's ability, even while temporarily impaired. */
     readonly retentionSources?: readonly number[];
+    /** A working retention, distinct from a role's own post-death triggers. */
+    readonly retained?: boolean;
     readonly nightWakeSuppressed?: boolean;
     readonly active: boolean;
     readonly instanceId: AbilityInstanceId;
@@ -95,6 +97,7 @@ export interface KillOptions {
     /** A delegated player's attack does not inherit the host Demon's attack tags. */
     readonly delegatedAttack?: boolean;
     readonly beforeLethal?: () => Promise<void>;
+    readonly onDeathCommitted?: DeathIntent['onDeathCommitted'];
     readonly replaceLethal?: () => Promise<void | false>;
     /**
      * 额外的死亡标签。是谁动的手，宿主默认标成提交者自己。

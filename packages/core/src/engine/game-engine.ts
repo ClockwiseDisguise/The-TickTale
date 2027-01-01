@@ -8,7 +8,7 @@ import type { Player } from '../domain/player.js';
 import { UNLIMITED_VOTES } from '../domain/player.js';
 import type { PlayerKnownIdentity } from '../view/player-view.js';
 import type { NightProgress, NightScheduler } from '../night/night-scheduler.js';
-import type { GameVerdict } from '../plugin/hooks.js';
+import type { GameVerdict, MadnessTask } from '../plugin/hooks.js';
 import { activeAbilityBindings } from '../plugin/ability-presence.js';
 import type { CharacterRegistry } from '../plugin/plugin-registry.js';
 import type { PluginContext } from '../plugin/plugin-context.js';
@@ -134,6 +134,7 @@ export interface GameEngine {
   canInterruptDeclaration(claim: PublicClaim, stage: DayAbilityStage): boolean;
   getDayPreview(): readonly string[];
   getNightObservers(): readonly number[];
+  getMadnessTasks(): readonly (MadnessTask & { readonly sourceSeat: number })[];
   readonly initialized: boolean;
   readonly state: GameState;
   /**
@@ -467,6 +468,14 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
     getDayDeclaration: claim => resolveDayDeclaration(registry, claim),
     canInterruptDeclaration: (claim, stage) => declarationCanInterrupt(resolveDayDeclaration(registry, claim), stage),
     getNightObservers: () => current ? [...nightObservers(current.state, registry, current.contexts).keys()] : [],
+    getMadnessTasks: () => {
+      if (current?.state.phase !== 'day' || current.state.status === 'ended') return [];
+      return activeAbilityBindings(current.state, registry, current.contexts).flatMap(entry => {
+        const tasks = entry.plugin.hooks.madnessTasks;
+        if (!tasks) return [];
+        return tasks(entry.buildContext()).map(task => ({ ...task, sourceSeat: entry.seat }));
+      });
+    },
     getDayPreview: () => {
       if (current?.state.phase !== 'day') return [];
       const pending = current.state.dayState.pendingExecution;

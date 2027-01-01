@@ -263,7 +263,12 @@ export const declarationReviewDetailsSchema = z.strictObject({ id:z.string().reg
   remaining:z.number().int().nonnegative().safe().optional(),registrationPlan:declarationRegistrationPlanSchema.optional(),
   reviewEffect:z.string().min(1).max(500).optional() });
 export const dayAbilitySchema = z.strictObject({ role:identifierSchema, guessRole:identifierSchema.optional(), epoch:z.string().min(1).max(4096), remaining:z.number().int().nonnegative().safe(), firstDay:z.number().int().nonnegative().optional(), usedToday:z.boolean().optional(), publiclyDead:z.boolean().optional() });
+const madnessTarget = { sourceSeat: z.number().int().min(0).max(20), target: seatSchema };
 export const gameSchema = z.strictObject({
+  madnessTasks: z.array(z.union([
+    z.strictObject({ ...madnessTarget, role: identifierSchema }),
+    z.strictObject({ ...madnessTarget, accused: seatSchema }),
+  ])).optional(),
   immediateMadness: z.strictObject({
     role: identifierSchema, seat: z.number().int().min(0).max(20), queued: z.boolean(), windowMs: z.number().int().positive(),
     statements: z.array(z.strictObject({ seat: seatSchema, seq: z.number().int().positive(), body: visibleTextSchema(300), expiresAt: timestampSchema })).max(20),

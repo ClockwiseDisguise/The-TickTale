@@ -8,37 +8,48 @@ import { STORYTELLER_SEAT, type GrantedAbility } from './granted-ability.js';
 import type { PluginContext } from './plugin-context.js';
 import type { CharacterRegistry } from './plugin-registry.js';
 
-type Retention = NonNullable<GameState['retainedAbilities']>[number];
-function matchingRetention(state: GameState, registry: CharacterRegistry, player: Player, record: Retention): boolean {
+/** A dead provider may itself be retained. Trace each path to a live or independently persistent source. */
+function hasRetention(state: GameState, registry: CharacterRegistry, player: Player,
+  mode: 'link' | 'active' | 'untilDusk', sources?: Set<number>, trail: readonly number[] = []): boolean {
+  if (!state.retainedAbilities?.length || trail.includes(player.seat)) return false;
   const team = registry.get(player.role)?.team;
-  if (record.target !== player.seat || !team || !record.teams.includes(team)) return false;
-  // A timed retention also ends if its provider dies or changes role.
-  const source = state.players.find(value => value.seat === record.source);
-  return !!source && (source.alive || record.persistAfterSourceDeath === true)
-    && source.role === record.sourceRole && abilityIdentityFor(source).instanceId === record.sourceInstance;
+  if (!team) return false;
+  let found = false;
+  for (const record of state.retainedAbilities) {
+    if (record.target !== player.seat || !record.teams.includes(team) || (mode === 'untilDusk' && !record.untilDusk)) continue;
+    const source = state.players.find(value => value.seat === record.source);
+    if (!source || source.role !== record.sourceRole || abilityIdentityFor(source).instanceId !== record.sourceInstance) continue;
+    if (source.alive || !record.persistAfterSourceDeath) {
+      if (mode !== 'link' && !record.untilDusk) {
+        const status = statusOf(source);
+        if (status.drunk || status.poisoned) continue;
+      }
+      if (!source.alive && !hasRetention(state, registry, source, mode === 'link' ? 'link' : 'active',
+        sources, [...trail, player.seat])) continue;
+    }
+    if (!sources) return true;
+    sources.add(source.seat);
+    found = true;
+  }
+  return found;
 }
 
-/** The link survives temporary impairment, including poison applied by the retained player. */
+/** Include upstream providers even while impaired so their recovery can resume suspended effects. */
 export function retentionSources(state: GameState, registry: CharacterRegistry, player: Player): readonly number[] {
-  return (state.retainedAbilities ?? []).filter(record => matchingRetention(state, registry, player, record)).map(record => record.source);
+  const sources = new Set<number>();
+  hasRetention(state, registry, player, 'link', sources);
+  return [...sources];
 }
 
 /** Keep future slots queued while a provider is temporarily impaired. */
 export function hasRetainedAbilityLink(state: GameState, registry: CharacterRegistry, player: Player): boolean {
-  return !!state.retainedAbilities?.some(record => matchingRetention(state, registry, player, record));
+  return hasRetention(state, registry, player, 'link');
 }
 
-/** Retained capability is effective only while its provider is healthy. */
-export function hasRetainedAbility(state: GameState, registry: CharacterRegistry, player: Player): boolean {
-  return !!state.retainedAbilities?.some(record => {
-    if (!matchingRetention(state, registry, player, record)) return false;
-    if (record.untilDusk) return true;
-    const source = state.players.find(value => value.seat === record.source)!;
-    if (!source.alive && record.persistAfterSourceDeath) return true;
-    const status = statusOf(source);
-    return !status.drunk && !status.poisoned;
-  });
+export function hasRetainedAbility(state: GameState, registry: CharacterRegistry, player: Player, mode: 'active' | 'untilDusk' = 'active'): boolean {
+  return hasRetention(state, registry, player, mode);
 }
+
 export function abilityPresent(state: GameState, registry: CharacterRegistry, player: Player, trail: ReadonlySet<string> = new Set()): boolean {
   return !isAbilitySilenced(state, registry, player.seat, player.role, trail)
     && (player.alive || registry.get(player.role)?.actsWhileDead === true || hasRetainedAbility(state, registry, player));
