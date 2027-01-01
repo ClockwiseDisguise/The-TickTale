@@ -1,5 +1,5 @@
 import type { JournalEntry } from '@ticktale/core';
-import type { Faction, Seat } from '../model';
+import { isStoryteller, type Faction, type RoomSnapshot, type Seat } from '../model';
 import { journalPhase } from './journalRendering';
 import { tableHistory } from '../table-extras/history';
 import { summarizeJournal, type JournalSummary } from './journalSummary';
@@ -15,11 +15,22 @@ export interface JournalGroup {
 
 type JournalSeat = Pick<Seat, 'number' | 'name' | 'revealedRole' | 'revealedFaction'>;
 
+/** In a running game the storyteller's roster is separate from the public seats. */
+export function journalRoster(snapshot: RoomSnapshot) {
+  if (!isStoryteller(snapshot)) return snapshot.seats;
+  const secrets = new Map(snapshot.secretSeats.map(player => [player.id, player]));
+  return snapshot.seats.map(seat => {
+    const player = secrets.get(seat.id);
+    return player?.trueRole ? { ...seat, revealedRole: player.trueRole, revealedFaction: player.trueFaction } : seat;
+  });
+}
+
 function journalFactions(seats: readonly JournalSeat[], history: readonly JournalEntry[]) {
   const final = new Map(seats.flatMap(seat => seat.revealedFaction ? [[seat.number, seat.revealedFaction] as const] : []));
-  // Work backwards from revealed seats only. A role's usual team can differ from its player's alignment.
-  const changes = history.flatMap(({ seq, event }) => event.type === 'alignment.changed' && final.has(event.seat)
-    ? [{ seq, seat: event.seat, before: event.before }] : []).sort((a, b) => b.seq - a.seq);
+  const changes = history.flatMap(({ seq, event }) => event.type === 'alignment.changed'
+    ? [{ seq, seat: event.seat, before: event.before, after: event.after }] : []).sort((a, b) => b.seq - a.seq);
+  // A partial truth archive can include the change before the final roster is available.
+  for (const { seat, after } of changes) if (!final.has(seat)) final.set(seat, after);
   let factions = final;
   const snapshots = changes.map(({ seq, seat, before }) => {
     factions = new Map(factions).set(seat, before);

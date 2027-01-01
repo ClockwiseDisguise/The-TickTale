@@ -373,6 +373,8 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
         });
       }
     }
+    // Reuse the same historical identities that supplied the role labels, including past occupants.
+    for (const row of combined) row.seatRoles = readerAt(row.entries[0]!.seq).eventRoles;
   }
   return combined;
 }

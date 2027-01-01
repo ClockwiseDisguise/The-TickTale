@@ -1,4 +1,4 @@
-import { ROLES, type Category } from '../../../shared/roles/catalog';
+import { ROLES, roleById, type Category } from '../../../shared/roles/catalog';
 import { roomRoleById, type RoomRole } from '../../../shared/roles/roomCatalog';
 import type { Faction } from '../model';
 import { playerName } from './playerName';
@@ -55,11 +55,12 @@ function createTokens(seatLabels: string[] = []) {
 }
 const tokens = createTokens();
 
-export interface GameTextPart { text: string; tone?: Tone }
+export interface GameTextPart { text: string; tone?: Tone; seatKind?: Category }
 type SeatLabels = readonly { number: number; name?: string }[];
+type VisibleRoles = ReadonlyMap<number, string>;
 
 /** Only tokenize already-visible text. Both the room and exported journal use these tones. */
-export function gameTextParts(text: string, seats?: SeatLabels, factions?: ReadonlyMap<number, Faction>): GameTextPart[] {
+export function gameTextParts(text: string, seats?: SeatLabels, factions?: ReadonlyMap<number, Faction>, seatRoles?: VisibleRoles): GameTextPart[] {
   const seatLabels = seats?.map(seat => playerName(seat.number, seat.name)).filter(Boolean) ?? [];
   const matcher = seatLabels.length ? createTokens(seatLabels) : tokens;
   const seatSet = seatLabels.length ? new Set(seatLabels) : undefined;
@@ -71,20 +72,26 @@ export function gameTextParts(text: string, seats?: SeatLabels, factions?: Reado
     // Safari 16.4 之前不支持正则后行断言，在这里排除 120号 中的 20号等数字后缀。
     if (/^\d/.test(value) && /\d/.test(text.charAt(start - 1))) continue;
     if (start > end) parts.push({ text: text.slice(end, start) });
-    const tone = seatSet?.has(value) || value.endsWith('号')
-      ? factions?.get(Number.parseInt(value, 10)) ?? 'seat'
-      : words.get(value) ?? 'quantity';
-    parts.push({ text: value, tone });
+    if (seatSet?.has(value) || value.endsWith('号')) {
+      const seat = Number.parseInt(value, 10);
+      // Only the authorized role at this event can color a name. Claims and received information can be false.
+      const kind = roleById(seatRoles?.get(seat))?.category;
+      const original = roleTone(kind);
+      const tone = factions?.get(seat) ?? original ?? 'seat';
+      parts.push({ text: value, tone, ...(kind && tone === original && { seatKind: kind }) });
+    } else parts.push({ text: value, tone: words.get(value) ?? 'quantity' });
     end = start + value.length;
   }
   if (end < text.length) parts.push({ text: text.slice(end) });
   return parts;
 }
 
-export function GameText({ text, seats, factions }: { text: string; seats?: SeatLabels; factions?: ReadonlyMap<number, Faction> }) {
-  return <>{gameTextParts(text, seats, factions).map(({ text: value, tone }, index) => {
+export function GameText({ text, seats, factions, seatRoles }: {
+  text: string; seats?: SeatLabels; factions?: ReadonlyMap<number, Faction>; seatRoles?: VisibleRoles;
+}) {
+  return <>{gameTextParts(text, seats, factions, seatRoles).map(({ text: value, tone, seatKind }, index) => {
     if (!tone) return value;
-    const category = tone === 'good' || tone === 'evil' ? roleKinds.get(value.replace(/^（|）$/g, '')) : undefined;
+    const category = seatKind ?? (tone === 'good' || tone === 'evil' ? roleKinds.get(value.replace(/^（|）$/g, '')) : undefined);
     return <span key={index} data-role-kind={category} data-seat-label={/^\d+号/u.test(value) || undefined}
       className={`game-text game-text--${tone}`}>{value}</span>;
   })}</>;

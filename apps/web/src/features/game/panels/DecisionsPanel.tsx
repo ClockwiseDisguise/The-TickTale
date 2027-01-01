@@ -6,6 +6,7 @@ import { LiveInitiative, LiveDayAbility, liveDayGroups, useLiveInitiatives, type
 import { ArrowRight, Moon, Sun } from 'lucide-react';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { JournalList } from '../journal/JournalList';
+import { journalRoster } from '../journal/journalGroups';
 import { guestAiRestricted, isStoryteller, remoteWriteBlocked, type NightAction, type RoomSnapshot, type Seat, type StorytellerPhraseTool } from '../model';
 import { ActionCard } from '../night/ActionCard';
 import { FirstNightControl } from '../preparation/FirstNightControl';
@@ -157,7 +158,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
         header={<div className="action-shell__role"><ActionIcon roleId="__dawn" size={56} /><div className="action-shell__identity"><h3>黎明结算 · 第 {snapshot.round} 夜</h3></div></div>}
         prompt={dawnReady ? '今夜行动已全部完成，核对变化后即可进入白天：' : null}
         choice={dawnReady
-          ? <div className="dawn-review__list"><JournalList showPhase={false} entries={dawnEntries} history={snapshot.journal} includeEntry={entry => entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'} seats={snapshot.seats} reader={{ storyteller: true }} /></div>
+          ? <div className="dawn-review__list"><JournalList showPhase={false} entries={dawnEntries} history={snapshot.journal} includeEntry={entry => entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'} seats={journalRoster(snapshot)} reader={{ storyteller: true }} /></div>
           : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Sun size={22} /></span><p role="status">等待今夜剩余行动完成…</p></div>}
         effects={null}
         footer={dawnReady

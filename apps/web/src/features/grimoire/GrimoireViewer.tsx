@@ -12,18 +12,22 @@ function GrimoireLog({ book, names, filter, showAll }: {
 }) {
   const status = grimoireStatus(book, names, filter);
   const groups = grimoireGroups(book, names, filter);
+  const seatRoles = new Map(book.players.flatMap(row => row.role ? [[row.seat, row.role] as const] : []));
+  const factions = new Map(book.players.flatMap(row => row.role && row.alignment ? [[row.seat, row.alignment] as const] : []));
   return <div className="grimoire-inside">
     {filter !== undefined && <button type="button" className="grimoire-back" onClick={showAll}>
       <ChevronLeft size={16} />全部日志　/　{playerName(filter, names.find(item => item.number === filter)?.name)}
     </button>}
     {status.length > 0 && <section className="grimoire-log">
       <h3>当前状态</h3>
-      {status.map((line, index) => <p key={index} className="grimoire-line"><GameText text={line} seats={names} /></p>)}
+      {status.map((line, index) => <p key={index} className="grimoire-line">
+        <GameText text={line} seats={names} factions={factions} seatRoles={seatRoles} />
+      </p>)}
     </section>}
     {groups.map((group, index) => <details key={group.id} className="grimoire-log" open={index === 0 || filter !== undefined}>
       <summary>{group.title}<ChevronDown size={16} aria-hidden="true" /></summary>
       {group.rows.map(row => <p key={row.id} className="grimoire-line">
-        <GameText text={row.text} seats={names} factions={row.factions} />
+        <GameText text={row.text} seats={names} factions={row.factions} seatRoles={row.seatRoles} />
       </p>)}
     </details>)}
     {!groups.length && !status.length && <p className="grimoire-empty">{filter ? '暂无相关日志' : '暂无可展示的日志'}</p>}

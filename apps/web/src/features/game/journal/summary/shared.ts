@@ -9,6 +9,7 @@ export interface JournalSummary {
   entries: JournalEntry[];
   text: string;
   categories: JournalCategory[];
+  seatRoles?: ReadonlyMap<number, string>;
 }
 
 export type EventOf<T extends JournalEvent['type']> = Extract<JournalEvent, { type: T }>;

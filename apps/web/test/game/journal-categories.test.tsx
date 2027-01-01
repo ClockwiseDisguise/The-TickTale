@@ -6,6 +6,27 @@ import { hostSnapshot, playerSnapshot } from '../fixtures/snapshots';
 import { journalEntry, journalSummaryTexts } from '../fixtures/journal';
 
 afterEach(cleanup);
+it('座号和昵称沿用当时角色的颜色，阵营相悖时才分色，公开记录不推知角色', () => {
+  const journal = [
+    journalEntry(1, { type: 'nomination.made', nominator: 1, nominee: 2 }),
+    journalEntry(2, { type: 'alignment.changed', seat: 1, before: 'good', after: 'evil' }),
+    journalEntry(3, { type: 'identity.changed', seat: 2, before: 'poisoner', after: 'imp' }),
+    journalEntry(4, { type: 'nomination.made', nominator: 1, nominee: 2 }),
+  ];
+  const host = hostSnapshot({ journal });
+  Object.assign(host.secretSeats[0]!, { trueRole: 'Butler', trueFaction: 'evil' });
+  Object.assign(host.secretSeats[1]!, { trueRole: 'Imp', trueFaction: 'evil' });
+  const { container, rerender } = render(<LogsPanel snapshot={host} />);
+  const nominations = () => [...container.querySelectorAll('.journal-summary')].filter(node => node.textContent?.includes('提名'));
+  const colors = (node: Element) => [...node.querySelectorAll('.game-text')].map(part => part.getAttribute('data-role-kind') ?? part.classList.item(1));
+  expect(nominations().map(colors)).toEqual([
+    ['outsider', 'outsider', 'minion', 'minion'],
+    ['game-text--evil', 'outsider', 'demon', 'demon'],
+  ]);
+  rerender(<LogsPanel snapshot={playerSnapshot({ journal, selfSeatId: 's4' })} />);
+  expect(nominations().map(colors)).toEqual(Array(2).fill(['game-text--seat', 'game-text--seat']));
+});
+
 it('renders a correlated summary without exposing raw facts', () => {
   const action = { actionId: 'poison', actorSeat: 5 };
   const journal = [

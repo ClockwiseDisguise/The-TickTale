@@ -63,6 +63,7 @@ function EventStream({ admin, game, onDenied, restart }: {
   const seats = game.participants.flatMap(p => p.seat === null ? [] : [{ id: p.actorId, number: p.seat,
     name: p.accountId ? remarkName(p.accountId, p.displayName || '未记录') : p.displayName ?? undefined,
     revealedRole: useRoster && p.role && roleById(p.role) ? p.role : undefined,
+    revealedFaction: useRoster ? p.alignment ?? undefined : undefined,
     online: false, alive: p.alive ?? true, deadVoteUsed: false }]);
   const history = groups.flatMap(group => group.kind === 'journal' ? group.entries : []);
   // A visible archive contains only the viewer's own private deliveries and the public timeline.

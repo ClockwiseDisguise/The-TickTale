@@ -18,10 +18,10 @@ interface Section { title: string; night: boolean; round: number; y: number; hei
 export interface JournalPage { height: number; sections: Section[] }
 type Measure = (text: string) => number;
 
-function wrap({ text, factions }: JournalGroup['rows'][number], measure: Measure): GameTextPart[][] {
+function wrap({ text, factions, seatRoles }: JournalGroup['rows'][number], measure: Measure): GameTextPart[][] {
   const lines: GameTextPart[][] = [[]];
   let used = 0;
-  const parts = gameTextParts(text.replace(/\s+/gu, ' '), undefined, factions);
+  const parts = gameTextParts(text.replace(/\s+/gu, ' '), undefined, factions, seatRoles);
   for (const [index, { text: value, tone }] of parts.entries()) {
     const next = parts[index + 1];
     const roleWidth = value.endsWith('号') && next?.text.startsWith('（') && next.tone ? measure(next.text) : 0;
