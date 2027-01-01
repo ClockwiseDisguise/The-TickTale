@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, ListTodo, RotateCcw, Users, X } from 'lucide-react';
 import type { SimulationState } from '@ticktale/protocol';
@@ -24,6 +25,7 @@ type WorkspaceProps = { session: SimulationSession; onLeave(): void; onReconnect
   | { owner?: undefined; onSwitch?: undefined }
 );
 export default function SimulationWorkspace({ session, owner, onLeave, onReconnect, onSwitch }: WorkspaceProps) {
+  const { t } = useCopy();
   const { state, selectedActorId, restarting, error } = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const live = state.mode === 'live-storytelling';
   const [visited, setVisited] = useState(() => new Set([selectedActorId]));
@@ -120,7 +122,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
   const currentActor = state.actors.find(actor => actor.id === selectedActorId);
   // Selection changes before the new actor's private snapshot has arrived.
   const switching = currentActor?.seat != null && state.snapshot.game && state.snapshot.game.self?.seat !== currentActor.seat;
-  const roomHeadingControl = <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? '关闭侧边控制栏' : '打开侧边控制栏'} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><span aria-hidden="true" /><span aria-hidden="true" /></button>;
+  const roomHeadingControl = <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? t('关闭侧边控制栏') : t('打开侧边控制栏')} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><span aria-hidden="true" /><span aria-hidden="true" /></button>;
   const account: AccountMenuProps | undefined = owner && {
     profile: owner,
     onProfile: () => { navigateView({ accountPage: 'profile' }, '#profile'); },
@@ -135,22 +137,22 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
         <span className="brand__wordmark">The TickTale</span><span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span></div>
         <span className="guest-session">{live ? '游客进度保留 24 小时' : '游客进度在 24 小时无操作后清除'}</span></header>}</div>}
     <div className="single-player-layout" data-live={live}>
-      {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label="关闭侧边控制栏" tabIndex={-1} onClick={() => setControlsOpen(false)} />}
-      {!live && <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label="单人模拟控制" role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
+      {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label={t('关闭侧边控制栏')} tabIndex={-1} onClick={() => setControlsOpen(false)} />}
+      {!live && <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label={t('单人模拟控制')} role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
         onTransitionEnd={event => { if (controlsOpen && event.target === event.currentTarget && !controlsRef.current?.contains(document.activeElement)) controlsClose.current?.focus({ preventScroll: true }); }}>
-        <button ref={controlsClose} type="button" className="icon-button single-player-controls-close" aria-label="关闭侧边控制栏" onClick={() => setControlsOpen(false)}><X size={20} /></button>
-        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label="返回大厅"><ArrowLeft size={16} /></button><h1>单人模拟</h1></div><p>配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。</p>
+        <button ref={controlsClose} type="button" className="icon-button single-player-controls-close" aria-label={t('关闭侧边控制栏')} onClick={() => setControlsOpen(false)}><X size={20} /></button>
+        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label={t('返回大厅')}><ArrowLeft size={16} /></button><h1>{t('单人模拟')}</h1></div><p>{t('配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。')}</p>
           {!owner && compact && <p>游客进度仅限当前浏览器，24 小时无操作后清除。</p>}</div>
-        <section className="single-player-identities" aria-labelledby="simulation-identities-heading"><h2 id="simulation-identities-heading"><Users size={16} />切换身份<span>{state.actors.length}</span></h2><div className="single-player-actor-list">{state.actors.map(actor => {
+        <section className="single-player-identities" aria-labelledby="simulation-identities-heading"><h2 id="simulation-identities-heading"><Users size={16} />{t('切换身份')}<span>{state.actors.length}</span></h2><div className="single-player-actor-list">{state.actors.map(actor => {
           const pending = switching ? 0 : state.tasks.filter(task => !task.hideActor && task.actorId === actor.id).length;
-          return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{!actor.storyteller && actor.seat === null ? '观众' : actor.name}</strong>视角</span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
+          return <button key={actor.id} className={`single-player-actor${actor.id === selectedActorId ? ' is-selected' : ''}`} aria-label={`切换到${actor.name}${pending ? `，${pending} 项待办` : ''}`} aria-pressed={actor.id === selectedActorId} onClick={() => select(actor.id)} disabled={restarting}><span className={`single-player-seat${actor.storyteller ? ' is-storyteller' : ''}`}>{actor.storyteller ? <BookOpen size={16} /> : actor.seat ?? '·'}</span><span className="single-player-actor-name"><strong>{!actor.storyteller && actor.seat === null ? '观众' : actor.name}</strong>{t('视角')}</span>{pending > 0 && <span className="single-player-pending-count" aria-label={`${pending} 项待办`}>{pending}</span>}</button>;
         })}</div></section>
-        <section className="single-player-tasks" aria-labelledby="simulation-tasks-heading" aria-busy={progressing}><h2 id="simulation-tasks-heading"><ListTodo size={16} />待办<span>{state.tasks.length}</span></h2>{state.tasks.length ? <ul>{state.tasks.map(task => <li key={task.id}><button onClick={() => task.action === 'progress' ? void progress(task.id) : select(task.actorId, true, task.panel)} disabled={restarting || progressing}><span>{switching && !task.action ? '切换到当前行动' : task.label}</span><ArrowRight size={14} /></button></li>)}</ul> : <p>当前暂无待办，可分发角色或继续推进阶段。</p>}</section>
-        <button className="button button--ghost single-player-restart" disabled={restarting} onClick={() => setRestartOpen(true)}><RotateCcw size={15} />{restarting ? '正在重新开始…' : '重新开始'}</button>
+        <section className="single-player-tasks" aria-labelledby="simulation-tasks-heading" aria-busy={progressing}><h2 id="simulation-tasks-heading"><ListTodo size={16} />{t('待办')}<span>{state.tasks.length}</span></h2>{state.tasks.length ? <ul>{state.tasks.map(task => <li key={task.id}><button onClick={() => task.action === 'progress' ? void progress(task.id) : select(task.actorId, true, task.panel)} disabled={restarting || progressing}><span>{switching && !task.action ? '切换到当前行动' : task.label}</span><ArrowRight size={14} /></button></li>)}</ul> : <p>{t('当前暂无待办，可分发角色或继续推进阶段。')}</p>}</section>
+        <button className="button button--ghost single-player-restart" disabled={restarting} onClick={() => setRestartOpen(true)}><RotateCcw size={15} />{restarting ? t('正在重新开始…') : t('重新开始')}</button>
       </aside>}
-      <div className="single-player-stage" aria-label={`当前身份：${currentActor?.name ?? '说书人'}`} inert={controlsOpen}>
-        {error && <div className="single-player-error" role="alert">{error}<button className="text-button" onClick={onReconnect}>重试连接</button></div>}
-        {restarting && <p className="single-player-restarting" role="status">正在重置对局…</p>}
+      <div className="single-player-stage" aria-label={`当前身份：${currentActor?.name ?? t('说书人')}`} inert={controlsOpen}>
+        {error && <div className="single-player-error" role="alert">{error}<button className="text-button" onClick={onReconnect}>{t('重试连接')}</button></div>}
+        {restarting && <p className="single-player-restarting" role="status">{t('正在重置对局…')}</p>}
         {state.actors.filter(actor => live ? actor.id === state.hostId : actor.id === selectedActorId || visited.has(actor.id)).map(actor => <div key={`${state.id}:${actor.id}`} hidden={actor.id !== selectedActorId || restarting} className="single-player-identity-panel">
           <ActorRoom session={session} state={state} actor={actor} active={actor.id === selectedActorId && !restarting}
             focus={focus?.actorId === actor.id ? focus.key : undefined} focusTab={focus?.actorId === actor.id ? focus.panel : undefined}
@@ -159,8 +161,8 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
         </div>)}
       </div>
     </div>
-    {restartOpen && <Modal title={live ? '重新开始现场对局？' : '重新开始演练对局？'} onClose={() => setRestartOpen(false)} footer={<><button className="button button--secondary" onClick={() => setRestartOpen(false)}>继续当前对局</button><button className="button button--danger" onClick={() => void restart()}>确认重新开始</button></>}><p>{live ? `将清空「${state.liveSave?.name ?? '当前对局'}」的进度，原局无法恢复。` : '当前角色、决策与对局记录将被清空，新对局会自动安排虚拟玩家入座。'}</p></Modal>}
-    {logoutOpen && <Modal title="确认退出登录？" onClose={() => setLogoutOpen(false)} footer={<><button className="button button--secondary" onClick={() => setLogoutOpen(false)}>取消</button><button className="button button--danger" onClick={() => void logout()}>确认退出</button></>}><p>当前对局会继续保留。下次使用同一账号进入即可恢复。</p></Modal>}
+    {restartOpen && <Modal title={live ? t('重新开始现场对局？') : t('重新开始演练对局？')} onClose={() => setRestartOpen(false)} footer={<><button className="button button--secondary" onClick={() => setRestartOpen(false)}>{t('继续当前对局')}</button><button className="button button--danger" onClick={() => void restart()}>{t('确认重新开始')}</button></>}><p>{live ? `将清空「${state.liveSave?.name ?? '当前对局'}」的进度，原局无法恢复。` : '当前角色、决策与对局记录将被清空，新对局会自动安排虚拟玩家入座。'}</p></Modal>}
+    {logoutOpen && <Modal title={t('确认退出登录？')} onClose={() => setLogoutOpen(false)} footer={<><button className="button button--secondary" onClick={() => setLogoutOpen(false)}>{t('取消')}</button><button className="button button--danger" onClick={() => void logout()}>确认退出</button></>}><p>当前对局会继续保留。下次使用同一账号进入即可恢复。</p></Modal>}
   </div>;
   return live ? <LiveProvider key={state.id} session={session} state={state}>{workspace}</LiveProvider> : workspace;
 }

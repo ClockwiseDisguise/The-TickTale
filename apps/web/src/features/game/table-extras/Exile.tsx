@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { ChevronRight, Hand } from 'lucide-react';
 import { Modal } from '../../../shared/ui/Modal';
@@ -9,6 +10,7 @@ import './exile.css';
 type Props = Pick<PanelProps, 'snapshot' | 'send'>;
 
 export function Exile({ snapshot, send, seat }: Props & { seat: Seat }) {
+  const { t } = useCopy();
   const visitor = travelerAt(snapshot, seat);
   const table = snapshot.extras;
   const manual = isStoryteller(snapshot) && snapshot.manualProgression;
@@ -22,7 +24,7 @@ export function Exile({ snapshot, send, seat }: Props & { seat: Seat }) {
       onClick={() => setConfirming(visitor.id)}>发起流放</button>
     {confirming === visitor.id && !table.locked && <Modal period="theme" title={`流放 ${seat.number} 号 ${visitor.name}？`}
       onClose={() => setConfirming(undefined)} footer={<div className="table-actions">
-        <button type="button" className="button button--secondary" onClick={() => setConfirming(undefined)}>取消</button>
+        <button type="button" className="button button--secondary" onClick={() => setConfirming(undefined)}>{t('取消')}</button>
         <button type="button" className="button button--primary" onClick={() => {
           if (send({ type: 'tableAction', action: { kind: 'exile', id: visitor.id } })) setConfirming(undefined);
         }}>发起表决</button>
@@ -33,6 +35,7 @@ export function Exile({ snapshot, send, seat }: Props & { seat: Seat }) {
 }
 
 export function ExilePoll({ snapshot, send }: Props) {
+  const { t } = useCopy();
   const poll = snapshot.extras?.exile;
   const [open, setOpen] = useState<number>();
   if (!poll || snapshot.phase !== 'day') return null;
@@ -60,7 +63,7 @@ export function ExilePoll({ snapshot, send }: Props) {
         {poll.supporters.includes(self.number) ? '撤回支持' : '支持流放'}
       </button>}>
       <div className="table-panel" aria-live="polite">
-        <strong>{poll.proposer ? poll.proposer + ' 号' : '说书人'}发起 · {count}</strong>
+        <strong>{poll.proposer ? poll.proposer + ' 号' : t('说书人')}发起 · {count}</strong>
         <small>至少半数玩家支持即可通过。死亡玩家也能支持，无需消耗死票。</small>
         {manager && snapshot.manualProgression
           ? <div className="exile-voters">{snapshot.seats.map(seat =>

@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useRef, useState } from 'react';
 import { ChevronRight, History, Moon, Sun, Undo2 } from 'lucide-react';
 import type { LiveUndoStep } from '@ticktale/protocol';
@@ -17,6 +18,7 @@ function Step({ item }: { item: LiveUndoStep }) {
 }
 
 export function LiveUndo({ blocked, target }: { blocked?: boolean; target?: LiveUndoStep }) {
+  const { t } = useCopy();
   const live = useLive()!;
   const day = useLiveDay();
   const [selection, select] = useState<Selection>();
@@ -65,8 +67,8 @@ export function LiveUndo({ blocked, target }: { blocked?: boolean; target?: Live
     {selection && <Modal title={selection.browsing ? '选择回退位置' : many ? '回退到这一步之前？' : '撤销上一步？'}
       onClose={close} dismissible={!sending} period={snapshot.game?.phase}
       footer={selection.browsing ? <button type="button" className="button button--secondary"
-        onClick={() => select({ ...selection, browsing: false })}>返回</button> : <>
-        <button type="button" className="button button--secondary" onClick={close} disabled={sending}>取消</button>
+        onClick={() => select({ ...selection, browsing: false })}>{t('返回')}</button> : <>
+        <button type="button" className="button button--secondary" onClick={close} disabled={sending}>{t('取消')}</button>
         <button type="button" className={'button ' + (many || death ? 'button--danger' : 'button--primary')}
           disabled={disabled || stale} onClick={confirm}>
           {sending ? '正在恢复…' : many ? '撤销这 ' + affected.length + ' 步' : '确认撤销'}

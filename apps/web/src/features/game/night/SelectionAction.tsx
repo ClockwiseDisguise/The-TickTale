@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import { useState } from 'react';
@@ -50,6 +51,7 @@ function canComplete(rows: Assignment[], pool: Map<string, string[]>, required: 
 export function RoleAssignmentAction({ action, snapshot, begin, send, now, decision }: SelectionActionProps & {
   decision: NonNullable<NightAction['decision']>;
 }) {
+  const { t } = useCopy();
   const live = useLive();
   const fixed = decision.fixedRoles?.map(journalRoleId);
   const [rows, setRows] = useState<Assignment[]>(() => fixed?.map(role => ({ role })) ?? Array.from({ length: decision.max }, () => ({})));
@@ -77,7 +79,7 @@ export function RoleAssignmentAction({ action, snapshot, begin, send, now, decis
   }
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submitted} description={fixed ? "请为每个角色指定一名玩家，最后一人自动补齐。" : decision.prompt}
     footer={<button className="button button--primary button--wide" data-selection-submit disabled={blocked || !ready}
-      onClick={() => submit(() => send({ type: 'submitAction', actionId: action.id, ...(fixed ? { ids: ids.slice(0, decision.max) } : { ids, roleIds }) }))}><Check size={16} />{fixed ? '确认行动' : live && decision.kind === 'choose' ? '记录选择' : '确认选择'}</button>}>
+      onClick={() => submit(() => send({ type: 'submitAction', actionId: action.id, ...(fixed ? { ids: ids.slice(0, decision.max) } : { ids, roleIds }) }))}><Check size={16} />{fixed ? t('确认行动') : live && decision.kind === 'choose' ? '记录选择' : t('确认选择')}</button>}>
     {submitted ? <ChoiceResultCard playerIds={ids} playerLabels={roleIds.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} />
       : <div className={rows.length > 1 ? 'choice-rows' : undefined}>{rows.map((row, index) => {
         const options = (field: keyof Assignment, choices: string[]) => choices.filter(value =>
@@ -95,6 +97,7 @@ export function RoleAssignmentAction({ action, snapshot, begin, send, now, decis
 type GroupProps = SelectionActionProps & { decision: NonNullable<NightAction['decision']> };
 
 export function RoleSetAction({ action, snapshot, begin, send, now, decision }: GroupProps) {
+  const { t } = useCopy();
   const live = useLive();
   const [picks, setPicks] = useState<string[]>([]);
   const { blocked, submitted, submit } = useActionSubmission(action, snapshot);
@@ -115,11 +118,11 @@ export function RoleSetAction({ action, snapshot, begin, send, now, decision }: 
   return <ActionFrame action={action} snapshot={snapshot} now={now} description={decision.prompt} submitted={submitted}
     footer={<button className="button button--primary button--wide" data-selection-submit disabled={blocked || !ready}
       onClick={() => submit(() => send({ type: 'submitAction', actionId: action.id, roleIds }))}>
-      <Check size={16} />{pass ? '本次不使用能力' : live && decision.kind === 'choose' ? '记录选择' : '确认选择'}</button>}>
-    {submitted ? pass ? <EmptySelectionResult text="本次不使用能力。" /> : <ChoiceResultCard playerIds={[]} roleIds={roleIds} seats={snapshot.seats} />
+      <Check size={16} />{pass ? '本次不使用能力' : live && decision.kind === 'choose' ? '记录选择' : t('确认选择')}</button>}>
+    {submitted ? pass ? <EmptySelectionResult text={t('本次不使用能力。')} /> : <ChoiceResultCard playerIds={[]} roleIds={roleIds} seats={snapshot.seats} />
       : <div className="information-plan__slot-row">
         {Array.from({ length: group?.count ?? 1 }, (_, i) =>
-          <RoleSelection key={i} label={i ? `第 ${i+1} 个角色` : '选择角色'} decisionId={action.id} snapshot={snapshot}
+          <RoleSelection key={i} label={i ? `第 ${i+1} 个角色` : t('选择角色')} decisionId={action.id} snapshot={snapshot}
             begin={request => begin({ ...request, finishOnPick: true })} disabled={blocked}
             eligible={(i ? group!.roles : action.eligibleRoles).filter(id => picks.every((pick, j) => j === i || pick !== id))}
             selected={picks[i] ? [picks[i]!] : []} onChange={([id]) => edit(i, id)} />)}
@@ -128,6 +131,7 @@ export function RoleSetAction({ action, snapshot, begin, send, now, decision }: 
 }
 
 export function BluffBatchAction({ action, snapshot, begin, send, now, decision }: GroupProps) {
+  const { t } = useCopy();
   const recipients = decision.bluffRecipients!;
   const [groups, setGroups] = useState<string[][]>(() => recipients.map(() => []));
   const { blocked, submitted, submit } = useActionSubmission(action, snapshot);
@@ -146,7 +150,7 @@ export function BluffBatchAction({ action, snapshot, begin, send, now, decision 
         <div className="bluff-recipient">
           <span>{playerName(number, seat?.name)}{role && `（${role.name}）`}</span>
           {!blocked && previous?.length === decision.max && <button type="button" className="button button--small"
-            onClick={() => edit(index, previous)}>沿用上一组</button>}
+            onClick={() => edit(index, previous)}>{t('沿用上一组')}</button>}
         </div>
         {submitted ? <DemonBluffsCard roleIds={groups[index]!} /> :
           <RoleSelection snapshot={snapshot} begin={begin} eligible={action.eligibleRoles} count={decision.max}
@@ -159,6 +163,7 @@ export function BluffBatchAction({ action, snapshot, begin, send, now, decision 
 
 /** One draft, permission and submission flow for single/multiple player and role choices. */
 export function SelectionAction({ action, snapshot, begin, send, now, playerCount }: SelectionActionProps & { playerCount?: number }) {
+  const { t } = useCopy();
   const live = useLive();
   const decision = action.decision;
   const players = playerCount !== undefined || decision?.type === 'choosePlayer';
@@ -193,7 +198,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   const hiddenAbility = hiddenAbilityPicker(snapshot, action);
   const roleDraft = useActionDraft(action, snapshot, action.eligibleRoles, action.roleTargets, 1);
   const Picker = players ? PlayerSelection : RoleSelection;
-  const label = players && max > 1 && min !== max && !decision?.allowedCounts ? `可选 ${min}–${max} ${players ? '名玩家' : '个角色'}` : playerCount === 1 ? '选择一名玩家' : `选择 ${max} ${players ? '名玩家' : '个角色'}`;
+  const label = players && max > 1 && min !== max && !decision?.allowedCounts ? `可选 ${min}–${max} ${players ? '名玩家' : '个角色'}` : playerCount === 1 ? t('选择一名玩家') : `选择 ${max} ${players ? '名玩家' : '个角色'}`;
   const emptyText = abilityToggle ? '本次不发动能力。'
     : copy ? copy.emptyChoiceText ?? '本次不选择目标。'
     : ({ mayor: '本次不替死。', shabaloth: '本次不复活玩家。', pithag: '本次不额外杀死玩家。' } as Record<string, string>)[role] ?? '本次不选择目标。';
@@ -205,7 +210,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   const passLabel = !toggle && canPassSelection(decision) && !draft.picks.length ? copy?.passLabel : undefined;
   const audience = players && context === '歌伶选择观众' && min === 0 && !paired;
   const submitLabel = audience ? draft.picks.length ? `确认观众（${draft.picks.length}人）` : '本次不选观众'
-    : sendingInfo ? <DeliveryLabel /> : decision?.kind === 'storyteller' ? '确认行动' : passLabel ?? (live ? '记录选择' : '确认选择');
+    : sendingInfo ? <DeliveryLabel /> : decision?.kind === 'storyteller' ? t('确认行动') : passLabel ?? (live ? '记录选择' : t('确认选择'));
   const footer = <button className="button button--primary button--wide" data-selection-submit disabled={draft.blocked || !valid}
     onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id,
       ...(paired ? { ids: draft.picks, roleIds: roleDraft.picks }
@@ -214,17 +219,17 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   if (audience) return <ActionFrame action={action} snapshot={snapshot} now={now} className="day-audience"
     submitted={!!draft.submittedPicks} description={draft.submittedPicks ? null : '从报名者中任选观众。名单将向全场公布。'} footer={footer}>
     {draft.submittedPicks ? draft.submittedPicks.length
-      ? <ChoiceResultCard playerIds={draft.submittedPicks} roleIds={[]} seats={snapshot.seats} label="演出观众" />
+      ? <ChoiceResultCard playerIds={draft.submittedPicks} roleIds={[]} seats={snapshot.seats} label={t('演出观众')} />
       : <EmptySelectionResult text="本次未选观众。" />
-      : <DaySeats seats={snapshot.seats.filter(seat => eligible.includes(seat.id))} label="选择观众"
+      : <DaySeats seats={snapshot.seats.filter(seat => eligible.includes(seat.id))} label={t('选择观众')}
           selected={draft.picks} disabled={draft.blocked} onPick={id => draft.choose(draft.picks.includes(id)
             ? draft.picks.filter(pick => pick !== id) : [...draft.picks, id])} />}
   </ActionFrame>;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} description={draft.submittedPicks?.length === 0 && !toggle && !copy?.emptyOptionLabel ? null : paired ? decision.prompt : prompt}
     title={decision?.type === 'bluffs' ? '选择伪装角色' : undefined} footer={footer}>
     {!players && action.targets.length > 0 && !roleFollowUp && (action.choiceTotal ?? decision?.choiceTotal) !== 1
-      && <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles?.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} label="已选玩家" />}
-    {draft.submittedPicks && toggle ? <InformationCard label="已选答案"><OptionResult text={draft.submittedPicks.length ? '是' : '否'} /></InformationCard> : draft.submittedPicks ? <>
+      && <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles?.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} label={t('已选玩家')} />}
+    {draft.submittedPicks && toggle ? <InformationCard label={t('已选答案')}><OptionResult text={draft.submittedPicks.length ? t('是') : t('否')} /></InformationCard> : draft.submittedPicks ? <>
       {decision?.type === 'bluffs' ? <DemonBluffsCard roleIds={draft.submittedPicks} />
         : <ChoiceResultCard playerIds={players ? draft.submittedPicks : []} roleIds={paired ? roleDraft.picks : players ? [] : draft.submittedPicks} seats={snapshot.seats} />}
       {!draft.submittedPicks.length && <EmptySelectionResult text={emptyText} optionLabel={copy?.emptyOptionLabel} />}
@@ -233,11 +238,11 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
         selected={draft.picks[0]} disabled={draft.blocked} onChange={({ id }) => draft.choose([id])} />
       : paired ? <div className="information-plan__slot-row">
         <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} selected={draft.picks} count={1} requiredIds={requiredIds}
-          label="选择玩家" decisionId={action.id} disabled={draft.blocked} onChange={draft.choose} onCancel={draft.restore} />
+          label={t('选择玩家')} decisionId={action.id} disabled={draft.blocked} onChange={draft.choose} onCancel={draft.restore} />
         <RoleSelection snapshot={snapshot} begin={begin} eligible={action.eligibleRoles} selected={roleDraft.picks}
-          label="选择角色" decisionId={action.id} disabled={draft.blocked} onChange={roleDraft.choose} onCancel={roleDraft.restore} />
+          label={t('选择角色')} decisionId={action.id} disabled={draft.blocked} onChange={roleDraft.choose} onCancel={roleDraft.restore} />
       </div> : toggle ? <RoundOptions label={copy ? '今晚的选择' : role === 'pacifist' ? '是否保护' : '是否让修补匠死亡'}
-        options={[{ id: 'off', label: '否' }, { id: 'on', label: '是', disabled: !eligible.length }]}
+        options={[{ id: 'off', label: t('否') }, { id: 'on', label: t('是'), disabled: !eligible.length }]}
         selected={draft.hasChoice ? draft.picks.length ? 'on' : 'off' : undefined} disabled={draft.blocked}
         onChange={value => draft.choose(value === 'on' ? [eligible[0]!] : [])} /> : <Picker snapshot={snapshot} begin={begin} eligible={eligible} selected={draft.picks}
         count={max} min={min} allowedCounts={decision?.allowedCounts} requiredIds={requiredIds} label={label}

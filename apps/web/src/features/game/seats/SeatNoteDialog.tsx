@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { extraRoleById } from '../../../shared/roles/roomCatalog';
@@ -23,6 +24,7 @@ export function SeatNoteDialog({ seat, note, actions, onPickRole, onRemoveRole, 
   onClear(): void;
   onClose(): void;
 }) {
+  const { t } = useCopy();
   const roles = note?.roles ?? [];
   const slotCount = roles.length >= 1 ? 2 : 1;
   const empty = isSeatNoteEmpty(note);
@@ -30,13 +32,13 @@ export function SeatNoteDialog({ seat, note, actions, onPickRole, onRemoveRole, 
 
   return <Modal title={`备注 · ${playerName(seat.number, seat.name)}`} onClose={onClose} period={known ? 'theme' : undefined}
     footer={<div className="seat-note-dialog__footer">
-      <button type="button" className="button button--ghost" disabled={empty} onClick={onClear}>清空备注</button>
-      <button type="button" className="button button--primary" onClick={onClose}>完成</button>
+      <button type="button" className="button button--ghost" disabled={empty} onClick={onClear}>{t('清空备注')}</button>
+      <button type="button" className="button button--primary" onClick={onClose}>{t('完成')}</button>
     </div>}>
     <div className="seat-note-dialog">
-      {known ? <section className="extras-known" aria-label="公开角色">
+      {known ? <section className="extras-known" aria-label={t('公开角色')}>
         <Emblem role={known} /><div><strong>旅行者 · {known.name}</strong><p>{known.text}</p></div>
-      </section> : <section className="seat-note-dialog__section" aria-label="推测角色">
+      </section> : <section className="seat-note-dialog__section" aria-label={t('推测角色')}>
         <div className="seat-note-dialog__slots">
           {Array.from({ length: slotCount }, (_, index) => {
             const roleId = roles[index];
@@ -57,23 +59,23 @@ export function SeatNoteDialog({ seat, note, actions, onPickRole, onRemoveRole, 
         </div>
       </section>}
 
-      <section className="seat-note-dialog__section" aria-label="阵营与状态">
+      <section className="seat-note-dialog__section" aria-label={t('阵营与状态')}>
         <div className="seat-note-dialog__toggles">
-          <div className="seat-note-dialog__group" role="group" aria-label="阵营倾向">
-            <button type="button" className={`seat-note-pill seat-note-pill--good${note?.alignment === 'good' ? ' is-active' : ''}`} aria-pressed={note?.alignment === 'good'} onClick={() => onToggleAlignment('good')}>善良</button>
-            <button type="button" className={`seat-note-pill seat-note-pill--evil${note?.alignment === 'evil' ? ' is-active' : ''}`} aria-pressed={note?.alignment === 'evil'} onClick={() => onToggleAlignment('evil')}>邪恶</button>
+          <div className="seat-note-dialog__group" role="group" aria-label={t('阵营倾向')}>
+            <button type="button" className={`seat-note-pill seat-note-pill--good${note?.alignment === 'good' ? ' is-active' : ''}`} aria-pressed={note?.alignment === 'good'} onClick={() => onToggleAlignment('good')}>{t('善良')}</button>
+            <button type="button" className={`seat-note-pill seat-note-pill--evil${note?.alignment === 'evil' ? ' is-active' : ''}`} aria-pressed={note?.alignment === 'evil'} onClick={() => onToggleAlignment('evil')}>{t('邪恶')}</button>
           </div>
-          <div className="seat-note-dialog__group" role="group" aria-label="异常状态">
-            <button type="button" className={`seat-note-pill seat-note-pill--status${note?.drunk ? ' is-active' : ''}`} aria-pressed={!!note?.drunk} onClick={() => onToggleStatus('drunk')}>醉酒</button>
-            <button type="button" className={`seat-note-pill seat-note-pill--status${note?.poisoned ? ' is-active' : ''}`} aria-pressed={!!note?.poisoned} onClick={() => onToggleStatus('poisoned')}>中毒</button>
-            <button type="button" className={`seat-note-pill seat-note-pill--status${note?.mad ? ' is-active' : ''}`} aria-pressed={!!note?.mad} onClick={() => onToggleStatus('mad')}>疯狂</button>
+          <div className="seat-note-dialog__group" role="group" aria-label={t('异常状态')}>
+            <button type="button" className={`seat-note-pill seat-note-pill--status${note?.drunk ? ' is-active' : ''}`} aria-pressed={!!note?.drunk} onClick={() => onToggleStatus('drunk')}>{t('醉酒')}</button>
+            <button type="button" className={`seat-note-pill seat-note-pill--status${note?.poisoned ? ' is-active' : ''}`} aria-pressed={!!note?.poisoned} onClick={() => onToggleStatus('poisoned')}>{t('中毒')}</button>
+            <button type="button" className={`seat-note-pill seat-note-pill--status${note?.mad ? ' is-active' : ''}`} aria-pressed={!!note?.mad} onClick={() => onToggleStatus('mad')}>{t('疯狂')}</button>
           </div>
         </div>
       </section>
 
       <label className="seat-note-dialog__field">
-        <span className="sr-only">简短备注</span>
-        <input type="text" maxLength={80} value={note?.text ?? ''} placeholder="记一句线索（仅自己可见）" onChange={event => onChangeText(event.target.value)} />
+        <span className="sr-only">{t('简短备注')}</span>
+        <input type="text" maxLength={80} value={note?.text ?? ''} placeholder={t('记一句线索（仅自己可见）')} onChange={event => onChangeText(event.target.value)} />
       </label>
       {known && actions}
     </div>

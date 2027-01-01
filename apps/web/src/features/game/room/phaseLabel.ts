@@ -1,6 +1,11 @@
+import { getCopy } from '../../../shared/i18n';
 import { isStoryteller, type RoomSnapshot } from '../model';
 
-export const phaseLabel = (snapshot: RoomSnapshot) => snapshot.phase === 'setup' ? '准备阶段' : snapshot.phase === 'night' ? `第 ${snapshot.round} 夜` : snapshot.phase === 'finished' ? '对局结算' : `第 ${snapshot.round} 天`;
+export function phaseLabel(snapshot: RoomSnapshot) {
+  const { t, phase } = getCopy();
+  return snapshot.phase === 'setup' ? t('准备阶段') : snapshot.phase === 'finished'
+    ? t('对局结算') : phase(snapshot.phase === 'night', snapshot.round);
+}
 
 export function phaseDeadline(snapshot: RoomSnapshot) {
   const action = isStoryteller(snapshot) ? snapshot.queue.find(item => item.status === 'active') : snapshot.myAction;

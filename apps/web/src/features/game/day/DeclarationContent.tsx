@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { playerName } from '../text/playerName';
 import { anonymousClaimText } from '@ticktale/characters/reference';
 import { journalRoleId, journalRoleName } from '../journal/journalRendering';
@@ -15,10 +16,13 @@ export function Invitation({ performance }: { performance: boolean }) {
 }
 
 export function DeclarationSummary({ actor, claim, snapshot }: { actor: number; claim: DeclarationClaim; snapshot: RoomSnapshot }) {
+  const { english, label } = useCopy();
   const role = declarationRole(claim);
   const name = playerName(actor, snapshot.seats.find(seat => seat.number === actor)?.name);
   const formula = declaredFormula(claim);
-  const prompt = formula ? CLAIM_META[formula.source].review.replace('{role}', formula.name).replace('{actor}', () => name)
+  const prompt = english
+    ? formula ? `${name} claims ${label(formula.name)}:` : `${name}’s ${role ? label(CLAIM_META[role].title) : 'public'} claim:`
+    : formula ? CLAIM_META[formula.source].review.replace('{role}', formula.name).replace('{actor}', () => name)
     : role === 'Damsel' ? CLAIM_META.Damsel.review.replace('{actor}', () => name)
     : role === 'Goblin' ? `${name}宣称自己是：`
     : `${name}的${role ? CLAIM_META[role].title : '公开'}声明：`;
@@ -29,6 +33,7 @@ export function DeclarationSummary({ actor, claim, snapshot }: { actor: number; 
 }
 
 export function DeclarationContent({ claim, seats }: { claim: DeclarationClaim; seats: RoomSnapshot['seats'] }) {
+  const { t } = useCopy();
   const table = tableDeclaration(claim);
   if (table && claim.type === 'custom') return <TableClaim kind={table} text={claim.text} seats={seats} />;
   const anonymous = claim.type === 'custom' && anonymousClaimText(claim,
@@ -48,7 +53,7 @@ export function DeclarationContent({ claim, seats }: { claim: DeclarationClaim; 
     const seat = seats.find(item => item.number === guess.target);
     return <div className="information-card__item" role="listitem" key={String(guess.target)}>
       <PlayerToken seat={seat} showRevealedRole={false} />
-      {seat && <SeatLabels seat={seat} roleLabel={guess.team === 'demon' ? '恶魔' : '爪牙'} />}
+      {seat && <SeatLabels seat={seat} roleLabel={guess.team === 'demon' ? t('恶魔') : t('爪牙')} />}
     </div>;
   })}</InformationCard>;
   if (role === 'Goblin') return <ChoiceResultCard label="宣称的角色" playerIds={[]} roleIds={['Goblin']} seats={seats} />;

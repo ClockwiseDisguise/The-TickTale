@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useDeadlinePassed, type RoomTime } from '../roomTime';
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
@@ -17,17 +18,18 @@ import { GameText } from '../text/GameText';
 import { informationOverrideNote } from '../actions/informationEffects';
 
 export function GrimoireControls({ snapshot, send, now }: { snapshot: RoomSnapshot; send: SendCommand; now: RoomTime }) {
+  const { t } = useCopy();
   const display = snapshot.grimoire;
   const timedOut = useDeadlinePassed(now, display?.deadline);
   if (!display) return null;
   const host = isStoryteller(snapshot), blocked = remoteWriteBlocked(snapshot);
   const command = (type: 'grimoireOpen' | 'grimoireClose' | 'grimoireFinish' | 'grimoireWait') => send({ type, id: display.id });
-  return <section className="game-section game-stack" aria-label="魔典展示">
-    <h3>{host ? `${playerName(display.actorSeat, snapshot.seats.find(seat => seat.number === display.actorSeat)?.name)} · 魔典展示` : '查看魔典'}</h3>
+  return <section className="game-section game-stack" aria-label={t('魔典展示')}>
+    <h3>{host ? `${playerName(display.actorSeat, snapshot.seats.find(seat => seat.number === display.actorSeat)?.name)} · 魔典展示` : t('查看魔典')}</h3>
     <p role="status">{display.state === 'awaiting' ? '等待说书人确认' : host ? '等待玩家查看完毕' : '说书人已准备好魔典'}</p>
-    {!host && <button className="button button--primary" disabled={blocked || display.state === 'awaiting'} onClick={() => command(display.state === 'viewing' ? 'grimoireClose' : 'grimoireOpen')}>{display.state === 'viewing' ? '收起' : '查看魔典'}</button>}
-    {display.id && <button className="button button--secondary" disabled={blocked} onClick={() => command('grimoireFinish')}>{host ? '结束展示' : '查看完毕'}</button>}
-    {host && display.id && <><p className="muted">{timedOut ? '等待已超时，请继续等待或结束展示。' : '玩家未看完前不会推进下一行动。'}</p><button className="button button--secondary" disabled={blocked} onClick={() => command('grimoireWait')}>继续等待</button></>}
+    {!host && <button className="button button--primary" disabled={blocked || display.state === 'awaiting'} onClick={() => command(display.state === 'viewing' ? 'grimoireClose' : 'grimoireOpen')}>{display.state === 'viewing' ? '收起' : t('查看魔典')}</button>}
+    {display.id && <button className="button button--secondary" disabled={blocked} onClick={() => command('grimoireFinish')}>{host ? t('结束展示') : t('查看完毕')}</button>}
+    {host && display.id && <><p className="muted">{timedOut ? '等待已超时，请继续等待或结束展示。' : '玩家未看完前不会推进下一行动。'}</p><button className="button button--secondary" disabled={blocked} onClick={() => command('grimoireWait')}>{t('继续等待')}</button></>}
   </section>;
 }
 
@@ -44,6 +46,7 @@ export const GrimoireEditor = createContext<{
 
 /** One decision-local draft, discarded when the approval card unmounts. */
 export function GrimoirePreparation({ decision, snapshot, send, begin, action, now }: { decision: DecisionDto; snapshot: RoomSnapshot; send: SendCommand; begin: BeginSelection; action?: NightAction; now?: RoomTime }) {
+  const { t } = useCopy();
   const form = decision.grimoire!;
   const current: NightAction = action ?? {id:decision.id,actorId:String(decision.actorSeat ?? ''),roleId:snapshot.roles.find(role=>role.id===decision.roleId)?.icon ?? '',mode:'M3',stage:'decision',status:'active',decision,targets:[],roleTargets:[],targetCount:0,roleCount:0,eligiblePlayers:[],eligibleRoles:[]};
   const [players, setPlayers] = useState(() => form.players.map(row => ({ ...row })));
@@ -90,26 +93,26 @@ export function GrimoirePreparation({ decision, snapshot, send, begin, action, n
     footer={<button className="button button--primary" data-selection-submit disabled={blocked || (form.editable && !validRoles)}
       onClick={() => submission.submit(() => send({ type: 'answer', actionId: decision.id, answer: {
         confirmed: true, ...(form.editable ? { players } : form.canShowBluffs && showBluffs ? { showBluffs } : {}),
-      } }))}>确认行动</button>}>
+      } }))}>{t('确认行动')}</button>}>
     <div className="action-shell__waiting">
       <span className="action-shell__orb" aria-hidden="true"><BookOpen size={22} /></span>
       {form.editable ? board
-        ? <button ref={tableButton} type="button" className="button button--secondary" disabled={blocked} onClick={board.showTable}>在圆桌上编辑展示魔典</button>
-        : <div className="button-row">{players.map(p => <button key={p.seat} type="button" onClick={() => open(p.seat)}>编辑{p.seat}号</button>)}</div>
+        ? <button ref={tableButton} type="button" className="button button--secondary" disabled={blocked} onClick={board.showTable}>{t('在圆桌上编辑展示魔典')}</button>
+        : <div className="button-row">{players.map(p => <button key={p.seat} type="button" onClick={() => open(p.seat)}>{t('编辑')}{p.seat}号</button>)}</div>
         : <p><GameText text={`将向 ${playerName(decision.actorSeat ?? 0,snapshot.seats.find(seat=>seat.number===decision.actorSeat)?.name)} 展示魔典`} seats={snapshot.seats} /></p>}
     </div>
     {form.canShowBluffs && !form.editable && <label className="checkbox-row grimoire-bluffs">
       <input type="checkbox" checked={showBluffs} disabled={blocked} onChange={event => setShowBluffs(event.target.checked)} />
-      同时展示恶魔伪装
+      {t('同时展示恶魔伪装')}
     </label>}
     {form.editable && row && !selecting && !blocked && <Modal period="night" title={`展示魔典 · ${row.seat}号`} onClose={() => open(undefined)}
       headingAction={<SelectionJournalButton title={`展示魔典 · ${row.seat}号`} />}
       footer={<div className="seat-note-dialog__footer">
-        <button type="button" className="button button--ghost" onClick={() => edit(row.seat, form.players.find(p => p.seat === row.seat)!)}>恢复原样</button>
-        <button type="button" className="button button--primary" onClick={() => open(undefined)}>完成</button>
+        <button type="button" className="button button--ghost" onClick={() => edit(row.seat, form.players.find(p => p.seat === row.seat)!)}>{t('恢复原样')}</button>
+        <button type="button" className="button button--primary" onClick={() => open(undefined)}>{t('完成')}</button>
       </div>}>
       <div className="seat-note-dialog">
-        {maskedSeats.includes(row.seat) ? <p>角色和阵营已遮挡</p> : <>
+        {maskedSeats.includes(row.seat) ? <p>{t('角色和阵营已遮挡')}</p> : <>
           <div className="information-tokens grimoire-role-choices">
             <RoleSelection snapshot={snapshot} begin={chooseRole} eligible={form.roles} selected={row.role ? [row.role] : []} label={`${row.seat}号角色`} decisionId={current.id} roleField="role" disabled={blocked || !form.editable}
               onCancel={() => edit(row.seat, { role: row.role, perceivedRole: row.perceivedRole })}
@@ -118,7 +121,7 @@ export function GrimoirePreparation({ decision, snapshot, send, begin, action, n
               onCancel={() => edit(row.seat, { perceivedRole: row.perceivedRole })}
               onChange={ids => edit(row.seat, { perceivedRole: ids[0] ?? null })} />}
           </div>
-          <RoundOptions label={`${row.seat}号阵营`} options={[{ id:'good', label:'善良', alignment:'good' }, { id:'evil', label:'邪恶', alignment:'evil' }]}
+          <RoundOptions label={`${row.seat}号阵营`} options={[{ id:'good', label:t('善良'), alignment:'good' }, { id:'evil', label:t('邪恶'), alignment:'evil' }]}
             selected={row.alignment ?? undefined} onChange={id => edit(row.seat, { alignment: id === 'good' ? 'good' : 'evil' })} />
         </>}
         <div className="seat-note-dialog__toggles">{(['alive', 'drunk', 'poisoned', 'deadVoteAvailable'] as const).map(key => {

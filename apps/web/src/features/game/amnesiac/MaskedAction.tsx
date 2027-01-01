@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { privateForms, publicForms } from '@ticktale/characters/reference';
@@ -46,6 +47,7 @@ export function MaskedAction(props: Props) {
 }
 
 function ActionFields({ snapshot, kind, begin, recording, send, form }: Props & { form: string }) {
+  const { t } = useCopy();
   const [input, setInput] = useDayField(form + ':input', '');
   const [groups, setGroups] = useDayField<string[][]>(form + ':groups', [[], []]);
   const [attempt, setAttempt] = useDayField<Attempt | undefined>(form + ':attempt', undefined);
@@ -74,7 +76,7 @@ function ActionFields({ snapshot, kind, begin, recording, send, form }: Props & 
     case 'publicStatement': {
       const question = kind === 'privateQuestion';
       prompt = question ? '请填写一个问题。' : '请填写一条公开声明。';
-      choice = <label className="game-field"><span>{question ? '问题内容' : '公开声明内容'}</span>
+      choice = <label className="game-field"><span>{question ? '问题内容' : t('公开声明内容')}</span>
         <textarea rows={3} maxLength={question ? 4096 : 512} value={input} disabled={disabled}
           onChange={event => setInput(event.target.value)} />
       </label>;
@@ -96,14 +98,14 @@ function ActionFields({ snapshot, kind, begin, recording, send, form }: Props & 
     case 'publicAfterExecution': {
       prompt = living ? '请选择一名存活的玩家。' : '请选择一名玩家，可以选择已死亡的玩家。';
       choice = <PlayerSelection snapshot={snapshot} begin={begin} eligible={seats.map(seat => seat.id)}
-        label={living ? '选择一名存活玩家' : '选择一名玩家'} selected={input ? [input] : []}
+        label={living ? '选择一名存活玩家' : t('选择一名玩家')} selected={input ? [input] : []}
         disabled={disabled} onChange={([id]) => setInput(id ?? '')} />;
       payload = seatNumber(input)?.toString();
       break;
     }
     case 'publicRole':
       prompt = '请选择一个剧本内的角色。';
-      choice = <RoleSelection snapshot={snapshot} begin={begin} eligible={roles} label="选择角色"
+      choice = <RoleSelection snapshot={snapshot} begin={begin} eligible={roles} label={t('选择角色')}
         selected={input ? [input] : []} disabled={disabled} onChange={([id]) => setInput(id ?? '')} />;
       if (roles.includes(input)) payload = roleId(input);
       break;
@@ -140,7 +142,7 @@ function ActionFields({ snapshot, kind, begin, recording, send, form }: Props & 
 
   return <DayForm role={kind} title={maskedActionTitle} timing={privateAction(kind) ? '私下发动' : '公开发动'}
     recording={recording} prompt={prompt} footer={attempt?.submitted
-      ? <p role="status" className="action-shell__status--muted">已提交</p>
+      ? <p role="status" className="action-shell__status--muted">{t('已提交')}</p>
       : <button type="button" className="button button--primary button--wide" data-selection-submit
           disabled={disabled || !payload} onClick={submit}><Check size={16} />{recording ? '记录行动' : '确认发动'}</button>}>
     {choice}

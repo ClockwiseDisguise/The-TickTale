@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useState } from 'react';
 import { BookOpen, LockKeyhole } from 'lucide-react';
 import { simulationResponseSchema, type SimulationOperation } from '@ticktale/protocol';
@@ -24,6 +25,7 @@ type Notice = 'resume' | 'missing';
 const savedTime = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function GuestProgress({ session, notice, enter }: { session: SimulationSession; notice: Notice; enter(): void }) {
+  const { t } = useCopy();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -55,18 +57,18 @@ function GuestProgress({ session, notice, enter }: { session: SimulationSession;
         <span>{save.seatCount} 人 · {save.phase}</span>
         <p>上次保存于 <time dateTime={new Date(save.updatedAt).toISOString()}>{savedTime.format(save.updatedAt)}</time></p>
       </div>}
-    {error && <p role="alert">{error} <button type="button" className="text-button" onClick={() => location.reload()}>重新加载</button></p>}
+    {error && <p role="alert">{error} <button type="button" className="text-button" onClick={() => location.reload()}>{t('重新加载')}</button></p>}
     <div className="guest-progress__actions">
       <button type="button" className="button button--primary" disabled={busy} onClick={() => void resume()}>
         {busy ? '正在进入…' : missing ? '开始新局' : save?.finished ? '查看上次对局' : '继续上次对局'}
       </button>
       {!missing && !liveLocked && <button type="button" className="button button--secondary" disabled={busy}
-        onClick={() => setConfirming(true)}>重新开始</button>}
+        onClick={() => setConfirming(true)}>{t('重新开始')}</button>}
     </div>
     <a className="text-button" href="/">返回首页</a>
     {confirming && <Modal title="清除上次进度并重新开始？" dismissible={!busy} onClose={() => setConfirming(false)}
-      footer={<><button type="button" className="button button--secondary" disabled={busy} onClick={() => setConfirming(false)}>取消</button>
-        <button type="button" className="button button--danger" disabled={busy} onClick={() => void resume(true)}>确认重新开始</button></>}>
+      footer={<><button type="button" className="button button--secondary" disabled={busy} onClick={() => setConfirming(false)}>{t('取消')}</button>
+        <button type="button" className="button button--danger" disabled={busy} onClick={() => void resume(true)}>{t('确认重新开始')}</button></>}>
       <p>重新开始后，无法再继续上次对局。</p>
     </Modal>}
   </main>;
@@ -75,10 +77,11 @@ function GuestProgress({ session, notice, enter }: { session: SimulationSession;
 export function GuestStorytellerPage({ initialRequest, mode = 'live-storytelling', onHome }: {
   initialRequest?: ReturnType<typeof openGuestTable>; mode?: 'live-storytelling' | 'manual'; onHome?(): void;
 }) {
+  const { t } = useCopy();
   const manual = mode === 'manual';
   const base = manual ? guestSimulationBase : guestBase;
   const previousKey = manual ? manualProgressKey : storyProgressKey;
-  const title = manual ? '单人模拟' : '线下说书';
+  const title = manual ? t('单人模拟') : t('线下说书');
   const [loaded, setLoaded] = useState<SimulationSession>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -171,7 +174,7 @@ export function GuestStorytellerPage({ initialRequest, mode = 'live-storytelling
       {endError && <p role="alert">{endError}</p>}
     </Modal>}
     {leaving === 'clear' && <Modal title="确认清除本局？" dismissible={!ending} onClose={leave}
-      footer={<><button type="button" className="button button--secondary" disabled={!!ending} onClick={leave}>取消</button>
+      footer={<><button type="button" className="button button--secondary" disabled={!!ending} onClick={leave}>{t('取消')}</button>
         <button type="button" className="button button--danger" disabled={!!ending} onClick={() => void finish('end')}>
           {ending ? '正在清除…' : '确认清除并返回首页'}
         </button></>}>

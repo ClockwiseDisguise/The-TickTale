@@ -94,7 +94,7 @@ type Props = {
 };
 
 export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAiSettings, onFeedback, onFriends, onLogout, onRemoved, adapterFactory = createRemoteAdapter, now: clock = Date.now, active = true, hideHeader = false, roomManagement = true, focusPanel, simulation = false, roomHeadingControl, renderRoomTitle, mobileAccount }: Props) {
-  const { common, nav } = useCopy();
+  const { t, common, nav } = useCopy();
   const live = useLive();
   const exitGuest = useGuestExit();
   const onlineGuest = room.profile.guest === true;
@@ -126,7 +126,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   const canShowTutorial = simulation && active && snapshot.phase !== 'finished' && !live?.isShielded();
   const tour = canShowTutorial && tourIndex !== undefined ? tutorialStep(tourIndex, snapshot, tutorialMode) : undefined;
   const displayed = tour?.snapshot ?? snapshot;
-  const roomTitle = exitGuest ? (live ? '线下说书 · 游客' : '单人模拟 · 游客') : live ? '线下说书' : snapshot.roomTitle ?? room.title;
+  const roomTitle = exitGuest ? (live ? '线下说书 · 游客' : '单人模拟 · 游客') : live ? t('线下说书') : snapshot.roomTitle ?? room.title;
   useEffect(() => {
     if (!hideHeader && active && snapshot.roomTitle) document.title = `${snapshot.roomTitle} · The TickTale`;
   }, [active, hideHeader, snapshot.roomTitle]);
@@ -229,8 +229,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     if (exitGuest) return exitGuest();
     if (live) {
       if (snapshot.phase === 'finished') onLeave();
-      else confirm('返回大厅', '本局会继续保留，未提交的内容需重新录入。', onLeave);
-    } else confirm('返回大厅', '返回大厅不会退出房间，随时可重返本局。', onLeave);
+      else confirm(t('返回大厅'), '本局会继续保留，未提交的内容需重新录入。', onLeave);
+    } else confirm(t('返回大厅'), '返回大厅不会退出房间，随时可重返本局。', onLeave);
   }
   function logout() {
     if (onlineGuest) confirm('退出游客联机？', host && !preparing && snapshot.phase !== 'finished'
@@ -287,7 +287,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     else confirm('前往反馈广场', '当前对局仍会保留，未提交的内容需重新录入。可从大厅返回房间。', open);
   }
   const goToFriends = !onlineGuest && onFriends ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onFriends(); else confirm('前往好友页面', '当前对局仍会保留，可随时从好友页返回房间。', onFriends); } : undefined;
-  const goToSettings = !onlineGuest && onSettings ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onSettings(); else confirm('前往设置', '当前对局仍会保留，可随时从大厅返回房间。', onSettings); } : undefined;
+  const goToSettings = !onlineGuest && onSettings ? () => { if (snapshot.phase === 'setup' || snapshot.phase === 'finished') onSettings(); else confirm(t('前往设置'), '当前对局仍会保留，可随时从大厅返回房间。', onSettings); } : undefined;
   if (snapshot.storytellerKind === undefined) return <div className="account-shell">
     {!hideHeader && <AppHeader profile={room.profile} onHome={onLeave} onProfile={onProfile} onFeedback={goToFeedback} onSettings={goToSettings} onLogout={logout} />}
     <main className="account-main loading-page"><div className="room-connection">
@@ -316,7 +316,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     open: action => setDialog({ kind: 'end', action, gameId: snapshot.gameId }),
   } : undefined;
   const declarationAbort = roomAction === 'abortRoom' && <button type="button" className="button button--secondary"
-    aria-haspopup="dialog" disabled={abortDisabled} onClick={() => endOptions?.open('abortRoom')}>中止并解散</button>;
+    aria-haspopup="dialog" disabled={abortDisabled} onClick={() => endOptions?.open('abortRoom')}>{t('中止并解散')}</button>;
 
   function openSeats() {
     showTable('status');
@@ -398,7 +398,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     ? host && displayed.rolesDealt && displayed.phase !== 'finished' &&
       <button type="button" className="live-present" aria-haspopup="dialog" title="选择玩家展示信息"
         disabled={!!tour || live.busy || remoteWriteBlocked(snapshot)} onClick={() => openHistory()}>
-        <Eye size={17} aria-hidden="true" />展示
+        <Eye size={17} aria-hidden="true" />{t('展示')}
       </button>
     : startTutorial && <TutorialButton start={startTutorial} mode={tutorialMode} ownerId={mobileAccount?.profile.id} />;
   const table = {

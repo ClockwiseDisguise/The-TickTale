@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { FileDown } from 'lucide-react';
 import { notify } from '../../shared/ui/useToast';
 import { exportScriptJson, type ScriptRoster } from './scriptJson';
@@ -5,6 +6,7 @@ import { exportScriptJson, type ScriptRoster } from './scriptJson';
 export function ScriptJsonExport({ script, disabled, label }: {
   script: ScriptRoster; disabled?: boolean; label?: string;
 }) {
+  const { t } = useCopy();
   function download() {
     try {
       const { filename, json } = exportScriptJson(script);
@@ -19,6 +21,6 @@ export function ScriptJsonExport({ script, disabled, label }: {
   return <button type="button" className="button button--ghost button--small" aria-label={label}
     title="导出集石格式的角色列表，剧本名作为文件名，人数范围不写入文件"
     disabled={disabled || !script.roles.length} onClick={download}>
-    <FileDown size={16} />导出 JSON
+    <FileDown size={16} />{t('导出 JSON')}
   </button>;
 }

@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import type { RoomTime } from '../roomTime';
 import type { ReactNode } from 'react';
 import { Modal } from '../../../shared/ui/Modal';
@@ -23,9 +24,10 @@ type Props = {
 };
 
 export function DeclarationReviewDialog({ snapshot, review, outcome, send, error, onContinue, processingAction, begin, picker, abortControl, now = Date.now() }: Props) {
+  const { t } = useCopy();
   const host = isStoryteller(snapshot);
-  return <Modal period="day" title={host ? '白天决策' : '我的声明'} dismissible={false} onClose={() => {}}
-    footer={outcome && !outcome.allowed ? <button type="button" className="button button--primary" onClick={onContinue}>继续</button> : abortControl}>
+  return <Modal period="day" title={host ? t('白天决策') : '我的声明'} dismissible={false} onClose={() => {}}
+    footer={outcome && !outcome.allowed ? <button type="button" className="button button--primary" onClick={onContinue}>{t('继续')}</button> : abortControl}>
     <div className="public-declaration">
       {host ? <>
         <DeclarationReviewCard snapshot={snapshot} review={review} processingAction={processingAction} send={send} begin={begin ?? (() => {})} now={now} />

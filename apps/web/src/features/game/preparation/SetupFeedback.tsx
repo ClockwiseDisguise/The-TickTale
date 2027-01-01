@@ -1,3 +1,4 @@
+import { useCopy, getCopy } from '../../../shared/i18n';
 import { Check } from 'lucide-react';
 import { CATEGORY_NAMES, roleById } from '../../../shared/roles/catalog';
 import { playerRange } from '../../scripts/roles';
@@ -11,6 +12,7 @@ export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 
   && snapshot.checklist.length > 0 && snapshot.checklist.every(item => item.done);
 
 export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {
+  const { t } = useCopy();
   const hasScript = !!snapshot.scriptId;
   const counts: Record<Category, number> = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
   if (hasScript) {
@@ -24,12 +26,12 @@ export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {
     }
   }
   const targetMap = hasScript ? snapshot.distribution?.target : undefined;
-  return <div className="allocation-counts" aria-label="角色配比">{(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
+  return <div className="allocation-counts" aria-label={t('角色配比')}>{(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
     const current = counts[category];
     const target = targetMap?.[category];
     const state = hasScript && target === current ? 'is-valid' : hasScript && target !== undefined && current > target ? 'is-invalid' : '';
     return <span key={category} className={`allocation-counts__item--${category}${state ? ` ${state}` : ''}`}>
-      <span className={`game-text game-text--${category}`}>{CATEGORY_NAMES[category]}</span>
+      <span className={`game-text game-text--${category}`}>{getCopy().label(CATEGORY_NAMES[category])}</span>
       {hasScript
         ? <><strong>{current}{target !== undefined && <small> / {target}</small>}</strong>{target !== undefined && current === target && <Check size={12} />}</>
         : <strong>-<small> / -</small></strong>}
@@ -38,7 +40,7 @@ export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {
 }
 
 function describeIssue(issue: NonNullable<RoomSnapshot['setupIssues']>[number], snapshot: RoomSnapshot) {
-  const role = roleById(issue.role)?.name ?? '角色';
+  const role = roleById(issue.role)?.name ?? getCopy().t('角色');
   const seat = issue.seat ? `${playerName(issue.seat, snapshot.seats.find(seat => seat.number === issue.seat)?.name)} · ` : '';
   if (issue.code === 'team-count-mismatch') {
     if (issue.team && issue.team in CATEGORY_NAMES && issue.expected != null && issue.actual != null) {
@@ -83,6 +85,7 @@ function seatCountHint(snapshot: RoomSnapshot) {
 }
 
 export function SetupIssues({ snapshot, seatsDirty = false }: { snapshot: RoomSnapshot; seatsDirty?: boolean }) {
+  const { t } = useCopy();
   // 改人数会重新计算配比，先提示确认人数，避免按旧座位数指导选角。
   const countHint = seatsDirty ? '座位人数尚未生效，请在人数框旁点击「确认」或「取消」。' : seatCountHint(snapshot);
   if (countHint) return <div className="game-callout game-callout--warning" role="status"><p>{countHint}</p></div>;
@@ -103,7 +106,7 @@ export function SetupIssues({ snapshot, seatsDirty = false }: { snapshot: RoomSn
       if (unset.length && unset.length === seats.length) {
         missing.push(snapshot.canRandomize === false
           ? '当前无法随机预设，请点击座位逐一选择角色。'
-          : '尚未分配角色。请点「随机预设角色」，或点击座位逐一选择。');
+          : t('尚未分配角色。请点「随机预设角色」，或点击座位逐一选择。'));
       } else if (unset.length) {
         missing.push(`${unset.map(seat => seat.number).join('、')} 号尚未预设角色，请点击对应座位选择。`);
       }

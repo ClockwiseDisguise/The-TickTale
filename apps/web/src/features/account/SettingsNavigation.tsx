@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { KeyRound, MonitorCog, ShieldCheck, Shirt, WandSparkles } from 'lucide-react';
 import { MotionTabs } from '../../shared/motion';
 import { VerticalTabList } from '../../shared/ui/SelectionRail';
@@ -20,14 +21,15 @@ export function settingsTabFromHash(hash: string): SettingsTab | undefined {
 }
 
 export function SettingsNavigation({ tab, onChange }: { tab: SettingsTab; onChange(tab: SettingsTab): void }) {
+  const { t, english } = useCopy();
   const compact = useViewportMatch(compactViewportQuery);
   const tabs = SETTINGS_TABS.map(({ id, label, Icon }) => <button key={id} type="button" role="tab" id={`settings-tab-${id}`}
     tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls={tab === id ? `settings-panel-${id}` : undefined} onClick={() => onChange(id)}>
-    <Icon size={17} aria-hidden="true" /><span>{label}</span>
+    <Icon size={17} aria-hidden="true" /><span>{compact && id === 'ai' && english ? 'AI' : t(label)}</span>
   </button>);
-  return <nav className="settings-navigation" aria-label="设置导航">
-    {compact ? <MotionTabs activeKey={tab} label="设置分类" className="profile-tabs settings-tabs">{tabs}</MotionTabs> :
-    <VerticalTabList activeKey={tab} label="设置分类" className="settings-navigation__list" indicatorClassName="settings-navigation__indicator">
+  return <nav className="settings-navigation" aria-label={t('设置导航')}>
+    {compact ? <MotionTabs activeKey={tab} label={t('设置分类')} className="profile-tabs settings-tabs">{tabs}</MotionTabs> :
+    <VerticalTabList activeKey={tab} label={t('设置分类')} className="settings-navigation__list" indicatorClassName="settings-navigation__indicator">
       {tabs}
     </VerticalTabList>}
   </nav>;

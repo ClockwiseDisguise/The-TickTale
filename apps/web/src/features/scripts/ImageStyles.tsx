@@ -1,9 +1,11 @@
+import { useCopy } from '../../shared/i18n';
 import { Check, Columns2, Printer, Rows2, RotateCcw } from 'lucide-react';
 import { defaultImageOptions, imageThemes, type ScriptImageOptions } from './scriptImageOptions';
 
 export function ImageStyles({ options, update, hasJinxes }: {
   options: ScriptImageOptions; update(changes: Partial<ScriptImageOptions>): void; hasJinxes: boolean;
 }) {
+  const { t } = useCopy();
   return <div className="script-design__styles">
     <div className="script-design__themes" role="group" aria-label="图片主题">
       {(Object.keys(imageThemes) as ScriptImageOptions['theme'][]).map(id => {
@@ -29,7 +31,7 @@ export function ImageStyles({ options, update, hasJinxes }: {
       <label><input type="checkbox" checked={options.showNights} onChange={e => update({ showNights: e.target.checked })} />两侧夜序</label>
       <label title={hasJinxes ? undefined : '当前剧本没有相克规则'}>
         <input type="checkbox" disabled={!hasJinxes} checked={hasJinxes && options.showJinxes}
-          onChange={e => update({ showJinxes: e.target.checked })} />相克规则
+          onChange={e => update({ showJinxes: e.target.checked })} />{t('相克规则')}
       </label>
     </div>
     <label className="script-design__author">署名<input value={options.author} maxLength={20}

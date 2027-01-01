@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, ArrowLeft, ChevronRight, CopyPlus, Eye, ImageDown, LayoutGrid, List, LoaderCircle, Minus, Palette, Plus, Redo2, Save, Search, Trash2, Undo2, Users, X } from 'lucide-react';
 import { scriptFeasibility } from '@ticktale/core';
@@ -57,6 +58,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
   onSaved(saved: CustomScriptDto, previousId?: string): void;
   onRemoved(scriptId: string): void;
 }) {
+  const { t, label: translate, english } = useCopy();
   const [initialId] = useState(() => local ? restored?.id ?? script?.id ?? newLocalId() : '');
   const draftId = script?.id ?? initialId;
   const [draftError, setDraftError] = useState('');
@@ -172,7 +174,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
   }
 
   const removeAction = script && <button type="button" className={compact ? 'button button--danger' : 'icon-button'}
-    aria-label={compact ? '移除剧本' : '删除'} title="移除剧本" disabled={busy} onClick={() => setDeleteConfirm(true)}>
+    aria-label={compact ? '移除剧本' : t('删除')} title="移除剧本" disabled={busy} onClick={() => setDeleteConfirm(true)}>
     <Trash2 size={16} />{compact && '移除剧本'}
   </button>;
   const saveAsActions = <>
@@ -190,8 +192,8 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
   </p> : script?.publication?.status === 'published' && <p className="script-editor__source" role="status">
     保存只修改个人库。要更新公共版，请返回剧本库选择「更新发布」。
   </p>;
-  const status = minProblem ? '请检查人数' : unavailable.length ? '有不可用角色' : !roles.length ? '查看基础配比'
-    : playerLabel ? playerLabel + '可配' : maxPlayers ? '手动配角' : '查看角色缺口';
+  const status = minProblem ? t('请检查人数') : unavailable.length ? t('有不可用角色') : !roles.length ? t('查看基础配比')
+    : playerLabel ? english ? `${playerLabel.replace('人', '')} players` : playerLabel + '可配' : maxPlayers ? t('手动配角') : t('查看角色缺口');
   function inspectSetup() {
     if (window.matchMedia?.('(max-width: 1000px)').matches) setMobilePane('setup');
     else {
@@ -200,12 +202,12 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
     }
   }
 
-  return <section className="script-editor" aria-label={script ? '编辑剧本' : '新建剧本'}>
+  return <section className="script-editor" aria-label={script ? '编辑剧本' : t('新建剧本')}>
     <div className="script-editor__toolbar">
       <button type="button" className="back-link" aria-label="返回剧本库" onClick={onBack}><ArrowLeft size={16} /><span>返回剧本库</span></button>
       <label className="script-editor__field--name">
         <img src="/workshop/quill.webp" alt="" />
-        <span className="sr-only">剧本名称（选填）</span>
+        <span className="sr-only">{t('剧本名称（选填）')}</span>
         <input ref={title} value={name} maxLength={NAME_MAX_CODE_POINTS * 2} aria-invalid={!!nameProblem}
           placeholder={defaultName} onChange={event => setName(event.target.value)} />
       </label>
@@ -213,7 +215,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
       <div className="script-editor__actions">
         {!compact && <>{removeAction}{saveAsActions}</>}
         <button type="button" className={compact ? 'button button--primary' : 'button button--secondary'} disabled={!valid || busy} onClick={save}>
-          {busy ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />}保存
+          {busy ? <LoaderCircle size={16} className="spin" /> : <Save size={16} />}{t('保存')}
         </button>
         {compact ? <CompactMenu title="更多剧本操作" disabled={busy}>
           {storage}{origin}{saveAsActions}{download}{removeAction}
@@ -228,7 +230,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
     <MotionTabs activeKey={mobilePane} className="script-editor__mobile-tabs" label="编辑器视图切换">
       {panes.map(([key, label, Icon]) => <button key={key} type="button" role="tab"
         aria-selected={mobilePane === key} onClick={() => setMobilePane(key)}>
-        <Icon size={18} aria-hidden="true" />{label}
+        <Icon size={18} aria-hidden="true" />{translate(label)}
       </button>)}
     </MotionTabs>
 
@@ -243,7 +245,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
           <div className="script-editor__find">
             <div className="script-editor__search">
               <Search size={16} className="script-editor__search-icon" aria-hidden="true" />
-              <input type="search" aria-label="搜索角色" value={query} placeholder="搜索角色、能力、来源或 id" onChange={event => setQuery(event.target.value)} />
+              <input type="search" aria-label={t('搜索角色')} value={query} placeholder={t('搜索角色、能力、来源或 id')} onChange={event => setQuery(event.target.value)} />
               {query && <button type="button" className="script-editor__search-clear" aria-label="清除搜索" onClick={() => setQuery('')}><X size={16} /></button>}
             </div>
             {compact && <button type="button" className="icon-button" aria-label="显示角色能力" aria-pressed={detailed}
@@ -256,7 +258,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
           <button className="icon-button" type="button" aria-label="撤销" disabled={!roster.undo} onClick={roster.undo}><Undo2 size={17} /></button>
           <button className="icon-button" type="button" aria-label="重做" disabled={!roster.redo} onClick={roster.redo}><Redo2 size={17} /></button>
           <button type="button" className="script-editor__inspect" onClick={inspectSetup}>
-            {roles.length > 0 && <strong>已选 {roles.length}</strong>}<span>{status}</span><ChevronRight size={16} />
+            {roles.length > 0 && <strong>{t('已选')} {roles.length}</strong>}<span>{status}</span><ChevronRight size={16} />
           </button>
         </div> : <div className="script-summary">
           <div className="script-summary__top">
@@ -264,7 +266,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
             <p className="script-summary__total"><strong>{roles.length}</strong>名角色 · <button type="button" className="text-button"
               onClick={inspectSetup}>{status}<ChevronRight size={14} /></button></p>
           </div>
-          <ul>{SCRIPT_CATEGORIES.map(category => <li key={category} data-category={category}><span>{CATEGORY_NAMES[category]}</span><strong>{counts.get(category) ?? 0}</strong></li>)}</ul>
+          <ul>{SCRIPT_CATEGORIES.map(category => <li key={category} data-category={category}><span>{translate(CATEGORY_NAMES[category])}</span><strong>{counts.get(category) ?? 0}</strong></li>)}</ul>
         </div>}
         {roles.length > 100 && <p className="inline-error" role="alert">{roleProblem}</p>}
       </div>
@@ -302,7 +304,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
     </div>
 
     {forkConfirm && <Modal title="保存会复制出新剧本" onClose={() => setForkConfirm(false)} footer={<>
-      <button type="button" className="button button--ghost" onClick={() => setForkConfirm(false)}>取消</button>
+      <button type="button" className="button button--ghost" onClick={() => setForkConfirm(false)}>{t('取消')}</button>
       <button type="button" className="button button--primary" disabled={busy} onClick={() => { setForkConfirm(false); void run(async () => {
         const saved = await scriptsApi.update(script!.id, request());
         notify('已保存为新剧本', 'success');
@@ -314,7 +316,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
     </Modal>}
 
     {deleteConfirm && script && <Modal title="从剧本库中移除" onClose={() => setDeleteConfirm(false)} footer={<>
-      <button type="button" className="button button--ghost" onClick={() => setDeleteConfirm(false)}>取消</button>
+      <button type="button" className="button button--ghost" onClick={() => setDeleteConfirm(false)}>{t('取消')}</button>
       <button type="button" className="button button--danger" disabled={busy} onClick={remove}>确认移除</button>
     </>}>
       {local ? <p>将删除本机的「{script.name}」及其草稿，无法恢复。</p> : script.refCount > 1

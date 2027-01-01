@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import type { CardBackDto } from '@ticktale/protocol';
 import { BUILT_IN_CARD_BACK } from '../../shared/cardBack';
 import { AssetOptions, createAssetSaveError } from './AssetOptions';
@@ -14,8 +15,9 @@ export function CardBackOptions({ cardBacks, selected, busy, onChoose, limit }: 
   cardBacks: readonly CardBackDto[]; selected: string | null; busy: boolean;
   onChoose(next: string | null): void; limit?: number;
 }) {
+  const { t } = useCopy();
   return <AssetOptions items={cardBacks} selected={selected} busy={busy} onChoose={onChoose} limit={limit}
-    prefix="card-back" groupLabel="卡背" nativeLabel="内置卡背" emptyText="管理员还没有上传可用的卡背。"
+    prefix="card-back" groupLabel={t('卡背')} nativeLabel={t('内置卡背')} emptyText={t('管理员还没有上传可用的卡背。')}
     renderNativePreview={() => <img src={BUILT_IN_CARD_BACK} alt="" loading="lazy" />}
     renderItemPreview={cardBack => <img src={cardBack.url} alt="" loading="lazy" />} />;
 }

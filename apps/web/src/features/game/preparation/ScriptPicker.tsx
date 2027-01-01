@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { BookOpen, Check, ChevronRight } from 'lucide-react';
 import { publicRoleAssetId } from '@ticktale/content/roles';
@@ -70,6 +71,7 @@ function currentOption(script: RoomSnapshot['script'], byId: Map<string, Option>
 }
 
 export function ScriptPicker(props: PickerProps) {
+  const { t, english, scriptName, label } = useCopy();
   const { snapshot, disabled, library, libraryError, onSelect, onSaved, guest } = props;
   const current = snapshot.script;
   const preset = current && scriptById(current.id);
@@ -84,7 +86,7 @@ export function ScriptPicker(props: PickerProps) {
   const needle = query.trim().toLowerCase();
   const matches = options.filter(option => (filter !== 'favorites' || favorites.ids?.includes(option.id))
     && (filter !== 'mine' || !option.preset)
-    && (option.name.toLowerCase().includes(needle) || option.preset?.originalName?.toLowerCase().includes(needle)));
+    && (option.name.toLowerCase().includes(needle) || scriptName(option.id, option.name).toLowerCase().includes(needle) || option.preset?.originalName?.toLowerCase().includes(needle)));
   function showAll() {
     setQuery('');
     setFilter('all');
@@ -96,62 +98,64 @@ export function ScriptPicker(props: PickerProps) {
     setPage(undefined);
     onSelect(script);
   }
-  const details = current && <button type="button" className="text-button pick-info" aria-label="查看本局剧本详情" onClick={() => setPage('info')}>
-    <BookOpen size={15} />本局详情
+  const currentTitle = current ? english && preset?.originalName ? preset.originalName : scriptName(current.id, current.name) : undefined;
+  const details = current && <button type="button" className="text-button pick-info" aria-label={t('查看本局剧本详情')} onClick={() => setPage('info')}>
+    <BookOpen size={15} />{t('本局详情')}
   </button>;
   return <>
     <section className="game-section pick-quick">
       <button type="button" className={current ? 'pick-current' : 'pick-current pick-current--empty'}
-        aria-label="选择剧本" aria-haspopup="dialog" aria-description={current?.name} title={current?.name} onClick={showAll}>
+        aria-label={t('选择剧本')} aria-haspopup="dialog" aria-description={currentTitle} title={currentTitle} onClick={showAll}>
         {current ? <>
           <img src={preset?.icon ?? CUSTOM_SCRIPT_ICON} alt="" />
-          <span><strong>{current.name}</strong>
-            <small>{!preset && '自定义 · '}{playerRange(current.minPlayers, current.maxPlayers)}</small>
+          <span><strong>{currentTitle}</strong>
+            <small>{!preset && t('自定义 · ')}{playerRange(current.minPlayers, current.maxPlayers)}</small>
           </span>
-        </> : <><BookOpen size={20} /><span>选择剧本</span></>}
+        </> : <><BookOpen size={20} /><span>{t('选择剧本')}</span></>}
         <ChevronRight size={17} aria-hidden="true" />
       </button>
       <RoomScriptTools snapshot={snapshot} guest={guest} disabled={disabled} onSelect={onSelect} onSaved={onSaved} />
       {props.mode === 'ai' && snapshot.script && (snapshot.seats.length < snapshot.script.minPlayers || snapshot.seats.length > snapshot.script.maxPlayers) &&
-        <p className="muted" role="status">本剧本适合 {snapshot.script.minPlayers}–{snapshot.script.maxPlayers} 人，请调整座位人数。</p>}
+        <p className="muted" role="status">{english ? `Adjust the seat count to ${snapshot.script.minPlayers}–${snapshot.script.maxPlayers} players.` : <>本剧本适合 {snapshot.script.minPlayers}–{snapshot.script.maxPlayers} 人，请调整座位人数。</>}</p>}
     </section>
-    {page === 'info' && <Modal title="本局剧本" onClose={() => setPage('all')}>
+    {page === 'info' && <Modal title={t('本局剧本')} onClose={() => setPage('all')}>
       <ScriptInfo snapshot={snapshot} selection={null} choose={() => {}} />
     </Modal>}
-    {page === 'all' && <Modal title="选择剧本" onClose={() => setPage(undefined)}>
+    {page === 'all' && <Modal title={t('选择剧本')} onClose={() => setPage(undefined)}>
       <div className="pick-dialog pick-browse">
         <div className="pick-search">
-          <label className="field"><input type="search" placeholder="搜索剧本名" aria-label="搜索剧本名"
+          <label className="field"><input type="search" placeholder={t('搜索剧本名')} aria-label={t('搜索剧本名')}
             value={query} onChange={event => setQuery(event.target.value)} /></label>
           {guest && !library?.length && !selected && details}
         </div>
         {(!guest || !!library?.length) && <div className="pick-filters">
           {filters.filter(item => !guest || item.id !== 'favorites').map(item => <button key={item.id} type="button" className="pick-filter"
             aria-pressed={filter === item.id} disabled={item.id === 'favorites' && !favorites.ids}
-            onClick={() => setFilter(item.id)}>{guest && item.id === 'mine' ? '本机剧本' : item.label}</button>)}
+            onClick={() => setFilter(item.id)}>{guest && item.id === 'mine' ? t('本机剧本') : label(item.label)}</button>)}
           {details}
         </div>}
         <div className="pick-results" key={`${filter}-${needle}`}>
-          {!guest && !library && !libraryError && <p className="muted">正在读取剧本库…</p>}
-          {favorites.error && <p className="muted" role="status">{favorites.error}<button type="button" className="text-button" onClick={favorites.retry}>重试</button></p>}
-          {libraryError && <p className="muted">剧本库读取失败：{libraryError}</p>}
+          {!guest && !library && !libraryError && <p className="muted">{t('正在读取剧本库…')}</p>}
+          {favorites.error && <p className="muted" role="status">{favorites.error}<button type="button" className="text-button" onClick={favorites.retry}>{t('重试')}</button></p>}
+          {libraryError && <p className="muted">{t('剧本库读取失败：')}{libraryError}</p>}
           {filter === 'mine' && !needle && library?.length === 0
-            ? <p className="muted">剧本库暂无剧本，可在剧本工坊新建或按 id 导入。</p>
+            ? <p className="muted">{t('剧本库暂无剧本，可在剧本工坊新建或按 id 导入。')}</p>
             : filter === 'favorites' && !needle && favorites.ids?.length === 0
-              ? <p className="muted">还没有收藏。点剧本卡片上的星标即可收藏。</p>
-              : !matches.length && (guest || library) && <p className="muted">暂无匹配的剧本</p>}
+              ? <p className="muted">{t('还没有收藏。点剧本卡片上的星标即可收藏。')}</p>
+              : !matches.length && (guest || library) && <p className="muted">{t('暂无匹配的剧本')}</p>}
           <div className="pick-grid">
             {matches.map(option => {
               const active = option.id === selectedId;
-              const range = option.unavailable ? '暂不可用' : playerRange(option.minPlayers, option.maxPlayers);
+              const title = english && option.preset?.originalName ? option.preset.originalName : scriptName(option.id, option.name);
+              const range = option.unavailable ? t('暂不可用') : playerRange(option.minPlayers, option.maxPlayers);
               return <div key={option.id} className={active ? 'pick-card is-current' : 'pick-card'}>
                 <button className="pick-card__main" type="button" title={optionTitle(option)}
-                  aria-label={(active ? '当前剧本' : '选用') + option.name}
+                  aria-label={(active ? t('当前剧本') : t('选用')) + (english ? ' ' : '') + title}
                   aria-description={[option.unavailable || range, option.preset?.editionNote].filter(Boolean).join(' · ')}
                   aria-disabled={!active && option.unavailable ? true : undefined} disabled={disabled && !active}
                   onClick={() => choose(option)}>
                   <img src={option.icon} alt="" loading="lazy" decoding="async" />
-                  <span><strong>{option.name}</strong>
+                  <span><strong>{title}</strong>
                     <small>{active && <Check size={14} aria-hidden="true" />}{range}</small>
                   </span>
                 </button>

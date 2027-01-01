@@ -1,3 +1,4 @@
+import { useCopy, getCopy } from '../../../shared/i18n';
 import type { RoomTime } from '../roomTime';
 import { useEffect, useState } from 'react';
 import { ActionCardShell } from '../actions/ActionCardShell';
@@ -26,6 +27,7 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
   now: RoomTime;
   liveDialog?: { presentation?: RoomSnapshot['declarationPresentation']; onContinue(): void };
 }) {
+  const { t } = useCopy();
   const details = snapshot.declarationReviewDetails;
   const plan = details?.registrationPlan;
   const [submitted, setSubmitted] = useState(false);
@@ -42,15 +44,15 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
     && approved.review.day === details.day ? approved : undefined;
   const claim = publication?.claim ?? review?.claim ?? current?.review.claim;
   const actor = publication?.actor ?? review?.actor ?? details?.actor;
-  const actorLabel = actor ? playerName(actor, snapshot.seats.find(seat => seat.number === actor)?.name) : '玩家';
+  const actorLabel = actor ? playerName(actor, snapshot.seats.find(seat => seat.number === actor)?.name) : t('玩家');
   const role = declarationRole(liveDialog ? claim : review?.claim, details?.ability);
   const meta = role && CLAIM_META[role];
   const subtitle = liveDialog && meta ? ('recordingTiming' in meta ? meta.recordingTiming : meta.timing)
-    : `${actorLabel} · 第 ${review?.day ?? details?.day ?? snapshot.round} 天`;
+    : `${actorLabel} · ${getCopy().phase(false, review?.day ?? details?.day ?? snapshot.round)}`;
   const header = <div className="action-shell__role">
     <ActionIcon roleId={role} size={56} />
     <div className="action-shell__identity">
-      <h3>{liveDialog && role ? <RoleName id={role} /> : meta?.title ?? '白天行动'}</h3>
+      <h3>{liveDialog && role ? <RoleName id={role} /> : meta ? getCopy().label(meta.title) : t('白天行动')}</h3>
       <span className="action-shell__source">{subtitle}</span>
     </div>
   </div>;
@@ -66,13 +68,13 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
       : processingAction;
     return <ActionCard key={processingAction.id} action={action} snapshot={snapshot} host send={send} begin={begin} now={now} />;
   }
-  const prompt = claim ? meta?.review.replace('{role}', declaredFormula(claim)?.name ?? '').replace('{actor}', () => actorLabel) ?? '这名玩家声明：' : null;
+  const prompt = claim ? (meta && getCopy().label(meta.review).replace('{role}', getCopy().label(declaredFormula(claim)?.name ?? '')).replace('{actor}', () => actorLabel)) ?? getCopy().label('这名玩家声明：') : null;
   const choice = claim && <DeclarationContent claim={claim} seats={snapshot.seats} />;
   if (publication && liveDialog) {
     return <ActionCardShell viewer="storyteller" className="declaration-review declaration-review--published"
       header={header} abilityRoleId={role} prompt={role === 'Geling' ? '歌伶邀请全场报名。' : prompt} choice={choice}
       effects={<p role="status">{declarationResultText(snapshot, publication) || '声明已公开'}</p>}
-      footer={<button type="button" className="button button--primary" onClick={liveDialog.onContinue}>继续</button>} />;
+      footer={<button type="button" className="button button--primary" onClick={liveDialog.onContinue}>{t('继续')}</button>} />;
   }
   const { note, result, options } = declarationRulings(snapshot, role, settling ? undefined : review?.claim);
   const blocked = submitted || remoteWriteBlocked(snapshot) || settling;
@@ -95,10 +97,10 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
     hasEffects={!!note}
     effects={<p>{note ?? formatActionCopy('host.no.effects')}</p>}
     footer={!settling && review ? <div className="action-shell__footer-actions">
-      <button type="button" className="button button--secondary" disabled={blocked} onClick={() => answer()}>驳回</button>
+      <button type="button" className="button button--secondary" disabled={blocked} onClick={() => answer()}>{t('驳回')}</button>
       {options.map(option => <button key={option.label} type="button" className="button button--primary"
-        disabled={blocked || preparing} onClick={() => answer(option)}>{option.label}</button>)}
-    </div> : <p role="status" className="action-shell__status--muted">等待声明结果</p>} />;
+        disabled={blocked || preparing} onClick={() => answer(option)}>{getCopy().label(option.label)}</button>)}
+    </div> : <p role="status" className="action-shell__status--muted">{t('等待声明结果')}</p>} />;
 }
 
 type Registration = NonNullable<DecisionDto['registration']>;
@@ -152,9 +154,10 @@ function DeclarationRegistrationCard({ action, snapshot, send, header, role, reg
   action: NightAction; snapshot: RoomSnapshot; send: SendCommand; header: React.ReactNode; registration: Registration;
   ruling: { prompt: string; note?: string; options: RegistrationButton[] };
 }) {
+  const { t } = useCopy();
   const submission = useActionSubmission(action, snapshot);
-  return <ActionCardShell viewer="storyteller" className="declaration-review" header={header} abilityRoleId={role} prompt={ruling.prompt}
-    choice={<ChoiceResultCard label="判定目标" playerIds={[String(registration.player)]} seats={snapshot.seats}
+  return <ActionCardShell viewer="storyteller" className="declaration-review" header={header} abilityRoleId={role} prompt={getCopy().label(ruling.prompt)}
+    choice={<ChoiceResultCard label={t('判定目标')} playerIds={[String(registration.player)]} seats={snapshot.seats}
       roleIds={registration.comparedRole ? [journalRoleId(registration.comparedRole)] : []} />}
     hasEffects={!!ruling.note}
     effects={<p>{ruling.note ?? formatActionCopy('host.no.effects')}</p>}

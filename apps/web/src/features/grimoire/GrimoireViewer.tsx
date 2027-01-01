@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, Check, ChevronDown, ChevronLeft, EyeOff, ScrollText, UsersRound } from 'lucide-react';
@@ -10,6 +11,7 @@ import './grimoire.css';
 function GrimoireLog({ book, names, filter, showAll }: {
   book: ViewedBook; names: PlayerNames; filter?: number; showAll(): void;
 }) {
+  const { t } = useCopy();
   const status = grimoireStatus(book, names, filter);
   const groups = grimoireGroups(book, names, filter);
   const seatRoles = new Map(book.players.flatMap(row => row.role ? [[row.seat, row.role] as const] : []));
@@ -19,7 +21,7 @@ function GrimoireLog({ book, names, filter, showAll }: {
       <ChevronLeft size={16} />全部日志　/　{playerName(filter, names.find(item => item.number === filter)?.name)}
     </button>}
     {status.length > 0 && <section className="grimoire-log">
-      <h3>当前状态</h3>
+      <h3>{t('当前状态')}</h3>
       {status.map((line, index) => <p key={index} className="grimoire-line">
         <GameText text={line} seats={names} factions={factions} seatRoles={seatRoles} />
       </p>)}
@@ -30,7 +32,7 @@ function GrimoireLog({ book, names, filter, showAll }: {
         <GameText text={row.text} seats={names} factions={row.factions} seatRoles={row.seatRoles} />
       </p>)}
     </details>)}
-    {!groups.length && !status.length && <p className="grimoire-empty">{filter ? '暂无相关日志' : '暂无可展示的日志'}</p>}
+    {!groups.length && !status.length && <p className="grimoire-empty">{filter ? t('暂无相关日志') : t('暂无可展示的日志')}</p>}
   </div>;
 }
 
@@ -42,6 +44,7 @@ type Props = { book: ViewedBook; names: PlayerNames; night: number; onFinish(): 
 );
 
 export function GrimoireViewer({ book, names, night, handoff, onCover, onFinish, blocked }: Props) {
+  const { t } = useCopy();
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [page, setPage] = useState<Page>(handoff ? 'handoff' : 'seats');
@@ -77,7 +80,7 @@ export function GrimoireViewer({ book, names, night, handoff, onCover, onFinish,
     };
   }, [page, handoff, onCover, onFinish]);
 
-  return createPortal(<dialog className="grimoire-viewer" data-phase="night" ref={dialog} aria-label="魔典"
+  return createPortal(<dialog className="grimoire-viewer" data-phase="night" ref={dialog} aria-label={t('魔典')}
     onCancel={event => {
       event.preventDefault();
       if (reading) cover();
@@ -85,10 +88,10 @@ export function GrimoireViewer({ book, names, night, handoff, onCover, onFinish,
     }}>
     {reading ? <>
       <header className="grimoire-header">
-        <div className="grimoire-title"><BookOpen size={23} /><h1>魔典</h1><small>第 {night} 夜</small></div>
-        <button type="button" onClick={cover}><EyeOff size={17} />遮屏</button>
+        <div className="grimoire-title"><BookOpen size={23} /><h1>{t('魔典')}</h1><small>第 {night} 夜</small></div>
+        <button type="button" onClick={cover}><EyeOff size={17} />{t('遮屏')}</button>
       </header>
-      <nav className="grimoire-tabs" role="tablist" aria-label="魔典内容">
+      <nav className="grimoire-tabs" role="tablist" aria-label={t('魔典内容')}>
         {tabs.map(({ id: tab, label, icon: Icon }) => <button key={tab} type="button" role="tab"
           id={id + tab} aria-controls={id} aria-selected={page === tab}
           onClick={() => { setFilter(undefined); setPage(tab); }}><Icon size={18} />{label}</button>)}
@@ -99,23 +102,23 @@ export function GrimoireViewer({ book, names, night, handoff, onCover, onFinish,
           : <GrimoireLog key={filter} book={book} names={names} filter={filter} showAll={() => setFilter(undefined)} />}
       </section>
       <footer><button type="button" className="grimoire-cta" disabled={blocked} onClick={finish}>
-        <Check size={20} />查看完毕
+        <Check size={20} />{t('查看完毕')}
       </button></footer>
     </> : <>
       {handoff && page !== 'finished' && <button type="button" className="grimoire-handoff-exit" onClick={finish}>
-        {page === 'handoff' ? '取消交接' : '交还说书人'}
+        {page === 'handoff' ? t('取消交接') : t('交还说书人')}
       </button>}
       <div className="grimoire-intro">
         <div className="grimoire-emblem"><EyeOff size={48} strokeWidth={1.35} /></div>
-        <h2>{page === 'handoff' ? `请交给 ${book.actorSeat} 号玩家` : '已遮屏'}</h2>
-        {handoff && page !== 'finished' && <p>确认只有你能看到屏幕后再打开。</p>}
+        <h2>{page === 'handoff' ? `请交给 ${book.actorSeat} 号玩家` : t('已遮屏')}</h2>
+        {handoff && page !== 'finished' && <p>{t('确认只有你能看到屏幕后再打开。')}</p>}
       </div>
       <footer>
         {handoff && page !== 'finished' ? <button type="button" className="grimoire-cta"
           onClick={() => { setFilter(undefined); setPage('seats'); }}>
-          <BookOpen size={20} />{page === 'handoff' ? '查看魔典' : '继续查看'}
+          <BookOpen size={20} />{page === 'handoff' ? t('查看魔典') : t('继续查看')}
         </button> : <button type="button" className="grimoire-cta" disabled={blocked}
-          onClick={page === 'finished' ? finish : cover}>{page === 'finished' ? '查看完毕' : '返回行动卡'}</button>}
+          onClick={page === 'finished' ? finish : cover}>{page === 'finished' ? t('查看完毕') : t('返回行动卡')}</button>}
       </footer>
     </>}
   </dialog>, document.body);

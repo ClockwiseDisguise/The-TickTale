@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { CompactPicker } from '../../shared/ui/CompactControls';
 import { useRef, useState } from 'react';
@@ -57,6 +58,7 @@ function useAppearanceChoice<T extends string | null>({ patch, current, loaded =
 export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate(profile: UserProfile): void; notify: Notify;
 }) {
+  const { t } = useCopy();
   const compact = useViewportMatch(compactViewportQuery);
   const frames = useLiveCatalog(loadFrames, '暂时无法读取头像框列表，请重试。');
   const themes = useLiveCatalog(loadThemes, '暂时无法读取气泡主题列表，请重试。');
@@ -109,18 +111,18 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
 
   return <div className="settings-appearance">
     <div className="settings-panel-header">
-      <h2>装扮</h2>
-      <p>装扮随账号保存，换设备登录后仍然生效。</p>
+      <h2>{t('装扮')}</h2>
+      <p>{t('装扮随账号保存，换设备登录后仍然生效。')}</p>
     </div>
     <section className="settings-section" aria-labelledby="settings-avatar-title">
-      <div className="settings-section__heading"><h3 id="settings-avatar-title"><UserRound size={16} />头像</h3></div>
+      <div className="settings-section__heading"><h3 id="settings-avatar-title"><UserRound size={16} />{t('头像')}</h3></div>
       <div className="settings-avatar-row">
         <FramedAvatar profile={profile} frame={equippedFrame} size={compact ? 44 : 84} />
         <div className="settings-avatar-row__body">
-          <p className="settings-section__note">JPG / PNG / GIF / WebP，最大 8MB；保存时会自动裁剪并压缩。</p>
-          <button type="button" className="button button--secondary button--small" onClick={() => fileInput.current?.click()}><Camera size={15} />更换头像</button>
+          <p className="settings-section__note">{t('JPG / PNG / GIF / WebP，最大 8MB；保存时会自动裁剪并压缩。')}</p>
+          <button type="button" className="button button--secondary button--small" onClick={() => fileInput.current?.click()}><Camera size={15} />{t('更换头像')}</button>
         </div>
-        <input ref={fileInput} type="file" className="sr-only" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="选择头像图片"
+        <input ref={fileInput} type="file" className="sr-only" accept="image/jpeg,image/png,image/gif,image/webp" aria-label={t('选择头像图片')}
           onChange={event => {
             const file = event.target.files?.[0];
             if (file) { const error = validateAvatar(file); if (error) notify(error, 'error'); else setCropFile(file); }
@@ -129,19 +131,19 @@ export function AppearanceSettings({ profile, transport, onUpdate, notify }: {
       </div>
     </section>
 
-    <CompactPicker title="头像框" icon={<Frame size={16} />} busy={frameBusy} loadingLabel="正在读取头像框…"
+    <CompactPicker title={t('头像框')} icon={<Frame size={16} />} busy={frameBusy} loadingLabel="正在读取头像框…"
       note="头像框会叠加在头像外圈，房间内所有人可见。" error={frames.items === null ? frames.error : ''}
       onRetry={frames.reload} capacity={FRAME_LIMIT} total={frames.items ? frames.items.length + 1 : undefined}
       renderOptions={compact => <AvatarFrameOptions profile={profile} frames={frames.items ?? []} selected={frameSelected}
         busy={frameBusy} onChoose={next => void chooseFrame(next)} limit={compact ? FRAME_LIMIT : undefined} />} />
 
-    <CompactPicker title="气泡主题" icon={<MessageCircleHeart size={16} />} busy={themeBusy} loadingLabel="正在读取气泡主题…"
+    <CompactPicker title={t('气泡主题')} icon={<MessageCircleHeart size={16} />} busy={themeBusy} loadingLabel="正在读取气泡主题…"
       note="选中的气泡会出现在你发送的每条消息上，房间内所有人可见。" error={themes.items === null ? themes.error : ''}
       onRetry={themes.reload} capacity={THEME_LIMIT} total={themes.items ? themes.items.length + 1 : undefined}
       renderOptions={compact => <BubbleThemeOptions themes={themes.items ?? []} selected={themeSelected}
         busy={themeBusy} onChoose={next => void chooseTheme(next)} limit={compact ? THEME_LIMIT : undefined} />} />
 
-    <CompactPicker title="卡背" icon={<Layers size={16} />} busy={cardBackBusy} loadingLabel="正在读取卡背…"
+    <CompactPicker title={t('卡背')} icon={<Layers size={16} />} busy={cardBackBusy} loadingLabel="正在读取卡背…"
       note="卡背盖在发牌时的身份牌背面；未选择时使用内置卡背。" error={cardBacks.items === null ? cardBacks.error : ''}
       onRetry={cardBacks.reload} capacity={CARD_BACK_LIMIT} total={cardBacks.items ? cardBacks.items.length + 1 : undefined}
       renderOptions={compact => <CardBackOptions cardBacks={cardBacks.items ?? []} selected={cardBackSelected}

@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import { useEffect, useState } from 'react';
@@ -29,6 +30,7 @@ function formatDraftValue(
 }
 
 export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: Props) {
+  const { t } = useCopy();
   const live = useLive();
   const decision = action.decision!;
   const group = decision.group;
@@ -80,7 +82,7 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
   const submitButton = !host || decision.canAnswer ? (
     <button type="button" className="button button--primary button--wide"
       data-selection-submit disabled={!canSubmit} onClick={submitChoice}>
-      <Check size={16} />{mutable && hasDraft ? '更新选择' : '确认选择'}
+      <Check size={16} />{mutable && hasDraft ? '更新选择' : t('确认选择')}
     </button>
   ) : undefined;
 
@@ -97,7 +99,7 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
       ) : (
         <PlayerSelection snapshot={snapshot} begin={begin} eligible={action.eligiblePlayers}
           selected={playerPick ? [playerPick] : []} count={1} min={1}
-          label="选择一名玩家" title={decision.prompt || '选择一名玩家'} decisionId={action.id}
+          label={t('选择一名玩家')} title={decision.prompt || t('选择一名玩家')} decisionId={action.id}
           disabled={blocked} onChange={([id]) => setPlayerPick(id ?? '')} />
       ))}
       {host && !decision.canAnswer && !drafts.length && (
@@ -111,7 +113,7 @@ export function GroupChoiceAction({ action, snapshot, begin, send, host, now }: 
         </p>
       )}
       {drafts.length > 0 && (
-        <div className="group-choice__drafts" aria-label="当前群体选择状态">
+        <div className="group-choice__drafts" aria-label={t('当前群体选择状态')}>
           {drafts.map(item => {
             const seat = snapshot.seats.find(s => s.number === item.seat);
             const label = seat ? playerName(seat.number, seat.name) : `${item.seat}号`;

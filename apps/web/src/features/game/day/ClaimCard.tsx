@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
@@ -31,6 +32,7 @@ type ClaimInput<T = Exclude<DayClaimCommand, { type: 'privateVisit' }>> = T exte
 /** Both the table dialog and an owned ability submit the same declaration.
  * Only the script entry offers bluff formulas. A modal cannot use the table behind it. */
 export function ClaimCard(props: Props) {
+  const { t } = useCopy();
   const { snapshot, role, recording, send } = props;
   const script = props.entry === 'script';
   const begin = props.entry === 'ability' ? props.begin : undefined;
@@ -59,8 +61,8 @@ export function ClaimCard(props: Props) {
     }
   }, [finished, error, commandFailure, snapshot.dayStage, attempt, role]);
 
-  const reason = recording?.busy ? '正在记录…' : snapshot.paused ? '对局暂停中，请稍等。'
-    : snapshot.network.busy ? '正在处理…' : remoteWriteBlocked(snapshot) ? '请等连接恢复后再试。'
+  const reason = recording?.busy ? t('正在记录…') : snapshot.paused ? '对局暂停中，请稍等。'
+    : snapshot.network.busy ? t('正在处理…') : remoteWriteBlocked(snapshot) ? '请等连接恢复后再试。'
     : snapshot.pendingDeclaration || snapshot.pendingDeclarationReview ? '请等上一条声明结束。'
     : unavailableReason(snapshot, role, !!recording);
   const disabled = !!reason || !!attempt?.submitted;
@@ -74,7 +76,7 @@ export function ClaimCard(props: Props) {
   let command: ClaimInput | undefined;
 
   if (role === 'Gossip') {
-    choice = <label className="game-field"><span>公开声明内容</span>
+    choice = <label className="game-field"><span>{t('公开声明内容')}</span>
       <textarea rows={3} maxLength={512} value={statement} disabled={disabled} onChange={event => setStatement(event.target.value)}
         placeholder="例如：今天有两名玩家中毒。" /></label>;
     if (statement.trim()) command = { type: 'publicClaim', text: statement.trim() };
@@ -109,7 +111,7 @@ export function ClaimCard(props: Props) {
       </div>}
       {begin ? <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} selected={eligible.includes(target) ? [target] : []}
         label={title} disabled={disabled} onChange={([id]) => setTarget(id ?? '')} />
-        : <DaySeats seats={seats} label="选择目标玩家" eligible={eligible} selected={[target]} disabled={disabled}
+        : <DaySeats seats={seats} label={t('选择目标玩家')} eligible={eligible} selected={[target]} disabled={disabled}
             single onPick={id => setTarget(id === target ? '' : id)} />}
     </>;
     if (eligible.includes(target)) {
@@ -134,7 +136,7 @@ export function ClaimCard(props: Props) {
   return <DayForm role={role} headerRole={own} recording={recording}
     timing={recording && 'recordingTiming' in meta ? meta.recordingTiming : meta.timing}
     prompt={<>{own && own !== role && <span className="action-shell__ability-lead">你正在使用<RoleName id={role} />的能力，</span>}{prompt}</>}
-    footer={attempt?.submitted && !script ? <p role="status" className="action-shell__status--muted">已提交</p>
+    footer={attempt?.submitted && !script ? <p role="status" className="action-shell__status--muted">{t('已提交')}</p>
       : <button type="button" className="button button--primary button--wide" data-selection-submit disabled={disabled || !command} onClick={submit}>
           <Check size={16} />{label}
         </button>}>

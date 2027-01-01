@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, type RefObject } from 'react';
 import { CirclePlus, UserPlus } from 'lucide-react';
 import { extraRoleById } from '../../../shared/roles/roomCatalog';
@@ -7,6 +8,7 @@ import type { TableControls } from './useTableExtras';
 import './table.css';
 
 export function TableBadges({ controls }: { controls: TableControls }) {
+  const { t } = useCopy();
   const { table, selection, busy, manager, open, manage, send } = controls;
   const shown = table.fabled.slice(0, table.fabled.length <= 3 ? 3 : 2);
   const pending = !!table.requests?.length;
@@ -29,7 +31,7 @@ export function TableBadges({ controls }: { controls: TableControls }) {
       disabled={busy || !!selection || (!table.requested && !table.canRequest)}
       aria-label={table.requested ? '已申请成为旅行者，点击撤回申请' : '申请成为旅行者'}
       onClick={() => send({ type: 'tableAction', action: { kind: table.requested ? 'withdraw' : 'request' } })}>
-      <UserPlus size={15} />{table.requested ? '撤回申请' : '申请旅行者'}
+      <UserPlus size={15} />{table.requested ? t('撤回申请') : '申请旅行者'}
     </button>}
   </div>;
 }

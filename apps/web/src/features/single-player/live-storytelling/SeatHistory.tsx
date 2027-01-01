@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Eye, Moon, Sun } from 'lucide-react';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
@@ -47,13 +48,14 @@ export function SeatHistoryDialog({ directSeatId, snapshot, close, renderActions
   directSeatId?: string; snapshot: RoomSnapshot; close(): void;
   renderActions?(seat: Seat): ReactNode;
 }) {
+  const { t } = useCopy();
   const live = useLive()!;
   const [pickedSeatId, setPickedSeatId] = useState<string>();
   const seatId = pickedSeatId ?? directSeatId;
   const players = snapshot.seats.filter(seat => seat.playerId).sort((a, b) => a.number - b.number);
   const seat = players.find(player => player.id === seatId);
   const setup = snapshot.phase === 'setup';
-  const title = seat ? playerName(seat.number, seat.name) + (setup ? '' : ' · 信息回看') : '选择玩家';
+  const title = seat ? playerName(seat.number, seat.name) + (setup ? '' : ' · 信息回看') : t('选择玩家');
   // 每行最多五席，尽量均分，避免六人桌单独留下一人。
   const rows = Math.ceil(players.length / 5);
   const columns = rows ? Math.ceil(players.length / rows) : 1;
@@ -73,6 +75,7 @@ export function SeatHistoryDialog({ directSeatId, snapshot, close, renderActions
 }
 
 function SeatHistory({ seat, snapshot }: { seat: Seat; snapshot: RoomSnapshot }) {
+  const { t } = useCopy();
   const { read, isShielded } = useLive()!;
   const [entries, setEntries] = useState<Presentation[]>();
   const [error, setError] = useState('');
@@ -95,12 +98,12 @@ function SeatHistory({ seat, snapshot }: { seat: Seat; snapshot: RoomSnapshot })
   const day = snapshot.phase === 'day';
   return <div className="seat-history">
     {error ? <div role="alert">{error} <button type="button" className="text-button"
-      onClick={() => { setError(''); setAttempt(value => value + 1); }}>重试</button></div>
-      : !entries ? <p role="status">正在读取…</p> : <>
+      onClick={() => { setError(''); setAttempt(value => value + 1); }}>{t('重试')}</button></div>
+      : !entries ? <p role="status">{t('正在读取…')}</p> : <>
         {identity && role && <div className="seat-history__role">
           <RoleIcon role={role} size={44} />
           <div><h3 data-visitor={role.category === 'traveler' ? identity.alignment : undefined}>{role.name}</h3>
-            <span>{identity.alignment === 'evil' ? '邪恶阵营' : '善良阵营'}</span></div>
+            <span>{identity.alignment === 'evil' ? t('邪恶阵营') : t('善良阵营')}</span></div>
           <ShowInformation identity seat={seat.number} />
         </div>}
         {role?.category === 'traveler' && <p className="extras-history-ability">{role.text}</p>}

@@ -1,3 +1,4 @@
+import { useCopy, getCopy } from '../../../shared/i18n';
 import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import { useMemo, useState } from 'react';
@@ -19,6 +20,23 @@ import { informationOverrideNote, informationPlanEffects, teamName, truthfulPlan
 
 /** Ask what to send, without requiring the storyteller to select a true statement. */
 function constrainedPrompt(message: GameInformation, role: string, name: (seat: number) => string): string {
+  const copy = getCopy();
+  if (copy.english) {
+    const character = copy.label(role);
+    switch (message.type) {
+      case 'demonAmongTwo': return 'Is either ' + message.players.map(player => name(player.seat)).join(' or ') + ' the Demon?';
+      case 'sameAlignment': return 'Do ' + message.players.map(player => name(player.seat)).join(' and ') + ' have the same alignment?';
+      case 'twoPlayersOneRole': return 'Which two players and which character will you show the ' + character + '?';
+      case 'playerRole': return 'Which character will you show the ' + character + ' for ' + name(message.player.seat) + '?';
+      case 'executedRole': case 'noExecutionToday': return 'What will you tell the ' + character + ' about today’s execution?';
+      case 'evilNeighborPairs': return 'How many pairs of evil neighbours will you show the Chef?';
+      case 'evilNeighborCount': return 'How many living evil neighbours will you show the Empath?';
+      case 'wokeCount': return 'How many of the two players woke due to their own ability?';
+      case 'demonVoted': return 'Did a Demon vote today?';
+      case 'minionNominated': return 'Did a Minion nominate today?';
+      default: return 'What will you tell the ' + character + '?';
+    }
+  }
   switch (message.type) {
     case 'bingbiPlayer': case 'stewardPlayer': case 'bountyHunterPlayer': case 'balloonistPlayer':
     case 'choirboyDemon': case 'puzzlemasterDemon': return `请选择一名要告诉${role}的玩家。`;
@@ -54,6 +72,7 @@ function constrainedPrompt(message: GameInformation, role: string, name: (seat: 
 
 /** Each message and registration variant is selected from the same server-owned plan. */
 export function InformationPlanAction({ action, snapshot, send, now, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: RoomTime; begin: BeginSelection }) {
+  const { t, english } = useCopy();
   const live = useLive();
   const form = action.decision?.informationPlan;
   const filter = action.decision?.informationPlanFilter;
@@ -77,12 +96,12 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const name = (number: number) => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name);
   const roleName = (id: string) => snapshot.roles.find(role => role.id === id)?.name ?? roleById(id)?.name ?? journalRoleName(id);
   if (filter) return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted}
-    description={`这次把${name(filter.targetSeat)}视为什么${filter.reading === 'alignment' ? '阵营' : '身份'}？`}
-    footer={<button className="button button--primary" disabled={submission.blocked || candidateIndex === undefined} onClick={() => candidateIndex !== undefined && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: filter.planId, revision: filter.revision, queryId: filter.queryId, candidateIndex } }))}>确认行动</button>}>
-    {filter.reading === 'alignment' ? <RoundOptions label="本次判断" disabled={submission.blocked}
-      options={filter.candidates.map((candidate,index) => ({ id: String(index), alignment: candidate.alignment, label: candidate.alignment === 'good' ? '善良' : '邪恶' }))}
+    description={english ? `Which ${filter.reading === 'alignment' ? 'alignment' : 'character'} does ${name(filter.targetSeat)} register as?` : `这次把${name(filter.targetSeat)}视为什么${filter.reading === 'alignment' ? t('阵营') : '身份'}？`}
+    footer={<button className="button button--primary" disabled={submission.blocked || candidateIndex === undefined} onClick={() => candidateIndex !== undefined && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: filter.planId, revision: filter.revision, queryId: filter.queryId, candidateIndex } }))}>{t('确认行动')}</button>}>
+    {filter.reading === 'alignment' ? <RoundOptions label={t('本次判断')} disabled={submission.blocked}
+      options={filter.candidates.map((candidate,index) => ({ id: String(index), alignment: candidate.alignment, label: candidate.alignment === 'good' ? t('善良') : t('邪恶') }))}
       selected={candidateIndex === undefined ? undefined : String(candidateIndex)} onChange={id => setCandidate(Number(id))} />
-      : <fieldset className="action-radio-list"><legend>本次判断</legend>{filter.candidates.map((candidate, index) => <label key={index}><input type="radio" name={`${action.id}:filter`} checked={candidateIndex === index} disabled={submission.blocked} onChange={() => setCandidate(index)} /><span>{filter.reading === 'team' ? teamName[candidate.team] : `${roleName(candidate.role)} · ${teamName[candidate.team]}`}</span></label>)}</fieldset>}
+      : <fieldset className="action-radio-list"><legend>{t('本次判断')}</legend>{filter.candidates.map((candidate, index) => <label key={index}><input type="radio" name={`${action.id}:filter`} checked={candidateIndex === index} disabled={submission.blocked} onChange={() => setCandidate(index)} /><span>{filter.reading === 'team' ? teamName[candidate.team] : `${roleName(candidate.role)} · ${teamName[candidate.team]}`}</span></label>)}</fieldset>}
   </ActionFrame>;
   if (!form) return null;
   const option = form.plan.options.find(option => option.id === optionId);
@@ -99,24 +118,24 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const example = form.plan.options[0]?.message;
   const constrained = !!informationOverrideNote(reference) || reference && typeof reference === 'object' && 'reason' in reference && (reference.reason === 'vortox' || reference.reason === 'malady');
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} className="information-plan-action"
-    description={example?.type === 'demonAmongTwo' ? (live ? '其中有恶魔吗？' : constrainedPrompt(example, role, name)) : example?.type === 'wokeCount' && !constrained ? '请确认要告诉侍女的夜醒人数。'
+    description={example?.type === 'demonAmongTwo' ? (live ? t('其中有恶魔吗？') : constrainedPrompt(example, role, name)) : example?.type === 'wokeCount' && !constrained ? t('请确认要告诉侍女的夜醒人数。')
       : constrained && example ? constrainedPrompt(example, role, name) : undefined}
     specialEffects={planEffects.length > 0 ? <ul className="action-shell__effect-list">{planEffects.map((text, index) => <li key={index}><GameText text={text} seats={snapshot.seats} /></li>)}</ul> : undefined}
     footer={<button className="button button--primary" disabled={submission.blocked || !valid} data-selection-submit onClick={() => option && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(chosenVariant ? { registrationVariantId: chosenVariant } : {}) } }))}><DeliveryLabel /></button>}>
     <div className="action-plan-choice">
     {previewOnly ? null : tokenChoice ? <InformationPlanChoice options={form.plan.options} truth={truth} selected={option} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={submission.blocked} onChange={id => setOption(id)} /> : <>
-    {paginate && <label className="field"><span>搜索告知信息</span><input type="search" value={search} disabled={submission.blocked} placeholder="按玩家、角色或信息内容搜索" onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>}
-    <fieldset className="action-radio-list"><legend>实际告知</legend>{visible.map(({option:value,label}) => <label key={value.id}>
+    {paginate && <label className="field"><span>{t('搜索告知信息')}</span><input type="search" value={search} disabled={submission.blocked} placeholder={t('按玩家、角色或信息内容搜索')} onChange={event => {setSearch(event.target.value);setPage(0);}} /></label>}
+    <fieldset className="action-radio-list"><legend>{t('实际告知')}</legend>{visible.map(({option:value,label}) => <label key={value.id}>
       <input type="radio" name={`${action.id}:message`} disabled={submission.blocked} checked={option?.id === value.id}
-        aria-description={value === truth ? '真实结果' : undefined} onChange={() => setOption(value.id)} />
+        aria-description={value === truth ? t('真实结果') : undefined} onChange={() => setOption(value.id)} />
       <span>{label}</span>{value === truth && <TruthBadge />}
     </label>)}</fieldset>
-    {paginate && <nav className="information-plan__pagination" aria-label="信息候选分页"><p role="status">{filtered.length ? `第 ${page * 20 + 1}–${Math.min((page + 1) * 20,filtered.length)} 项，共 ${filtered.length} 项` : '没有匹配的信息，可修改关键词。'}{query && filtered.length > 0 && `（全部 ${labels.length} 项）`}</p><div className="button-row"><button className="button button--secondary" disabled={submission.blocked || page === 0} onClick={() => setPage(page - 1)}>上一页</button><button className="button button--secondary" disabled={submission.blocked || page + 1 >= pageCount} onClick={() => setPage(page + 1)}>下一页</button></div></nav>}
-    {option && paginate && <p>已选信息：{labels.find(value => value.option.id === option.id)?.label}</p>}
+    {paginate && <nav className="information-plan__pagination" aria-label={t('信息候选分页')}><p role="status">{filtered.length ? `第 ${page * 20 + 1}–${Math.min((page + 1) * 20,filtered.length)} 项，共 ${filtered.length} 项` : '没有匹配的信息，可修改关键词。'}{query && filtered.length > 0 && `（全部 ${labels.length} 项）`}</p><div className="button-row"><button className="button button--secondary" disabled={submission.blocked || page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</button><button className="button button--secondary" disabled={submission.blocked || page + 1 >= pageCount} onClick={() => setPage(page + 1)}>{t('下一页')}</button></div></nav>}
+    {option && paginate && <p>{t('已选信息：')}{labels.find(value => value.option.id === option.id)?.label}</p>}
     </>}
     {((showPreview && receipt) || example?.type === 'demonAmongTwo') && <>{!previewOnly && <div className="information-plan__divider" />}
       {receipt ? <InformationContent info={receipt} seats={snapshot.seats} showDescription={!!receipt.empty} />
-        : example?.type === 'demonAmongTwo' && <ChoiceResultCard label="告知预览" seats={snapshot.seats}
+        : example?.type === 'demonAmongTwo' && <ChoiceResultCard label={t('告知预览')} seats={snapshot.seats}
           playerIds={example.players.map(player => snapshot.seats.find(seat => seat.number === player.seat)?.id ?? String(player.seat))}
           roleIds={[]} messageType={example.type} awaitingValue />}
     </>}

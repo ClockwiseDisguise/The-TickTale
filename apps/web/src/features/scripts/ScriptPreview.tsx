@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useMemo } from 'react';
 import { ChevronRight, Swords, X } from 'lucide-react';
 import { scriptInteractions } from '../../shared/roles/scriptInteractions';
@@ -8,6 +9,7 @@ export function ScriptPreview({ roles, onRemove }: {
   roles: readonly string[];
   onRemove?(id: string): void;
 }) {
+  const { t } = useCopy();
   const grouped = useMemo(() => {
     const resolved = roles.map(workshopRole);
     return SCRIPT_CATEGORIES
@@ -60,7 +62,7 @@ export function ScriptPreview({ roles, onRemove }: {
 
         {jinxes.length > 0 && (
           <div className="script-preview__jinxes">
-            <h4><Swords size={14} aria-hidden="true" />相克规则<span>{jinxes.length}</span></h4>
+            <h4><Swords size={14} aria-hidden="true" />{t('相克规则')}<span>{jinxes.length}</span></h4>
             <ul>
               {jinxes.map(rule => {
                 const pair = rule.participantIds.map(id => workshopRole(id).name).join(' × ');

@@ -115,8 +115,9 @@ function shortLabel(item: MaintenanceNotice, now: number) {
 function Reminder({ state, item, stage }: {
   state: State; item: Notice; stage: string;
 }) {
+  const { t } = useCopy();
   const Icon = item.kind === 'maintenance' ? Wrench : Megaphone;
-  const label = item.kind === 'maintenance' ? shortLabel(item, state.now) : '重要公告';
+  const label = item.kind === 'maintenance' ? shortLabel(item, state.now) : t('重要公告');
   const planned = item.kind === 'maintenance' && item.outcome === 'planned';
   const finalRepeat = planned && item.startsAt > state.now && Number(stage) === reminderPolicyOf(item).repeatMinutes.at(-1);
   const text = planned ? item.summary : item.title;
@@ -128,8 +129,8 @@ function Reminder({ state, item, stage }: {
       <Icon size={16} aria-hidden="true" /><strong>{label}</strong>
       <span>{text}</span><ChevronRight size={15} aria-hidden="true" />
     </button>
-    {state.fallback && <button type="button" onClick={state.refresh} aria-label="重试连接"><RefreshCw size={15} /></button>}
-    <button type="button" aria-label="收起提醒" onClick={() => state.dismiss(item, stage)}><X size={16} /></button>
+    {state.fallback && <button type="button" onClick={state.refresh} aria-label={t('重试连接')}><RefreshCw size={15} /></button>}
+    <button type="button" aria-label={t('收起提醒')} onClick={() => state.dismiss(item, stage)}><X size={16} /></button>
   </div>;
 }
 

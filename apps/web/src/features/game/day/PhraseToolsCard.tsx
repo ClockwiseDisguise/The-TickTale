@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { isStoryteller, remoteWriteBlocked, type RoomSnapshot, type StorytellerPhraseTool } from '../model';
@@ -20,6 +21,7 @@ function livingPlayers(snapshot: RoomSnapshot): string[] {
 }
 
 export function MezephelesToolCard({ tool, snapshot, begin, send }: PanelProps & { tool: StorytellerPhraseTool }) {
+  const { t } = useCopy();
   const live = useLive();
   const [target, setTarget] = useState('');
   const [channel, setChannel] = useState<'public' | 'private'>('public');
@@ -56,11 +58,12 @@ export function MezephelesToolCard({ tool, snapshot, begin, send }: PanelProps &
     </>}
     hasEffects={false}
     effects={<p>{formatActionCopy('host.no.effects')}</p>}
-    footer={<button type="button" className="button button--primary" data-selection-submit disabled={blocked || !selected} onClick={submit}>记录发言</button>}
+    footer={<button type="button" className="button button--primary" data-selection-submit disabled={blocked || !selected} onClick={submit}>{t('记录发言')}</button>}
   /></div>;
 }
 
 export function YaggababbleToolCard({ tool, snapshot, begin, send }: PanelProps & { tool: StorytellerPhraseTool }) {
+  const { t } = useCopy();
   const [targets, setTargets] = useState<string[]>([]);
   const blocked = remoteWriteBlocked(snapshot);
   const eligible = livingPlayers(snapshot);
@@ -69,7 +72,7 @@ export function YaggababbleToolCard({ tool, snapshot, begin, send }: PanelProps 
   const validTargets = targets.filter(id => eligible.includes(id));
   const holder = snapshot.seats.find(seat => seat.id === tool.seatId);
   const source = isStoryteller(snapshot) ? snapshot.secretSeats.find(seat => seat.id === tool.seatId) : undefined;
-  const state = source?.poisoned ? '中毒' : source?.drunk ? '醉酒' : undefined;
+  const state = source?.poisoned ? t('中毒') : source?.drunk ? t('醉酒') : undefined;
   const disabled = blocked || !maximum || validTargets.length > maximum;
   return <div data-selection-form><ActionCardShell viewer="storyteller" abilityRoleId="Yaggababble"
     header={<div className="action-shell__role">

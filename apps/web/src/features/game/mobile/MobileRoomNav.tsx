@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, CircleEllipsis, ClipboardList, Gavel, Hand, MessagesSquare, ScrollText, UserRound, Users, X } from 'lucide-react';
 import { DoorClosedCog } from '../../../shared/ui/icons';
@@ -44,6 +45,7 @@ export function MobileRoomNav({ snapshot, seatView, current, unread, locked, pan
   onSelect(destination: Destination): void;
   onOpenJournal?(): void;
 }) {
+  const { t, label } = useCopy();
   const { main, more } = mobileRoomDestinations(snapshot, live);
   const [expanded, setExpanded] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -68,11 +70,11 @@ export function MobileRoomNav({ snapshot, seatView, current, unread, locked, pan
   }, [open]);
 
   function labelFor(destination: Destination, inMore = false) {
-    if (destination === 'table' && seatListActive(seatView, snapshot.seats.length)) return '长桌';
+    if (destination === 'table' && seatListActive(seatView, snapshot.seats.length)) return t('长桌');
     if (destination === 'settings' && snapshot.storytellerKind === 'ai') return 'AI 主持';
-    if (inMore && destination === 'vote') return '提名投票';
-    if (inMore && destination === 'logs') return '全局日志';
-    return labels[destination];
+    if (inMore && destination === 'vote') return t('提名投票');
+    if (inMore && destination === 'logs') return t('全局日志');
+    return label(labels[destination]);
   }
   const pending = {
     role: snapshot.phase === 'night' && !!snapshot.myAction && ['active', 'delegated'].includes(snapshot.myAction.status) && snapshot.myAction.canAnswer !== false && snapshot.myAction.decision?.canAnswer !== false,
@@ -86,7 +88,7 @@ export function MobileRoomNav({ snapshot, seatView, current, unread, locked, pan
     chat: unread,
   };
 
-  return <nav aria-label="房间主导航" className={`mobile-room-nav${main.length === 4 && !more ? ' mobile-room-nav--four' : ''}`}>
+  return <nav aria-label={t('房间主导航')} className={`mobile-room-nav${main.length === 4 && !more ? ' mobile-room-nav--four' : ''}`}>
     {activeIndex >= 0 && <span className="mobile-room-nav__indicator" aria-hidden="true"
       style={{ transform: `translateX(${activeIndex * 100}%)` }} />}
     {main.map(destination => {
@@ -102,7 +104,7 @@ export function MobileRoomNav({ snapshot, seatView, current, unread, locked, pan
     })}
     {more && <button ref={triggerRef} id={`${panelId}-mobile-more`} type="button" aria-expanded={open} aria-haspopup="dialog"
       aria-controls={sheetId} aria-current={visibleMore ? 'page' : undefined} disabled={locked} onClick={() => setExpanded(true)}>
-      <CircleEllipsis size={20} aria-hidden="true" /><span>{visibleMore ? labelFor(visibleMore, true) : '更多'}</span>
+      <CircleEllipsis size={20} aria-hidden="true" /><span>{visibleMore ? labelFor(visibleMore, true) : t('更多')}</span>
       {more.includes('vote') && pending.vote && <i className="mobile-room-nav__dot" aria-hidden="true" />}
     </button>}
     {open && <dialog ref={dialogRef} id={sheetId} className="mobile-room-more" aria-labelledby={titleId}
@@ -112,8 +114,8 @@ export function MobileRoomNav({ snapshot, seatView, current, unread, locked, pan
         const bounds = event.currentTarget.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) setExpanded(false);
       }}>
-      <div className="mobile-room-more__heading"><h2 id={titleId}>更多</h2>
-        <button type="button" className="icon-button" aria-label="关闭更多" onClick={() => setExpanded(false)}><X size={19} /></button>
+      <div className="mobile-room-more__heading"><h2 id={titleId}>{t('更多')}</h2>
+        <button type="button" className="icon-button" aria-label={t('关闭更多')} onClick={() => setExpanded(false)}><X size={19} /></button>
       </div>
       {more?.map(destination => {
         const Icon = icons[destination];

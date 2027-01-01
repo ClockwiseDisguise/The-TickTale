@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useLive } from './context';
@@ -15,6 +16,7 @@ type Props = {
 };
 
 export function ShowInformation({ seat, phaseKey, cardId, messageKey, identity, showAbility, stepControls }: Props) {
+  const { t } = useCopy();
   const live = useLive()!;
   const screen = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -74,9 +76,9 @@ export function ShowInformation({ seat, phaseKey, cardId, messageKey, identity, 
     {stepControls}
     <dialog className="live-screen live-handoff" ref={screen} aria-label="持机展示"
       onCancel={e => { e.preventDefault(); cover(); }} onContextMenu={e => e.preventDefault()}>
-      {answer === null ? <div><EyeOff size={38} /><p>已遮屏</p>
+      {answer === null ? <div><EyeOff size={38} /><p>{t('已遮屏')}</p>
         <button type="button" onClick={() => screen.current?.close()}>返回主持</button></div>
-        : answer ? <RecipientContent content={answer} showAbility={showAbility} /> : <span role="status">正在读取…</span>}
+        : answer ? <RecipientContent content={answer} showAbility={showAbility} /> : <span role="status">{t('正在读取…')}</span>}
     </dialog>
   </div>;
 }

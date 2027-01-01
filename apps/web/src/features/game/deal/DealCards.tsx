@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ROOM_CATEGORY_NAMES, type RoomRole } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
@@ -26,6 +27,7 @@ function orderAroundSelf(seats: readonly Seat[], selfSeatId?: string) {
 export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
   role: RoomRole; faction?: Faction; selfSeatId?: string; seats: readonly Seat[]; guest?: boolean; onDone(): void;
 }) {
+  const { t } = useCopy();
   const cardBacks = useCardBacks(!guest);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -228,7 +230,7 @@ export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
     )).then(fadeScene);
   }
 
-  return <dialog ref={dialogRef} className="deal-layer" aria-label="分发身份牌"
+  return <dialog ref={dialogRef} className="deal-layer" aria-label={t('分发身份牌')}
     onCancel={event => { event.preventDefault(); if (phase === 'flipped') close(); }}>
     <div ref={sceneRef} className="deal-scene" style={{ opacity: 0 }}
       onClick={() => {
@@ -252,14 +254,14 @@ export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
             <span className={`deal-card__face deal-card__front deal-front--${side}`} aria-hidden={!flipped}>
               <span className="deal-front__frame" aria-hidden="true" />
               <span className="deal-front__body">
-                <span className="deal-front__eyebrow">你的身份</span>
+                <span className="deal-front__eyebrow">{t('你的身份')}</span>
                 <span className="deal-front__crest">
                   <RoleIcon role={role} size={96} />
                 </span>
                 <span className="deal-front__name">{role.name}</span>
                 <span className="deal-front__rule" aria-hidden="true"><span /><span /></span>
                 <span className={`deal-front__meta deal-front__meta--${side}`}>
-                  <span className="deal-front__side">{side === 'evil' ? '邪恶阵营' : '善良阵营'}</span>
+                  <span className="deal-front__side">{side === 'evil' ? t('邪恶阵营') : t('善良阵营')}</span>
                   <span className="deal-front__sep" aria-hidden="true" />
                   <span>{ROOM_CATEGORY_NAMES[role.category]}</span>
                 </span>

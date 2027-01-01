@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { circularSeatLayout } from './seatLayout';
 import { squareTableLayout } from './squareTable';
@@ -40,8 +41,9 @@ export function useSeatBoard(count: number, compact?: boolean, square = false) {
 }
 
 export function SeatViewToggle({ list, listLabel = '列表', onChange }: { list: boolean; listLabel?: string; onChange(view: SeatView): void }) {
-  return <div className="table-quick-view" role="group" aria-label="座位布局快捷切换">
-    <button type="button" aria-pressed={!list} onClick={() => onChange('circle')}>圆桌</button>
+  const { t } = useCopy();
+  return <div className="table-quick-view" role="group" aria-label={t('座位布局快捷切换')}>
+    <button type="button" aria-pressed={!list} onClick={() => onChange('circle')}>{t('圆桌')}</button>
     <button type="button" aria-pressed={list} onClick={() => onChange('list')}>{listLabel}</button>
   </div>;
 }
@@ -58,10 +60,11 @@ export function SeatNumbers({ numbers, layout, travelers }: {
 }
 
 export function SeatConditions({ poisoned, drunk, madness }: { poisoned?: boolean; drunk?: boolean; madness?: string }) {
+  const { t } = useCopy();
   if (!poisoned && !drunk && !madness) return null;
   return <span className="seat-status-tags">
-    {poisoned && <span className="seat-status-tag seat-status-tag--poisoned" role="img" aria-label="中毒" title="中毒">毒</span>}
-    {drunk && <span className="seat-status-tag" role="img" aria-label="醉酒" title="醉酒">醉</span>}
-    {madness && <span className="seat-status-tag" role="img" aria-label={`疯狂：${madness}`} title={`疯狂：${madness}`}>疯</span>}
+    {poisoned && <span className="seat-status-tag seat-status-tag--poisoned" role="img" aria-label={t('中毒')} title={t('中毒')}>{t('毒')}</span>}
+    {drunk && <span className="seat-status-tag" role="img" aria-label={t('醉酒')} title={t('醉酒')}>{t('醉')}</span>}
+    {madness && <span className="seat-status-tag" role="img" aria-label={`疯狂：${madness}`} title={`疯狂：${madness}`}>{t('疯')}</span>}
   </span>;
 }

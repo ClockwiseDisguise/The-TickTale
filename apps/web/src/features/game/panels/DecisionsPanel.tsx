@@ -1,3 +1,4 @@
+import { useCopy, getCopy } from '../../../shared/i18n';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { LiveActionDeck } from '../../single-player/live-storytelling/LiveActionDeck';
 import type { ReactNode } from 'react';
@@ -63,6 +64,7 @@ export type DecisionsPanelProps = PanelProps & {
 };
 
 export function DecisionsPanel(props: DecisionsPanelProps) {
+  const { t } = useCopy();
   const { snapshot, send, begin, now, confirm, declarationReview, declarationProcessingAction, legacyDeclarationAction } = props;
   const live = useLive();
   const initiatives = useLiveInitiatives(snapshot);
@@ -130,8 +132,8 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     ...nightActionGroups,
     ...(night && (live || nightActionGroups.length || speechGroups.length) ? [{
       id: '__dawn',
-      label: '黎明结算',
-      title: '黎明结算',
+      label: t('黎明结算'),
+      title: t('黎明结算'),
       roleId: '__dawn',
       cards: [{ id: '__dawn' as const, kind: 'dawn' as const }],
     }] : []),
@@ -148,25 +150,25 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
 
   const Deck = live ? LiveActionDeck : ActionDeck;
   const nightDeck = !!nightGroups.length && <Deck key={live ? `N${snapshot.round}` : undefined} groups={nightGroups} current={nightCursor} historyBlocked={remoteWriteBlocked(snapshot)}
-    returnHint={needsDecision(action) ? '有行动待你决策' : undefined} render={(item, controls) => {
+    returnHint={needsDecision(action) ? t('有行动待你决策') : undefined} render={(item, controls) => {
     if (item.kind === 'speech') return speechCard;
     if (item.kind === 'yaggababble') {
       return <YaggababbleToolCard {...props} tool={item.tool} />;
     }
     if (item.kind === 'dawn') {
       return <ActionCardShell viewer="storyteller"
-        header={<div className="action-shell__role"><ActionIcon roleId="__dawn" size={56} /><div className="action-shell__identity"><h3>黎明结算 · 第 {snapshot.round} 夜</h3></div></div>}
-        prompt={dawnReady ? '今夜行动已全部完成，核对变化后即可进入白天：' : null}
+        header={<div className="action-shell__role"><ActionIcon roleId="__dawn" size={56} /><div className="action-shell__identity"><h3>{t('黎明结算')} · {getCopy().phase(true, snapshot.round)}</h3></div></div>}
+        prompt={dawnReady ? t('今夜行动已全部完成，核对变化后即可进入白天：') : null}
         choice={dawnReady
           ? <div className="dawn-review__list"><JournalList showPhase={false} entries={dawnEntries} history={snapshot.journal} includeEntry={entry => entry.category === 'state' || entry.category === 'ruling' || entry.event.type === 'death.resolved'} seats={journalRoster(snapshot)} reader={{ storyteller: true }} /></div>
-          : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Sun size={22} /></span><p role="status">等待今夜剩余行动完成…</p></div>}
+          : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Sun size={22} /></span><p role="status">{t('等待今夜剩余行动完成…')}</p></div>}
         effects={null}
         footer={dawnReady
-          ? <button type="button" className="button button--primary button--wide" disabled={live?.busy || remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'dawn' })}>进入白天</button>
+          ? <button type="button" className="button button--primary button--wide" disabled={live?.busy || remoteWriteBlocked(snapshot)} onClick={() => send({ type: 'dawn' })}>{t('进入白天')}</button>
           : null} />;
     }
     return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host now={now} stepControls={controls} />;
-  }} label="说书人行动队列" />;
+  }} label={t('说书人行动队列')} />;
 
   // Daytime unified storyteller queue: [Role-specific static cards (left)] | [Dynamic events (right)]
   const livingTinkers = deriveLivingTinkerSeats(snapshot);
@@ -217,7 +219,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     const roleId = role ?? declarationProcessingAction?.roleId;
     dayDynamicGroups.push({
       id: declarationCardId,
-      label: role ? CLAIM_META[role].title : roleId ? journalRoleName(roleId) : '白天行动',
+      label: role ? CLAIM_META[role].title : roleId ? journalRoleName(roleId) : t('白天行动'),
       roleId,
       badge: true,
       cards: [{ id: declarationCardId, kind: 'declarationReview' }],
@@ -286,7 +288,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     ? <LiveInitiative snapshot={snapshot} begin={begin} choices={initiatives} inDeck={dayGroups.length > 0} /> : undefined;
   const dayDeck = dayGroups.length > 0
     ? <Deck key={live ? `D${snapshot.round}` : undefined} groups={dayGroups} current={dayCursor} leadingAction={recordClaim} historyBlocked={remoteWriteBlocked(snapshot)}
-        returnHint={dayNeedsDecision ? '有行动待你决策' : undefined} render={(item, controls) => {
+        returnHint={dayNeedsDecision ? t('有行动待你决策') : undefined} render={(item, controls) => {
         if (item.kind === 'initiative') return <LiveDayAbility item={item} begin={begin} />;
         if (item.kind === 'tinker') return <TinkerRulingCard seat={item.seat} snapshot={snapshot} send={send} confirm={confirm} />;
         if (item.kind === 'speech') return speechCard;
@@ -300,45 +302,45 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
           return <DeclarationReviewCard snapshot={snapshot} review={declarationReview} processingAction={declarationProcessingAction} send={send} begin={begin} now={now} />;
         }
         return <ActionCard action={item.action} snapshot={snapshot} begin={begin} send={send} host now={now} stepControls={controls} />;
-      }} label="说书人白天决策队列" />
+      }} label={t('说书人白天决策队列')} />
     : recordClaim ? <div className="action-deck__tabs-row">{recordClaim}</div>
-    : <EmptyState title="当前暂无待处理白天决策" description={live ? "有可处理的行动时，卡片会出现在这里。" : "玩家发起公开声明、私访或触发白天角色效果时，决策卡片会出现在这里。"} icon={<Sun size={30} />} />;
+    : <EmptyState title={t('当前暂无待处理白天决策')} description={live ? "有可处理的行动时，卡片会出现在这里。" : t('玩家发起公开声明、私访或触发白天角色效果时，决策卡片会出现在这里。')} icon={<Sun size={30} />} />;
 
   return <div className="game-panel-body game-stack decisions-panel">
     {preparing && !action && (snapshot.rolesDealt
       ? <FirstNightControl snapshot={snapshot} send={send} />
-      : <EmptyState title="暂无待决策行动" description="分发角色后，待处理的行动会出现在这里。" icon={<Moon size={30} />} />)}
+      : <EmptyState title={t('暂无待决策行动')} description={t('分发角色后，待处理的行动会出现在这里。')} icon={<Moon size={30} />} />)}
     {preparing && action && <ActionCard action={action} snapshot={snapshot} begin={begin} send={send} host now={now} />}
     {night && <>
       <div className="night-actions__heading">
-        <div className="night-actions__title-row"><h2>夜晚行动</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
+        <div className="night-actions__title-row"><h2>{t('夜晚行动')}</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
         {live && <div className="live-header-tools"><LiveUndo blocked={remoteWriteBlocked(snapshot)} /></div>}
-        {!live && night && snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>逐项确认常规行动</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
+        {!live && night && snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>{t('逐项确认常规行动')}</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
       </div>
       {props.seatHistoryHint}
       {speech?.queued && action && action.decision?.type !== 'madness' && <p className="game-callout" role="status">已记录发言。请先完成当前行动，随后裁定仍有效的言论。</p>}
       {nightDeck}
-      {night && !nightGroups.length && waitingForNight && <div className="action-shell__waiting" role="status"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p>等待夜晚推进…</p></div>}
+      {night && !nightGroups.length && waitingForNight && <div className="action-shell__waiting" role="status"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p>{t('等待夜晚推进…')}</p></div>}
     </>}
     {snapshot.phase === 'day' && <>
       <div className="night-actions__heading day-discussion">
         <div className="night-actions__title-row">
-          <h2>白天决策</h2>
-          <span>第 {snapshot.round} 天{dayDynamicGroups.length > 0 ? ` · ${dayDynamicGroups.length} 项事件` : ''}</span>
+          <h2>{t('白天决策')}</h2>
+          <span>{getCopy().phase(false, snapshot.round)}{dayDynamicGroups.length > 0 ? ` · ${getCopy().eventCount(dayDynamicGroups.length)}` : ''}</span>
         </div>
         <div className={live ? 'live-header-tools' : undefined}>
           {live && <LiveUndo blocked={remoteWriteBlocked(snapshot)} />}
           {showNominationLink && <button type="button" className={live ? 'live-tool' : 'text-button'} onClick={props.onOpenVote}>
-            前往提名<ArrowRight size={16} aria-hidden="true" />
+            {t('前往提名')}<ArrowRight size={16} aria-hidden="true" />
           </button>}
         </div>
       </div>
       {dayDeck}
-      {!!snapshot.dayPreview?.length && <section className="game-section" aria-label="相关技能影响"><h3>相关技能影响</h3>{snapshot.dayPreview.map(text => <p key={text} className="game-callout">{text}</p>)}</section>}
+      {!!snapshot.dayPreview?.length && <section className="game-section" aria-label={t('相关技能影响')}><h3>{t('相关技能影响')}</h3>{snapshot.dayPreview.map(text => <p key={text} className="game-callout">{text}</p>)}</section>}
     </>}
-    {!live && snapshot.storytellerControl && (!guestAiRestricted(snapshot) || snapshot.storytellerControl.mode === 'automated') && <section className="decisions-panel__section storyteller-control-row" aria-label="说书人控制">
+    {!live && snapshot.storytellerControl && (!guestAiRestricted(snapshot) || snapshot.storytellerControl.mode === 'automated') && <section className="decisions-panel__section storyteller-control-row" aria-label={t('说书人控制')}>
       <div className="storyteller-control-row__info">
-        <h3 className="panel-subheading">说书人控制</h3>
+        <h3 className="panel-subheading">{t('说书人控制')}</h3>
         <span className="storyteller-control-row__status">{snapshot.storytellerControl.mode === 'automated' ? '自动处理' : '人工处理'} · {STORYTELLER_STATUS_LABELS[snapshot.storytellerControl.status] ?? snapshot.storytellerControl.status}</span>
       </div>
       <button type="button" className="button button--secondary button--small" disabled={remoteWriteBlocked(snapshot) || (!snapshot.storytellerControl.available && snapshot.storytellerControl.mode === 'human')} onClick={() => send({ type: 'control', yes: snapshot.storytellerControl?.mode !== 'automated' })}>{snapshot.storytellerControl.mode === 'automated' ? '切换人工处理' : '切换自动处理'}</button>

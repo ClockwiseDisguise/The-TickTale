@@ -1,3 +1,4 @@
+import { getCopy } from '../../../shared/i18n';
 import type { NightAction, RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
 import { wraithState } from '../journal/journalRendering';
@@ -39,7 +40,8 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
       || Object.entries(rolePresentation).find(([key]) => id && normalized(key) === normalized(id))?.[1].name;
     return known ?? '该角色';
   };
-  const actor = action.cardRecipientId ? name(action.cardRecipientId) : '该玩家';
+  const { english, label } = getCopy();
+  const actor = action.cardRecipientId ? name(action.cardRecipientId) : english ? 'the player' : '该玩家';
   const targets = info.playerIds.map(name).join('、');
   const target = info.playerIds[0] ? name(info.playerIds[0]) : '该玩家';
   const roles = info.roleIds?.map(role) ?? [];
@@ -55,6 +57,24 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
   if (info.recognition?.demonOnly) return viewer === 'storyteller'
     ? (live ? `${prefix}向${actor}展示恶魔：` : `已向${actor}发送恶魔信息：`) : '你得知的恶魔是：';
   if (isAmnesiacKind(info.messageType)) return receiptPrompt(message, viewer, actor, prefix);
+  if (english) {
+    const report = (text: string) => viewer === 'storyteller'
+      ? (live && !shown ? 'Tell ' : 'Told ') + actor + ': ' + text : text;
+    const people = info.playerIds.map(name);
+    switch (info.messageType) {
+      case 'demonAmongTwo': return yes === undefined ? undefined : report(yes
+        ? 'At least one of ' + people.join(' and ') + ' is a Demon.'
+        : 'Neither ' + people.join(' nor ') + ' is a Demon.');
+      case 'twoPlayersOneRole': return report('One of ' + people.join(' and ') + ' is the ' + label(role(info.roleId)) + '.');
+      case 'evilNeighborPairs': return report('Pairs of evil neighbours: ' + count);
+      case 'evilNeighborCount': return report('Evil living neighbours: ' + count);
+      case 'playerRole': return people[0] && info.roleId ? report(people[0] + ' is the ' + label(role(info.roleId)) + '.') : undefined;
+      case 'executedRole': return report('Executed character: ' + label(role(info.roleId)));
+      case 'noExecutionToday': return report('No one was executed today.');
+      case 'noOutsiders': return report('There are no Outsiders in play.');
+      case 'identity': return report('Your character is the ' + label(role(info.roleId)) + ' (' + (info.alignment === 'evil' ? 'evil' : 'good') + ').');
+    }
+  }
   const told = (statement: string) => viewer === 'storyteller' ? `${prefix}告知${actor}：${statement}。` : `你得知${statement}：`;
   switch (info.messageType) {
     case 'secretWord': return viewer === 'storyteller' ? (live ? `${prefix}告知${actor}秘密词：` : `已向${actor}发送秘密词：`) : '你的秘密词是：';

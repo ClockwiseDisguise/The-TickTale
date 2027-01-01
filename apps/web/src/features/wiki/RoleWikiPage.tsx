@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect } from 'react';
 import { OfficialWikiAdvice, RoleFlavor } from './OfficialWikiAdvice';
 import { ArrowLeft, ExternalLink, Home } from 'lucide-react';
@@ -21,16 +22,17 @@ function focusSection(section: WikiRoleSection) {
 export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRole }: {
   role: Role; section?: WikiRoleSection | null; onBack(): void; onHome?(): void; onOpenRole?: (roleId: string) => void;
 }) {
+  const { t, label, ability, english } = useCopy();
   const role = { ...gameRole, name: wikiRoleTitle(gameRole.id), text: wikiAbilityText(gameRole.id) };
   const source = ROLE_WIKI_SOURCES[role.id];
   const sourceUrl = roleSourceUrl(role.id);
   const sections: { id: WikiRoleSection; label: string; title: string; description: string; anchor?: string }[] = [
-    { id: 'overview', label: '角色简介', title: '角色简介', description: '定位与能力概述', anchor: source?.sections.overview },
-    { id: 'examples', label: '范例', title: '范例', description: '典型对局结算举例', anchor: source?.sections.examples },
-    { id: 'rules', label: '规则细节', title: '规则细节', description: '判定与运作方式', anchor: source?.sections.rules },
-    { id: 'play', label: '游玩建议', title: '游玩建议', description: '思路与配合要点', anchor: source?.sections.play },
-    ...(source?.sections.bluff ? [{ id: 'bluff' as const, label: '伪装建议', title: `伪装成${role.name}`, description: '假跳话术与应对', anchor: source.sections.bluff }] : []),
-    ...(source?.sections.counter ? [{ id: 'counter' as const, label: '对抗建议', title: `对抗${role.name}`, description: '识别与反制思路', anchor: source.sections.counter }] : []),
+    { id: 'overview', label: t('角色简介'), title: t('角色简介'), description: '定位与能力概述', anchor: source?.sections.overview },
+    { id: 'examples', label: t('范例'), title: t('范例'), description: '典型对局结算举例', anchor: source?.sections.examples },
+    { id: 'rules', label: t('规则细节'), title: t('规则细节'), description: '判定与运作方式', anchor: source?.sections.rules },
+    { id: 'play', label: t('游玩建议'), title: t('游玩建议'), description: '思路与配合要点', anchor: source?.sections.play },
+    ...(source?.sections.bluff ? [{ id: 'bluff' as const, label: t('伪装建议'), title: english ? `Bluffing as the ${label(role.name)}` : `伪装成${role.name}`, description: '假跳话术与应对', anchor: source.sections.bluff }] : []),
+    ...(source?.sections.counter ? [{ id: 'counter' as const, label: '对抗建议', title: english ? `Playing against the ${label(role.name)}` : `对抗${role.name}`, description: '识别与反制思路', anchor: source.sections.counter }] : []),
   ];
   const target = sections.some(item => item.id === section) ? section : null;
   function goBack() {
@@ -47,15 +49,15 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
 
   return <main className="account-main wiki-page wiki-role-page" data-category={role.category} data-alignment={alignment}>
     <div className="wiki-role-nav">
-      <button type="button" className="back-link" onClick={goBack}><ArrowLeft size={16} />返回上一页</button>
-      {onHome && <button type="button" className="back-link" onClick={onHome}><Home size={16} />返回大厅</button>}
+      <button type="button" className="back-link" onClick={goBack}><ArrowLeft size={16} />{t('返回上一页')}</button>
+      {onHome && <button type="button" className="back-link" onClick={onHome}><Home size={16} />{t('返回大厅')}</button>}
     </div>
     <header className="wiki-role-hero">
       <RoleIcon role={role} size={76} />
       <div className="wiki-role-hero__body">
-        <p className="wiki-role-meta">{CATEGORY_NAMES[role.category]} · {roleSourceLabel(role.id)}</p>
-        <h1>{role.name}</h1>
-        <p className="wiki-role-ability"><WikiText text={role.text} currentRoleId={role.id} onOpenRole={onOpenRole} /></p>
+        <p className="wiki-role-meta">{label(CATEGORY_NAMES[role.category])} · {label(roleSourceLabel(role.id) ?? '')}</p>
+        <h1>{label(role.name)}</h1>
+        <p className="wiki-role-ability"><WikiText text={ability(role)} currentRoleId={role.id} onOpenRole={onOpenRole} /></p>
         <RoleFlavor key={role.id} role={role} />
       </div>
     </header>
@@ -75,7 +77,7 @@ export function RoleWikiPage({ role: gameRole, section, onBack, onHome, onOpenRo
         {sections.map(item => <section className="wiki-section" aria-labelledby={`wiki-${item.id}-title`} key={item.id}>
           <div className="wiki-section-heading">
             <h2 id={`wiki-${item.id}-title`} tabIndex={-1}>{item.title}</h2>
-            {item.anchor && <a className="wiki-section-source" href={wikiSectionUrl(role, item.anchor, source?.revisionId)} target="_blank" rel="noopener noreferrer" aria-label={`查看${item.label}原文`}>原文<ExternalLink size={13} aria-hidden="true" /></a>}
+            {item.anchor && <a className="wiki-section-source" href={wikiSectionUrl(role, item.anchor, source?.revisionId)} target="_blank" rel="noopener noreferrer" aria-label={`查看${item.label}原文`}>{t('原文')}<ExternalLink size={13} aria-hidden="true" /></a>}
           </div>
 
           <OfficialWikiAdvice key={role.id + item.id} role={role} section={item.id} onOpenRole={onOpenRole} />

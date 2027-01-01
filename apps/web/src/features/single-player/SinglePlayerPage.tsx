@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { lazy, useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -27,8 +28,9 @@ async function execute(id: string, operation: SimulationOperation) {
 export type SinglePlayerMode = 'manual' | 'live-storytelling';
 
 export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { onLeave(): void; initialMode?: SinglePlayerMode }) {
+  const { t } = useCopy();
   const live = mode === 'live-storytelling';
-  const title = live ? '线下说书' : '单人模拟';
+  const title = live ? t('线下说书') : t('单人模拟');
   const [loaded, setLoaded] = useState<{ owner: UserProfile; session: SimulationSession; Workspace: WorkspaceView }>();
   const [guest, setGuest] = useState(false);
   const [error, setError] = useState<{ message: string; recover?(state: SimulationState): void }>();
@@ -104,8 +106,8 @@ export function SinglePlayerPage({ onLeave, initialMode: mode = 'manual' }: { on
   if (!loaded) return <main className="single-player-loading panel"><BookOpen size={36} /><h1>{title}</h1>
     <RoomNotice mode={live ? 'storyteller' : 'simulation'} setup voice={false} ai={false} />
     <p role="alert">{error?.message}</p><div className="button-row">
-      <button className="button button--secondary" onClick={onLeave}>返回大厅</button>
-      <button className={error?.recover ? 'button button--secondary' : 'button button--primary'} onClick={() => setAttempt(value => value + 1)}>重新连接</button>
+      <button className="button button--secondary" onClick={onLeave}>{t('返回大厅')}</button>
+      <button className={error?.recover ? 'button button--secondary' : 'button button--primary'} onClick={() => setAttempt(value => value + 1)}>{t('重新连接')}</button>
       {error?.recover && <LiveSaveRecovery onSwitch={error.recover} />}
     </div>
   </main>;

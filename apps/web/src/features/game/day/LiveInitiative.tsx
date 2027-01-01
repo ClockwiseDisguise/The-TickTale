@@ -1,3 +1,4 @@
+import { useCopy, getCopy } from '../../../shared/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Megaphone } from 'lucide-react';
 import { publicRoleDescription } from '@ticktale/content/roles';
@@ -58,7 +59,7 @@ export function liveDayGroups(choices: SeatOptions[]) {
     const id = `live-day:${source.seat.number}:${ability}`;
     return {
       id, label, seatNumber: source.seat.number, roleId, isStatic: true,
-      title: playerName(source.seat.number, source.seat.name) + ' · ' + label + (isPrivateVisit(ability) ? '私访' : ''),
+      title: playerName(source.seat.number, source.seat.name) + ' · ' + label + (isPrivateVisit(ability) ? getCopy().t('私访') : ''),
       cards: [{ id, kind: 'initiative' as const, source, ability }],
     };
   }));
@@ -112,6 +113,7 @@ export function LiveDeclarationDialog({ snapshot, send, begin, now, processingAc
   Omit<PanelProps, 'room'> & {
     presentation?: RoomSnapshot['declarationPresentation']; processingAction?: NightAction; picker?: ReactNode; onContinue(): void;
   }) {
+  const { t } = useCopy();
   const live = useLive()!;
   const { speaker, setSpeaker } = useLiveDay()!;
   const review = snapshot.pendingDeclarationReview;
@@ -128,7 +130,7 @@ export function LiveDeclarationDialog({ snapshot, send, begin, now, processingAc
   if (!isStoryteller(snapshot) || (editing && !selected)) return null;
   const actor = presentation?.actor ?? review?.actor ?? snapshot.declarationReviewDetails?.actor ?? selected?.seat.number;
   const name = actor && playerName(actor, snapshot.seats.find(item => item.number === actor)?.name);
-  const title = name ? `${name} · 公开声明` : '公开声明';
+  const title = name ? `${name} · 公开声明` : t('公开声明');
   const bluff = !voting && !!speaker && !review && !settling;
   const steps = bluff ? ['代录', '结果'] : ['代录', '裁定', '结果'];
   const step = editing ? '代录' : presentation?.stage === 'revealed' ? '结果' : '裁定';

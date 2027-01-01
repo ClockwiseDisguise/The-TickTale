@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useMemo, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { POOL_DESCRIPTION_MAX, type CustomScriptDto } from '@ticktale/protocol';
@@ -11,6 +12,7 @@ import { playerCountLabel } from './ScriptHints';
 import { scriptsApi } from './transport';
 
 export function PublishScript({ script, onClose, onDone }: { script: CustomScriptDto; onClose(): void; onDone(): void }) {
+  const { t } = useCopy();
   const current = script.publication;
   const updating = current?.status === 'published';
   const [description, setDescription] = useState(current?.description ?? '');
@@ -41,14 +43,14 @@ export function PublishScript({ script, onClose, onDone }: { script: CustomScrip
     }
   }
   return <Modal title={updating ? '更新公共版' : '发布到公共共享池'} onClose={onClose} dismissible={!busy} footer={<>
-    <button type="button" className="button button--ghost" disabled={busy} onClick={onClose}>取消</button>
+    <button type="button" className="button button--ghost" disabled={busy} onClick={onClose}>{t('取消')}</button>
     <button type="button" className="button button--primary" disabled={busy || !!problem || invalid} onClick={() => void publish()}>
       <Upload size={16} />{busy ? '正在发布…' : updating ? '确认更新' : '确认发布'}
     </button>
   </>}>
     <div className="publication-form">
       <div><h3>{script.name}</h3>
-        <p className="muted">{script.roles.length} 名角色 · {playerCountLabel(counts) || '暂无可用人数'} · 原作者 {script.origin?.author ?? script.creatorDisplayName ?? '已注销账号'}</p>
+        <p className="muted">{script.roles.length} 名角色 · {playerCountLabel(counts) || t('暂无可用人数')} · 原作者 {script.origin?.author ?? script.creatorDisplayName ?? '已注销账号'}</p>
       </div>
       {problem ? <p role="alert" className="inline-error">{problem}</p> : <>
         <Field label="剧本简介（选填）" hint={`${[...text].length} / ${POOL_DESCRIPTION_MAX} 字`}

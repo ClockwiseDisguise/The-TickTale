@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ChevronRight, Dices, Moon, Users, X } from 'lucide-react';
@@ -82,6 +83,7 @@ function SetupChoice({ choice, snapshot, begin, send }: Pick<PanelProps, 'snapsh
 }
 
 export function SettingsPanel({ simulation, snapshot, send, begin, confirm, distribute, onClose, onOpenSeats, onOpenMembers, canTakeStoryteller, canUseAiStoryteller, onTakeStoryteller, onUseAiStoryteller, notice }: PanelProps & StorytellerSwitchProps & { simulation?: boolean; notice?: ReactNode; confirm: AskConfirm; distribute(): void; onClose?(): void; onOpenSeats?(): void; onOpenMembers?(): void }) {
+  const { t, english } = useCopy();
   const live = useLive();
   const showSetup = !live || !!snapshot.script;
   const compact = useViewportMatch(compactViewportQuery);
@@ -98,7 +100,7 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
   const seats = regularSeats(snapshot);
   function randomize() {
     const apply = () => send({ type: 'randomize' });
-    if (live && hasPresets) confirm('随机预设角色', '将覆盖已填写的角色和开局选择，是否继续？', apply);
+    if (live && hasPresets) confirm(t('随机预设角色'), '将覆盖已填写的角色和开局选择，是否继续？', apply);
     else apply();
   }
   // 座位右上角已提供的角色选择不在设置面板重复。
@@ -111,20 +113,20 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
 
   const randomPreset = <button type="button" className={compact ? 'text-button setup-tool' : 'button button--secondary'}
     disabled={presetsDisabled || snapshot.canRandomize === false} onClick={randomize}>
-    <Dices size={16} aria-hidden="true" />随机预设角色
+    <Dices size={16} aria-hidden="true" />{t('随机预设角色')}
   </button>;
   const manualPreset = !locked && onOpenSeats && <button type="button" className={compact ? 'text-button setup-tool' : 'button button--secondary button--wide'}
     disabled={presetsDisabled} onClick={onOpenSeats}>
-    <Users size={17} aria-hidden="true" /><span>点击座位预设角色</span><ChevronRight size={16} aria-hidden="true" />
+    <Users size={17} aria-hidden="true" /><span>{t('点击座位预设角色')}</span><ChevronRight size={16} aria-hidden="true" />
   </button>;
   return <div className="game-panel-body game-stack settings-panel">
-    {onClose ? <div className="section-heading"><h2>对局设置</h2><button className="icon-button" aria-label="关闭对局设置" onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">对局设置</h2>}
+    {onClose ? <div className="section-heading"><h2>{t('对局设置')}</h2><button className="icon-button" aria-label="关闭对局设置" onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">{t('对局设置')}</h2>}
     <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
       canTakeStoryteller={canTakeStoryteller} canUseAiStoryteller={canUseAiStoryteller}
       onTakeStoryteller={onTakeStoryteller} onUseAiStoryteller={onUseAiStoryteller} />
     <ScriptSelectorSection snapshot={snapshot} mode="storyteller" locked={locked} disabled={writeBlocked} onSelect={changeScript} />
     <section className="game-section setup-seats">
-      {(!compact || locked) && <div className="section-heading"><h3>座位与角色</h3><span className="muted">{compact ? `已入座 ${seats.filter(seat => seat.playerId).length} / ${seats.length}` : `${seats.length} / ${seatMax} 个座位`}</span></div>}
+      {(!compact || locked) && <div className="section-heading"><h3>{t('座位与角色')}</h3><span className="muted">{english ? compact ? `Seated ${seats.filter(seat => seat.playerId).length} / ${seats.length}` : `${seats.length} / ${seatMax} seats` : compact ? `已入座 ${seats.filter(seat => seat.playerId).length} / ${seats.length}` : `${seats.length} / ${seatMax} 个座位`}</span></div>}
       {(!locked || !compact) && <div className="button-row">
         <SeatCountField onDirty={setSeatsDirty} count={seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
         {compact ? <div className="setup-preset-actions">{randomPreset}{manualPreset}</div>
@@ -137,7 +139,7 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
       {!locked && snapshot.setupChoices.filter(choice => !cornerChoiceSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
     {!live && <><TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
-      statusText={locked ? '自动保存' : '分发时应用'}
+      statusText={locked ? t('自动保存') : t('分发时应用')}
       isFieldDisabled={key => ended || snapshot.lifecycle === 'starting' || (snapshot.phase !== 'setup' && key !== 'night' && !(snapshot.phase === 'day' && (
         key === 'chat' && snapshot.dayStage === 'chat' || key === 'vote' && snapshot.dayStage !== 'vote' ||
         (key === 'nomination' || key === 'debate') && snapshot.dayStage === 'chat'
@@ -149,9 +151,9 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
     {!locked && showSetup && <section className="setup-readiness">
       <SetupIssues snapshot={snapshot} seatsDirty={seatsDirty} />
       {notice}
-      <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>核对并分发角色<ChevronRight size={17} /></button>
+      <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>{t('核对并分发角色')}<ChevronRight size={17} /></button>
     </section>}
     {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
-    {!live && snapshot.phase === 'day' && <section className="game-section setup-phase"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>延长 60 秒</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>结束提名</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />进入夜晚</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
+    {!live && snapshot.phase === 'day' && <section className="game-section setup-phase"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>{t('延长 60 秒')}</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>{t('结束提名')}</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />{t('进入夜晚')}</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { BookPlus, Copy, FolderOpen, Pencil, Trash2 } from 'lucide-react';
@@ -20,6 +21,7 @@ const time = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit
 const saveKey = ({ id, version }: LiveSaveSummary) => ({ id, version });
 
 export function LiveSaveTitle({ onSwitch, ...props }: Props) {
+  const { t } = useCopy();
   const live = useLive()!;
   const [open, setOpen] = useState(false);
   const disabled = props.blocked || live.busy || live.isShielded();
@@ -28,7 +30,7 @@ export function LiveSaveTitle({ onSwitch, ...props }: Props) {
       aria-label={`${props.current.name} 切换存档`}
       title={props.current.name} disabled={disabled} onClick={() => setOpen(true)}>
       <span className="live-save-name">{props.current.name}</span>
-      <span className="live-save-switch"><FolderOpen size={15} aria-hidden="true" />切换存档</span>
+      <span className="live-save-switch"><FolderOpen size={15} aria-hidden="true" />{t('切换存档')}</span>
     </button></h1>
     {open && !live.isShielded() && createPortal(
       <div className="live-save-dialog">
@@ -39,9 +41,10 @@ export function LiveSaveTitle({ onSwitch, ...props }: Props) {
 }
 
 export function LiveSaveRecovery({ onSwitch }: Pick<Props, 'onSwitch'>) {
+  const { t } = useCopy();
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" className="button button--primary" aria-haspopup="dialog" onClick={() => setOpen(true)}>切换存档</button>
+    <button type="button" className="button button--primary" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('切换存档')}</button>
     {open && createPortal(
       <div className="live-save-dialog">
         <SaveDialog onSwitch={onSwitch} close={() => setOpen(false)} />
@@ -55,6 +58,7 @@ function SaveDialog({ editor, onSwitch, close }: {
   onSwitch(state: SimulationState): void;
   close(): void;
 }) {
+  const { t } = useCopy();
   const { session, current, blocked, details, live } = editor ?? {};
   const [items, setItems] = useState<LiveSaveSummary[]>();
   const [error, setError] = useState('');
@@ -126,7 +130,7 @@ function SaveDialog({ editor, onSwitch, close }: {
       <button type="button" className="live-save-entry" disabled={disabled} aria-current={selected || undefined}
         title={selected ? item.name : `切换到「${item.name}」`}
         onClick={() => selected ? close() : choose({ type: 'open', ...saveKey(item) })}>
-        <span className="live-save-heading"><strong>{item.name}</strong>{selected && <small>当前</small>}</span>
+        <span className="live-save-heading"><strong>{item.name}</strong>{selected && <small>{t('当前')}</small>}</span>
         <span>{script}{item.seatCount} 人 · {item.phase}</span>
         <time dateTime={new Date(item.updatedAt).toISOString()} title={`更新于 ${updated}`}>{updated}</time>
       </button>
@@ -135,7 +139,7 @@ function SaveDialog({ editor, onSwitch, close }: {
           onClick={() => choose({ type: 'rename', ...saveKey(item), name: item.name })}><Pencil size={16} /></button>
         <button type="button" aria-label={`复制「${item.name}」为下一局`} title="复制剧本、昵称和座次，重新分配角色" disabled={disabled || full}
           onClick={() => choose({ type: 'copy', ...saveKey(item) })}><Copy size={16} /></button>
-        <button type="button" aria-label={`删除「${item.name}」`} title="删除" disabled={disabled}
+        <button type="button" aria-label={`删除「${item.name}」`} title={t('删除')} disabled={disabled}
           onClick={() => choose({ type: 'delete', ...saveKey(item) })}><Trash2 size={16} /></button>
       </div>}
     </li>;
@@ -143,10 +147,10 @@ function SaveDialog({ editor, onSwitch, close }: {
   const title = !edit ? '对局存档' : edit.type === 'rename' ? '重命名存档' : edit.type === 'delete' ? '删除存档？' : '切换对局？';
   const cancel = () => { setEdit(undefined); setError(''); };
   return <Modal title={title} onClose={edit ? cancel : close} dismissible={!busy} footer={edit ? <>
-    <button className="button button--secondary" disabled={busy} onClick={cancel}>取消</button>
+    <button className="button button--secondary" disabled={busy} onClick={cancel}>{t('取消')}</button>
     <button className={edit.type === 'delete' ? 'button button--danger' : 'button button--primary'}
       disabled={disabled || (edit.type === 'rename' && !edit.name.trim())} onClick={() => void execute(edit)}>
-      {edit.type === 'delete' ? '确认删除' : edit.type === 'rename' ? '保存' : '确认切换'}
+      {edit.type === 'delete' ? t('确认删除') : edit.type === 'rename' ? t('保存') : '确认切换'}
     </button>
   </> : items && <>
     <span className="live-save-count">未结束 {unfinished.length} / 20</span>
@@ -174,7 +178,7 @@ function SaveDialog({ editor, onSwitch, close }: {
         </> : !error && <p role="status">正在读取存档…</p>}
       </>}
     {error && <p className="form-error" role="alert">{error}
-      {!items && <button className="text-button" onClick={() => setAttempt(value => value + 1)}>重试</button>}
+      {!items && <button className="text-button" onClick={() => setAttempt(value => value + 1)}>{t('重试')}</button>}
     </p>}
   </Modal>;
 }

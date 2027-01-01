@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useRef, useState, type ReactNode } from 'react';
 import { FileUp } from 'lucide-react';
 import { publicRoleDescription, roleCategoryNames, type Category } from '@ticktale/content/roles';
@@ -15,6 +16,7 @@ type Props = {
 );
 
 export function ScriptJsonImport(props: Props) {
+  const { t } = useCopy();
   const { available, onClose, busy } = props;
   const workshop = !props.mode || props.mode === 'workshop';
   const picker = useRef<HTMLInputElement>(null);
@@ -57,7 +59,7 @@ export function ScriptJsonImport(props: Props) {
   const draft = preview && !reading ? { name: preview.name, roles } : undefined;
   return <Modal title="导入剧本 JSON" onClose={onClose} dismissible={!busy}
     footer={props.mode === 'room' ? props.actions(draft) : <>
-    <button type="button" className="button button--ghost" onClick={onClose}>取消</button>
+    <button type="button" className="button button--ghost" onClick={onClose}>{t('取消')}</button>
     <button type="button" className="button button--primary" disabled={!roles.length || reading}
       onClick={() => {
         if (!draft) return;
@@ -86,7 +88,7 @@ export function ScriptJsonImport(props: Props) {
       {error && <p role="alert" className="inline-error">{error}</p>}
       {preview && roster && <>
         <div className="script-json__roster">
-          <strong role="status">{preview.name || '未命名剧本'} · 将导入 {roles.length} 名角色</strong>
+          <strong role="status">{preview.name || t('未命名剧本')} · 将导入 {roles.length} 名角色</strong>
           {(Object.keys(roleCategoryNames) as Category[]).map(category => {
             const group = descriptions.filter(role => role?.category === category);
             return group.length > 0 && <div key={category}>

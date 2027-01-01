@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { useLive, type LiveControls } from './context';
 import { ActionFrame } from '../../game/night/ActionFrame';
@@ -13,6 +14,7 @@ import { notify } from '../../../shared/ui/useToast';
 type Picks = Record<string, string | null>;
 
 export function GroupRecording({ action, snapshot, begin, now, send }: SelectionActionProps) {
+  const { t } = useCopy();
   const live = useLive()!;
   const decision = action.decision!;
   const group = decision.group!;
@@ -35,7 +37,7 @@ export function GroupRecording({ action, snapshot, begin, now, send }: Selection
   const relay = group.visibility === 'public' && !timed && decision.type === 'choosePlayer'
     && questions.length === 1 && (decision.choiceContext ?? action.choiceContext) === '暴乱提名';
   const byTarget = timed && decision.type === 'choosePlayer';
-  const name = (n: number) => n ? playerName(n, snapshot.seats.find(s => s.number === n)?.name) : '说书人';
+  const name = (n: number) => n ? playerName(n, snapshot.seats.find(s => s.number === n)?.name) : t('说书人');
   const entries = questions.map(q => {
     const owner = q.ownerSeat ?? 0;
     let value = answers[q.id];
@@ -99,7 +101,7 @@ export function GroupRecording({ action, snapshot, begin, now, send }: Selection
             pick(row.q.id, markMissing ? row.value === null ? roster.no : null : row.value === roster.yes ? roster.no : roster.yes);
           }} />
         <div className="day-roster-tools">
-          <span role="status">未答 {missing.length} 人</span>
+          <span role="status">未答 {missing.length} {t('人')}</span>
           <button type="button" className="button button--ghost" disabled={blocked} aria-pressed={markMissing}
             onClick={() => setMarkMissing(!markMissing)}>{markMissing ? '完成标记' : '标记未答'}</button>
         </div>

@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, X } from 'lucide-react';
@@ -98,6 +99,7 @@ export function StorytellingDemoHint({ ownerId, start, menu }: { ownerId?: strin
 }
 
 export function TutorialButton({ start, mode, ownerId }: { start(): void; mode: TutorialMode; ownerId?: string }) {
+  const { t } = useCopy();
   const hiddenKey = mode === 'guest' ? 'ticktale.guest.hideTutorial' : `ticktale.${mode}.hideTutorial:${ownerId}`;
   const [hidden, setHidden] = useState(() => {
     try { return localStorage.getItem(hiddenKey) === '1'; } catch { return false; }
@@ -108,7 +110,7 @@ export function TutorialButton({ start, mode, ownerId }: { start(): void; mode: 
   }
   if (hidden) return null;
   return <span className="guest-tutorial" data-mode={mode}>
-    <button type="button" aria-label="新手教程" aria-haspopup="dialog" onClick={start}>
+    <button type="button" aria-label={t('新手教程')} aria-haspopup="dialog" onClick={start}>
       <BookOpen size={16} /><span><span className="guest-tutorial__prefix">新手</span>教程</span>
     </button>
     <button type="button" aria-label="隐藏新手教程入口" onClick={hide}><X size={15} /></button>
@@ -163,14 +165,15 @@ export function tutorialStep(index: number, room: RoomSnapshot, mode: TutorialMo
 type Tour = ReturnType<typeof tutorialStep>;
 
 export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: number): void }) {
+  const { t } = useCopy();
   const dialog = useRef<HTMLDialogElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const last = step.index === step.total - 1;
   const manual = step.mode === 'manual';
-  const title = manual ? '新手教程' : '操作演示';
-  const phase = step.snapshot.phase === 'setup' ? '开局' : step.snapshot.phase === 'night' ? '首夜' : '白天';
+  const title = manual ? t('新手教程') : t('操作演示');
+  const phase = step.snapshot.phase === 'setup' ? t('开局') : step.snapshot.phase === 'night' ? t('首夜') : t('白天');
 
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -248,9 +251,9 @@ export function GuestTour({ step, navigate }: { step: Tour; navigate(index?: num
         {step.mode === 'live' && step.scene === 'script' && <p>「切换存档」可以新建或继续对局，进度自动保存到账号。</p>}
       </div>
       <div className="guest-tour__actions">
-        {step.index > 0 && <button type="button" onClick={() => navigate(step.index - 1)}><ChevronLeft size={16} />上一步</button>}
+        {step.index > 0 && <button type="button" onClick={() => navigate(step.index - 1)}><ChevronLeft size={16} />{t('上一步')}</button>}
         <button type="button" ref={next} onClick={() => navigate(last ? undefined : step.index + 1)}>
-          {last ? (manual ? '完成教程' : '完成演示') : '下一步'}{!last && <ChevronRight size={16} />}
+          {last ? (manual ? '完成教程' : '完成演示') : t('下一步')}{!last && <ChevronRight size={16} />}
         </button>
       </div>
     </aside>

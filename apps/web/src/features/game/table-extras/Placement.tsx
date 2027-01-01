@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { Seat } from '../model';
 import type { circularSeatLayout } from '../seats/seatLayout';
@@ -10,6 +11,7 @@ import './placement.css';
 type Draft = { kind: 'hover'; after: number } | { kind: 'chosen'; anchor: number };
 
 export function usePlacement(selection: Selection | null, seats: Seat[], choose: (id: string) => void) {
+  const { t } = useCopy();
   const placement = selection?.placement;
   const [draft, setDraft] = useState<Draft>();
   const timer = useRef<{ after: number; timeout: number }>(undefined);
@@ -73,7 +75,7 @@ export function usePlacement(selection: Selection | null, seats: Seat[], choose:
     };
   }
   const hint = hovering ? '点击选定位置' : otherSide ? `再点 ${anchor} 号换边` : plan ? '点玩家重新选' : '预览仅自己可见';
-  const name = (number: number) => seats.find(item => item.number === number)?.name ?? '空座位';
+  const name = (number: number) => seats.find(item => item.number === number)?.name ?? t('空座位');
   return { placement, spaces, name, plan, hovering, preview, pin, previewHandlers, seatProps, hint };
 }
 
@@ -138,6 +140,7 @@ export function PlacementTargets({ trial, layout }: { trial: Trial; layout?: Lay
 }
 
 export function PlacementDock({ controls, trial }: { controls: TableControls; trial: Trial }) {
+  const { t } = useCopy();
   const { plan, name, hovering, placement } = trial;
   const { blocked, commit, cancelSelection, finishSelection } = controls;
   const ready = !blocked && plan && !hovering;
@@ -152,7 +155,7 @@ export function PlacementDock({ controls, trial }: { controls: TableControls; tr
         </div>
       : <div className="table-instruction"><b>点一位玩家预览</b><small>也可以点两人之间</small></div>}
     </div>
-    <button type="button" className="button button--secondary" onClick={cancelSelection}>取消</button>
+    <button type="button" className="button button--secondary" onClick={cancelSelection}>{t('取消')}</button>
     <button type="button" className="button button--primary" disabled={!ready} onClick={confirm}>
       {placement.candidate.kind === 'move' ? '确认移座' : '确认入座'}
     </button>

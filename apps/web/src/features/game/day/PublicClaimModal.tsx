@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { ClaimCard } from './ClaimCard';
 import { roleById } from '../../../shared/roles/catalog';
@@ -30,8 +31,9 @@ type ClaimFormProps = {
 };
 
 export function PublicClaimModal(props: ClaimFormProps) {
+  const { t } = useCopy();
   const { recording, onClose } = props;
-  return <Modal period="day" title={recording ? `${recording.name} · 公开声明` : '发表公开声明'}
+  return <Modal period="day" title={recording ? `${recording.name} · 公开声明` : t('发表公开声明')}
     headingAction={recording && <SelectionJournalButton textOnly title={`${recording.name} · 公开声明`} />}
     dismissible={!recording?.busy} onClose={onClose}>
     <PublicClaimForm {...props} />
@@ -40,6 +42,7 @@ export function PublicClaimModal(props: ClaimFormProps) {
 
 export function PublicClaimForm({ snapshot, send, onClose, recording, roles = scriptPublicClaimRoles(snapshot) }:
   ClaimFormProps & { roles?: PublicClaimRoleId[] }) {
+  const { t } = useCopy();
   const [selection, setSelectedRole] = useState<PublicClaimRoleId>();
   const selectedRole = selection && roles.includes(selection) ? selection
     : roles.find(role => !unavailableReason(snapshot, role, !!recording)) ?? roles[0];
@@ -47,7 +50,7 @@ export function PublicClaimForm({ snapshot, send, onClose, recording, roles = sc
   return (
     <div className="public-claim-modal">
       <div className="public-claim-roles" role="tablist" hidden={!!recording && roles.length === 1}
-        aria-label="选择公开声明角色">
+        aria-label={t('选择公开声明角色')}>
         {roles.map(roleId => {
           const role = roleById(roleId);
           const active = roleId === selectedRole;

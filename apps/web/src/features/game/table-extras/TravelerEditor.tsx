@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { TravelerView } from '@ticktale/core';
@@ -8,20 +9,22 @@ import { candidates, type TablePanel } from './table';
 import type { TableControls } from './useTableExtras';
 
 export function AssignedTeam({ person }: { person: TravelerView }) {
+  const { t } = useCopy();
   if (!person.alignment) return null;
   return <span className="extras-assigned">阵营 · <span data-visitor={person.alignment}>
-    {person.alignment === 'evil' ? '邪恶' : '善良'}
+    {person.alignment === 'evil' ? t('邪恶') : t('善良')}
   </span></span>;
 }
 
 function EntryAlignment({ value, onChange }: { value: Faction; onChange(value: Faction): void }) {
+  const { t } = useCopy();
   const evil = value === 'evil';
   return <div className="extras-explain">
     <label className="extras-alignment" data-visitor={value}>
-      <span aria-hidden="true" data-active={!evil}>善良</span>
-      <span aria-hidden="true" data-active={evil}>邪恶</span>
+      <span aria-hidden="true" data-active={!evil}>{t('善良')}</span>
+      <span aria-hidden="true" data-active={evil}>{t('邪恶')}</span>
       <input type="range" min="0" max="1" step="1" value={evil ? 1 : 0}
-        aria-label="入座阵营" aria-valuetext={evil ? '邪恶' : '善良'}
+        aria-label="入座阵营" aria-valuetext={evil ? t('邪恶') : t('善良')}
         onChange={event => onChange(event.currentTarget.value === '1' ? 'evil' : 'good')} />
     </label>
     <span>角色公开，阵营保密</span>
@@ -31,6 +34,7 @@ function EntryAlignment({ value, onChange }: { value: Faction; onChange(value: F
 export function TravelerEditor({ controls, previous, entry, back }: {
   controls: TableControls; previous?: TravelerView; entry?: Extract<TablePanel, { page: 'add' }>; back(): void;
 }) {
+  const { t } = useCopy();
   const { snapshot, table, manual, blocked, arrange, commit, open } = controls;
   const { request, draft } = entry ?? {};
   const members = candidates(snapshot);
@@ -55,7 +59,7 @@ export function TravelerEditor({ controls, previous, entry, back }: {
   }
   return <Modal title={previous ? '编辑旅行者' : request ? '安排入座' : '添加旅行者'} period="theme" onClose={back}
     footer={<div className="table-actions">
-      <button type="button" className="table-subtle" onClick={back}><ArrowLeft size={15} />返回</button>
+      <button type="button" className="table-subtle" onClick={back}><ArrowLeft size={15} />{t('返回')}</button>
       <button type="button" className="button button--primary" disabled={!available} onClick={submit}>
         {previous ? '保存修改' : '下一步 · 选座'}
       </button>

@@ -1,3 +1,4 @@
+import { useCopy, getCopy } from '../../../shared/i18n';
 import type { ReactNode } from 'react';
 import { isAmnesiacInformation, unhandledInformation } from '@ticktale/characters/reference';
 import { GuessResult, isGuessFeedback } from '../../game/amnesiac/Feedback';
@@ -44,6 +45,7 @@ const bySeat = (seats: Seat[]) => (a: string, b: string) =>
   (player(seats, a)?.number ?? Number(a)) - (player(seats, b)?.number ?? Number(b));
 
 function Recognition({ team, seats }: { team: NonNullable<NightInformation['recognition']>; seats: Seat[] }) {
+  const { t } = useCopy();
   const demons = team.demonIds ?? (team.demonId ? [team.demonId] : []);
   const demonView = team.audience === 'demon';
   return <>
@@ -55,7 +57,7 @@ function Recognition({ team, seats }: { team: NonNullable<NightInformation['reco
       {demons.length ? <>
         <span>{demons.length > 1 ? '恶魔候选为' : '恶魔玩家为'}</span>
         <Players ids={[...demons].sort(bySeat(seats))} seats={seats} />
-      </> : <span>本次未展示恶魔</span>}
+      </> : <span>{t('本次未展示恶魔')}</span>}
     </div>}
   </>;
 }
@@ -74,7 +76,7 @@ function result({ info, message, seats, showAbility }: Props): ReactNode {
   const players = <Players ids={playerIds} seats={seats} />;
   const roles = roleId ? [roleId] : roleIds;
   const characters = roles?.length ? <Roles ids={roles} /> : null;
-  const faction = alignment === 'evil' ? '邪恶阵营' : '善良阵营';
+  const faction = alignment === 'evil' ? getCopy().t('邪恶阵营') : getCopy().t('善良阵营');
   if (isAmnesiacInformation(message)) return isGuessFeedback(message) ? <GuessResult message={message} held /> : <Conclusion>{text}</Conclusion>;
   switch (message.type) {
     case 'identity': {
@@ -144,7 +146,7 @@ function result({ info, message, seats, showAbility }: Props): ReactNode {
     case 'alignmentPlayers': return playerIds.length ? <><span>{faction}的玩家为</span>{players}</>
       : <Conclusion>{'本次未展示' + faction + '的玩家'}</Conclusion>;
     case 'madnessAlignment': return <>
-      <span>您需疯狂地证明这名玩家属于{message.alignment === 'good' ? '善良' : '邪恶'}阵营</span>
+      <span>您需疯狂地证明这名玩家属于{message.alignment === 'good' ? getCopy().t('善良') : getCopy().t('邪恶')}{getCopy().t('阵营')}</span>
       {players}<span>直到该能力来源再次行动</span>
     </>;
     case 'shugenjaDirection':

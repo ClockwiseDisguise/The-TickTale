@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AudioLines, ChevronRight, Headphones, LoaderCircle, LockKeyhole, Mic, MicOff, Moon, Phone, PhoneIncoming, PhoneOff, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
 import { Modal } from '../../../shared/ui/Modal';
@@ -30,18 +31,20 @@ const PairContext = createContext<{ pairs: [string,string][]; members: RoomMembe
 const HostContext = createContext<{ paused: boolean; toggle(): Promise<void> } | null>(null);
 
 export function RoomVoiceOptions({ dismiss }: { dismiss(): void }) {
+  const { t } = useCopy();
   const voice = useContext(Context);
   const owner = useContext(HostContext);
   if (!voice && !owner) return null;
   return <section>
-    <h3>语音</h3>
+    <h3>{t('语音')}</h3>
     {voice && <button type="button" className="room-option" onClick={() => { dismiss(); voice.settings(); }}>
-      <Volume2 size={16} />声音设置<ChevronRight size={15} /></button>}
+      <Volume2 size={16} />{t('声音设置')}<ChevronRight size={15} /></button>}
     <HostVoiceControl inMenu />
   </section>;
 }
 
 export function HostVoiceControl({ inMenu = false }: { inMenu?: boolean }) {
+  const { t } = useCopy();
   const host = useContext(HostContext);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,14 +61,14 @@ export function HostVoiceControl({ inMenu = false }: { inMenu?: boolean }) {
   return <>
     {inMenu ? <button type="button" className="room-option table-avatar-switch" role="switch"
       aria-checked={!host.paused} title={action} disabled={busy} onClick={toggle}>
-      <Headphones size={16} />本房语音
+      <Headphones size={16} />{t('本房语音')}
       <span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span>
     </button> : <div className="voice-owner">
-      <span><Headphones size={16} />本房语音</span>
+      <span><Headphones size={16} />{t('本房语音')}</span>
       <button className="button button--secondary" type="button" disabled={busy} onClick={toggle}>{action}</button>
     </div>}
     {confirm && !host.paused && <Modal title="暂停本房语音？" onClose={() => setConfirm(false)} dismissible={!busy}
-      footer={<><button className="button button--ghost" disabled={busy} onClick={() => setConfirm(false)}>取消</button>
+      footer={<><button className="button button--ghost" disabled={busy} onClick={() => setConfirm(false)}>{t('取消')}</button>
         <button className="button button--danger" disabled={busy} onClick={change}>确认暂停</button></>}>
       <p>本桌公聊和语音私聊将断开，文字聊天和对局继续。恢复后需要各自重新加入。</p>
     </Modal>}
@@ -257,8 +260,9 @@ const micStates = {
 };
 
 function MicButton({ ui }: { ui: VoiceUI }) {
+  const { t } = useCopy();
   const { mic, canSpeak } = ui.state;
-  if (!canSpeak) return <span className="voice-listener"><Headphones size={16} />只听</span>;
+  if (!canSpeak) return <span className="voice-listener"><Headphones size={16} />{t('只听')}</span>;
   const { icon: Icon, status, action } = micStates[mic];
   return <button type="button" className="voice-mic" aria-label={action} title={action} aria-pressed={mic === 'on'} onClick={ui.toggleMic}>
     <Icon size={17} className={mic === 'opening' ? 'spin' : undefined} />
@@ -267,6 +271,7 @@ function MicButton({ ui }: { ui: VoiceUI }) {
 }
 
 export function VoiceBar({ mobile = false }: { mobile?: boolean }) {
+  const { t } = useCopy();
   const ui = useContext(Context);
   if (!ui) return null;
   const { state, waiting, connected, wasJoined } = ui;
@@ -274,26 +279,27 @@ export function VoiceBar({ mobile = false }: { mobile?: boolean }) {
   const joining = state.status === 'joining' || ui.reconnecting;
   const joined = state.status === 'joined';
   const error = !joined && state.error;
-  const label = error ? '重新连接语音' : wasJoined ? '回到公聊' : '加入语音';
-  return <div className="voice-strip" role="group" aria-label="公共语音">
-    {!connected || waiting ? <span role="status"><Moon size={16} />{waiting ? mobile ? '静音' : '夜间静音' : '离线'}</span>
+  const label = error ? '重新连接语音' : wasJoined ? '回到公聊' : t('加入语音');
+  return <div className="voice-strip" role="group" aria-label={t('公共语音')}>
+    {!connected || waiting ? <span role="status"><Moon size={16} />{waiting ? mobile ? t('静音') : t('夜间静音') : t('离线')}</span>
       : joined ? <>
-        <button type="button" className="voice-channel" aria-label={state.blocked ? '恢复声音' : '公共语音设置'}
-          title={state.blocked ? '恢复声音' : '公聊 · ' + state.members.length + ' 人，点击调音或退出'}
+        <button type="button" className="voice-channel" aria-label={state.blocked ? t('恢复声音') : '公共语音设置'}
+          title={state.blocked ? t('恢复声音') : '公聊 · ' + state.members.length + ' 人，点击调音或退出'}
           onClick={state.blocked ? ui.resume : ui.settings}>
-          {state.blocked ? <><VolumeX size={17} />恢复</> : <><Headphones size={17} />
-            {!mobile && <strong>公聊</strong>}<span>{state.members.length}<span className={mobile ? 'sr-only' : ''}> 人</span></span></>}
+          {state.blocked ? <><VolumeX size={17} />{t('恢复')}</> : <><Headphones size={17} />
+            {!mobile && <strong>{t('公聊')}</strong>}<span>{state.members.length}<span className={mobile ? 'sr-only' : ''}> {t('人')}</span></span></>}
         </button>
         {state.canSpeak && <MicButton ui={ui} />}
-        {!mobile && !state.canSpeak && <span className="voice-listener">只听</span>}
-      </> : joining ? <button type="button" aria-label="取消连接语音" className="voice-progress" onClick={ui.exit}>
-        <LoaderCircle className="spin" size={16} />{!mobile && (ui.reconnecting ? '重连中' : '连接中')}<X size={15} /></button>
+        {!mobile && !state.canSpeak && <span className="voice-listener">{t('只听')}</span>}
+      </> : joining ? <button type="button" aria-label={t('取消连接语音')} className="voice-progress" onClick={ui.exit}>
+        <LoaderCircle className="spin" size={16} />{!mobile && (ui.reconnecting ? '重连中' : t('连接中'))}<X size={15} /></button>
       : <button type="button" onClick={ui.action} className="voice-join" aria-label={label} title={error || label}>
-        {error ? <RotateCw size={16} /> : <Headphones size={17} />}{mobile ? error ? '重连' : wasJoined ? '回桌' : '语音' : label}</button>}
+        {error ? <RotateCw size={16} /> : <Headphones size={17} />}{mobile ? error ? '重连' : wasJoined ? '回桌' : t('语音') : label}</button>}
   </div>;
 }
 
 export function InviteVoice({ targetId }: { targetId: string }) {
+  const { t } = useCopy();
   const ui = useContext(Context);
   if (!ui || ui.waiting || !ui.connected) return null;
   const { privateVoice, roomMembers } = ui;
@@ -302,9 +308,9 @@ export function InviteVoice({ targetId }: { targetId: string }) {
   if (!me?.seat || me.storyteller || !other?.seat || other.storyteller || other.self || other.aiControlled) return null;
   const busy = privateVoice.pairs?.some(p => p.includes(targetId));
   const stage = privateVoice.call?.otherId === targetId ? privateVoice.call.stage : undefined;
-  if (stage === 'active') return <span className="chat-voice-active" role="status"><AudioLines size={14} />私聊中</span>;
-  const label = stage === 'connecting' ? '连接中' :
-    stage === 'outgoing' ? '等待接听' : stage === 'incoming' ? '来电' : busy ? '对方忙' : '语音私聊';
+  if (stage === 'active') return <span className="chat-voice-active" role="status"><AudioLines size={14} />{t('私聊中')}</span>;
+  const label = stage === 'connecting' ? t('连接中') :
+    stage === 'outgoing' ? '等待接听' : stage === 'incoming' ? '来电' : busy ? '对方忙' : t('语音私聊');
   return <button type="button" className="chat-voice chat-voice--invite" aria-label={stage || busy ? label : '发起语音私聊'}
     title="接通后双方离开公聊，其他人可看到私聊座号"
     disabled={ui.blocked || !privateVoice.ready || !!privateVoice.call || busy}
@@ -315,12 +321,13 @@ export function InviteVoice({ targetId }: { targetId: string }) {
 }
 
 export function PrivateVoicePanel({ invitationsOnly = false, mobile = false }: { invitationsOnly?: boolean; mobile?: boolean }) {
+  const { t } = useCopy();
   const ui = useContext(Context);
   const call = ui?.privateVoice.call;
   if (!ui || !call) return null;
   const { send, privateId } = ui.privateVoice;
   const other = ui.roomMembers.find(m => m.id === call.otherId);
-  const name = (other?.seat ? other.seat + ' 号 · ' : '') + (other?.name ?? '玩家');
+  const name = (other?.seat ? other.seat + ' 号 · ' : '') + (other?.name ?? t('玩家'));
   if (!privateId) {
     const incoming = call.stage === 'incoming';
     return <section className="voice-invitation" aria-label="语音私聊邀请" aria-live="polite">
@@ -329,46 +336,48 @@ export function PrivateVoicePanel({ invitationsOnly = false, mobile = false }: {
         <small>接通后退出公聊并闭麦，全桌可见双方座号</small>
       </div>
       <div className="voice-invite-actions">
-        <button type="button" onClick={() => void send({ action: 'end', callId: call.id })}>{incoming ? '拒绝' : '取消邀请'}</button>
+        <button type="button" onClick={() => void send({ action: 'end', callId: call.id })}>{incoming ? t('拒绝') : '取消邀请'}</button>
         {incoming && <button type="button" className="voice-answer" disabled={ui.blocked} onClick={() => {
           ui.mute();
           void send({ action: 'accept', callId: call.id });
-        }}><Phone size={15} />接听</button>}
+        }}><Phone size={15} />{t('接听')}</button>}
       </div>
     </section>;
   }
   if (invitationsOnly) return null;
   const ready = call.stage === 'active' && ui.state.status === 'joined';
-  return <div className="voice-strip voice-private" role="group" aria-label="语音私聊">
+  return <div className="voice-strip voice-private" role="group" aria-label={t('语音私聊')}>
     <button className="voice-partner" type="button" disabled={!ready} onClick={ui.state.blocked ? ui.resume : ui.settings}
       title={name + ' · 私聊声音设置'} aria-label={ui.state.blocked ? '恢复私聊声音' : name + ' · 私聊声音设置'}>
       {mobile ? <>{!ready ? <LoaderCircle className="spin" size={16} /> : ui.state.blocked ? <VolumeX size={16} /> : <LockKeyhole size={15} />}
-        {ui.state.blocked ? '恢复' : other?.seat ? other.seat + '号' : '私聊'}</> :
+        {ui.state.blocked ? t('恢复') : other?.seat ? other.seat + '号' : '私聊'}</> :
         <><LockKeyhole size={15} /><span><strong>{name}</strong><small>{ready ? '私聊中 · 仅两人可听' : '正在连接私聊…'}</small></span></>}
     </button>
     {ready && <MicButton ui={ui} />}
-    {!mobile && ui.state.blocked && <button type="button" onClick={ui.resume}>恢复声音</button>}
-    <button type="button" className="voice-hangup" onClick={ui.exit} aria-label="挂断私聊"><PhoneOff size={16} />{!mobile && '挂断'}</button>
+    {!mobile && ui.state.blocked && <button type="button" onClick={ui.resume}>{t('恢复声音')}</button>}
+    <button type="button" className="voice-hangup" onClick={ui.exit} aria-label={t('挂断私聊')}><PhoneOff size={16} />{!mobile && '挂断'}</button>
   </div>;
 }
 
 export function ChatVoice() {
+  const { t } = useCopy();
   const ui = useContext(Context);
   if (!ui || ui.waiting || !ui.connected || ui.privateVoice.privateId) return null;
   const joined = ui.state.status === 'joined';
   return <button className="chat-voice" type="button" onClick={ui.action} disabled={ui.state.status === 'joining'}
-    title={joined ? '声音设置' : '加入公共语音'} aria-label={joined ? '管理公共语音' : '从大群聊加入语音'}>
+    title={joined ? t('声音设置') : '加入公共语音'} aria-label={joined ? '管理公共语音' : '从大群聊加入语音'}>
     <Headphones size={17} />{joined && ui.state.members.length}
   </button>;
 }
 
 export function VoiceIndicator({ account, memberList = false }: { account?: string; memberList?: boolean }) {
+  const { t } = useCopy();
   const ui = useContext(Context);
   const { pairs, members } = useContext(PairContext);
   const pair = pairs.find(p => account && p.includes(account));
   if (pair) {
     const other = members.find(m => m.id === (pair[0] === account ? pair[1] : pair[0]));
-    const label = '与' + (other?.seat ? other.seat + ' 号' : other?.name ?? '玩家') + '私聊中';
+    const label = '与' + (other?.seat ? other.seat + ' 号' : other?.name ?? t('玩家')) + '私聊中';
     return memberList ? <span className="voice-pair"><Phone size={13} />{label}</span> :
       <span className="voice-seat is-private" role="img" aria-label={label} title={label}><Phone size={11} />{other?.seat}</span>;
   }
@@ -386,6 +395,7 @@ export function VoiceIndicator({ account, memberList = false }: { account?: stri
 function VoiceSettings({ ui, call, members, device, selectDevice, close }: {
   ui: VoiceUI; call: VoiceCall | null; members: RoomMember[]; device: string; selectDevice(id: string): void; close(): void;
 }) {
+  const { t } = useCopy();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const { state } = ui;
   useEffect(() => {
@@ -400,32 +410,32 @@ function VoiceSettings({ ui, call, members, device, selectDevice, close }: {
   const joined = state.status === 'joined';
   const player = members.find(member => member.self);
   const input = joined ? state.canSpeak : !!(player?.storyteller || player?.seat);
-  return <Modal title={privateCall ? '语音私聊' : joined ? '公共语音' : '声音设置'} onClose={close} footer={<>
-    {joined && <button className="button button--danger" type="button" onClick={ui.exit}>{privateCall ? '挂断私聊' : '退出语音'}</button>}
-    <button className="button button--primary" type="button" onClick={close}>完成</button></>}>
+  return <Modal title={privateCall ? t('语音私聊') : joined ? t('公共语音') : t('声音设置')} onClose={close} footer={<>
+    {joined && <button className="button button--danger" type="button" onClick={ui.exit}>{privateCall ? t('挂断私聊') : '退出语音'}</button>}
+    <button className="button button--primary" type="button" onClick={close}>{t('完成')}</button></>}>
     <div className="voice-settings">
-      <div className="voice-device">{joined ? <MicButton ui={ui} /> : input && <span>麦克风</span>}
-        {input ? <select aria-label="选择麦克风" value={device} onChange={e => selectDevice(e.target.value)}>
-          <option value="">系统默认麦克风</option>
+      <div className="voice-device">{joined ? <MicButton ui={ui} /> : input && <span>{t('麦克风')}</span>}
+        {input ? <select aria-label={t('选择麦克风')} value={device} onChange={e => selectDevice(e.target.value)}>
+          <option value="">{t('系统默认麦克风')}</option>
           {devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || '麦克风 ' + (i + 1)}</option>)}
-        </select> : <span>未入座的观众可以收听</span>}
+        </select> : <span>{t('未入座的观众可以收听')}</span>}
       </div>
       {state.error && <p role="status">{state.error}</p>}
-      {state.blocked && <button className="button button--secondary" type="button" onClick={ui.resume}>点击恢复声音</button>}
-      {!joined && <p>{ui.waiting ? '夜间静音，天亮后可手动加入。' : '加入语音后可以单独调节每位玩家的音量。'}{input && '每次加入时默认闭麦。'}</p>}
+      {state.blocked && <button className="button button--secondary" type="button" onClick={ui.resume}>{t('点击恢复声音')}</button>}
+      {!joined && <p>{ui.waiting ? t('夜间静音，天亮后可手动加入。') : t('加入语音后可以单独调节每位玩家的音量。')}{input && '每次加入时默认闭麦。'}</p>}
       {joined && <h3>{privateCall ? '仅你和对方能听见' : '正在公聊 · ' + state.members.length + ' 人'}</h3>}
       {call && joined && state.members.map(({ peer, accountId }) => {
         const member = members.find(m => m.id === accountId);
         const listener = member && !member.storyteller && !member.seat;
-        const who = member?.storyteller ? '说书人' : member?.seat ? member.seat + ' 号' : '观众';
-        const label = who + ' · ' + (member?.name ?? '成员');
+        const who = member?.storyteller ? t('说书人') : member?.seat ? member.seat + ' 号' : '观众';
+        const label = who + ' · ' + (member?.name ?? t('成员'));
         const volume = state.volumes[peer] ?? 1;
         const mine = peer === state.self;
         return <div className="voice-person" key={peer}>
           <span className="voice-name" title={label}>{state.speaking.includes(peer) && <AudioLines size={15} />}{label}</span>
-          {mine ? <small>我 · {state.canSpeak ? micStates[state.mic].status : '只听'}</small>
-            : listener ? <small>只听</small> : <>
-            <button type="button" aria-label={(volume ? '静音' : '恢复收听') + label} onClick={() => call.toggleVolume(peer)}>
+          {mine ? <small>我 · {state.canSpeak ? micStates[state.mic].status : t('只听')}</small>
+            : listener ? <small>{t('只听')}</small> : <>
+            <button type="button" aria-label={(volume ? t('静音') : '恢复收听') + label} onClick={() => call.toggleVolume(peer)}>
               {volume ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
             <input aria-label={label + '的音量'} type="range" min="0" max="100" value={Math.round(volume * 100)}
               onChange={e => call.volume(peer, Number(e.target.value) / 100)} />

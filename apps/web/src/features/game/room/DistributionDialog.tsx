@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { Modal } from '../../../shared/ui/Modal';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
@@ -14,15 +15,16 @@ export function DistributionDialog({ snapshot, live, aiConfigIssue, onClose, onC
   onConfigureAi(issue: AiConfigIssue): void;
   onDistribute(): void;
 }) {
+  const { t } = useCopy();
   const ready = readyToDistribute(snapshot);
-  return <Modal title="确认分发角色" onClose={onClose} footer={<>
-    <button className="button button--secondary" onClick={onClose}>返回修改</button>
+  return <Modal title={t('确认分发角色')} onClose={onClose} footer={<>
+    <button className="button button--secondary" onClick={onClose}>{t('返回修改')}</button>
     <button className="button button--primary" disabled={remoteWriteBlocked(snapshot) || !ready}
       onClick={() => {
         if (!ready) return;
         if (snapshot.roomMembers.some(member => member.aiControlled) && aiConfigIssue) { onConfigureAi(aiConfigIssue); return; }
         onDistribute();
-      }}>确认分发</button>
+      }}>{t('确认分发')}</button>
   </>}>
     <p>{live ? '请核对座次和角色，确认后座次将锁定。分发后可点圆桌上的座位，逐一展示身份。' : '请核对角色配置。分发后座位将锁定，玩家仅会收到各自视角下的身份。'}</p>
     <AllocationCounts snapshot={snapshot} />
@@ -34,7 +36,7 @@ export function DistributionDialog({ snapshot, live, aiConfigIssue, onClose, onC
         const role = roomRoleById(secret?.presetRole ?? seat.publicRole);
         return <div key={seat.id}>
           <span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} />
-          <span>{role ? <RoleName id={role.id} /> : '未分配'}{secret?.presetPerceivedRole && <small className="drunk-perception">{role?.id === 'Alchemist' ? '能力' : '认知'}：<RoleName id={secret.presetPerceivedRole} /></small>}</span>
+          <span>{role ? <RoleName id={role.id} /> : t('未分配')}{secret?.presetPerceivedRole && <small className="drunk-perception">{role?.id === 'Alchemist' ? '能力' : '认知'}：<RoleName id={secret.presetPerceivedRole} /></small>}</span>
         </div>;
       })}
     </div>

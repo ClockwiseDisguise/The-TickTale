@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { ROLES, roleById, type Category } from '../../../shared/roles/catalog';
 import { roomRoleById, type RoomRole } from '../../../shared/roles/roomCatalog';
 import type { Faction } from '../model';
@@ -8,15 +9,17 @@ export const roleTone = (category?: RoomRole['category']): 'good' | 'evil' | und
   category === 'townsfolk' || category === 'outsider' ? 'good' : category === 'minion' || category === 'demon' ? 'evil' : undefined;
 
 export function RoleName({ id, fallback = '身份未知' }: { id?: string; fallback?: string }) {
+  const { label } = useCopy();
   const role = roomRoleById(id);
   const tone = roleTone(role?.category);
-  return <span data-role-kind={role?.category} className={tone ? `game-text game-text--${tone}` : undefined}>{role?.name ?? fallback}</span>;
+  return <span data-role-kind={role?.category} className={tone ? `game-text game-text--${tone}` : undefined}>{role ? label(role.name) : fallback}</span>;
 }
 
 /** Same name, coloured by the role's own team instead of the good/evil pair. */
 export function FactionRoleName({ id, fallback = '身份未知' }: { id?: string; fallback?: string }) {
+  const { label } = useCopy();
   const role = roomRoleById(id);
-  return <span className={`game-text game-text--${role?.category ?? 'unknown'}`}>{role?.name ?? fallback}</span>;
+  return <span className={`game-text game-text--${role?.category ?? 'unknown'}`}>{role ? label(role.name) : fallback}</span>;
 }
 
 const words = new Map<string, Tone>([
@@ -73,7 +76,7 @@ export function gameTextParts(text: string, seats?: SeatLabels, factions?: Reado
     if (/^\d/.test(value) && /\d/.test(text.charAt(start - 1))) continue;
     if (start > end) parts.push({ text: text.slice(end, start) });
     if (seatSet?.has(value) || value.endsWith('号')) {
-      const seat = Number.parseInt(value, 10);
+      const seat = Number.parseInt(value.replace(/^#/, ''), 10);
       // Only the authorized role at this event can color a name. Claims and received information can be false.
       const kind = roleById(seatRoles?.get(seat))?.category;
       const original = roleTone(kind);
@@ -92,7 +95,7 @@ export function GameText({ text, seats, factions, seatRoles }: {
   return <>{gameTextParts(text, seats, factions, seatRoles).map(({ text: value, tone, seatKind }, index) => {
     if (!tone) return value;
     const category = seatKind ?? (tone === 'good' || tone === 'evil' ? roleKinds.get(value.replace(/^（|）$/g, '')) : undefined);
-    return <span key={index} data-role-kind={category} data-seat-label={/^\d+号/u.test(value) || undefined}
+    return <span key={index} data-role-kind={category} data-seat-label={/^(?:#\d+|\d+号)/u.test(value) || undefined}
       className={`game-text game-text--${tone}`}>{value}</span>;
   })}</>;
 }

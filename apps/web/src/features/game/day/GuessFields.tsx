@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Modal } from '../../../shared/ui/Modal';
@@ -30,6 +31,7 @@ type Draft = ReturnType<typeof useGuesses>;
 export function JugglerFields({ snapshot, draft, limit, disabled, begin, roleLabel = '猜测角色' }: Props & {
   draft: Draft; limit: number; begin?: BeginSelection; roleLabel?: string;
 }) {
+  const { t } = useCopy();
   const [picker, setPicker] = useState<Parameters<BeginSelection>[0]>();
   const seats = snapshot.seats.filter(s => s.playerId);
   const { rows, setRows } = draft;
@@ -58,7 +60,7 @@ export function JugglerFields({ snapshot, draft, limit, disabled, begin, roleLab
   return <div ref={container} className="choice-rows guesses">
     {display.map((row, i) => <div className="guess-row" key={i}>
       <div className="information-plan__slot-row">
-        <PlayerSelection snapshot={snapshot} begin={pick} label={i ? `第 ${i+1} 组玩家` : '选择玩家'} disabled={disabled}
+        <PlayerSelection snapshot={snapshot} begin={pick} label={i ? `第 ${i+1} 组玩家` : t('选择玩家')} disabled={disabled}
           eligible={seats.map(s => s.id)} selected={row.id ? [row.id] : []} onChange={([id = '']) => edit(i, { id })} />
         <RoleSelection snapshot={snapshot} begin={pick} label={i ? `第 ${i+1} 组角色` : roleLabel} disabled={disabled}
           eligible={snapshot.script?.roles ?? []} selected={row.roleId ? [row.roleId] : []} onChange={([roleId = '']) => edit(i, { roleId })} />
@@ -66,10 +68,10 @@ export function JugglerFields({ snapshot, draft, limit, disabled, begin, roleLab
       {!disabled && (row.id || row.roleId) && <button type="button" className="icon-button" aria-label={`移除第 ${i+1} 组`}
         onClick={() => setRows(rows.filter((_, index) => index !== i))}><X size={16} /></button>}
     </div>)}
-    {picker && <Modal period="day" title={picker.kind === 'players' ? '选择玩家' : roleLabel} onClose={() => setPicker(undefined)}
+    {picker && <Modal period="day" title={picker.kind === 'players' ? t('选择玩家') : roleLabel} onClose={() => setPicker(undefined)}
       headingAction={<SelectionJournalButton textOnly title={picker.title} />}>
       {picker.kind === 'players'
-        ? <DaySeats label="选择玩家" seats={seats} eligible={picker.eligible} selected={picker.initialSelected ?? []}
+        ? <DaySeats label={t('选择玩家')} seats={seats} eligible={picker.eligible} selected={picker.initialSelected ?? []}
             disabled={disabled} onPick={id => { picker.complete([id]); setPicker(undefined); }} />
         : <div className="guess-options">{picker.eligible.map(id =>
           <button type="button" key={id} disabled={disabled} aria-pressed={picker.initialSelected?.includes(id)}
@@ -82,10 +84,11 @@ export function JugglerFields({ snapshot, draft, limit, disabled, begin, roleLab
 }
 
 export function AlsaahirFields({ snapshot, draft, disabled }: Props & { draft: Draft }) {
+  const { t } = useCopy();
   const { teams, setTeams } = draft;
   const seats = snapshot.seats.filter(seat => seat.playerId);
   return <div className="day-teams">{(['minion', 'demon'] as const).map(team => {
-    const label = team === 'minion' ? '爪牙' : '恶魔';
+    const label = team === 'minion' ? t('爪牙') : t('恶魔');
     const selected = teams.filter(row => row.team === team).map(row => row.id);
     return <div key={team}>
       <strong>{label}（{selected.length}）</strong>

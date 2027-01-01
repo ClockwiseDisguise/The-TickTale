@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import { CATEGORY_NAMES, matchesRoleSearch, roleById, type Category, type Role } from '../../../shared/roles/catalog';
@@ -28,6 +29,7 @@ export function AbilityLibrary({ script, eligible, selected, onPick, categories 
   script: readonly string[]; eligible: readonly string[]; selected: readonly string[];
   categories?: readonly Category[]; onPick(id: string): void;
 }) {
+  const { t } = useCopy();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category | 'all'>('all');
   const groups = roleGroups(script, eligible);
@@ -36,16 +38,16 @@ export function AbilityLibrary({ script, eligible, selected, onPick, categories 
   return <div className="ability-picker">
       <label className="ability-picker__search">
         <Search size={17} aria-hidden="true" />
-        <input type="search" aria-label="搜索角色或能力" placeholder="搜索角色或能力" value={query}
+        <input type="search" aria-label={t('搜索角色或能力')} placeholder={t('搜索角色或能力')} value={query}
           onChange={event => setQuery(event.target.value)} />
       </label>
-      <div className="ability-picker__filters" role="group" aria-label="按角色类型筛选">
-        <button type="button" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部</button>
+      <div className="ability-picker__filters" role="group" aria-label={t('按角色类型筛选')}>
+        <button type="button" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>{t('全部')}</button>
         {categories.map(key => <button type="button" key={key} aria-pressed={category === key}
           onClick={() => setCategory(key)}>{CATEGORY_NAMES[key]}</button>)}
       </div>
       <div className="ability-picker__results" key={category + query}>
-        {visible.every(group => !group.entries.length) && <p role="status">没有匹配的角色，请更换关键词或类型。</p>}
+        {visible.every(group => !group.entries.length) && <p role="status">{t('没有匹配的角色，请更换关键词或类型。')}</p>}
         {visible.map(({ title, entries }) => !!entries.length && <section key={title} aria-label={title}>
           <h3>{title}<small>{entries.length}</small></h3>
           <div className="ability-picker__grid">

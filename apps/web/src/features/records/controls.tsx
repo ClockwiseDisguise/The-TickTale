@@ -1,3 +1,4 @@
+import { useCopy, getCopy } from '../../shared/i18n';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { CompactOptions } from '../../shared/ui/CompactControls';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -5,25 +6,28 @@ import type { AdminGameRecordSummaryDto } from '@ticktale/protocol';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 
 export function ReadState({ loading, error, retry }: { loading: boolean; error?: string; retry(): void }) {
-  if (error) return <div className="records-message" role="alert">{error}<button type="button" className="text-button" onClick={retry}>重新加载</button></div>;
-  if (loading) return <LoadingDots label="正在读取…" />;
+  const { t } = useCopy();
+  if (error) return <div className="records-message" role="alert">{error}<button type="button" className="text-button" onClick={retry}>{t('重新加载')}</button></div>;
+  if (loading) return <LoadingDots label={t('正在读取…')} />;
   return null;
 }
 export function Pager({ index, more, busy, previous, next }: { index: number; more: boolean; busy: boolean; previous(): void; next(): void }) {
+  const { t } = useCopy();
   if (index === 0 && !more) return null;
-  return <nav className="archive-pager" aria-label="结果分页">
-    <button type="button" className="button button--secondary" disabled={busy || !index} onClick={previous}><ChevronLeft size={16} />上一页</button>
+  return <nav className="archive-pager" aria-label={t('结果分页')}>
+    <button type="button" className="button button--secondary" disabled={busy || !index} onClick={previous}><ChevronLeft size={16} />{t('上一页')}</button>
     <span>第 {index + 1} 页</span>
-    <button type="button" className="button button--secondary" disabled={busy || !more} onClick={next}>下一页<ChevronRight size={16} /></button>
+    <button type="button" className="button button--secondary" disabled={busy || !more} onClick={next}>{t('下一页')}<ChevronRight size={16} /></button>
   </nav>;
 }
 export function SelectFilter({ label, value, options, change }: { label: string; value: string; options: Record<string, string>; change(value: string): void }) {
+  const { t } = useCopy();
   const compact = useViewportMatch(compactViewportQuery);
   if (compact) return <div className="field"><span className="field__label">{label}</span>
     <CompactOptions label={label} options={{ '': '全部', ...options }} value={value} change={change} />
   </div>;
   return <label className="field"><span className="field__label">{label}</span><select value={value} onChange={event => change(event.target.value)}>
-    <option value="">全部</option>{Object.entries(options).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+    <option value="">{t('全部')}</option>{Object.entries(options).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
   </select></label>;
 }
 export const roster = { human: '全真人', mixed: '人机混合', ai: '全 AI' };
@@ -38,10 +42,11 @@ export function duration(start: number | null, end: number | null) {
   return minutes < 60 ? minutes + ' 分钟' : Math.floor(minutes / 60) + ' 小时' + (minutes % 60 ? ' ' + minutes % 60 + ' 分钟' : '');
 }
 export function StarterName({ game }: { game: AdminGameRecordSummaryDto }) {
+  const { t } = useCopy();
   if (game.source === 'live-storytelling' && game.guest?.codes.length === 1) {
     return <span className="archive-starter">游客 #{game.guest.codes[0]}</span>;
   }
-  if (!game.starterDisplayName && !game.starterUsername) return <span className="admin-table__muted">未记录</span>;
+  if (!game.starterDisplayName && !game.starterUsername) return <span className="admin-table__muted">{t('未记录')}</span>;
   return <span className="archive-starter">{game.starterDisplayName}
     {game.starterUsername && <small>@{game.starterUsername}</small>}
   </span>;
@@ -57,4 +62,4 @@ export function rosterLabel(game: { source: keyof typeof source; roster: keyof t
   return roster[game.roster];
 }
 const formatter = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-export const time = (at: number | null) => at === null ? '未知' : formatter.format(at);
+export const time = (at: number | null) => at === null ? getCopy().t('未知') : formatter.format(at);

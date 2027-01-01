@@ -1,3 +1,4 @@
+import { getCopy } from '../../shared/i18n';
 import { characterName, createCharacterRegistry, officialCharacters } from '@ticktale/characters';
 import { scriptPlayerLimit, type CharacterRegistry, type SetupScript } from '@ticktale/core';
 import { publicRoleDescription, roleCategoryNames, type Category } from '@ticktale/content/roles';
@@ -28,7 +29,7 @@ export function workshopPlayerLimit(script: SetupScript) {
 }
 
 export function playerRange(min: number, max: number | null) {
-  return max === null ? '暂无可用人数' : min === max ? `${max} 人` : `${min}–${max} 人`;
+  return max === null ? getCopy().t('暂无可用人数') : getCopy().players(min, max);
 }
 
 const isCategory = (team: string | undefined): team is Category => !!team && (SCRIPT_CATEGORIES as readonly string[]).includes(team);

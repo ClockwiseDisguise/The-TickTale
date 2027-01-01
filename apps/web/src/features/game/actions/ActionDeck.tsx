@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { useActionDeck, type DeckCursor, type DeckGroup } from './useActionDeck';
@@ -25,6 +26,7 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, retu
   historyControl?: ReactNode;
   pagingUnit?: 'card' | 'step';
 }) {
+  const { t, label: localize, phase, seat } = useCopy();
   const deckId = useId();
   const tabs = useRef(new Map<string, HTMLButtonElement>());
   const tablist = useRef<HTMLDivElement>(null);
@@ -64,7 +66,7 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, retu
     observer.observe(list);
     observer.observe(selected);
     return () => observer.disconnect();
-  }, [deck.group?.id, groups.length]);
+  }, [deck.group?.id, groups.length, localize]);
   useEffect(() => {
     const list = tablist.current;
     if (!list) return;
@@ -86,41 +88,43 @@ export function ActionDeckView<T extends { id: string }>({ groups, current, retu
   const roleQueue = groups.some(group => group.roleId);
   const roleSteps = roleQueue && pagingUnit !== 'card';
   const hint = deck.away && current ? returnHint : undefined;
-  return <section className={`action-deck ${roleQueue ? 'action-deck--roles' : 'action-deck--phases'}`} aria-label={label} onFocusCapture={event => { if (event.target instanceof HTMLElement) focused.current = event.target; }}>
+  return <section className={`action-deck ${roleQueue ? 'action-deck--roles' : 'action-deck--phases'}`} aria-label={localize(label)} onFocusCapture={event => { if (event.target instanceof HTMLElement) focused.current = event.target; }}>
     <div className="action-deck__tabs-row">
       {leadingAction}
-      <button type="button" className="action-deck__scroll" aria-label="向左滑动" disabled={!edges.left} onClick={() => scrollTabs(-1)}><ChevronLeft size={16} aria-hidden="true" /></button>
-      <div className="action-deck__tabs" ref={tablist} role="tablist" aria-label="行动阶段" onKeyDown={event => {
+      <button type="button" className="action-deck__scroll" aria-label={t('向左滑动')} disabled={!edges.left} onClick={() => scrollTabs(-1)}><ChevronLeft size={16} aria-hidden="true" /></button>
+      <div className="action-deck__tabs" ref={tablist} role="tablist" aria-label={t('行动阶段')} onKeyDown={event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault(); moveGroup(event.key === 'ArrowRight' ? 1 : -1);
       }}>{groups.map((group, index) => {
+        const period = /^第(\d+)(夜|天)$/.exec(group.label);
+        const caption = period ? phase(period[2] === '夜', Number(period[1]), true) : localize(group.label);
         const dynamicIndex = group.isStatic ? undefined : groups.slice(0, index + 1).filter(item => !item.isStatic).length;
         return <Fragment key={group.id}>
-          <button ref={element => { if (element) tabs.current.set(group.id, element); else tabs.current.delete(group.id); }} id={`${deckId}-tab-${group.id}`} type="button" role="tab" aria-selected={deck.group?.id === group.id} aria-label={group.seatNumber ? `${group.seatNumber}号 ${group.label}` : group.label}
-            tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title ?? group.label}
+          <button ref={element => { if (element) tabs.current.set(group.id, element); else tabs.current.delete(group.id); }} id={`${deckId}-tab-${group.id}`} type="button" role="tab" aria-selected={deck.group?.id === group.id} aria-label={group.seatNumber ? `${seat(group.seatNumber)} ${caption}` : caption}
+            tabIndex={deck.group?.id === group.id ? 0 : -1} disabled={group.disabled || !group.cards.length} title={group.title && group.title !== group.label ? localize(group.title) : caption}
             className={group.isStatic ? 'action-deck__tab--static' : undefined}
             onClick={() => { deck.browse({ groupId: group.id, cardId: group.cards[0]!.id }); onGroupChange?.(group.id); }}>{roleQueue ? (() => {
               const category = group.roleId === '__minions' ? 'minion' : group.roleId === '__demon' ? 'demon' : roomRoleById(group.roleId)?.category;
               const tone = group.roleId === '__dawn' ? 'dawn' : ['__recognition', '__bluffs'].includes(group.roleId ?? '') ? 'evil' : roleTone(category);
               return <>
-                <span className="action-deck__number">{group.seatNumber ? group.seatNumber + '号' : group.isStatic ? '常驻' : String(dynamicIndex ?? index + 1).padStart(2, '0')}</span>
+                <span className="action-deck__number">{group.seatNumber ? seat(group.seatNumber) : group.isStatic ? t('常驻') : String(dynamicIndex ?? index + 1).padStart(2, '0')}</span>
                 <span className="action-deck__role-icon"><ActionIcon roleId={group.roleId} size={32} /></span>
-                <span data-role-kind={category} className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{group.label}</span>
+                <span data-role-kind={category} className={`action-deck__name${tone ? ` action-deck__name--${tone}` : ''}`}>{caption}</span>
                 {group.badge && <i className="action-deck__badge" aria-hidden="true">{group.badge === true ? '' : group.badge}</i>}
               </>;
-            })() : group.label}</button>
+            })() : caption}</button>
           {group.dividerAfter && <span className="action-deck__divider" aria-hidden="true" />}
         </Fragment>;
       })}
         {deck.group && <span className="action-deck__indicator" ref={indicator} aria-hidden="true" />}
       </div>
-      <button type="button" className="action-deck__scroll" aria-label="向右滑动" disabled={!edges.right} onClick={() => scrollTabs(1)}><ChevronRight size={16} aria-hidden="true" /></button>
+      <button type="button" className="action-deck__scroll" aria-label={t('向右滑动')} disabled={!edges.right} onClick={() => scrollTabs(1)}><ChevronRight size={16} aria-hidden="true" /></button>
     </div>
     {(!deck.group?.seatNumber || deck.group.cards.length > 1 || hint || historyControl) && <div className="action-deck__toolbar">
-      <nav className="action-deck__paging" aria-label={roleQueue ? '当前角色的行动步骤' : '当前阶段的卡片'}>
-        <button type="button" className="button button--secondary" disabled={deck.index <= 0} onClick={() => deck.group && deck.browse({ groupId: deck.group.id, cardId: deck.group.cards[deck.index - 1]!.id })}><ChevronUp size={14} aria-hidden="true" />{roleSteps ? '上一步' : '上一张'}</button>
-        <span className="action-deck__index" aria-label={roleQueue ? '当前步骤与总步骤' : '当前张数与总张数'}>{deck.card ? deck.index + 1 : 0} / {deck.group?.cards.length ?? 0}</span>
-        <button type="button" className="button button--secondary" disabled={!deck.group || deck.index >= deck.group.cards.length - 1} onClick={() => deck.group && deck.browse({ groupId: deck.group.id, cardId: deck.group.cards[deck.index + 1]!.id })}>{roleSteps ? '下一步' : '下一张'}<ChevronDown size={14} aria-hidden="true" /></button>
+      <nav className="action-deck__paging" aria-label={roleQueue ? t('当前角色的行动步骤') : t('当前阶段的卡片')}>
+        <button type="button" className="button button--secondary" disabled={deck.index <= 0} onClick={() => deck.group && deck.browse({ groupId: deck.group.id, cardId: deck.group.cards[deck.index - 1]!.id })}><ChevronUp size={14} aria-hidden="true" />{roleSteps ? t('上一步') : t('上一张')}</button>
+        <span className="action-deck__index" aria-label={roleQueue ? t('当前步骤与总步骤') : t('当前张数与总张数')}>{deck.card ? deck.index + 1 : 0} / {deck.group?.cards.length ?? 0}</span>
+        <button type="button" className="button button--secondary" disabled={!deck.group || deck.index >= deck.group.cards.length - 1} onClick={() => deck.group && deck.browse({ groupId: deck.group.id, cardId: deck.group.cards[deck.index + 1]!.id })}>{roleSteps ? t('下一步') : t('下一张')}<ChevronDown size={14} aria-hidden="true" /></button>
       </nav>
       {historyControl}
       <button type="button" className={`button action-deck__return ${hint ? 'button--primary' : 'button--ghost'}`}

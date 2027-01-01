@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BookmarkPlus, Check, ChevronLeft, ChevronRight, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import { POOL_PAGE_SIZE, type ScriptPoolAction, type ScriptPoolItem, type ScriptPoolPage, type ScriptPoolQuery } from '@ticktale/protocol';
@@ -42,6 +43,7 @@ function Composition({ roles, highlight }: { roles: string[]; highlight?: string
 }
 
 function PoolFilters({ query, change }: { query: ScriptPoolQuery; change(next: ScriptPoolQuery): void }) {
+  const { t } = useCopy();
   const compact = useViewportMatch(compactViewportQuery);
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState(query.q ?? '');
@@ -60,12 +62,12 @@ function PoolFilters({ query, change }: { query: ScriptPoolQuery; change(next: S
         onChange={event => setSearch(event.target.value)} />
     </label>
     {compact && <button type="button" className="button button--secondary" aria-expanded={expanded}
-      onClick={() => setExpanded(!expanded)}><SlidersHorizontal size={16} />筛选{narrowed ? ' · ' + [query.players, query.role].filter(Boolean).length : ''}</button>}
+      onClick={() => setExpanded(!expanded)}><SlidersHorizontal size={16} />{t('筛选')}{narrowed ? ' · ' + [query.players, query.role].filter(Boolean).length : ''}</button>}
     {(!compact || expanded) && <div className="pool-filters__options">
       <label><span className="sr-only">适用人数</span>
         <select value={query.players ?? ''} onChange={e => filter({ players: Number(e.target.value) || undefined })}>
           <option value="">全部人数</option>
-          {Array.from({ length: 11 }, (_, i) => <option key={i} value={i + 5}>{i + 5} 人</option>)}
+          {Array.from({ length: 11 }, (_, i) => <option key={i} value={i + 5}>{i + 5} {t('人')}</option>)}
         </select>
       </label>
       <label><span className="sr-only">包含角色</span>
@@ -77,13 +79,13 @@ function PoolFilters({ query, change }: { query: ScriptPoolQuery; change(next: S
           </optgroup>)}
         </select>
       </label>
-      <label><span className="sr-only">排序</span>
+      <label><span className="sr-only">{t('排序')}</span>
         <select value={query.sort} onChange={e => filter({ sort: e.target.value as ScriptPoolQuery['sort'] })}>
-          <option value="newest">最新发布</option><option value="popular">最多收录</option>
+          <option value="newest">{t('最新发布')}</option><option value="popular">最多收录</option>
         </select>
       </label>
       <button type="button" className="text-button" disabled={!narrowed && !search && query.sort === initial.sort}
-        onClick={() => { setSearch(''); change({ ...initial, scope: query.scope }); }}>重置</button>
+        onClick={() => { setSearch(''); change({ ...initial, scope: query.scope }); }}>{t('重置')}</button>
     </div>}
     {compact && !expanded && (narrowed || query.sort === 'popular') && <p className="pool-filters__active">
       {[query.players && query.players + ' 人', query.role && '包含' + workshopRole(query.role).name,
@@ -95,6 +97,7 @@ function PoolFilters({ query, change }: { query: ScriptPoolQuery; change(next: S
 export function ScriptPool({ navigation, guest, admin, onHome, onLogin, onLibrary }: {
   navigation: ReactNode; guest: boolean; admin: boolean; onHome(): void; onLogin?(): void; onLibrary(): void;
 }) {
+  const { t } = useCopy();
   const [query, setQuery] = useState(initial);
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{ query: ScriptPoolQuery; page: ScriptPoolPage }>();
@@ -143,11 +146,11 @@ export function ScriptPool({ navigation, guest, admin, onHome, onLogin, onLibrar
   }
   const filtered = !!(query.q || query.role || query.players);
   return <main className="account-main scripts-page account-section-page">
-    <AccountPageHeader title="剧本工坊" description="在公共共享池挑选剧本，收录到自己的库中再编辑或开局。" onHome={onHome}
-      actions={<button type="button" className={compact ? 'refresh-button' : 'button button--secondary refresh-button'} aria-label="刷新"
+    <AccountPageHeader title={t('剧本工坊')} description="在公共共享池挑选剧本，收录到自己的库中再编辑或开局。" onHome={onHome}
+      actions={<button type="button" className={compact ? 'refresh-button' : 'button button--secondary refresh-button'} aria-label={t('刷新')}
         disabled={busy || loading} onClick={reload}><RefreshCw size={16} className={loading ? 'spin' : ''} />{!compact && '刷新'}</button>} />
     {navigation}
-    <section className="script-pool" aria-label="公共共享池" ref={top} tabIndex={-1}>
+    <section className="script-pool" aria-label={t('公共共享池')} ref={top} tabIndex={-1}>
       <PoolFilters query={query} change={setQuery} />
       {!guest && <div className="pool-scope" role="group" aria-label="发布范围">
         {(Object.keys(scopes) as ScriptPoolQuery['scope'][]).map(scope => (scope !== 'reported' || admin) &&
@@ -155,7 +158,7 @@ export function ScriptPool({ navigation, guest, admin, onHome, onLogin, onLibrar
             onClick={() => setQuery({ ...query, scope, offset: 0 })}>{scopes[scope]}</button>)}
       </div>}
       {error && <div className="scripts-load-error" role="alert"><p>公共共享池读取失败，{error}</p>
-        <button type="button" className="text-button" onClick={reload}>重新加载</button></div>}
+        <button type="button" className="text-button" onClick={reload}>{t('重新加载')}</button></div>}
       {loading && !page && <LoadingDots label="正在读取共享剧本…" fill />}
       {page && !page.items.length && <div className="scripts-empty">
         <img src="/workshop/floating-books.webp" alt="" />
@@ -180,7 +183,7 @@ export function ScriptPool({ navigation, guest, admin, onHome, onLogin, onLibrar
             <Composition roles={snapshot.roles} highlight={query.role} />
             <div className="pool-row__actions">
               <button type="button" className="button button--secondary" aria-label={`预览「${snapshot.name}」`}
-                aria-haspopup="dialog" onClick={() => { setFailure(''); setPreview(item); }}>{mine ? '预览与管理' : '预览'}</button>
+                aria-haspopup="dialog" onClick={() => { setFailure(''); setPreview(item); }}>{mine ? '预览与管理' : t('预览')}</button>
               {!guest && !mine && <button className="button button--primary" type="button" disabled={collected || busy || loading}
                 aria-label={`${collected ? '已收录' : '收录'}「${snapshot.name}」`} onClick={() => void act({ action: 'collect', id, revision })}>
                 {collected ? <Check size={16} /> : <BookmarkPlus size={16} />}{collected ? '已收录' : '收录'}
@@ -190,9 +193,9 @@ export function ScriptPool({ navigation, guest, admin, onHome, onLogin, onLibrar
         })}
       </ul>}
       {page && (query.offset > 0 || page.more) && <div className="pool-pages">
-        <button type="button" className="button button--ghost" disabled={loading || !query.offset} onClick={() => turn(-1)}><ChevronLeft size={16} />上一页</button>
+        <button type="button" className="button button--ghost" disabled={loading || !query.offset} onClick={() => turn(-1)}><ChevronLeft size={16} />{t('上一页')}</button>
         <span>第 {1 + query.offset / POOL_PAGE_SIZE} 页</span>
-        <button type="button" className="button button--ghost" disabled={loading || !page.more} onClick={() => turn(1)}>下一页<ChevronRight size={16} /></button>
+        <button type="button" className="button button--ghost" disabled={loading || !page.more} onClick={() => turn(1)}>{t('下一页')}<ChevronRight size={16} /></button>
       </div>}
     </section>
     {preview && <ScriptPoolPreview item={preview} guest={guest} admin={admin} busy={busy} error={failure}

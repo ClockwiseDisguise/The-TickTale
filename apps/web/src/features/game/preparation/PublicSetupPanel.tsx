@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState, type ReactNode } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { canEditAiSpeech, guestAiRestricted, remoteWriteBlocked, type RoomSnapshot } from '../model';
@@ -17,6 +18,7 @@ export function PublicSetupPanel({ simulation, snapshot, send, onOpenMembers, ca
   onConfigureAi?(): void;
   onStartGame?(): void;
 }) {
+  const { t } = useCopy();
   const [seatsDirty, setSeatsDirty] = useState(false);
   const [delayDirty, setDelayDirty] = useState(false);
   const [speechDirty, setSpeechDirty] = useState(false);
@@ -63,8 +65,8 @@ export function PublicSetupPanel({ simulation, snapshot, send, onOpenMembers, ca
         ? <DeliveryDelayField value={snapshot.deliveryDelay} disabled={writeBlocked} send={send} onDirty={setDelayDirty} />
         : <section className="game-section">
           <div className="section-heading">
-            <h3>裁决结果随机延迟</h3>
-            <span className="muted">{snapshot.deliveryDelay.minSeconds}–{snapshot.deliveryDelay.maxSeconds} 秒</span>
+            <h3>{t('裁决结果随机延迟')}</h3>
+            <span className="muted">{snapshot.deliveryDelay.minSeconds}–{snapshot.deliveryDelay.maxSeconds} {t('秒')}</span>
           </div>
           <p className="muted">裁定完成后将在该秒数范围内随机等待再发送。</p>
         </section>}

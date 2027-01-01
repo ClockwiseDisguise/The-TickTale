@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { createContext, useContext, type ReactNode } from 'react';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { AbilityInfo } from './AbilityInfo';
@@ -19,6 +20,7 @@ type Props = {
 
 /** Player cards have no effects slot: private ruling details belong to the host projection. */
 export function ActionCardShell(props: Props) {
+  const { t } = useCopy();
   const reminder = useContext(HostWakeReminder);
   const wake = props.viewer === 'storyteller' && reminder;
   const ability = roomRoleById(props.abilityRoleId);
@@ -35,7 +37,7 @@ export function ActionCardShell(props: Props) {
       {wake && <strong className="live-wake-reminder">{wake}</strong>}{prompt}
     </div></div>}
     <div className={`action-shell__choice game-stack${merged ? ' action-shell__choice--merged' : ''}`}>{props.choice ?? <div className="action-shell__waiting">{props.prompt}</div>}</div>
-    {props.viewer === 'storyteller' && !merged && <aside className={`action-shell__effects action-shell__effects--${props.hasEffects === false ? 'empty' : 'notes'}`} aria-label="特殊提示">
+    {props.viewer === 'storyteller' && !merged && <aside className={`action-shell__effects action-shell__effects--${props.hasEffects === false ? 'empty' : 'notes'}`} aria-label={t('特殊提示')}>
       {props.hasEffects === false ? <p>{formatActionCopy('host.no.effects')}</p> : props.effects}
     </aside>}
     {props.footer != null && <footer className="action-shell__footer">{props.footer}</footer>}

@@ -1,3 +1,4 @@
+import { useCopy } from '../i18n';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { CircleAlert, CircleCheck, Info } from 'lucide-react';
@@ -6,6 +7,7 @@ import './toast.css';
 
 /** 单个全局出口；移入当前原生 dialog 的子树，保证可见并正确播报。 */
 export function ToastViewport() {
+  const { t } = useCopy();
   const entries = useSyncExternalStore(subscribeToasts, getToasts, getToasts);
   const [target, setTarget] = useState<Element>(() => document.body);
   const viewport = useRef<HTMLDivElement>(null);
@@ -41,7 +43,7 @@ export function ToastViewport() {
   }, []);
 
   if (!entries.length) return null;
-  return createPortal(<div ref={viewport} className="toast-viewport" aria-label="通知" popover={supportsPopover ? 'manual' : undefined}>
+  return createPortal(<div ref={viewport} className="toast-viewport" aria-label={t('通知')} popover={supportsPopover ? 'manual' : undefined}>
     {entries.map(entry => {
       const Icon = entry.tone === 'success' ? CircleCheck : entry.tone === 'error' ? CircleAlert : Info;
       return <div key={entry.id} className="toast-slot" data-exiting={entry.exiting || undefined}>

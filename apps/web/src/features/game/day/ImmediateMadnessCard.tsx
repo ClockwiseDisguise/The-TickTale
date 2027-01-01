@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { remoteWriteBlocked, type StorytellerSnapshot } from '../model';
@@ -13,6 +14,7 @@ type Props = Pick<PanelProps, 'send' | 'begin' | 'now'> & {
 };
 
 export function ImmediateMadnessCard({ snapshot, tool, send, begin, now }: Props) {
+  const { t } = useCopy();
   const [selection, setSelection] = useState<number | 'witness'>('witness');
   const [speaker, setSpeaker] = useState('');
   const [record, setRecord] = useState<{ text: string; at: number }>();
@@ -48,7 +50,7 @@ export function ImmediateMadnessCard({ snapshot, tool, send, begin, now }: Props
     header={<div className="action-shell__role">
       <ActionIcon roleId={tool.role} size={56} />
       <div className="action-shell__identity"><h3>禁卫军</h3>
-        <span className="action-shell__source">{holder ? playerName(holder.number, holder.name) : '说书人'}</span>
+        <span className="action-shell__source">{holder ? playerName(holder.number, holder.name) : t('说书人')}</span>
       </div>
     </div>}
     prompt={`谁刚向其他玩家表达了想死的意愿？请在 ${tool.windowMs / 1000} 秒内裁定，改口求生后放过。`}

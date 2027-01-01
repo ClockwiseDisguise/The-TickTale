@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode, type SetStateAction } from 'react';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
@@ -52,6 +53,7 @@ export function DayForm({ role, headerRole = role, title, timing, recording, pro
   role: string; headerRole?: string; title?: string; timing?: string; recording?: DayRecording;
   prompt: ReactNode; children: ReactNode; footer: ReactNode;
 }) {
+  const { t } = useCopy();
   const subtitle = [recording?.onCancel ? undefined : recording?.name, timing].filter(Boolean).join(' · ');
   const header = <div className="action-shell__role">
     <RoleIcon role={roomRoleById(headerRole)} size={56} />
@@ -61,7 +63,7 @@ export function DayForm({ role, headerRole = role, title, timing, recording, pro
     </div>
   </div>;
   const actions = recording?.onCancel ? <div className="action-shell__footer-actions">
-    <button type="button" className="button button--secondary" disabled={recording.busy} onClick={recording.onCancel}>取消</button>
+    <button type="button" className="button button--secondary" disabled={recording.busy} onClick={recording.onCancel}>{t('取消')}</button>
     {footer}
   </div> : footer;
   const props = { header, prompt, choice: children, footer: actions, abilityRoleId: role, className: 'day-form' };

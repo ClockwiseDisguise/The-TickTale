@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { ROLES, roleById } from '../../../shared/roles/catalog';
 import { ActionCardShell } from '../actions/ActionCardShell';
 import { formatActionCopy } from '../actions/actionCopy';
@@ -172,6 +173,7 @@ export function MadnessEnforcerCard(props: MadnessProps) {
 }
 
 function MadnessRuling({ spec, snapshot, send, storageKey }: MadnessProps & { storageKey: string }) {
+  const { t } = useCopy();
   const submission = useDaySubmission(storageKey, snapshot, value => {
     if (!value || typeof value !== 'object' || !('id' in value) || value.id !== spec.targetSeat.id
       || !('intentId' in value) || typeof value.intentId !== 'string') return;
@@ -193,13 +195,13 @@ function MadnessRuling({ spec, snapshot, send, storageKey }: MadnessProps & { st
     ? `${playerName(spec.enforcerSeat.number, spec.enforcerSeat.name)} · 第 ${snapshot.round} ${snapshot.phase === 'night' ? '夜' : '天'}`
     : `第 ${snapshot.round} ${snapshot.phase === 'night' ? '夜' : '天'}`;
 
-  const choice = <ChoiceResultCard label="能力选择的对象" seats={snapshot.seats}
+  const choice = <ChoiceResultCard label={t('能力选择的对象')} seats={snapshot.seats}
     playerIds={spec.accusedSeat ? [spec.targetSeat.id, spec.accusedSeat.id] : [spec.targetSeat.id]}
     playerLabels={spec.accusedSeat ? ['指认者', '被指认者'] : undefined}
     roleIds={spec.madRoleId ? [spec.madRoleId] : []} />;
 
   const source = snapshot.secretSeats.find(seat => seat.id === spec.enforcerSeat?.id);
-  const state = source?.poisoned ? '中毒' : source?.drunk ? '醉酒' : undefined;
+  const state = source?.poisoned ? t('中毒') : source?.drunk ? t('醉酒') : undefined;
   const effect = state && !dayExecutionClosed && spec.enforcerRoleId !== 'Pixie' && spec.enforcerRoleId !== 'Bianlianshi'
     ? spec.executionLimited ? `${spec.label}${state}，${spec.targetSeat.number} 号不会因此被处决。`
       : `鹰身女妖${state}，这次指认不会导致玩家死亡。`

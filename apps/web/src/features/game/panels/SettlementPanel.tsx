@@ -1,3 +1,4 @@
+import { useCopy, getCopy } from '../../../shared/i18n';
 import { playerName } from '../text/playerName';
 import { useGuestExit } from '../../single-player/guest';
 import { LoadingDots } from '../../../shared/ui/LoadingDots';
@@ -26,6 +27,7 @@ function playerOutcome(snapshot: RoomSnapshot, seat?: Seat): { won: boolean; ind
 export function SettlementNotice({ storageKey, snapshot, active, onViewSettlement }: {
   storageKey: string; snapshot: RoomSnapshot; active: boolean; onViewSettlement(): void;
 }) {
+  const { t } = useCopy();
   const [seen, setSeen] = useState(() => {
     try { return sessionStorage.getItem(storageKey) === '1'; } catch { return false; }
   });
@@ -45,12 +47,12 @@ export function SettlementNotice({ storageKey, snapshot, active, onViewSettlemen
   const selfSeat = snapshot.seats.find(seat => seat.id === snapshot.selfSeatId);
   const faction = selfSeat?.revealedFaction;
   const selfOutcome = playerOutcome(snapshot, selfSeat);
-  return <Modal title="终局揭晓" dismissible={false} onClose={() => undefined}
-    footer={<button className="button button--primary" onClick={acknowledge}>查看结算<Check size={16} /></button>}>
+  return <Modal title={t('终局揭晓')} dismissible={false} onClose={() => undefined}
+    footer={<button className="button button--primary" onClick={acknowledge}>{t('查看结算')}<Check size={16} /></button>}>
     <div className={`game-result game-result--${snapshot.winner}`}>
-      <Trophy size={52} strokeWidth={1} /><h2><span className={`game-text game-text--${snapshot.winner}`}>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营</span>获胜！</h2>
+      <Trophy size={52} strokeWidth={1} /><h2><span className={`game-text game-text--${snapshot.winner}`}>{snapshot.winner === 'good' ? t('善良') : t('邪恶')}{!getCopy().english && t('阵营')}</span>{t('获胜！')}</h2>
       <p>{snapshot.winnerReason}</p>
-      {snapshot.selfSeatId && selfOutcome && <p>你的阵营：{faction === 'good' ? '善良' : '邪恶'} · {selfOutcome.individual ? `个人裁定：${selfOutcome.won ? '获胜' : '落败'}` : selfOutcome.won ? '获胜' : '落败'}</p>}
+      {snapshot.selfSeatId && selfOutcome && <p>{t('你的阵营：')}{faction === 'good' ? t('善良') : t('邪恶')} · {selfOutcome.individual ? `个人裁定：${selfOutcome.won ? t('获胜') : t('落败')}` : selfOutcome.won ? t('获胜') : t('落败')}</p>}
     </div>
   </Modal>;
 }
@@ -61,6 +63,7 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
   selectedSeatId?: string;
   onClearSeat?(): void;
 }) {
+  const { t } = useCopy();
   const phaseId = useId();
   const guest = !!useGuestExit();
   const [reviewOpen, setReviewOpen] = useState(!live || !!selectedSeatId);
@@ -93,13 +96,13 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
     <header className={`settlement-heading settlement-heading--${snapshot.winner}`}>
       <Trophy size={30} strokeWidth={1.25} aria-hidden="true" />
       <div>
-        <h2><span className={`game-text game-text--${snapshot.winner}`}>{snapshot.winner === 'good' ? '善良' : '邪恶'}阵营</span>获胜</h2>
+        <h2><span className={`game-text game-text--${snapshot.winner}`}>{snapshot.winner === 'good' ? t('善良') : t('邪恶')}{!getCopy().english && t('阵营')}</span>{t('获胜')}</h2>
         <p>{snapshot.winnerReason}</p>
-        {hereticInverted && <span className="settlement-badge settlement-badge--heretic">异端分子反转</span>}
+        {hereticInverted && <span className="settlement-badge settlement-badge--heretic">{t('异端分子反转')}</span>}
       </div>
     </header>
-    <div className="settlement-context"><span>{snapshot.script?.name} · 共 {snapshot.round} 夜</span>
-      {selfOutcome && <span>你{selfOutcome.won ? '获胜了' : '落败了'}{selfOutcome.individual ? '（个人裁定）' : ''}</span>}
+    <div className="settlement-context"><span>{snapshot.script && getCopy().scriptName(snapshot.script.id, snapshot.script.name)} · {getCopy().nights(snapshot.round)}</span>
+      {selfOutcome && <span>{t('你')}{selfOutcome.won ? '获胜了' : '落败了'}{selfOutcome.individual ? '（个人裁定）' : ''}</span>}
     </div>
     <div className="button-row">
       {live && <button className="button button--primary" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>
@@ -107,38 +110,38 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
       </button>}
       {snapshot.phase === 'finished' && snapshot.winner && <SettlementExport snapshot={snapshot} send={send} />}
     </div>
-    {reviewOpen && individualVerdicts.length > 0 && <section className="settlement-verdicts" aria-label="个人胜负裁定">
+    {reviewOpen && individualVerdicts.length > 0 && <section className="settlement-verdicts" aria-label={t('个人胜负裁定')}>
       {individualVerdicts.map(item => (
         <div key={item.seatNumber} className={`settlement-verdict-row settlement-verdict-row--${item.result}`}>
           <RoleIcon role={item.role} size={28} />
-          <span>{item.seat ? playerName(item.seat.number, item.seat.name ?? '玩家') : `${item.seatNumber}号`}{item.role ? `（${item.role.name}）` : ''}</span>
+          <span>{item.seat ? playerName(item.seat.number, item.seat.name ?? t('玩家')) : `${item.seatNumber}号`}{item.role ? `（${item.role.name}）` : ''}</span>
           <strong className="settlement-verdict-row__result">{item.result === 'win' ? '个人获胜' : '个人落败'}</strong>
         </div>
       ))}
     </section>}
 
-    {reviewOpen && <section className="settlement-history" aria-label="终局回顾">
+    {reviewOpen && <section className="settlement-history" aria-label={t('终局回顾')}>
       {seat ? <div className="settlement-player">
         <RoleIcon role={role} size={64} />
-        <div className="settlement-player__identity"><h3>{playerName(seat.number, seat.name ?? '玩家')}</h3>
-          <p>{role?.name ?? '身份未揭晓'}{seat.revealedFaction && ` · ${seat.revealedFaction === 'good' ? '善良' : '邪恶'}`} · {seat.alive ? '存活' : `${lastLife ? journalPhase(lastLife) : ''}死亡`}{seatOutcome?.individual ? ` · ${seatOutcome.won ? '个人获胜' : '个人落败'}` : ''}</p>
-          {perceivedRole && perceivedRole.id !== role?.id && <p className="settlement-perception">自以为是{perceivedRole.name}</p>}
+        <div className="settlement-player__identity"><h3>{playerName(seat.number, seat.name ?? t('玩家'))}</h3>
+          <p>{role?.name ?? '身份未揭晓'}{seat.revealedFaction && ` · ${seat.revealedFaction === 'good' ? t('善良') : t('邪恶')}`} · {seat.alive ? t('存活') : `${lastLife ? journalPhase(lastLife) : ''}死亡`}{seatOutcome?.individual ? ` · ${seatOutcome.won ? '个人获胜' : '个人落败'}` : ''}</p>
+          {perceivedRole && perceivedRole.id !== role?.id && <p className="settlement-perception">{t('自以为是')}{perceivedRole.name}</p>}
         </div>
-        <button type="button" className="text-button" onClick={onClearSeat}>查看全局回顾</button>
-      </div> : <div className="settlement-history__heading"><h3>全局回顾</h3><p>点击圆桌上的玩家，查看其在本局中的相关记录。</p></div>}
+        <button type="button" className="text-button" onClick={onClearSeat}>{t('查看全局回顾')}</button>
+      </div> : <div className="settlement-history__heading"><h3>{t('全局回顾')}</h3><p>{t('点击圆桌上的玩家，查看其在本局中的相关记录。')}</p></div>}
 
-      {!live && <div className="settlement-toolbar"><label htmlFor={phaseId}>昼夜</label>
+      {!live && <div className="settlement-toolbar"><label htmlFor={phaseId}>{t('昼夜')}</label>
         <select id={phaseId} value={phaseFilter} onChange={event => setPhaseFilter(event.target.value)}>
-          <option value="latest">终局时刻</option><option value="all">全部昼夜</option>
+          <option value="latest">{t('终局时刻')}</option><option value="all">{t('全部昼夜')}</option>
           {phases.map(label => <option key={label} value={label}>{label}</option>)}
         </select>
       </div>}
-      {snapshot.journalStatus?.error && <p className="form-error" role="alert">回顾记录同步失败。{snapshot.journalStatus.error}</p>}
+      {snapshot.journalStatus?.error && <p className="form-error" role="alert">{t('回顾记录同步失败。')}{snapshot.journalStatus.error}</p>}
       {snapshot.journalStatus?.hasEarlier && <button className="button button--ghost" disabled={snapshot.journalStatus.loading} onClick={() => send({ type: 'loadHistory' })}>{snapshot.journalStatus.loading ? '正在加载历史…' : '加载更早记录'}</button>}
-      {snapshot.journalStatus?.loading && !snapshot.journalStatus.error && snapshot.journal.length === 0 && <LoadingDots label="正在同步回顾记录…" />}
+      {snapshot.journalStatus?.loading && !snapshot.journalStatus.error && snapshot.journal.length === 0 && <LoadingDots label={t('正在同步回顾记录…')} />}
       {(!snapshot.journalStatus?.loading || snapshot.journal.length > 0) && <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true, settlement: true }}
         includeEntry={live && !seat ? undefined : includeEntry} />}
     </section>}
-    <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>{guest ? '结束游客体验' : '返回大厅'}</button></footer>
+    <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>{guest ? '结束游客体验' : t('返回大厅')}</button></footer>
   </div>;
 }

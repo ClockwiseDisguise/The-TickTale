@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { PanelProps } from '../panels/types';
 import { remoteWriteBlocked, type RoomSnapshot } from '../model';
@@ -80,6 +81,7 @@ export function DeclarationPanel(props: PanelProps) {
 }
 
 function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps & { storageKey: string }) {
+  const { t } = useCopy();
   const [retry, setRetry] = useState<Retry | null>(() => readRetry(key, snapshot.round));
   const submitted = useRef(retry);
   const [roleId, setRoleId] = useState('');
@@ -134,21 +136,21 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
       : { type: 'slayerClaim', id: value.id, intentId: value.intentId });
     if (!accepted) { submitted.current = null; setRetry(null); try { sessionStorage.removeItem(key); } catch { /* The draft remains editable. */ } }
   }
-  return <div className="game-panel-body game-stack" data-selection-form><h3>公开声明</h3>
+  return <div className="game-panel-body game-stack" data-selection-form><h3>{t('公开声明')}</h3>
     {!retry && consumed && <p className="game-callout" role="status">今日的公开声明机会已用完，次日可再次提交。</p>}
     {retry ? <>
       {retry.type === 'statement' ? <><p>你今天提交了这条声明：</p><p>{retry.text}</p></>
-        : retry.type === 'juggler' ? <><p>你本次提交了以下公开猜测：</p><ol>{retry.guesses.map((guess,index) => <li key={index}>{name(guess.id)}是{roleName(guess.roleId)}</li>)}</ol></>
+        : retry.type === 'juggler' ? <><p>你本次提交了以下公开猜测：</p><ol>{retry.guesses.map((guess,index) => <li key={index}>{name(guess.id)}{t('是')}{roleName(guess.roleId)}</li>)}</ol></>
         : <><p>你本次公开选择的目标是：</p><p>{name(retry.id)}</p></>}
       <p role="status">内容已提交</p><p className="muted">等待说书人处理本次声明；重连后可使用同一记录重新提交。</p>
       <button className="button button--primary" disabled={baseBlocked} onClick={() => submit()}>重新提交</button></> : <>
-      <RoleSelection snapshot={snapshot} begin={begin} eligible={availableRoles} selected={roleId ? [roleId] : []} min={0} label="公开声明角色" title="选择公开声明的角色" disabled={rolePickerBlocked}
+      <RoleSelection snapshot={snapshot} begin={begin} eligible={availableRoles} selected={roleId ? [roleId] : []} min={0} label={t('公开声明角色')} title={t('选择公开声明的角色')} disabled={rolePickerBlocked}
         onChange={([id]) => { setRoleId(id ?? ''); if (id !== roleId) setTarget(''); }} onCancel={() => { setRoleId(roleId); setTarget(target); }} />
       {stageBlocked && (roleId === 'Gossip' || roleId === 'Juggler') && <p role="status">该声明只能在发言或提名等待阶段提交。</p>}
       {roleId === 'Slayer' && <>
         <PlayerSelection snapshot={snapshot} begin={begin} eligible={eligible} currentCandidates={() => claimTargets(snapshot, roleId)} selected={targetName ? [target] : []} label="猎手声明目标" disabled={blocked} onChange={ids => setTarget(ids[0] ?? '')} />
         {targetName && <p role="status">将公开声明对 {targetName.number}号 {targetName.name} 使用猎手能力，等待说书人确认。</p>}
-        <button className="button button--primary" data-selection-submit disabled={submitBlocked || !targetName} onClick={() => { if (targetName) submit({ type: 'slayer', id: target, intentId: crypto.randomUUID(), day: snapshot.round }); }}>确认公开声明</button>
+        <button className="button button--primary" data-selection-submit disabled={submitBlocked || !targetName} onClick={() => { if (targetName) submit({ type: 'slayer', id: target, intentId: crypto.randomUUID(), day: snapshot.round }); }}>{t('确认公开声明')}</button>
       </>}
       {roleId === 'Moonchild' && <>
         <p>请选择一名存活玩家，公开声明月之子能力：</p>
@@ -165,7 +167,7 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
         <button className="button button--primary" data-selection-submit disabled={submitBlocked || !statement.trim()} onClick={() => {
           const text = statement.trim();
           if (text) submit({ type: 'statement', text, intentId: crypto.randomUUID(), day: snapshot.round });
-        }}>提交声明</button>
+        }}>{t('提交声明')}</button>
       </>}
       {roleId === 'Klutz' && <>
         <p>请选择一名存活玩家，公开声明呆瓜能力：</p>
@@ -183,7 +185,7 @@ function DeclarationForm({ snapshot, send, begin, storageKey: key }: PanelProps 
           {guesses.length>1&&<button className="button button--ghost" disabled={blocked} onClick={()=>setGuesses(current=>current.filter((_,i)=>i!==index))}>移除第{index+1}次猜测</button>}
         </div>)}
         <button className="button button--secondary" disabled={blocked || guesses.length>=guessLimit} onClick={()=>setGuesses(current=>[...current,{id:'',roleId:''}])}>增加一次猜测</button>
-        <button className="button button--primary" data-selection-submit disabled={submitBlocked || guesses.length>guessLimit || guesses.some(guess=>!eligible.includes(guess.id)||!snapshot.script?.roles.includes(guess.roleId))} onClick={()=>submit({type:'juggler',guesses,intentId:crypto.randomUUID(),day:snapshot.round})}>确认选择</button>
+        <button className="button button--primary" data-selection-submit disabled={submitBlocked || guesses.length>guessLimit || guesses.some(guess=>!eligible.includes(guess.id)||!snapshot.script?.roles.includes(guess.roleId))} onClick={()=>submit({type:'juggler',guesses,intentId:crypto.randomUUID(),day:snapshot.round})}>{t('确认选择')}</button>
       </>}
     </>}
   </div>;

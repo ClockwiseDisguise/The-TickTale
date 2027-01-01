@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useState } from 'react';
 import { BookOpen, Check, Shuffle } from 'lucide-react';
 import type { LoadingAnimation } from '@ticktale/core';
@@ -9,13 +10,14 @@ const choices = [...designs, ['random', '随机'] as const];
 export function LoadingAnimationOptions({ selected, busy, onChoose }: {
   selected: LoadingAnimation; busy: boolean; onChoose(next: LoadingAnimation): void;
 }) {
+  const { t, label } = useCopy();
   const [hovered, setHovered] = useState<LoadingAnimation | null>(null);
   return <section className="settings-section" aria-labelledby="settings-loading-title">
     <div className="settings-section__heading">
-      <h3 id="settings-loading-title"><BookOpen size={16} />加载动画</h3>
-      {busy && <span className="settings-section__status" role="status">正在保存…</span>}
+      <h3 id="settings-loading-title"><BookOpen size={16} />{t('加载动画')}</h3>
+      {busy && <span className="settings-section__status" role="status">{t('正在保存…')}</span>}
     </div>
-    <p className="settings-section__note">默认显示「翻页之书」。选「随机」后，每次加载时随机播放一款动画。</p>
+    <p className="settings-section__note">{t('默认显示「翻页之书」。选「随机」后，每次加载时随机播放一款动画。')}</p>
     <div className="loading-animation-options" role="radiogroup" aria-labelledby="settings-loading-title"
       onPointerLeave={() => setHovered(null)}>
       {choices.map(choice => {
@@ -27,7 +29,7 @@ export function LoadingAnimationOptions({ selected, busy, onChoose }: {
           <span className="loading-animation-option__preview" aria-hidden="true">
             {choice[0] === 'random' ? <Shuffle size={26} /> : <LoadingEmblem design={choice} paused={(hovered ?? selected) !== id} />}
           </span>
-          {name}
+          {label(name)}
           {selected === id && <Check className="loading-animation-option__check" size={14} aria-hidden="true" />}
         </label>;
       })}

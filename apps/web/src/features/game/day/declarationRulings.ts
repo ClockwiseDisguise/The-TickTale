@@ -1,3 +1,4 @@
+import { getCopy } from '../../../shared/i18n';
 import { journalRoleName } from '../journal/journalRendering';
 import { isStoryteller, type DeclarationRegistration, type RoomSnapshot } from '../model';
 import type { DeclarationClaim, PublicClaimRoleId } from './declarations';
@@ -70,7 +71,8 @@ export function declarationRulings(snapshot: RoomSnapshot, role: PublicClaimRole
   if (!plan) return { note, options: [{ label }] };
   const query = plan.queries[0]!;
   if (!note && plan.queries.length === 1) {
-    const target = `${query.targetSeat} 号（${journalRoleName(query.actual.role)}）`;
+    const { english, label: translate } = getCopy();
+    const target = english ? `#${query.targetSeat} (${translate(journalRoleName(query.actual.role))})` : `${query.targetSeat} 号（${journalRoleName(query.actual.role)}）`;
     const shot = role === 'Slayer' && claim.type === 'slayer' && claim.target === query.targetSeat;
     const alignment = (role === 'Moonchild' || role === 'Klutz') && query.reading === 'alignment';
     if (shot || alignment) {
@@ -78,7 +80,10 @@ export function declarationRulings(snapshot: RoomSnapshot, role: PublicClaimRole
       const yes = preferred(query, positive);
       const no = preferred(query, identity => !positive(identity));
       if (yes && no) return {
-        note: shot ? `${target}视为恶魔时，猎手的射击会命中。`
+        note: english ? shot ? `The Slayer’s shot hits if ${target} registers as the Demon.`
+          : role === 'Klutz' ? `The Klutz’s team loses if ${target} registers as evil.`
+          : `The Moonchild can only kill ${target} tonight if they register as good.`
+          : shot ? `${target}视为恶魔时，猎手的射击会命中。`
           : role === 'Klutz' ? `${target}视为邪恶时，呆瓜所在的阵营会落败。`
           : `${target}视为善良时，才会成为月之子今晚的死亡目标。`,
         options: [

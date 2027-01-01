@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useId, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { ArrowLeft, BookOpen, Copy, Eye, Moon, Shield, UserRoundCog, Users } from 'lucide-react';
 import { AccountMenu, AppHeader, type AccountMenuProps } from '../../../app/shell/AppHeader';
@@ -63,10 +64,11 @@ interface Props {
 }
 
 function GuestThemeSwitch() {
+  const { t } = useCopy();
   const current = useSyncExternalStore(theme.subscribe, theme.read);
   const name = useId();
-  return <div className="room-theme" role="radiogroup" aria-label="界面主题">
-    {([['system', '系统'], ['dark', '深色'], ['light', '浅色']] as const).map(([value, label]) =>
+  return <div className="room-theme" role="radiogroup" aria-label={t('界面主题')}>
+    {([['system', t('系统')], ['dark', t('深色')], ['light', t('浅色')]] as const).map(([value, label]) =>
       <label key={value} title={value === 'system' ? '跟随浏览器外观' : undefined}>
         <input type="radio" className="sr-only" name={name} value={value}
           checked={current === value} onChange={() => theme.write(value)} />
@@ -76,6 +78,7 @@ function GuestThemeSwitch() {
 }
 
 export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclarationOpen, tour, panels, picker, header, table, actions, children }: Props) {
+  const { t } = useCopy();
   const { roomTitle, roomHeadingControl, account, mobileAccount, leave, headerAction, grouped } = header;
   const { chatUnread, storytellerHasPendingDecision } = actions;
   const {
@@ -94,7 +97,8 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   const [journalSource, setJournalSource] = useState<string>();
   useEffect(() => { if (!journalEnabled) setJournalSource(undefined); }, [journalEnabled]);
   const openSelectionJournal = journalEnabled && selection ? () => setJournalSource(selection.title) : undefined;
-  const backLabel = exitGuest ? '结束游客体验' : '返回大厅';
+  const copy = useCopy();
+  const backLabel = exitGuest ? '结束游客体验' : t('返回大厅');
   const panelId = useId();
   const displayed = tour?.snapshot ?? snapshot;
   const activeMobileView = tour ? tour.table ? 'table' : 'dynamic'
@@ -109,7 +113,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   const mobilePanelClass = (inactive: boolean) => isCompactViewport ? inactive ? ' game-box--mobile-hidden' : ' game-box--mobile-active' : '';
   const staticOrder: StaticTab[] = isCompactViewport ? ['status', 'script', 'members'] : ['status', 'members', 'script'];
   const shownTabs = tabs.filter(tab => !isCompactViewport || snapshot.viewer !== 'spectator' || ['vote', 'chat', 'logs', 'settlement'].includes(tab.id));
-  if (liveSettingsOpen) shownTabs.push({ id: 'settings', name: '对局设置' });
+  if (liveSettingsOpen) shownTabs.push({ id: 'settings', name: t('对局设置') });
   const selectionNames = showSelectionDock && selection ? selection.selected.map(id => {
     if (selection.kind === 'roles') return roleById(id)?.name ?? snapshot.roles.find(role => role.id === id)?.name ?? id;
     const seat = snapshot.seats.find(item => item.id === id);
@@ -129,16 +133,16 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   };
   const canOpenHeaderSettings = (host || snapshot.storytellerKind === 'ai' || speechHost) && !(live && selection);
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
-    role="status" title="重连后将自动同步最新对局状态。"><i aria-hidden="true" />
-    {snapshot.network.connection === 'connected' ? '已连接' : snapshot.network.connection === 'connecting' ? '正在连接' : '连接中断，正在重连'}
+    role="status" title={t('重连后将自动同步最新对局状态。')}><i aria-hidden="true" />
+    {snapshot.network.connection === 'connected' ? t('已连接') : snapshot.network.connection === 'connecting' ? t('正在连接') : t('连接中断，正在重连')}
   </span>;
   const roomMeta = <>
-    {!live && <button type="button" className="room-code" title="复制房间号" aria-label={`复制房间号 ${room.id}`} onClick={() => void copyRoomCode()}>
+    {!live && <button type="button" className="room-code" title={t('复制房间号')} aria-label={`复制房间号 ${room.id}`} onClick={() => void copyRoomCode()}>
       #{room.id}<Copy size={13} aria-hidden="true" />
     </button>}
     <span className={`identity-badge identity-badge--${room.viewer}`}>
       {host ? <Shield size={14} /> : room.viewer === 'spectator' ? <Eye size={14} /> : <Moon size={14} />}
-      {host ? '说书人' : room.viewer === 'spectator' ? '观众' : '玩家'}
+      {host ? t('说书人') : room.viewer === 'spectator' ? t('观众') : t('玩家')}
     </span>
   </>;
   const mobileDetails = <>{roomMeta}{roomStatus}</>;
@@ -146,7 +150,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   const mobileLive = live && isCompactViewport;
   const settings = <SeatDisplaySettings {...header.seatDisplay}
     gameSettings={grouped && canOpenHeaderSettings ? {
-      label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : '对局设置', open: openSettings,
+      label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : t('对局设置'), open: openSettings,
     } : undefined}
     accountMenu={mobileLive && mobileAccount && <AccountMenu {...mobileAccount} />}
     themeSwitch={exitGuest || room.profile.guest ? <GuestThemeSwitch /> : undefined} />;
@@ -155,7 +159,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   const displayedTabs = !tour ? tabs : live ? liveRoomTabs(displayed).flatMap(id => storytellerTabs.filter(tab => tab.id === id)) : storytellerTabs;
 
   return <OpenSelectionJournal.Provider value={controls && journalEnabled ? setJournalSource : undefined}>
-    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest && live ? '线下说书' : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
+    {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest && live ? t('线下说书') : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
       customTitle={customTitle} details={mobileDetails} settings={<>{headerAction}<VoiceBar mobile />{settings}</>}
       onOpenRoomSettings={!grouped && canOpenHeaderSettings ? openSettings : undefined}
@@ -175,9 +179,9 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
       </div>}
       {header.notice}
       <div className={`game-columns ${selection ? 'game-columns--selecting' : ''}`}>
-        <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label="对局静态展示">
+        <section ref={staticPanel} hidden={staticHidden} className={`game-box game-box--static${selection ? ' game-box--selecting' : ''}${mobilePanelClass(staticHidden)}`} tabIndex={-1} aria-label={t('对局静态展示')}>
           <div className="game-box__heading">
-            <MotionTabs activeKey={displayedStaticTab} className="game-tabs game-tabs--table" label="对局展示">
+            <MotionTabs activeKey={displayedStaticTab} className="game-tabs game-tabs--table" label={t('对局展示')}>
               {staticOrder.map(tab => {
                 const entry = tableTabs[tab];
                 return <button key={tab} type="button" role="tab" disabled={publicDeclarationOpen || (!!selection && staticTab !== tab)}
@@ -186,7 +190,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
                     if (tab === 'members' && staticContent.current) staticContent.current.scrollTop = 0;
                     setStaticTab(tab);
                   }} className={displayedStaticTab === tab ? 'is-active' : ''}>
-                  {!isCompactViewport && <entry.icon size={16} />}{isCompactViewport ? entry.compactName : entry.name}
+                  {!isCompactViewport && <entry.icon size={16} />}{copy.label(isCompactViewport ? entry.compactName : entry.name)}
                 </button>;
               })}
             </MotionTabs>
@@ -202,16 +206,16 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
             {table[staticTab]}
           </div>
         </section>
-        <section ref={dynamicPanel} hidden={dynamicHidden} className={`game-box game-box--dynamic${mobilePanelClass(dynamicHidden)}`} tabIndex={-1} aria-label="角色与对局操作">
+        <section ref={dynamicPanel} hidden={dynamicHidden} className={`game-box game-box--dynamic${mobilePanelClass(dynamicHidden)}`} tabIndex={-1} aria-label={t('角色与对局操作')}>
           {!isCompactViewport && <MotionTabs activeKey={displayedTab} className="game-tabs game-tabs--dynamic"
-            style={{ gridTemplateColumns: `repeat(${displayedTabs.length}, minmax(0, 1fr))` }} label="对局操作">
+            style={{ gridTemplateColumns: `repeat(${displayedTabs.length}, minmax(0, 1fr))` }} label={t('对局操作')}>
             {displayedTabs.map(tab => {
               const consult = tab.id === 'logs' ? openSelectionJournal : undefined;
               return <button type="button" key={tab.id} role="tab" disabled={publicDeclarationOpen || (live && !!selection && !consult)}
                 id={`${panelId}-tab-${tab.id}`} aria-selected={displayedTab === tab.id} aria-controls={consult ? undefined : `${panelId}-dynamic`}
                 aria-haspopup={consult ? 'dialog' : undefined} tabIndex={consult || displayedTab === tab.id ? 0 : -1}
                 className={displayedTab === tab.id ? 'is-active' : ''} onClick={consult ?? (() => showDynamic(tab.id))}>
-                {tab.name}{!tour && tab.id === 'decisions' && storytellerHasPendingDecision && <i className="game-tab-dot" aria-hidden="true" />}
+                {copy.label(tab.name)}{!tour && tab.id === 'decisions' && storytellerHasPendingDecision && <i className="game-tab-dot" aria-hidden="true" />}
               </button>;
             })}
           </MotionTabs>}

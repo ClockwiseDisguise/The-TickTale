@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { ArrowLeft, ArrowRight, Bot, Compass, ScrollText, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { useReleaseVersion, VersionLink } from '../notices/Notices';
 import './about.css';
@@ -22,34 +23,35 @@ const principles = [
 ];
 
 export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome?: () => void }) {
+  const { t, label } = useCopy();
   const version = useReleaseVersion();
   return <main className="account-main about-page">
-    <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>
+    <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />{t('返回上一页')}</button>
     <header className="about-hero">
       <div className="about-hero__art" aria-hidden="true"><img src="/art/clocktower-poster.webp" alt="" /></div>
       <div className="about-hero__copy">
         <span className="eyebrow">ABOUT US</span>
-        <h1>关于 The TickTale</h1>
-        <p className="about-hero__lead">面向中文玩家的《血染钟楼》线上对局平台。无论好友同桌还是 AI 主持，皆可在此完成一场完整的昼夜推理。</p>
-        <p className="about-hero__note">钟声之下，真假难辨。</p>
+        <h1>{t('关于 The TickTale')}</h1>
+        <p className="about-hero__lead">{t('面向中文玩家的《血染钟楼》线上对局平台。无论好友同桌还是 AI 主持，皆可在此完成一场完整的昼夜推理。')}</p>
+        <p className="about-hero__note">{t('钟声之下，真假难辨。')}</p>
       </div>
       <VersionLink about />
     </header>
 
     <section className="about-section about-intro">
-      <p>善意藏于谎言，真相隐于夜色。</p>
-      <p>The TickTale 由 Clockwise Disguise 团队开发，是一款运行于浏览器的血染钟楼线上平台。它将筹备、夜晚行动、白天提名投票与终局复盘整合于同一界面，让玩家专注推理，说书人更从容地主持对局。</p>
+      <p>{t('善意藏于谎言，真相隐于夜色。')}</p>
+      <p>{t('The TickTale 由 Clockwise Disguise 团队开发，是一款运行于浏览器的血染钟楼线上平台。它将筹备、夜晚行动、白天提名投票与终局复盘整合于同一界面，让玩家专注推理，说书人更从容地主持对局。')}</p>
     </section>
 
     <section className="about-section" aria-labelledby="about-features-heading">
       <div className="about-section__heading">
         <span className="eyebrow">WHAT AWAITS</span>
-        <h2 id="about-features-heading">核心功能</h2>
+        <h2 id="about-features-heading">{t('核心功能')}</h2>
       </div>
       <div className="about-features">
         {features.map(({ icon: Icon, title, body }) => <article className="about-feature" key={title}>
           <span className="about-feature__icon"><Icon size={22} strokeWidth={1.6} aria-hidden="true" /></span>
-          <div><h3>{title}</h3><p>{body}</p></div>
+          <div><h3>{label(title)}</h3><p>{label(body)}</p></div>
         </article>)}
       </div>
     </section>
@@ -57,38 +59,38 @@ export function AboutPage({ onBack, onWelcome }: { onBack: () => void; onWelcome
     <section className="about-section" aria-labelledby="about-steps-heading">
       <div className="about-section__heading">
         <span className="eyebrow">HOW IT BEGINS</span>
-        <h2 id="about-steps-heading">从敲门到钟响</h2>
+        <h2 id="about-steps-heading">{t('从敲门到钟响')}</h2>
       </div>
       <ol className="about-steps">
-        {steps.map(step => <li key={step.title}><h3>{step.title}</h3><p>{step.body}</p></li>)}
+        {steps.map(step => <li key={step.title}><h3>{label(step.title)}</h3><p>{label(step.body)}</p></li>)}
       </ol>
     </section>
 
     {onWelcome && <section className="about-section about-guide">
       <div>
         <span className="eyebrow">NEW ARRIVALS</span>
-        <h2>第一次来钟楼？</h2>
-        <p>通过简短向导熟悉桌面布局与基础规则。</p>
+        <h2>{t('第一次来钟楼？')}</h2>
+        <p>{t('通过简短向导熟悉桌面布局与基础规则。')}</p>
       </div>
-      <button type="button" className="button button--secondary" onClick={onWelcome}>打开新手向导<ArrowRight size={16} /></button>
+      <button type="button" className="button button--secondary" onClick={onWelcome}>{t('打开新手向导')}<ArrowRight size={16} /></button>
     </section>}
 
     <section className="about-section about-principles" aria-labelledby="about-principles-heading">
       <div className="about-section__heading">
         <span className="eyebrow">AT THE TABLE</span>
-        <h2 id="about-principles-heading">对局体验保障</h2>
+        <h2 id="about-principles-heading">{t('对局体验保障')}</h2>
       </div>
       <ul>
         {principles.map(({ icon: Icon, title, body }) => <li key={title}>
           <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
-          <p><strong>{title}</strong><br />{body}</p>
+          <p><strong>{label(title)}</strong><br />{label(body)}</p>
         </li>)}
       </ul>
     </section>
 
     <footer className="about-credits">
-      <p>The TickTale 是非官方作品，与《血染钟楼》（Blood on the Clocktower）的出版方 The Pandemonium Institute 无隶属关系；角色名称与规则灵感归原作者所有。</p>
-      <p>本站用于学习与娱乐，请支持正版游戏。</p>
+      <p>{t('The TickTale 是非官方作品，与《血染钟楼》（Blood on the Clocktower）的出版方 The Pandemonium Institute 无隶属关系；角色名称与规则灵感归原作者所有。')}</p>
+      <p>{t('本站用于学习与娱乐，请支持正版游戏。')}</p>
       <span>The TickTale · v{version}</span>
     </footer>
   </main>;

@@ -12,7 +12,7 @@ import {
 const modes: readonly Live2DMode[] = ['off', 'game', 'global'];
 
 export function MascotSettings() {
-  const { look } = useCopy();
+  const { look, label } = useCopy();
   const mode = useLive2DMode();
   const model = useLive2DModel();
   return <section className="settings-section mascot-settings" aria-labelledby="settings-mascot-title">
@@ -37,7 +37,7 @@ export function MascotSettings() {
           <div className="profile-visibility-options" role="radiogroup" aria-label={look.modelLabel}>
             {LIVE2D_MODELS.map(option => <button key={option.id} type="button" role="radio"
               aria-checked={model === option.id} onClick={() => setLive2DModel(option.id)}>
-              {option.label}
+              {label(option.label)}
             </button>)}
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useState } from 'react';
 import { Field } from '../../../shared/ui/Field';
 import type { SendCommand } from '../panels/types';
@@ -6,6 +7,7 @@ import type { RoomSnapshot } from '../model';
 export function DeliveryDelayField({ value, disabled, send, onDirty }: {
   value: RoomSnapshot['deliveryDelay']; disabled: boolean; send: SendCommand; onDirty(dirty: boolean): void;
 }) {
+  const { t } = useCopy();
   const [minimum, setMinimum] = useState(String(value.minSeconds));
   const [maximum, setMaximum] = useState(String(value.maxSeconds));
   const [error, setError] = useState('');
@@ -31,21 +33,21 @@ export function DeliveryDelayField({ value, disabled, send, onDirty }: {
     setError('');
     send({ type: 'deliveryDelay', minSeconds, maxSeconds });
   };
-  return <section className="game-section" aria-label="裁决结果随机延迟">
+  return <section className="game-section" aria-label={t('裁决结果随机延迟')}>
     <div className="section-heading">
-      <h3>裁决结果随机延迟</h3>
+      <h3>{t('裁决结果随机延迟')}</h3>
       <div className="ai-speech-heading-actions">
-        {dirty && <span className="settings-dirty-tag" role="status">未保存</span>}
-        <button type="button" className={`button button--small ${dirty ? 'button--primary' : 'button--secondary'}`} disabled={disabled || !dirty} onClick={save}>保存</button>
+        {dirty && <span className="settings-dirty-tag" role="status">{t('未保存')}</span>}
+        <button type="button" className={`button button--small ${dirty ? 'button--primary' : 'button--secondary'}`} disabled={disabled || !dirty} onClick={save}>{t('保存')}</button>
       </div>
     </div>
     <div className="time-fields">
-      <Field label="最短延迟（秒）"><input type="number" min={0} step={1} aria-label="最短延迟（秒）"
+      <Field label={t('最短延迟（秒）')}><input type="number" min={0} step={1} aria-label={t('最短延迟（秒）')}
         disabled={disabled} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field>
-      <Field label="最长延迟（秒）"><input type="number" min={0} step={1} aria-label="最长延迟（秒）"
+      <Field label={t('最长延迟（秒）')}><input type="number" min={0} step={1} aria-label={t('最长延迟（秒）')}
         disabled={disabled} value={maximum} onChange={event => setMaximum(event.target.value)} /></Field>
     </div>
-    <p className="muted settings-hint">裁定后在该秒数内随机等待再发送，均为 0 则立即发送。</p>
+    <p className="muted settings-hint">{t('裁定后在该秒数内随机等待再发送，均为 0 则立即发送。')}</p>
     {error && <p role="alert">{error}</p>}
   </section>;
 }

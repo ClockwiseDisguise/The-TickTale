@@ -1,3 +1,4 @@
+import { getCopy } from '../../../shared/i18n';
 const copy = {
   'player.choose.submit': '确认选择',
   'player.choose.pass': '本次不使用',
@@ -43,6 +44,6 @@ const liveCopy: Partial<Record<ActionCopyKey, string>> = {
 export type ActionCopyKey = keyof typeof copy;
 /** Variables must already belong to the viewer's authorized projection. */
 export function formatActionCopy(key: ActionCopyKey, variables: Record<string, string | number> = {}, live = false): string {
-  const template = (live ? liveCopy[key] : undefined) ?? copy[key];
+  const template = getCopy().label((live ? liveCopy[key] : undefined) ?? copy[key]);
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(variables[name] ?? ''));
 }

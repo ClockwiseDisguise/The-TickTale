@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useState } from 'react';
 import { BookmarkPlus, Check, Flag } from 'lucide-react';
 import { scriptReportReasons, type ScriptPoolAction, type ScriptPoolItem } from '@ticktale/protocol';
@@ -27,6 +28,7 @@ export function ScriptPoolPreview({ item, admin, guest, busy, error, onAction, o
   item: ScriptPoolItem; admin: boolean; guest: boolean; busy: boolean; error: string;
   onAction(input: Action): void; onClose(): void; onLogin?(): void;
 }) {
+  const { t } = useCopy();
   const [confirm, setConfirm] = useState<Confirm>();
   const [reason, setReason] = useState<keyof typeof scriptReportReasons>('spam');
   const { id, revision, snapshot, mine, collected } = item;
@@ -36,9 +38,9 @@ export function ScriptPoolPreview({ item, admin, guest, busy, error, onAction, o
     onAction(action === 'report' ? { action, id, revision, reason } : { action, id, revision });
   }
   if (confirm) return <Modal title={titles[confirm]} onClose={() => setConfirm(undefined)} dismissible={!busy} footer={<>
-    <button type="button" className="button button--ghost" disabled={busy} onClick={() => setConfirm(undefined)}>取消</button>
+    <button type="button" className="button button--ghost" disabled={busy} onClick={() => setConfirm(undefined)}>{t('取消')}</button>
     <button type="button" className={confirm === 'report' ? 'button button--primary' : 'button button--danger'}
-      disabled={busy} onClick={() => submit(confirm)}>{busy ? '正在处理…' : '确认' + titles[confirm].slice(0, 2)}</button>
+      disabled={busy} onClick={() => submit(confirm)}>{busy ? t('正在处理…') : '确认' + titles[confirm].slice(0, 2)}</button>
   </>}>
     <div className="publication-form">
       <h3>{snapshot.name}</h3>
@@ -53,7 +55,7 @@ export function ScriptPoolPreview({ item, admin, guest, busy, error, onAction, o
   </Modal>;
   return <Modal title={snapshot.name} onClose={onClose} dismissible={!busy} footer={<>
     {error && <p className="pool-action-error inline-error" role="alert">{error}</p>}
-    <button type="button" className="button button--ghost" disabled={busy} onClick={onClose}>返回列表</button>
+    <button type="button" className="button button--ghost" disabled={busy} onClick={onClose}>{t('返回列表')}</button>
     {guest ? <button type="button" className="button button--primary" onClick={onLogin}>登录后收录</button>
       : mine ? <button type="button" className="button button--danger" onClick={() => setConfirm('withdraw')}>撤回发布</button>
       : <button type="button" className="button button--primary" disabled={collected || busy}

@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { ActionDeckView, type ActionDeckProps } from '../../game/actions/ActionDeck';
@@ -22,6 +23,7 @@ export function useLiveDeliveryShown(action?: NightAction): boolean {
 
 /** The server can finish several actions in one update. Only the host advances past a display. */
 export function LiveActionDeck<T extends { id: string; action?: NightAction }>(props: ActionDeckProps<T> & { historyBlocked?: boolean }) {
+  const { t } = useCopy();
   const { groups, current } = props;
   const live = useLive()!;
   const steps = groups.flatMap(group => group.disabled ? [] : group.cards.map(({ id, action }) => ({
@@ -57,8 +59,8 @@ export function LiveActionDeck<T extends { id: string; action?: NightAction }>(p
 
   const nextLabel = next && next.groupId !== selected?.groupId ? next.label : undefined;
   const nextButton = <button type="button" className="live-step-next" disabled={!next || live.busy} onClick={advance}
-    aria-label="下一步" title={nextLabel ? `下一步 · ${nextLabel}` : '下一步'}>
-    下一步<ChevronRight size={15} aria-hidden="true" />{nextLabel && <span>{nextLabel}</span>}
+    aria-label={t('下一步')} title={nextLabel ? `下一步 · ${nextLabel}` : t('下一步')}>
+    {t('下一步')}<ChevronRight size={15} aria-hidden="true" />{nextLabel && <span>{nextLabel}</span>}
   </button>;
   return <LiveShownDeliveries.Provider value={shown}>
     <ActionDeckView {...props} deck={deck} current={follow} pagingUnit="card"

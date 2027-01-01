@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import type { SeatLayout } from './seatLayout';
 import './square-table.css';
 
@@ -22,12 +23,13 @@ export function SquareTabletop({ bounds, actor, target, voter }: {
   bounds: NonNullable<SeatLayout['tabletop']>;
   actor?: string; target?: string; voter?: string;
 }) {
+  const { t } = useCopy();
   const { x, y, width, height } = bounds;
   if (height < 60 || width < 90) return null;
   return <div className="square-tabletop" style={{ left: x, top: y, width, height }}>
     {actor && target ? <div className="square-nomination">
-      <strong>{actor} <span>提名</span> {target}</strong>
-      {voter && <span>正在为 {voter} 计票</span>}
+      <strong>{actor} <span>{t('提名')}</span> {target}</strong>
+      {voter && <span>正在为 {voter} {t('计票')}</span>}
     </div> : compass}
   </div>;
 }

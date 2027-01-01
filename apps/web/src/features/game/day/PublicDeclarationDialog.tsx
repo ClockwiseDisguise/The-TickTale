@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import type { RoomTime } from '../roomTime';
 import { playerName } from '../text/playerName';
 import type { ReactNode } from 'react';
@@ -27,6 +28,7 @@ type Props = {
 };
 
 export function PublicDeclarationDialog({ snapshot, declaration, result, storytellerAction, send, begin, now, onContinue, interrupted, picker, error, abortControl }: Props) {
+  const { t } = useCopy();
   const seatName = (number: number) => playerName(number, snapshot.seats.find(seat => seat.number === number)?.name);
   const resolved = result?.actor === declaration.actor && result.intentId === declaration.intentId
     && result.target === declaration.target && result.ability === declaration.ability;
@@ -42,11 +44,11 @@ export function PublicDeclarationDialog({ snapshot, declaration, result, storyte
   const picking = host && Boolean(picker);
   const roleId = declaration.ability === 'moonchild' ? 'Moonchild' : 'Slayer';
   const roleName = roleById(roleId)?.name ?? (declaration.ability === 'moonchild' ? '月之子' : '猎手');
-  return <Modal period="day" title="公开声明" dismissible={false} onClose={() => {}}
-    footer={ended && !picking ? <button type="button" className="button button--primary" onClick={onContinue}>继续</button> : abortControl}>
+  return <Modal period="day" title={t('公开声明')} dismissible={false} onClose={() => {}}
+    footer={ended && !picking ? <button type="button" className="button button--primary" onClick={onContinue}>{t('继续')}</button> : abortControl}>
     <div className="public-declaration">
       <div className="public-declaration__summary" hidden={picking && !ended}>
-        <p>玩家 <strong>{seatName(declaration.actor)}</strong> 声明他是</p>
+        <p>{t('玩家')} <strong>{seatName(declaration.actor)}</strong> 声明他是</p>
         <InformationCard label="声明的角色"><div className="information-card__item" role="listitem">
           <CharacterToken roleId={roleId} /><span className="information-card__label">{roleName}</span>
         </div></InformationCard>

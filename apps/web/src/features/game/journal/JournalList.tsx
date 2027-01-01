@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import type { JournalCategory, JournalEntry } from '@ticktale/core';
 import { Disclosure } from '../../../shared/ui/Disclosure';
 import type { Seat } from '../model';
@@ -17,7 +18,8 @@ export function JournalList({ entries, seats, reader = {}, history = entries, fi
   selectedEntryId?: string;
   onSelectEntries?: (entries: readonly JournalEntry[]) => void;
 }) {
-  if (!entries.length) return <p className="empty-log">暂无记录</p>;
+  const { t } = useCopy();
+  if (!entries.length) return <p className="empty-log">{t('暂无记录')}</p>;
   const groups = journalGroups(entries, seats, reader, history);
   const visible = groups.map(group => ({ ...group, rows: group.rows.filter(row =>
     (filter === 'all' || row.categories.includes(filter)) && (!includeEntry || row.entries.some(includeEntry))) })).filter(group => group.rows.length > 0);

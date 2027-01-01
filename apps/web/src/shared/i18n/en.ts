@@ -1,6 +1,31 @@
 import type { zhCN } from './zh-CN';
+import { englishLabels, type Label } from './labels';
+import { abilities, characterNames } from './characters';
 
 export const en: typeof zhCN = {
+  english: true,
+  scriptName: (id, name) => id === 'tb' ? 'Trouble Brewing' : id === 'bmr' ? 'Bad Moon Rising' : id === 'snv' ? 'Sects & Violets' : name,
+  players: (min, max) => min === max ? `${max} players` : `${min}–${max} players`,
+  nomination: n => `Nomination ${n}`,
+  nights: n => `${n} night${n === 1 ? '' : 's'}`,
+  eventCount: n => `${n} event${n === 1 ? '' : 's'}`,
+  gameCount: n => String(n),
+  record: (wins, games) => `${wins} W · ${games - wins} L`,
+  won: (wins, games) => `Won ${wins} of ${games}`,
+  t: key => englishLabels[key],
+  label: value => Object.hasOwn(englishLabels, value) ? englishLabels[value as Label]
+    : Object.hasOwn(characterNames, value) ? characterNames[value as keyof typeof characterNames] : value,
+  ability: role => Object.hasOwn(abilities, role.id) ? abilities[role.id]! : role.text,
+  phase: (night, round) => `${night ? 'Night' : 'Day'} ${round}`,
+  seat: n => `#${n}`,
+  slot: (player, n) => `${player ? 'Player' : 'Character'} ${n}`,
+  choose: (players, min, max, picked, counts) => {
+    if (picked && picked >= min) return undefined;
+    const amount = picked ? `${min - picked} more` : counts ? counts.join(' or ')
+      : min === max ? String(max) : min === 0 ? `up to ${max}` : `${min}–${max}`;
+    const plural = (picked ? min - picked : counts?.at(-1) ?? max) !== 1;
+    return `Choose ${amount} ${players ? 'player' : 'character'}${plural ? 's' : ''}`;
+  },
   common: {
     game: 'Blood on the Clocktower',
     home: 'Back to lobby',
@@ -16,7 +41,7 @@ export const en: typeof zhCN = {
     copyDone: 'Copied',
     dismiss: 'Close dialog',
     nickname: 'Display name',
-    namePlaceholder: 'What should we call you?',
+    namePlaceholder: 'Display name',
     invalidName: 'Use 1–24 characters for your display name.',
     networkError: 'Check your connection and try again.',
     requestFailed: 'Request failed. Please try again.',
@@ -189,14 +214,14 @@ export const en: typeof zhCN = {
     joinHint: 'Choose your seat once you\'re in the room.',
     roomName: 'Room name',
     length: (max: number) => `1–${max} characters`,
-    placeholder: 'e.g. Friday night Trouble Brewing',
+    placeholder: 'e.g. Friday Night',
     setKey: 'Set a room password',
     openAccess: 'Anyone with the room ID can join. The room isn\'t listed publicly.',
     codeHint: 'Six digits from the host',
     codePlaceholder: (length: number) => `Enter the ${length}-digit room ID`,
     keyHint: (min: number, max: number) => `${min}–${max} letters, numbers or common symbols`,
     keyOptional: 'Leave blank if the room has no password.',
-    keyPlaceholder: 'Enter room password',
+    keyPlaceholder: 'Room password',
     goToRoom: 'Go to your room',
     creating: 'Creating…',
     note: 'Only share these details with your group.',
@@ -231,7 +256,7 @@ export const en: typeof zhCN = {
     active: (title: string, id: string) => `Game in progress · ${title} · Room ${id}`,
     resume: 'Return to your room',
     playing: 'This game is in progress. You can watch or ask to join as a Traveller.',
-    keyPlaceholder: 'Enter the password from the host',
+    keyPlaceholder: 'Room password',
     refresh: 'Refresh invitation',
     manual: 'Enter room ID manually',
     generating: 'Creating invite link…',
@@ -285,11 +310,11 @@ export const en: typeof zhCN = {
     emailPlaceholder: 'Enter email address',
     password: 'Password',
     passwordHint: '8–128 characters',
-    setPassword: 'Choose a password',
+    setPassword: 'Password',
     passwordPlaceholder: 'Enter password',
     confirmPassword: 'Confirm password',
     mismatch: 'Passwords don\'t match.',
-    repeatPassword: 'Repeat password',
+    repeatPassword: 'Repeat it',
     method: 'Registration method',
     enterField: (label: string) => `Enter ${label}`,
     captcha: 'CAPTCHA',

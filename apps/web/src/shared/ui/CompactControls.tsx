@@ -1,3 +1,4 @@
+import { useCopy } from '../i18n';
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronRight, Ellipsis } from 'lucide-react';
 import { compactViewportQuery, useViewportMatch } from '../useViewportMatch';
@@ -53,6 +54,7 @@ export function CompactPicker({ title, icon, note, busy, loadingLabel, error, on
   title: string; icon: ReactNode; note: string; busy?: boolean; loadingLabel: string; error: string; onRetry(): void;
   total?: number; capacity: number; renderOptions(compact: boolean): ReactNode;
 }) {
+  const { t } = useCopy();
   const compact = useViewportMatch(compactViewportQuery);
   const [open, setOpen] = useState(false);
   const titleId = useId();
@@ -62,13 +64,13 @@ export function CompactPicker({ title, icon, note, busy, loadingLabel, error, on
     <section className="settings-section" aria-labelledby={titleId}>
       <div className="settings-section__heading">
         <h3 id={titleId}>{icon}{title}</h3>
-        {busy && <span className="settings-section__status" role="status">正在保存…</span>}
+        {busy && <span className="settings-section__status" role="status">{t('正在保存…')}</span>}
         {hasMore && <button type="button" className="settings-section__more" aria-haspopup="dialog" aria-expanded={open}
           onClick={() => setOpen(true)}>查看全部<ChevronRight size={14} /></button>}
       </div>
       <p className="settings-section__note">{note}</p>
       {error
-        ? <div className="records-message" role="alert"><p>{error}</p><button type="button" className="button button--secondary" onClick={onRetry}>重新加载</button></div>
+        ? <div className="records-message" role="alert"><p>{error}</p><button type="button" className="button button--secondary" onClick={onRetry}>{t('重新加载')}</button></div>
         : total === undefined
           ? <LoadingDots label={loadingLabel} />
           : renderOptions(compact)}

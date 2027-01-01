@@ -18,3 +18,4 @@
 @import './layouts/mobile/compact.css' (max-width: 900px);
 @import './layouts/mobile/management.css' (max-width: 900px);
 @import './layouts/mobile/room-controls.css' (max-width: 900px);
+@import './locale.css';

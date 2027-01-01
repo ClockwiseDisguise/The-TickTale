@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, Hand } from 'lucide-react';
 import { baseSetupComposition, SETUP_TEAMS, type ScriptFeasibility, type ScriptFeasibilityPlayerCount, type SetupTeam } from '@ticktale/core';
@@ -55,6 +56,7 @@ function CountDetail({ entry, onPick }: { entry: ScriptFeasibilityPlayerCount; o
 export function ScriptHints({ feasibility, minPlayers, unavailable, onPick }: {
   feasibility: ScriptFeasibility | null; minPlayers: number | null; unavailable: readonly WorkshopRole[]; onPick: PickTeam;
 }) {
+  const { t } = useCopy();
   const [inspected, setInspected] = useState<number>();
   const [expanded, setExpanded] = useState(false);
   const limit = feasibility?.playerLimit;
@@ -90,7 +92,7 @@ export function ScriptHints({ feasibility, minPlayers, unavailable, onPick }: {
                 <button type="button" className={'script-hints__pill ' + (entry.playable ? 'is-playable' : entry.manualOnly ? 'is-manual' : 'is-blocked')}
                   aria-pressed={current === entry} aria-label={entry.players + ' 人' + label}
                   onClick={() => setInspected(entry.players)}>
-                  <span>{entry.players} 人</span><Icon size={14} aria-hidden="true" />
+                  <span>{entry.players} {t('人')}</span><Icon size={14} aria-hidden="true" />
                 </button>
               </li>;
             })}

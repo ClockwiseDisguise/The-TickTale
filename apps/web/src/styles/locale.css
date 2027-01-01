@@ -1,0 +1,60 @@
+/* Let English labels determine the row height. Preserve the compact Chinese tracks. */
+html:lang(en) {
+  & :is(.settings-body, .profile-page, .friends-page, .game-panel-body, .modal, .welcome-page) :is(h2, h3, p, .button) {
+    overflow-wrap: anywhere;
+  }
+  & :is(.settings-body, .profile-page, .friends-page, .game-panel-body, .modal) .button {
+    white-space: normal;
+    max-width: 100%;
+  }
+  & :is(.settings-inline-row, .button-row, .action-shell__footer-actions) { flex-wrap: wrap; }
+  & .account-main .profile-data > div { grid-template-columns: max(5.5rem, 27%) minmax(0, 1fr); }
+  & .pick-current strong { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+  & .pick-current { height: auto; min-height: 48px; }
+  & .pick-browse .pick-filters { flex-wrap: wrap; gap: 0 8px; }
+  & .pick-browse .pick-filter { height: auto; min-height: 38px; white-space: nowrap; }
+  & .pick-browse .pick-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+    grid-auto-rows: minmax(4rem, auto);
+  }
+  & .pick-card__main strong { display: block; }
+  & .pick-card__main small { white-space: normal; }
+  & .script-night-order__item { flex: 0 0 auto; width: max-content; min-width: 66px; }
+  & .script-role-grid:not(.is-detailed) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.2rem), 1fr)); }
+  & .script-editor__filters {
+    display: flex; max-width: 100%; min-width: 0;
+    overflow-x: auto; overscroll-behavior-inline: contain;
+  }
+  & .script-editor__filters > button { flex: 1 0 auto; padding-inline: 6px; }
+  & .game-app .seat-ring .seat-role { white-space: normal; text-wrap: balance; overflow-wrap: anywhere; }
+  & .game-app .table-status__script { white-space: normal; line-height: 1.2; }
+  & .game-app .table-status .game-clock { flex-wrap: wrap; max-width: 35%; justify-content: end; }
+  & .game-app .table-status .game-clock > strong { font-size: clamp(1rem, 1.65vw, 1.625rem); }
+  & .game-app .game-tabs > button { white-space: normal; overflow-wrap: anywhere; height: auto; }
+  & .action-deck__tabs [role="tab"], & .action-deck__overview-node {
+    flex: none; width: max-content; min-width: 66px; padding-inline: 6px;
+  }
+  & .action-deck__toolbar { flex-wrap: wrap; overflow: visible; }
+  & .action-deck .action-deck__toolbar .action-deck__return { margin-inline-start: auto; }
+  & .action-deck__paging { flex-wrap: wrap; max-width: 100%; }
+  & .game-app .action-card.action-shell {
+    --header-track: minmax(var(--action-header-height), auto);
+    --prompt-track: minmax(var(--action-prompt-height), auto);
+    --footer-track: minmax(var(--action-footer-height), auto);
+    grid-template-rows: var(--header-track) var(--prompt-track) var(--action-choice-height) var(--action-effects-height) var(--footer-track);
+    &.action-shell--player {
+      grid-template-rows: var(--header-track) var(--prompt-track) var(--action-choice-height) var(--footer-track);
+    }
+    & .action-shell__header, & .action-shell__footer, & .action-shell__footer :is(p, .button) { height: auto; }
+    & .action-shell__header h3 { white-space: normal; overflow-wrap: anywhere; }
+    & .action-shell__footer .button { min-height: var(--action-footer-height); }
+  }
+  @media (max-width: 900px) {
+    & .account-main .motion-tabs {
+      grid-auto-columns: minmax(max-content, 1fr);
+      overflow-x: auto; overscroll-behavior-inline: contain;
+    }
+    & .account-main .motion-tabs > button { padding-inline: 5px; }
+    & .mobile-room-nav > button { white-space: normal; overflow-wrap: anywhere; line-height: 1.1; }
+  }
+}

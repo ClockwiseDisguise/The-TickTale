@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { Armchair } from 'lucide-react';
 import { roomRoleById, type RoomRole } from '../../../shared/roles/roomCatalog';
 import type { Seat } from '../model';
@@ -6,7 +7,8 @@ import { AlignmentIcon } from '../night/ActionIcon';
 import { SeatPortrait } from '../seats/SeatPortrait';
 
 export function TruthBadge() {
-  return <span className="round-option__truth" aria-hidden="true">真</span>;
+  const { t } = useCopy();
+  return <span className="round-option__truth" aria-hidden="true">{t('真')}</span>;
 }
 
 export function PlayerToken({ seat, showRevealedRole = true, role = showRevealedRole ? roomRoleById(seat?.revealedRole) : undefined, avatars = !role, truthful }: { seat?: Seat; role?: RoomRole; showRevealedRole?: boolean; avatars?: boolean; truthful?: boolean }) {

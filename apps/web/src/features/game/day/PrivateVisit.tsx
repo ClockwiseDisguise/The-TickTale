@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect } from 'react';
 import { Check } from 'lucide-react';
 import { roleById } from '../../../shared/roles/catalog';
@@ -127,6 +128,7 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
   snapshot: RoomSnapshot; begin?: PanelProps['begin']; kind: PrivateVisitKind; used?: boolean; available?: boolean;
   visit?: Visit; failed?: boolean; submitVisit(request: Visit): void; recording?: DayRecording;
 }) {
+  const { t } = useCopy();
   const form = dayFormKey(snapshot, kind);
   const [question, setQuestion] = useDayField(form + ':question', '');
   const [target, setTarget] = useDayField(form + ':target', '');
@@ -172,11 +174,11 @@ export function VisitFields({ snapshot, begin, kind, used, available = true, vis
     : waiting ? '请等这轮提名结束后再私访' : undefined;
   const prompt = recording ? recordingPrompt[kind] : <>
     {header?.id !== kind && kind !== 'Shusheng' && kind !== 'Xizi' && <span className="action-shell__ability-lead">{visit || used
-      ? <><RoleName id={kind} />私访{!used && ' · '}</> : <>你正在使用<RoleName id={kind} />的能力，</>}</span>}
+      ? <><RoleName id={kind} />{t('私访')}{!used && ' · '}</> : <>你正在使用<RoleName id={kind} />的能力，</>}</span>}
     {!used && (visit ? copy.summary : copy.prompt)}
   </>;
   return <DayForm role={kind} headerRole={header?.id} recording={recording} prompt={prompt}
-    timing={recording ? '私访' : undefined}
+    timing={recording ? t('私访') : undefined}
     footer={status ? <p role="status" className="action-shell__status--muted">{status}</p>
       : <button type="button" className="button button--primary button--wide" data-selection-submit
           disabled={blocked || (!visit && !ready)} onClick={submit}>

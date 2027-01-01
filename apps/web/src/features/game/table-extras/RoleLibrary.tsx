@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Search, X } from 'lucide-react';
 import { matchesRoleSearch } from '../../../shared/roles/catalog';
@@ -16,6 +17,7 @@ export function Emblem({ role }: { role?: ExtraRole }) {
 export function RoleGrid({ category, selected, current, taken = [], onChoose }: {
   category: ExtraRole['category']; selected: string[]; current?: string; taken?: string[]; onChoose(id: string): void;
 }) {
+  const { t } = useCopy();
   const items = category === 'traveler' ? travelers : fabled;
   const [query, setQuery] = useState('');
   const [source, setSource] = useState('');
@@ -29,7 +31,7 @@ export function RoleGrid({ category, selected, current, taken = [], onChoose }: 
     <div className="extras-find">
       <div className="extras-search">
         <Search size={16} aria-hidden="true" />
-        <input placeholder="搜索角色或能力" aria-label="搜索角色或能力" value={query} onChange={event => setQuery(event.target.value)} />
+        <input placeholder={t('搜索角色或能力')} aria-label={t('搜索角色或能力')} value={query} onChange={event => setQuery(event.target.value)} />
         {query && <button type="button" onClick={() => setQuery('')} aria-label="清空搜索"><X size={15} /></button>}
       </div>
       <select aria-label="按来源筛选" value={source} onChange={event => setSource(event.target.value)}>
@@ -48,7 +50,7 @@ export function RoleGrid({ category, selected, current, taken = [], onChoose }: 
         </button>;
       })}
       {!results.length && <div className="extras-nothing">没有匹配的角色
-        <button type="button" onClick={() => { setQuery(''); setSource(''); }}>清除筛选</button>
+        <button type="button" onClick={() => { setQuery(''); setSource(''); }}>{t('清除筛选')}</button>
       </div>}
     </div>
     <div className="extras-description" role="status">
@@ -59,6 +61,7 @@ export function RoleGrid({ category, selected, current, taken = [], onChoose }: 
 }
 
 export function RoleLibrary({ controls, readOnly }: { controls: TableControls; readOnly: boolean }) {
+  const { t } = useCopy();
   const { table, manage, commit, blocked } = controls;
   const [ids, setIds] = useState(table.fabled);
   const [current, select] = useState<string>();
@@ -72,7 +75,7 @@ export function RoleLibrary({ controls, readOnly }: { controls: TableControls; r
   }
   return <Modal title={readOnly ? '旅行者角色库' : '选择传奇'} period="theme" onClose={manage}
     footer={<div className="table-actions">
-      <button type="button" className="table-subtle" onClick={manage}><ArrowLeft size={15} />返回</button>
+      <button type="button" className="table-subtle" onClick={manage}><ArrowLeft size={15} />{t('返回')}</button>
       {readOnly ? <span className="extras-count">共 {travelers.length} 个角色</span>
         : <button type="button" className="button button--primary" disabled={blocked} onClick={save}>完成 · 已选 {ids.length}</button>}
     </div>}>

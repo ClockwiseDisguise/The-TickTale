@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { ArrowRightLeft, ChevronRight, Undo2, UserPlus } from 'lucide-react';
 import { MAX_TRAVELERS, type TravelerView } from '@ticktale/core';
 import { extraRoleById } from '../../../shared/roles/roomCatalog';
@@ -20,6 +21,7 @@ export function UndoChange({ controls }: { controls: TableControls }) {
 }
 
 function Manager({ controls }: { controls: TableControls }) {
+  const { t } = useCopy();
   const { snapshot, table, open, blocked } = controls;
   const people = [...table.travelers].sort((a, b) => a.seat - b.seat);
   const full = people.length >= MAX_TRAVELERS || !table.nextSeat;
@@ -32,7 +34,7 @@ function Manager({ controls }: { controls: TableControls }) {
         <small>{table.locked ? '暂缓入座' : full ? '等待空位' : '安排入座'}</small><ChevronRight size={16} />
       </button>)}
       {table.locked && <div className="extras-locked" role="status">当前无法调整座次和角色，请等待本次操作结束。</div>}
-      <div className="extras-heading"><b>旅行者</b><span>{people.length} / {MAX_TRAVELERS}</span>
+      <div className="extras-heading"><b>{t('旅行者')}</b><span>{people.length} / {MAX_TRAVELERS}</span>
         {full || table.locked || (!controls.manual && !isPreparing(snapshot))
           ? <button type="button" onClick={() => open({ page: 'library' })}>查看角色库 <ChevronRight size={14} /></button>
           : <button type="button" disabled={blocked} onClick={() => open({ page: 'add' })}>添加旅行者 <ChevronRight size={14} /></button>}
@@ -94,6 +96,7 @@ export function historyActions(controls: TableControls | undefined, seat: Seat) 
 function TravelerDetail({ controls, panel, person }: {
   controls: TableControls; panel: PersonPanel; person: TravelerView;
 }) {
+  const { t } = useCopy();
   const { snapshot, send, blocked, manager, open, commit, backTo, manage } = controls;
   const role = extraRoleById(person.role);
   const seat = snapshot.seats.find(item => item.number === person.seat);
@@ -101,7 +104,7 @@ function TravelerDetail({ controls, panel, person }: {
   const stay = () => backTo(panel);
   if (panel.page === 'edit') return <TravelerEditor controls={controls} previous={person} back={stay} />;
   if (panel.page === 'leave') return <Modal title="确认离席" period="theme" onClose={stay} footer={<div className="table-actions">
-    <button type="button" className="button button--secondary" onClick={stay}>取消</button>
+    <button type="button" className="button button--secondary" onClick={stay}>{t('取消')}</button>
     <button type="button" className="button button--primary" disabled={blocked}
       onClick={() => commit({ kind: 'depart', id: person.id }, back)}>确认离席</button>
   </div>}>

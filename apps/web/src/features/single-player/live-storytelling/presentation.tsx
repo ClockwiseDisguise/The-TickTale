@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { actionCardSchema, grimoireSchema, type SimulationState } from '@ticktale/protocol';
 import type { GameInformation } from '@ticktale/core';
 import { useLayoutEffect } from 'react';
@@ -87,6 +88,7 @@ export function RecipientContent({ content, showAbility }: { content: Presentati
 export function PrivacyScreen({ state, content, hide, onReturn }: {
   state: SimulationState; content: Presentation | null; hide(): void; onReturn(): void;
 }) {
+  const { t } = useCopy();
   const book = state.liveLocked && state.liveGrantId !== 'expired' && content && content.sessionId === state.id
     && !content.info && canViewBook(content.book, content.seat) && state.liveGrantId === content.book.id ? content.book : undefined;
   useLayoutEffect(() => {
@@ -98,7 +100,7 @@ export function PrivacyScreen({ state, content, hide, onReturn }: {
       names={content.seats.map(({ number, name }) => ({ number, name }))} onFinish={hide} />;
   }
   return <div className="live-privacy live-handoff">
-    <Modal title="已遮屏" dismissible={false} onClose={hide}
+    <Modal title={t('已遮屏')} dismissible={false} onClose={hide}
       footer={<button className="button button--primary" type="button" onClick={() => { hide(); onReturn(); }}>返回说书人</button>}>
       <div className="live-curtain">
         <span><LockKeyhole size={40} strokeWidth={1.25} /></span>

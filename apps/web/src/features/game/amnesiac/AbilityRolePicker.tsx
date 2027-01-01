@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useId, useState } from 'react';
 import { BookOpen, Check } from 'lucide-react';
 import { CATEGORY_NAMES, ROLES, roleById, type Role } from '../../../shared/roles/catalog';
@@ -28,6 +29,7 @@ export function hiddenAbilityPicker(snapshot: RoomSnapshot, action: NightAction)
 }
 
 export function AbilityRolePicker(props: Props) {
+  const { t } = useCopy();
   const [open, setOpen] = useState(false);
   const selectionId = useId();
   const selected = roleById(props.selected);
@@ -35,7 +37,7 @@ export function AbilityRolePicker(props: Props) {
     <button type="button" className="button button--secondary ability-picker-trigger" aria-haspopup="dialog"
       aria-label={props.label} aria-describedby={selected ? selectionId : undefined}
       disabled={props.disabled || props.eligible?.length === 0} onClick={() => setOpen(true)}>
-      {selected ? <><RoleIcon role={selected} size={36} /><span id={selectionId}>{selected.name}</span>更换</>
+      {selected ? <><RoleIcon role={selected} size={36} /><span id={selectionId}>{selected.name}</span>{t('更换')}</>
         : <><BookOpen size={18} />{props.label}</>}
     </button>
     {selected && <p className="amnesiac-ability" aria-live="polite">{selected.text}</p>}
@@ -44,6 +46,7 @@ export function AbilityRolePicker(props: Props) {
 }
 
 function AbilityDialog({ snapshot, eligible = publicRoles, selected, disabled, label, onChange, close }: Props & { close(): void }) {
+  const { t } = useCopy();
   const candidates = eligible.filter(id => roleById(id)?.id !== 'Amnesiac');
   const [draft, setDraft] = useState(() => candidates.find(id => roleById(id)?.id === roleById(selected)?.id));
   const pick = candidates.includes(draft ?? '') ? roleById(draft) : undefined;
@@ -61,7 +64,7 @@ function AbilityDialog({ snapshot, eligible = publicRoles, selected, disabled, l
         </> : <span>点选角色查看能力</span>}
       </div>
       <button type="button" className="button button--primary" disabled={disabled || !pick} onClick={confirm}>
-        <Check size={16} />确认选择
+        <Check size={16} />{t('确认选择')}
       </button>
     </div>}>
     <AbilityLibrary script={snapshot.script?.roles ?? []} eligible={candidates} selected={draft ? [draft] : []} onPick={setDraft} />

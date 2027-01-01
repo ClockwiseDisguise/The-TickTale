@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { Check, ListChecks, X } from 'lucide-react';
 import { storytellerAbilityNotes } from '@ticktale/characters/reference';
@@ -16,6 +17,7 @@ import './ability-set.css';
 function AbilityDialog({ snapshot, allowed, initial, close, apply }: {
   snapshot: RoomSnapshot; allowed: string[]; initial: string[]; close(): void; apply(ids: string[]): void;
 }) {
+  const { t } = useCopy();
   const [draft, setDraft] = useState(initial);
   const [focus, setFocus] = useState(initial[0]);
   function toggle(id: string) {
@@ -26,7 +28,7 @@ function AbilityDialog({ snapshot, allowed, initial, close, apply }: {
     footer={<div className="ability-picker__footer">
       <div className="ability-picker__preview" aria-live="polite">
         {focus ? <>
-          <strong><FactionRoleName id={focus} /> · {draft.includes(focus) ? '已选' : '未选'}</strong>
+          <strong><FactionRoleName id={focus} /> · {draft.includes(focus) ? t('已选') : '未选'}</strong>
           <span>{storytellerAbilityNotes[focus] ?? roleById(focus)?.text}</span>
         </> : <span>可多选。只列出说书人可以使用的能力。</span>}
       </div>

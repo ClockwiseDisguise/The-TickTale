@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Maximize, Minus, Plus, Redo2, Undo2, X } from 'lucide-react';
 import { publicRoleAssetId } from '@ticktale/content/roles';
@@ -69,6 +70,7 @@ export function useScriptCanvas(source: ScriptImageSource, options: ScriptImageO
 export function ScriptCanvas({ view, roster, onTitle, download }: {
   view: ReturnType<typeof useScriptCanvas>; roster: WorkshopRoster; onTitle(): void; download?: ReactNode;
 }) {
+  const { t } = useCopy();
   const { canvas, sheet, ready, page, setPage } = view;
   const scroll = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(100);
@@ -103,9 +105,9 @@ export function ScriptCanvas({ view, roster, onTitle, download }: {
         onClick={roster.redo}><Redo2 size={16} /></button>
       <div className="script-canvas__pages">
         {count > 1 ? <>
-          <button className="icon-button" type="button" aria-label="上一张" disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft size={16} /></button>
+          <button className="icon-button" type="button" aria-label={t('上一张')} disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft size={16} /></button>
           <span aria-live="polite">{page + 1} / {count}</span>
-          <button className="icon-button" type="button" aria-label="下一张" disabled={page + 1 >= count} onClick={() => setPage(page + 1)}><ChevronRight size={16} /></button>
+          <button className="icon-button" type="button" aria-label={t('下一张')} disabled={page + 1 >= count} onClick={() => setPage(page + 1)}><ChevronRight size={16} /></button>
         </> : <span>{roles.length} 个角色</span>}
       </div>
       <button className="icon-button" type="button" aria-label="缩小画布" disabled={zoom <= 50} onClick={() => scale(-10)}><Minus size={15} /></button>
@@ -124,7 +126,7 @@ export function ScriptCanvas({ view, roster, onTitle, download }: {
         </button>)}</div>
     </div> : !view.supported ? <ScriptPreview roles={roles} onRemove={roster.toggle} /> :
     <div className="script-canvas__scroll" ref={scroll} data-role-scroll aria-busy={!ready}>
-      {view.failed && <div role="alert">未能生成剧本图。<button className="text-button" type="button" onClick={view.retry}>重试</button></div>}
+      {view.failed && <div role="alert">未能生成剧本图。<button className="text-button" type="button" onClick={view.retry}>{t('重试')}</button></div>}
       {!sheet && !view.failed && <LoadingDots label="正在排版…" delayMs={100} />}
       <div className="script-paper" style={{ width: zoom + '%' }} hidden={!sheet || view.failed}>
         <canvas ref={canvas} aria-label="剧本图预览" />
@@ -149,7 +151,7 @@ export function ScriptCanvas({ view, roster, onTitle, download }: {
           <strong title={selected.text}>{selected.name}</strong>
           <button className="icon-button" type="button" aria-label="前移一位" disabled={index === 0} onClick={() => move(selected.id, items[index - 1]!.id)}><ArrowUp size={16} /></button>
           <button className="icon-button" type="button" aria-label="后移一位" disabled={index === items.length - 1} onClick={() => move(selected.id, items[index + 1]!.id)}><ArrowDown size={16} /></button>
-          <button className="text-button" type="button" onClick={() => { roster.toggle(selected.id); setSelection(undefined); }}>移除</button>
+          <button className="text-button" type="button" onClick={() => { roster.toggle(selected.id); setSelection(undefined); }}>{t('移除')}</button>
           <button className="icon-button" type="button" aria-label="取消选中" onClick={() => setSelection(undefined)}><X size={16} /></button>
         </> : roles.length && download ? <><span>点选查看能力，拖动图标排序</span>{download}</>
         : <span>{roles.length ? '拖动图标调序，点选角色可查看能力或移除' : '可以随时撤销选角和排序'}</span>}

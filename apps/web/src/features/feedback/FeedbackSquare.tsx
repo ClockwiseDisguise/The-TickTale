@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ban, Bug, Lightbulb, Pencil, Plus, RefreshCw, RotateCcw, ThumbsUp, Trash2, UserPlus } from 'lucide-react';
 import { feedbackKinds, feedbackStatuses, feedbackSorts, type FeedbackQuery, type FeedbackAction, type FeedbackPage } from '@ticktale/protocol';
@@ -22,6 +23,7 @@ const prompts = {
 };
 
 export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): void }) {
+  const { t, label: translate } = useCopy();
   const [page, setPage] = useState<FeedbackPage>();
   const [query, setQuery] = useState<FeedbackQuery>({});
   const filtered = !!(query.kind || query.status);
@@ -150,42 +152,42 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
   }, [busy, cursors, load, mine, query]);
 
   return <main className="account-main account-section-page feedback-page">
-    <AccountPageHeader title="反馈广场" description="提出新功能、报告 Bug，或为你希望加入的角色点赞。" onHome={onHome}
+    <AccountPageHeader title={t('反馈广场')} description={t('提出新功能、报告 Bug，或为你希望加入的角色点赞。')} onHome={onHome}
       actions={<button type="button" className="button button--secondary" disabled={busy} onClick={() => void load(mine, cursors, { options: query })}>
-        <RefreshCw size={16} />刷新
+        <RefreshCw size={16} />{t('刷新')}
       </button>} />
     <div className="feedback" aria-busy={busy}>
-      {published && <p role="status">反馈已发布。</p>}
+      {published && <p role="status">{t('反馈已发布。')}</p>}
       {error && !editor && <p role="alert">{error}</p>}
-      {!page && busy && <p>正在加载反馈…</p>}
+      {!page && busy && <p>{t('正在加载反馈…')}</p>}
       {page && <>
         <div className="feedback__toolbar">
           <div className="feedback__tabs">
-            {['全部', '我的'].map((label, i) => <button type="button" key={label} aria-pressed={mine === !!i}
+            {[t('全部'), t('我的')].map((label, i) => <button type="button" key={label} aria-pressed={mine === !!i}
               disabled={busy} onClick={() => void load(!!i, [], { options: query })}>{label}</button>)}
           </div>
           <div className="feedback__filters">
-            <select aria-label="筛选反馈类型" value={query.kind ?? ''} disabled={busy}
+            <select aria-label={t('筛选反馈类型')} value={query.kind ?? ''} disabled={busy}
               onChange={e => changeQuery({ ...query, kind: (e.target.value || undefined) as FeedbackQuery['kind'] })}>
-              <option value="">全部类型</option>
-              {Object.entries(feedbackKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              <option value="">{t('全部类型')}</option>
+              {Object.entries(feedbackKinds).map(([key, label]) => <option key={key} value={key}>{translate(label)}</option>)}
             </select>
-            <select aria-label="筛选处理状态" value={query.status ?? ''} disabled={busy}
+            <select aria-label={t('筛选处理状态')} value={query.status ?? ''} disabled={busy}
               onChange={e => changeQuery({ ...query, status: (e.target.value || undefined) as FeedbackQuery['status'] })}>
-              <option value="">全部状态</option>
-              {Object.entries(feedbackStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              <option value="">{t('全部状态')}</option>
+              {Object.entries(feedbackStatuses).map(([key, label]) => <option key={key} value={key}>{translate(label)}</option>)}
             </select>
-            <select aria-label="反馈排序" value={query.sort ?? 'newest'} disabled={busy}
+            <select aria-label={t('反馈排序')} value={query.sort ?? 'newest'} disabled={busy}
               onChange={e => changeQuery({ ...query, sort: e.target.value as FeedbackQuery['sort'] })}>
-              {Object.entries(feedbackSorts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              {Object.entries(feedbackSorts).map(([key, label]) => <option key={key} value={key}>{translate(label)}</option>)}
             </select>
             {(filtered || (query.sort && query.sort !== 'newest')) &&
-              <button disabled={busy} onClick={() => changeQuery({})}><RotateCcw size={14} />重置</button>}
+              <button disabled={busy} onClick={() => changeQuery({})}><RotateCcw size={14} />{t('重置')}</button>}
           </div>
           <button type="button" className="button button--primary" disabled={busy || unavailable}
-            aria-haspopup="dialog" onClick={() => openEditor()}><Plus size={16} />写反馈</button>
+            aria-haspopup="dialog" onClick={() => openEditor()}><Plus size={16} />{t('写反馈')}</button>
           <small>{page.blocked ? '管理员已禁止此账号提交反馈。' :
-          `我的未处理反馈 ${page.pending} / ${page.limit}`}</small>
+          `${t('我的未处理反馈')} ${page.pending} / ${page.limit}`}</small>
         </div>
         {editor && <FeedbackEditor draft={editor} onChange={setEditor} onClose={closeEditor}
           busy={busy} error={error} disabled={editor.item ? !admin && page.blocked : unavailable}
@@ -196,7 +198,7 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
             <button disabled={busy} onClick={() => void act({ action: 'block', id: user.userId, blocked: false })}>解除禁止</button>
           </div>)}
         </details>}
-        {!page.items.length && <p className="feedback__empty">{filtered ? '没有符合条件的反馈，请调整筛选条件。' : mine ? '你还没有发布反馈。' : '还没有反馈，欢迎分享你的想法。'}</p>}
+        {!page.items.length && <p className="feedback__empty">{filtered ? t('没有符合条件的反馈，请调整筛选条件。') : mine ? t('你还没有发布反馈。') : t('还没有反馈，欢迎分享你的想法。')}</p>}
         <div className="feedback__grid">
           {page.items.map(item => <FeedbackCard key={item.id} item={item} admin={admin} busy={busy}
             blocked={admin ? !!item.userId && blockedUsers.has(item.userId) : page.blocked}
@@ -205,9 +207,9 @@ export function FeedbackSquare({ admin, onHome }: { admin: boolean; onHome(): vo
             setConfirm={setConfirm} vote={vote} act={act} edit={openEditor} />)}
         </div>
         {(cursors.length > 0 || page.next) && <div className="feedback__row">
-          <button disabled={busy || !cursors.length} onClick={() => void load(mine, cursors.slice(0, -1), { options: query })}>上一页</button>
+          <button disabled={busy || !cursors.length} onClick={() => void load(mine, cursors.slice(0, -1), { options: query })}>{t('上一页')}</button>
           <small>第 {cursors.length + 1} 页</small>
-          <button disabled={busy || !page.next} onClick={() => page.next && void load(mine, [...cursors, page.next], { options: query })}>下一页</button>
+          <button disabled={busy || !page.next} onClick={() => page.next && void load(mine, [...cursors, page.next], { options: query })}>{t('下一页')}</button>
         </div>}
       </>}
     </div>
@@ -223,12 +225,13 @@ function FeedbackEditor({ draft, onChange, onClose, busy, error, disabled, onSub
   disabled: boolean;
   onSubmit(input: Action): void;
 }) {
+  const { t, label: translate } = useCopy();
   const { item, kind, content } = draft;
   const canSubmit = !busy && !disabled && !!content.trim();
-  return <Modal title={item ? '编辑反馈' : '写反馈'} onClose={onClose} dismissible={!busy} footer={<>
-    <button type="button" className="button button--secondary" disabled={busy} onClick={onClose}>取消</button>
+  return <Modal title={item ? '编辑反馈' : t('写反馈')} onClose={onClose} dismissible={!busy} footer={<>
+    <button type="button" className="button button--secondary" disabled={busy} onClick={onClose}>{t('取消')}</button>
     <button type="submit" form="feedback-editor" className="button button--primary" disabled={!canSubmit}>
-      {item ? '保存' : '发布'}
+      {item ? t('保存') : t('发布')}
     </button>
   </>}>
     <form id="feedback-editor" onSubmit={event => {
@@ -236,13 +239,13 @@ function FeedbackEditor({ draft, onChange, onClose, busy, error, disabled, onSub
       if (canSubmit) onSubmit(item ? { action: 'edit', id: item.id, kind, content } : { action: 'add', kind, content });
     }}>
       <div className="feedback__row">
-        <select aria-label="反馈类型" value={kind} disabled={busy}
+        <select aria-label={t('反馈类型')} value={kind} disabled={busy}
           onChange={e => onChange({ ...draft, kind: e.target.value as Kind })}>
-          {Object.entries(feedbackKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {Object.entries(feedbackKinds).map(([key, label]) => <option key={key} value={key}>{translate(label)}</option>)}
         </select>
         {item && <small>发布者：{item.displayName}</small>}
       </div>
-      <textarea aria-label="反馈内容" autoFocus rows={7} maxLength={1000} required disabled={busy}
+      <textarea aria-label={t('反馈内容')} autoFocus rows={7} maxLength={1000} required disabled={busy}
         placeholder={prompts[kind]} value={content} onChange={e => onChange({ ...draft, content: e.target.value })} />
       <div className="feedback__row">
         <small>{item ? '修改后保留原有点赞和处理状态' : '昵称和内容将公开'}</small>
@@ -268,15 +271,16 @@ const FeedbackCard = memo(function FeedbackCard({
   act(input: Action): void;
   edit(item: Item): void;
 }) {
+  const { t, label: translate, english } = useCopy();
   const Icon = icons[item.kind];
   const canEdit = admin || (item.mine && !blocked);
   return <article>
     <div className="feedback__row">
-      <strong data-kind={item.kind}><Icon size={16} />{feedbackKinds[item.kind]}</strong>
+      <strong data-kind={item.kind}><Icon size={16} />{translate(feedbackKinds[item.kind])}</strong>
       {admin ? <select aria-label="标记反馈状态" value={item.status} disabled={busy}
         onChange={e => void act({ action: 'mark', id: item.id, status: e.target.value as Status })}>
-        {Object.entries(feedbackStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      </select> : <small data-status={item.status}>{feedbackStatuses[item.status]}</small>}
+        {Object.entries(feedbackStatuses).map(([key, label]) => <option key={key} value={key}>{translate(label)}</option>)}
+      </select> : <small data-status={item.status}>{translate(feedbackStatuses[item.status])}</small>}
     </div>
     <p>{item.content}</p>
     {confirm && (admin || item.mine) ? <div className="feedback__row feedback__footer">
@@ -289,7 +293,7 @@ const FeedbackCard = memo(function FeedbackCard({
         }}>确认</button>
       </div>
     </div> : <div className="feedback__row feedback__footer">
-      <small>{item.displayName}{item.mine && '（我）'} 于 {dateFormat.format(item.createdAt)}</small>
+      <small>{item.displayName}{item.mine && t('（我）')}{english ? ' · ' : ' 于 '}{dateFormat.format(item.createdAt)}</small>
       <div className="feedback__actions">
         <button type="button" aria-pressed={item.liked} disabled={busy || voting} aria-label={`${item.liked ? '取消点赞' : '点赞'}，${item.likes} 赞`}
           onClick={() => void vote(item.id, !item.liked)}><ThumbsUp size={15} />{item.likes}</button>

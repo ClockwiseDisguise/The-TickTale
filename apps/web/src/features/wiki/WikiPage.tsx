@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { ChevronRight, Search, X } from 'lucide-react';
@@ -27,6 +28,7 @@ const roleGroups = categories.map(category => ({ category, roles: ROLES.filter(r
 const isEvilCategory = (category: Category) => category === 'minion' || category === 'demon';
 
 export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void; onHome?(): void; offline?: boolean }) {
+  const { t, label, ability, english } = useCopy();
   const searchId = useId();
   const searchHintId = useId();
   const [query, setQuery] = useState('');
@@ -40,8 +42,9 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
   const favorites = useScriptPreferences(tab === 'scripts' && !offline);
   const groups = useMemo(() => roleGroups
     .filter(group => category === 'all' || group.category === category)
-    .map(group => query ? { ...group, roles: group.roles.filter(role => matchesRoleSearch(role, query, role.text)) } : group)
-    .filter(group => group.roles.length > 0), [query, category]);
+    .map(group => query ? { ...group, roles: group.roles.filter(role => matchesRoleSearch(role, query, role.text) || (english &&
+      [label(role.name), label(roleSourceLabel(role.id) ?? ''), ability(role)].some(value => value.toLowerCase().includes(query.trim().toLowerCase())))) } : group)
+    .filter(group => group.roles.length > 0), [query, category, english, label, ability]);
   const count = groups.reduce((sum, group) => sum + group.roles.length, 0);
   const selectedRole = ROLES.find(role => role.id === selectedId);
   const [articlesByTab, setArticlesByTab] = useState<Partial<Record<WikiTab, RuleArticle>>>({});
@@ -99,27 +102,27 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
 
   return <main className="account-main wiki-page">
     {onBack
-      ? <AccountPageHeader title="钟楼百科" description={`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`} onHome={onBack} />
+      ? <AccountPageHeader title={t('钟楼百科')} description={`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`} onHome={onBack} />
       : <div className="wiki-heading">
         <span className="eyebrow">CLOCKTOWER ARCHIVE</span>
-        <h1>钟楼百科</h1>
+        <h1>{t('钟楼百科')}</h1>
         <p className="muted">{`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`}</p>
       </div>}
     <MotionTabs activeKey={tab} className="wiki-tabs profile-tabs" label="钟楼百科栏目">
       <button type="button" role="tab" id="wiki-tab-roles" aria-controls="wiki-panel" aria-selected={tab === 'roles'} tabIndex={tab === 'roles' ? 0 : -1} onClick={() => openTab('roles')}>
-        角色索引<span>{ROLES.length}</span>
+        {t('角色索引')}<span>{ROLES.length}</span>
       </button>
       <button type="button" role="tab" id="wiki-tab-scripts" aria-controls="wiki-panel" aria-selected={tab === 'scripts'} tabIndex={tab === 'scripts' ? 0 : -1} onClick={() => openTab('scripts')}>
-        剧本图鉴<span>{WIKI_SCRIPTS.length}</span>
+        {t('剧本图鉴')}<span>{WIKI_SCRIPTS.length}</span>
       </button>
       <button type="button" role="tab" id="wiki-tab-rules" aria-controls="wiki-panel" aria-selected={tab === 'rules'} tabIndex={tab === 'rules' ? 0 : -1} onClick={() => openTab('rules')}>
-        规则概要
+        {t('规则概要')}
       </button>
       <button type="button" role="tab" id="wiki-tab-details" aria-controls="wiki-panel" aria-selected={tab === 'details'} tabIndex={tab === 'details' ? 0 : -1} onClick={() => openTab('details')}>
-        重要细节
+        {t('重要细节')}
       </button>
       <button type="button" role="tab" id="wiki-tab-guide" aria-controls="wiki-panel" aria-selected={tab === 'guide'} tabIndex={tab === 'guide' ? 0 : -1} onClick={() => openTab('guide')}>
-        用户手册
+        {t('用户手册')}
       </button>
     </MotionTabs>
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
@@ -127,7 +130,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
       : article ? <RuleWikiArticle article={article} onOpenRole={openRole} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">文章暂时无法读取。</p> : <LoadingDots label="正在读取文章…" /> : <>
         <div className="wiki-toolbar">
           <div className="wiki-search-box">
-            <label className="sr-only" htmlFor={searchId}>搜索角色</label>
+            <label className="sr-only" htmlFor={searchId}>{t('搜索角色')}</label>
             <Search size={16} className="wiki-search-icon" aria-hidden="true" />
             <input
               id={searchId}
@@ -138,29 +141,29 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
               placeholder="搜索角色名、英文名、来源或能力关键词"
               onChange={event => setQuery(event.target.value)}
             />
-            {query && <button type="button" className="wiki-search-clear" aria-label="清除搜索" onClick={() => setQuery('')}><X size={15} /></button>}
-            <span id={searchHintId} className="sr-only">支持角色名、英文名、来源或能力关键词</span>
+            {query && <button type="button" className="wiki-search-clear" aria-label={t('清除搜索')} onClick={() => setQuery('')}><X size={15} /></button>}
+            <span id={searchHintId} className="sr-only">{t('支持角色名、英文名、来源或能力关键词')}</span>
           </div>
           <div className="wiki-filters" role="group" aria-label="按类别筛选">
-            <button type="button" data-category="all" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>全部<span>{ROLES.length}</span></button>
-            {roleGroups.map(({ category: id, roles }) => <button key={id} type="button" data-category={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{CATEGORY_NAMES[id]}<span>{roles.length}</span></button>)}
+            <button type="button" data-category="all" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>{t('全部')}<span>{ROLES.length}</span></button>
+            {roleGroups.map(({ category: id, roles }) => <button key={id} type="button" data-category={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{label(CATEGORY_NAMES[id])}<span>{roles.length}</span></button>)}
           </div>
         </div>
         <div className="wiki-count">
-          <span role="status">找到 {count} 个角色</span>
+          <span role="status">{english ? `${count} character${count === 1 ? '' : 's'} found` : `找到 ${count} 个角色`}</span>
           <a href={offline ? appRoot + roleFeedbackHash : roleFeedbackHash} onClick={event => {
             if (offline || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             navigateView({ accountPage: 'feedback' }, roleFeedbackHash);
-          }}>去反馈广场建议添加角色<ChevronRight size={14} aria-hidden="true" /></a>
+          }}>{t('去反馈广场建议添加角色')}<ChevronRight size={14} aria-hidden="true" /></a>
         </div>
         {count === 0
           ? <div className="wiki-empty">
             <EmptyState icon={<Search size={30} />} title="没有找到匹配的角色" description="换个关键词，或清除类别筛选。" />
-            <button type="button" className="button button--secondary" onClick={clearFilters}>清除筛选</button>
+            <button type="button" className="button button--secondary" onClick={clearFilters}>{t('清除筛选')}</button>
           </div>
           : groups.map(group => <section className="wiki-group" data-category={group.category} data-alignment={isEvilCategory(group.category) ? 'evil' : 'good'} key={group.category}>
-            <h2>{CATEGORY_NAMES[group.category]}<span>{group.roles.length}</span></h2>
+            <h2>{label(CATEGORY_NAMES[group.category])}<span>{group.roles.length}</span></h2>
             <div className="wiki-group__list">
               {group.roles.map(role => <button
                 key={role.id}
@@ -168,21 +171,21 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
                 className="wiki-role"
                 data-category={role.category}
                 data-alignment={isEvilCategory(role.category) ? 'evil' : 'good'}
-                aria-label={`查看${role.name}的百科详情`}
+                aria-label={english ? `View ${label(role.name)}` : `查看${role.name}的百科详情`}
                 onClick={() => openRole(role.id)}
               >
                 <div className="wiki-role__header">
                   <ViewportRoleIcon role={role} size={46} />
                   <span className="wiki-role__identity">
-                    <strong>{role.name}</strong>
+                    <strong>{label(role.name)}</strong>
                     <span className="wiki-role__tags">
-                      <small className="wiki-role__badge">{CATEGORY_NAMES[role.category]}</small>
-                      <small className="wiki-role__script">{roleSourceLabel(role.id)}</small>
+                      <small className="wiki-role__badge">{label(CATEGORY_NAMES[role.category])}</small>
+                      <small className="wiki-role__script">{label(roleSourceLabel(role.id) ?? '')}</small>
                     </span>
                   </span>
                   <ChevronRight size={16} className="wiki-role__chevron" aria-hidden="true" />
                 </div>
-                <span className="wiki-role__text">{role.text}</span>
+                <span className="wiki-role__text">{ability(role)}</span>
               </button>)}
             </div>
           </section>)}

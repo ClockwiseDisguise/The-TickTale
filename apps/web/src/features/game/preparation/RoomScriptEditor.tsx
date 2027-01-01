@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Feather, FileUp, Search } from 'lucide-react';
 import { scriptPlayerLimit } from '@ticktale/core';
@@ -23,9 +24,10 @@ type Props = {
 };
 
 export function RoomScriptTools(props: Props) {
+  const { t } = useCopy();
   const [open, setOpen] = useState<'edit' | 'import'>();
   const script = props.snapshot.script;
-  const title = script && !scriptById(script.id) ? '编辑当前剧本' : '自定义剧本';
+  const title = script && !scriptById(script.id) ? '编辑当前剧本' : t('自定义剧本');
   return <>
     {script && <ScriptImageExport script={script} rules={props.snapshot.interactionRules?.rules} shortLabel />}
     <div className="setup-actions" aria-hidden={!!open}>
@@ -33,7 +35,7 @@ export function RoomScriptTools(props: Props) {
         <Feather size={16} />{title}
       </button>
       <button type="button" className="button button--secondary" disabled={props.disabled} onClick={() => setOpen('import')}>
-        <FileUp size={16} />导入 JSON
+        <FileUp size={16} />{t('导入 JSON')}
       </button>
     </div>
     {open && <div className="guest-table">
@@ -45,6 +47,7 @@ export function RoomScriptTools(props: Props) {
 function RoomScriptEditor({ snapshot, disabled, guest, onSelect, onSaved, title, importFirst, onClose }: Props & {
   title: string; importFirst: boolean; onClose(): void;
 }) {
+  const { t } = useCopy();
   const { script } = snapshot;
   const available = snapshot.roles.filter(role => role.enabled);
   const availableIds = new Set(available.map(role => role.id));
@@ -132,7 +135,7 @@ function RoomScriptEditor({ snapshot, disabled, guest, onSelect, onSaved, title,
             {selectedOnly ? '继续选角' : `查看已选 (${chosen.size})`}
           </button>}
         <button type="button" className="button button--primary" disabled={disabled || saving || max === null || invalid}
-          onClick={() => roster && max !== null && apply(roster, max)}>{saving ? '保存中…' : '应用到本局'}</button>
+          onClick={() => roster && max !== null && apply(roster, max)}>{saving ? t('保存中…') : '应用到本局'}</button>
       </div>
     </div>;
   }
@@ -151,15 +154,15 @@ function RoomScriptEditor({ snapshot, disabled, guest, onSelect, onSaved, title,
     <div className="guest-editor" inert={saving}>
       <div className="button-row">
         <button type="button" className="button button--secondary button--small" onClick={() => setImporting(true)}>
-          <FileUp size={16} />导入 JSON
+          <FileUp size={16} />{t('导入 JSON')}
         </button>
         <ScriptJsonExport script={draft} disabled={tooMany || invalidName} />
         <button type="button" className="text-button" disabled={!chosen.size}
           onClick={() => { setChosen(new Set()); setQuery(''); setSelectedOnly(false); }}>清空选角</button>
       </div>
       <div className="guest-editor__fields">
-        <label><Feather size={16} /><input aria-label="剧本名称" value={name} maxLength={64} placeholder="剧本名称" onChange={e => setName(e.target.value)} /></label>
-        <label><Search size={16} /><input type="search" aria-label="搜索角色" placeholder="搜索角色"
+        <label><Feather size={16} /><input aria-label={t('剧本名称')} value={name} maxLength={64} placeholder={t('剧本名称')} onChange={e => setName(e.target.value)} /></label>
+        <label><Search size={16} /><input type="search" aria-label={t('搜索角色')} placeholder={t('搜索角色')}
           value={query} onChange={e => { setQuery(e.target.value); setSelectedOnly(false); }} /></label>
       </div>
       <div className="guest-categories">

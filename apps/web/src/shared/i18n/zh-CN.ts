@@ -1,7 +1,32 @@
+import type { Label } from './labels';
+
 // 中文为默认语言。服务端已经提供中文的错误消息和注册方式。
 type Admission = { title: string; fields: Record<string, { label: string; hint: string }> };
 
 export const zhCN = {
+  english: false,
+  scriptName: (_id: string, name: string) => name,
+  players: (min: number, max: number) => min === max ? `${max} 人` : `${min}–${max} 人`,
+  nomination: (n: number) => `第 ${n} 次提名`,
+  nights: (n: number) => `共 ${n} 夜`,
+  eventCount: (n: number) => `${n} 项事件`,
+  gameCount: (n: number) => `${n} 场`,
+  record: (wins: number, games: number) => `${wins} 胜 · ${games - wins} 负`,
+  won: (wins: number, games: number) => `${wins} 胜 / ${games} 场`,
+  t: (key: Label): string => key,
+  label: (value: string): string => value,
+  ability: (role: { id: string; text: string }) => role.text,
+  phase: (night: boolean, round: number, compact = false) => compact
+    ? `第${round}${night ? '夜' : '天'}` : `第 ${round} ${night ? '夜' : '天'}`,
+  seat: (n: number | string) => `${n}号`,
+  slot: (player: boolean, n: number) => `第 ${n} ${player ? '名玩家' : '个角色'}`,
+  choose: (players: boolean, min: number, max: number, picked: number, counts?: number[]) => {
+    const unit = players ? '名玩家' : '个角色';
+    if (picked) return picked < min ? `请再选 ${min - picked} ${unit}` : undefined;
+    if (counts) return `请选择 ${counts.join(' 或 ')} ${unit}`;
+    if (min === max) return `请选择 ${max} ${unit}`;
+    return min === 0 ? `最多可选 ${max} ${unit}` : `请选择 ${min}–${max} ${unit}`;
+  },
   common: {
     game: '血染钟楼',
     home: '返回大厅',

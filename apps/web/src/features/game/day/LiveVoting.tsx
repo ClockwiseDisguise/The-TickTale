@@ -1,3 +1,4 @@
+import { useCopy } from '../../../shared/i18n';
 import { useState } from 'react';
 import { BookOpen, Check, ChevronRight, Circle, Plus, Undo2 } from 'lucide-react';
 import { STORYTELLER_SEAT } from '@ticktale/core';
@@ -14,14 +15,15 @@ type Side = 'actor' | 'target';
 export function LivePair({ actor, target, active, onEdit }: {
   actor?: Seat | 'storyteller'; target?: Seat | 'storyteller'; active?: Side; onEdit?(side: Side): void;
 }) {
+  const { t } = useCopy();
   function pick(side: Side, seat?: Seat | 'storyteller') {
     const first = side === 'actor';
-    const label = first ? '提名人' : '被提名人';
-    const name = seat === 'storyteller' ? '说书人' : seat && playerName(seat.number, seat.name);
+    const label = first ? t('提名人') : t('被提名人');
+    const name = seat === 'storyteller' ? t('说书人') : seat && playerName(seat.number, seat.name);
     const content = <>
       <span>{label}</span>
       <span className="live-seat__number">{seat === 'storyteller' ? <BookOpen size={16} aria-hidden="true" /> : seat ? seat.number : <Plus size={16} aria-hidden="true" />}</span>
-      <strong>{seat === 'storyteller' ? name : seat ? seat.name?.trim() || seat.number + '号' : '选择玩家'}</strong>
+      <strong>{seat === 'storyteller' ? name : seat ? seat.name?.trim() || seat.number + '号' : t('选择玩家')}</strong>
     </>;
     if (!active) return <div className="live-nomination__pick" title={name}>{content}</div>;
     const question = first ? '谁发起提名？' : '提名谁？';
@@ -39,6 +41,7 @@ function orderedSeats(snapshot: RoomSnapshot) {
 }
 
 export function LiveNomination({ snapshot, send }: Pick<PanelProps, 'snapshot' | 'send'>) {
+  const { t } = useCopy();
   const live = useLive()!;
   const day = useLiveDay()!;
   const [actor, setActor] = useState<number>();
@@ -80,11 +83,11 @@ export function LiveNomination({ snapshot, send }: Pick<PanelProps, 'snapshot' |
       {!candidates.size ? '当前无人可提名' : active === 'actor' ? '选择提名人'
         : nominee ? '请核对提名双方' : '选择被提名人'}
     </div>
-    <div className="live-vote-list" role="group" aria-label="选择提名双方">
+    <div className="live-vote-list" role="group" aria-label={t('选择提名双方')}>
       {active === 'target' && nominees.includes(STORYTELLER_SEAT) &&
         <button type="button" className="live-seat" disabled={blocked} aria-pressed={nominee === 'storyteller'}
           onClick={() => choose(STORYTELLER_SEAT)}>
-          <span className="live-seat__number"><BookOpen size={16} aria-hidden="true" /></span>说书人
+          <span className="live-seat__number"><BookOpen size={16} aria-hidden="true" /></span>{t('说书人')}
         </button>}
       {orderedSeats(snapshot).map(seat => {
         const first = seat === nominator;
@@ -92,22 +95,23 @@ export function LiveNomination({ snapshot, send }: Pick<PanelProps, 'snapshot' |
         const eligible = active === 'actor' ? candidates.has(seat.number) : nominees.includes(seat.number);
         return <LiveSeatButton key={seat.id} seat={seat} disabled={blocked || !eligible}
           data-side={first ? 'actor' : second ? 'target' : undefined} onClick={() => choose(seat.number)}>
-          {(first || second) && <small>{first && second ? '自提' : first ? '提名人' : '被提名人'}</small>}
+          {(first || second) && <small>{first && second ? '自提' : first ? t('提名人') : t('被提名人')}</small>}
         </LiveSeatButton>;
       })}
     </div>
     {error && <p role="alert">{error}</p>}
     <div className="voting-action-controls">
       <button type="button" className="button button--ghost" disabled={blocked}
-        onClick={() => send({ type: 'endNominations' })}>结束提名</button>
+        onClick={() => send({ type: 'endNominations' })}>{t('结束提名')}</button>
       <button type="button" className="button button--primary" disabled={blocked || !nominee} onClick={submit}>
-        <Check size={16} />确认提名
+        <Check size={16} />{t('确认提名')}
       </button>
     </div>
   </>;
 }
 
 export function LiveBallot({ snapshot }: { snapshot: RoomSnapshot }) {
+  const { t } = useCopy();
   const live = useLive()!;
   const day = useLiveDay()!;
   const game = live.state.snapshot.game;
@@ -147,13 +151,13 @@ export function LiveBallot({ snapshot }: { snapshot: RoomSnapshot }) {
   }
   return <>
     <div className="live-ballot-tools">
-      <span>当前 <output aria-label="暂记票数">{total} 票</output></span>
-      <span>门槛 {vote.threshold ?? '—'} 票</span>
-      <button type="button" className="text-button" disabled={blocked || !last} aria-label="撤销误录"
+      <span>{t('当前')} <output aria-label={t('暂记票数')}>{total} {t('票')}</output></span>
+      <span>{t('门槛')} {vote.threshold ?? '—'} {t('票')}</span>
+      <button type="button" className="text-button" disabled={blocked || !last} aria-label={t('撤销误录')}
         title={last ? '撤销 ' + last.seat + ' 号的操作' : undefined}
-        onClick={() => { day.undo(); setError(''); }}><Undo2 size={15} />撤销误录</button>
+        onClick={() => { day.undo(); setError(''); }}><Undo2 size={15} />{t('撤销误录')}</button>
     </div>
-    <div className="live-vote-list" role="group" aria-label="按座号记录举手">
+    <div className="live-vote-list" role="group" aria-label={t('按座号记录举手')}>
       {ballots.map(({ seat, number, locked, votes, dead, max, reason, needsConsent }) => {
         const label = playerName(number, seat.name);
         function select(count: number) {
@@ -166,8 +170,8 @@ export function LiveBallot({ snapshot }: { snapshot: RoomSnapshot }) {
             disabled={blocked || locked || !max || (!!reason && !votes)}
             onClick={() => select(votes && !needsConsent ? 0 : 1)}>
             <small>{locked ? '已计 ' + votes + ' 票' : needsConsent ? '确认死亡票'
-              : votes ? <>{votes > 1 && votes + ' 票'}<Check size={18} aria-label="已举手" /></>
-              : reason || (dead ? '死亡票' : <Circle size={15} aria-label="未举手" />)}</small>
+              : votes ? <>{votes > 1 && votes + ' 票'}<Check size={18} aria-label={t('已举手')} /></>
+              : reason || (dead ? t('死亡票') : <Circle size={15} aria-label={t('未举手')} />)}</small>
           </LiveSeatButton>
           {max > 1 && !locked && <div className="live-vote-counts" role="group" aria-label={`${label}的票数`}>
             {Array.from({ length: max + 1 }, (_, n) => <button key={n} type="button"
@@ -177,9 +181,9 @@ export function LiveBallot({ snapshot }: { snapshot: RoomSnapshot }) {
       })}
     </div>
     {error && <p role="alert">{error}</p>}
-    {dayPanelBlocked(game) ? <button className="button button--primary" onClick={() => live.focus('decisions')}>处理当前行动</button>
+    {dayPanelBlocked(game) ? <button className="button button--primary" onClick={() => live.focus('decisions')}>{t('处理当前行动')}</button>
       : !!pending.length && <button className="button button--primary" disabled={blocked} onClick={count}>
-        <span>{day.counting ? '计票中…' : '完成计票'}</span> · {total} 票
+        <span>{day.counting ? '计票中…' : '完成计票'}</span> · {total} {t('票')}
       </button>}
     {consent && pending.includes(consent) && !blocked && !live.isShielded() &&
       <Modal period="day" title={`使用 ${consent} 号的死亡票吗？`} onClose={() => setConsent(undefined)} footer={<>
@@ -188,11 +192,11 @@ export function LiveBallot({ snapshot }: { snapshot: RoomSnapshot }) {
             day.record({ seat: consent, votes: 0, useDeadVote: false });
           }
           setConsent(undefined);
-        }}>否</button>
+        }}>{t('否')}</button>
         <button className="button button--primary" onClick={() => {
           day.record({ seat: consent, votes: 1, useDeadVote: true });
           setConsent(undefined);
-        }}>是</button>
+        }}>{t('是')}</button>
       </>}>请先取得玩家同意。计票时按实际票权结算。</Modal>}
   </>;
 }
