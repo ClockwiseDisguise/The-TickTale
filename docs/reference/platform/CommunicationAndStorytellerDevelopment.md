@@ -21,6 +21,7 @@
 | `GET /api/auth/captcha`、`POST /api/auth/register`、`POST /api/auth/login` | 注册、登录各自核销验证码。注册成功后须登录。入参、插件和错误见[注册准入](RegistrationAdmission.md) |
 | `POST /api/auth/guest` | `{displayName}`，返回 201 与 `guest: true` 的临时身份。有效账号会话不能直接切换为游客 |
 | `GET /api/auth/me`、`POST /api/auth/logout` | 前者读取当前联机身份，后者撤销账号会话并清 Cookie。联机游客、线下游客的恢复凭据各自独立 |
+| `POST /api/auth/socket-ticket` | 仅供游戏或语音握手未完成时恢复。要求同源 Origin 和有效联机会话，传入 `{"channel":"game"}` 或 `{"channel":"voice"}`，返回 15 秒内可用一次的 `{ticket}` |
 | `PATCH /api/accounts/me`、`POST /api/accounts/me/avatar`、`GET /api/accounts/:id/profile` | 资料编辑、头像及公开资料。好友、统计和个人设置使用正式账号鉴权 |
 | `GET /api/ai-presets`、`GET/PUT/DELETE /api/accounts/me/ai-settings` | 模型配置另有 `POST …/test` 与 `PUT …/mode`。凭据只交给设置接口，禁止放进房间载荷 |
 | `GET/POST /api/scripts`、`GET/PATCH/DELETE /api/scripts/:id` | 另有 `POST /api/scripts/:id/import`、`GET/PUT /api/scripts/preferences`。自定义剧本最多 100 个角色，见[剧本契约](../rules/scripts.md) |
@@ -40,6 +41,8 @@
 4. 带 `inviteToken` 的入房尝试按身份在 HTTP 和 WS 共用 20 次/60 秒，超限 `join-cooldown`。只输房号不占这项额度。好友邀请通过验证后由服务端走 `joinByInvitation` 免密入房，同样受成员、房态、容量和封禁检查。
 
 ## 游戏 WS v19
+
+游戏和语音首连仍使用浏览器 Cookie。若连接在 `open` 之前关闭，网页可用已认证的同源 HTTP 请求取得一次性票据，再以子协议列表 `['ticktale.v1', 'ticket.' + ticket]` 重连原地址。服务端只回显 `ticktale.v1`，校验签发来源与通道，拒绝与现有身份冲突的票据，随后仍以原会话复核权限。票据不写入 URL、日志或持久存储。已发出的语音指令不重放。
 
 握手路径 `/ws`。非法来源或路径返回 403，缺有效身份返回 401，会话解析异常可返回 503。只收 JSON 文本，每帧载荷上限 16 KiB，每连接 60 秒窗口最多 180 条入站消息，含 ACK。二进制关闭码 1003，超频或会话失效可见 1008，非法服务端投影为 1011，发送缓冲超过 1 MiB 时按慢连接关闭 1013。
 

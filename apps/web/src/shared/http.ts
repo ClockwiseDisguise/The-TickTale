@@ -19,7 +19,7 @@ export async function http<T>(path: string, body?: unknown, method = body === un
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : undefined;
     const failure = new HttpFailure(error && typeof error === 'object' && 'message' in error ? String(error.message) : `请求失败（${response.status}），请重试。`, response.status, code, error && typeof error === 'object' && 'retryAfterMs' in error ? Number(error.retryAfterMs) : response.headers.get('Retry-After') ? Number(response.headers.get('Retry-After')) * 1000 : undefined);
     // 登录失败（invalid-credentials）不是会话失效，不能据此踢人。
-    if (notifyUnauthorized && failure.status === 401 && (failure.code === 'unauthenticated' || failure.code === 'session-replaced')) unauthorizedHandler?.(failure);
+    if (notifyUnauthorized && !signal?.aborted && failure.status === 401 && (failure.code === 'unauthenticated' || failure.code === 'session-replaced')) unauthorizedHandler?.(failure);
     throw failure;
   }
   if (data === null) {

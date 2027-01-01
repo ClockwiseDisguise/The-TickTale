@@ -25,13 +25,21 @@ it('默认语音容量支持同一地址的 15 名玩家和说书人同时联机
   const origin = 'http://' + host + ':' + (app.address() as AddressInfo).port;
   const sockets: WebSocket[] = [];
   async function post(path: string, body: object, cookie = '') {
-    const res = await fetch(origin + '/api/' + path, { method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    const res = await fetch(origin + '/api/' + path, { method: 'POST', headers: { origin, cookie, 'content-type': 'application/json' },
       body: JSON.stringify(body) });
     expect(res.ok, path + ' ' + res.status).toBe(true);
     return res;
   }
-  async function connect(cookie: string, path: '/ws' | '/ws/voice') {
-    const socket = new WebSocket(origin.replace('http:', 'ws:') + path, { origin, headers: { cookie } });
+  async function connect(cookie: string, path: '/ws' | '/ws/voice', recover: boolean) {
+    const url = origin.replace('http:', 'ws:') + path;
+    let socket: WebSocket;
+    if (recover) {
+      const channel = path === '/ws' ? 'game' : 'voice';
+      const { ticket } = await (await post('auth/socket-ticket', { channel }, cookie)).json() as { ticket: string };
+      socket = new WebSocket(url, ['ticktale.v1', 'ticket.' + ticket], { origin });
+    } else {
+      socket = new WebSocket(url, { origin, headers: { cookie } });
+    }
     sockets.push(socket);
     await once(socket, 'open');
     return socket;
@@ -49,12 +57,14 @@ it('默认语音容量支持同一地址的 15 名玩家和说书人同时联机
     const { id: roomId } = roomViewSchema.parse(await room.json());
     const games = await Promise.all(cookies.map(async (cookie, seat) => {
       if (seat) await post('rooms/' + roomId + '/join', {}, cookie);
-      const game = await connect(cookie, '/ws');
+      // 同桌包含一台只能在 HTTP 请求中携带会话的设备。
+      const recover = seat === 1;
+      const game = await connect(cookie, '/ws', recover);
       if (seat) await gameRequest(game, 'room.sit', { roomId, seat });
-      const watch = await connect(cookie, '/ws/voice');
+      const watch = await connect(cookie, '/ws/voice', recover);
       watch.send(JSON.stringify({ action: 'watch', roomId, id: 1 }));
       expect(JSON.parse((await once(watch, 'message'))[0].toString())).toMatchObject({ type: 'conversations' });
-      const media = await connect(cookie, '/ws/voice');
+      const media = await connect(cookie, '/ws/voice', recover);
       media.on('message', raw => {
         const event = JSON.parse(raw.toString());
         if (event.type === 'result' && event.id === 1) {

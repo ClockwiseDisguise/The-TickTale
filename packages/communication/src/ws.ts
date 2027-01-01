@@ -7,6 +7,7 @@ import type { Application } from './ports.js';
 export interface WebSocketOptions {
   readonly path?: string;
   readonly voiceUpgrade?: (request: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) => void;
+  readonly redeemTicket?: (ticket: string, channel: 'game' | 'voice', origin: string, cookie?: string) => string | undefined;
   readonly allowedOrigins?: readonly string[];
   readonly requestTtlMs?: number;
   readonly now?: () => number;
@@ -186,13 +187,21 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
   });
   const upgrade = (request: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer): void => {
     if (disposed) { socket.destroy(); return; }
-    if (request.url === '/ws/voice' && options.voiceUpgrade && request.headers.origin && sameOrigin(request, options.allowedOrigins)) {
-      options.voiceUpgrade(request, socket, head);
-      return;
-    }
-    if (request.url?.split('?')[0] !== (options.path ?? '/ws') || !sameOrigin(request, options.allowedOrigins)) {
+    const voice = request.url === '/ws/voice' && request.headers.origin && options.voiceUpgrade;
+    if ((!voice && request.url?.split('?')[0] !== (options.path ?? '/ws')) || !sameOrigin(request, options.allowedOrigins)) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
     }
+    const protocols = request.headers['sec-websocket-protocol'];
+    if (protocols && options.redeemTicket) {
+      const match = /^ticktale\.v1\s*,\s*ticket\.([A-Za-z0-9_-]{43})$/.exec(protocols);
+      const origin = request.headers.origin;
+      const cookie = match && origin && options.redeemTicket(match[1]!, voice ? 'voice' : 'game', origin, request.headers.cookie);
+      if (!cookie) { socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return; }
+      // 只协商固定协议名。游戏、语音握手以及后续消息都继续复核原会话。
+      request.headers['sec-websocket-protocol'] = 'ticktale.v1';
+      request.headers.cookie = cookie;
+    }
+    if (voice) { voice(request, socket, head); return; }
     void app.resolveSession(request.headers.cookie).then(actor => {
       if (!actor) { socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return; }
       owners.set(request, actor.id);

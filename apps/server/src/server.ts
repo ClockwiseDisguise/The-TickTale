@@ -6,6 +6,7 @@ import { createCaptchaService, type CaptchaService } from './application/account
 import { createAccountContainer, type AccountContainer } from './infrastructure/account-container.js';
 import { readServerConfig, type ServerConfig } from './infrastructure/env.js';
 import { createHttpHandler } from './interfaces/http/handler.js';
+import { createSocketTickets } from './interfaces/http/socket-tickets.js';
 import { modelFetch } from './infrastructure/model-fetch.js';
 import { consoleLogger, safeFailure, type Logger } from './infrastructure/logger.js';
 import { createSinglePlayerService } from './application/simulator/single-player.js';
@@ -157,9 +158,11 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       try { voice = createPublicVoice(socketApp, runtime.publicVoiceRoom, runtime.voiceRoomInfo, config.voice); }
       catch { logger.warn('公共语音初始化失败，已停用语音，请检查证书配置'); }
     }
-    unmount = () => voice?.dispose();
+    const socketTickets = createSocketTickets(config.cookieName, roomGuests.name, now);
+    const disposeTransport = () => { socketTickets.dispose(); voice?.dispose(); };
+    unmount = disposeTransport;
     const handler = createHttpHandler({ ...config, ...container, now, release, application: runtime.application, guestStorytellers,
-      voiceService: voice, roomGuests, roomInvites: runtime.roomInvites,
+      voiceService: voice, roomGuests, socketTickets, roomInvites: runtime.roomInvites,
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
       readGuestUsage: usage.readGuests,
@@ -172,8 +175,10 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     server = createNodeServer(handler) as ApplicationServer;
     server.requestTimeout = 15_000;
     server.headersTimeout = 10_000;
-    const unmountGame = mountWebSocket(server, socketApp, { allowedOrigins: config.corsOrigins, now, voiceUpgrade: voice?.upgrade });
-    unmount = () => { voice?.dispose(); unmountGame(); };
+    const unmountGame = mountWebSocket(server, socketApp, {
+      allowedOrigins: config.corsOrigins, now, voiceUpgrade: voice?.upgrade, redeemTicket: socketTickets.redeem,
+    });
+    unmount = () => { disposeTransport(); unmountGame(); };
   } catch (error) {
     clearInterval(retentionTimer);
     await expiring;

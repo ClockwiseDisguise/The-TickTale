@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import { Connection, setUnauthorizedHandler } from '../../src/shared/network';
+import { VoiceSignal } from '../../src/features/game/voice/signal';
 import { networkSnapshot } from '../fixtures/snapshots';
 const snapshot = networkSnapshot();
 beforeEach(() => { vi.stubGlobal('location', new URL('http://localhost:3000')); });
@@ -14,12 +15,139 @@ class FakeSocket {
   onclose?: (event: { code: number }) => void;
   onerror?: () => void;
   onmessage?: (event: { data: string }) => void;
-  constructor(_url: string) { FakeSocket.instances.push(this); }
+  constructor(readonly url: string, readonly protocols?: string[]) { FakeSocket.instances.push(this); }
   send(value: string) { this.sent.push(value); }
   close(code = 1006) { this.readyState = 3; this.onclose?.({ code }); }
   open() { this.readyState = 1; this.onopen?.(); }
   message(value: unknown) { this.onmessage?.({ data: JSON.stringify(value) }); }
 }
+
+const ticket = 'x'.repeat(43);
+function setupHandshake() {
+  vi.useFakeTimers();
+  FakeSocket.instances = [];
+  vi.stubGlobal('WebSocket', FakeSocket);
+  vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('location', new URL('https://example.org'));
+  const fetcher = vi.fn((_path: string, _init: RequestInit) => Promise.resolve(Response.json({ ticket })));
+  vi.stubGlobal('fetch', fetcher);
+  return fetcher;
+}
+
+it('recovers a rejected game handshake with a fresh HTTP ticket and restores the room', async () => {
+  const fetcher = setupHandshake();
+  const status = vi.fn();
+  const connection = new Connection('731204', vi.fn(), status, vi.fn());
+  const first = FakeSocket.instances[0]!;
+  expect(first.protocols).toBeUndefined();
+  expect(fetcher).not.toHaveBeenCalled();
+  first.close();
+  await vi.advanceTimersByTimeAsync(250);
+  expect(fetcher).toHaveBeenCalledWith('/api/auth/socket-ticket', expect.objectContaining({
+    method: 'POST', credentials: 'include', body: JSON.stringify({ channel: 'game' }),
+  }));
+  const second = FakeSocket.instances[1]!;
+  expect(second.url).toBe('wss://example.org/ws');
+  expect(second.protocols).toEqual(['ticktale.v1', 'ticket.' + ticket]);
+  second.open();
+  const request = JSON.parse(second.sent[0]!);
+  expect(request).toMatchObject({ type: 'session.get', payload: { roomId: '731204' } });
+  second.message({ version: PROTOCOL_VERSION, kind: 'response', requestId: request.requestId, ok: true, result: snapshot });
+  await Promise.resolve();
+  expect(status).toHaveBeenLastCalledWith('connected');
+  connection.dispose();
+});
+
+it('stops retrying when HTTP also confirms the game session expired', async () => {
+  const fetcher = setupHandshake();
+  const handler = vi.fn();
+  setUnauthorizedHandler(handler);
+  fetcher.mockResolvedValue(Response.json({ error: { code: 'unauthenticated' } }, { status: 401 }));
+  const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn());
+  FakeSocket.instances[0]!.close();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(handler).toHaveBeenCalledOnce();
+  expect(FakeSocket.instances).toHaveLength(1);
+  connection.dispose();
+});
+
+it('ignores a late ticket rejection after leaving the game', async () => {
+  const fetcher = setupHandshake();
+  const handler = vi.fn();
+  setUnauthorizedHandler(handler);
+  let resolve!: (response: Response) => void;
+  fetcher.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+  const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn());
+  FakeSocket.instances[0]!.close();
+  await vi.advanceTimersByTimeAsync(250);
+  expect(fetcher).toHaveBeenCalledOnce();
+  connection.dispose();
+  expect(fetcher.mock.calls[0]![1].signal?.aborted).toBe(true);
+  resolve(Response.json({ error: { code: 'unauthenticated' } }, { status: 401 }));
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(handler).not.toHaveBeenCalled();
+  expect(FakeSocket.instances).toHaveLength(1);
+});
+
+it('backs off again after the ticket request times out', async () => {
+  const fetcher = setupHandshake();
+  fetcher.mockImplementationOnce((_, { signal }) => new Promise((_, reject) => {
+    signal!.addEventListener('abort', () => reject(signal!.reason));
+  }));
+  const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn());
+  FakeSocket.instances[0]!.close();
+  await vi.advanceTimersByTimeAsync(5500);
+  expect(fetcher.mock.calls[0]![1].signal?.aborted).toBe(true);
+  expect(FakeSocket.instances).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(FakeSocket.instances).toHaveLength(2);
+  connection.dispose();
+});
+
+it.each(['watch', 'join'] as const)('delivers voice %s exactly once after a rejected handshake', async action => {
+  const fetcher = setupHandshake();
+  const lost = vi.fn();
+  const signal = new VoiceSignal(vi.fn(), lost);
+  const pending = signal.request({ action, roomId: '731204' });
+  const first = FakeSocket.instances[0]!;
+  first.close();
+  await vi.advanceTimersByTimeAsync(250);
+  expect(fetcher).toHaveBeenCalledWith('/api/auth/socket-ticket', expect.objectContaining({
+    method: 'POST', credentials: 'include', body: JSON.stringify({ channel: 'voice' }),
+  }));
+  const second = FakeSocket.instances[1]!;
+  expect(second.url).toBe('wss://example.org/ws/voice');
+  expect(second.protocols).toEqual(['ticktale.v1', 'ticket.' + ticket]);
+  second.open();
+  expect(first.sent).toEqual([]);
+  expect(second.sent.map(value => JSON.parse(value))).toEqual([{ id: 1, action, roomId: '731204' }]);
+  second.message({ type: 'result', id: 1, data: { ok: true } });
+  await expect(pending).resolves.toEqual({ ok: true });
+  expect(lost).not.toHaveBeenCalled();
+  second.close();
+  await vi.advanceTimersByTimeAsync(250);
+  expect(lost).toHaveBeenCalledOnce();
+  expect(FakeSocket.instances).toHaveLength(2);
+  signal.close();
+});
+
+it('does not reopen a voice connection after leaving during ticket recovery', async () => {
+  const fetcher = setupHandshake();
+  let resolve!: (response: Response) => void;
+  fetcher.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+  const lost = vi.fn();
+  const signal = new VoiceSignal(vi.fn(), lost);
+  const pending = signal.request({ action: 'watch', roomId: '731204' });
+  FakeSocket.instances[0]!.close();
+  await vi.advanceTimersByTimeAsync(250);
+  signal.close();
+  await expect(pending).rejects.toThrow('语音已关闭');
+  resolve(Response.json({ ticket }));
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(lost).not.toHaveBeenCalled();
+  expect(FakeSocket.instances).toHaveLength(1);
+});
+
 it('recovers a brief disconnect promptly but backs off repeated failed restores', async () => {
   vi.useFakeTimers(); FakeSocket.instances = []; vi.stubGlobal('WebSocket', FakeSocket);
   const connection = new Connection('731204', vi.fn(), vi.fn(), vi.fn());

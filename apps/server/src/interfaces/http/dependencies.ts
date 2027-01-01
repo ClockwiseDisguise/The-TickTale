@@ -26,6 +26,7 @@ export interface HttpDependencies extends HttpConfig, Omit<AccountServices, 'ver
   readonly now?: () => number;
   readonly application?: Application;
   readonly roomGuests?: RoomGuests;
+  readonly socketTickets?: Pick<ReturnType<typeof import('./socket-tickets.js').createSocketTickets>, 'issue'>;
   readonly roomInvites?: Pick<import('@ticktale/room').RoomManager, 'access' | 'share' | 'preview'>;
   readonly release?: ReleaseGate;
   readonly singlePlayer?: ReturnType<typeof createSinglePlayerService>;

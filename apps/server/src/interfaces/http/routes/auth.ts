@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { sameOrigin } from '@ticktale/communication';
 import {
   activeRoomResponseSchema, PROTOCOL_VERSION, captchaResponseSchema, currentAccountResponseSchema, guestSessionRequestSchema, loginResponseSchema, loginWithOptionalCaptchaSchema,
   logoutResponseSchema, registerRequestSchema, registerResponseSchema, registerWithOptionalCaptchaSchema,
@@ -102,6 +103,19 @@ export async function handleAuthRoutes(
     if (token) await deps.sessions.revoke(token);
     setAccountCookie(clearedSessionCookie(deps.cookieName, deps.secureCookies));
     sendJson(res, 200, logoutResponseSchema.parse({ ok: true }));
+    return true;
+  }
+
+  if (method === 'POST' && path === '/api/auth/socket-ticket' && deps.socketTickets) {
+    const origin = req.headers.origin;
+    if (!origin || !sameOrigin(req) || (deps.secureCookies && !origin.startsWith('https://'))) {
+      throw new HttpError(403, 'forbidden', 'same origin required');
+    }
+    const body = await readJsonBody(req, 256);
+    const channel = body && typeof body === 'object' && 'channel' in body ? body.channel : undefined;
+    if (channel !== 'game' && channel !== 'voice') throw new HttpError(400, 'invalid-request', 'invalid socket channel');
+    const profile = await authenticateRoom(req, deps);
+    sendJson(res, 200, { ticket: deps.socketTickets.issue(profile.id, channel, origin, req.headers.cookie) });
     return true;
   }
 
