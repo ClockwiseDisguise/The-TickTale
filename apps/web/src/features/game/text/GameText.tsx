@@ -85,6 +85,7 @@ export function GameText({ text, seats, factions }: { text: string; seats?: Seat
   return <>{gameTextParts(text, seats, factions).map(({ text: value, tone }, index) => {
     if (!tone) return value;
     const category = tone === 'good' || tone === 'evil' ? roleKinds.get(value.replace(/^（|）$/g, '')) : undefined;
-    return <span key={index} data-role-kind={category} className={`game-text game-text--${tone}`}>{value}</span>;
+    return <span key={index} data-role-kind={category} data-seat-label={/^\d+号/u.test(value) || undefined}
+      className={`game-text game-text--${tone}`}>{value}</span>;
   })}</>;
 }

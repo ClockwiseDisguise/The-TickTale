@@ -289,6 +289,9 @@ html[data-theme=dark]:root .game-app[data-sky=night] .game-sky__orb linearGradie
 /* Ink for dark surfaces. The local daylight card and navigation colours still
    take priority. Do not change page, table, modal or sky colours here. */
 
+/* Match the journal export's evil player labels. The grimoire always uses a dark surface. */
+:is(html[data-theme=dark], .grimoire-viewer) .game-text--evil[data-seat-label]{color:#ffacac}
+
 html[data-theme=dark]:root body{
  /* Keep alignment notices separate from individual names, even in nested seat labels. */
  & :is(.game-text--good,.role-group__title,.action-deck__name)[data-role-kind=townsfolk]{color:var(--faction-townsfolk)}
