@@ -66,12 +66,12 @@ const deferredMarionetteRule: ActionRule = ctx => {
   if (start?.abilityKey === 'deferredMarionette') {
     const change = assignments.find(item => item.after === 'marionette');
     if (change) {
-      const parts = [seatName(change.seat, reader) + '由' + journalRoleName(change.before) + '变为邪恶的提线木偶'];
+      const parts = [seatName(change.seat, { ...reader, eventRoles: undefined }) + '由' + journalRoleName(change.before) + '变为邪恶的提线木偶'];
       for (const { recipientSeat, actualMessage } of eventsOf(entries, 'information.received')) {
         if (recipientSeat === change.seat && actualMessage.type === 'identity')
           parts.push('认知身份仍为' + journalRoleName(actualMessage.role));
         if (actualMessage.type === 'playerRole' && actualMessage.role === 'marionette')
-          parts.push(seatName(recipientSeat, reader) + '得知' + change.seat + '号是提线木偶');
+          parts.push(seatName(recipientSeat, reader) + '得知' + seatName(actualMessage.player.seat, { ...reader, eventRoles: undefined }) + '是提线木偶');
       }
       return parts.join('，') + '。';
     }
@@ -102,7 +102,7 @@ const plagueDoctorGrantRule: ActionRule = ctx => {
           parts.push(seatName(recipientSeat, reader) + '获知的身份为' + journalRoleName(actualMessage.role));
         }
         if (actualMessage.type === 'playerRole' && actualMessage.role === 'marionette') {
-          parts.push(seatName(recipientSeat, reader) + '得知' + actualMessage.player.seat + '号是提线木偶');
+          parts.push(seatName(recipientSeat, reader) + '得知' + seatName(actualMessage.player.seat, { ...reader, eventRoles: undefined }) + '是提线木偶');
         }
       }
       return parts.join('，') + '。';
@@ -132,7 +132,7 @@ const engineerPithagMutationRule: ActionRule = ctx => {
           return `${subject(actorSeat, mutation, prior)}原选${seatName(original.seats[0], prior)}，说书人改为让${details[0]}。`;
       }
       const takeover = eventsOf(entries, 'interaction.applied').some(event => event.ruleId === 'engineer-summoner');
-      return `${subject(actorSeat, mutation, prior)}更换角色，${details.join('，')}。${takeover ? '说书人接手召唤师能力。' : ''}`;
+      return `${subject(actorSeat, mutation, prior)}将${details.join('，将')}。${takeover ? '说书人接手召唤师能力。' : ''}`;
     }
     if (!assignments.length && deliveries.length) {
       const details = deliveries.map(({ seat, role }) => reader.eventRoles?.get(seat) === role

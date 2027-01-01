@@ -10,7 +10,7 @@ import './grimoire.css';
 function GrimoireLog({ book, names, filter, showAll }: {
   book: ViewedBook; names: PlayerNames; filter?: number; showAll(): void;
 }) {
-  const status = grimoireStatus(book, filter);
+  const status = grimoireStatus(book, names, filter);
   const groups = grimoireGroups(book, names, filter);
   return <div className="grimoire-inside">
     {filter !== undefined && <button type="button" className="grimoire-back" onClick={showAll}>
@@ -18,7 +18,7 @@ function GrimoireLog({ book, names, filter, showAll }: {
     </button>}
     {status.length > 0 && <section className="grimoire-log">
       <h3>当前状态</h3>
-      {status.map((line, index) => <p key={index} className="grimoire-line"><GameText text={line} /></p>)}
+      {status.map((line, index) => <p key={index} className="grimoire-line"><GameText text={line} seats={names} /></p>)}
     </section>}
     {groups.map((group, index) => <details key={group.id} className="grimoire-log" open={index === 0 || filter !== undefined}>
       <summary>{group.title}<ChevronDown size={16} aria-hidden="true" /></summary>

@@ -3,7 +3,9 @@ import { interactionDescriptions } from '@ticktale/content/interaction-rules';
 import { ALCHEMIST_GUESS_ROLES } from './interactions/alchemist/ability-policy.js';
 import { STORYTELLER_SEAT, tableRole, type JournalEntry, type JournalEvent } from '@ticktale/core';
 import { alchemistReceipt, anonymousClaimText, renderInformation } from './reference.js';
-import { tableAbilityNames, tableAnnouncement, tableClaimText, tableChoiceText } from './table/text.js';
+import { tableAbilityNames, tableClaimText, tableChoiceText } from './table/text.js';
+import { announcementText, choiceContextText, effectClause, privateStateClause, groupChoiceClause, playerChoiceVerb, quotedClaim } from './journal-copy.js';
+export { announcementText, choiceContextText, effectClause, privateStateClause, groupAnswer, groupChoiceClause, playerChoiceVerb, quotedClaim } from './journal-copy.js';
 export { tableAbilityNames, tableAnnouncement, tableClaimText, tableChoiceText, tableNoticeClause } from './table/text.js';
 
 const abilityNames: Record<string, string> = {
@@ -145,7 +147,7 @@ function renderVoteCasts(casts: readonly VoteCast[], nominee: number, name: (sea
 export function journalRoleId(id: string): string { return publicRoleDescription(id)?.id ?? id; }
 export function journalRoleName(id: string): string { return publicRoleDescription(id)?.name ?? tableRole(id)?.name ?? id; }
 export function journalPhase(entry: JournalEntry): string { return `第 ${entry.phase === 'night' ? entry.day + 1 : Math.max(1, entry.day)} ${entry.phase === 'night' ? '夜' : '天'}`; }
-export function journalAudience(entry: JournalEntry): string { return entry.audience.kind === 'public' ? '公开' : entry.audience.kind === 'truth' ? '机制真相' : `仅${entry.audience.seat}号`; }
+export function journalAudience(entry: JournalEntry, name = defaultName): string { return entry.audience.kind === 'public' ? '公开' : entry.audience.kind === 'truth' ? '机制真相' : `仅${name(entry.audience.seat)}`; }
 
 function statusText(status: { drunk: boolean; poisoned: boolean; alive?: boolean }): string {
   return [status.drunk ? '醉酒' : '清醒', status.poisoned ? '中毒' : '未中毒', ...(status.alive === undefined ? [] : [status.alive ? '存活' : '死亡'])].join('、');
@@ -176,12 +178,15 @@ export function renderJournalEntry(entry: JournalEntry, playerName = defaultName
   switch (event.type) {
     case 'phrase.triggered': return `说书人确认${name(event.player)}${event.channel === 'public' ? '公开' : '私下'}触发短语，共 ${event.count} 次。`;
     case 'interaction.applied': return interactionText(event);
-    case 'attack.declared': return `${name(entry.actorSeat ?? 0)}的${journalRoleName(event.role)}${event.mode === 'simulated' ? '模拟' : ''}${{attack:'攻击',charge:'蓄力',pass:'放弃攻击'}[event.kind]}：${event.targets.map(name).join('、') || '无玩家目标'}${event.selectedRole ? `；选择角色：${journalRoleName(event.selectedRole)}` : ''}。`;
-    case 'ability.announced': return tableAnnouncement(event, name) ?? event.text;
-    case 'group-choice.resolved':
-      if (event.value === 'attend' || event.value === 'skipShow') return `${name(event.seat)}${event.value === 'attend' ? '举手报名' : '不报名'}观看演出。`;
-      return `${event.seat === 0 ? '说书人' : `${event.seat}号`}完成群体选择：${event.value === undefined ? '未选择' : event.optionLabel ?? String(event.value)}`;
-    case 'vote.completed': return `${name(event.nominator)}提名${name(event.nominee)}的投票已完成，结算保密。`;
+    case 'attack.declared': {
+      const role = journalRoleName(event.role);
+      const who = (entry.actorSeat === undefined ? role : `${name(entry.actorSeat)}（${role}）`) + (event.mode === 'simulated' ? '模拟' : '');
+      const targets = [...event.targets.map(name), ...event.selectedRole ? [journalRoleName(event.selectedRole)] : []].join('、');
+      return who + (event.kind === 'charge' ? '选择蓄力' : event.kind === 'pass' ? '放弃袭击' : '选择袭击' + targets) + '。';
+    }
+    case 'ability.announced': return announcementText(event, name);
+    case 'group-choice.resolved': return groupChoiceClause(event, name) + '。';
+    case 'vote.completed': return `${name(event.nominator)}提名${name(event.nominee)}。投票结束，计票结果保密。`;
     case 'vote.handsShown': return `${name(event.nominee)}的公开举手：${event.casts.filter(cast => cast.inFavor).map(cast => `${name(cast.voter)}${cast.votes === undefined ? '' : `（${cast.votes}票）`}`).join('、') || '无人举手'}。`;
     case 'declaration.resolved': return event.died ? `${name(event.target)}死亡。` : '没有发生任何事。';
     case 'grimoire.display': return { authorized: '魔典展示已获批准，等待主动查看。', opened: '已打开魔典。', collapsed: '已收起魔典，可在授权期间再次查看。', ended: '本次魔典展示已结束。' }[event.state];
@@ -190,7 +195,7 @@ export function renderJournalEntry(entry: JournalEntry, playerName = defaultName
       const reason = verdictReasonText(event.reason, event.winner);
       return `${reason ? reason + '。' : ''}${faction(event.winner)}阵营获胜。`;
     }
-    case 'phase.changed': return event.stage === 'dawn' ? '天亮了，进入白天。' : event.stage === 'dusk' ? '夜幕降临。' : `进入${event.phase === 'night' ? '夜晚' : '白天'}。`;
+    case 'phase.changed': return event.stage === 'dawn' ? '天亮了。' : event.stage === 'dusk' ? '入夜了。' : `进入${event.phase === 'night' ? '夜晚' : '白天'}。`;
     case 'public.claim': {
       const claim = event.claim;
       const anonymous = claim.type === 'custom' && anonymousClaimText(claim, name, journalRoleName);
@@ -203,36 +208,41 @@ export function renderJournalEntry(entry: JournalEntry, playerName = defaultName
         if (formula) return `${name(event.seat)}以炼金术士身份公开猜测${name(Number(claim.text))}是${journalRoleName(formula)}。`;
       }
       const klutzSeat = claim.type === 'custom' && claim.tag === 'klutz' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? Number(claim.text) : undefined;
-      const text = claim.type === 'slayer' ? `使用猎手能力，目标为${name(claim.target)}`
+      if (claim.type === 'statement') return quotedClaim(name(event.seat) + '声明', claim.text);
+      if (claim.type === 'custom' && claim.tag === 'gossip' && claim.text) return quotedClaim(name(event.seat) + '公开造谣', claim.text);
+      const text = claim.type === 'slayer' ? `以猎手身份向${name(claim.target)}开枪`
         : claim.type === 'moonchild' ? `以月之子身份公开选择${name(claim.target)}`
-        : claim.type === 'statement' ? claim.text
         : klutzSeat !== undefined ? `以呆瓜身份公开选择${name(klutzSeat)}`
-        : claim.type === 'custom' && claim.tag === 'gossip' ? `公开造谣${claim.text === undefined ? '' : `：${claim.text}`}`
+        : claim.type === 'custom' && claim.tag === 'gossip' ? '公开造谣'
         : claim.type === 'custom' && claim.tag === 'psychopath' && Number.isSafeInteger(Number(claim.text)) && Number(claim.text) > 0 ? `以精神病患者身份选择杀害${name(Number(claim.text))}`
         : claim.type === 'custom' && claim.tag === 'cultleader' ? '以异教领袖身份邀请所有玩家加入教派'
         : claim.type === 'custom' && claim.tag === 'geling' ? '以歌伶身份邀请所有玩家观看演出'
         : claim.type === 'custom' && claim.tag === 'yishi' && claim.text ? `以驿使身份声明${journalRoleName(claim.text)}在场`
         : claim.type === 'custom' && claim.tag === 'goblin' ? '公开宣称自己是哥布林'
-        : claim.type === 'custom' ? `${claim.tag}${claim.text === undefined ? '' : `：${claim.text}`}`
+        : claim.type === 'custom' ? `声明「${claim.tag}」${claim.text === undefined ? '' : `并称「${claim.text}」`}`
         : claim.type === 'teamGuess' ? claim.guesses.map(g => `${name(g.target.seat)}是${g.team === 'demon' ? '恶魔' : '爪牙'}`).join('；')
         : claim.guesses.map(g => `${name(g.target.seat)}是${journalRoleName(g.role)}`).join('；');
-      return `${name(event.seat)}公开声明：${text}。`;
+      return `${name(event.seat)}${claim.type === 'teamGuess' || claim.type === 'roleGuess' ? '公开猜测' : ''}${text}。`;
     }
     case 'nomination.made': return `${name(event.nominator)}提名${name(event.nominee)}。`;
     case 'vote.cast': return renderVoteCasts(event.casts, event.nominee, name);
     case 'vote.settled': return `${name(event.nominator)}提名${name(event.nominee)}：${event.votes}票，门槛 ${event.threshold} 票；${event.invalidated ? '本次提名作废' : event.tied ? '平票' : event.result === 'passed' ? '通过' : '未通过'}。`;
-    case 'execution.resolved': return event.seat === STORYTELLER_SEAT ? '说书人被处决。' : `${name(event.seat)}被处决，${event.died ? '死亡' : '未死亡'}。`;
+    case 'execution.resolved': return event.seat === STORYTELLER_SEAT ? '说书人被处决。' : `${name(event.seat)}被处决${event.died ? '并死亡' : '，但未死亡'}。`;
     case 'choice.made':
     case 'choice.passed': {
-      const targets = event.type === 'choice.made' && 'seats' in event.selection ? event.selection.seats.map(name).join('、') : '';
+      const targets = event.type === 'choice.made' && 'seats' in event.selection ? event.selection.seats.map(seat => seat === event.chooserSeat ? '自己' : name(seat)).join('、') : '';
       const table = tableChoiceText(event, name(event.chooserSeat) + '（' + journalRoleName(event.displayRole) + '）', targets);
       if (table) return table + '。';
       if (event.type === 'choice.passed') {
         if (event.displayRole === 'geling') return `${name(event.chooserSeat)}未选择演出观众。`;
         return `${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）放弃选择${event.choiceKind === 'player' ? '玩家' : '角色'}。`;
       }
-      if (event.displayRole === 'geling' && 'seats' in event.selection) return `${name(event.chooserSeat)}以歌伶身份选择${event.selection.seats.map(name).join('、')}为观众。`;
-      return `${event.choiceContext ? event.choiceContext + ' · ' : ''}${name(event.chooserSeat)}（当时角色：${journalRoleName(event.displayRole)}）选择${'seats' in event.selection ? event.selection.seats.map(name).join('、') || '无玩家' : [event.selection.role, ...event.selection.additionalRoles ?? []].map(id => journalRoleName(id)).join('、')}。`;
+      const role = journalRoleName(event.displayRole);
+      const who = `${event.choiceContext ? choiceContextText(event.choiceContext, name) + ' · ' : ''}${name(event.chooserSeat)}（当时角色：${role}）`;
+      if ('role' in event.selection) return `${who}选择了${[event.selection.role, ...event.selection.additionalRoles ?? []].map(journalRoleName).join('、')}。`;
+      if (event.choiceOperation === 'exchange') return `${who}选择交换${targets}的角色。`;
+      if (!targets) return who + '未选择玩家。';
+      return playerChoiceVerb(event.choiceContext || event.grantedByOther || event.choiceOperation === 'assign' ? '' : role, targets, who) + '。';
     }
     case 'information.received': {
       if (event.displayRole?.toLowerCase() === 'alchemist' && event.actualMessage.type === 'roleInPlay') {
@@ -256,9 +266,15 @@ export function renderJournalEntry(entry: JournalEntry, playerName = defaultName
     case 'death.resolved': return `${name(event.seat)}死亡结算：${event.outcome === 'killed' ? '死亡' : event.outcome === 'prevented' ? '被阻止' : '无变化'}；来源：${event.sourceSeat === null ? '无来源玩家' : name(event.sourceSeat)}${event.tags.length ? `；标签：${event.tags.join('、')}` : ''}${event.preventedBy?.length ? `；保护：${event.preventedBy.map(p => `${p.seat === null ? '说书人' : name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.bypassedPreventions?.length ? `；穿透保护：${event.bypassedPreventions.map(p => `${p.seat === null ? '说书人' : name(p.seat)}的${journalRoleName(p.role)}`).join('、')}` : ''}${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
     case 'life.changed': return `${name(event.seat)}${event.alive ? '复活' : '死亡'}。`;
     case 'life.announced': return `公告：${name(event.seat)}${event.alive ? '复活' : '死亡'}。`;
-    case 'effect.changed': return event.prevented ? `${name(event.targetSeat)}免于${event.kind === 'drunk' ? '醉酒' : '中毒'}。` : `${event.sourceSeat === null ? '说书人' : name(event.sourceSeat)}的${journalRoleName(event.role)}使${name(event.targetSeat)}的${event.kind === 'drunk' ? '醉酒' : '中毒'}效果${{ active: '生效', suspended: '暂停', ended: '结束' }[event.state]}（效果 ${event.effectId}${event.key ? `；${event.key}` : ''}）${event.originActionId ? `；来源行动：${event.originActionId}` : ''}。`;
+    case 'effect.changed': {
+      const source = event.sourceSeat === null ? '说书人' : `${name(event.sourceSeat)}（${journalRoleName(event.role)}）`;
+      const clause = effectClause(event, source, name(event.targetSeat), event.targetSeat === event.sourceSeat);
+      const detail = `效果 ${event.effectId}${event.key ? '，' + event.key : ''}${event.originActionId ? '，来源行动 ' + event.originActionId : ''}`;
+      return `${clause}（${detail}）。`;
+    }
     case 'status.changed': return `${name(event.seat)}：${statusText(event.before)} → ${statusText(event.after)}。`;
-    case 'privateState.changed': return `${name(event.ownerSeat)}的${journalRoleName(event.role)}${event.key === 'protection' ? (event.role === 'devilsadvocate' ? '处决保护' : '保护') : '主人'}状态${event.state === 'active' ? '生效' : '结束'}；目标：${name(event.targetSeat)}。`;
+    case 'privateState.changed': return privateStateClause(event,
+      `${name(event.ownerSeat)}（${journalRoleName(event.role)}）`, name(event.targetSeat)) + '。';
     case 'identity.changed': return `${name(event.seat)}的角色从${journalRoleName(event.before)}变为${journalRoleName(event.after)}。`;
     case 'alignment.changed': return `${name(event.seat)}的阵营从${faction(event.before)}变为${faction(event.after)}。`;
     case 'ruling.made': {
@@ -274,7 +290,7 @@ export function renderJournalEntry(entry: JournalEntry, playerName = defaultName
     }
     case 'setup.applied': return `${ability(event)}；设置依据：${rule(event.rule)}${event.countDelta === undefined ? '' : `；数量调整：${event.countDelta >= 0 ? '+' : ''}${event.countDelta}`}${target(event)}${event.selectedRole ? `；认知角色：${journalRoleName(event.selectedRole)}` : ''}。`;
     case 'rule.applied':
-      if (event.redirect) return `因${event.redirect.sourceSeat}号的能力，原选${event.targetSeat}号改为${event.redirect.seat}号。`;
+      if (event.redirect) return `因${name(event.redirect.sourceSeat)}的能力，${name(event.redirect.chooserSeat)}${event.targetSeat === undefined ? '' : '原选' + name(event.targetSeat) + '，'}实际目标改为${name(event.redirect.seat)}。`;
       return `${ability(event)}；规则：${rule(event.rule)}${target(event)}${event.votesBefore === undefined ? '' : `；票重 ${event.votesBefore} → ${event.votesAfter ?? '未指定'}`}${event.winner ? `；${faction(event.winner)}阵营获胜` : ''}。`;
     default: return unreachable(event);
   }

@@ -47,7 +47,7 @@ it('歌伶公告关联所有公开观众，私下报名和被遮挡的观众名�
   ];
   const book = grant('geling', rows);
   expect(book.timeline).toHaveLength(1);
-  for (const seat of [1, 2, 3]) expect(sentences(book, seat).join('')).toContain(announcement);
+  for (const seat of [1, 2, 3]) expect(sentences(book, seat).join('')).toContain('1号（歌伶）选定2号（士兵）、3号（间谍）为观众。');
   expect(grant('geling', rows, 2).timeline).toEqual([]);
 });
 

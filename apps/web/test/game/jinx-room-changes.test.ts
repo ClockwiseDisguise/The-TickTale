@@ -25,7 +25,7 @@ it('麻脸巫婆将自己变为召唤师后，第二只恶魔出现仍由说书�
     expect(game.state.players[1]?.alive).toBe(true);
     expect(own(1, 'N3')).toHaveLength(2);
     expect(own(2, 'N3')).toEqual([]);
-    expect(read().log.join('')).toMatch(/未指定额外死亡目标.*说书人.*阻止了这次死亡/);
+    expect(read().log.join('')).toMatch(/未指定额外死亡目标.*说书人.*造魔规则.*免于死亡/);
   } finally { game.close(); }
 });
 

@@ -58,7 +58,7 @@ it('keeps a mismatched grant closed and excludes hidden identities and status fr
   fireEvent.click(viewer.getByRole('button', { name: '相关日志' }));
   expect(viewer.getByText('暂无相关日志')).toBeTruthy();
   fireEvent.click(viewer.getByRole('button', { name: /全部日志/ }));
-  expect(viewer.getByRole('tabpanel').textContent).toMatch(/2号.*3号.*保护/);
+  expect(viewer.getByRole('tabpanel').textContent).toContain('2号 玩家2（僧侣）守护了3号 玩家3（洗衣妇）。');
   expect(viewer.getByRole('tabpanel').textContent).not.toMatch(/中毒|小恶魔/);
   await act(async () => transport.receive(projection(undefined)));
   expect(screen.queryByRole('dialog', { name: '魔典' })).toBeNull();
@@ -120,7 +120,7 @@ it('opens an isolated grimoire only after authorization and clears secrets on co
  expect(viewer.getByLabelText('中毒')).toBeTruthy();
  fireEvent.click(viewer.getByRole('button',{name:/7号，玩家7，小恶魔/}));
  fireEvent.click(viewer.getByRole('button',{name:'相关日志'}));
- expect(viewer.getByRole('tabpanel').textContent).toMatch(/7号.*中毒/);
+ expect(viewer.getByRole('tabpanel').textContent).toContain('7号 玩家7中毒。');
  expect(viewer.getByRole('tabpanel').textContent).toContain('已用死亡票');
  expect(screen.queryByText('说书人裁定死亡')).toBeNull();
  fireEvent.click(viewer.getByRole('button',{name:'遮屏'}));

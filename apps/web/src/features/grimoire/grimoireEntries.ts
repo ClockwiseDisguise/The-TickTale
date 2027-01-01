@@ -2,7 +2,7 @@ import { grimoireEventSeats } from '@ticktale/core';
 import type { GameDto } from '@ticktale/protocol';
 import { journalGroups } from '../game/journal/journalGroups';
 import { renderInformation } from '../game/journal/journalRendering';
-import { joinNames } from '../game/journal/summaryText';
+import { joinNames, seatName } from '../game/journal/summaryText';
 
 type Grant = NonNullable<GameDto['grimoire']>;
 export type ViewedBook = Grant & { state: 'viewing'; id: string; players: NonNullable<Grant['players']> };
@@ -17,22 +17,24 @@ export function voteLabel(available: boolean) {
 }
 
 // 这里仅显示查看时仍有效的状态。双目标标记没有被告知的角色或判断结果。
-export function grimoireStatus(book: ViewedBook, filter?: number) {
+export function grimoireStatus(book: ViewedBook, names: PlayerNames, filter?: number) {
+  const reader = { seatNames: new Map(names.flatMap(item => item.name ? [[item.number, item.name] as const] : [])) };
+  const name = (seat: number) => seatName(seat, reader);
   const rows = book.players.filter(row => filter === undefined || row.seat === filter);
   const status: string[] = [];
   for (const condition of ['poisoned', 'drunk'] as const) {
     const seats = rows.filter(row => row.role && row[condition]).map(row => row.seat);
-    if (seats.length) status.push(`${joinNames(seats)}${condition === 'poisoned' ? '中毒' : '醉酒'}。`);
+    if (seats.length) status.push(`${joinNames(seats, reader)}${condition === 'poisoned' ? '中毒' : '醉酒'}。`);
   }
   for (const row of rows) {
-    if (!row.alive) status.push(`${row.seat}号已死亡，${voteLabel(row.deadVoteAvailable)}。`);
+    if (!row.alive) status.push(`${name(row.seat)}已死亡，${voteLabel(row.deadVoteAvailable)}。`);
   }
   for (const record of book.records ?? []) {
     if (record.kind === 'bluffs' && (!filter || filter === record.sourceSeat)) {
-      status.push(`${record.sourceSeat}号 · ${renderInformation({ type: 'demonBluffs', bluffs: record.roles })}`);
+      status.push(`${name(record.sourceSeat)} · ${renderInformation({ type: 'demonBluffs', bluffs: record.roles })}`);
     }
     if (record.kind === 'pair' && (!filter || filter === record.sourceSeat || record.targets.includes(filter))) {
-      status.push(`${record.sourceSeat}号 · 线索座位　${joinNames(record.targets)}`);
+      status.push(`${name(record.sourceSeat)}的线索指向${joinNames(record.targets, reader)}。`);
     }
   }
   return status;

@@ -20,7 +20,7 @@ it('keeps one global choice and one anonymous public notice when a Fearmonger ch
   const rows = summarizeJournal(state.journal.entries, { storyteller: true });
   expect(rows.map(row => row.text)).toEqual([1,1,2].map(target => `3号恐惧之灵选择了${target}号。`));
   const personal = journalEntriesFor(state.journal, { kind: 'player', seat: 2 });
-  expect(summarizeJournal(personal, { selfSeat: 2 }).map(row => row.text)).toEqual(Array(2).fill('恐惧之灵选择了一名新玩家。'));
+  expect(summarizeJournal(personal, { selfSeat: 2 }).map(row => row.text)).toEqual(Array(2).fill('恐惧之灵选定了新的目标。'));
 });
 
 it('summarizes the actual charge and all three subsequent attacks once per night', async () => {
@@ -34,8 +34,7 @@ it('summarizes the actual charge and all three subsequent attacks once per night
   }
   expect(state.players.filter(player => !player.alive).map(player => player.seat)).toEqual([1, 2, 3]);
   const rows = summarizeJournal(state.journal.entries, { storyteller: true }).map(row => row.text);
-  expect(rows).toHaveLength(2);
-  expect(rows[0]).toContain('蓄力');
+  expect(rows).toEqual(['6号珀完成蓄力，下一夜可袭击3名玩家。', '6号珀先后袭击了1号、2号和3号，3人全部死亡。']);
   expect(rows[0]).not.toMatch(/后续|结算/);
   expect(rows[1]?.match(/死亡/g)).toHaveLength(1);
   for (const seat of [1, 2, 3]) expect(rows[1]?.split(`${seat}号`)).toHaveLength(2);

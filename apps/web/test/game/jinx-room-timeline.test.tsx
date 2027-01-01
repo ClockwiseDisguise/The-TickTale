@@ -106,7 +106,7 @@ it.each(['cultleader', 'goon'])('科学怪人授予 %s 时排除禁授角色，�
       await answer([5]);
       await answer({ confirmed: true });
       await second;
-      expect(read().log.join('')).toMatch(/僧侣.*醉酒.*保护无效/);
+      expect(read().log.join('')).toMatch(/僧侣.*醉酒.*未能守护/);
       expect(own(5, 'N2')).toEqual([]);
     }
     expect(game.state.players[4]).toMatchObject({ role: 'leviathan', alignment: 'evil' });
@@ -133,7 +133,7 @@ it.each([1, 3])('场上有 %i 名村夫时，科学怪人只能在还有标记�
     }
     await first;
     expect(own(5, 'N1')?.[0]).toMatchObject({ message: { role: count === 1 ? 'villageidiot' : 'mayor' } });
-    if (count === 1) expect(read().log.join('')).toMatch(/5号.*利维坦.*使用村夫能力.*4号.*醉酒/);
+    if (count === 1) expect(read().log.join('')).toMatch(/5号.*利维坦.*借村夫的能力.*4号.*醉酒/);
   } finally { game.close(); }
 });
 
@@ -164,7 +164,7 @@ it.each(['mastermind', 'boffin', 'organgrinder', 'summoner'])('炼金术士的 %
       await third;
       expect(own(1, 'N3')).toEqual([{ type: 'selection', seats: [], roles: ['leviathan'] }]);
       expect(own(2, 'N3')).toMatchObject([{ message: { type: 'identity', role: 'leviathan' } }]);
-      expect(read().log.join('')).toMatch(/炼金术士.*使用召唤师能力.*利维坦.*说书人指定2号/);
+      expect(read().log.join('')).toMatch(/炼金术士.*借召唤师的能力.*利维坦.*说书人指定2号/);
     }
   } finally { game.close(); }
 });
@@ -208,7 +208,7 @@ it.each([['spy', 'magician'], ['widow', 'magician'], ['spy', 'poppygrower'], ['w
       ]);
       expect(own(6, 'N1')).toEqual([]);
       expect(own(4, 'N1')).toMatchObject(role === 'widow' ? [{ message: { type: 'roleInPlay', role: 'widow' } }] : []);
-      if (role === 'widow') expect(log.join('')).toMatch(/查看.*魔典.*对3号.*毒.*4号.*寡妇在场/);
+      if (role === 'widow') expect(log.join('')).toMatch(/查看.*魔典.*使3号.*中毒.*4号.*寡妇在场/);
       const privateLog = game.journalPage(player, { afterOffset: 0, epoch: 'initial', limit: 500 });
       expect(privateLog.entries.some(entry => entry.event.type === 'interaction.applied')).toBe(false);
     } finally { game.close(); await night.catch(() => {}); }
@@ -321,7 +321,7 @@ it.each(['slayer', 'magician', 'poppygrower'])('新提线木偶只有一个合�
     for (const seat of [1, 2, 3, 4]) expect(own(seat, 'D1')).toEqual([]);
     expect(own(6, 'D1')).toEqual(role === 'slayer'
       ? [{ type: 'information', message: { type: 'playerRole', player: { seat: 5 }, role: 'marionette' } }] : []);
-    expect(read().log.join('').includes('得知5号是提线木偶')).toBe(role === 'slayer');
+    expect(read().log.join('').includes('得知5号 玩家 5是提线木偶')).toBe(role === 'slayer');
     expect(read().log.join('')).toMatch(/5号.*贞洁者.*变为提线木偶.*获知的身份为圣徒/);
   } finally { game.close(); }
 });
@@ -597,7 +597,7 @@ it('召唤师创造恶魔后才加入邻座提线木偶，只有恶魔获知邻�
       { message: { type: 'playerRole', player: { seat: 2 }, role: 'marionette' } }]);
     expect(own(5, 'N3')).toMatchObject([{ seats: [3] }, { roles: ['leviathan'] }]);
     expect(own(1, 'N3')).toEqual([]);
-    expect(read().log.join('')).toMatch(/3号.*变为利维坦.*2号.*认知身份仍为士兵.*3号.*得知2号是提线木偶/);
+    expect(read().log.join('')).toMatch(/3号.*变为利维坦.*2号.*认知身份仍为士兵.*3号.*得知2号 玩家 2是提线木偶/);
   } finally { game.close(); }
 });
 

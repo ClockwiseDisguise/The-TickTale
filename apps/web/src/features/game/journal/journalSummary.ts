@@ -1,7 +1,8 @@
 import type { JournalEntry } from '@ticktale/core';
 import { GAME_COPY } from '../text/gameCopy';
 import { journalReaders, rolesAt } from './journalOpening';
-import { compactEntry, groupAnswer, joinNames, seatName, type JournalReader } from './summaryText';
+import { groupChoiceClause } from '@ticktale/characters/journal-text';
+import { compactEntry, joinNames, seatName, type JournalReader } from './summaryText';
 import { eventsOf, isSystemEntry, makeRow, ownerOf, type JournalSummary } from './summary/shared';
 import { actionSummary } from './summary/action/actionSummary';
 import { foldActionOutcomes, foldProtectionRows } from './summary/folds';
@@ -104,13 +105,25 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
   // Older implicit deliveries kept their causal ID only in the presentation.
   const correlate = (entry: JournalEntry): JournalEntry => !entry.actionId && entry.presentation
     ? { ...entry, actionId: entry.presentation.actionId } : entry;
-  const source = entries;
-  entries = timeline(entries, reader);
+  // Project the history as well as the current page before looking up an action or a former identity.
+  const visibleToReader = ({ audience }: JournalEntry) => reader.storyteller || audience.kind === 'public'
+    || audience.kind === 'seat' && audience.seat === reader.selfSeat;
+  const project = (items: readonly JournalEntry[]) => {
+    const ids = new Set<string>();
+    return items.filter(item => {
+      if (!visibleToReader(item) || ids.has(item.id)) return false;
+      ids.add(item.id);
+      return true;
+    });
+  };
+  const sameHistory = history === entries;
+  entries = timeline(project(entries), reader);
+  history = sameHistory ? entries : project(history);
   const announcedDeaths = new Set(history.flatMap(({ audience, event, day, phase }) =>
     audience.kind === 'public' && phase === 'night' && event.type === 'life.announced' && !event.alive && event.atDawn === false ? [day + 1] : []));
   if (reader.storyteller) entries = storytellerEntries(entries, !!reader.settlement);
   entries = entries.map(correlate);
-  history = history === source ? entries : timeline(history, reader).map(correlate);
+  history = sameHistory ? entries : timeline(history, reader).map(correlate);
   // Opening identities are sent once per seat before the first night begins.
   // Keep subsequent changes (including changes during night one) as distinct receipts.
   const openingIdentities = new Set<string>();
@@ -318,11 +331,9 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
           rows.push(makeRow(group, parts.join('，') + '。'));
           continue;
         }
-        const parts = answers.map(item => {
-          const value = item.optionLabel ?? groupAnswer(item.value, reader);
-          return seatName(item.seat, reader) + (value ? '选择' + value : '已选择');
-        });
-        if (answers.length < choices.length) parts.push(`${choices.length - answers.length}人未选择`);
+        const parts = answers.map(item => groupChoiceClause(item, seat => seat === reader.selfSeat ? '你' : seatName(seat, reader)));
+        const missing = choices.filter(item => item.value === undefined).map(item => item.seat);
+        if (missing.length) parts.push(joinNames(missing, reader) + '未作答');
         rows.push(makeRow(group, parts.join('，') + '。'));
         continue;
       }
@@ -358,7 +369,7 @@ export function summarizeJournal(entries: readonly JournalEntry[], reader: Journ
       if ([...roles.values()].some(role => role.toLowerCase() === 'vortox')) {
         combined.splice(index + 1, 0, {
           id: opening.id + ':vortox', entries: [start ?? opening], categories: ['process'],
-          text: '涡流在场，所有的镇民都会获得错误信息。',
+          text: '涡流在场，镇民获得的信息均为错误信息。',
         });
       }
     }

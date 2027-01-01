@@ -71,7 +71,7 @@ export function renderInformation(message: GameInformation, name = defaultName):
     case 'abilityMalfunctionCount': return `自上个黎明到现在，有 ${message.count} 名玩家的能力因其他角色而未正常生效。`;
     case 'demonVoted': return `今天白天${message.yes ? '有' : '没有'}恶魔投过票。`;
     case 'minionNominated': return `今天白天${message.yes ? '有' : '没有'}爪牙发起过提名。`;
-    case 'yinlurenHit': return `今晚${message.yes ? '有' : '没有'}邪恶玩家的能力选择或影响你查验的人。`;
+    case 'yinlurenHit': return `所查验的玩家中${message.yes ? '有人' : '无人'}被邪恶玩家选中或受到其能力影响。`;
     case 'fangshiRoles': return `方士获知的在场角色为${message.roles.map(roleName).join('、')}。`;
     case 'heshangTriggered': return '你的和尚能力刚刚触发。';
     case 'chongfeiException': return `说书人为你破例，阻止了本次${{ death: '死亡', poisoned: '中毒', drunk: '醉酒' }[message.effect]}。`;

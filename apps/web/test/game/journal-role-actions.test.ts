@@ -42,8 +42,7 @@ it('合并换角通知后仍用选择时的角色指称目标，后续事件才�
     journalEntry(5, { type: 'nomination.made', nominator: 11, nominee: 8 }),
   ];
   const rows = summarizeJournal(entries, host);
-  expect(rows[0]!.text).toContain('选择了11号（落难少女）');
-  expect(rows[0]!.text).toContain('由落难少女变为调查员（已获知新身份）');
+  expect(rows[0]!.text).toBe('8号巡山人将11号（落难少女）变为调查员，对方已获知新身份。');
   expect(rows[1]!.text).toContain('11号（调查员）');
 });
 

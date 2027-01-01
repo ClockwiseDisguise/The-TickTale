@@ -87,8 +87,8 @@ it('summarizes complete invitations without turning an incomplete record or a ti
 
 it('merges a player choice with the actual false receipt and keeps partial delivery readable', () => {
   const entries = personalJournalEntries(divination(), 5);
-  expect(summarizeJournal(entries, { selfSeat: 5 }).map(row => row.text)).toEqual(['你选择占卜2号和7号，得知他们之中没有恶魔。']);
-  expect(summarizeJournal(entries.slice(0, 1), { selfSeat: 5 })[0]!.text).toBe('你选择占卜2号和7号。');
+  expect(summarizeJournal(entries, { selfSeat: 5 }).map(row => row.text)).toEqual(['你查验了2号和7号，得知其中没有恶魔。']);
+  expect(summarizeJournal(entries.slice(0, 1), { selfSeat: 5 })[0]!.text).toBe('你选择查验2号和7号。');
   expect(entries).toHaveLength(2);
 });
 
@@ -102,7 +102,7 @@ it.each([false, true])('shows only the delivered information and historical pois
   const rows = summarizeJournal(entries, { storyteller: true }, history);
   expect(rows).toHaveLength(1);
   expect(rows[0]!.entries).toHaveLength(4);
-  expect(rows[0]!.text).toBe(`5号占卜师中毒，选择占卜2号和7号，得知他们之中${yes ? '有' : '没有'}恶魔。`);
+  expect(rows[0]!.text).toBe(`5号占卜师在中毒时查验了2号和7号，得知其中${yes ? '有' : '没有'}恶魔。`);
 });
 
 it('uses neutral impairment wording for older entries without status and identifies simulations', () => {
@@ -111,8 +111,8 @@ it('uses neutral impairment wording for older entries without status and identif
   expect(summarizeJournal(entries, { storyteller: true })[0]!.text).not.toContain('5号中毒');
   entries[0] = journalEntry(1, { type: 'action.started', role: 'fortuneteller', sourceRole: 'drunk', abilityKey: 'divination', mode: 'simulated' }, { actorSeat: 5, actionId: 'divination' });
   const text = summarizeJournal(entries, { storyteller: true })[0]!.text;
-  expect(text).toContain('5号酒鬼以占卜师身份选择占卜2号和7号');
-  expect(text).toContain('得知他们之中没有恶魔');
+  expect(text).toContain('5号酒鬼以占卜师身份查验了2号和7号');
+  expect(text).toContain('得知其中没有恶魔');
   expect(text).not.toMatch(/参考结果|本应|实际告知/);
 });
 
@@ -130,8 +130,9 @@ it('keeps cross-recipient messages separate and never includes truth in personal
 it('does not infer selection or unique truth from unlinked or incomplete receipts', () => {
   const entries = divination().map(entry => ({ ...entry, actionId: undefined }));
   const rows = summarizeJournal(entries, { storyteller: true });
-  expect(rows).toHaveLength(3);
-  expect(rows[2]!.text).not.toContain('本应');
+  expect(rows).toHaveLength(4);
+  expect(rows[1]!.text).toBe('5号占卜师选择查验2号和7号。');
+  expect(rows[2]!.text).toBe('5号占卜师得知，2号和7号中没有恶魔。');
   expect(rows[2]!.text).not.toContain('选择');
 });
 
@@ -147,16 +148,16 @@ it('does not describe information about different seats as information about the
   const entries = personalJournalEntries(divination(), 5);
   entries[1] = journalEntry(3, { type: 'information.received', recipientSeat: 5, displayRole: 'fortuneteller', channel: 'ability', actualMessage: { type: 'demonAmongTwo', players: [{ seat: 1 }, { seat: 4 }], yes: false } }, { actorSeat: 5, actionId: 'divination' });
   const text = summarizeJournal(entries, { selfSeat: 5 })[0]!.text;
-  expect(text).toContain('选择占卜2号和7号');
+  expect(text).toContain('选择查验2号和7号');
   expect(text).toContain('1号和4号中没有恶魔');
-  expect(text).not.toContain('他们之中');
+  expect(text).not.toContain('得知其中');
 });
 
 it('summarizes unlinked Spy display lifecycles while preserving separate authorizations', () => {
   const entries = (['authorized', 'opened', 'collapsed', 'opened', 'ended', 'authorized', 'ended'] as const)
     .map((state, index) => journalEntry(index + 1, { type: 'grimoire.display', recipientSeat: 5, state }));
   const rows = summarizeJournal(entries, { selfSeat: 5 });
-  expect(rows.map(row => row.text)).toEqual(['你查看了魔典。', '你获准查看魔典，本次未打开。']);
+  expect(rows.map(row => row.text)).toEqual(['你查看了魔典。', '你获准查看魔典，但未查看。']);
   expect(rows[0]!.entries).toHaveLength(5);
   expect(rows[1]!.entries).toHaveLength(2);
 });
@@ -164,7 +165,7 @@ it('summarizes unlinked Spy display lifecycles while preserving separate authori
 it('can correlate an older receipt without actor metadata when the action owner is explicit', () => {
   const entries = divination().map(entry => entry.event.type === 'information.received' ? { ...entry, actorSeat: undefined } : entry);
   expect(summarizeJournal(entries, { storyteller: true })).toHaveLength(1);
-  expect(summarizeJournal(entries, { storyteller: true })[0]!.text).toContain('得知他们之中没有恶魔');
+  expect(summarizeJournal(entries, { storyteller: true })[0]!.text).toContain('得知其中没有恶魔');
 });
 
 it('combines a Legion invalidation with its own nomination and vote without losing the casts', () => {
@@ -247,7 +248,7 @@ it('explains an execution that did not kill with its matching protection', () =>
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
   expect(rows).toHaveLength(1);
-  expect(rows[0]?.text).toContain('被处决，因1号魔鬼代言人的保护未死亡');
+  expect(rows[0]?.text).toContain('被处决，因1号魔鬼代言人的保护免于死亡');
   expect(summarizeJournal(entries.slice(1), { selfSeat: 2 })[0]?.text).not.toContain('魔鬼代言人');
 });
 
@@ -258,7 +259,7 @@ it('retains independent consequences and all five category facets when summarizi
     journalEntry(3, { type: 'effect.changed', role: 'poisoner', sourceSeat: 5, targetSeat: 2, kind: 'poisoned', state: 'active', effectId: 'effect' }, { actionId: 'poison', actorSeat: 5 }),
   ];
   const [row] = summarizeJournal(entries, { storyteller: true });
-  expect(row!.text).toBe('5号投毒者对2号的毒已施加。');
+  expect(row!.text).toBe('5号投毒者使2号中毒。');
   expect(row!.categories).toEqual(['ability', 'ruling', 'state']);
   expect(row!.entries).toHaveLength(3);
 });
@@ -271,13 +272,13 @@ it('deduplicates paired effect/status changes and merges unlinked dusk recoverie
     journalEntry(4, { type: 'status.changed', seat: 2, before: { drunk: false, poisoned: false }, after: { drunk: true, poisoned: false } }, { actionId: 'drink', actorSeat: 5 }),
     journalEntry(5, { type: 'action.resolved', role: 'sailor', abilityKey: 'drink', outcome: 'effective', targetSeat: 2 }, { actionId: 'drink', actorSeat: 5 }),
   ];
-  expect(summarizeJournal(active, { storyteller: true }).map(r => r.text)).toEqual(['5号水手对2号的醉酒效果已施加。']);
+  expect(summarizeJournal(active, { storyteller: true }).map(r => r.text)).toEqual(['5号水手与2号共饮，对方醉酒至下个黄昏。']);
 
   const duskClear = [
     journalEntry(6, { type: 'effect.changed', role: 'sailor', sourceSeat: 5, targetSeat: 2, kind: 'drunk', state: 'ended', effectId: 'e1' }),
     journalEntry(7, { type: 'status.changed', seat: 2, before: { drunk: true, poisoned: false }, after: { drunk: false, poisoned: false } }),
   ];
-  expect(summarizeJournal(duskClear, { storyteller: true }).map(r => r.text)).toEqual(['5号水手对2号的醉酒效果已结束，2号已醒酒。']);
+  expect(summarizeJournal(duskClear, { storyteller: true }).map(r => r.text)).toEqual(['5号水手的醉酒效果结束，2号已醒酒。']);
 });
 
 it('expands vote hands, consumed ghost votes and threshold inside combined nomination summaries', () => {
@@ -292,7 +293,7 @@ it('expands vote hands, consumed ghost votes and threshold inside combined nomin
     journalEntry(3, { type: 'vote.settled', nominator: 2, nominee: 7, votes: 3, threshold: 3, tied: false, invalidated: false, result: 'passed' }, { day: 1, phase: 'day' }),
   ];
   const [storyRow] = summarizeJournal(entries, { storyteller: true });
-  expect(storyRow!.text).toBe('2号提名7号，得3票（门槛3票）；1号、4号和5号举手赞成（4号消耗亡者票）。7号暂列处决候选。');
+  expect(storyRow!.text).toBe('2号提名7号。1号、4号和5号举手赞成（4号消耗亡者票），共3票（门槛3票），被提名者暂列处决候选。');
   const [selfRow] = summarizeJournal(entries, { selfSeat: 4 });
   expect(selfRow!.text).toContain('1号、你和5号举手赞成（你消耗亡者票）');
 });
@@ -310,7 +311,7 @@ it('links one redirected death to the original attack without inventing a death 
     journalEntry(6, { type: 'death.resolved', sourceSeat: 5, seat: 2, outcome: 'prevented', tags: ['demon-ability'], preventedBy: [{seat: 2, role: 'mayor'}] }, hit),
   ], { storyteller: true });
   expect(rows(1).map(row => row.text)).toEqual(['5号小恶魔袭击了2号镇长，1号代为死亡。']);
-  expect(rows(1, true)[0]!.text).toContain('士兵凭自身能力免于死亡');
+  expect(rows(1, true)[0]!.text).toContain('1号士兵代其承受袭击，凭自身能力免于死亡');
   expect(rows(3)).toHaveLength(2);
 });
 
@@ -321,8 +322,8 @@ it('retains the public concealed-vote notice only when the tally is unavailable'
   expect(rows).toHaveLength(1);
   expect(rows[0]!.entries).toHaveLength(2);
   expect(rows[0]!.text).toContain('得0票');
-  expect(rows[0]!.text).not.toContain('结算保密');
-  expect(summarizeJournal([notice], { selfSeat: 6 })[0]!.text).toContain('结算保密');
+  expect(rows[0]!.text).not.toContain('计票结果保密');
+  expect(summarizeJournal([notice], { selfSeat: 6 })[0]!.text).toContain('计票结果保密');
 });
 
 it('links the Harpy instruction to the original pair even if a private receipt arrived first', () => {
@@ -407,8 +408,8 @@ it('merges multi-step choices, role-change identity receipts, Vortox/Philosopher
     journalEntry(3, { type: 'choice.made', chooserSeat: 5, displayRole: 'gambler', choiceKind: 'role', selection: { role: 'imp' } }, gamblerAction),
     journalEntry(4, { type: 'action.resolved', role: 'gambler', abilityKey: 'gamble', outcome: 'noChange', targetSeat: 2 }, gamblerAction),
   ];
-  expect(summarizeJournal(personalJournalEntries(gamblerEntries, 5), { selfSeat: 5 })[0]!.text).toBe('你选择猜测2号是小恶魔。');
-  expect(summarizeJournal(gamblerEntries, { storyteller: true })[0]!.text).toBe('5号赌徒猜测2号是小恶魔，猜测正确，未造成死亡。');
+  expect(summarizeJournal(personalJournalEntries(gamblerEntries, 5), { selfSeat: 5 })[0]!.text).toBe('你猜测2号是小恶魔。');
+  expect(summarizeJournal(gamblerEntries, { storyteller: true })[0]!.text).toBe('5号赌徒猜测2号是小恶魔，判断正确。');
 
   const pitHagAction = { actionId: 'transform', actorSeat: 6 };
   const pitHagEntries = [
@@ -421,7 +422,7 @@ it('merges multi-step choices, role-change identity receipts, Vortox/Philosopher
   ];
   const pitHagRows = summarizeJournal(pitHagEntries, { storyteller: true });
   expect(pitHagRows).toHaveLength(1);
-  expect(pitHagRows[0]!.text).toContain('2号由厨师变为酒鬼（认知身份为占卜师）');
+  expect(pitHagRows[0]!.text).toContain('2号由厨师变为酒鬼，收到的身份是占卜师');
 
   const philoAction = { actionId: 'philo-div', actorSeat: 3 };
   const philoEntries = [
@@ -432,10 +433,10 @@ it('merges multi-step choices, role-change identity receipts, Vortox/Philosopher
     journalEntry(24, { type: 'action.resolved', role: 'fortuneteller', abilityKey: 'divination', outcome: 'ineffective', reason: 'vortox', referenceMessage: { type: 'demonAmongTwo', players: [{ seat: 2 }, { seat: 7 }], yes: true } }, philoAction),
   ];
   const [philoRow] = summarizeJournal(philoEntries, { storyteller: true });
-  expect(philoRow!.text).toContain('3号哲学家使用占卜师能力选择占卜2号和7号');
-  expect(philoRow!.text).toContain('，得知他们之中没有恶魔。');
+  expect(philoRow!.text).toContain('3号哲学家借占卜师的能力查验了2号和7号');
+  expect(philoRow!.text).toContain('，得知其中没有恶魔。');
   expect(philoRow!.text).not.toMatch(/涡流|实际告知|本应得知/);
-  expect(philoRow!.text).toContain('本次查验中7号陌客被视为小恶魔');
+  expect(philoRow!.text).toContain('本次查验中，7号陌客被视为小恶魔');
 });
 
 it('keeps multi-recipient evil recognition and demon bluffs readable without second-person pronoun leaks', () => {
@@ -455,7 +456,7 @@ it('keeps multi-recipient evil recognition and demon bluffs readable without sec
   expect(storyRows.map(row => row.text).join('')).not.toMatch(/你的|你是/);
 
   const demonPersonal = summarizeJournal(personalJournalEntries(entries, 5), { selfSeat: 5 });
-  expect(demonPersonal.map(r => r.text)).toEqual(['你得知，你的爪牙是2号和7号；伪装角色是厨师、僧侣、圣徒。']);
+  expect(demonPersonal.map(r => r.text)).toEqual(['你的爪牙是2号和7号，可伪装成厨师、僧侣、圣徒。']);
 });
 
 it.each([
@@ -468,15 +469,15 @@ it.each([
   const entries = [journalEntry(1, { type: 'action.started', role, abilityKey, mode: 'actual' }, { actionId: 'pending', actorSeat: 5 })];
   const [row] = summarizeJournal(entries, { storyteller: true });
   expect(row!.text).toContain('开始');
-  expect(row!.text).not.toMatch(/未造成死亡|不予处决|本夜未让|触发首次免死|收到假邪恶互认/);
+  expect(row!.text).not.toMatch(/无人因此死亡|不予处决|裁定5号修补匠存活|首次面临死亡时假死|收到假邪恶互认/);
 });
 
 it.each([
-  ['gossip', 'death', 'noChange', '未造成死亡'],
-  ['tinker', 'death', 'noChange', '本夜未让'],
+  ['gossip', 'death', 'noChange', '无人因此死亡'],
+  ['tinker', 'death', 'noChange', '裁定5号修补匠存活'],
   ['cerenovus', 'madness', 'noChange', '不予处决'],
   ['cerenovus', 'madness', 'scheduled', '立即执行处决'],
-  ['zombuul', 'surviveFirstDeath', 'effective', '触发首次免死'],
+  ['zombuul', 'surviveFirstDeath', 'effective', '首次面临死亡时假死'],
 ] as const)('summarizes a resolved %s %s action from its recorded %s outcome', (role, abilityKey, outcome, expected) => {
   const action = { actionId: 'complete', actorSeat: 5 };
   const entries = [

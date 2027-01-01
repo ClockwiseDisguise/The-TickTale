@@ -1,5 +1,5 @@
 import type { JournalEntry } from '@ticktale/core';
-import { assignmentChoices, seatName, subject, type JournalReader } from '../summaryText';
+import { assignmentChoices, subject, survivalClause, type JournalReader } from '../summaryText';
 import { deathOutcomeClause, eventOf, eventsOf, makeRow, type JournalSummary } from './shared';
 
 /** A redirected attack is one event for the reader, even though the target runs a nested ability. */
@@ -20,10 +20,13 @@ export function redirectedAttack(attack: JournalEntry[], redirect: JournalEntry[
     'attack.declared', 'ruling.made', 'death.resolved', 'life.changed'].includes(entry.event.type))) return;
   const attacker = subject(choice.chooserSeat, choice.displayRole, reader);
   const target = subject(blocked.seat, transfer.role, reader);
-  const replacement = seatName(substitute.seat, reader);
+  const ownProtection = substitute.preventedBy?.find(item => item.seat === substitute.seat);
+  const replacement = subject(substitute.seat, ownProtection?.role, reader);
   const result = substitute.outcome === 'killed' && !substitute.bypassedPreventions?.length
     ? `${replacement}代为死亡`
-    : `死亡转移给${replacement}，${deathOutcomeClause(substitute, blocked.sourceSeat, reader, true)}`;
+    : substitute.outcome === 'prevented'
+      ? `${replacement}代其承受袭击，${survivalClause(substitute, reader)}`
+      : deathOutcomeClause(substitute, blocked.sourceSeat, reader, true);
   return `${attacker}袭击了${target}，${result}。`;
 }
 
@@ -71,7 +74,8 @@ export function foldActionOutcomes(rows: JournalSummary[]): JournalSummary[] {
     // before the private ruling. Fold on the facts already visible to this reader.
     if (previous && samePeriod(previous) && first.event.type === 'ability.announced'
       && first.event.text === '恐惧之灵选择了一名新玩家。'
-      && previous.entries.some(({ event }) => event.type === 'choice.made' && event.displayRole === 'fearmonger')) {
+      && previous.entries.some(({ actionId, event }) => (!id || !actionId || actionId === id)
+        && event.type === 'choice.made' && event.displayRole === 'fearmonger')) {
       output[output.length - 1] = makeRow([...previous.entries, ...row.entries], previous.text);
       continue;
     }

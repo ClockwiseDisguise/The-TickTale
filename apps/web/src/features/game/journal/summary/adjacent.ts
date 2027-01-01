@@ -1,10 +1,9 @@
 import type { JournalEntry, JournalEvent } from '@ticktale/core';
 import { tableDuplicate } from '../../table-extras/summary';
 import { verdictReasonText } from '@ticktale/characters/journal-text';
-import { journalRoleName } from '../journalRendering';
-import { joinNames, joinSubjects, seatName, voteSettledText, type JournalReader } from '../summaryText';
+import { joinNames, joinSubjects, seatName, survivalClause, voteSettledText, type JournalReader } from '../summaryText';
 import {
-  eventOf, eventsOf, makeRow, protectionNames, selectedMessageTargets,
+  eventOf, eventsOf, makeRow,
   type JournalSummary,
 } from './shared';
 import { matchesAssignmentReceipt, redirectedAttack } from './folds';
@@ -12,6 +11,16 @@ import { summarizeEffectsAndStatuses, summarizePrivateStates } from './effects';
 import { actionSummary } from './action/actionSummary';
 
 function renderDawnRow(entries: readonly JournalEntry[], reader: JournalReader): string {
+  const changes = eventsOf(entries, 'life.announced');
+  if (new Set(changes.map(change => change.seat)).size !== changes.length) {
+    const seen = new Set<number>();
+    const clauses = changes.map(({ seat, alive }) => {
+      const again = seen.has(seat);
+      seen.add(seat);
+      return joinSubjects([seat], reader) + (again && !alive ? '再次' : '') + (alive ? '复活' : '死亡');
+    });
+    return `天亮了，昨夜${clauses.join('，')}。`;
+  }
   const deaths = entries.flatMap(entry => entry.event.type === 'life.announced' && !entry.event.alive ? [entry.event.seat] : []);
   const revivals = entries.flatMap(entry => entry.event.type === 'life.announced' && entry.event.alive ? [entry.event.seat] : []);
   const clauses = [
@@ -141,7 +150,7 @@ const appearedDeadExecutionRule: AdjacentRule = ({ combined, previous, row, curr
     const includeTransition = transition?.day === current.day && transition.phase === current.phase
       && transition.event.type === 'life.changed' && !transition.event.alive && transition.event.seat === event.seat;
     const facts = combined.splice(includeTransition ? -2 : -1).flatMap(item => item.entries);
-    combined.push(makeRow([...facts, ...row.entries], `${seatName(event.seat, reader)}被处决，首次死亡后仍然存活，对外显示为死亡。`));
+    combined.push(makeRow([...facts, ...row.entries], `${seatName(event.seat, reader)}被处决后假死，实际仍然存活。`));
     return true;
   }
   return false;
@@ -170,10 +179,8 @@ const protectedExecutionRule: AdjacentRule = ({ combined, previous, row, prior, 
     && previous.entries.every(({ event }) => ['death.resolved', 'action.started', 'action.resolved', 'rule.applied', 'ruling.made'].includes(event.type))
     && prior.event.type === 'death.resolved' && prior.event.outcome === 'prevented' && prior.event.tags.includes('execution')
     && prior.event.seat === event.seat && prior.event.preventedBy?.length) {
-    const protection = prior.event.preventedBy.length === 1 && prior.event.preventedBy[0]!.seat === event.seat
-      ? journalRoleName(prior.event.preventedBy[0]!.role) : protectionNames(prior.event, reader);
     combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries],
-      `${seatName(event.seat, reader)}被处决，因${protection}的保护未死亡。`);
+      `${seatName(event.seat, reader)}被处决，${survivalClause(prior.event, reader)}。`);
     return true;
   }
   return false;
@@ -285,7 +292,7 @@ const slayerDeclarationRule: AdjacentRule = ({ combined, row, current, event, re
       || (fact.type === 'action.started' || fact.type === 'action.resolved') && fact.abilityKey === 'shot');
   const facts = linked ? combined.splice(index + 1, 1)[0]!.entries : [];
   const text = claim.text.replace(/。$/u, '') + (event.died
-    ? event.actor === event.target ? '，自己死亡。' : '，对方死亡。' : '，无事发生。');
+    ? event.actor === event.target ? '，自己死亡。' : '，对方死亡。' : '，无人死亡。');
   combined[index] = makeRow([...claim.entries, ...facts, ...row.entries], text);
   return true;
 };
@@ -308,8 +315,10 @@ const unlinkedEffectMergeRule: AdjacentRule = ({ combined, previous, row, curren
     const effects = eventsOf(previous.entries, 'effect.changed');
     const canMergeEffect = event.type === 'effect.changed' && effects.length > 0
       && effects[0]!.sourceSeat === event.sourceSeat && effects[0]!.role === event.role
-      && effects[0]!.kind === event.kind && effects[0]!.state === event.state;
-    const canMergeStatus = event.type === 'status.changed' && effects.some(eff => eff.targetSeat === event.seat);
+      && effects[0]!.kind === event.kind && effects[0]!.state === event.state && effects[0]!.key === event.key
+      && effects[0]!.prevented === event.prevented && !effects.some(effect => effect.targetSeat === event.targetSeat);
+    const canMergeStatus = event.type === 'status.changed' && effects.some(eff => !eff.prevented && eff.targetSeat === event.seat
+      && event.before[eff.kind] !== event.after[eff.kind] && event.after[eff.kind] === (eff.state === 'active'));
     if (canMergeEffect || canMergeStatus) {
       const mergedEntries = [...previous.entries, ...row.entries];
       combined[combined.length - 1] = makeRow(mergedEntries, summarizeEffectsAndStatuses(mergedEntries, reader).join(''));
@@ -324,7 +333,7 @@ const unlinkedPrivateStateMergeRule: AdjacentRule = ({ combined, previous, row, 
   if (!current.actionId && !prior.actionId && event.type === 'privateState.changed'
     && previous.entries.every(item => !item.actionId && item.event.type === 'privateState.changed'
       && item.event.ownerSeat === event.ownerSeat && item.event.role === event.role
-      && item.event.key === event.key && item.event.state === event.state)) {
+      && item.event.key === event.key && item.event.state === event.state && item.event.targetSeat !== event.targetSeat)) {
     const mergedEntries = [...previous.entries, ...row.entries];
     combined[combined.length - 1] = makeRow(mergedEntries, summarizePrivateStates(mergedEntries, reader).join(''));
     return true;
@@ -343,18 +352,6 @@ const actionIdentityReceiptRule: AdjacentRule = ({ combined, previous, row, curr
     // 身份通知到达时已完成换角。重排原行动仍应使用发起时的座次。
     const original = readerAt(previous.entries[0]!.seq);
     combined[combined.length - 1] = makeRow(mergedEntries, actionSummary(mergedEntries, history, { ...original, selfSeat: undefined }));
-    return true;
-  }
-  return false;
-};
-
-// 7. Drop redundant Fortune Teller choice-only row when immediately followed by its demonAmongTwo receipt:
-const demonAmongTwoRule: AdjacentRule = ({ combined, previous, row, event }) => {
-  if (event.type === 'information.received' && event.actualMessage.type === 'demonAmongTwo'
-    && previous.entries.every(item => item.event.type === 'choice.made' || item.event.type === 'action.started')
-    && previous.entries.some(item => item.event.type === 'choice.made' && item.event.chooserSeat === event.recipientSeat
-      && selectedMessageTargets([item.event], event.actualMessage))) {
-    combined[combined.length - 1] = makeRow([...previous.entries, ...row.entries], row.text);
     return true;
   }
   return false;
@@ -387,7 +384,6 @@ const adjacentRules: readonly AdjacentRule[] = [
   unlinkedEffectMergeRule,
   unlinkedPrivateStateMergeRule,
   actionIdentityReceiptRule,
-  demonAmongTwoRule,
 ];
 
 export function combineAdjacentRows(rows: JournalSummary[], readerAt: (seq: number) => JournalReader, history: readonly JournalEntry[]): JournalSummary[] {

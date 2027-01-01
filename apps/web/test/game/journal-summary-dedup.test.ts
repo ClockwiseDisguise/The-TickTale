@@ -129,7 +129,7 @@ it('retains poisoning consequences when a cross-seat warning shares the action',
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
   expect(rows).toHaveLength(1);
-  expect(rows[0]!.text).toContain('对2号的毒已施加');
+  expect(rows[0]!.text).toContain('1号寡妇使2号中毒');
   expect(rows[0]!.text).toContain('5号得知');
   expect(rows[0]!.text).not.toContain('5号寡妇');
   expect(rows[0]!.entries).toHaveLength(5);
@@ -216,7 +216,7 @@ it('places the red herring setup before the divination summary from the same act
   const rows = summarizeJournal(entries, { storyteller: true });
   expect(rows).toHaveLength(2);
   expect(rows[0]!.text).toContain('占卜干扰项');
-  expect(rows[1]!.text).toContain('占卜3号和4号');
+  expect(rows[1]!.text).toContain('查验了3号和4号');
   expect(rows.flatMap(row => row.entries).map(entry => entry.id).sort()).toEqual(entries.map(entry => entry.id).sort());
 });
 
@@ -248,7 +248,7 @@ it.each([false, true])('summarizes a choice interrupted by its public announceme
   const live = summarizeJournal([entries[1]!, notice], { storyteller: true });
   expect(live.map(row => row.text)).toEqual(rows.map(row => row.text));
   expect(rows[0]!.text).toMatch(/11号.*恐惧之灵.*选择了5号。$/);
-  expect(summarizeJournal([notice], { selfSeat: 6 }).map(row => row.text)).toEqual(['恐惧之灵选择了一名新玩家。']);
+  expect(summarizeJournal([notice], { selfSeat: 6 }).map(row => row.text)).toEqual(['恐惧之灵选定了新的目标。']);
 });
 
 it.each([['witch', 'curse'], ['fearmonger', 'fear'], ['devilsadvocate', 'protect-execution'], ['poisoner', 'poison']])(
@@ -276,7 +276,7 @@ it('keeps failures, delayed effects, genuine madness rulings and separate action
   ];
   const rows = summarizeJournal(entries, { storyteller: true });
   expect(rows).toHaveLength(3);
-  expect(rows[0]!.text).toContain('无效');
+  expect(rows[0]!.text).toBe('6号女巫因醉酒或中毒未能诅咒5号。');
   expect(rows[1]!.text).toContain('后续夜晚结算');
   expect(rows[2]!.text).toContain('处决');
 });

@@ -185,7 +185,7 @@ it('骗人精的裁定只进说书人记录，玩家日志保留实收值', asyn
   const self = journalEntriesFor(journal, { kind: 'player', seat: 1 });
   const own = summarizeJournal([...self], { selfSeat: 1, seatNames }).map(row => row.text).join('');
   const truth = summarizeJournal([...journal.entries], { storyteller: true, seatNames }).map(row => row.text).join('');
-  expect(own).toContain('邻座中没有邪恶玩家');
+  expect(own).toContain('相邻的存活玩家中没有邪恶玩家');
   expect(own + JSON.stringify(self)).not.toMatch(/骗人精|fibbin|错误信息|本次能力失效/);
   expect(truth).toContain('骗人精');
 });

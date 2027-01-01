@@ -1,7 +1,8 @@
 import { tableInformationCause } from '../../table-extras/information';
 import type { JournalCategory, JournalEntry, JournalEvent } from '@ticktale/core';
 import { journalRoleName } from '../journalRendering';
-import { compactEntry, seatName, seatShowsRole, selfProtection, subject, type JournalReader } from '../summaryText';
+import { compactEntry, subject, type JournalReader } from '../summaryText';
+export { deathOutcomeClause, protectionNames } from '../summaryText';
 
 export interface JournalSummary {
   id: string;
@@ -74,7 +75,7 @@ export function actorSubjectWithSource(
     return { who: roleOverride, roleOverride, simulated: true };
   }
   if (!simulated && sameOwner && start?.sourceRole && start.sourceRole !== start.role && seat !== reader.selfSeat) {
-    const roleOverride = `${subject(seat, start.sourceRole, reader)}使用${journalRoleName(start.role)}能力`;
+    const roleOverride = `${subject(seat, start.sourceRole, reader)}借${journalRoleName(start.role)}的能力`;
     return { who: roleOverride, roleOverride, simulated: false };
   }
   return { who: subject(seat, displayRole ?? start?.role, reader), simulated };
@@ -90,7 +91,7 @@ export function informationActor(entry: JournalEntry & { event: EventOf<'informa
   const state = tableInformationCause(result?.reason) ?? historicalMalady(history, recipientSeat, entry.seq)
     ?? (result?.outcome === 'ineffective' && result.reason !== 'vortox' && !actor.simulated ? '本次能力失效' : undefined);
   if (!state) return actor;
-  const who = actor.who + state + '，';
+  const who = actor.who + (state === '醉酒' || state === '中毒' || state === '既醉酒又中毒' ? '在' + state + '时' : state + '，');
   return { ...actor, who, roleOverride: who };
 }
 
@@ -99,52 +100,10 @@ export function impairmentCauseText(
   result: EventOf<'action.resolved'> | undefined,
   malady: string | undefined,
 ): string {
-  if (start?.mode === 'simulated' || result?.reason === 'simulated') return '因属于模拟行动';
-  if (malady) return `因当时${malady}`;
+  if (start?.mode === 'simulated' || result?.reason === 'simulated') return '因模拟行动';
+  if (malady) return `因${malady}`;
   if (result?.reason === 'impaired') return '因醉酒或中毒';
   return '因能力失效';
-}
-
-export function protectionNames(death: EventOf<'death.resolved'>, reader: JournalReader) {
-  if (death.tags.includes('demon-ability') && death.preventedBy?.length === 1
-    && ['summoner', 'pithag'].includes(death.preventedBy[0]!.role)) return '说书人按造魔规则';
-  return death.preventedBy?.map(p => {
-    if (p.seat === null) return '说书人的' + journalRoleName(p.role);
-    if (p.role === 'princess' && seatShowsRole(reader, p.seat, 'cannibal'))
-      return seatName(p.seat, reader) + '继承的公主能力';
-    return subject(p.seat, p.role, reader);
-  }).join('、');
-}
-
-export function deathOutcomeClause(
-  death: EventOf<'death.resolved'>,
-  actorSeat: number | undefined,
-  reader: JournalReader,
-  inlineAfterChoice: boolean,
-): string {
-  const person = seatName(death.seat, reader);
-  const protections = protectionNames(death, reader);
-  const bypassed = death.bypassedPreventions?.map(p => (p.seat === null ? '说书人的' + journalRoleName(p.role) : subject(p.seat, p.role, reader))).join('、');
-  if (death.outcome === 'prevented') {
-    if (death.preventedBy?.length === 1 && death.preventedBy[0]!.seat === death.seat) {
-      return selfProtection(death.seat, death.preventedBy[0]!.role, reader);
-    }
-    return `${person}的死亡被${protections || '保护'}阻止`;
-  }
-  if (death.outcome === 'noChange') {
-    return inlineAfterChoice ? `${person}未因此死亡` : `针对${person}的行动未造成新的死亡`;
-  }
-  if (death.hostSeat !== undefined) return `${person}因宿主${seatName(death.hostSeat, reader)}死亡而一同死亡`;
-  if (inlineAfterChoice && death.sourceSeat === actorSeat) {
-    return `${person}死亡${bypassed ? `（穿透了${bypassed}的保护）` : ''}`;
-  }
-  if (death.sourceSeat === null && death.tags.includes('pierce') && !death.tags.includes('execution')) {
-    return `${person}被说书人裁定死亡${bypassed ? `，穿透了${bypassed}的保护` : ''}`;
-  }
-  if (death.sourceSeat === death.seat) {
-    return `${person}因自身能力死亡${bypassed ? `，穿透了${bypassed}的保护` : ''}`;
-  }
-  return `${person}${death.sourceSeat === null ? '' : `因${seatName(death.sourceSeat, reader)}的行动`}死亡${bypassed ? `，穿透了${bypassed}的保护` : ''}`;
 }
 
 export function ownerOf(entry: JournalEntry): number | undefined {

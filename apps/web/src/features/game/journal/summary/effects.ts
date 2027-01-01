@@ -1,7 +1,8 @@
 import type { JournalEntry } from '@ticktale/core';
+import { effectClause, privateStateClause } from '@ticktale/characters/journal-text';
 import { journalRoleName } from '../journalRendering';
 import {
-  changedStatus, factionName, joinNames, seatName, sentence, subject, type JournalReader,
+  changedStatus, factionName, identityClause, joinList, joinNames, seatName, sentence, subject, type JournalReader,
 } from '../summaryText';
 import { actorSubjectWithSource, eventsOf, type EventOf } from './shared';
 
@@ -12,12 +13,12 @@ export function summarizeEffectsAndStatuses(
   const effects = eventsOf(entries, 'effect.changed');
   const statuses = eventsOf(entries, 'status.changed');
   const out: string[] = [];
-  const handledStatusSeats = new Set<number>();
+  const handled = new Set<EventOf<'status.changed'>>();
 
   // Group multi-target effects sharing the same source, role, kind, and state (e.g. Minstrel mass drunkenness).
   const groups = new Map<string, EventOf<'effect.changed'>[]>();
   for (const effect of effects) {
-    const key = `${effect.sourceSeat}:${effect.role}:${effect.kind}:${effect.prevented ? 'prevented' : effect.state}`;
+    const key = `${effect.sourceSeat}:${effect.role}:${effect.kind}:${effect.key ?? ''}:${effect.prevented ? 'prevented' : effect.state}`;
     const list = groups.get(key) ?? [];
     list.push(effect);
     groups.set(key, list);
@@ -31,69 +32,38 @@ export function summarizeEffectsAndStatuses(
       : reader.storyteller && source?.type === 'action.started' && source.sourceRole !== first.role
         ? actorSubjectWithSource(first.sourceSeat, first.role, source, reader).who
         : subject(first.sourceSeat, first.role, reader);
-    const kindLabel = first.kind === 'drunk' ? '醉酒效果' : '毒';
-    if (first.prevented) {
-      out.push(`${joinNames(group.map(effect => effect.targetSeat), reader)}免于${first.kind === 'drunk' ? '醉酒' : '中毒'}。`);
-      continue;
+    const targets = group.map(effect => effect.targetSeat);
+    const labels = joinNames(targets, reader);
+    const recovered: number[] = [];
+    // Match one actual transition, never all changes to the same seat. Expiry alone
+    // does not mean a player recovered (another source may still be active).
+    for (const effect of group) {
+      if (effect.prevented || effect.state === 'suspended') continue;
+      const kind = effect.kind;
+      const other = kind === 'drunk' ? 'poisoned' : 'drunk';
+      const change = statuses.find(s => !handled.has(s) && s.seat === effect.targetSeat
+        && s.before.alive === s.after.alive && s.before[other] === s.after[other]
+        && s.before[kind] !== s.after[kind] && s.after[kind] === (effect.state === 'active'));
+      if (!change) continue;
+      handled.add(change);
+      if (effect.state === 'ended') recovered.push(effect.targetSeat);
     }
-    if (group.length === 1) {
-      const target = first.targetSeat;
-      const matchingStatus = statuses.find(s => s.seat === target);
-      if (first.state === 'active' && matchingStatus) {
-        const onlySameMaladyActivated =
-          (first.kind === 'drunk' && !matchingStatus.before.drunk && matchingStatus.after.drunk && matchingStatus.before.poisoned === matchingStatus.after.poisoned && matchingStatus.before.alive === matchingStatus.after.alive) ||
-          (first.kind === 'poisoned' && !matchingStatus.before.poisoned && matchingStatus.after.poisoned && matchingStatus.before.drunk === matchingStatus.after.drunk && matchingStatus.before.alive === matchingStatus.after.alive);
-        if (onlySameMaladyActivated) handledStatusSeats.add(target);
-      }
-      if (first.state === 'ended' && matchingStatus) {
-        const onlySameMaladyCleared =
-          (first.kind === 'drunk' && matchingStatus.before.drunk && !matchingStatus.after.drunk && matchingStatus.before.poisoned === matchingStatus.after.poisoned && matchingStatus.before.alive === matchingStatus.after.alive) ||
-          (first.kind === 'poisoned' && matchingStatus.before.poisoned && !matchingStatus.after.poisoned && matchingStatus.before.drunk === matchingStatus.after.drunk && matchingStatus.before.alive === matchingStatus.after.alive);
-        if (onlySameMaladyCleared) {
-          handledStatusSeats.add(target);
-          const recovery = first.kind === 'drunk' ? '已醒酒' : '已解毒';
-          out.push(first.sourceSeat === target ? `${sourceWho}${recovery}。`
-            : `${sourceWho}对${seatName(target, reader)}的${kindLabel}已结束，${seatName(target, reader)}${recovery}。`);
-          continue;
-        }
-      }
-      if (first.key === 'village-idiot-extra' && first.state === 'active') {
-        const grant = source?.type === 'action.started' && source.sourceRole !== first.role ? `${sourceWho}时，` : '';
-        out.push(`${grant}说书人指定${seatName(target, reader)}持续醉酒。`);
-      } else if (first.sourceSeat === target && first.state === 'active') {
-        out.push(`${sourceWho}${first.kind === 'drunk' ? '醉酒' : '中毒'}了。`);
-      } else out.push(`${sourceWho}对${seatName(target, reader)}的${kindLabel}${{ active: '已施加', suspended: '暂时失效', ended: '已结束' }[first.state]}。`);
+    if (!first.prevented && first.state === 'active' && first.key === 'village-idiot-extra') {
+      const grant = source?.type === 'action.started' && source.sourceRole && source.sourceRole !== first.role ? `${sourceWho}时，` : '';
+      out.push(`${grant}说书人指定${labels}持续醉酒。`);
+    } else if (!first.prevented && first.state === 'active' && first.key === 'interaction.alchemist-organ-grinder' && group.length > 1) {
+      out.push(`炼金术士与街头风琴手的相克使${labels}同时醉酒。`);
     } else {
-      const targets = group.map(item => item.targetSeat);
-      for (const seat of targets) {
-        const matchingStatus = statuses.find(s => s.seat === seat);
-        if (!matchingStatus) continue;
-        const simpleChange = matchingStatus.before.alive === matchingStatus.after.alive
-          && (first.kind === 'drunk' ? matchingStatus.before.poisoned === matchingStatus.after.poisoned : matchingStatus.before.drunk === matchingStatus.after.drunk);
-        if (simpleChange) handledStatusSeats.add(seat);
-      }
-      if (first.key === 'interaction.alchemist-organ-grinder' && first.state === 'active') {
-        out.push(`炼金术士与街头风琴手的相克使${joinNames(targets, reader)}同时醉酒。`);
-      } else if (first.state === 'active') {
-        out.push(`${sourceWho}使${joinNames(targets, reader)}${first.kind === 'drunk' ? '醉酒' : '中毒'}。`);
-      } else if (first.state === 'ended') {
-        const recovered = targets.filter(seat => statuses.some(s => s.seat === seat && (first.kind === 'drunk' ? s.before.drunk && !s.after.drunk : s.before.poisoned && !s.after.poisoned)));
-        const recoveryTail = recovered.length === targets.length
-          ? `，${recovered.length > 2 ? '上述玩家' : joinNames(recovered, reader)}${first.kind === 'drunk' ? '已醒酒' : '已解毒'}`
-          : recovered.length > 0
-            ? `，其中${joinNames(recovered, reader)}${first.kind === 'drunk' ? '已醒酒' : '已解毒'}`
-            : '';
-        out.push(`${sourceWho}对${joinNames(targets, reader)}的${kindLabel}已结束${recoveryTail}。`);
-      } else {
-        out.push(`${sourceWho}对${joinNames(targets, reader)}的${kindLabel}暂时失效。`);
-      }
+      const self = targets.length === 1 && first.sourceSeat === first.targetSeat;
+      const all = recovered.length === targets.length;
+      const clause = effectClause(first, sourceWho, labels, self, all);
+      const partial = recovered.length && !all ? `，其中${joinNames(recovered, reader)}${first.kind === 'drunk' ? '已醒酒' : '已解毒'}` : '';
+      out.push(sentence(clause + partial));
     }
   }
 
-  for (const statusEntry of entries) {
-    if (statusEntry.event.type !== 'status.changed') continue;
-    if (handledStatusSeats.has(statusEntry.event.seat)) continue;
-    out.push(sentence(changedStatus(statusEntry.event, reader)));
+  for (const status of statuses) {
+    if (!handled.has(status)) out.push(sentence(changedStatus(status, reader)));
   }
   return out;
 }
@@ -104,7 +74,7 @@ export function summarizePrivateStates(entries: readonly JournalEntry[], reader:
   const [ended, active] = states;
   if (states.length === 2 && ended?.key === 'master' && ended.state === 'ended'
     && active?.key === 'master' && active.state === 'active' && ended.ownerSeat === active.ownerSeat && ended.role === active.role) {
-    const verb = ended.targetSeat === active.targetSeat ? '继续选择' : '改选';
+    const verb = ended.targetSeat === active.targetSeat ? '继续以' : '改选';
     return [`${subject(active.ownerSeat, active.role, reader)}${verb}${seatName(active.targetSeat, reader)}为主人。`];
   }
   const groups = new Map<string, EventOf<'privateState.changed'>[]>();
@@ -117,15 +87,10 @@ export function summarizePrivateStates(entries: readonly JournalEntry[], reader:
   const out: string[] = [];
   for (const group of groups.values()) {
     const first = group[0]!;
-    const targets = joinNames(group.map(item => item.targetSeat), reader);
-    if (first.key === 'protection') {
-      const label = first.role === 'devilsadvocate' ? '处决保护' : '保护';
-      out.push(first.state === 'active'
-        ? `${subject(first.ownerSeat, first.role, reader)}为${targets}施加了${label}。`
-        : `${subject(first.ownerSeat, first.role, reader)}对${targets}的${label}已结束。`);
-    } else {
-      out.push(`${targets}${first.state === 'active' ? '成为' : '不再是'}${subject(first.ownerSeat, first.role, reader)}的主人。`);
-    }
+    const owner = subject(first.ownerSeat, first.role, reader);
+    const targets = joinList(group.map(item => item.targetSeat === item.ownerSeat && item.state === 'active'
+      ? '自己' : seatName(item.targetSeat, reader)));
+    out.push(sentence(privateStateClause(first, owner, targets)));
   }
   return out;
 }
@@ -143,13 +108,10 @@ export function summarizeIdentityAndAlignment(entries: readonly JournalEntry[], 
     const receipt = identityReceipts.findLast(item => item.recipientSeat === seat);
     const disguise = receipt && receipt.actualMessage.type === 'identity' && idChange && receipt.actualMessage.role !== idChange.after
       ? journalRoleName(receipt.actualMessage.role) : undefined;
-    const informedNote = receipt
-      ? (disguise ? `，认知身份为${disguise}` : '，已获知新身份')
-      : '';
-    if (idChange && alignChange) {
-      out.push(`${seatName(seat, reader)}由${journalRoleName(idChange.before)}变为${journalRoleName(idChange.after)}（阵营转为${factionName(alignChange.after)}${informedNote}）。`);
-    } else if (idChange) {
-      out.push(`${seatName(seat, reader)}由${journalRoleName(idChange.before)}变为${journalRoleName(idChange.after)}${informedNote ? `（${informedNote.slice(1)}）` : ''}。`);
+    const informedNote = receipt ? (disguise ? `，收到的身份是${disguise}` : '，已获知新身份') : '';
+    if (idChange) {
+      const alignment = alignChange ? `，转为${factionName(alignChange.after)}阵营` : '';
+      out.push(`${identityClause(idChange, reader)}${alignment}${informedNote}。`);
     } else if (alignChange) {
       out.push(`${seatName(seat, reader)}由${factionName(alignChange.before)}转为${factionName(alignChange.after)}${informedNote}。`);
     }

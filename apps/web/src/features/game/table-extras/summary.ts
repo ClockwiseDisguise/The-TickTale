@@ -13,7 +13,7 @@ export function visitSummary(receipt: Receipt, choices: Choice[], prefix: string
   const target = refusalTarget(receipt);
   const choice = choices.length === 1 && choices[0];
   if (target && choice && 'seats' in choice.selection && choice.selection.seats[0] === target)
-    return prefix + '，得知对方拒绝了拜访。';
+    return prefix + '，对方拒绝了拜访。';
 }
 
 /** 仅折叠相邻且目标一致的原选与公开结果。保留两条底层事件供筛选与详情使用。 */

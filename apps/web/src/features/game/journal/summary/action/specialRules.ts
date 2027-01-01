@@ -1,6 +1,7 @@
 import { rolesAt } from '../../journalOpening';
 import { journalRoleName } from '../../journalRendering';
-import { factionName, groupAnswer, joinSubjects, seatName } from '../../summaryText';
+import { groupAnswer } from '@ticktale/characters/journal-text';
+import { factionName, joinSubjects, seatName } from '../../summaryText';
 import { deathOutcomeClause, eventOf, eventsOf } from '../shared';
 import type { ActionRule } from './context';
 
@@ -31,7 +32,7 @@ const plannedActionRule: ActionRule = ({ reader, result, entries, actorWho, acto
   if (role === 'xionghaizi' && abilityKey === 'mischief' && outcome === 'scheduled')
     return `${actorWho}选择了${chosen}，令其在下个黄昏前获得错误信息。`;
   if (role === 'niangjiushi' && abilityKey === 'brew' && replies.length) {
-    const values = replies.map(reply => reply.optionLabel ?? groupAnswer(reply.value, reader) ?? journalRoleName(String(reply.value)));
+    const values = replies.map(reply => groupAnswer(reply, seat => seatName(seat, reader)) ?? journalRoleName(String(reply.value)));
     return `${actorWho}为${chosen}下次获得的信息拟定了「${values.join('、')}」${outcome === 'scheduled' ? '' : '，本次未生效'}。`;
   }
 };
@@ -48,7 +49,7 @@ const mandatoryPassRule: ActionRule = ctx => {
 const surviveFirstDeathRule: ActionRule = ctx => {
   const { start, result, reader, actorWho } = ctx;
   if (start?.abilityKey === 'surviveFirstDeath' && result?.outcome === 'effective' && reader.selfSeat === undefined) {
-    return `${actorWho}触发首次免死，暗中保持存活并在场面上表现为死亡。`;
+    return `${actorWho}首次面临死亡时假死，实际仍然存活。`;
   }
   return undefined;
 };
@@ -73,11 +74,11 @@ const gossipDeathRule: ActionRule = ctx => {
     const deaths = eventsOf(entries, 'death.resolved');
     if (deaths.length) {
       const clauses = deaths.map(death => deathOutcomeClause(death, actorSeat, reader, true));
-      return `${actorWho}因今日公开声明属实，造成${clauses.join('；')}。`.replace('造成', deaths[0]!.outcome === 'killed' ? '使' : '触发死亡结算，');
+      return `${actorWho}的公开声明属实，${clauses.join('，')}。`;
     }
     return malady
-      ? `${actorWho}结算今日公开声明，因当时${malady}未造成死亡。`
-      : `${actorWho}今日公开声明不成立，本夜未造成死亡。`;
+      ? `${actorWho}因${malady}未能使人死亡。`
+      : `${actorWho}的公开声明不成立，无人因此死亡。`;
   }
   return undefined;
 };
@@ -88,7 +89,7 @@ const tinkerDeathRule: ActionRule = ctx => {
     const death = eventOf(entries, 'death.resolved');
     if (death?.outcome === 'killed') return `说书人裁定${actorWho}因自身能力死亡。`;
     if (death?.outcome === 'prevented') return `说书人裁定${actorWho}触发死亡，${deathOutcomeClause(death, actorSeat, reader, false)}。`;
-    return `说书人本夜未让${actorWho}死亡。`;
+    return `说书人裁定${actorWho}存活。`;
   }
   return undefined;
 };
@@ -104,7 +105,7 @@ const virginNominationRule: ActionRule = ctx => {
       return `${nominator}首次提名${actorWho}，${cause}，能力已消耗且未触发处决。`;
     }
     if (result?.reason === 'notTownsfolk') {
-      return `${nominator}首次提名${actorWho}，因${nominator}未被视为镇民，能力已消耗且提名照常进行。`;
+      return `${nominator}首次提名${actorWho}，未被视为镇民。提名照常进行，能力已消耗。`;
     }
   }
   return undefined;
@@ -171,7 +172,7 @@ const madnessRulingRule: ActionRule = ctx => {
       : `说书人核对了${targetName}当时的言论，未处决该玩家。`;
     return result?.outcome === 'scheduled'
       ? `说书人裁定${targetName}违背${journalRoleName(start.role)}的疯狂约束，立即执行处决。`
-      : `说书人审核了${targetName}的疯狂表现，裁定不予处决。`;
+      : `说书人核对了${targetName}的疯狂表现，决定不予处决。`;
   }
   return undefined;
 };
@@ -183,7 +184,7 @@ const cerenovusMadnessReceiptRule: ActionRule = ctx => {
   if (start?.abilityKey === 'madness' && choiceEvents.length && madnessReceipt?.actualMessage.type === 'madness' && reader.selfSeat !== madnessReceipt.recipientSeat) {
     const targetLabel = seatName(madnessReceipt.recipientSeat, reader);
     const madRole = journalRoleName(madnessReceipt.actualMessage.role);
-    return `${actorWho}要求${targetLabel}疯狂地证明自己是${madRole}（持续至第${madnessReceipt.actualMessage.untilDawn}天黎明）。`;
+    return `${actorWho}要求${targetLabel}疯狂地证明自己是${madRole}，直到第${madnessReceipt.actualMessage.untilDawn}天黎明。`;
   }
   return undefined;
 };
@@ -197,8 +198,8 @@ const exorciseCrossSeatNoticeRule: ActionRule = ctx => {
   if (start?.abilityKey === 'exorcise' && result?.outcome === 'effective' && crossPlayerRoleReceipt && reader.selfSeat !== crossPlayerRoleReceipt.recipientSeat) {
     const targetLabel = seatName(crossPlayerRoleReceipt.recipientSeat, reader);
     if (reader.storyteller && rolesAt(history, reader, entries[0]!.seq).get(crossPlayerRoleReceipt.recipientSeat) === 'yaggababble')
-      return `${actorWho}对${targetLabel}驱魔。对方得知了驱魔人的身份，本夜无法杀人。`;
-    return `${actorWho}对${targetLabel}驱魔。对方得知了驱魔人的身份，本夜不会因恶魔能力醒来。`;
+      return `${actorWho}对${targetLabel}驱魔，对方得知了驱魔人的身份，无法杀人。`;
+    return `${actorWho}对${targetLabel}驱魔，对方得知了驱魔人的身份，不会因恶魔能力醒来。`;
   }
   return undefined;
 };

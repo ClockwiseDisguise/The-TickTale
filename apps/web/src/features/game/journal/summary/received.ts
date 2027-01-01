@@ -20,6 +20,11 @@ export function recognitionSummary(entries: JournalEntry[], reader: JournalReade
 
   if (reader.selfSeat !== undefined && !reader.storyteller) {
     const ownReceipts = receipts.filter(item => item.recipientSeat === reader.selfSeat);
+    if (ownReceipts.length === 2 && evilRec && bluffsRec && evilRec.actualMessage.demon.seat === reader.selfSeat) {
+      const team = informationText(evilRec.actualMessage, reader.selfSeat, reader);
+      const bluffs = bluffsRec.actualMessage.bluffs;
+      return `${team}，${bluffs.length ? '可伪装成' + bluffs.map(journalRoleName).join('、') : '未收到伪装角色'}。`;
+    }
     if (ownReceipts.length > 1) {
       return `你得知，${ownReceipts.map(item => informationText(item.actualMessage, reader.selfSeat, reader, item.displayRole)).join('；')}。`;
     }
@@ -81,30 +86,18 @@ export function recognitionSummary(entries: JournalEntry[], reader: JournalReade
   return entries.map(entry => compactEntry(entry, reader)).join('');
 }
 
-export function receivedSummary(entries: JournalEntry[], history: readonly JournalEntry[], reader: JournalReader): string | undefined {
-  const text = primaryReceivedSummary(entries, history, reader);
-  if (!text) return;
-  const actorSeat = actionActor(entries, history);
-  const receipts = entries.filter((entry): entry is JournalEntry & { event: EventOf<'information.received'> } => entry.event.type === 'information.received');
-  const hasOwnReceipt = actorSeat !== undefined && receipts.some(entry => entry.event.recipientSeat === actorSeat);
-  const sideNotices = hasOwnReceipt ? receipts.filter(entry => entry.event.recipientSeat !== actorSeat).map(entry => compactReceipt(entry, reader, actorSeat)).join('') : '';
-  const resultEntry = entries.find(entry => entry.event.type === 'action.resolved');
-  const result = resultEntry?.event;
-  const outcome = !hasOwnReceipt && result?.type === 'action.resolved' && !['effective', 'passed'].includes(result.outcome)
-    ? compactEntry(resultEntry!, reader) : '';
-  return `${text}${sideNotices}${outcome}`;
-}
+type ReceiptEntry = JournalEntry & { event: EventOf<'information.received'> };
 
-function primaryReceivedSummary(entries: JournalEntry[], history: readonly JournalEntry[], reader: JournalReader): string | undefined {
-  const allReceipts = entries.filter((entry): entry is JournalEntry & { event: EventOf<'information.received'> } => {
+export function receivedSummary(entries: JournalEntry[], history: readonly JournalEntry[], reader: JournalReader): string | undefined {
+  const receipts = entries.filter((entry): entry is ReceiptEntry => {
     const { event } = entry;
     if (event.type !== 'information.received') return false;
-    if (reader.selfSeat === undefined && event.actualMessage.type === 'alignment') {
+    if (reader.storyteller && event.actualMessage.type === 'alignment') {
       const { alignment } = event.actualMessage;
       if (entries.some(({ event: other }) => other.type === 'alignment.changed'
         && other.seat === event.recipientSeat && other.after === alignment)) return false;
     }
-    if (reader.selfSeat === undefined && event.channel === 'setup' && event.actualMessage.type === 'identity') {
+    if (reader.storyteller && event.channel === 'setup' && event.actualMessage.type === 'identity') {
       const recipient = event.recipientSeat;
       if (entries.some(other =>
         (other.event.type === 'identity.changed' && other.event.seat === recipient) ||
@@ -112,37 +105,54 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
     }
     return true;
   });
-  if (!allReceipts.length) return;
+  if (!receipts.length) return;
+  const actorSeat = actionActor(entries, history);
+  const hasOwnReceipt = actorSeat !== undefined && receipts.some(entry => entry.event.recipientSeat === actorSeat);
+  const primary = hasOwnReceipt ? receipts.filter(entry => entry.event.recipientSeat === actorSeat) : receipts;
+  const sideNotices = hasOwnReceipt ? receipts.filter(entry => entry.event.recipientSeat !== actorSeat)
+    .map(entry => compactReceipt(entry, reader, actorSeat)).join('') : '';
+  const resultEntry = entries.find(entry => entry.event.type === 'action.resolved');
+  const result = resultEntry?.event;
+  const outcome = !hasOwnReceipt && result?.type === 'action.resolved' && !['effective', 'passed'].includes(result.outcome)
+    ? compactEntry(resultEntry!, reader) : '';
+  const text = primaryReceivedSummary(entries, history, reader, primary, actorSeat);
+  return `${text}${sideNotices}${outcome}`;
+}
+
+// A special interaction may wake a living Ravenkeeper. Only describe a death
+// that was already visible to this reader before the information arrived.
+function diedBeforeReceipt(history: readonly JournalEntry[], receipt: ReceiptEntry) {
+  const last = history.findLast(({ seq, event, phase, day }) => seq < receipt.seq && phase === receipt.phase && day === receipt.day
+    && 'seat' in event && event.seat === receipt.event.recipientSeat
+    && (event.type === 'life.changed' || event.type === 'life.announced' || event.type === 'death.resolved' && event.outcome === 'killed'));
+  return last && (last.event.type === 'death.resolved' || 'alive' in last.event && !last.event.alive);
+}
+
+function primaryReceivedSummary(entries: JournalEntry[], history: readonly JournalEntry[], reader: JournalReader,
+  ownReceipts: ReceiptEntry[], actorSeat: number | undefined): string {
   const start = eventOf(entries, 'action.started');
   const result = eventOf(entries, 'action.resolved');
-
-  // If the primary actor has their own ability receipt while another player received a secondary side-notice
-  // (e.g. Exorcist notifying Demon), handle cross-seat side notices in actionSummary rather than colliding here.
-  const actorSeat = actionActor(entries, history);
-  const ownReceipts = actorSeat !== undefined && allReceipts.some(item => item.event.recipientSeat === actorSeat)
-    ? allReceipts.filter(item => item.event.recipientSeat === actorSeat)
-    : allReceipts;
 
   if (ownReceipts.length > 1) {
     const owner = ownReceipts[0]!.event.recipientSeat;
     const sameOwner = ownReceipts.every(item => item.event.recipientSeat === owner);
     const notice = ownReceipts[0]!.event.actualMessage;
-    if (reader.storyteller && !sameOwner && notice.type === 'roleInPlay'
-      && ownReceipts.length === allReceipts.length
-      && ownReceipts.every(({ event }) => event.actualMessage.type === 'roleInPlay' && event.actualMessage.role === notice.role)
+    if (reader.storyteller && !sameOwner && notice.type === 'roleInPlay' && !notice.selected
+      && ownReceipts.every(({ event }) => event.actualMessage.type === 'roleInPlay' && !event.actualMessage.selected && event.actualMessage.role === notice.role)
       && !entries.some(({ event }) => event.type === 'choice.made' || event.type === 'choice.passed')) {
       const recipients = [...new Set(ownReceipts.map(item => item.event.recipientSeat))];
       return `${joinSubjects(recipients, reader)}得知，${journalRoleName(notice.role)}在场。`;
     }
-    if (sameOwner) {
+    if (sameOwner && ownReceipts.every(item => item.event.displayRole === ownReceipts[0]!.event.displayRole)) {
       const { who, roleOverride } = informationActor(ownReceipts[0]!, actorSeat === undefined || actorSeat === owner, start, result, history, reader);
       const choiceEvents = entries.flatMap(entry =>
-        (entry.event.type === 'choice.made' || entry.event.type === 'choice.passed') && entry.event.chooserSeat === owner ? [entry.event] : []);
+        (entry.event.type === 'choice.made' || entry.event.type === 'choice.passed') && entry.event.chooserSeat === owner
+        && (!ownReceipts[0]!.event.displayRole || entry.event.displayRole === ownReceipts[0]!.event.displayRole) ? [entry.event] : []);
       const prefix = combinedChoicesClause(choiceEvents, reader, roleOverride) ?? who;
       const body = ownReceipts.map(item => informationText(item.event.actualMessage, owner, reader, item.event.displayRole)).join('；');
       return `${prefix}${choiceEvents.length ? '，得知' : '得知，'}${body}。`;
     }
-    return entries.filter(entry => entry.event.type === 'choice.made' || entry.event.type === 'choice.passed' || entry.event.type === 'information.received')
+    return entries.filter(entry => entry.event.type === 'choice.made' || entry.event.type === 'choice.passed' || ownReceipts.some(item => item === entry))
       .map(entry => compactReceipt(entry, reader, actorSeat)).join('');
   }
 
@@ -156,7 +166,7 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   }
   if (message.type === 'identity' || message.type === 'abilityGrant' || ['evilRecognition', 'teamRecognition'].includes(message.type) || message.type === 'demonBluffs'
     || message.type === 'roleInPlay' && receipt.displayRole?.toLowerCase() === 'alchemist') {
-    return compactEntry(receiptEntry, reader);
+    return compactReceipt(receiptEntry, reader, actorSeat);
   }
 
   const displayRole = receipt.displayRole;
@@ -164,16 +174,22 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
   const matchingChoices = entries.flatMap(entry =>
     entry.event.type === 'choice.made' && entry.event.chooserSeat === owner && (!displayRole || entry.event.displayRole === displayRole)
       ? [entry.event] : []);
+  if (entries.some(({ event }) => event.type === 'choice.made' && event.chooserSeat === owner && displayRole && event.displayRole !== displayRole)) {
+    const choices = eventsOf(entries, 'choice.made').filter(item => item.chooserSeat === owner);
+    return `${combinedChoicesClause(choices, reader)}。${compactReceipt(receiptEntry, reader, actorSeat)}`;
+  }
   const prefix = matchingChoices.length ? combinedChoicesClause(matchingChoices, reader, roleOverride)! : who;
 
   const visit = visitSummary(receipt, matchingChoices, prefix);
   if (visit) return visit;
+  if (message.type === 'nightWake') return `${who}看到${seatName(message.seat, reader)}醒来。`;
+  if (message.type === 'preacherChosen') return `${who}被传教士选中，失去了能力。`;
   if (message.type === 'fishermanAdvice') return `${who}收到建议「${message.advice.replace(/。$/u, '')}」。`;
   if (message.type === 'artistAnswer') {
-    return `${who}私下提问「${message.question}」，得知答案是「${artistAnswerLabel(message.answer)}」。`;
+    return `${who}提问「${message.question}」，得到答复「${artistAnswerLabel(message.answer)}」。`;
   }
   if (isAmnesiacInformation(message)) return amnesiacSummary(who, message, seat => seatName(seat, reader));
-  if (message.type === 'balloonistPlayer') {
+  if (message.type === 'balloonistPlayer' || message.type === 'bingbiPlayer') {
     return `${who}得知的玩家是${seatName(message.player.seat, reader)}。`;
   }
   if (message.type === 'madnessAlignment') {
@@ -184,16 +200,39 @@ function primaryReceivedSummary(entries: JournalEntry[], history: readonly Journ
     const redirect = eventsOf(entries, 'rule.applied').find(rule => rule.redirect?.chooserSeat === owner)?.redirect;
     if (redirect) return `${who}得知，${seatName(redirect.seat, reader)}的${actual}。`;
   }
-  const sameTargets = selectedMessageTargets(matchingChoices, message);
-  const learned = message.type === 'sameAlignment' && sameTargets ? `他们${message.yes ? '属于同一阵营' : '属于不同阵营'}`
-    : message.type === 'villageIdiotAlignment' && sameTargets ? `对方属于${factionName(message.alignment)}阵营`
-    : message.type === 'dreamerRoles' && sameTargets ? `对方是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`
-    : message.type === 'demonAmongTwo' && sameTargets ? `他们之中${message.yes ? '有' : '没有'}恶魔`
-    : message.type === 'playerRole' && sameTargets ? `${message.player.seat === owner ? '自己' : '对方'}是${journalRoleName(message.role)}`
-    : actual;
-  let normal = `${prefix}${matchingChoices.length ? '，' : ''}得知，${learned}。`;
   if (message.type === 'playerRole' && journalRoleName(displayRole ?? '') === '祖母') {
-    normal = `${who}得知，${reader.selfSeat === owner ? '你的' : ''}孙子是${seatName(message.player.seat, reader)}，角色是${journalRoleName(message.role)}。`;
+    return `${who}得知，${reader.selfSeat === owner ? '你的' : ''}孙子是${seatName(message.player.seat, reader)}，角色是${journalRoleName(message.role)}。`;
   }
-  return normal.replace('，得知，', '，得知');
+  // A receipt can describe a different pair (redirection, fabricated information).
+  // Only use pronouns when the delivered subjects match the original selection.
+  const choice = matchingChoices.length === 1 && matchingChoices[0];
+  if (choice && sameOwner && !choice.choiceContext && !choice.choiceOperation && !choice.grantedByOther && 'seats' in choice.selection) {
+    const seats = choice.selection.seats;
+    const targets = joinList(seats.map(seat => seat === owner ? '自己' : seatName(seat, reader)));
+    const role = journalRoleName(choice.displayRole);
+    const other = seats[0] === owner ? '自己' : '对方';
+    const sameTargets = selectedMessageTargets([choice], message);
+    let learned: string | undefined;
+    if (message.type === 'wokeCount' && role === '侍女' && seats.length === 2) {
+      learned = ['两人均未因自身能力醒来', '其中一人因自身能力醒来', '两人都因自身能力醒来'][message.count];
+    } else if (message.type === 'yinlurenHit' && role === '引路人' && seats.length) {
+      learned = `其中${message.yes ? '有人' : '无人'}被邪恶玩家选中或受到其能力影响`;
+    } else if (message.type === 'langzhongWord' && seats.length === 1) {
+      return `${who}查验了${targets}，得知${other}的${actual}。`;
+    } else if (sameTargets) {
+      switch (message.type) {
+        case 'sameAlignment': learned = `两人阵营${message.yes ? '相同' : '不同'}`; break;
+        case 'villageIdiotAlignment': learned = `${other}属于${factionName(message.alignment)}阵营`; break;
+        case 'dreamerRoles': learned = `${other}是${journalRoleName(message.goodRole)}或${journalRoleName(message.evilRole)}`; break;
+        case 'demonAmongTwo': learned = `其中${message.yes ? '有' : '没有'}恶魔`; break;
+        case 'playerRole': learned = `${other}是${journalRoleName(message.role)}`; break;
+      }
+    }
+    if (learned) {
+      const verb = role === '守鸦人' && diedBeforeReceipt(history, receiptEntry) ? '死后查验了'
+        : choice.displayRole === 'harlot' ? '拜访了' : '查验了';
+      return `${who}${verb}${targets}，得知${learned}。`;
+    }
+  }
+  return `${prefix}${matchingChoices.length ? '，得知' : '得知，'}${actual}。`;
 }

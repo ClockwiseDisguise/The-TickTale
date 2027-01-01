@@ -30,16 +30,18 @@ function journalFactions(seats: readonly JournalSeat[], history: readonly Journa
 
 export function journalGroups(entries: readonly JournalEntry[], seats: readonly JournalSeat[],
   reader: JournalReader, history = entries): JournalGroup[] {
+  const seatNames = new Map(reader.seatNames);
+  for (const seat of seats) if (seat.name?.trim()) seatNames.set(seat.number, seat.name);
   const summaries = summarizeJournal(entries, {
     ...reader,
     seatCount: seats.length,
-    seatNames: new Map(seats.filter(seat => seat.name).map(seat => [seat.number, seat.name!])),
+    seatNames,
     seatRoles: reader.seatRoles ?? (reader.storyteller
       ? new Map(seats.filter(seat => seat.revealedRole).map(seat => [seat.number, seat.revealedRole!])) : undefined),
   }, history);
   const groups: JournalGroup[] = [];
-  const table = tableHistory(history);
-  const factionsAt = journalFactions(seats, history);
+  const table = tableHistory(reader.storyteller ? history : history.filter(entry => entry.audience.kind === 'public'));
+  const factionsAt = reader.storyteller ? journalFactions(seats, history) : () => new Map<number, Faction>();
   for (const row of summaries) {
     const entry = row.entries[0]!;
     let group = groups.at(-1);

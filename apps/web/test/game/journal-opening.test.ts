@@ -6,7 +6,7 @@ import { journalEntry } from '../fixtures/journal';
 
 const names = new Map([[7, '玩家 7'], [8, '阿钟'], [1, '小白']]);
 const reader = { storyteller: true, seatNames: names };
-const notice = '涡流在场，所有的镇民都会获得错误信息。';
+const notice = '涡流在场，镇民获得的信息均为错误信息。';
 
 it('moves only opening composition adjustments ahead of the start and keeps the original evidence', () => {
   const setup = { actorSeat: 7, actionId: 'adjust' };
@@ -152,7 +152,7 @@ it('keeps the original cause but only announces the transformed winner', () => {
     journalEntry(2, { type: 'rule.applied', role: 'heretic', abilityKey: 'winTransform', rule: 'heretic-inverted', winner: 'good' }, phase),
     journalEntry(3, { type: 'game.ended', winner: 'good', reason: 'heretic-inverted' }, phase),
   ];
-  for (const view of [reader, { settlement: true }]) {
+  for (const view of [reader, { storyteller: true, settlement: true }]) {
     const rows = summarizeJournal(entries, view);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.entries).toEqual(entries);
