@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Clock3, Compass, Drama, Feather, ScrollText, VenetianMask } from 'lucide-react';
@@ -34,20 +35,21 @@ function dialNumbers(numbers: string, station: number) {
 }
 
 export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeRoom, onResume, onEnterSinglePlayer }: ClockLobbyProps) {
+  const { cards, common, lobby } = useCopy();
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
   const entries = [
-    { id: 'custom', dialNumber: onEnterSinglePlayer ? 5 : 4, name: '剧本工坊', english: 'THE SCRIPT WORKSHOP', caption: '把角色写进你的故事', description: '挑选角色与规则，编排一册只属于你的剧本。', detail: '剧本编辑器 / 角色组合', action: '进入工坊', label: '进入剧本工坊，编排与分享剧本', icon: ScrollText, open: () => onNavigate('scripts') },
+    { id: 'custom', dialNumber: onEnterSinglePlayer ? 5 : 4, ...cards.custom, english: 'THE SCRIPT WORKSHOP', icon: ScrollText, open: () => onNavigate('scripts') },
     ...(onEnterSinglePlayer ? [
-      { id: 'storyteller', dialNumber: 1, name: '线下说书', english: 'THE STORYTELLER', caption: '翻开魔典，唤醒小镇', description: '为身边的朋友主持一局。分发角色，跟随夜序，记录提名投票。', detail: '现场主持 / 魔典记录', action: '开始说书', label: '打开线下说书，主持线下对局', icon: Feather, open: () => onEnterSinglePlayer('live-storytelling') },
+      { id: 'storyteller', dialNumber: 1, ...cards.storyteller, english: 'THE STORYTELLER', icon: Feather, open: () => onEnterSinglePlayer('live-storytelling') },
     ] : []),
-    { id: 'play', dialNumber: onEnterSinglePlayer ? 2 : 1, name: '联机对局', english: 'THE ROUND TABLE', caption: '今夜，圆桌为你留座', description: '入席，与真人或 AI 同桌。在对话与投票之间，发掘故事的真相。', detail: '创建房间 / 加入房间', action: '开启故事', label: '联机对局，创建或加入房间', icon: VenetianMask, open: () => onNavigate('identity') },
+    { id: 'play', dialNumber: onEnterSinglePlayer ? 2 : 1, ...cards.play, english: 'THE ROUND TABLE', icon: VenetianMask, open: () => onNavigate('identity') },
     ...(onEnterSinglePlayer ? [
-      { id: 'simulation', dialNumber: 3, name: '单人模拟', english: 'THE REHEARSAL', caption: '一人分饰整座小镇', description: '切换说书人或玩家视角，推演不同的选择，练习每一次裁决。', detail: '多重视角 / 推演练习', action: '开始模拟', label: '打开单人模拟，切换视角练习裁决', icon: Drama, open: () => onEnterSinglePlayer('manual') },
+      { id: 'simulation', dialNumber: 3, ...cards.simulation, english: 'THE REHEARSAL', icon: Drama, open: () => onEnterSinglePlayer('manual') },
     ] : []),
-    { id: 'wiki', dialNumber: onEnterSinglePlayer ? 4 : 3, name: '钟楼百科', english: 'THE ARCHIVES', caption: '每一种身份，都有迹可循', description: '查阅角色能力与游戏规则，捋清每一条线索。', detail: '角色能力 / 规则百科', action: '翻开百科', label: '打开钟楼百科，查询角色能力与规则', icon: Compass, open: () => onNavigate('wiki') },
+    { id: 'wiki', dialNumber: onEnterSinglePlayer ? 4 : 3, ...cards.wiki, english: 'THE ARCHIVES', icon: Compass, open: () => onNavigate('wiki') },
   ];
   const navigationOrder = entries.map((_, index) => (index + 1) % entries.length);
   const [geometry, setGeometry] = useState({ x: 1610, y: 370, radius: 850, compact: false });
@@ -138,13 +140,13 @@ export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeR
     <div className={'clock-lobby__atmosphere' + (browsing ? '' : ' auth-illustration')} aria-hidden="true" />
     {browsing ? <div className="clock-lobby__content" style={geometry.compact ? undefined : { width: contentWidth }}>
       <div className="clock-lobby__welcome">
-        <p>{profile && !profile.guest ? `欢迎回来，${profile.displayName}` : '欢迎来到钟楼'}</p>
+        <p>{profile && !profile.guest ? lobby.hello(profile.displayName) : lobby.welcome}</p>
         <ClockHeading />
-        <p className="clock-lobby__intro">找到你的座位。让谎言与真相，在今夜相遇。</p>
+        <p className="clock-lobby__intro">{lobby.intro}</p>
         <LobbyNotice />
       </div>
 
-      <section className="clock-deck" style={deckStyle} role="region" aria-roledescription="轮播" aria-label="大厅卡片轮播" data-clock-gesture="cards">
+      <section className="clock-deck" style={deckStyle} role="region" aria-roledescription={lobby.carousel} aria-label={lobby.region} data-clock-gesture="cards">
         <div className="clock-deck__arrival">
         <div className="clock-deck__perspective">
           {entries.map((item, index) => {
@@ -158,13 +160,13 @@ export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeR
                   <div className="clock-study__card clock-study__card--raven">
                     <span className="clock-study__index">II</span>
                     <img src="/char-avatar/Ravenkeeper.webp" alt="" draggable={false} />
-                    <span className="clock-study__name">守鸦人</span>
+                    <span className="clock-study__name">{lobby.ravenkeeper}</span>
                     <span className="clock-study__english">RAVENKEEPER</span>
                   </div>
                   <div className="clock-study__card clock-study__card--oracle">
                     <span className="clock-study__index">I</span>
                     <img src="/char-avatar/Fortuneteller.webp" alt="" draggable={false} />
-                    <span className="clock-study__name">占卜师</span>
+                    <span className="clock-study__name">{lobby.fortuneTeller}</span>
                     <span className="clock-study__english">FORTUNE TELLER</span>
                   </div>
                 </div> : item.id === 'custom' ? <div className="clock-workshop">
@@ -210,15 +212,15 @@ export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeR
         </div>
       </section>
 
-      <nav className="clock-navigation" aria-label="卡片导航">
-        <button type="button" className="clock-navigation__arrow" aria-label="上一个入口" onClick={() => step(-1)}><ChevronLeft size={20} /></button>
-        <div data-clock-navigation role="tablist" aria-label="选择大厅入口" aria-orientation="horizontal" onKeyDown={keyboard}>
+      <nav className="clock-navigation" aria-label={lobby.navigation}>
+        <button type="button" className="clock-navigation__arrow" aria-label={lobby.previous} onClick={() => step(-1)}><ChevronLeft size={20} /></button>
+        <div data-clock-navigation role="tablist" aria-label={lobby.tabs} aria-orientation="horizontal" onKeyDown={keyboard}>
           <span className="clock-navigation__rail" aria-hidden="true"><span className="clock-navigation__indicator" data-clock-indicator /></span>
           {navigationOrder.map(index => <button type="button" key={entries[index]!.id} role="tab" data-clock-index={index} id={`${id}-tab-${index}`} aria-selected={selected === index} aria-controls={`${id}-panel-${index}`} tabIndex={selected === index ? 0 : -1} ref={element => { tabRefs.current[index] = element; }} onClick={() => select(index)}>{entries[index]!.name}</button>)}
         </div>
-        <button type="button" className="clock-navigation__arrow" aria-label="下一个入口" onClick={() => step(1)}><ChevronRight size={20} /></button>
+        <button type="button" className="clock-navigation__arrow" aria-label={lobby.next} onClick={() => step(1)}><ChevronRight size={20} /></button>
       </nav>
-      {activeRoom && <aside className="clock-resume"><Clock3 size={18} aria-hidden="true" /><div><strong>你的故事还没有结束</strong><p>{activeRoom.title} · 房间 {activeRoom.id}</p></div><button type="button" onClick={onResume}>返回房间</button></aside>}
+      {activeRoom && <aside className="clock-resume"><Clock3 size={18} aria-hidden="true" /><div><strong>{common.ongoing}</strong><p>{activeRoom.title} · {common.roomId(activeRoom.id)}</p></div><button type="button" onClick={onResume}>{common.returnToRoom}</button></aside>}
     </div> : authForm}
 
     <div ref={stage} className="clock-stage" data-clock-gesture={browsing ? 'dial' : undefined}>
@@ -227,9 +229,9 @@ export function ClockLobby({ profile, authForm, publicLobby, onNavigate, activeR
         <Icon size={38} strokeWidth={1} /><span className="clock-focus__english">{entry.english}</span><strong>{entry.name}</strong><span className="clock-focus__caption">{entry.caption}</span>
         <img src="/clock-lobby/divider-right.svg" alt="" />
       </div>}
-      <p className="clock-stage__signature" aria-hidden="true">CHOOSE YOUR STORY<span>转动此刻，赴约今夜。</span></p>
+      <p className="clock-stage__signature" aria-hidden="true">CHOOSE YOUR STORY<span>{lobby.signature}</span></p>
     </div>
-    {browsing && <footer className="clock-lobby__footer"><VersionLink /><button type="button" onClick={() => leave(() => onNavigate('about'))}>关于本站</button></footer>}
-    {browsing && <span className="sr-only" role="status" aria-live="polite">当前入口：{entry.name}</span>}
+    {browsing && <footer className="clock-lobby__footer"><VersionLink /><button type="button" onClick={() => leave(() => onNavigate('about'))}>{common.about}</button></footer>}
+    {browsing && <span className="sr-only" role="status" aria-live="polite">{lobby.selected(entry.name)}</span>}
   </main>;
 }

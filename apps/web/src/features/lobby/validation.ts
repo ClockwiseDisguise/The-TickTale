@@ -1,13 +1,14 @@
+import { getCopy } from '../../shared/i18n';
 import { ROOM_CODE_LENGTH, ROOM_KEY_MAX_LENGTH, ROOM_KEY_MIN_LENGTH, ROOM_TITLE_MAX_CODE_POINTS, isRoomCode, isRoomKey, normalizeRoomTitle } from '@ticktale/core';
 
 export const validateRoomTitle = (value: string): string | undefined => normalizeRoomTitle(value) === null
-  ? `房间名称需为 1–${ROOM_TITLE_MAX_CODE_POINTS} 个可见字符，且不能为空`
+  ? getCopy().room.invalidTitle(ROOM_TITLE_MAX_CODE_POINTS)
   : undefined;
 export const validateRoomKey = (value: string): string | undefined => !isRoomKey(value)
-  ? `房间密钥需为 ${ROOM_KEY_MIN_LENGTH}–${ROOM_KEY_MAX_LENGTH} 位字母、数字或常用符号`
+  ? getCopy().room.invalidKey(ROOM_KEY_MIN_LENGTH, ROOM_KEY_MAX_LENGTH)
   : undefined;
 export const validateRoomCode = (value: string): string | undefined => !isRoomCode(value)
-  ? `请输入 ${ROOM_CODE_LENGTH} 位数字的房间 ID`
+  ? getCopy().room.invalidCode(ROOM_CODE_LENGTH)
   : undefined;
 export const joinFailureState = (error: string, value: {code: string; key: string}) => ({
   ...value,

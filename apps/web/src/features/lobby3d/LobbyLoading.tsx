@@ -1,9 +1,11 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useCopy } from '../../shared/i18n';
 import { useReducedMotion } from '../../shared/motionPreference';
 import { PersonalLoadingEmblem } from '../../shared/ui/LoadingDots';
 import './lobbyLoading.css';
 
 export function LobbyLoading({ progress }: { progress: number }) {
+  const { lobby } = useCopy();
   const reduced = useReducedMotion();
   const current = useRef(0);
   const [percent, setPercent] = useState(0);
@@ -41,11 +43,11 @@ export function LobbyLoading({ progress }: { progress: number }) {
 
   if (finished || (reduced && progress === 100)) return null;
   return <div className={`lobby3d-loading${percent === 100 ? ' is-complete' : ''}`}
-    role="progressbar" aria-label="正在点亮星环" aria-valuenow={percent}>
+    role="progressbar" aria-label={lobby.skyLoading} aria-valuenow={percent}>
     <div className="lobby3d-loading__ring">
       <div className="lobby3d-loading__light" style={{ '--lit': `${percent}%` } as CSSProperties} />
       <div className="lobby3d-loading__center"><PersonalLoadingEmblem /><span>{percent}%</span></div>
     </div>
-    <div>正在点亮星环…</div>
+    <div>{lobby.skyLoading}…</div>
   </div>;
 }

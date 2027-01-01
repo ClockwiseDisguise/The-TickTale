@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -34,6 +35,7 @@ export function Spotlight({ rootRef, spots, index, onIndex, onNextStep, onPrevSt
   /** 不传时不显示跳过入口，Esc 也不生效。 */
   onSkip?: () => void;
 }) {
+  const { tour } = useCopy();
   const spot = spots[index];
   const [hole, setHole] = useState<Rect | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -118,22 +120,22 @@ export function Spotlight({ rootRef, spots, index, onIndex, onNextStep, onPrevSt
       style={sheet ? undefined : { left: placement.left, top: placement.top }}
       role="dialog" aria-modal="false" aria-labelledby="spotlight-title">
       <header className="spotlight__heading">
-        <span className="spotlight__step">步骤 {index + 1} / {spots.length}</span>
-        <div className="spotlight__dots" role="group" aria-label="引导步骤进度">
-          {spots.map((item, dot) => <button key={item.id} type="button" aria-label={`第 ${dot + 1} 项引导：${item.title}`}
+        <span className="spotlight__step">{tour.spotStep(index + 1, spots.length)}</span>
+        <div className="spotlight__dots" role="group" aria-label={tour.spotProgress}>
+          {spots.map((item, dot) => <button key={item.id} type="button" aria-label={tour.spotLabel(dot + 1, item.title)}
             aria-current={dot === index} className={dot === index ? 'is-active' : ''} onClick={() => onIndex(dot)} />)}
         </div>
       </header>
       <h3 id="spotlight-title" ref={title} tabIndex={-1}>{spot.title}</h3>
       <p className="spotlight__body">{spot.body}</p>
       <div className="spotlight__actions">
-        {onSkip && <button type="button" className="button button--ghost button--small" onClick={onSkip}>跳过向导</button>}
+        {onSkip && <button type="button" className="button button--ghost button--small" onClick={onSkip}>{tour.skip}</button>}
         <div className="spotlight__nav">
-          <button type="button" className="button button--secondary button--small" onClick={() => index > 0 ? onIndex(index - 1) : onPrevStep()}>上一步</button>
-          <button type="button" className="button button--primary button--small" onClick={() => index < spots.length - 1 ? onIndex(index + 1) : onNextStep()}>下一步</button>
+          <button type="button" className="button button--secondary button--small" onClick={() => index > 0 ? onIndex(index - 1) : onPrevStep()}>{tour.prev}</button>
+          <button type="button" className="button button--primary button--small" onClick={() => index < spots.length - 1 ? onIndex(index + 1) : onNextStep()}>{tour.next}</button>
         </div>
       </div>
     </div>
-    <p className="sr-only" role="status" aria-live="polite">当前引导 {index + 1}：{spot.title}</p>
+    <p className="sr-only" role="status" aria-live="polite">{tour.spotStatus(index + 1, spot.title)}</p>
   </>, document.body);
 }

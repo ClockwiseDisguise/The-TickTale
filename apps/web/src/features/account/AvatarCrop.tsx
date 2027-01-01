@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { ImagePlus } from 'lucide-react';
@@ -23,6 +24,7 @@ function clampView(view: CropView, dims: ImageDims): CropView {
 }
 
 export function AvatarCrop({ file, onClose, onSave, notify }: { file: File; onClose: () => void; onSave: (avatar: string) => Promise<void>; notify: Notify }) {
+  const { look, common } = useCopy();
   const [view, setView] = useState<CropView>({ zoom: MIN_ZOOM, left: 0, top: 0 });
   const [dims, setDims] = useState<ImageDims | null>(null);
   const [saving, setSaving] = useState(false);
@@ -31,7 +33,7 @@ export function AvatarCrop({ file, onClose, onSave, notify }: { file: File; onCl
   const source = useRef<HTMLImageElement | null>(null);
   const pointers = useRef(new Map<number, Point>());
 
-  useEffect(() => { const url = URL.createObjectURL(file); const image = new Image(); image.onload = () => { source.current = image; const width = image.naturalWidth; const height = image.naturalHeight; const size = Math.min(width, height); setDims({ width, height }); setView({ zoom: MIN_ZOOM, left: (width - size) / 2, top: (height - size) / 2 }); }; image.onerror = () => { notify('无法读取这张图片，请选择其他图片', 'error'); onClose(); }; image.src = url; return () => { image.onload = null; image.onerror = null; URL.revokeObjectURL(url); }; }, [file]);
+  useEffect(() => { const url = URL.createObjectURL(file); const image = new Image(); image.onload = () => { source.current = image; const width = image.naturalWidth; const height = image.naturalHeight; const size = Math.min(width, height); setDims({ width, height }); setView({ zoom: MIN_ZOOM, left: (width - size) / 2, top: (height - size) / 2 }); }; image.onerror = () => { notify(look.readFailed, 'error'); onClose(); }; image.src = url; return () => { image.onload = null; image.onerror = null; URL.revokeObjectURL(url); }; }, [file]);
 
   useEffect(() => {
     const image = source.current;
@@ -131,8 +133,8 @@ export function AvatarCrop({ file, onClose, onSave, notify }: { file: File; onCl
       output.height = AVATAR_SIZE;
       output.getContext('2d')!.drawImage(canvas.current, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
       await onSave(encodeAvatar(output));
-    } catch (failure) { notify(failure instanceof Error ? failure.message : '头像上传失败，请稍后重试', 'error'); } finally { setSaving(false); }
+    } catch (failure) { notify(failure instanceof Error ? failure.message : look.uploadFailed, 'error'); } finally { setSaving(false); }
   }
 
-  return <Modal title="裁剪头像" onClose={onClose} dismissible={!saving} footer={<><button type="button" className="button button--ghost" onClick={onClose} disabled={saving}>取消</button><button type="button" className="button button--primary" onClick={() => void save()} disabled={!dims || saving}>{saving ? '保存中…' : '确认头像'}</button></>}><p className="muted">拖动图片调整位置，滑动缩放条、滚动滚轮或双指缩放，头像将以圆形展示。</p><div ref={frame} className="avatar-crop-canvas" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>{!dims && <ImagePlus size={30} />}<canvas ref={canvas} width={384} height={384} aria-label="头像裁剪预览" /></div><div className="crop-controls"><Field label="缩放"><input type="range" min={MIN_ZOOM} max={MAX_ZOOM} step="0.05" value={view.zoom} onChange={event => setView(prev => zoomAt(prev, Number(event.target.value), null))} /></Field></div><p className="stats-note">头像将在保存时自动压缩。</p></Modal>;
+  return <Modal title={look.crop} onClose={onClose} dismissible={!saving} footer={<><button type="button" className="button button--ghost" onClick={onClose} disabled={saving}>{common.cancel}</button><button type="button" className="button button--primary" onClick={() => void save()} disabled={!dims || saving}>{saving ? look.save : look.saveAvatar}</button></>}><p className="muted">{look.cropHint}</p><div ref={frame} className="avatar-crop-canvas" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>{!dims && <ImagePlus size={30} />}<canvas ref={canvas} width={384} height={384} aria-label={look.cropPreview} /></div><div className="crop-controls"><Field label={look.zoom}><input type="range" min={MIN_ZOOM} max={MAX_ZOOM} step="0.05" value={view.zoom} onChange={event => setView(prev => zoomAt(prev, Number(event.target.value), null))} /></Field></div><p className="stats-note">{look.compress}</p></Modal>;
 }

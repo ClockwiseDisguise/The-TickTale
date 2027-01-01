@@ -22,7 +22,7 @@ vi.mock('../../src/features/lobby3d/iconTextures', () => ({
 vi.mock('../../src/features/lobby3d/scene', () => ({ createWheelScene: createScene }));
 vi.mock('../../src/features/lobby3d/inscription', () => ({ createInscription: () => undefined }));
 beforeEach(() => { vi.stubGlobal('WebGL2RenderingContext', class {}); });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.removeItem('ticktale.locale'); vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 it('goes straight to the list without preparing the scene on devices without WebGL 2', () => {
   vi.stubGlobal('WebGL2RenderingContext', undefined);
@@ -105,6 +105,16 @@ async function openDetail() {
   fireEvent.click(trigger);
   return { navigate, trigger };
 }
+
+it('switches languages without replacing the active detail or rebuilding the scene', async () => {
+  await openDetail();
+  const detail = screen.getByRole('dialog', { name: '联机对局' });
+  fireEvent.change(screen.getByRole('combobox', { name: '语言 / Language' }), { target: { value: 'en' } });
+  expect(screen.getByRole('dialog', { name: 'Play online' })).toBe(detail);
+  expect(within(detail).getByRole('button', { name: 'Create or join' })).toBeTruthy();
+  expect(scene.destroy).not.toHaveBeenCalled();
+  expect(loadIconCanvases).toHaveBeenCalledOnce();
+});
 
 it('switches available entries without restarting the scene and runs the active action', async () => {
   const { navigate } = await openDetail();

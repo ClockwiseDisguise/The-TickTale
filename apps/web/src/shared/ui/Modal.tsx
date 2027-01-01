@@ -1,11 +1,13 @@
 import { useLayoutEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useCopy } from '../i18n';
 import { animateModalExit } from './modalExit';
 
 export function Modal({ title, headingAction, onClose, children, footer, period, dismissible = true }: {
   title: string; headingAction?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; dismissible?: boolean; period?: 'day' | 'night' | 'theme';
 }) {
+  const { common } = useCopy();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useLayoutEffect(() => {
@@ -27,7 +29,7 @@ export function Modal({ title, headingAction, onClose, children, footer, period,
     }}>
     <div className="modal__heading"><h2 id={titleId}>{title}</h2>
       {headingAction}
-      {dismissible && <button type="button" className="icon-button" aria-label="关闭弹窗" onClick={onClose}><X size={20} /></button>}
+      {dismissible && <button type="button" className="icon-button" aria-label={common.dismiss} onClick={onClose}><X size={20} /></button>}
     </div>
     <div className="modal__body">{children}</div>
     {footer && <div className="modal__footer">{footer}</div>}

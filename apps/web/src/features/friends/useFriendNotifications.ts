@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { Copy } from '../../shared/i18n';
 import { friendsApi } from './remoteTransport';
 
 export type FriendNotifications = { requests: number; invitations: number };
@@ -6,10 +7,10 @@ const empty: FriendNotifications = { requests: 0, invitations: 0 };
 export const FriendCountsContext = createContext<FriendNotifications | null>(null);
 
 /** Shared wording for the badge tooltip and accessible names. */
-export const pendingSummary = (counts: FriendNotifications): string => [
-  counts.requests > 0 ? `${counts.requests} 条好友申请` : '',
-  counts.invitations > 0 ? `${counts.invitations} 条对局邀请` : '',
-].filter(Boolean).join('，');
+export const pendingSummary = (counts: FriendNotifications, nav: Copy['nav']): string => [
+  counts.requests > 0 ? nav.requests(counts.requests) : '',
+  counts.invitations > 0 ? nav.invites(counts.invitations) : '',
+].filter(Boolean).join(nav.separator);
 
 /** Focus fires on every tab switch; throttle background checks so they stay lightweight. */
 const MIN_REFRESH_MS = 30_000;

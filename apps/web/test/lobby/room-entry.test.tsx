@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../src/app/App';
 import { profile, room, networkSnapshot } from '../fixtures/snapshots';
+import { FakeSocket } from '../fixtures/FakeSocket';
 import { mockResizeObserver } from '../fixtures/browser';
 import { ACTIVE_ROOM_KEY } from '../../src/shared/types';
 import { SESSION_KEY } from '../../src/shared/session';
@@ -27,9 +28,12 @@ beforeEach(() => {
   mockResizeObserver();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(document, 'startViewTransition'); sessionStorage.clear(); history.replaceState({}, '', '/'); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(document, 'startViewTransition'); sessionStorage.clear(); localStorage.removeItem('ticktale.locale'); history.replaceState({}, '', '/'); });
 
 it('keeps the lobby visible until the actual room module is ready, then enters without a loading-screen flash', async () => {
+  // 控制首次断开时机，避免真实连接在加载状态断言前失败。
+  FakeSocket.instances = [];
+  vi.stubGlobal('WebSocket', FakeSocket);
   sessionStorage.setItem(SESSION_KEY, JSON.stringify({ profile: profile }));
   sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify(room));
   vi.stubGlobal('fetch',vi.fn(async(path:string)=>new Response(JSON.stringify(path==='/api/auth/me'?{...profile,avatar:null,loadingAnimation:'moon'}:networkSnapshot().room))));
@@ -46,6 +50,15 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
   expect(screen.queryByRole('region', { name: '对局静态展示' })).toBeNull();
   expect(location.hash).toBe('#room/731204');
   expect(screen.queryByText('正在进入房间…')).toBeNull();
+
+  const sockets = FakeSocket.instances.filter(socket => socket.url.endsWith('/ws'));
+  expect(sockets).toHaveLength(1);
+  fireEvent.change(screen.getByRole('combobox', { name: '语言 / Language' }), { target: { value: 'en' } });
+  expect(screen.getByRole('status', { name: 'Loading room' })).toBe(loading);
+  act(() => sockets[0]!.close());
+  expect(screen.getByRole('status', { name: 'Reconnecting' })).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: '语言 / Language' }), { target: { value: 'zh-CN' } });
+  expect(screen.getByRole('status', { name: '正在重新连接' })).toBeTruthy();
 });
 
 it.each(['browser', 'lobby'] as const)('does not pull the user into a room after %s navigation during a pending visual transition', async navigation => {

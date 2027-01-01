@@ -1,3 +1,4 @@
+import { errorText, useCopy } from '../../shared/i18n';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, LogIn, UsersRound } from 'lucide-react';
 import { ROOM_KEY_MAX_LENGTH } from '@ticktale/core';
@@ -16,7 +17,6 @@ import { joinRemoteRoom, previewRoomInvite } from './roomsApi';
 import { useCountdown } from './useCountdown';
 import { validateRoomKey } from './validation';
 
-const expiredMessage = '邀请已失效，请向房主获取新链接';
 const expired = (error: unknown) => error instanceof HttpFailure
   && ['invitation-not-available', 'room-not-found', 'room-closed'].includes(error.code ?? '');
 
@@ -25,9 +25,11 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
   onProfile(profile: UserProfile): void; onEnterRoom(room: RoomEntry): void;
   onResume(): void; onRefreshActiveRoom(): Promise<RoomEntry | null>; onManual(): void;
 }) {
+  const copy = useCopy();
+  const { common, invite } = copy;
   const [preview, setPreview] = useState<RoomInvitePreviewDto>();
   const [attempt, setAttempt] = useState(0);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<HttpFailure | 'expired' | 'failed' | 'joinFailed' | 'started'>();
   const [name, setName] = useState('');
   const [roomKey, setRoomKey] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,15 +37,15 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
   const [cooldown, setCooldown] = useState(0);
   const remaining = useCountdown(cooldown);
   useEffect(() => {
-    if (!roomInviteResponseSchema.safeParse({ token }).success) { setError(expiredMessage); return; }
+    if (!roomInviteResponseSchema.safeParse({ token }).success) { setError('expired'); return; }
     let current = true;
-    setError(''); setPreview(undefined);
+    setError(undefined); setPreview(undefined);
     // 取消已在本轮卸载的预览，快速切换链接时只提交当前凭证。
     void Promise.resolve().then(() => current ? previewRoomInvite(token) : undefined)
       .then(room => { if (current && room) setPreview(room); })
       .catch(failure => {
         if (!current) return;
-        setError(expired(failure) ? expiredMessage : failure instanceof HttpFailure ? failure.message : '暂时无法读取邀请，请稍后重试');
+        setError(expired(failure) ? 'expired' : failure instanceof HttpFailure ? failure : 'failed');
       });
     return () => { current = false; };
   }, [token, attempt]);
@@ -51,12 +53,13 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
   const needsKey = preview?.hasKey && !preview.bypass;
   const loginRequired = (!profile || profile.guest) && preview && !preview.allowGuests;
   const valid = (profile || !validateDisplayName(name)) && (!needsKey || !validateRoomKey(roomKey));
-  const unavailable = preview && (preview.status === 'playing' && !preview.canRequest ? '房间已开局，暂时无法加入'
-    : preview.status !== 'lobby' && preview.status !== 'playing' ? expiredMessage : preview.memberCount >= preview.memberLimit ? '房间已满' : '');
+  const closed = preview && preview.status !== 'lobby' && preview.status !== 'playing';
+  const unavailable = preview && (preview.status === 'playing' && !preview.canRequest ? common.roomStarted
+    : closed ? invite.expired : preview.memberCount >= preview.memberLimit ? common.roomFull : '');
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!preview || unavailable || activeRoom || loginRequired || !valid || busy || remaining) return;
-    setBusy(true); setError('');
+    setBusy(true); setError(undefined);
     const current = () => readRoomInvite(location.hash) === token;
     try {
       const identity = profile ?? await remoteGuestProfile(name);
@@ -66,8 +69,8 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
       if (current()) onEnterRoom(room);
     } catch (failure) {
       if (!current()) return;
-      if (expired(failure)) { setPreview(undefined); setRoomKey(''); setError(expiredMessage); return; }
-      if (!(failure instanceof HttpFailure)) { setError('暂时无法加入，请稍后重试'); return; }
+      if (expired(failure)) { setPreview(undefined); setRoomKey(''); setError('expired'); return; }
+      if (!(failure instanceof HttpFailure)) { setError('joinFailed'); return; }
       if (failure.code === 'guest-not-allowed') { setPreview({ ...preview, allowGuests: false }); return; }
       if (failure.code === 'room-key-required' || failure.code === 'wrong-room-key') {
         setPreview({ ...preview, hasKey: true });
@@ -78,7 +81,7 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
         setCooldown(Date.now() + (failure.retryAfterMs ?? 60_000));
       }
       if (failure.code === 'active-room') await onRefreshActiveRoom();
-      setError(failure.code === 'room-started' ? '房间已开局，暂时无法加入' : failure.message);
+      setError(failure.code === 'room-started' ? 'started' : failure);
     } finally { setBusy(false); }
   }
 
@@ -89,35 +92,35 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
     }} />;
 
   return <section className="auth-scene room-invitation"><div className="auth-form-wrap"><div className="auth-form-body">
-    <p className="eyebrow">房间邀请</p>
-    <h1 className="auth-title">{preview?.title ?? '加入同伴的圆桌'}</h1>
-    {preview && <p className="room-invitation__summary"><UsersRound size={18} />{preview.memberCount} / {preview.memberLimit} 人
-      {preview.bypass && <span>免密邀请</span>}</p>}
+    <p className="eyebrow">{invite.title}</p>
+    <h1 className="auth-title">{preview?.title ?? invite.join}</h1>
+    {preview && <p className="room-invitation__summary"><UsersRound size={18} />{invite.members(preview.memberCount, preview.memberLimit)}
+      {preview.bypass && <span>{invite.bypass}</span>}</p>}
     <form className="form-grid auth-form" onSubmit={submit} noValidate>
-      {!preview && !error && <p role="status">正在读取邀请…</p>}
+      {!preview && !error && <p role="status">{invite.loading}</p>}
       {activeRoom ? <>
-        <p>{activeRoom.id === preview?.id ? '你已在这间房间中。' : `你有一场未结束的对局，${activeRoom.title} · 房间 ${activeRoom.id}`}</p>
-        <button type="button" className="button button--primary" onClick={onResume}>返回已有房间<ArrowRight size={16} /></button>
+        <p>{activeRoom.id === preview?.id ? invite.alreadyJoined : invite.active(activeRoom.title, activeRoom.id)}</p>
+        <button type="button" className="button button--primary" onClick={onResume}>{invite.resume}<ArrowRight size={16} /></button>
       </> : unavailable ? <p role="alert" className="inline-error">{unavailable}</p> : preview && <>
-        {preview.status === 'playing' && <p>对局正在进行。加入后可旁观或申请成为旅行者。</p>}
-        {loginRequired ? <p className="inline-error" role="alert">房主已暂停接收新游客，请登录账号后加入。</p> : <>
-          {!profile && <GuestNameField value={name} onChange={value => { setName(value); setError(''); }} />}
-          {needsKey && <Field label="房间密钥" error={roomKey ? validateRoomKey(roomKey) : undefined}>
+        {preview.status === 'playing' && <p>{invite.playing}</p>}
+        {loginRequired ? <p className="inline-error" role="alert">{common.guestBlocked}</p> : <>
+          {!profile && <GuestNameField value={name} onChange={value => { setName(value); setError(undefined); }} />}
+          {needsKey && <Field label={common.key} error={roomKey ? validateRoomKey(roomKey) : undefined}>
             <PasswordInput id="invite-room-key" name="roomKey" autoComplete="off" value={roomKey} maxLength={ROOM_KEY_MAX_LENGTH}
-              placeholder="填写房主提供的密钥" onChange={event => { setRoomKey(event.target.value); setError(''); }} />
+              placeholder={invite.keyPlaceholder} onChange={event => { setRoomKey(event.target.value); setError(undefined); }} />
           </Field>}
           <button type="submit" className="button button--primary button--wide auth-submit" disabled={!valid || busy || remaining > 0}>
-            {remaining ? `${remaining} 秒后重试` : busy ? '正在加入…' : profile ? '加入房间' : '游客加入'}<ArrowRight size={18} />
+            {remaining ? common.retryAfter(remaining) : busy ? common.joining : profile ? common.join : common.joinGuest}<ArrowRight size={18} />
           </button>
         </>}
         {(!profile || profile.guest) && <button type="button" className="button button--secondary" disabled={busy} onClick={() => setAuth('login')}>
-          <LogIn size={16} />登录账号
+          <LogIn size={16} />{common.loginAccount}
         </button>}
       </>}
-      {error && !activeRoom && <p role="alert" className="inline-error">{error}</p>}
+      {error && !activeRoom && <p role="alert" className="inline-error">{error instanceof HttpFailure ? errorText(error, copy) : error === 'started' ? common.roomStarted : invite[error]}</p>}
       {((!preview && error) || unavailable) && !activeRoom && <>
-        {error !== expiredMessage && unavailable !== expiredMessage && <button type="button" className="button button--secondary" onClick={() => setAttempt(value => value + 1)}>刷新邀请</button>}
-        <button type="button" className="text-button" onClick={onManual}>手动输入房号<ArrowRight size={16} /></button>
+        {error !== 'expired' && !closed && <button type="button" className="button button--secondary" onClick={() => setAttempt(value => value + 1)}>{invite.refresh}</button>}
+        <button type="button" className="text-button" onClick={onManual}>{invite.manual}<ArrowRight size={16} /></button>
       </>}
     </form>
   </div></div></section>;

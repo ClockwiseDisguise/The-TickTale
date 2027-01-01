@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import { useRef, useState } from 'react';
 import { Camera, Frame, MessageSquare, UserRound } from 'lucide-react';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
@@ -18,6 +19,7 @@ import { TourStage } from './TourStage';
 export function PersonalizeStep({ profile, transport, onUpdate, notify }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate(profile: UserProfile): void; notify: Notify;
 }) {
+  const { look } = useCopy();
   const themes = useBubbleThemes();
   const themeList = themes ? [...themes.values()] : null;
   const currentTheme = profile.bubbleThemeId ? themes?.get(profile.bubbleThemeId) : undefined;
@@ -50,49 +52,49 @@ export function PersonalizeStep({ profile, transport, onUpdate, notify }: {
   return <div className="welcome-personalize">
     <section className="welcome-panel">
       <p className="eyebrow">MAKE IT YOURS</p>
-      <h1 tabIndex={-1} className="welcome-panel__title welcome-step__title">你的模样</h1>
-      <p className="welcome-panel__lead">自定义你的头像、气泡与看板娘。各项修改实时生效，可在右侧预览效果。</p>
+      <h1 tabIndex={-1} className="welcome-panel__title welcome-step__title">{look.title}</h1>
+      <p className="welcome-panel__lead">{look.intro}</p>
 
       <div className="welcome-setting-card">
-        <div className="welcome-setting-card__heading"><UserRound size={17} /><h2>头像</h2></div>
+        <div className="welcome-setting-card__heading"><UserRound size={17} /><h2>{look.avatar}</h2></div>
         <div className="welcome-avatar-row">
           <FramedAvatar profile={profile} frame={currentFrame} size={72} />
           <div>
-            <button type="button" className="button button--secondary" onClick={() => fileInput.current?.click()}><Camera size={16} />更换头像</button>
-            <p className="welcome-setting-card__note">JPG / PNG / GIF / WebP，不超过 8MB</p>
+            <button type="button" className="button button--secondary" onClick={() => fileInput.current?.click()}><Camera size={16} />{look.change}</button>
+            <p className="welcome-setting-card__note">{look.format}</p>
           </div>
         </div>
       </div>
 
       <div className="welcome-setting-card">
-        <div className="welcome-setting-card__heading"><Frame size={17} /><h2>头像框</h2>
-          {frameBusy && <span className="welcome-setting-card__saving" role="status">正在保存…</span>}
+        <div className="welcome-setting-card__heading"><Frame size={17} /><h2>{look.frame}</h2>
+          {frameBusy && <span className="welcome-setting-card__saving" role="status">{look.saving}</span>}
         </div>
-        <p className="welcome-setting-card__note">头像框会叠加在头像外圈，房间内所有人可见。</p>
+        <p className="welcome-setting-card__note">{look.frameHint}</p>
         {frameList
           ? <AvatarFrameOptions profile={profile} frames={frameList} selected={selectedFrame} busy={frameBusy} onChoose={next => void chooseFrame(next)} />
-          : <LoadingDots label="正在读取头像框…" className="loading-state--compact" />}
+          : <LoadingDots label={look.framesLoading} className="loading-state--compact" />}
       </div>
 
       <div className="welcome-setting-card">
-        <div className="welcome-setting-card__heading"><MessageSquare size={17} /><h2>气泡主题</h2>
-          {busy && <span className="welcome-setting-card__saving" role="status">正在保存…</span>}
+        <div className="welcome-setting-card__heading"><MessageSquare size={17} /><h2>{look.bubbles}</h2>
+          {busy && <span className="welcome-setting-card__saving" role="status">{look.saving}</span>}
         </div>
-        <p className="welcome-setting-card__note">选中的气泡会出现在你发送的每条消息上，房间内所有人可见。</p>
+        <p className="welcome-setting-card__note">{look.bubbleHint}</p>
         {themeList
           ? <BubbleThemeOptions themes={themeList} selected={profile.bubbleThemeId ?? null} busy={busy} onChoose={next => void choose(next)} />
-          : <LoadingDots label="正在读取气泡主题…" className="loading-state--compact" />}
+          : <LoadingDots label={look.bubbleLoading} className="loading-state--compact" />}
       </div>
 
       <MascotSettings />
     </section>
 
     <aside className="welcome-personalize__preview">
-      <p className="welcome-demo-caption">实时预览</p>
+      <p className="welcome-demo-caption">{look.preview}</p>
       <TourStage profile={profile} panel="chat" theme={currentTheme} frame={currentFrame} compact ownChatFirst />
     </aside>
 
-    <input ref={fileInput} type="file" className="sr-only" accept="image/jpeg,image/png,image/gif,image/webp" aria-label="选择头像图片"
+    <input ref={fileInput} type="file" className="sr-only" accept="image/jpeg,image/png,image/gif,image/webp" aria-label={look.file}
       onChange={event => {
         const file = event.target.files?.[0];
         if (file) { const invalid = validateAvatar(file); if (invalid) notify(invalid, 'error'); else setCropFile(file); }

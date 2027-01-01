@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import type { AvatarFrameDto } from '@ticktale/protocol';
 import { Avatar } from '../../shared/ui/Avatar';
 import type { UserProfile } from '../../shared/types';
@@ -16,8 +17,9 @@ export function AvatarFrameOptions({ profile, frames, selected, busy, onChoose, 
   profile: UserProfile; frames: readonly AvatarFrameDto[]; selected: string | null; busy: boolean;
   onChoose(next: string | null): void; limit?: number;
 }) {
+  const { look } = useCopy();
   return <AssetOptions items={frames} selected={selected} busy={busy} onChoose={onChoose} limit={limit}
-    prefix="avatar-frame" groupLabel="头像框" nativeLabel="无框" emptyText="管理员还没有上传可用的头像框。"
+    prefix="avatar-frame" groupLabel={look.frame} nativeLabel={look.none} emptyText={look.emptyFrames}
     renderNativePreview={size => <Avatar profile={profile} size={size} />}
     renderItemPreview={(frame, size) => <FramedAvatar profile={profile} frame={frame} size={size} />} />;
 }

@@ -1,3 +1,5 @@
+import { useCopy } from '../../shared/i18n';
+import { LanguageSelect } from '../../shared/ui/LanguageSelect';
 import { navigateView } from '../../shared/viewHistory';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, CircleUserRound, LogOut, MessagesSquare, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
@@ -16,25 +18,28 @@ export function AppHeader({ profile, onHome, onLogin, onReturn, returnLabel, not
   profile?: UserProfile | null; onHome: () => void;
   onLogin?(): void; onReturn?(): void; returnLabel?: string; notices?: boolean;
 }) {
+  const { common, nav } = useCopy();
   return <header className="app-header">
-    <button type="button" className="brand" onClick={onHome} aria-label="The TickTale，返回大厅">
+    <button type="button" className="brand" onClick={onHome} aria-label={nav.home}>
       <img src="/compact/icon.webp" width="40" height="40" alt="" />
       <span className="brand__wordmark">The TickTale</span>
-      <span className="brand__divider" /><span className="brand__subtitle">血染钟楼</span>
+      <span className="brand__divider" /><span className="brand__subtitle">{common.game}</span>
     </button>
     <div className="app-header__right">
-      <span className="header-note">钟声之下，真假难辨。</span>
+      <span className="header-note">{nav.motto}</span>
+      <LanguageSelect />
       {notices && <NoticeBell />}
       {onReturn ? <button type="button" className="header-auth header-auth--return" onClick={onReturn}>
-        <ArrowLeft size={18} strokeWidth={1.6} aria-hidden="true" />{returnLabel ?? '返回大厅'}
+        <ArrowLeft size={18} strokeWidth={1.6} aria-hidden="true" />{returnLabel ?? common.home}
       </button> : onLogin ? <button type="button" className="header-auth" onClick={onLogin}>
-        <CircleUserRound size={21} strokeWidth={1.55} aria-hidden="true" />登录
+        <CircleUserRound size={21} strokeWidth={1.55} aria-hidden="true" />{common.login}
       </button> : profile && <AccountMenu key={profile.id} {...menu} profile={profile} />}
     </div>
   </header>;
 }
 
 export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFeedback, onFriends, onAdmin, compact }: AccountMenuProps & { compact?: boolean }) {
+  const { nav } = useCopy();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -42,9 +47,9 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFeedba
   const counts = useFriendNotifications(!profile.guest && onFriends ? profile.id : undefined);
   useRemarkSync(profile.guest ? null : profile.id);
   useEffect(() => { if (profile.guest) clearRemarks(); }, [profile.guest]);
-  const name = profile.guest ? `${profile.displayName} · 游客` : profile.displayName;
+  const name = profile.guest ? `${profile.displayName} · ${nav.guest}` : profile.displayName;
   const pendingCount = counts.requests + counts.invitations;
-  const pendingLabel = pendingSummary(counts);
+  const pendingLabel = pendingSummary(counts, nav);
   useEffect(() => {
     if (!menuOpen) return;
     const outside = (event: PointerEvent) => {
@@ -59,7 +64,7 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFeedba
   }, [menuOpen]);
   return <div className={`account-menu${compact ? ' account-menu--compact' : ''}`} ref={menuRef}>
         <button ref={triggerRef} type="button" className="account-menu__trigger" onClick={() => setMenuOpen(!menuOpen)}
-          aria-expanded={menuOpen} aria-controls={menuId} aria-label={`${name}，个人菜单${pendingLabel ? `，${pendingLabel}` : ''}`}>
+          aria-expanded={menuOpen} aria-controls={menuId} aria-label={[name, nav.menu, pendingLabel].filter(Boolean).join(nav.separator)}>
           <span className="account-menu__avatar">
             <Avatar profile={profile} />
             {pendingCount > 0 && <span className="account-menu__dot" aria-hidden="true" />}
@@ -71,12 +76,12 @@ export function AccountMenu({ profile, onProfile, onSettings, onLogout, onFeedba
           <p className="account-menu__label" title={name}>{name}</p>
           {!profile.guest && <>
           {onFriends && <FriendEntry key={profile.id} counts={counts} onOpen={() => { setMenuOpen(false); onFriends(); }} />}
-          <button type="button" onClick={() => { setMenuOpen(false); onProfile(); }}><UserRound size={17} />个人主页</button>
-          <button type="button" onClick={() => { setMenuOpen(false); if (onFeedback) onFeedback(); else navigateView({ accountPage: 'feedback' }, '#feedback'); }}><MessagesSquare size={17} />反馈广场</button>
-          {onSettings && <button type="button" onClick={() => { setMenuOpen(false); onSettings(); }}><Settings size={17} />设置</button>}
-          {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else navigateView({ accountPage: 'admin' }, '#admin'); }}><ShieldEllipsis size={17} />后台管理</button>}
+          <button type="button" onClick={() => { setMenuOpen(false); onProfile(); }}><UserRound size={17} />{nav.profile}</button>
+          <button type="button" onClick={() => { setMenuOpen(false); if (onFeedback) onFeedback(); else navigateView({ accountPage: 'feedback' }, '#feedback'); }}><MessagesSquare size={17} />{nav.feedback}</button>
+          {onSettings && <button type="button" onClick={() => { setMenuOpen(false); onSettings(); }}><Settings size={17} />{nav.settings}</button>}
+          {profile.role === 'admin' && <button type="button" onClick={() => { setMenuOpen(false); if (onAdmin) onAdmin(); else navigateView({ accountPage: 'admin' }, '#admin'); }}><ShieldEllipsis size={17} />{nav.admin}</button>}
           </>}
-          <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />{profile.guest ? '退出游客' : '登出'}</button>
+          <button type="button" onClick={() => { setMenuOpen(false); onLogout(); }}><LogOut size={17} />{profile.guest ? nav.leaveGuest : nav.logout}</button>
         </div>}
     </div>;
 }

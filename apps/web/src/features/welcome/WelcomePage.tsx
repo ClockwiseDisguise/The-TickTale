@@ -1,5 +1,7 @@
+import { useCopy } from '../../shared/i18n';
+import { LanguageSelect } from '../../shared/ui/LanguageSelect';
 import { Prologue } from './Prologue';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Bot, Compass, SunMoon, Medal, Skull, BookMarked, UserRound, UsersRound, Vote } from 'lucide-react';
 import { FirstNightScene, type NightStage } from './FirstNightScene';
 import { useBubbleThemes } from '../account/useBubbleThemes';
@@ -17,31 +19,6 @@ import './welcome-tour.css';
 export type WelcomeStep = 'origin' | 'table' | 'night' | 'personalize' | 'company' | 'ready';
 
 const ORDER: WelcomeStep[] = ['origin', 'table', 'night', 'personalize', 'company', 'ready'];
-const STEP_NAMES: Record<WelcomeStep, string> = {
-  origin: '序章',
-  table: '读懂这张桌子',
-  night: '昼夜交替',
-  personalize: '你的模样',
-  company: '一起入座',
-  ready: '准备出发',
-};
-
-const SPOTS: readonly Spot[] = [
-  { id: 'seats', target: 'seats', panel: 'role', title: '圆桌与座位', body: '每局游戏适合 5–15 人游玩，人数不足时可由 AI 补齐。手机上可以切换圆桌和长桌，两种布局的座号都按顺时针排列。' },
-  { id: 'tabs', target: 'tabs', panel: 'role', title: '右侧页签', body: '「我的角色」显示身份与夜晚行动卡，「提名投票」发起提名与举手，「聊天室」有公聊、私聊与邪恶方小群，「全局日志」按时间记录公开事件与你的能力，「公开声明」在白天公开使用角色能力。' },
-  { id: 'role', target: 'role', panel: 'role', title: '我的角色', body: '你只会看到自己的角色与能力，身份不会公开。入夜后，这里会出现只属于你的行动卡。' },
-  { id: 'vote', target: 'vote', panel: 'vote', title: '提名与投票', body: '白天可以在「提名投票」里选择提名对象，查看票数和处决门槛。指针顺时针计票，在你的票确定前，你可以随时举手或放下。' },
-  { id: 'chat', target: 'chat', panel: 'chat', title: '聊天', body: '大群聊（公聊）全员可见，另有私聊与邪恶方小群。是否存活不影响发言。你发出的每条消息都会带上自己选择的头像框和气泡主题。' },
-  { id: 'logs', target: 'logs', panel: 'logs', title: '日志', body: '夜晚行动与公开事件都会留下记录。终局之后，完整真相可以在这里复盘。' },
-];
-
-const NIGHT_RULES = [
-  { icon: SunMoon, title: '白昼与黑夜', body: '夜晚角色秘密行动，白天所有人公开交谈、提名与投票。' },
-  { icon: Vote, title: '提名与投票', body: '通常，存活玩家每天可以提名一次，每人每天只能被提名一次。提名结束时，得票达到存活人数的一半且独占最高票的玩家将被处决。最高票持平则无人被处决。' },
-  { icon: Skull, title: '死亡不是退场', body: '死者失去提名权与常规能力，但仍可全程发言，并保留整局唯一 1 次死亡票。' },
-  { icon: Compass, title: '信息未必为真', body: '能力可被干扰，身份可能伪装。倾听、试探与说服，往往比手上的信息更关键。' },
-  { icon: BookMarked, title: '胜负如何决定', body: '善良方处决恶魔即获胜；存活玩家降至 2 人时邪恶获胜；特殊角色技能可能改写结局。' },
-];
 
 /** 舞台聊天要显示当前气泡主题；目录请求只在进入这一步时发生。 */
 function StagePreview({ profile, panel }: { profile: UserProfile; panel: TourPanel }) {
@@ -50,16 +27,32 @@ function StagePreview({ profile, panel }: { profile: UserProfile; panel: TourPan
   return <TourStage profile={profile} panel={panel} theme={theme} />;
 }
 
-const LOBBY_CARDS: readonly { view: LobbyView; title: string; body: string; image: string }[] = [
-  { view: '2d', title: '经典大厅', body: '钟盘卡片式布局，房间与入口一目了然。', image: '/compact/lobby2d.webp' },
-  { view: '3d', title: '星空大厅', body: '入口随星环排布的沉浸式大厅。', image: '/compact/lobby3d.webp' },
-];
-
 export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBack, locked = false }: {
   profile: UserProfile; transport: ProfileTransport; onUpdate(profile: UserProfile): void; notify: Notify;
   onStay(): void; onBack(): void;
   locked?: boolean;
 }) {
+  const { tour, spots, common } = useCopy();
+  const tableSpots = useMemo<readonly Spot[]>(() => [
+    { id: 'seats', target: 'seats', panel: 'role', ...spots.seats },
+    { id: 'tabs', target: 'tabs', panel: 'role', ...spots.tabs },
+    { id: 'role', target: 'role', panel: 'role', ...spots.role },
+    { id: 'vote', target: 'vote', panel: 'vote', ...spots.vote },
+    { id: 'chat', target: 'chat', panel: 'chat', ...spots.chat },
+    { id: 'logs', target: 'logs', panel: 'logs', ...spots.logs },
+  ], [spots]);
+
+  const nightRules = [
+    { icon: SunMoon, ...spots.cycle },
+    { icon: Vote, ...spots.voting },
+    { icon: Skull, ...spots.afterDeath },
+    { icon: Compass, ...spots.trust },
+    { icon: BookMarked, ...spots.victory },
+  ];
+  const lobbies: readonly { view: LobbyView; title: string; body: string; image: string }[] = [
+    { view: '2d', title: tour.classic, body: tour.classicText, image: '/compact/lobby2d.webp' },
+    { view: '3d', title: tour.stars, body: tour.starsText, image: '/compact/lobby3d.webp' },
+  ];
   const [step, setStep] = useState<WelcomeStep>('origin');
   const [spotIndex, setSpotIndex] = useState(0);
   const [nightStage, setNightStage] = useState<NightStage>('dusk');
@@ -68,7 +61,7 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
   const index = ORDER.indexOf(step);
   const prev = index > 0 ? ORDER[index - 1] : undefined;
   const next = index < ORDER.length - 1 ? ORDER[index + 1] : undefined;
-  const spot = SPOTS[Math.min(spotIndex, SPOTS.length - 1)]!;
+  const spot = tableSpots[Math.min(spotIndex, tableSpots.length - 1)]!;
 
   useEffect(() => { if (step === 'table') setSpotIndex(0); }, [step]);
   useEffect(() => { if (step === 'night') setNightStage('dusk'); }, [step]);
@@ -87,21 +80,21 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
       case 'table': return <section className="welcome-panel welcome-table-step">
         <div className="welcome-table-step__heading">
           <p className="eyebrow">THE TABLE</p>
-          <h1 tabIndex={-1} className="welcome-panel__title">读懂这张桌子</h1>
+          <h1 tabIndex={-1} className="welcome-panel__title">{tour.table}</h1>
         </div>
         <StagePreview profile={profile} panel={spot.panel} />
-        <Spotlight rootRef={layoutRef} spots={SPOTS} index={spotIndex} onIndex={setSpotIndex}
+        <Spotlight rootRef={layoutRef} spots={tableSpots} index={spotIndex} onIndex={setSpotIndex}
           onNextStep={() => setStep('night')} onPrevStep={() => setStep('origin')} onSkip={locked ? undefined : onStay} />
       </section>;
       case 'night': return <section className="welcome-panel">
         <p className="eyebrow">NIGHT AND DAY</p>
-        <h1 tabIndex={-1} className="welcome-panel__title">昼夜交替，钟声为界</h1>
+        <h1 tabIndex={-1} className="welcome-panel__title">{tour.nightHeading}</h1>
         <div className="welcome-night__body">
           <div className="welcome-night__frame">
             <FirstNightScene stage={nightStage} onAdvance={setNightStage} />
           </div>
           <div className="welcome-rules">
-            {NIGHT_RULES.map(({ icon: Icon, title, body }) => <article className="welcome-rule" key={title}>
+            {nightRules.map(({ icon: Icon, title, body }) => <article className="welcome-rule" key={title}>
               <span className="welcome-rule__icon"><Icon size={22} strokeWidth={1.6} aria-hidden="true" /></span>
               <div><h2>{title}</h2><p>{body}</p></div>
             </article>)}
@@ -111,38 +104,38 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
       case 'personalize': return <PersonalizeStep profile={profile} transport={transport} onUpdate={onUpdate} notify={notify} />;
       case 'company': return <section className="welcome-panel">
         <p className="eyebrow">TOGETHER</p>
-        <h1 tabIndex={-1} className="welcome-panel__title">一起入座</h1>
-        <p className="welcome-panel__lead">叫上好友同桌，或由 AI 陪你完成第一场对局。</p>
+        <h1 tabIndex={-1} className="welcome-panel__title">{tour.company}</h1>
+        <p className="welcome-panel__lead">{tour.companyIntro}</p>
         <div className="welcome-modes">
           <article className="welcome-mode">
             <span className="welcome-rule__icon"><UsersRound size={22} strokeWidth={1.6} aria-hidden="true" /></span>
-            <div><h2>好友</h2><p>添加好友、发出邀请，在房间列表里看看谁正有空入座。</p></div>
+            <div><h2>{tour.friends}</h2><p>{tour.friendsDetail}</p></div>
           </article>
           <article className="welcome-mode">
             <span className="welcome-rule__icon"><Bot size={22} strokeWidth={1.6} aria-hidden="true" /></span>
-            <div><h2>AI 玩家与 AI 说书</h2><p>让 AI 扮演玩家或说书人，独自一人也能走完完整对局，适合用来熟悉规则。</p></div>
+            <div><h2>{tour.ai}</h2><p>{tour.aiDetail}</p></div>
           </article>
           <article className="welcome-mode">
             <span className="welcome-rule__icon"><BookOpen size={22} strokeWidth={1.6} aria-hidden="true" /></span>
-            <div><h2>钟楼 Wiki</h2><p>随时查阅角色能力与规则细则，入座前先熟悉剧本。</p></div>
+            <div><h2>{tour.wiki}</h2><p>{tour.wikiDetail}</p></div>
           </article>
         </div>
       </section>;
       case 'ready': return <section className="welcome-panel">
         <p className="eyebrow">READY</p>
-        <h1 tabIndex={-1} className="welcome-panel__title">钟楼已为你留好座位</h1>
-        <p className="welcome-panel__lead">选择你喜欢的大厅，开启第一局。</p>
+        <h1 tabIndex={-1} className="welcome-panel__title">{tour.readyHeading}</h1>
+        <p className="welcome-panel__lead">{tour.readyIntro}</p>
         <div className="welcome-ready__checks">
-          <p><Medal size={16} aria-hidden="true" />了解善良与邪恶阵营的胜负条件</p>
-          <p><Compass size={16} aria-hidden="true" />熟悉夜晚行动与白天提名投票流程</p>
-          <p><UserRound size={16} aria-hidden="true" />可随时在设置中调整个性装扮与默认大厅样式</p>
+          <p><Medal size={16} aria-hidden="true" />{tour.winCheck}</p>
+          <p><Compass size={16} aria-hidden="true" />{tour.voteCheck}</p>
+          <p><UserRound size={16} aria-hidden="true" />{tour.settingsCheck}</p>
         </div>
         <div className="welcome-lobbies">
-          {LOBBY_CARDS.map(card => <button key={card.view} type="button" className="welcome-lobby" style={{ backgroundImage: `url(${card.image})` }}
+          {lobbies.map(card => <button key={card.view} type="button" className="welcome-lobby" style={{ backgroundImage: `url(${card.image})` }}
             onClick={() => { setLobbyView(card.view); onStay(); }}>
             <span className="welcome-lobby__title">{card.title}</span>
             <span className="welcome-lobby__note">{card.body}</span>
-            <span className="welcome-lobby__cta">进入大厅<ArrowRight size={16} /></span>
+            <span className="welcome-lobby__cta">{tour.lobby}<ArrowRight size={16} /></span>
           </button>)}
         </div>
       </section>;
@@ -158,27 +151,28 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
       <div className="welcome-page__vignette" />
     </div>
     <div className="welcome-chrome">
-      {!locked && <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />返回上一页</button>}
+      <LanguageSelect />
+      {!locked && <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />{common.back}</button>}
       {index > 0 && <div className="welcome-chrome__right">
-        <span className="welcome-chrome__step-name" aria-hidden="true">{STEP_NAMES[step]}</span>
-        <ol className="welcome-progress" aria-label="向导进度">
+        <span className="welcome-chrome__step-name" aria-hidden="true">{tour[step]}</span>
+        <ol className="welcome-progress" aria-label={tour.progress}>
           {ORDER.map((id, i) => <li key={id}
             className={`welcome-progress__step${i === index ? ' is-current' : ''}${i < index ? ' is-done' : ''}`}
             aria-current={i === index ? 'step' : undefined}
-            aria-label={`第 ${i + 1} 步：${STEP_NAMES[id]}`}>
+            aria-label={tour.step(i + 1, tour[id])}>
             <span className="welcome-progress__tick" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
           </li>)}
         </ol>
       </div>}
     </div>
-    <p className="sr-only" role="status" aria-live="polite">第 {index + 1} 步，共 {ORDER.length} 步：{STEP_NAMES[step]}</p>
+    <p className="sr-only" role="status" aria-live="polite">{tour.status(index + 1, ORDER.length, tour[step])}</p>
     <div className={`welcome-layout welcome-layout--${step}`} key={step} ref={layoutRef}>
       <div className="welcome-step">
         {panel()}
-        {middle && <nav className="welcome-panel__nav" aria-label="向导操作">
-          {prev && <button type="button" className="button button--small back-button" onClick={() => setStep(prev)}><ArrowLeft size={15} />上一步</button>}
-          {next && <button type="button" className="button button--primary button--small" onClick={() => setStep(next)}>下一步<ArrowRight size={15} /></button>}
-          {!locked && <button type="button" className="text-button welcome-panel__skip" onClick={onStay}>跳过向导</button>}
+        {middle && <nav className="welcome-panel__nav" aria-label={tour.controls}>
+          {prev && <button type="button" className="button button--small back-button" onClick={() => setStep(prev)}><ArrowLeft size={15} />{tour.prev}</button>}
+          {next && <button type="button" className="button button--primary button--small" onClick={() => setStep(next)}>{tour.next}<ArrowRight size={15} /></button>}
+          {!locked && <button type="button" className="text-button welcome-panel__skip" onClick={onStay}>{tour.skip}</button>}
         </nav>}
       </div>
     </div>

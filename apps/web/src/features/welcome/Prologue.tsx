@@ -1,12 +1,7 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from '../../shared/motionPreference';
 import './prologue.css';
-
-const chapters = [
-  { name: '身份', line: '每个人都有身份，却未必说出真相。' },
-  { name: '昼夜', line: '黑夜藏匿秘密，白昼审判谎言。' },
-  { name: '死亡', line: '死亡并非终点，你仍有最后一票。' },
-];
 
 function Tower() {
   return <svg className="prologue-tower" viewBox="0 0 400 400" aria-hidden="true">
@@ -80,6 +75,12 @@ function Vignette({ chapter }: { chapter: number }) {
 }
 
 export function Prologue({ onEnter }: { onEnter(): void }) {
+  const { tour } = useCopy();
+  const chapters = [
+    { name: tour.character, line: tour.characterText },
+    { name: tour.phases, line: tour.phasesText },
+    { name: tour.death, line: tour.deathText },
+  ];
   const [active, setActive] = useState<number | null>(null);
   const [seen, setSeen] = useState<number[]>([]);
   const [entering, setEntering] = useState(false);
@@ -105,23 +106,23 @@ export function Prologue({ onEnter }: { onEnter(): void }) {
 
   return <section className="prologue" data-entering={entering}>
     <div className="prologue-content" inert={active !== null || entering}>
-      <h1 className="welcome-panel__title" tabIndex={-1}>欢迎来到钟楼。</h1>
-      <p>5–15 名玩家 · 1 名说书人 · 约 30–60 分钟</p>
+      <h1 className="welcome-panel__title" tabIndex={-1}>{tour.intro}</h1>
+      <p>{tour.introDetails}</p>
       <div className="prologue-map">
         <Tower />
         {chapters.map(({ name }, i) => <button type="button" key={name}
           ref={node => { points.current[i] = node; }}
           className="prologue-star" data-seen={seen.includes(i)}
-          aria-label={name + (seen.includes(i) ? '，已探索' : '')}
+          aria-label={name + (seen.includes(i) ? tour.seen : '')}
           onClick={() => setActive(i)}><span aria-hidden="true">✦</span>{name}</button>)}
       </div>
-      <p role="status">点击星光，探索钟楼的秘密　{seen.length} / 3</p>
+      <p role="status">{tour.explore(seen.length)}</p>
     </div>
     {active !== null && <button type="button" className="prologue-story" autoFocus onClick={close}
       onKeyDown={event => { if (event.key === 'Escape') close(); }}>
       <Vignette chapter={active}/>
       <strong>{chapters[active]!.line}</strong>
-      <span>{seen.length === 2 && !seen.includes(active) ? '进入圆桌' : '返回钟楼'}</span>
+      <span>{seen.length === 2 && !seen.includes(active) ? tour.enter : tour.return}</span>
     </button>}
   </section>;
 }

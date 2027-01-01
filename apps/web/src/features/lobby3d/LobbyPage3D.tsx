@@ -2,6 +2,8 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { AccountPage } from '../../app/shell/AccountLobby';
 import type { SinglePlayerMode } from '../single-player/SinglePlayerPage';
+import { useCopy } from '../../shared/i18n';
+import { LanguageSelect } from '../../shared/ui/LanguageSelect';
 import { AccountMenu } from '../../app/shell/AppHeader';
 import { LobbyNotice, NoticeBell } from '../notices/Notices';
 import type { RoomEntry, UserProfile } from '../../shared/types';
@@ -9,14 +11,13 @@ import { LobbyLoading } from './LobbyLoading';
 import { notify } from '../../shared/ui/useToast';
 import { compactViewportQuery, useViewportMatch } from '../../shared/useViewportMatch';
 import { useReducedMotion } from '../../shared/motionPreference';
-import { INNER_SLOTS, OUTER_SLOTS, entryById, resolveEntries, type Lobby3DEntry, type Lobby3DEntryId } from './entries';
+import { INNER_SLOTS, OUTER_SLOTS, resolveEntries, resolveSlots, type Lobby3DEntry, type Lobby3DEntryId } from './entries';
 import { EntryGlyph, glyphSvg } from './glyphs';
 import { loadIconCanvases } from './iconTextures';
 import type { WheelScene } from './scene';
 import { createInscription } from './inscription';
 import './lobby3d.css';
 
-const INSCRIPTION = '钟声响起，故事即将开始。';
 const ICON_IDS = [...INNER_SLOTS, ...OUTER_SLOTS];
 const PUSH_MS = 720;
 const SCENE_TIMEOUT_MS = 12_000;
@@ -32,12 +33,14 @@ export interface LobbyPage3DProps {
 }
 
 export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnterSimulation, onLogout }: LobbyPage3DProps) {
+  const { lobby, sky } = useCopy();
   const compact = useViewportMatch(compactViewportQuery);
   const reducedMotion = useReducedMotion();
   const hasActiveRoom = activeRoom !== null;
   const isAdmin = profile.role === 'admin';
   const canSimulate = onEnterSimulation !== undefined;
-  const entries = useMemo(() => resolveEntries({ hasActiveRoom, isAdmin, canSimulate }), [hasActiveRoom, isAdmin, canSimulate]);
+  const visibility = useMemo(() => ({ hasActiveRoom, isAdmin, canSimulate }), [hasActiveRoom, isAdmin, canSimulate]);
+  const entries = useMemo(() => resolveEntries(visibility, sky), [visibility, sky]);
   const available = useMemo(() => [...entries.inner, ...entries.outer].filter((entry): entry is Lobby3DEntry => entry !== null), [entries]);
   const entryMap = useMemo(() => new Map(available.map(entry => [entry.id, entry])), [available]);
   const entryMapRef = useRef(entryMap);
@@ -54,6 +57,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   const sceneRef = useRef<WheelScene | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const inscriptionRef = useRef<HTMLCanvasElement>(null);
+  const drawInscription = useRef<ReturnType<typeof createInscription>>(undefined);
   const ctaRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const openedRef = useRef<Lobby3DEntryId | null>(null);
@@ -73,8 +77,14 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
   useEffect(() => { openRef.current = openEntry; }, [openEntry]);
 
   useEffect(() => {
-    if (failed) notify(unsupported ? '当前设备不支持 3D 星环，已切换为列表视图。' : '3D 星环加载失败，已切换为列表视图。', 'info');
+    if (failed) notify(unsupported ? lobby.skyFallback : lobby.skyError, 'info');
   }, [failed, unsupported]);
+
+  // 换语言只重绘题字，保留转盘、纹理和当前镜头。
+  useEffect(() => {
+    drawInscription.current = inscriptionRef.current && !reducedMotion
+      ? createInscription(inscriptionRef.current, lobby.skyInscription) : undefined;
+  }, [lobby.skyInscription, compact, reducedMotion, failed]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -101,15 +111,12 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
       compact ? NO_ICONS : loadIconCanvases(ICON_IDS, signal).then(prepared),
     ]).then(([{ createWheelScene }, sceneIcons]) => {
       if (signal.aborted) return;
-      if (!compact && available.some(entry => !sceneIcons.has(entry.id))) return onError();
+      const slots = resolveSlots(visibility);
+      if (!compact && [...slots.inner, ...slots.outer].some(id => id && !sceneIcons.has(id))) return onError();
       scene = createWheelScene(host, {
-        entries: {
-          inner: entries.inner.map(entry => entry?.id ?? null),
-          outer: entries.outer.map(entry => entry?.id ?? null),
-        },
+        entries: slots,
         icons: sceneIcons,
-        drawInscription: inscriptionRef.current && !reducedMotion
-          ? createInscription(inscriptionRef.current, INSCRIPTION) : undefined,
+        drawInscription: (elapsed, inDetail) => drawInscription.current?.(elapsed, inDetail),
         compact,
         reducedMotion,
         onError,
@@ -136,7 +143,7 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
       if (sceneRef.current === scene) sceneRef.current = null;
       scene?.destroy();
     };
-  }, [entries, available, compact, reducedMotion, failed]);
+  }, [visibility, compact, reducedMotion, failed]);
 
   const closeDialog = useCallback(() => {
     if (!openedRef.current) return;
@@ -219,21 +226,22 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     {!compact && !failed && <>
       <div className="lobby3d-stars lobby3d-stars--far" aria-hidden="true" />
       <div className={`lobby3d-inscription${reducedMotion ? ' is-written' : ''}`} inert={!!selected}>
-        <canvas ref={inscriptionRef} width="480" height="144" aria-hidden="true" />
-        <span>{INSCRIPTION}</span>
-        <button type="button" onClick={() => openEntry(entryMap.get('play')!)}>联机对局</button>
+        <canvas key={lobby.skyInscription} ref={inscriptionRef} width="480" height="144" aria-hidden="true" />
+        <span>{lobby.skyInscription}</span>
+        <button type="button" onClick={() => openEntry(entryMap.get('play')!)}>{sky.play.title}</button>
       </div>
       {!selected && !hovered && <div className="lobby3d-phases" aria-hidden="true">✦　✧　◐　✧　✦</div>}
     </>}
     <header className="lobby3d-topbar">
       <div className="lobby3d-logo"><img src="/compact/icon.webp" width="28" height="28" alt="" /><span>The TickTale</span></div>
+      <LanguageSelect />
       <NoticeBell />
       <AccountMenu profile={profile} compact={compact} onProfile={() => onNavigate('profile')} onFeedback={() => onNavigate('feedback')} onFriends={() => onNavigate('friends')} onSettings={() => onNavigate('settings')} onAdmin={isAdmin ? () => onNavigate('admin') : undefined} onLogout={onLogout} />
     </header>
 
     {!selected && <LobbyNotice />}
-    <nav className="lobby3d-entrynav" aria-label="星空大厅入口" hidden={!!selected} inert={selected !== null}>
-      <p className="lobby3d-entrynav__title">星空大厅入口</p>
+    <nav className="lobby3d-entrynav" aria-label={lobby.skyLabel} hidden={!!selected} inert={selected !== null}>
+      <p className="lobby3d-entrynav__title">{lobby.skyLabel}</p>
       <ul>
         {available.map(entry => <li key={entry.id} className={`lobby3d-entrynav__item lobby3d-entrynav__item--${entry.ring}`}>
           <button type="button" onClick={() => openEntry(entry)} onFocus={() => setHovered(entry.id)} onBlur={() => setHovered(null)}>
@@ -244,14 +252,14 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
       </ul>
     </nav>
 
-    {!failed && <div className={`lobby3d-hover${hovered ? ' is-visible' : ''}`} aria-hidden="true">{hovered ? entryById(hovered).title : ''}</div>}
+    {!failed && <div className={`lobby3d-hover${hovered ? ' is-visible' : ''}`} aria-hidden="true">{hovered ? sky[hovered].title : ''}</div>}
 
     {!compact && !failed && <LobbyLoading progress={progress} />}
 
     {selected && <section className="lobby3d-detail" role="dialog" aria-modal="false" aria-labelledby="lobby3d-detail-title"
       style={{ '--start-x': (origin?.x ?? 0) + 'vw', '--start-y': (origin?.y ?? 0) + 'vh' } as CSSProperties}>
-      <button type="button" className="lobby3d-detail__close" aria-label="关闭详情，返回星环" onClick={closeDialog}>
-        <img src="/lobby3d/back.png" width="32" height="32" alt="" />返回星环
+      <button type="button" className="lobby3d-detail__close" aria-label={lobby.skyClose} onClick={closeDialog}>
+        <img src="/lobby3d/back.png" width="32" height="32" alt="" />{lobby.skyBack}
       </button>
       <div className="lobby3d-seal" aria-hidden="true">
         <div className="lobby3d-seal__orbit" />
@@ -259,21 +267,21 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
       </div>
       <div className="lobby3d-caption">
         <div key={selected.id} aria-live="polite">
-          <h2 id="lobby3d-detail-title">{selected.title}</h2>
-          <p>{selected.description}</p>
+          <h2 id="lobby3d-detail-title">{sky[selected.id].title}</h2>
+          <p>{sky[selected.id].description}</p>
         </div>
-        <button type="button" ref={ctaRef} className="lobby3d-detail__cta" onClick={() => enter(selected)}>{selected.cta}</button>
+        <button type="button" ref={ctaRef} className="lobby3d-detail__cta" onClick={() => enter(selected)}>{sky[selected.id].cta}</button>
       </div>
-      <nav className="lobby3d-rail" aria-label="切换大厅入口">
-        <button type="button" aria-label="上一入口" onClick={() => setSelected(adjacent(-1))}><ChevronUp /></button>
+      <nav className="lobby3d-rail" aria-label={lobby.skySwitch}>
+        <button type="button" aria-label={lobby.skyPrev} onClick={() => setSelected(adjacent(-1))}><ChevronUp /></button>
         <div>
           {available.map(entry => <button type="button" key={entry.id} aria-current={entry.id === selected.id}
             ref={entry.id === selected.id ? currentButton : undefined}
             onClick={() => setSelected(entry)}>{entry.title}</button>)}
         </div>
-        <button type="button" aria-label="下一入口" onClick={() => setSelected(adjacent(1))}><ChevronDown /></button>
+        <button type="button" aria-label={lobby.skyNext} onClick={() => setSelected(adjacent(1))}><ChevronDown /></button>
       </nav>
-      <nav className="lobby3d-dock" aria-label="相邻入口">
+      <nav className="lobby3d-dock" aria-label={lobby.skyAdjacent}>
         {[-2, -1, 0, 1, 2].map(offset => {
           const entry = adjacent(offset);
           return <button type="button" key={entry.id} title={entry.title} aria-label={entry.title}

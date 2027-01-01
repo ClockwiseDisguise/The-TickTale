@@ -1,3 +1,4 @@
+import { useCopy } from '../../shared/i18n';
 import type { ReactNode } from 'react';
 import { HttpFailure } from '../../shared/network';
 import { compactCatalogOrder } from '../../shared/ui/CompactControls';
@@ -44,6 +45,7 @@ export function AssetOptions<T extends AssetOptionItem>({
   renderNativePreview(previewSize: number): ReactNode;
   renderItemPreview(item: T, previewSize: number): ReactNode;
 }) {
+  const { look } = useCopy();
   const previewSize = limit === undefined ? 64 : 40;
   const ariaHidden = previewAriaHidden ? true : undefined;
   const choices = [
@@ -53,7 +55,7 @@ export function AssetOptions<T extends AssetOptionItem>({
         className={`${prefix}-option`} onClick={() => onChoose(null)}>
         <span className={`${prefix}-option__preview`} aria-hidden={ariaHidden}>{renderNativePreview(previewSize)}</span>
         <span>{nativeLabel}</span>
-        {selected === null && <small className={`${prefix}-option__badge`}>使用中</small>}
+        {selected === null && <small className={`${prefix}-option__badge`}>{look.on}</small>}
       </button>,
     },
     ...items.map(item => ({
@@ -63,8 +65,8 @@ export function AssetOptions<T extends AssetOptionItem>({
         <span className={`${prefix}-option__preview`} aria-hidden={ariaHidden}>{renderItemPreview(item, previewSize)}</span>
         <span>{item.name}</span>
         {item.disabled
-          ? <small className={`${prefix}-option__badge ${prefix}-option__badge--off`}>已停用</small>
-          : selected === item.id && <small className={`${prefix}-option__badge`}>使用中</small>}
+          ? <small className={`${prefix}-option__badge ${prefix}-option__badge--off`}>{look.disabled}</small>
+          : selected === item.id && <small className={`${prefix}-option__badge`}>{look.on}</small>}
       </button>,
     })),
   ];

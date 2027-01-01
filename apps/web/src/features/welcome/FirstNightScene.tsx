@@ -1,10 +1,11 @@
+import { useCopy } from '../../shared/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { prefersReducedMotion } from '../../shared/motionPreference';
 import './welcome-scene.css';
 
 export type NightStage = 'dusk' | 'night' | 'dawn';
 
-const stageText = { dusk: '黄昏。', night: '入夜。', dawn: '天亮。' };
+const pairs = [[2, 7], [3, 5]] as const;
 
 /** 与 CSS 的 --welcome-bell 同源；读不到时按 760ms 兜底，测试与减少动态都靠它。 */
 function bellDelay(el: HTMLElement | null): number {
@@ -17,14 +18,14 @@ function bellDelay(el: HTMLElement | null): number {
 }
 
 export function FirstNightScene({ stage, onAdvance }: { stage: NightStage; onAdvance(next: NightStage): void }) {
+  const { lesson } = useCopy();
   const sceneRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
   const [struck, setStruck] = useState(0);
   const id = useId();
-  const [pair, setPair] = useState<string>();
+  const [pair, setPair] = useState<typeof pairs[number]>();
   const [nominee, setNominee] = useState<number>();
   const [vote, setVote] = useState<boolean>();
-  const suspects = pair === '2、7' ? [2, 7] : [3, 5];
 
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
@@ -34,13 +35,13 @@ export function FirstNightScene({ stage, onAdvance }: { stage: NightStage; onAdv
     timer.current = window.setTimeout(() => onAdvance('night'), bellDelay(sceneRef.current));
   }
 
-  const text = stageText[stage];
+  const text = lesson[stage];
 
   return <div className="welcome-scene" data-stage={stage} ref={sceneRef}>
     <div className="welcome-scene__sky" aria-hidden="true" />
     <div className="welcome-scene__night" aria-hidden="true" />
     <div className="welcome-scene__dawn">
-      <p className="welcome-panel__lead">模拟对局 · 7 人存活 · 你是 1 号占卜师</p>
+      <p className="welcome-panel__lead">{lesson.intro}</p>
     </div>
     <div className="welcome-scene__glow" aria-hidden="true" />
     <div className={`welcome-bell${struck > 0 ? ' is-struck' : ''}`} aria-hidden="true">
@@ -77,35 +78,35 @@ export function FirstNightScene({ stage, onAdvance }: { stage: NightStage; onAdv
     </svg>
     <div className="welcome-scene__caption" role="status" aria-live="polite">
       <strong>{text}</strong>
-      {stage === 'dusk' && <p>敲钟入夜，试着用你的能力找出恶魔。</p>}
+      {stage === 'dusk' && <p>{lesson.start}</p>}
       {stage === 'night' && <p>{pair
-        ? `你查验了 ${pair} 号。说书人回答“是”。其中可能有恶魔，也可能有被当作恶魔的善良玩家。`
-        : '选择一组玩家，查验其中是否有恶魔。'}</p>}
+        ? lesson.yes(lesson.pair(pair[0], pair[1]))
+        : lesson.choose}</p>}
       {stage === 'dawn' && <>
-        <p className="welcome-scene__quote">睁眼讨论，找出潜藏在人群中的恶魔。</p>
-        <p>{!nominee ? `你查验的两人都自称善良。你要提名谁？`
-          : vote === undefined ? `${nominee} 号已被提名。已有 3 票，处决需要 4 票。你是最后一位投票者。`
-          : vote ? `4 票，达到门槛。今天没有其他提名，${nominee} 号被处决。`
-          : '只有 3 票，未达门槛。今天没有其他提名，无人被处决。'}</p>
+        <p className="welcome-scene__quote">{lesson.wake}</p>
+        <p>{!nominee ? lesson.who
+          : vote === undefined ? lesson.nominated(nominee)
+          : vote ? lesson.executed(nominee)
+          : lesson.noExecution}</p>
       </>}
     </div>
     <div className="welcome-scene__actions">
-      {stage === 'dusk' && <button type="button" className="button button--primary" onClick={strike} disabled={struck > 0}>敲响钟声</button>}
-      {stage === 'night' && (!pair ? ['2、7', '3、5'].map(value =>
-        <button type="button" className="button" key={value} onClick={() => setPair(value)}>查验 {value} 号</button>)
-        : <button type="button" className="button button--primary" onClick={() => onAdvance('dawn')}>迎接天亮</button>)}
-      {stage === 'dawn' && (!nominee ? suspects.map(number =>
-        <button type="button" className="button" key={number} onClick={() => setNominee(number)}>提名 {number} 号</button>)
+      {stage === 'dusk' && <button type="button" className="button button--primary" onClick={strike} disabled={struck > 0}>{lesson.ring}</button>}
+      {stage === 'night' && (!pair ? pairs.map(value =>
+        <button type="button" className="button" key={value[0]} onClick={() => setPair(value)}>{lesson.check(lesson.pair(value[0], value[1]))}</button>)
+        : <button type="button" className="button button--primary" onClick={() => onAdvance('dawn')}>{lesson.day}</button>)}
+      {stage === 'dawn' && (!nominee ? (pair ?? pairs[1]).map(number =>
+        <button type="button" className="button" key={number} onClick={() => setNominee(number)}>{lesson.nominate(number)}</button>)
         : vote === undefined ? <>
-          <button type="button" className="button button--primary" onClick={() => setVote(true)}>举手</button>
-          <button type="button" className="button" onClick={() => setVote(false)}>不举手</button>
+          <button type="button" className="button button--primary" onClick={() => setVote(true)}>{lesson.raise}</button>
+          <button type="button" className="button" onClick={() => setVote(false)}>{lesson.abstain}</button>
         </> : <button type="button" className="button" onClick={() => {
           setPair(undefined);
           setNominee(undefined);
           setVote(undefined);
           setStruck(0);
           onAdvance('dusk');
-        }}>再练一次</button>)}
+        }}>{lesson.restart}</button>)}
     </div>
   </div>;
 }

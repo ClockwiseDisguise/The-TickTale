@@ -4,6 +4,7 @@ import {
   compareNoticeDates, formatNoticeTime, maintenanceLobbyVisible, maintenanceRoomStage, noticeStatus,
   noticeStatusLabels, reminderPolicyOf, type MaintenanceNotice, type Notice,
 } from '@ticktale/protocol';
+import { useCopy } from '../../shared/i18n';
 import { APP_VERSION } from '../../shared/appVersion';
 import { FriendCountsContext, pendingSummary, useFriendNotifications, type FriendNotifications } from '../friends/useFriendNotifications';
 import { replaceView, subscribeView } from '../../shared/viewHistory';
@@ -58,13 +59,14 @@ export function NoticeProvider({ accountId, children, publicLinks = false, onPen
 export function NoticeBell() {
   const state = useContext(NoticeContext);
   const counts = useContext(FriendCountsContext);
-  const pending = counts && pendingSummary(counts);
-  const title = pending ? '通知，' + pending : '通知';
+  const { nav } = useCopy();
+  const pending = counts && pendingSummary(counts, nav);
+  const title = [nav.notice, pending].filter(Boolean).join(nav.separator);
   if (!state) return null;
   const unread = state.notices.some(item => state.unread(item) && noticeStatus(item, state.now) !== 'expired');
   const soon = state.notices.some(item => item.kind === 'maintenance' && maintenanceRoomStage(item, state.now) !== null);
   return <button type="button" className="notice-bell" aria-haspopup="dialog" data-maintenance={soon || undefined}
-    aria-label={unread ? title + '，有未读消息' : title} title={title}
+    aria-label={unread ? title + nav.separator + nav.unread : title} title={title}
     onClick={() => state.open({ filter: 'all' })}>
     <Bell size={20} strokeWidth={1.65} aria-hidden="true" />
     {(unread || pending) && <span className="notice-dot" />}
@@ -81,12 +83,13 @@ export function useReleaseVersion() {
 
 export function VersionLink({ about = false }: { about?: boolean }) {
   const state = useContext(NoticeContext);
+  const { nav } = useCopy();
   const version = useReleaseVersion();
   const unread = state?.notices.some(n => n.kind === 'release' && state.unread(n));
   return <button type="button" className={about ? 'notice-version about-hero__version' : 'notice-version'}
-    aria-label={'v' + version + '，查看更新' + (unread ? '，有新版本' : '')} aria-haspopup="dialog"
+    aria-label={['v' + version, nav.updates, unread && nav.newVersion].filter(Boolean).join(nav.separator)} aria-haspopup="dialog"
     onClick={() => state?.open({ filter: 'release' })}>
-    <span>v{version}</span>{!about && <span> · 查看更新</span>}{unread && <i className="notice-dot" />}
+    <span>v{version}</span>{!about && <span> · {nav.updates}</span>}{unread && <i className="notice-dot" />}
   </button>;
 }
 

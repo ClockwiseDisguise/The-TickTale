@@ -96,6 +96,42 @@ it('previews without joining, explicitly signs in a guest, replaces the invite U
   expect(fetcher.mock.calls.some(([path]) => /friends|accounts|scripts/.test(path))).toBe(false);
 });
 
+it('switches the invite form in place without reloading the token, losing input or translating room data', async () => {
+  const { bodies } = serve({ invitation: { bypass: false } });
+  render(<App />);
+  await screen.findByRole('heading', { name: room.title });
+  fill(/^昵称/, '小青');
+  fill(/^房间密钥/, 'Correct');
+  fill('语言 / Language', 'en');
+  expect(document.documentElement.lang).toBe('en');
+  expect(screen.getByRole('heading', { name: room.title })).toBeTruthy();
+  expect(screen.getByLabelText(/^Display name/)).toHaveProperty('value', '小青');
+  expect(screen.getByLabelText(/^Room password/)).toHaveProperty('value', 'Correct');
+  expect(bodies('/preview')).toEqual([{ token }]);
+  expect(bodies('/join')).toEqual([]);
+  expect(JSON.stringify(localStorage)).not.toContain('Correct');
+  click('Join as guest');
+  await screen.findByText('已入房 · 小青 · player');
+  expect(bodies('/guest')).toEqual([{ displayName: '小青' }]);
+  expect(bodies('/join')).toEqual([{ roomKey: 'Correct', inviteToken: token }]);
+});
+
+it('restores the language and updates an existing error on storage changes without retrying a join', async () => {
+  const { bodies } = serve({ signedIn: guest, rejectJoin: () => failure('room-full', '房间已满') });
+  const view = render(<App />);
+  await screen.findByRole('heading', { name: room.title });
+  fill('语言 / Language', 'en');
+  view.unmount();
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Join room' }));
+  await screen.findByText('This room is full.');
+  localStorage.setItem('ticktale.locale', 'unsupported');
+  act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'ticktale.locale' })); });
+  expect(screen.getByText('房间已满')).toBeTruthy();
+  expect(document.documentElement.lang).toBe('zh-CN');
+  expect(bodies('/join')).toHaveLength(1);
+});
+
 it('offers late spectator entry only when the invitation permits traveler requests', async () => {
   const { bodies } = serve({ signedIn: guest, invitation: { status: 'playing', canRequest: true } });
   render(<App />);

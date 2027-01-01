@@ -109,6 +109,9 @@
   letter-spacing: 0.14em;
 }
 .lobby3d-logo img { display: block; width: 28px; height: 28px; border-radius: 50%; }
+@media (max-width: 359px) {
+  .lobby3d-page .lobby3d-logo { font-size: .9375rem; }
+}
 .lobby3d-topbar .account-menu__trigger { border-radius: 999px; padding: 4px 4px 4px 4px; background: rgba(10, 8, 18, 0.45); color: #f4ecdb; backdrop-filter: blur(10px); }
 
 .lobby3d-hover {
