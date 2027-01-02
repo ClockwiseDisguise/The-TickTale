@@ -3,7 +3,7 @@ import { createMemoryGuestUsage, type GuestUsageRepository } from './guest-usage
 
 /** 保留历史自然日累计值，开局和结果从对局档案统计。 */
 export type UsageMetric = 'guestSessions' | 'guestRooms' | 'guestJoins' | 'guestGames'
-  | 'guestStories' | 'guestDeals' | 'accountVisits' | 'accountDeals' | 'untrackedDeals' | 'untrackedGames'
+  | 'guestStories' | 'guestDeals' | 'accountVisits' | 'accountDeals'
   | 'storyResumed' | 'storyMissing' | 'storyRestoreFailed';
 type Counter = { day: string; metric: UsageMetric; total: number };
 export interface ModeUsageRepository extends GuestUsageRepository {

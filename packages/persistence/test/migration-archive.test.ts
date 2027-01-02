@@ -35,6 +35,9 @@ it('0042–0043 保留历史汇总差额、原始事件和已结算结果，同�
         VALUES (${at + 1000}, 'live-storytelling', 'story', 'old2', ARRAY['A'], 'game', '第 2 天', '结算', '旧局', 5);
     `);
     await applyMigration(client, 43);
+    expect(await usage.since(day)).toEqual(expect.arrayContaining([
+      { day, metric: 'untrackedDeals', total: 4 }, { day, metric: 'untrackedGames', total: 1 },
+    ]));
     await migrateAfter(client, 43);
     const archive = createPostgresGameArchiveRepository(db);
     const admin = { kind: 'admin' } as const;
@@ -51,10 +54,9 @@ it('0042–0043 保留历史汇总差额、原始事件和已结算结果，同�
     await archive.start({ gameId, source: 'live-storytelling', guestArchive: true, roster: 'human', storytellerType: 'human',
       startedAt: at + 2000, roomId: null, title: '线下说书', participants: [] });
     await archive.update(gameId, { deal: { scriptName: '暗流涌动', seatCount: 5, guest: { identity: 'guest', codes: ['A'] } } });
-    expect(await usage.since(day)).toEqual(expect.arrayContaining([
-      { day, metric: 'untrackedDeals', total: 4 }, { day, metric: 'untrackedGames', total: 1 },
-      { day, metric: 'guestDeals', total: 6 },
-    ]));
+    const counters = await usage.since(day);
+    expect(counters).toContainEqual({ day, metric: 'guestDeals', total: 6 });
+    expect(counters.filter(row => row.metric.startsWith('untracked'))).toEqual([]);
     expect((await usage.report({ first: day, last: day }, 0))['live-storytelling']).toMatchObject({
       starts: 3, active: 0, requests: 2, sessions: 1,
     });
@@ -83,7 +85,7 @@ it('0020 upgrades the whole migration chain and preserves old results and truth 
     const viewer = { kind: 'participant', accountId: 'a1' as AccountId } as const;
     const oldGameId = 'old-game' as GameId;
     expect(await archive.detail(viewer, oldGameId)).toMatchObject({
-      source: 'legacy', roomId: null, title: null, startedAt: null, status: 'finished', storytellerType: 'unknown',
+      source: 'result', roomId: null, title: null, startedAt: null, status: 'finished', storytellerType: 'unknown',
       winner: 'evil', endedAt: 3_000, revealed: true, incomplete: true,
       participants: [{ kind: 'player', seat: 1, displayName: '爱丽丝', role: 'imp', accountId: 'a1' }],
     });

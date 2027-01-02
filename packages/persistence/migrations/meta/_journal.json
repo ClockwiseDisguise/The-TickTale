@@ -379,6 +379,27 @@
       "when": 1798690519639,
       "tag": "0053_loading_animation",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798893985249,
+      "tag": "0054_room_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798894360000,
+      "tag": "0055_game_insights",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798895314272,
+      "tag": "0056_record_sources",
+      "breakpoints": true
     }
   ]
 }

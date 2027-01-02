@@ -12,6 +12,7 @@ export * from './dto/script.js';
 export * from './rest/auth.js';
 export * from './rest/rooms.js';
 export * from './rest/game-records.js';
+export * from './rest/analytics.js';
 export * from './rest/llm-requests.js';
 export * from './rest/single-player.js';
 export * from './rest/friends.js';

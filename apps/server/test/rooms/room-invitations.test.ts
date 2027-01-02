@@ -250,6 +250,30 @@ it('renews the 24-hour idle window and revokes the temporary identity on logout'
   expect((await send('auth/me', other)).status).toBe(401);
 });
 
+it('未发牌的游客房在关闭后可由管理员按混合成员和已离房昵称查到', async () => {
+  const { guest, send, services, login, connect, advance } = await setup();
+  const owner = await guest('游客房主');
+  const member = await login();
+  const history = 'admin/rooms/history';
+  expect((await send(history, owner)).status).toBe(401);
+  expect((await send(history, member)).status).toBe(403);
+  const { id: roomId, createdAt } = roomViewSchema.parse(await (await send('rooms', owner, { title: '临时桌' })).json());
+  await send('rooms/' + roomId + '/join', member, {});
+  await services.administration.setRoleByUsername('traveler', 'admin');
+  const admin = await login();
+  const live = await (await send('admin/rooms?kind=mixed', admin)).json() as { rooms: { instanceId: string }[] };
+  expect(live).toMatchObject({ total: 1, rooms: [{ id: roomId, peakMembers: 2 }], overview: { guests: 1, mixed: 1, members: 2 } });
+  expect(await (await send(history, admin)).json()).toMatchObject({ total: 0 });
+  expect(await (await connect(admin))('room.leave', { roomId })).toMatchObject({ ok: true });
+  advance(2000);
+  expect(await (await connect(owner))('room.close', { roomId })).toMatchObject({ ok: true });
+  expect(await (await send('admin/rooms', admin)).json()).toMatchObject({ total: 0 });
+  const result = await (await send(history + '?query=traveler&kind=mixed', admin)).json();
+  expect(result).toMatchObject({ total: 1, rooms: [{ roomId, instanceId: live.rooms[0]!.instanceId,
+    createdAt, closedAt: createdAt + 2000, peakMembers: 2, peakGuests: 1, hostDisplayName: '游客房主', gameIds: [] }] });
+  expect(JSON.stringify(result)).not.toMatch(/hostId|keyHash|"members"|search|traveler|password|cookie/i);
+});
+
 it('混合局与账号局共用对局归档，只有管理员能复盘且不计入玩家战绩', async () => {
   const { guest, login, send, connect, services } = await setup();
   const start = vi.spyOn(services.gameArchive, 'start');
@@ -284,6 +308,9 @@ it('混合局与账号局共用对局归档，只有管理员能复盘且不计�
     identity: 'mixed',
   } }] });
   expect(list.items[0]!.guest!.codes).toHaveLength(5);
+  expect(await (await send('admin/rooms/history?kind=mixed', admin)).json()).toMatchObject({
+    total: 1, rooms: [{ roomId, peakMembers: 6, gameIds: [list.items[0]!.gameId] }], overview: { games: 1 },
+  });
   const detail = 'games/' + list.items[0]!.gameId;
   expect(adminGameRecordDetailSchema.parse(await (await send('admin/' + detail, admin)).json()).participants).toHaveLength(6);
   const log = await (await send('admin/' + detail + '/events', admin)).json();

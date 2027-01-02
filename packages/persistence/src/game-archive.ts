@@ -29,8 +29,27 @@ export function archiveAdmission(game: GameArchiveSummary, changes: GameArchiveU
 }
 
 export function archiveUpdate(game: GameArchiveSummary, changes: GameArchiveUpdate) {
+  const arrival = archiveAdmission(game, changes) && changes.admission;
+  let deal = game.deal ?? changes.deal;
+  if (deal && changes.depth) deal = { ...deal, depth: changes.depth };
+  if (deal && changes.voiceMembers !== undefined) deal = { ...deal, voiceMembers: changes.voiceMembers };
+  const act = changes.action;
+  if (deal && act && game.startedAt !== null && act.at >= game.startedAt && deal.activity?.lastWrite !== act.key) {
+    const slot = Math.floor((act.at - game.startedAt) / 300_000);
+    const bins = { ...deal.activity?.bins };
+    bins[slot] = (bins[slot] ?? 0) + 1;
+    deal = { ...deal, activity: { bins, lastAt: Math.max(deal.activity?.lastAt ?? 0, act.at), lastWrite: act.key } };
+  }
+  if (arrival && deal && (arrival.guest || deal.guest)) {
+    const codes = new Set(deal.guest?.codes);
+    if (arrival.guest && arrival.guestCode) codes.add(arrival.guestCode);
+    deal = { ...deal, guest: {
+      identity: arrival.guest && deal.guest?.identity === 'guest' ? 'guest' : 'mixed', codes: [...codes],
+    } };
+  }
   const metadata = {
-    ...(changes.deal && !game.deal && { deal: changes.deal, startedAt: changes.dealtAt ?? game.startedAt }),
+    ...(deal && deal !== game.deal && { deal }),
+    ...(changes.deal && !game.deal && { startedAt: changes.dealtAt ?? game.startedAt }),
     ...(changes.progress && { progress: changes.progress }),
   };
   const status = game.status === 'finished' ? 'finished' : changes.status ?? game.status;
@@ -130,9 +149,9 @@ export function visibleArchiveEvent(order: number, payload: GameArchiveEventPayl
   return { id: `visible:${order}`, order, payload };
 }
 
-export function legacyArchive(result: GameResult): GameArchiveStart {
+export function resultArchive(result: GameResult): GameArchiveStart {
   return {
-    gameId: result.gameId, roomId: null, title: null, source: 'legacy', startedAt: null, roster: 'human',
+    gameId: result.gameId, roomId: null, title: null, source: 'result', startedAt: null, roster: 'human',
     storytellerType: 'unknown',
     participants: result.players.map(({ accountId, seat, displayName }) => ({
       actorId: accountId, accountId, seat, displayName, kind: 'player', actorType: 'human',
@@ -155,6 +174,6 @@ export function archiveOutcome(result: GameResult, actors: readonly GameArchiveA
   };
 }
 
-export function legacyArchiveEvents(result: GameResult): GameArchiveEvent[] {
+export function resultArchiveEvents(result: GameResult): GameArchiveEvent[] {
   return result.journal.map(entry => ({ id: entry.id, order: entry.seq, payload: { kind: 'journal', entry } }));
 }

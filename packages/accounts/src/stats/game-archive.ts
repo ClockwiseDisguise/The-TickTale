@@ -1,6 +1,6 @@
 import type { AccountId, Alignment, GameId, JournalEntry, RoleId, RoomId } from '@ticktale/core';
 
-export type GameArchiveSource = 'room' | 'simulation' | 'live-storytelling' | 'legacy';
+export type GameArchiveSource = 'room' | 'simulation' | 'live-storytelling' | 'result';
 export type GameArchiveStatus = 'running' | 'finished' | 'interrupted';
 /** 只记录导致本局停止的已知原因。早期档案不从游客的最后一次会话反推。 */
 export type GameInterruptionReason = 'guest-exit' | 'guest-expired' | 'restart' | 'save-switch' | 'save-delete' | 'server-restart' | 'error';
@@ -50,16 +50,39 @@ export interface GameArchiveParticipantUpdate {
   readonly alive?: boolean;
 }
 
+export interface GameDepth {
+  day: number;
+  night: boolean;
+  nominations: number;
+  votes: number;
+  executions: number;
+  alive: number | null;
+  reachedThree: boolean;
+}
+
+/** 键为发牌后经过的五分钟段序号。未采集和已采集但无操作要分开。 */
+export interface GameActivity {
+  bins: Record<string, number>;
+  lastAt: number | null;
+  lastWrite?: string;
+}
+
 /** 正式发牌后记录。游客信息仅用于后台按编号检索和汇总。 */
 export interface GameDeal {
+  readonly voiceMembers?: number;
+  readonly depth?: GameDepth;
+  readonly activity?: GameActivity;
   readonly scriptName: string;
   readonly seatCount: number;
   readonly guest?: { identity: 'guest' | 'mixed'; codes: string[] };
 }
 
 export interface GameArchiveUpdate {
+  readonly voiceMembers?: number;
+  readonly depth?: GameDepth;
+  readonly action?: { at: number; key: string };
   /** A confirmed human arrival. The seat may have been released by an earlier participant. */
-  readonly admission?: { accountId: AccountId; seat: number; displayName: string; guest?: boolean };
+  readonly admission?: { accountId: AccountId; seat: number; displayName: string; guest?: boolean; guestCode?: string };
   readonly deal?: GameDeal;
   readonly dealtAt?: number;
   readonly progress?: string;
@@ -158,7 +181,11 @@ export interface GameArchiveEventsPage extends RecordsPage<GameArchiveEvent, Gam
   readonly scope: GameArchiveEventScope;
 }
 
+/** 管理统计在服务端分批去重，身份和角色的关联不出现在汇总响应里。 */
+export type AnalysisActor = Pick<GameArchiveParticipant, 'accountId' | 'kind' | 'role' | 'actorType'> & { gameId: GameId };
+
 export interface GameArchiveRepository {
+  analysisActors(ids: readonly GameId[]): Promise<AnalysisActor[]>;
   start(game: GameArchiveStart): Promise<void>;
   update(gameId: GameId, changes: GameArchiveUpdate): Promise<void>;
   /** 以观察到的送达顺序提交。仅首次可见的事件占用该查看者的新位置。 */

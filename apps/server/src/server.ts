@@ -12,7 +12,7 @@ import { consoleLogger, safeFailure, type Logger } from './infrastructure/logger
 import { createSinglePlayerService } from './application/simulator/single-player.js';
 import { createGuestStorytellers } from './application/simulator/guest-storyteller.js';
 import { createRoomGuests } from './application/rooms/guest-sessions.js';
-import { createInMemoryGuestStoryStore, createInMemoryModeUsageRepository, createInMemoryStorySaveRepository } from '@ticktale/persistence';
+import { createInMemoryGuestStoryStore, createInMemoryModeUsageRepository, createInMemoryRoomHistory, createInMemoryStorySaveRepository } from '@ticktale/persistence';
 import { createModeUsage } from './application/records/mode-usage.js';
 import { PROTOCOL_VERSION } from '@ticktale/protocol';
 import type { ChatFetch } from '@ticktale/llm';
@@ -46,6 +46,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   const container = options.container ?? await createAccountContainer(config, logger, { now });
   const usage = createModeUsage(container.modeUsage ?? createInMemoryModeUsageRepository(container.gameArchive), now, logger);
   const storySaves = container.storySaves ?? createInMemoryStorySaveRepository();
+  const roomHistory = options.roomHistory ?? container.roomHistory ?? createInMemoryRoomHistory();
   let runtime: ReturnType<typeof createApplication> | undefined;
   let retentionTimer: ReturnType<typeof setInterval> | undefined;
   let expiring: Promise<void> | undefined;
@@ -116,9 +117,11 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       }), usage.tracking, container.guestStories ?? createInMemoryGuestStoryStore(), container.gameArchive, usage.record);
     const recoverable = await guestStorytellers.recover();
     await usage.repository.recover(recoverable.map(row => row.code));
+    await roomHistory.interruptActive();
     const pruneGuests = async () => {
       const before = now() - 90 * 86_400_000;
       await container.gameArchive.pruneGuests(before);
+      await roomHistory.pruneGuests(before);
       await usage.repository.prune(before);
     };
     await pruneGuests();
@@ -137,6 +140,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     }, 60_000);
     retentionTimer.unref();
     runtime = createApplication(container, config.cookieName, { ...appOptions, roomGuests, createRoomPlayer,
+      roomHistory,
       guestTracking: usage.tracking, onGuestRoomAction: usage.record, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
@@ -155,7 +159,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
 
     let voice: ReturnType<typeof createPublicVoice> | undefined;
     if (config.voice) {
-      try { voice = createPublicVoice(socketApp, runtime.publicVoiceRoom, runtime.voiceRoomInfo, config.voice); }
+      try { voice = createPublicVoice(socketApp, runtime.publicVoiceRoom, runtime.voiceRoomInfo, config.voice, runtime.noteVoice); }
       catch { logger.warn('公共语音初始化失败，已停用语音，请检查证书配置'); }
     }
     const socketTickets = createSocketTickets(config.cookieName, roomGuests.name, now);
@@ -166,6 +170,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
       readGuestUsage: usage.readGuests,
+      accountVisits: usage.accountVisits,
       async readUsage(input) {
         const [days, saves] = await Promise.all([usage.days(),
           storySaves.listForAdmin(input, id => container.administration.find(id as AccountId))]);

@@ -18,5 +18,6 @@ export { llmRequestRecords } from './llm-request-records.js';
 export { registrationSubjects } from './registration-subjects.js';
 export { storySaves, guestStorySaves, storyDemoHints } from './story-saves.js';
 export { modeUsage, guestVisits, guestEntries } from './mode-usage.js';
+export { roomHistory, roomGames } from './room-history.js';
 export { noticeRevisions } from './notices.js';
 export * from './feedback.js';

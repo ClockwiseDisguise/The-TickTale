@@ -14,7 +14,8 @@ export function interruptionLabel(game: { status: string | null; interruptionRea
 export type Mode = keyof typeof modes;
 export type Period = keyof typeof periods;
 export type GameFilter = {
-  view: 'games'; mode: Mode; period?: Period; status?: keyof typeof gameStates; roomId?: string; interruptionReason?: InterruptionFilter;
+  view: 'games'; mode?: Mode; period?: Period; status?: keyof typeof gameStates; roomId?: string; interruptionReason?: InterruptionFilter;
+  analytics?: Omit<GameRecordListQuery, 'limit'>; title?: string;
 };
 export type Destination = GameFilter | { view: 'detail'; gameId: string };
 export type Explore = (target: Destination) => void;

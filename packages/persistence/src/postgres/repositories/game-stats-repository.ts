@@ -7,7 +7,7 @@ import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
-  ALL_CONFIRMED_PARTICIPANT_FIELDS, archiveOutcome, archiveParticipantUpdate, archiveUpdate, legacyArchive, legacyArchiveEvents,
+  ALL_CONFIRMED_PARTICIPANT_FIELDS, archiveOutcome, archiveParticipantUpdate, archiveUpdate, resultArchive, resultArchiveEvents,
 } from '../../game-archive.js';
 import { journalPage, journalPageSize } from '../../journal-page.js';
 import * as schema from '../schema/index.js';
@@ -122,13 +122,13 @@ export function createPostgresGameStatsRepository<TResult extends PgQueryResultH
         await tx.update(gameRecords).set({ ...archiveUpdate(game, outcome), statsRecorded: true })
           .where(eq(gameRecords.gameId, result.gameId));
         if (newArchive) {
-          const legacy = legacyArchive(result);
+          const archive = resultArchive(result);
           const results = new Map(result.players.map(player => [player.accountId, player]));
-          await tx.insert(schema.gameArchiveParticipants).values(legacy.participants.map(actor => {
+          await tx.insert(schema.gameArchiveParticipants).values(archive.participants.map(actor => {
             const { role, alignment, won, alive } = results.get(actor.accountId!)!;
             return { ...actor, gameId: result.gameId, role, alignment, won, alive, confirmedFields: ALL_CONFIRMED_PARTICIPANT_FIELDS };
           }));
-          const entries = legacyArchiveEvents(result).map(event => ({ ...event, gameId: result.gameId }));
+          const entries = resultArchiveEvents(result).map(event => ({ ...event, gameId: result.gameId }));
           for (let index = 0; index < entries.length; index += JOURNAL_INSERT_BATCH) {
             await tx.insert(schema.gameArchiveEvents).values(entries.slice(index, index + JOURNAL_INSERT_BATCH));
           }

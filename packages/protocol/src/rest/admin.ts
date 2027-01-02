@@ -277,6 +277,7 @@ const guestVisit = z.strictObject({
   interruptionReason: gameInterruptionReasonSchema.optional(),
 });
 export const adminGuestUsageQuerySchema = z.strictObject({
+  fromDate: z.iso.date().optional(), toDate: z.iso.date().optional(),
   period: z.enum(['today', 'yesterday', 'week', 'month']).optional(),
   mode: guestMode.optional(), query: z.string().trim().max(64).optional(),
   offset: count.default(0), limit: count.min(1).max(100).default(20),
@@ -288,7 +289,6 @@ export const adminGuestUsageResponseSchema = z.strictObject({
   days: z.array(z.strictObject({
     day: z.string(), room: guestMetrics, 'live-storytelling': guestMetrics,
     guestRooms: count, guestJoins: count, guestGames: count, guestDeals: count,
-    untrackedGames: count.default(0), untrackedDeals: count.default(0),
   })),
 });
 export type AdminGuestUsageQuery = z.infer<typeof adminGuestUsageQuerySchema>;
@@ -323,6 +323,9 @@ export type AdminUsageResponse = z.infer<typeof adminUsageResponseSchema>;
 /** 后台房间投影：不含加入密钥摘要、黑名单、角色预设或成员明细。 */
 export const adminRoomSchema = z.strictObject({
   id: roomCodeSchema,
+  instanceId: identifierSchema.optional(),
+  peakMembers: count.optional(),
+  gameIds: z.array(identifierSchema).optional(),
   title: roomTitleSchema,
   status: roomStateSchema,
   hostId: identifierSchema,
@@ -350,16 +353,36 @@ export const adminRoomSchema = z.strictObject({
 
 export const adminRoomListRequestSchema = z.strictObject({
   query: z.string().trim().max(64).optional(),
-  kind: z.enum(['guest', 'account', 'ai']).optional(),
+  kind: z.enum(['guest', 'account', 'ai', 'mixed', 'guest-only']).optional(),
   status: roomStateSchema.optional(),
   offset: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
   limit: z.number().int().min(1).max(100).optional(),
 });
 
+const roomOverview = z.strictObject({ guests: count, mixed: count, ai: count });
 export const adminRoomListResponseSchema = z.strictObject({
   rooms: z.array(adminRoomSchema).max(100),
   total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  overview: roomOverview.extend({ playing: count, members: count }).optional(),
 });
+
+const historyStatus = z.enum(['closed', 'interrupted', 'archived']);
+export const adminRoomHistoryRequestSchema = adminRoomListRequestSchema.extend({ status: historyStatus.optional() });
+export const adminRoomHistoryResponseSchema = z.strictObject({
+  rooms: z.array(z.strictObject({
+    instanceId: identifierSchema, roomId: roomCodeSchema, status: historyStatus,
+    title: z.string().max(128).nullable(), hostDisplayName: z.string().max(48).nullable(),
+    starterDisplayName: z.string().max(48).nullable(), scriptName: z.string().max(128).nullable(), seatCount: seatSchema.nullable(),
+    peakMembers: count.nullable(), peakGuests: count.nullable(), peakAi: count.nullable(),
+    hasGuests: z.boolean(), mixed: z.boolean().nullable(), hasAi: z.boolean(),
+    createdAt: timestampSchema.nullable(), closedAt: timestampSchema.nullable(), lastSeen: timestampSchema.nullable(),
+    gameIds: z.array(identifierSchema),
+  })).max(100),
+  total: count, overview: roomOverview.extend({ games: count }),
+});
+export const adminRoomCloseQuerySchema = z.strictObject({ instanceId: identifierSchema.optional() });
+export type AdminRoomHistoryRequest = z.infer<typeof adminRoomHistoryRequestSchema>;
+export type AdminRoomHistoryResponse = z.infer<typeof adminRoomHistoryResponseSchema>;
 
 export const adminRoomResponseSchema = z.strictObject({
   room: adminRoomSchema,

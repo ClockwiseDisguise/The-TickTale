@@ -12,6 +12,13 @@ import { profile } from '../fixtures/snapshots';
 const admin = { ...profile, role: 'admin' as const };
 const metrics = { sessions: 2, requests: 7, starts: 3, running: 1, finished: 1, interrupted: 1 };
 const guests = { room: { ...metrics, active: 1 }, 'live-storytelling': { ...metrics, active: 0, interruptions: { 'guest-exit': 1 } } };
+const counts = { total: 3, day: 2, deep: 1, openThree: 1, finished: 1, running: 1, interrupted: 1 };
+const total = { ...counts, nominated: 1, finalThree: 1, settledLong: 0, people: 3,
+  medianMinutes: 42, measured: 1, voiceGames: 0, voiceMembers: 0 };
+const center = { ...total, previous: total, fromDate: '2026-12-21', toDate: '2026-12-27', computedAt: 100,
+  identities: { guest: 1, mixed: 1, account: 1 }, guestPeople: 2, accountPeople: 1, frequencies: [1,2,0,0],
+  days: [], modes: [{ ...counts, name: 'live-storytelling' }], byIdentity: [], seats: [], stages: [{ ...counts, name: 'deep' }],
+  activities: [], spans: [], scripts: [], roles: [], interruptions: [], voicedSample: 0, noScript: 0 };
 const account = { ...profile, id: 'target', username: 'alice', displayName: '爱丽丝', avatar: null, status: 'active' };
 beforeEach(() => {
   clearRemarks();
@@ -118,7 +125,7 @@ it('从账号管理直接查看该用户的线下说书存档，覆盖之前的�
   expect(screen.getByDisplayValue('@alice')).toBeTruthy();
 });
 
-it('游客统计只读取游客数据，能查看已退出的线下局、按日期统计并定位有游客的联机房间', async () => {
+it('数据中心按日期查看已退出的游客线下局，能定位有游客的联机房间', async () => {
   history.replaceState({}, '', '#admin/usage');
   const room = { id: '123456', title: '周末房间', status: 'playing', hostId: 'host', hostDisplayName: '房主',
     storyteller: { kind: 'human', accountId: 'host' }, storytellerDisplayName: '房主', seatCount: 7, memberLimit: 20,
@@ -126,6 +133,7 @@ it('游客统计只读取游客数据，能查看已退出的线下局、按日�
     hasActiveGame: true, script: null, version: 1, createdAt: 1, updatedAt: 1 };
   vi.stubGlobal('fetch', async (path: string) => {
     const url = new URL(path, 'http://localhost');
+    if (url.pathname === '/api/admin/analytics') return Response.json(center);
     if (url.pathname === '/api/admin/usage/guests') return Response.json({
       guests, visitors: { total: 1, items: [{ code: url.searchParams.get('period') === 'yesterday' ? 'BB2F' : 'AA2F',
         mode: url.searchParams.get('mode'), createdAt: 10, lastActionAt: 12, phase: '已结束',
@@ -140,6 +148,7 @@ it('游客统计只读取游客数据，能查看已退出的线下局、按日�
     throw new Error(path);
   });
   render(<AdminPage profile={admin} onHome={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: '用户分析' }));
   await screen.findByText('临时拼板');
   expect(screen.getByText(/#AA2F/)).toBeTruthy();
   expect(screen.getByRole('button', { name: '查看对局' })).toBeTruthy();
@@ -171,13 +180,14 @@ const visit = { code: 'AA2F', mode: 'live-storytelling', createdAt: 10, lastActi
   scriptName: game.scriptName, seatCount: 7, gameId: game.gameId, roomId: null, status: game.status, interruptionReason: game.interruptionReason };
 const usage = { guests, visitors: { total: 1, items: [visit] }, days: [{
   day: '2026-12-21', room: metrics, 'live-storytelling': metrics,
-  guestRooms: 3, guestJoins: 4, guestGames: 3, guestDeals: 3, untrackedGames: 2, untrackedDeals: 5,
+  guestRooms: 3, guestJoins: 4, guestGames: 3, guestDeals: 3,
 }] };
 function renderHistory(tab: string, read: (url: URL) => object | undefined) {
   history.replaceState({}, '', '#admin/' + tab);
   vi.stubGlobal('fetch', async (path: string) => {
     const url = new URL(path, location.href);
     if (url.pathname === '/api/admin/usage/guests') return Response.json(usage);
+    if (url.pathname === '/api/admin/analytics') return Response.json(center);
     const result = read(url);
     if (!result) throw Error(path);
     return Response.json(result);
@@ -192,6 +202,7 @@ it('从游客开局统计按发牌日、模式和状态查看对局，不展示�
       return { items: [game], nextCursor: null };
     }
   });
+  fireEvent.click(screen.getByRole('button', { name: '用户分析' }));
   await screen.findByText(/#AA2F/);
   fireEvent.change(screen.getByLabelText('统计时段'), { target: { value: 'yesterday' } });
   await screen.findByText(/#AA2F/);
@@ -199,7 +210,7 @@ it('从游客开局统计按发牌日、模式和状态查看对局，不展示�
   expect(screen.getByRole('button', { name: /线下说书.*开局.*3/ })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /线下说书.*已中断.*1/ }));
   await screen.findByText('第一局剧本');
-  fireEvent.click(screen.getByRole('button', { name: '返回游客统计' }));
+  fireEvent.click(screen.getByRole('button', { name: '返回数据中心' }));
   await screen.findByText(/#AA2F/);
   expect(screen.getByDisplayValue('昨天')).toBeTruthy();
 });
@@ -209,6 +220,7 @@ it('从中断原因分项查看相同模式和原因的对局', async () => {
       && query.get('source') === 'live-storytelling' && query.get('status') === 'interrupted'
       && query.get('interruptionReason') === 'guest-exit') return { items: [game], nextCursor: null };
   });
+  fireEvent.click(screen.getByRole('button', { name: '用户分析' }));
   fireEvent.click(await screen.findByRole('button', { name: '已中断 · 原因' }));
   fireEvent.click(screen.getByRole('button', { name: '线下说书 · 游客清除本局 1 局' }));
   const list = await screen.findByRole('table', { name: '对局列表' });
@@ -218,6 +230,7 @@ it('游客明细只显示最近一局和最后手动操作时间，直接打开�
   renderHistory('usage', ({ pathname }) => {
     if (pathname === '/api/admin/games/first') return { ...game, participants: [], incomplete: true };
   });
+  fireEvent.click(screen.getByRole('button', { name: '用户分析' }));
   const list = await screen.findByRole('list', { name: '游客明细' });
   const visitors = within(list);
   expect(list.textContent).toContain('08:00');
@@ -228,8 +241,23 @@ it('游客明细只显示最近一局和最后手动操作时间，直接打开�
   fireEvent.click(visitors.getByRole('button', { name: '查看对局' }));
   await screen.findByText('第一局剧本');
   expect(screen.getByText('游客清除本局')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '返回游客统计' }));
+  fireEvent.click(screen.getByRole('button', { name: '返回数据中心' }));
   await screen.findByText(/#AA2F/);
+});
+it('按发牌日、身份与最远天数交叉定位未结算对局，返回保留筛选', async () => {
+  renderHistory('usage', ({ pathname, searchParams: q }) => {
+    if (pathname === '/api/admin/games' && q.get('identity') === 'mixed' && q.get('dealt') === 'true'
+      && q.get('fromDate') === center.fromDate && q.get('toDate') === center.toDate
+      && q.get('stage') === 'deep' && q.get('status') === 'interrupted') return { items: [game], nextCursor: null };
+  });
+  expect(await screen.findByRole('button', { name: /剩 3 人未结算/ })).toBeTruthy();
+  fireEvent.change(screen.getByRole('combobox', { name: '参与身份' }), { target: { value: 'mixed' } });
+  fireEvent.click(screen.getByRole('button', { name: '对局分析' }));
+  fireEvent.click(await screen.findByRole('button', { name: /第 2 天及以后.*已中断/ }));
+  await screen.findByText('第一局剧本');
+  fireEvent.click(screen.getByRole('button', { name: '返回数据中心' }));
+  expect(await screen.findByRole('table', { name: '最远阶段' })).toBeTruthy();
+  expect(screen.getByDisplayValue('账号与游客同桌')).toBeTruthy();
 });
 it('房间管理按房号打开统一对局列表，包含账号局和游客局', async () => {
   const room = { id: '123456', title: '周末房间', status: 'playing', hostId: 'host', hostDisplayName: '房主',

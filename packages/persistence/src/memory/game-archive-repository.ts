@@ -51,6 +51,10 @@ export function createInMemoryGameArchiveRepository(accounts?: Pick<AccountRepos
   const games = new Map<GameId, StoredArchive>();
 
   return {
+    async analysisActors(ids) {
+      return ids.flatMap(gameId => [...(games.get(gameId)?.participants.values() ?? [])]
+        .map(({ accountId, kind, role, actorType }) => ({ gameId, accountId, kind, role, actorType })));
+    },
     async start(input) {
       validateSimulationActors(input);
       if (games.has(input.gameId)) return;

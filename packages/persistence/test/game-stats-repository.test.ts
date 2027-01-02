@@ -208,7 +208,7 @@ describe('in-memory game stats repository', () => {
     const archive = persistence.createInMemoryGameArchiveRepository();
     await expectWindow(createInMemoryGameStatsRepository(archive));
     expect(await archive.detail({ kind: 'participant', accountId: alice }, 'recent-1' as GameId))
-      .toMatchObject({ status: 'finished', source: 'legacy' });
+      .toMatchObject({ status: 'finished', source: 'result' });
   });
 
   it('pages the truth journal for participants only', async () => {
@@ -321,7 +321,7 @@ describe('PostgreSQL game stats repository', () => {
     expect(await countJournals('game-1')).toBe(1);
     const archive = persistence.createPostgresGameArchiveRepository(database.db);
     expect(await archive.detail({ kind: 'participant', accountId: bob }, 'game-1' as GameId))
-      .toMatchObject({ status: 'finished', source: 'legacy' });
+      .toMatchObject({ status: 'finished', source: 'result' });
     expect(await repository.detail(bob, 'game-1' as GameId)).toBeUndefined();
     expect(await repository.journal(bob, bob, 'game-1' as GameId, 0, 10)).toBe('not-found');
   });

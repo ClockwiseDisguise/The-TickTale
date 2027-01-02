@@ -1,7 +1,8 @@
 import { MAX_FAVORITE_GAMES } from '@ticktale/accounts';
 import type { GameArchiveDetail, GameArchiveListQuery, GameArchiveSummary, GameArchiveViewer, GameHistory } from '@ticktale/accounts';
 import type { GameId } from '@ticktale/core';
-import { windowFor } from '../../../application/records/mode-usage.js';
+import { filteredGames } from '../../../application/records/analytics.js';
+import { dateRange } from '../../../application/records/mode-usage.js';
 import {
   adminGameRecordDetailSchema, adminGameRecordListSchema, gameRecordDetailSchema, gameRecordEventsQuerySchema,
   gameRecordEventsSchema, gameRecordListQuerySchema, gameRecordListSchema,
@@ -15,7 +16,11 @@ function adminRecord<T extends GameArchiveSummary>(game: T) {
   const { deal, progress, ...row } = game;
   return {
     ...row, ...(progress && { progress }),
-    ...(deal && { scriptName: deal.scriptName, seatCount: deal.seatCount }),
+    ...(deal?.depth && { depth: deal.depth }),
+    ...(deal?.activity && { activity: { bins: deal.activity.bins, lastAt: deal.activity.lastAt } }),
+    ...(deal && { seatCount: deal.seatCount }),
+    ...(deal?.scriptName && { scriptName: deal.scriptName }),
+    ...(deal?.voiceMembers !== undefined && { voiceMembers: deal.voiceMembers }),
     ...(deal?.guest && { guest: deal.guest }),
   };
 }
@@ -56,17 +61,20 @@ export async function readGameRecords(route: RouteRequest, deps: HttpDependencie
     if (viewer.kind === 'admin') sendJson(res, 200, adminGameRecordDetailSchema.parse(adminRecord(detail)));
     else sendJson(res, 200, gameRecordDetailSchema.parse({ ...detail, ...flags(await deps.gameStats.getHistory(viewer.accountId), gameId) }));
   } else {
-    const { limit, afterAt, afterGameId, favorites, identity, period, roomId, ...filters } = parseBody(gameRecordListQuerySchema, params);
+    const { limit, afterAt, afterGameId, favorites, identity, period, roomId, fromDate, toDate,
+      dealt, stage, alive, minDay, span, activity, script, role, seats, ...filters } = parseBody(gameRecordListQuerySchema, params);
+    const extra = { dealt, stage, alive, minDay, span, activity, script, role, seats };
     const query = { limit, ...filters, ...(afterGameId && { after: { at: afterAt!, gameId: afterGameId as GameId } }) };
     if (viewer.kind === 'admin') {
       if (favorites !== undefined) throw new HttpError(400, 'invalid-request', 'unexpected favorites filter');
-      const range = period && windowFor(deps.now?.() ?? Date.now(), period);
-      const page = await deps.gameArchive.list(viewer, {
+      const range = dateRange({ period, fromDate, toDate }, deps.now?.() ?? Date.now());
+      const page = await filteredGames(deps.gameArchive, {
         ...query, identity: identity ?? 'all', roomId, ...(range && { from: range.from, until: range.until }),
-      });
+      }, extra);
       sendJson(res, 200, adminGameRecordListSchema.parse({ ...page, items: page.items.map(adminRecord) }));
     } else {
-      if (filters.query !== undefined || identity || period || roomId || filters.interruptionReason) throw new HttpError(400, 'invalid-request', 'unexpected search filter');
+      if (filters.query !== undefined || identity || period || fromDate || toDate || roomId || filters.interruptionReason
+        || Object.values(extra).some(v => v !== undefined)) throw new HttpError(400, 'invalid-request', 'unexpected search filter');
       const history = await deps.gameStats.getHistory(viewer.accountId);
       const page = favorites ? await favoritePage(deps, viewer, history, query) : await deps.gameArchive.list(viewer, query);
       sendJson(res, 200, gameRecordListSchema.parse({

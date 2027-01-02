@@ -2,6 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { AI_AVATAR_IDS } from '@ticktale/content/ai-avatars';
 import { AI_PLAYER_NICKNAMES } from '@ticktale/content/ai-nicknames';
 import { createRoomRecorders } from './records/room-recorders.js';
+import { createRoomHistoryRecorder } from './records/room-history.js';
+import { createInMemoryRoomHistory, type RoomHistoryRepository } from '@ticktale/persistence';
 import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createPasswordHasher } from '@ticktale/accounts';
 import { createOfficialRegistry } from '@ticktale/characters';
@@ -24,11 +26,12 @@ import { createFriendInvitationService } from './friends/friend-invitations.js';
 import type { AccountServices } from './accounts/services.js';
 import type { RoomGuests } from './rooms/guest-sessions.js';
 import type { GuestTracking } from './records/guest-usage.js';
-import { isManualRequest } from './records/activity-labels.js';
+import { isManualRequest, isMove } from './records/activity-labels.js';
 import { consoleLogger, safeFailure, type Logger } from '../infrastructure/logger.js';
 import { modelFetch } from '../infrastructure/model-fetch.js';
 
 export interface ApplicationOptions {
+  readonly roomHistory?: RoomHistoryRepository;
   readonly roomGuests?: RoomGuests;
   readonly guestTracking?: GuestTracking;
   readonly onGuestRoomAction?: (event: 'guestRooms' | 'guestJoins') => void;
@@ -107,7 +110,7 @@ export function createApplication(services: AccountServices, cookieName: string,
   const records = createRoomRecorders(services, recordingNow, logger, options.simulationOwner && {
     ...options.simulationOwner, live: !!options.liveStorytelling,
     guest: !!options.guestTracking, restoring: options.savedSimulation?.restoring,
-  });
+  }, options.guestTracking?.admitted);
   const { archive, traces } = records;
   const storytellerOrigin = new AsyncLocalStorage<{ requestId: string; trace: ReturnType<typeof traces.bind> }>();
   const listeners = new Set<(roomId: string) => void>();
@@ -146,7 +149,9 @@ export function createApplication(services: AccountServices, cookieName: string,
   const personas = Object.values(options.playerContent?.personas.cards ?? {}).map(({ id, nickname }) => ({ id, nickname }));
   const saved = options.manualProgression && options.simulationOwner ? options.savedSimulation : undefined;
   const online = options.simulationOwner ? undefined : options.guestTracking;
-  const rooms = createInvitationRoomRepository();
+  const tables = new Map<string, { gameId: GameId; bots: Set<string>; voice: Set<string> }>();
+  const history = options.simulationOwner ? undefined : createRoomHistoryRecorder(options.roomHistory ?? createInMemoryRoomHistory(), now, logger);
+  const rooms = createInvitationRoomRepository(history);
   const manager = createRoomManager({ repository: rooms,
     inviteToken: createInviteToken,
     manualProgression: options.manualProgression,
@@ -170,16 +175,21 @@ export function createApplication(services: AccountServices, cookieName: string,
       if (closing || disposed) throw new RoomError('invalid-game', 'application is closing');
       roomAi.start(room, gameId, scriptRoleIds, aiSpeech);
     },
-    onGameDealt: (room, gameId, starter, scriptName) => {
+    onGameDealt: (room, gameId, starter, scriptName, instanceId) => {
       if (saved?.restoring()) return;
+      if (!options.simulationOwner) tables.set(room.id, { gameId, bots: new Set(room.members.filter(m => m.ai).map(m => m.accountId)), voice: new Set() });
+      history?.dealt(room.id, instanceId, gameId, starter.displayName);
       const guest = options.guestTracking?.deal(room, gameId, starter.accountId, options.simulationOwner?.id);
-      void archive.dealt(gameId, { scriptName, seatCount: room.seatCount, ...(guest && { guest }) });
+      void archive.dealt(gameId, { scriptName, seatCount: room.seatCount, ...(guest && { guest }),
+        ...(!options.simulationOwner && { voiceMembers: 0 }) });
       if (saved) options.onStoryDeal?.();
     },
     onRoomEnded: (id, gameId) => {
+      tables.delete(id);
       retire(id, gameId, 'finished');
     },
     onRoomDisposed: (id, gameId) => {
+      if (tables.get(id)?.gameId === gameId) tables.delete(id);
       archive.interrupt(gameId, !options.simulationOwner && closing ? 'server-restart' : undefined);
       const retiring = retirements.get(gameId);
       if (retiring) {
@@ -401,8 +411,10 @@ export function createApplication(services: AccountServices, cookieName: string,
         case 'game.start':
         case 'game.command': {
           const receipt = request.type === 'game.start' ? manager.startGame(id, aid, request.payload.configuration) : manager.dispatch(id, aid, request.payload.command as RoomGameCommand);
-          await receipt.accepted;
+          const { gameId } = await receipt.accepted;
+          const table = tables.get(id);
           void receipt.completed.then(() => {
+            if (request.type === 'game.command' && table?.gameId === gameId && !table.bots.has(aid)) void archive.action(table.gameId);
             if (actor.guest && request.type === 'game.command') online?.action(aid);
           }, error => {
             if (disposed) return;
@@ -443,13 +455,16 @@ export function createApplication(services: AccountServices, cookieName: string,
       return roomViewSchema.parse(result);
     },
   };
-  const application: Application = online ? {
+  const application: Application = !options.simulationOwner ? {
     ...handlers,
     async request(actor, request) {
       // 发牌成功由 onGameDealt 记录。游戏命令等待执行完成，不能用 accepted 当作成功。
+      const table = 'roomId' in request.payload && request.type !== 'game.command' && isMove(request)
+        ? tables.get(request.payload.roomId) : undefined;
       const result = await handlers.request(actor, request);
+      if (table && !table.bots.has(actor.id)) void archive.action(table.gameId);
       if (actor.guest && isManualRequest(request) && request.type !== 'game.command' && request.type !== 'game.start') {
-        online.action(actor.id);
+        online?.action(actor.id);
       }
       return result;
     },
@@ -488,11 +503,17 @@ export function createApplication(services: AccountServices, cookieName: string,
   const reclaimTimer = options.manualClock ? undefined : setInterval(() => { void manager.reclaimFinishedRooms(); }, 900_000);
   timer?.unref();
   reclaimTimer?.unref();
-  const roomAdministration = manager.administration;
+  const roomAdministration = { ...manager.administration, history: history?.list };
   return { application, invitations, publishAccountEvent, archive, roomAdministration,
     roomInvites: { access: manager.access, share: manager.share, preview: manager.preview },
     expireRoomGuests: () => options.roomGuests?.expire(isLive => manager.reclaimExpiredGuests(isLive)),
     publicVoiceRoom: (roomId: string) => manager.publicVoiceRoom(roomId as RoomId),
+    noteVoice(roomId: string, window: string, actorId: string) {
+      const table = tables.get(roomId);
+      if (!table || window.split('/')[1] !== table.gameId || table.voice.has(actorId)) return;
+      table.voice.add(actorId);
+      void archive.voice(table.gameId, table.voice.size);
+    },
     voiceRoomInfo: (roomId: string) => manager.peek(roomId as RoomId),
     tick, dispose() {
     return closing ??= (async () => {
@@ -502,6 +523,7 @@ export function createApplication(services: AccountServices, cookieName: string,
       try { await roomAi.dispose(); } catch (error) { errors.push(error); }
       try { manager.dispose(); } catch (error) { errors.push(error); }
       await manager.drain();
+      await history?.dispose();
       const results = await Promise.allSettled(retirements.values());
       for (const row of results) if (row.status === 'rejected') errors.push(row.reason);
       await traces.flush();

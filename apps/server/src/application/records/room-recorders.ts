@@ -7,9 +7,9 @@ import { createLlmRequestRecorder, type LlmRequestRecorder } from './llm-request
 
 /** 所有对局共用归档。含游客的联机局仍隔离模型调试数据，且不写个人战绩。 */
 export function createRoomRecorders(services: AccountServices, now: () => number, logger: Logger,
-  simulator?: Parameters<typeof createGameArchiveRecorder>[3]) {
+  simulator?: Parameters<typeof createGameArchiveRecorder>[3], guestAdmission?: Parameters<typeof createGameArchiveRecorder>[4]) {
   function create(repositories: Pick<AccountServices, 'gameArchive' | 'llmRequests'>) {
-    const archive = createGameArchiveRecorder(repositories.gameArchive, now, logger, simulator);
+    const archive = createGameArchiveRecorder(repositories.gameArchive, now, logger, simulator, guestAdmission);
     const traces = createLlmRequestRecorder(repositories.llmRequests, now, async gameId => {
       logger.error('model request write failed (game ' + gameId + ')');
       await archive.markIncomplete(gameId);
@@ -55,7 +55,9 @@ export function createRoomRecorders(services: AccountServices, now: () => number
     },
     chat: event => { if (event.gameId) forGame(event.gameId).archive.chat(event); },
     dealt: (id, deal) => forGame(id).archive.dealt(id, deal),
-    progress: (id, label) => forGame(id).archive.progress(id, label),
+    progress: (id, label, manual) => forGame(id).archive.progress(id, label, manual),
+    action: id => forGame(id).archive.action(id),
+    voice: (id, members) => forGame(id).archive.voice(id, members),
     finish: result => forGame(result.gameId).archive.finish(result),
     interrupt: (id, reason) => forGame(id).archive.interrupt(id, reason),
     setDisposalReason(reason) {

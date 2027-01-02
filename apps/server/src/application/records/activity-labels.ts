@@ -18,6 +18,17 @@ export function isManualRequest(request: ClientRequest) {
   return manual.has(request.type);
 }
 
+const moves = new Set<ClientRequest['type']>([
+  'game.command', 'decision.answer', 'decision.abandon', 'vote.set', 'vote.advance', 'room.tableAction', 'grimoire.finish',
+]);
+export function isMove(request: ClientRequest) {
+  return moves.has(request.type);
+}
+export function isMoveOperation(op: SimulationOperation) {
+  return 'request' in op ? isMove(op.request)
+    : ['finishVote', 'group', 'progress', 'undo'].includes(op.type);
+}
+
 export function isManualOperation(operation: SimulationOperation) {
   switch (operation.type) {
     case 'request': case 'act': return isManualRequest(operation.request);

@@ -48,6 +48,27 @@ const chat = {
 } as const;
 
 function archiveContract(repository: () => GameArchiveRepository, statsRepository: () => GameStatsRepository) {
+  it('发牌后跨身份入座仍能按房号查到混合局，重复接纳不重复计数', async () => {
+    const archive = repository();
+    for (const guestFirst of [false, true]) {
+      const id = (guestFirst ? 'guest-start' : 'account-start') as GameId;
+      await archive.start({ ...mixed, gameId: id, guestArchive: guestFirst });
+      await archive.update(id, { deal: { scriptName: '暗流涌动', seatCount: 5,
+        ...(guestFirst && { guest: { identity: 'guest', codes: ['FIRST'] } }) } });
+      const admission = { accountId: stranger, seat: 6, displayName: '旅人',
+        ...(!guestFirst && { guest: true, guestCode: 'LATE' }) };
+      await archive.update(id, { admission });
+      await archive.update(id, { admission });
+      expect(await archive.detail(viewer(human), id)).toBeUndefined();
+      expect((await archive.detail(asAdmin, id))?.deal?.guest).toEqual({
+        identity: 'mixed', codes: [guestFirst ? 'FIRST' : 'LATE'],
+      });
+    }
+    for (const identity of ['all', 'mixed', 'with-guests'] as const) {
+      expect((await archive.list(asAdmin, { identity, roomId, limit: 10 })).items).toHaveLength(2);
+    }
+  });
+
   it('中途复用座号按账号分开交付，重试入座不重置已收到的事件', async () => {
     const archive = repository();
     await archive.start(mixed);

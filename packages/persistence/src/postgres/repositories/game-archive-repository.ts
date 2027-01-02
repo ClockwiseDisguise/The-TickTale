@@ -1,6 +1,6 @@
 import type { GameArchiveEventInput, GameArchiveParticipantUpdate, GameArchiveRepository, GameArchiveViewer } from '@ticktale/accounts';
 import type { GameId, RoomId } from '@ticktale/core';
-import { and, asc, eq, exists, gt, gte, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   archiveAdmission, validateSimulationActors, archiveCursor, archiveDeliveryMap, archiveEventGrants, archiveParticipantUpdate, archiveUpdate,
@@ -109,6 +109,11 @@ export function createPostgresGameArchiveRepository<TResult extends PgQueryResul
   }
 
   return {
+    async analysisActors(ids) {
+      const { gameId, accountId, kind, role, actorType } = participants;
+      return database.select({ gameId, accountId, kind, role, actorType }).from(participants)
+        .where(inArray(gameId, [...ids]));
+    },
     async start(input) {
       validateSimulationActors(input);
       const { participants: actors, starter, ...game } = input;

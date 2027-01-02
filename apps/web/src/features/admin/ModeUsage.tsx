@@ -9,7 +9,7 @@ import { Pager, ReadState } from '../records/controls';
 import { queryString } from '../records/transport';
 import { useArchiveRead } from '../records/useArchiveRead';
 import { UsageSummary } from './UsageSummary';
-import { beijingTime, gameStates, interruptionLabel, modes, periods, type Explore, type Mode, type Period } from './activity';
+import { beijingTime, gameStates, interruptionLabel, modes, type Explore, type Mode, type Period } from './activity';
 import './mode-usage.css';
 
 const pageSize = 20;
@@ -33,13 +33,12 @@ function Visitors({ visitors, explore }: { visitors: AdminGuestUsageResponse['vi
   </ul>;
 }
 
-export function ModeUsage({ onRooms, explore, onDenied }: {
-  onRooms(): void; explore: Explore; onDenied(): void;
+export function ModeUsage({ onRooms, explore, onDenied, period, fromDate, toDate, accountVisits }: {
+  accountVisits?: number;
+  onRooms(): void; explore: Explore; onDenied(): void; period?: Period; fromDate?: string; toDate?: string;
 }) {
   const [section, setSection] = useViewState<Mode>('usage.section', 'live-storytelling',
     (v): v is Mode => isString(v) && Object.hasOwn(modes, v));
-  const [period, setPeriod] = useViewState<Period>('usage.period', 'week',
-    (v): v is Period => isString(v) && Object.hasOwn(periods, v));
   const [visitor, setVisitor] = useViewState('usage.visitors', initial, valid);
   const [term, setTerm] = useState(visitor.query);
   const [explaining, setExplaining] = useState(false);
@@ -50,9 +49,9 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
     setSection(mode); setVisitor({ ...initial }); setTerm('');
   }
   const load = useCallback(async () => {
-    const input: AdminGuestUsageQuery = { period, mode: section, query: visitor.query, offset: visitor.offset, limit: pageSize };
+    const input: AdminGuestUsageQuery = { period, fromDate, toDate, mode: section, query: visitor.query, offset: visitor.offset, limit: pageSize };
     return adminGuestUsageResponseSchema.parse(await http('/admin/usage/guests' + queryString(input)));
-  }, [section, visitor, period]);
+  }, [section, visitor, period, fromDate, toDate]);
   const { data, loading, error, refresh } = useArchiveRead(load, false, onDenied);
   const visitors = data?.visitors;
   useEffect(() => {
@@ -71,20 +70,15 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
   return <section className="mode-usage" aria-busy={loading}>
     <div className="records-toolbar">
       <div className="usage-title">
-        <h2>游客统计</h2>
-        <small>北京时间</small>
-        <button type="button" aria-label="统计说明" aria-haspopup="dialog" className="icon-button" onClick={() => setExplaining(true)}>
+        <h2>访问与恢复</h2>
+        <small>所选日期内全部访问，含未发牌的游客</small>
+        <button type="button" aria-label="访问说明" aria-haspopup="dialog" className="icon-button" onClick={() => setExplaining(true)}>
           <CircleHelp size={16} />
         </button>
       </div>
       <div className="usage-tools">
-        <select aria-label="统计时段" value={period} onChange={event => {
-          setPeriod(event.target.value as Period); setVisitor({ ...visitor, offset: 0 });
-        }}>
-          {Object.entries(periods).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-        </select>
         <button className="text-button refresh-button" type="button" disabled={loading} onClick={refresh}>
-          <RefreshCw size={16} className={loading ? 'spin' : undefined} />刷新统计
+          <RefreshCw size={16} className={loading ? 'spin' : undefined} />刷新访问
         </button>
       </div>
     </div>
@@ -92,11 +86,12 @@ export function ModeUsage({ onRooms, explore, onDenied }: {
       <p>游客编号按模式和所选时段去重。每次成功进入或恢复都计一次。</p>
       <p>开局按首次成功发牌的日期统计，每局只计一次。</p>
       <p>线下恢复按重新进入的请求次数统计。浏览器曾保存进度但未找到有效存档，可能是凭据丢失或已过期。恢复出错时保留原存档，可稍后重试。</p>
-      <p>线下说书保留的进度仍计为进行中。游客清除本局或进度过期后，未完成的对局按实际原因计入中断。早期记录缺少原因时显示「原因未记录」。</p>
+      <p>线下说书保留的进度仍计为进行中。游客清除本局或进度过期后，未完成的对局按实际原因计入中断。</p>
       <p>近 5 分钟只统计手动操作成功且仍有效的游客编号，轮询和重连不计。</p>
       <p>未开局的编号失效或 1 小时无手动操作后，明细自动隐藏，统计保留。</p>
     </Modal>}
-    {data && <UsageSummary data={data} period={period} onRooms={onRooms} onVisitors={showVisitors} explore={explore} />}
+    {data && accountVisits !== undefined && <p className="dc-note">进入线下说书　账号 {accountVisits} 次 · 游客 {data.guests['live-storytelling'].requests} 次（含恢复）</p>}
+    {data && <UsageSummary data={data} period={period} fromDate={fromDate} toDate={toDate} onRooms={onRooms} onVisitors={showVisitors} explore={explore} />}
     <ReadState loading={!data && loading} error={error} retry={refresh} />
     <div ref={visitorTabs} tabIndex={-1} className="usage-sections" role="group" aria-label="游客模式">
       {(Object.keys(modes) as Mode[]).map(key => <button type="button" key={key} aria-pressed={section === key} onClick={() => {

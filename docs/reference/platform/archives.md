@@ -66,7 +66,7 @@
 
 | 表或字段 | 存什么 |
 | --- | --- |
-| `game_records` | 来源 `room/simulation/live-storytelling/legacy`，房号、标题、发起人、玩家构成、说书人类型、起止时间、`running/finished/interrupted`、胜方、揭示与完整性标志 |
+| `game_records` | 来源 `room/simulation/live-storytelling/result`，房号、标题、发起人、玩家构成、说书人类型、起止时间、`running/finished/interrupted`、胜方、揭示与完整性标志 |
 | `deal`、`progress` | 发牌时确认剧本名、席数及可选游客信息，用首次发牌时间更新开始时间。进度单列保存，恢复存档时不把回放重复记为新事件 |
 | `game_archive_participants` | 入座者和说书人，模拟控制者未列入时另行登记。`kind` 为 `player/storyteller/controller`，`actorType` 为 `human/ai/simulated`。AI 和模拟席没有真人账号绑定。普通旁观者不因在场获得参与记录 |
 | `game_archive_events` | 正式事件 ID、局内顺序 `order` 和 `journal/chat` 载荷，按同一事件补充投影 |
@@ -85,11 +85,33 @@
 - [管理员路由](../../../apps/server/src/interfaces/http/routes/admin-game-records.ts)使用 `/api/admin/games` 及同形子路径，允许读取真相时间线和管理摘要。管理员访问普通路径仍受参与权限限制。
 - 列表按 `startedAt ?? endedAt ?? 0`、`gameId` 降序，默认 25 项上限 100。沿用筛选并传 `afterAt/afterGameId`。事件按授权范围的 `order` 升序，默认 100 项上限 200，续读传 `scope/afterOrder`。范围改变会从头返回，客户端替换旧流。禁止混用房间 Journal offset、聊天 seq 或 WS sequence。
 
+### 房间管理与对局的对应关系
+
+当前房间来自联机进程，按当下成员筛选。历史房间来自 [房间记录器](../../../apps/server/src/application/records/room-history.ts)，使用建房实例标识，按该次建房的成员峰值、是否曾含游客、是否曾同桌及是否含 AI 筛选。联机房间即使未发牌就关闭，也会保留一条房间记录。单人模拟和线下说书没有联机房间。
+
+- `GET /api/admin/rooms` 返回当前房间，`GET /api/admin/rooms/history` 返回已关闭、中断和仅有对局证据的房间。实例内按发牌顺序收集 `gameId`。解散时校验实例，避免误关已复用同一房号的新房间。
+- [0054](../../../packages/persistence/migrations/0054_room_history.sql) 仅在有开局事件、有效开局时间和连续的普通席位时重建缺失的发牌摘要。仅凭房号不能把多局合并为同一次建房。无法确定的房主、峰值和建房起止时间留空。
+- 服务重启会将未正常关闭的实例标为中断。含游客且已关闭或中断的实例依最近活动时间清理，期限为 90 天。仅有对局证据的实例随关联游客档案清理。
+
+### 数据中心的统计口径
+
+[管理员统计](../../../apps/server/src/application/records/analytics.ts)使用 `GET /api/admin/analytics`。按首次发牌日和 `gameId` 计数，支持玩法、参与身份、预设时段或成对传入 `fromDate/toDate`，日期包含首尾两天，最长 90 天。最近 7 天包含今天，对比前 7 天时截至前一周的同一时刻。点选指标会把日期与条件带到管理员对局列表。
+
+| 项目 | 依据与局限 |
+| --- | --- |
+| 参与人数 | 按档案中的真人身份去重，包含说书人及操作员。同一人可能拥有多个游客身份。旁观、AI 和线下虚拟席位不产生参与人数。访问及恢复请求另按日期计数，包含未开局的访问。 |
+| 推进和结算 | [0055](../../../packages/persistence/migrations/0055_game_insights.sql) 从事件补最远天数、提名、投票和处决，从完整席位快照补普通玩家存活人数。剩 3 人未结算取最新状态，包含中断与仍能继续的对局。缺少中间快照时无法确认是否曾短暂剩 3 人。 |
+| 时长与操作 | 已结算局统计发牌至结算，未结算局量到最后一次有效操作。每 5 分钟记录实际操作次数，等待时间仍在跨度内。没有动作时间戳时不从过期、关闭、重启或轮询推算。 |
+| 语音 | 联机发牌后按对局和接入身份去重，语音服务确认接收成功才计数。分母仅含已采集的联机局。该指标不能证明有人发言。 |
+| 剧本与角色 | 同名剧本合并，角色按席位最后一次记录计算，每局同一角色只计一次。缺失的剧本名不参与排名。 |
+
+[0056](../../../packages/persistence/migrations/0056_record_sources.sql) 将仅有战绩的记录归为 `result`，保留已有参与关系和结果，不参与发牌统计。无法对应到任何一局的汇总差额被移除。
+
 ## 6. 含游客档案与 90 天清理
 
 开局登记时，**只要房间成员中有游客**，即使游客没有入座，整场也进入游客档案范围。线下游客由模拟宿主显式标记。记录器保留正式事件与参与快照，跳过普通账号的事件投影。共同参与的注册账号也不能通过个人列表、收藏或详情绕过。
 
-[发牌追踪](../../../apps/server/src/application/records/guest-usage.ts)写入 `deal.guest.codes` 与 `identity`。编号用于后台检索，与恢复 Cookie 分开。`roster` 只看玩家中的 AI 比例，`identity` 判断真人账号与游客构成。两个 `mixed` 含义不同。
+[发牌追踪](../../../apps/server/src/application/records/guest-usage.ts)写入 `deal.guest.codes` 与 `identity`。编号用于后台检索，与恢复 Cookie 分开。发牌后旁观不会改写对局身份，接纳旅行者入座会更新参与构成和档案访问权限。`roster` 只看玩家中的 AI 比例，`identity` 判断真人账号与游客构成。两个 `mixed` 含义不同。
 
 | 管理列表 `identity` | 实际条件 |
 | --- | --- |

@@ -206,7 +206,7 @@ export function createGameOperations(deps: GameDeps, rooms: RoomTransactions, ga
           await rollbackStart(id, playing);
           throw cause;
         }
-        deps.onGameDealt?.(roomView(playing), gameId, starter, script.name);
+        deps.onGameDealt?.(roomView(playing), gameId, starter, script.name, playing.instanceId);
         if (session.state.status === 'ended') {
           try { return { room: await finishRoom(id, session), gameId }; }
           catch (cause) { session.recordError(actorId); throw cause; }

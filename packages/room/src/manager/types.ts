@@ -145,7 +145,7 @@ export interface RoomManagerDeps {
   readonly flushArchive?: (gameId: GameId) => Promise<void>;
   readonly onGameStarted?: (room: RoomView, gameId: GameId, scriptRoleIds: readonly string[], aiSpeech: AiSpeechConfig) => void;
   /** 仅在引擎成功完成发牌后通知，失败回滚不产生开局统计。 */
-  readonly onGameDealt?: (room: RoomView, gameId: GameId, starter: RoomActor, scriptName: string) => void;
+  readonly onGameDealt?: (room: RoomView, gameId: GameId, starter: RoomActor, scriptName: string, instanceId?: number) => void;
   readonly onRoomEnded?: (roomId: RoomId, gameId: GameId) => void;
   readonly onRoomDisposed?: (roomId: RoomId, gameId: GameId) => void;
   readonly aiAvailable?: (ownerId: AccountId) => Promise<boolean>;

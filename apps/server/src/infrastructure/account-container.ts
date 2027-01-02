@@ -5,6 +5,7 @@ import {
 } from '@ticktale/accounts';
 import {
   createCachedAdmissionPluginStateRepository,
+  createInMemoryRoomHistory, createPostgresRoomHistory, type RoomHistoryRepository,
   createInMemoryAccountRepository, createInMemoryAiPresetRepository, createInMemoryAiSettingsRepository,
   createInMemoryAiTrialRepository, createInMemoryAdmissionPluginStateRepository,
   createInMemoryAvatarFrameRepository, createInMemoryBubbleThemeRepository, createInMemoryCardBackRepository,
@@ -37,6 +38,7 @@ export interface AccountContainer extends AccountServices {
   readonly storySaves?: StorySaveRepository;
   readonly guestStories?: GuestStoryStore;
   readonly modeUsage?: ModeUsageRepository;
+  readonly roomHistory?: RoomHistoryRepository;
   close(): Promise<void>;
 }
 
@@ -149,6 +151,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       storySaves: createInMemoryStorySaveRepository(),
       guestStories: createInMemoryGuestStoryStore(),
       modeUsage: createInMemoryModeUsageRepository(records.gameArchive),
+      roomHistory: createInMemoryRoomHistory(),
       close: async () => {},
     };
   }
@@ -205,6 +208,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
         storySaves: createPostgresStorySaveRepository(db),
         guestStories: createPostgresGuestStoryStore(db),
         modeUsage: createPostgresModeUsageRepository(db),
+        roomHistory: createPostgresRoomHistory(db),
         close,
       };
     } catch (error) {
@@ -259,6 +263,7 @@ export async function createAccountContainer(config: ServerConfig, logger: Logge
       storySaves: createPostgresStorySaveRepository(database),
       guestStories: createPostgresGuestStoryStore(database),
       modeUsage: createPostgresModeUsageRepository(database),
+      roomHistory: createPostgresRoomHistory(database),
       async close() {
         if (closed) return;
         closed = true;

@@ -138,6 +138,9 @@ describe('admin HTTP API', () => {
     const afterRead = await readGuests();
     expect(started.visitors.items[0]?.lastActionAt).toEqual(expect.any(Number));
     expect(afterRead.visitors).toEqual(started.visitors);
+    const report = async () => adminGameRecordDetailSchema.parse(await (await request(server, '/api/admin/games/' + gameId, { cookie: admin })).json());
+    await op({ type: 'snapshot' });
+    expect(await report()).toMatchObject({ activity: { bins: {}, lastAt: null }, depth: { day: 0, nominations: 0 } });
     expect(afterRead.visitors.items[0]).not.toHaveProperty('lastAction');
     const night = await command('enterNight');
     await op(envelope('decision.answer', { decisionId: night!.decisions[0]!.id, answer: [2] }));
@@ -170,6 +173,8 @@ describe('admin HTTP API', () => {
     const archive = '/api/admin/games/' + gameId;
     const detail = adminGameRecordDetailSchema.parse(await (await request(server, archive, { cookie: admin })).json());
     expect(detail).toMatchObject({ status: 'finished', winner: 'good', progress: '第 2 天', guest: { codes: [code] } });
+    expect(detail).toMatchObject({ depth: { day: 2, nominations: 1, executions: 1 }, activity: { lastAt: expect.any(Number) } });
+    expect(Object.values((await report()).activity!.bins).length).toBeGreaterThan(0);
     expect(detail.participants).toHaveLength(6);
     expect(detail.participants[4]).toMatchObject({ seat: 5, role: 'imp', alive: false });
     const log = gameRecordEventsSchema.parse(await (await request(server, archive + '/events?limit=200', { cookie: admin })).json());
@@ -265,6 +270,22 @@ describe('admin HTTP API', () => {
     const rooms = await request(server, '/api/admin/rooms?kind=guest&query=' + room.id, { cookie });
     expect(await rooms.json()).toMatchObject({ rooms: [{ id: room.id, guestCount: 1, aiCount: 0 }], total: 1 });
     expect((await request(server, path + '?limit=0', { cookie })).status).toBe(400);
+    const center = '/api/admin/analytics?period=today&source=live-storytelling';
+    expect((await request(server, center)).status).toBe(401);
+    const summary = await request(server, center, { cookie });
+    expect(summary.status).toBe(200);
+    const result = await summary.json();
+    expect(result).toMatchObject({ total: 2, people: 2, guestPeople: 1, accountPeople: 1, accountVisits: 1,
+      identities: { guest: 1, account: 1, mixed: 0 }, roles: expect.arrayContaining([expect.objectContaining({ name: 'imp', total: 2 })]) });
+    expect(JSON.stringify(result)).not.toContain(temporary.hostId);
+    expect((await request(server, '/api/games?minDay=2', { cookie })).status).toBe(400);
+    const dates = '&fromDate=' + visits.days[0]!.day + '&toDate=' + visits.days[0]!.day;
+    expect(await (await request(server, guestPath + '?mode=live-storytelling' + dates, { cookie })).json()).toMatchObject({
+      guests: { 'live-storytelling': { starts: 1 } }, days: [{ day: visits.days[0]!.day }] });
+    const details = await request(server, '/api/admin/games?source=live-storytelling&dealt=true&role=imp' + dates, { cookie });
+    expect(adminGameRecordListSchema.parse(await details.json()).items).toHaveLength(2);
+    expect(await (await request(server, center + '&identity=guest', { cookie })).json()).toMatchObject({ total: 1 });
+    expect((await request(server, center + '&fromDate=2026-02-30', { cookie })).status).toBe(400);
     await post('/api/guest-storyteller/' + temporary.id + '/end', {}, token);
     expect(await (await request(server, guestPath + '?mode=live-storytelling', { cookie })).json()).toMatchObject({
       visitors: { items: [{ code, gameId, status: 'interrupted' }] },

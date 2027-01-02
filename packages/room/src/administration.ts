@@ -3,7 +3,7 @@ import type { Room, RoomStoryteller, RoomState, SpectatorVisibility } from './ro
 
 export interface RoomAdminListInput {
   readonly query?: string;
-  readonly kind?: 'guest' | 'account' | 'ai';
+  readonly kind?: 'guest' | 'account' | 'ai' | 'mixed' | 'guest-only';
   readonly status?: RoomState;
   readonly offset?: number;
   readonly limit?: number;
@@ -11,6 +11,9 @@ export interface RoomAdminListInput {
 
 /** 后台房间投影：不含加入密钥摘要、黑名单、角色预设或成员明细。 */
 export interface RoomAdminSummary {
+  readonly instanceId?: string;
+  readonly peakMembers?: number;
+  readonly gameIds?: readonly GameId[];
   readonly id: RoomId;
   readonly title: string;
   readonly status: RoomState;
@@ -37,12 +40,13 @@ export interface RoomAdminSummary {
 export interface RoomAdminList {
   readonly rooms: readonly RoomAdminSummary[];
   readonly total: number;
+  readonly overview: { guests: number; mixed: number; ai: number; playing: number; members: number };
 }
 
 export interface RoomAdministration {
   listAll(input?: RoomAdminListInput): Promise<RoomAdminList>;
   /** 跳过房主与会话存活检查，把房间直接移出仓库；未决决策随会话一并放弃，记录不存在时返回 `room-not-found`。 */
-  forceClose(roomId: RoomId): Promise<RoomAdminSummary>;
+  forceClose(roomId: RoomId, instanceId?: string): Promise<RoomAdminSummary>;
 }
 
 export function roomAdminSummary(room: Room, hasActiveGame: boolean, gameId: GameId | null = null,

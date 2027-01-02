@@ -337,14 +337,23 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
         throw new RoomError('invalid-room', 'invalid room list range');
       }
       const needle = input.query?.trim().toLowerCase();
+      const overview = { guests: 0, mixed: 0, ai: 0, playing: 0, members: 0 };
       const rooms = (await deps.repository.list())
         .filter((room) => input.status === undefined || room.status === input.status)
         .filter(room => {
-          if (input.kind === 'guest' && !room.members.some(member => member.guest)) return false;
-          if (input.kind === 'account' && room.members.some(member => member.guest)) return false;
-          if (input.kind === 'ai' && room.storyteller.kind !== 'ai' && !room.members.some(member => member.ai)) return false;
-          return !needle || [room.id, room.title, room.script?.name, ...room.members.map(member => member.displayName)]
-            .some(value => value?.toLowerCase().includes(needle));
+          const guests = room.members.some(member => member.guest);
+          const mixed = guests && room.members.some(member => !member.guest && !member.ai);
+          const ai = room.storyteller.kind === 'ai' || room.members.some(member => member.ai);
+          if (input.kind === 'guest' && !guests || input.kind === 'account' && guests || input.kind === 'ai' && !ai
+            || input.kind === 'mixed' && !mixed || input.kind === 'guest-only' && (!guests || mixed)) return false;
+          if (needle && ![room.id, room.title, room.script?.name, ...room.members.map(member => member.displayName)]
+            .some(value => value?.toLowerCase().includes(needle))) return false;
+          if (guests) overview.guests++;
+          if (mixed) overview.mixed++;
+          if (ai) overview.ai++;
+          if (room.status === 'playing') overview.playing++;
+          overview.members += room.members.length;
+          return true;
         })
         .sort((left, right) => right.updatedAt - left.updatedAt || right.createdAt - left.createdAt
           || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
@@ -352,14 +361,18 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
         rooms: rooms.slice(offset, offset + limit)
           .map(room => {
             const session = sessions.get(room.id);
-            return roomAdminSummary(room, room.status === 'playing' && isGameRunning(room.id), session?.gameId,
-              session && initialRoster.get(session)?.starter.displayName);
+            return { ...roomAdminSummary(room, room.status === 'playing' && isGameRunning(room.id), session?.gameId,
+              session && initialRoster.get(session)?.starter.displayName), ...deps.repository.adminInfo?.(room) };
           }),
-        total: rooms.length,
+        total: rooms.length, overview,
       };
     },
-    async forceClose(id) {
+    async forceClose(id, instanceId) {
       let latest = await find(id);
+      const generation = latest.instanceId;
+      if (instanceId !== undefined && deps.repository.adminInfo?.(latest)?.instanceId !== instanceId) {
+        throw new RoomError('room-not-found', 'room has been replaced');
+      }
       const gameId = sessions.get(id)?.gameId;
       // 先封会话：未决决策被拒绝、挂起命令失败退出。关闭不等写入器释放，
       // 直接靠版本 CAS 删除；写入器后续保存会因记录已消失而失败。
@@ -376,6 +389,7 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
           return roomAdminSummary(draft, false);
         }
         latest = await find(id);
+        if (latest.instanceId !== generation) throw new RoomError('room-not-found', 'room has been replaced');
       }
       throw new RoomError('version-conflict', 'room changed; reload before retrying');
     },

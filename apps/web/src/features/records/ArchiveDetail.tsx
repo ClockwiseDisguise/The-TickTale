@@ -1,19 +1,33 @@
 import { useCopy } from '../../shared/i18n';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { isRoomCode } from '@ticktale/core';
+import type { AdminGameRecordListDto } from '@ticktale/protocol';
 import { roleById } from '../../shared/roles/catalog';
 import { CompactGroup } from '../../shared/ui/CompactControls';
-import { ReadState, StarterName, duration, gameSource, identity, rosterLabel, status, storyteller, time } from './controls';
-import { gameDetail } from './transport';
+import { Pager, ReadState, StarterName, duration, gameSource, identity, roomReuseNote, rosterLabel, status, storyteller, time } from './controls';
+import { gameDetail, games, queryString } from './transport';
 import { useArchiveRead } from './useArchiveRead';
 import { ArchiveEvents } from './ArchiveEvents';
+import { ArchiveInsights, archiveDuration } from './ArchiveInsights';
 import { GameAiUsage } from '../admin/GameAiUsage';
 import { beijingTime, gameStates, interruptionLabel } from '../admin/activity';
 import { remarkName, useRemarkVersion } from '../friends/remarkStore';
 
-export function ArchiveDetail({ gameId, onDebug, back, onDenied, backLabel = '返回对局列表' }: {
+type Props = {
   gameId: string; onDebug?(id: string): void; back(): void; onDenied(): void;
   backLabel?: string;
+};
+
+export function ArchiveDetail(props: Props) {
+  const [related, setRelated] = useState('');
+  const gameId = related || props.gameId;
+  return <Detail key={gameId} {...props} gameId={gameId} openRelated={id => setRelated(id === props.gameId ? '' : id)}
+    back={related ? () => setRelated('') : props.back} backLabel={related ? '返回原对局' : props.backLabel} />;
+}
+
+function Detail({ gameId, onDebug, back, onDenied, backLabel = '返回对局列表', openRelated }: Props & {
+  openRelated(id: string): void;
 }) {
   const { t } = useCopy();
   const admin = !!onDebug;
@@ -21,6 +35,7 @@ export function ArchiveDetail({ gameId, onDebug, back, onDenied, backLabel = '�
   useRemarkVersion();
   const load = useCallback(() => gameDetail(admin, gameId), [admin, gameId]);
   const [live, setLive] = useState(false);
+  const [showRoom, setShowRoom] = useState(false);
   const detail = useArchiveRead(load, live, onDenied);
   const game = detail.data;
   const origin = game && gameSource(game);
@@ -40,11 +55,12 @@ export function ArchiveDetail({ gameId, onDebug, back, onDenied, backLabel = '�
         {rosterLabel(game)} · {storyteller[game.storytellerType]}{t('说书人')}</p>
       <CompactGroup title={t('对局信息')} summary={game.winner ? winner + '获胜' : displayTime(game.startedAt)}>
         <dl className="archive-facts">
-          <div><dt>{t('开局时间')}{admin && '（北京时间）'}</dt><dd>{displayTime(game.startedAt)}</dd></div><div><dt>{t('结束时间')}</dt><dd>{game.endedAt === null ? '—' : displayTime(game.endedAt)}</dd></div>
+          <div><dt>{t('开局时间')}{admin && '（北京时间）'}</dt><dd>{displayTime(game.startedAt)}</dd></div>
+          <div><dt>{admin && game.status === 'interrupted' ? '中断时间' : t('结束时间')}</dt><dd>{game.endedAt === null ? '—' : displayTime(game.endedAt)}</dd></div>
           {progress && <div><dt>{game.status === 'running' ? t('当前进度') : t('最后进度')}</dt><dd>{progress}</dd></div>}
           {admin && game.status === 'interrupted' && <div><dt>{t('中断原因')}</dt><dd>{interruptionLabel(game)}</dd></div>}
           <div><dt>{t('胜方')}</dt><dd>{winner}</dd></div>
-          <div><dt>{t('对局时长')}</dt><dd>{duration(game.startedAt, game.endedAt)}</dd></div>
+          {!admin && <div><dt>{t('对局时长')}</dt><dd>{duration(game.startedAt, game.endedAt)}</dd></div>}
           {scriptName && <div><dt>{t('剧本')}</dt><dd>{scriptName}</dd></div>}
           {seatCount && <div><dt>{t('玩家席位')}</dt><dd>{seatCount} 席</dd></div>}
           {guest ? <>
@@ -53,6 +69,13 @@ export function ArchiveDetail({ gameId, onDebug, back, onDenied, backLabel = '�
           </> : <div><dt>{t('复盘揭秘')}</dt><dd>{game.revealed ? '已公开' : '未公开'}</dd></div>}
         </dl>
       </CompactGroup>
+      {admin && <ArchiveInsights game={game} />}
+      {admin && game.source === 'room' && isRoomCode(game.roomId) && <div className="archive-related">
+        <button className="text-button" type="button" aria-expanded={showRoom} onClick={() => setShowRoom(!showRoom)}>
+          同房号其他对局<ChevronDown size={15} />
+        </button>
+        {showRoom && <RelatedGames roomId={game.roomId} gameId={gameId} open={openRelated} onDenied={onDenied} />}
+      </div>}
       {guest && !game.participants.length ? <p className="records-note">本局仅保留了对局摘要，未保存参与者和游戏事件。</p> : <>
       {game.incomplete && <p className="records-note">部分记录缺失。</p>}
       {'canFavorite' in game && !game.canFavorite && <p className="records-note">仅支持收藏最近 20 场计入战绩的对局，最多可收藏 20 场。</p>}
@@ -71,4 +94,30 @@ export function ArchiveDetail({ gameId, onDebug, back, onDenied, backLabel = '�
       </>}
     </>}
   </section>;
+}
+
+function RelatedGames({ roomId, gameId, open, onDenied }: {
+  roomId: string; gameId: string; open(id: string): void; onDenied(): void;
+}) {
+  const [pages, setPages] = useState<NonNullable<AdminGameRecordListDto['nextCursor']>[]>([]);
+  const cursor = pages.at(-1);
+  const load = useCallback(() => games(true, queryString({
+    source: 'room', roomId, afterAt: cursor?.at, afterGameId: cursor?.gameId,
+  })), [roomId, cursor]);
+  const list = useArchiveRead(load, false, onDenied);
+  const items = list.data?.items.filter(game => game.gameId !== gameId);
+  const next = list.data?.nextCursor;
+  return <>
+    <p className="records-note">{roomReuseNote}</p>
+    <ReadState loading={list.loading} error={list.error} retry={list.refresh} />
+    {items && (!items.length ? <p className="records-note">没有其他同房号对局。</p> : <ul>
+      {items.map(item => <li key={item.gameId}>
+        <button className="text-button" type="button" onClick={() => open(item.gameId)}>
+          {item.title || '未命名对局'} · {beijingTime(item.startedAt)} · {gameStates[item.status]} · {archiveDuration(item)}
+        </button>
+      </li>)}
+    </ul>)}
+    <Pager index={pages.length} more={!!next} busy={list.loading} previous={() => setPages(pages.slice(0, -1))}
+      next={() => { if (next) setPages([...pages, next]); }} />
+  </>;
 }

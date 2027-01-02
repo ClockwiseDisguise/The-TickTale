@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { AccountId, RoomId } from '@ticktale/core';
 import { RoomError, type Room, type RoomRepository, type RoomView } from '@ticktale/room';
+import type { RoomHistoryRecorder } from '../records/room-history.js';
 
 interface StoredRoom {
   readonly room: Room;
@@ -20,7 +21,7 @@ export interface InvitationRoomRepository extends RoomRepository {
 }
 
 /** 单进程大厅持有房间和成员代次。许可只随本次 join 穿过账号、房间两条异步队列。 */
-export function createInvitationRoomRepository(): InvitationRoomRepository {
+export function createInvitationRoomRepository(history?: RoomHistoryRecorder): InvitationRoomRepository {
   const rows = new Map<RoomId, StoredRoom>();
   const joining = new AsyncLocalStorage<Permit>();
   function snapshot(room: Room, previous?: StoredRoom): StoredRoom {
@@ -32,6 +33,7 @@ export function createInvitationRoomRepository(): InvitationRoomRepository {
   }
 
   return {
+    adminInfo: history?.adminInfo,
     async find(id) {
       const row = rows.get(id);
       return row && structuredClone(row.room);
@@ -43,11 +45,14 @@ export function createInvitationRoomRepository(): InvitationRoomRepository {
       if (room.version !== 0) throw new RoomError('invalid-configuration', 'new room version must be zero');
       if (rows.has(room.id)) return false;
       rows.set(room.id, snapshot(room));
+      history?.update(room);
       return true;
     },
     async delete(id, expected) {
       if (!Number.isSafeInteger(expected) || expected < 0) throw new RoomError('invalid-configuration', 'invalid room version');
-      return rows.get(id)?.room.version === expected && rows.delete(id);
+      if (rows.get(id)?.room.version !== expected || !rows.delete(id)) return false;
+      history?.close(id);
+      return true;
     },
     async save(room, expected) {
       if (!Number.isSafeInteger(expected) || expected < 0 || !Number.isSafeInteger(room.version) || room.version !== expected + 1) {
@@ -62,6 +67,7 @@ export function createInvitationRoomRepository(): InvitationRoomRepository {
         permit.consume();
       }
       rows.set(room.id, next);
+      history?.update(room);
       return true;
     },
     membership(room, id) {

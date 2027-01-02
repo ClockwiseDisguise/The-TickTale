@@ -5,13 +5,14 @@ import type {
 } from '@ticktale/accounts';
 import type { AccountId, RoomId } from '@ticktale/core';
 import type { CaptchaSettings } from '@ticktale/persistence';
-import type { RoomAdministration } from '@ticktale/room';
+import type { ServerRoomAdministration } from '../../../application/records/room-history.js';
 import {
   adminAccountListRequestSchema, adminAccountListResponseSchema, adminAccountResponseSchema,
   adminAdmissionPluginListResponseSchema, adminAdmissionPluginResponseSchema,
   adminAiPresetListResponseSchema, adminAvatarFrameListResponseSchema, adminBubbleThemeListResponseSchema,
   adminCaptchaSettingsSchema, adminCardBackListResponseSchema,
   adminRoomListRequestSchema, adminRoomListResponseSchema, adminRoomResponseSchema,
+  adminRoomCloseQuerySchema, adminRoomHistoryRequestSchema, adminRoomHistoryResponseSchema,
   adminServerStatusResponseSchema, adminUsageQuerySchema, adminUsageResponseSchema,
   adminGuestUsageQuerySchema, adminGuestUsageResponseSchema, type AdminGuestUsageQuery, type AdminGuestUsageResponse,
   aiPresetResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema, cardBackResponseSchema,
@@ -53,7 +54,7 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly avatarFrames: AvatarFrameService;
   readonly bubbleThemes: BubbleThemeService;
   readonly cardBacks: CardBackService;
-  readonly roomAdministration?: RoomAdministration;
+  readonly roomAdministration?: ServerRoomAdministration;
   readonly readUsage?: (input: AdminUsageQuery) => Promise<AdminUsageResponse>;
   readonly readGuestUsage?: (input: AdminGuestUsageQuery) => Promise<AdminGuestUsageResponse>;
   readonly bodyLimitBytes: number;
@@ -444,9 +445,16 @@ export async function handleAdminRoutes(
 
   if (await handleAdminAssetRoutes({ req, res, method, path, url }, deps, limiter)) return true;
 
-  if (method === 'GET' && path === '/api/admin/rooms') {
+  if (method === 'GET' && (path === '/api/admin/rooms' || path === '/api/admin/rooms/history')) {
     const actor = await requireAdmin(req, deps);
     guardRateLimitKey(limiter, `admin:${actor.id}`);
+    res.setHeader('Cache-Control', 'no-store');
+    if (path === '/api/admin/rooms/history') {
+      if (!deps.roomAdministration?.history) throw new HttpError(404, 'invalid-request', 'not found');
+      const input = parseBody(adminRoomHistoryRequestSchema, queryObject(url, ['offset', 'limit']));
+      sendJson(res, 200, adminRoomHistoryResponseSchema.parse(await deps.roomAdministration.history(input)));
+      return true;
+    }
     const input = parseBody<AdminRoomListRequest>(
       adminRoomListRequestSchema,
       queryObject(url, ['offset', 'limit']),
@@ -462,7 +470,8 @@ export async function handleAdminRoutes(
     guardRateLimitKey(limiter, `admin:${actor.id}`);
     if (!deps.roomAdministration) throw new HttpError(404, 'invalid-request', 'not found');
     const roomId = pathIdentifier(roomMatch[1]!) as RoomId;
-    const room = await deps.roomAdministration.forceClose(roomId);
+    const { instanceId } = parseBody(adminRoomCloseQuerySchema, queryObject(url, []));
+    const room = await deps.roomAdministration.forceClose(roomId, instanceId);
     logAction(deps.logger, actor.id, 'room.close', roomId);
     sendJson(res, 200, adminRoomResponseSchema.parse({ room }));
     return true;

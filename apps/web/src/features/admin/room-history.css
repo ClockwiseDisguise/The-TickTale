@@ -1,0 +1,19 @@
+.admin-room-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+.admin-room-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 2px; color: var(--muted); font-size: .9rem; }
+.admin-room-tabs button:is([aria-pressed=true], :hover) { color: var(--gold-bright); border-color: var(--gold); }
+.admin-room-tabs label { display: flex; align-items: center; gap: 5px; margin-left: auto; color: var(--subtle); font-size: .8rem; }
+.admin-room-tabs input { accent-color: var(--gold); }
+.room-overview { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 4px 0 16px; }
+.room-overview > div { flex: 1 0 auto; }
+.room-overview dt, .admin-rooms .room-history-time { color: var(--subtle); font-size: .8125rem; }
+.room-overview dd { margin: 3px 0 0; color: var(--blue); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.room-history-time small { display: block; font-size: inherit; }
+.room-games { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-rooms .admin-table__actions .room-games { justify-content: flex-end; }
+@media (max-width: 600px) {
+  .admin-room-tabs { gap: 2px 10px; }
+  .admin-room-tabs label { font-size: .75rem; }
+  .room-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .room-overview dt { font-size: .75rem; }
+  .room-overview dd { font-size: 1rem; }
+}

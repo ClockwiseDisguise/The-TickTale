@@ -30,6 +30,12 @@ export function createGuestTracking(repository: ModeUsageRepository, now: () => 
 
   return {
     action,
+    admitted(id: string, gameId: string) {
+      const visit = current.get(id);
+      if (visit?.mode !== 'room') return;
+      prepare(id, { gameId, phase: null });
+      return visit.code;
+    },
     // 游客临时存档与正式档案沿用同一个统计编号，重放不重复计数。
     async resumeStory(id: string, code: string) {
       const visit = await repository.readVisit(code);

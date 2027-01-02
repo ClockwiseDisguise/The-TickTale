@@ -3,7 +3,7 @@ import { journalEntrySchema } from '@ticktale/core';
 import { identifierSchema, roomCodeSchema, timestampSchema } from '../schemas/common.js';
 import { gameAlignmentSchema } from '../dto/stats.js';
 
-const source = z.enum(['room', 'simulation', 'live-storytelling', 'legacy']);
+const source = z.enum(['room', 'simulation', 'live-storytelling', 'result']);
 const roster = z.enum(['human', 'mixed', 'ai']);
 const storytellerType = z.enum(['human', 'ai', 'unknown']);
 const status = z.enum(['running', 'finished', 'interrupted']);
@@ -14,9 +14,26 @@ export const gameInterruptionFilterSchema = gameInterruptionReasonSchema.or(z.li
 const scope = z.enum(['visible', 'full']);
 const queryNumber = z.union([z.string().regex(/^\d+$/).transform(Number), z.number()]).pipe(timestampSchema);
 const queryFlag = z.enum(['true', 'false']).transform(value => value === 'true');
+const period = z.enum(['today', 'yesterday', 'week', 'month']);
+const identity = z.enum(['account', 'with-guests', 'guest', 'mixed']);
+const dates = { fromDate: z.iso.date().optional(), toDate: z.iso.date().optional() };
+export const analyticsQuerySchema = z.strictObject({
+  ...dates, period: period.optional(), source: z.enum(['room', 'live-storytelling', 'simulation']).optional(),
+  identity: identity.optional(),
+});
+export const detailBreakdown = {
+  dealt: queryFlag.optional(), stage: z.enum(['ready', 'night', 'first', 'deep', 'unknown', 'day', 'finalThree',
+    'openThree', 'nominated', 'settledLong', 'withVoice']).optional(),
+  alive: queryNumber.pipe(z.number().max(20)).optional(),
+  minDay: queryNumber.pipe(z.number().max(9999)).optional(),
+  span: z.enum(['short', 'brief', 'medium', 'long', 'extended', 'marathon', 'unknown']).optional(),
+  activity: z.enum(['none', 'once', 'multiple', 'unknown']).optional(),
+  script: z.string().max(256).optional(), role: identifierSchema.optional(),
+  seats: queryNumber.pipe(z.number().min(1).max(20)).optional(),
+};
 export const gameRecordListQuerySchema = z.strictObject({
-  period: z.enum(['today', 'yesterday', 'week', 'month']).optional(), roomId: roomCodeSchema.optional(),
-  identity: z.enum(['account', 'with-guests', 'guest', 'mixed']).optional(),
+  ...dates, ...detailBreakdown, period: period.optional(), roomId: roomCodeSchema.optional(),
+  identity: identity.optional(),
   query: z.string().trim().max(64).optional(),
   limit: queryNumber.pipe(z.number().min(1).max(100)).default(25), source: source.optional(), roster: roster.optional(),
   storytellerType: storytellerType.optional(), status: status.optional(), favorites: queryFlag.optional(),
@@ -33,6 +50,12 @@ const summarySchema = z.strictObject({
   revealed: z.boolean(), incomplete: z.boolean(),
 });
 export const adminGameRecordSummarySchema = summarySchema.extend({
+  voiceMembers: timestampSchema.optional(),
+  depth: z.strictObject({
+    day: timestampSchema, night: z.boolean(), nominations: timestampSchema, votes: timestampSchema,
+    executions: timestampSchema, alive: timestampSchema.nullable(), reachedThree: z.boolean(),
+  }).optional(),
+  activity: z.strictObject({ bins: z.record(z.string().regex(/^\d+$/), timestampSchema), lastAt: timestampSchema.nullable() }).optional(),
   interruptionReason: gameInterruptionReasonSchema.optional(),
   scriptName: z.string().optional(), seatCount: z.number().int().positive().optional(), progress: z.string().optional(),
   guest: z.strictObject({

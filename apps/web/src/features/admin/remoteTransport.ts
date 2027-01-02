@@ -2,8 +2,9 @@ import { adjustAccountAiTrialResponseSchema, adminAccountListResponseSchema, adm
 import { adminNoticeListSchema, adminNoticeSchema, type AdminNotice, type NoticeInput } from '@ticktale/protocol';
 import type { AdjustAccountAiTrialRequest, AdminAccountListRequest, AdminRoomListRequest, InvitationCodeListRequest, CreateAiPresetRequest, CreateAvatarFrameRequest, CreateBubbleThemeRequest, CreateCardBackRequest, CreateInvitationCodeRequest, ReplaceBubbleThemeImageRequest, ReplaceCardBackImageRequest, TestAdminAiTrialConfigRequest, UpdateAdmissionPluginRequest, UpdateAdminAiTrialConfigRequest, UpdateAiPresetRequest, UpdateAvatarFrameRequest, UpdateBubbleThemeRequest, UpdateCardBackRequest } from '@ticktale/protocol';
 import { http } from '../../shared/network';
+import { adminRoomHistoryResponseSchema, type AdminRoomHistoryRequest } from '@ticktale/protocol';
 
-function query(input: AdminAccountListRequest | AdminRoomListRequest | InvitationCodeListRequest) {
+function query(input: AdminAccountListRequest | AdminRoomListRequest | AdminRoomHistoryRequest | InvitationCodeListRequest) {
   return new URLSearchParams(Object.entries(input).filter(([, value]) => value !== undefined && value !== '').map(([key, value]) => [key, String(value)])).toString();
 }
 export const getServerStatus = async () => adminServerStatusResponseSchema.parse(await http('/admin/status')).status;
@@ -12,7 +13,9 @@ export const listRooms = async (input: AdminRoomListRequest) => adminRoomListRes
 export const updateAccountStatus = async (id: string, status: 'active' | 'disabled') => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/status`, { status }, 'PATCH'));
 export const updateAccountEmail = async (id: string, email: string) => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/email`, { email }, 'PATCH'));
 export const resetAccountPassword = async (id: string, password: string) => adminAccountResponseSchema.parse(await http(`/admin/accounts/${encodeURIComponent(id)}/reset-password`, { password }));
-export const closeRoom = async (id: string) => adminRoomResponseSchema.parse(await http(`/admin/rooms/${encodeURIComponent(id)}/close`, {}));
+export const listRoomHistory = async (input: AdminRoomHistoryRequest) => adminRoomHistoryResponseSchema.parse(await http(`/admin/rooms/history?${query(input)}`));
+export const closeRoom = async (id: string, instance?: string) => adminRoomResponseSchema.parse(
+  await http(`/admin/rooms/${encodeURIComponent(id)}/close${instance ? '?instanceId=' + encodeURIComponent(instance) : ''}`, {}));
 export const listAiPresets = async () => adminAiPresetListResponseSchema.parse(await http('/admin/ai-presets'));
 export const createAiPreset = async (input: CreateAiPresetRequest) => aiPresetResponseSchema.parse(await http('/admin/ai-presets', input));
 export const updateAiPreset = async (id: string, input: UpdateAiPresetRequest) => aiPresetResponseSchema.parse(await http(`/admin/ai-presets/${encodeURIComponent(id)}`, input, 'PATCH'));

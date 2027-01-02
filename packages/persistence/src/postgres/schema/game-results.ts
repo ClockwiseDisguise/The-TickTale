@@ -12,7 +12,7 @@ export const gameRecords = pgTable('game_records', {
   title: text('title'),
   starterDisplayName: text('starter_display_name'),
   starterUsername: text('starter_username'),
-  source: text('source').$type<GameArchiveSource>().notNull().default('legacy'),
+  source: text('source').$type<GameArchiveSource>().notNull().default('result'),
   startedAt: bigint('started_at', { mode: 'number' }),
   status: text('status').$type<GameArchiveStatus>().notNull().default('finished'),
   interruptionReason: text('interruption_reason').$type<GameInterruptionReason>(),
@@ -30,7 +30,8 @@ export const gameRecords = pgTable('game_records', {
   check('game_records_winner_valid', sql`${table.winner} in ('good', 'evil')`),
   check('game_records_ended_at_safe', sql`${table.endedAt} between 0 and 9007199254740991`),
   check('game_records_started_at_safe', sql`${table.startedAt} between 0 and 9007199254740991`),
-  check('game_records_source_valid', sql`${table.source} in ('room', 'simulation', 'live-storytelling', 'legacy')`),
+  check('game_records_source_valid', sql`${table.source} in ('room', 'simulation', 'live-storytelling', 'result')`),
+  index('game_records_started_idx').on(table.startedAt),
   check('game_records_status_valid', sql`${table.status} in ('running', 'finished', 'interrupted')`),
   check('game_records_interruption_reason_valid', sql`${table.interruptionReason} is null or
     (${table.status} = 'interrupted' and ${table.interruptionReason} in

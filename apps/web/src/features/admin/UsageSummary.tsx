@@ -34,8 +34,9 @@ function Trend({ days }: { days: Daily[] }) {
   </section>;
 }
 
-export function UsageSummary({ data, period, onRooms, onVisitors, explore }: {
-  data: AdminGuestUsageResponse; period: Period; onRooms(): void; onVisitors(mode: Mode): void; explore: Explore;
+export function UsageSummary({ data, period, fromDate, toDate, onRooms, onVisitors, explore }: {
+  data: AdminGuestUsageResponse; period?: Period; fromDate?: string; toDate?: string;
+  onRooms(): void; onVisitors(mode: Mode): void; explore: Explore;
 }) {
   const { days, guests, storyRecovery } = data;
   const [showReasons, setShowReasons] = useState(false);
@@ -49,7 +50,13 @@ export function UsageSummary({ data, period, onRooms, onVisitors, explore }: {
     const unit = key === 'sessions' ? '个' : key === 'requests' ? '次' : '局';
     const label = reason ? interruptionLabels[reason] : metrics[key];
     return <button type="button" className="usage-drill" aria-label={modes[mode] + ' · ' + label + ' ' + n + ' ' + unit}
-      onClick={() => visitors ? onVisitors(mode) : explore({ view: 'games', mode, period, status: key === 'starts' ? undefined : key, interruptionReason: reason })}>
+      onClick={() => {
+        if (visitors) return onVisitors(mode);
+        const filters = { status: key === 'starts' ? undefined : key, interruptionReason: reason };
+        if (period) explore({ view: 'games', mode, period, ...filters });
+        else explore({ view: 'games', title: '含游客的' + modes[mode] + ' · ' + label,
+          analytics: { fromDate, toDate, identity: 'with-guests', source: mode, ...filters } });
+      }}>
       {n}<ChevronRight size={13} aria-hidden="true" />
     </button>;
   }
@@ -71,7 +78,7 @@ export function UsageSummary({ data, period, onRooms, onVisitors, explore }: {
             <td>{count('room', 'interrupted', reason)}</td><td>{count('live-storytelling', 'interrupted', reason)}</td>
           </tr>)}
         </tbody>
-        {period !== 'yesterday' && <tfoot><tr>
+        {period && period !== 'yesterday' && <tfoot><tr>
           <th scope="row">近 5 分钟有操作的编号</th>
           <td>{guests.room.active}</td><td>{guests['live-storytelling'].active}</td>
         </tr></tfoot>}
@@ -80,8 +87,8 @@ export function UsageSummary({ data, period, onRooms, onVisitors, explore }: {
     </div>
     <div className="usage-context">
       <dl>
-        <div><dt>建房</dt><dd>{sum('guestRooms')} 次</dd></div>
-        <div><dt>加入房间</dt><dd>{sum('guestJoins')} 次</dd></div>
+        <div><dt>游客建房</dt><dd>{sum('guestRooms')} 次</dd></div>
+        <div><dt>游客加入房间</dt><dd>{sum('guestJoins')} 次</dd></div>
         {storyRecovery && <>
           <div><dt>线下恢复成功</dt><dd>{storyRecovery.resumed} 次</dd></div>
           <div><dt>未找到进度</dt><dd>{storyRecovery.missing} 次</dd></div>

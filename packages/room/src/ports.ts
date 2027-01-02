@@ -1,4 +1,4 @@
-import type { AccountId, RoomId } from '@ticktale/core';
+import type { AccountId, GameId, RoomId } from '@ticktale/core';
 import type { Room } from './room.js';
 
 /**
@@ -6,6 +6,8 @@ import type { Room } from './room.js';
  * 数据库适配器后续实现相同版本比较，不能把队列当作跨进程互斥锁。
  */
 export interface RoomRepository {
+  /** 仅供后台识别同号房间和查询本次开房的发牌记录。 */
+  adminInfo?(room: Room): { instanceId: string; peakMembers: number; gameIds: readonly GameId[] } | undefined;
   find(id: RoomId): Promise<Room | undefined>;
   /** 首轮枚举快照；manager 做可见性过滤与分页，数据库阶段可另加查询端口。 */
   list(): Promise<readonly Room[]>;

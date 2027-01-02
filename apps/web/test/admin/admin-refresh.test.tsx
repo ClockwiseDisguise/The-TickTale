@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { render } from './renderWithToast';
 import { mockDialogMethods } from '../fixtures/dialog';
 import { AdminPage } from '../../src/features/admin/AdminPage';
@@ -93,6 +93,50 @@ it('clears retained accounts when refresh reports lost admin permission', async 
   expect(screen.queryByText('爱丽丝')).toBeNull();
   expect(screen.queryByText('private-server-detail')).toBeNull();
   expect(screen.queryByRole('button', { name: '停用账号' })).toBeNull();
+});
+
+it.each([false, true])('同号历史房间按单次开房打开对局并停用大厅轮询，紧凑界面 %s', async compact => {
+  vi.stubGlobal('matchMedia', () => ({ matches: compact }));
+  const timers = vi.spyOn(window, 'setInterval');
+  const cleared = vi.spyOn(window, 'clearInterval');
+  const record = {
+    roomId: '123456', status: 'closed', hostDisplayName: '房主', starterDisplayName: '开局人',
+    scriptName: '暗流涌动', seatCount: 5, peakMembers: 6, peakGuests: 2, peakAi: 1, hasGuests: true, mixed: true, hasAi: true,
+    createdAt: 1, closedAt: 2000, lastSeen: 2000,
+  };
+  const fetcher = vi.fn(async (path: string) => {
+    if (path.startsWith('/api/admin/rooms/history')) return Response.json({
+      rooms: [{ ...record, title: '第一桌', instanceId: 'first', gameIds: ['first-game'] },
+        { ...record, title: '第二桌', instanceId: 'second', gameIds: ['second-game'] }],
+      total: 2, overview: { guests: 2, mixed: 2, ai: 2, games: 2 },
+    });
+    if (path.startsWith('/api/admin/rooms')) return Response.json({ rooms: [], total: 0 });
+    return Response.json({}, { status: 403 });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  history.replaceState({}, '', '#admin/rooms');
+  try {
+    render(<AdminPage profile={admin} onHome={vi.fn()} />);
+    await screen.findByText('没有符合条件的房间');
+    const poll = timers.mock.calls.findIndex(([, ms]) => ms === 15_000);
+    expect(poll).toBeGreaterThanOrEqual(0);
+    fireEvent.click(screen.getByRole('button', { name: '历史房间' }));
+    expect(cleared).toHaveBeenCalledWith(timers.mock.results[poll]!.value);
+    const second = await screen.findByText(/第二桌/);
+    expect(screen.queryByRole('button', { name: '解散房间' })).toBeNull();
+    if (compact) fireEvent.click(second);
+    const target = compact ? screen.getByRole('dialog') : second.closest('tr')!;
+    fireEvent.click(within(target).getByRole('button', { name: '查看对局' }));
+    await screen.findByRole('alert');
+    expect(fetcher.mock.calls.filter(([path]) => path.includes('/admin/games')).map(([path]) => path))
+      .toEqual(['/api/admin/games/second-game']);
+    expect(screen.queryByText(/第一桌/)).toBeNull();
+  } finally {
+    timers.mockRestore();
+    cleared.mockRestore();
+    history.replaceState({}, '', '/');
+    sessionStorage.clear();
+  }
 });
 
 it('房间历史读取权限失效后，重新选择房间管理也不会恢复已缓存的列表', async () => {

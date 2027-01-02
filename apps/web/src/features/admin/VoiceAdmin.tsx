@@ -11,7 +11,7 @@ type Room = VoiceDashboard['rooms'][number];
 type Draft = { revision: string; fields: VoiceSettings; codes: string };
 type Action = { kind: 'stop' | 'save' } | { kind: 'room'; room: Room };
 
-function Metrics({ data }: { data: VoiceDashboard }) {
+export function VoiceMetrics({ data }: { data: VoiceDashboard }) {
   const { relay, rooms, settings } = data;
   const tables = rooms.filter(r => r.members > 0).length;
   const members = rooms.reduce((n, r) => n + r.members, 0);
@@ -213,7 +213,7 @@ export function VoiceAdmin() {
     {!error && !data && <p role="status">正在读取语音状态…</p>}
     {data && <>
       {data.storage === 'error' && <p className="va-alert" role="alert">设置文件异常，当前已停用语音。请核实存储权限并重新保存。</p>}
-      <Metrics data={data} />
+      <VoiceMetrics data={data} />
       <RoomList rooms={data.rooms} busy={busy} manage={room => setDialog({ kind: 'room', room })} />
       <Editor data={data} draft={draft} edit={setDraft} busy={busy} save={() => {
         if (!draft) return;

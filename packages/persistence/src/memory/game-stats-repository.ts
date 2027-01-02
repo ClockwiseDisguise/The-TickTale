@@ -4,7 +4,7 @@ import type {
   GameStatsRepository, GameStatsSummary, SetFavoriteResult,
 } from '@ticktale/accounts';
 import { MAX_FAVORITE_GAMES, MAX_RECENT_GAMES } from '@ticktale/accounts';
-import { archiveOutcome, legacyArchive, legacyArchiveEvents } from '../game-archive.js';
+import { archiveOutcome, resultArchive, resultArchiveEvents } from '../game-archive.js';
 import { journalPage } from '../journal-page.js';
 import { createInMemoryGameArchiveRepository } from './game-archive-repository.js';
 
@@ -100,10 +100,10 @@ export function createInMemoryGameStatsRepository(
   const record = async (result: GameResult): Promise<void> => {
     const existing = await archive.detail({ kind: 'admin' }, result.gameId);
     if (existing && existing.roster !== 'human') return;
-    if (!existing || existing.source === 'legacy') {
-      const archived = legacyArchive(result);
+    if (!existing || existing.source === 'result') {
+      const archived = resultArchive(result);
       await archive.start(archived);
-      await archive.upsertEvents(result.gameId, legacyArchiveEvents(result));
+      await archive.upsertEvents(result.gameId, resultArchiveEvents(result));
       await archive.update(result.gameId, { ...archiveOutcome(result, archived.participants), revealed: true, incomplete: true });
     } else {
       await archive.update(result.gameId, archiveOutcome(result, existing.participants));

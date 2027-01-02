@@ -36,7 +36,8 @@ function send(socket: WebSocket, event: VoiceEvent) {
 }
 
 // Each public table or two-person conversation owns a separate relay router. It carries no account identifiers.
-export function createPublicVoice(app: Application, read: ReadRoom, info: (id: string) => Promise<RoomView>, config: NonNullable<ServerConfig['voice']>) {
+export function createPublicVoice(app: Application, read: ReadRoom, info: (id: string) => Promise<RoomView>, config: NonNullable<ServerConfig['voice']>,
+  noteVoice?: (roomId: string, window: string, actorId: string) => void) {
   const tls = config.tls && { ca: readFileSync(config.tls.ca), cert: readFileSync(config.tls.cert), key: readFileSync(config.tls.key) };
   const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024, perMessageDeflate: false });
   const channels = new Map<string, Table>();
@@ -197,7 +198,10 @@ export function createPublicVoice(app: Application, read: ReadRoom, info: (id: s
         if (member) {
           if (message.type === 'failed') remove(table, member, 1011);
           else {
-            if (message.type === 'result' && message.id === member.listenId) conversations.listening(table.key, member.accountId);
+            if (message.type === 'result' && message.id === member.listenId) {
+              conversations.listening(table.key, member.accountId);
+              if (!message.data.error) noteVoice?.(table.roomId, table.window, member.accountId);
+            }
             send(member.socket, message);
           }
         }

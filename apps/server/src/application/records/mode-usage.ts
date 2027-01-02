@@ -1,4 +1,5 @@
 import type { ModeUsageRepository, UsageMetric } from '@ticktale/persistence';
+import { HttpError } from '../../interfaces/http/errors.js';
 import type { AdminGuestUsageQuery, AdminUsageResponse } from '@ticktale/protocol';
 import { createGuestTracking } from './guest-usage.js';
 import { safeFailure, type Logger } from '../../infrastructure/logger.js';
@@ -10,6 +11,16 @@ export function windowFor(time: number, period: NonNullable<AdminGuestUsageQuery
   const last = time - (period === 'yesterday' ? dayMs : 0);
   const until = Date.parse(dayKey(last) + 'T00:00:00+08:00') + dayMs;
   return { length, last, until, from: until - length * dayMs };
+}
+
+export function dateRange(q: Pick<AdminGuestUsageQuery, 'fromDate' | 'toDate' | 'period'>, now: number) {
+  if (!q.fromDate && !q.toDate) return q.period ? windowFor(now, q.period) : undefined;
+  const from = Date.parse(q.fromDate + 'T00:00:00+08:00');
+  const until = Date.parse(q.toDate + 'T00:00:00+08:00') + dayMs;
+  if (q.period || !q.fromDate || !q.toDate || !Number.isFinite(from + until) || until <= from || until - from > 90 * dayMs) {
+    throw new HttpError(400, 'invalid-request', 'invalid date range');
+  }
+  return { from, until, last: until - 1, length: (until - from) / dayMs };
 }
 
 export function createModeUsage(repository: ModeUsageRepository, now: () => number, logger: Logger) {
@@ -28,14 +39,14 @@ export function createModeUsage(repository: ModeUsageRepository, now: () => numb
   });
   async function dailyCounters(last: number, length: number) {
     const days = Array.from({ length }, (_, index) => ({
-      day: dayKey(last - index * dayMs), guestRooms: 0, guestJoins: 0, untrackedGames: 0, untrackedDeals: 0,
+      day: dayKey(last - index * dayMs), guestRooms: 0, guestJoins: 0,
       accountVisits: 0, accountDeals: 0,
       storyResumed: 0, storyMissing: 0, storyRestoreFailed: 0,
     }));
     for (const { day, metric, total } of await repository.since(days.at(-1)!.day)) {
       const row = days.find(entry => entry.day === day);
       if (row && (metric === 'guestRooms' || metric === 'guestJoins' || metric === 'accountVisits'
-        || metric === 'accountDeals' || metric === 'untrackedDeals' || metric === 'untrackedGames'
+        || metric === 'accountDeals'
         || metric === 'storyResumed' || metric === 'storyMissing' || metric === 'storyRestoreFailed')) row[metric] = total;
     }
     return days;
@@ -62,10 +73,15 @@ export function createModeUsage(repository: ModeUsageRepository, now: () => numb
           guestGames: row?.room.starts ?? 0, guestDeals: row?.['live-storytelling'].starts ?? 0 };
       });
     },
+    async accountVisits(first: string, last: string) {
+      await flush();
+      const rows = await repository.since(first);
+      return rows.reduce((sum, row) => sum + (row.metric === 'accountVisits' && row.day <= last ? row.total : 0), 0);
+    },
     async readGuests(input: AdminGuestUsageQuery) {
       await flush();
       const time = now();
-      const { length, last } = windowFor(time, input.period ?? 'week');
+      const { length, last } = dateRange(input, time) ?? windowFor(time, 'week');
       const period = { first: dayKey(last - (length - 1) * dayMs), last: dayKey(last) };
       const [counters, report, visitors] = await Promise.all([
         dailyCounters(last, length), repository.report(period, time - 5 * 60_000),
@@ -73,10 +89,10 @@ export function createModeUsage(repository: ModeUsageRepository, now: () => numb
           offset: input.offset, limit: input.limit }),
       ]);
       const empty = { sessions: 0, requests: 0, starts: 0, running: 0, finished: 0, interrupted: 0 };
-      const days = counters.map(({ day, untrackedGames, guestRooms, guestJoins, untrackedDeals }) => {
+      const days = counters.map(({ day, guestRooms, guestJoins }) => {
         const counts = report.days[day] ?? { room: empty, 'live-storytelling': empty };
         const online = counts.room.starts, offline = counts['live-storytelling'].starts;
-        return { day, guestRooms, guestJoins, guestGames: online, guestDeals: offline, ...counts, untrackedGames, untrackedDeals };
+        return { day, guestRooms, guestJoins, guestGames: online, guestDeals: offline, ...counts };
       });
       const storyRecovery = { resumed: 0, missing: 0, failed: 0 };
       for (const row of counters) {

@@ -23,6 +23,8 @@ export { createPostgresStorySaveRepository } from './postgres/repositories/story
 export { createPostgresGuestStoryStore } from './postgres/repositories/guest-story-store.js';
 export { createInMemoryGuestStoryStore, type GuestStoryRecord, type GuestStoryInfo, type GuestStoryStore } from './guest-story.js';
 export { createPostgresModeUsageRepository } from './postgres/repositories/mode-usage-repository.js';
+export { createPostgresRoomHistory } from './postgres/repositories/room-history.js';
+export * from './room-history.js';
 export { createInMemoryModeUsageRepository, type ModeUsageRepository, type UsageMetric } from './mode-usage.js';
 export type { GuestMode, GuestVisit } from './guest-usage.js';
 export { createInMemoryAccountRepository } from './memory/account-repository.js';

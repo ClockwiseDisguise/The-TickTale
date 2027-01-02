@@ -11,7 +11,7 @@ import { createInMemoryStorySaveRepository, type StorySaveRepository } from '@ti
 import type { RandomSource } from '@ticktale/core';
 import type { LiveSaveCommand } from '@ticktale/protocol';
 import type { StoryProgress } from './story-progress.js';
-import { isManualOperation, phaseLabel } from '../records/activity-labels.js';
+import { isManualOperation, isMoveOperation, phaseLabel } from '../records/activity-labels.js';
 import { createStoryLibrary } from './story-library.js';
 import { createNightObservation } from './night-observation.js';
 import { createLiveActions } from './live-storytelling/index.js';
@@ -23,7 +23,7 @@ export interface SinglePlayerRuntime {
   archive?: {
     beginRewind?(): void;
     commitRewind?(id: string): void | Promise<void>;
-    progress(id: string, phase: string): Promise<void> | undefined;
+    progress(id: string, phase: string, manual?: boolean): Promise<void> | undefined;
     setDisposalReason?(reason: GameInterruptionReason | 'preserve'): void;
   };
   tick(): void | Promise<void>;
@@ -454,7 +454,8 @@ export function createSinglePlayerService(options: {
         if (!repeated && response.state) {
           const game = response.state.snapshot.game;
           const active = slot.simulations.get(sim.mode)!;
-          if (game) await active.runtime.archive?.progress(game.id, phaseLabel(response.state, active.story!.data.phase));
+          if (game) await active.runtime.archive?.progress(game.id, phaseLabel(response.state, active.story!.data.phase),
+            isMoveOperation(operation) && !active.failure);
           options.onAction?.(owner.id);
         }
         return response;
@@ -465,7 +466,12 @@ export function createSinglePlayerService(options: {
         await destroy(sim, 'restart');
         return { state: await snapshot(replacement) };
       }
-      return apply(sim, operation);
+      const response = await apply(sim, operation);
+      const game = response.state?.snapshot.game;
+      if (game && response.state && isMoveOperation(operation) && !sim.failure) {
+        await sim.runtime.archive?.progress(game.id, phaseLabel(response.state, ''), true);
+      }
+      return response;
     }); },
     dispose(reason: GameInterruptionReason | 'preserve' = 'server-restart') {
       disposed = true;
