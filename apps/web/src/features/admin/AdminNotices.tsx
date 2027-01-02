@@ -164,7 +164,7 @@ export function AdminNotices() {
                   <button type="button" className="button button--ghost" onClick={() => setDialog({ action: 'history', item })}><FileClock size={16} />操作历史</button>
                   <button type="button" className="button button--ghost" onClick={() => edit(duplicate(noticeInputOf(item), now))}><Copy size={16} />复制为新公告</button>
                   {publicNow && <button type="button" className="button button--ghost" onClick={() => copyLink(item)}><Link size={16} />复制公开链接</button>}
-                  {phase === 'completed' && <button type="button" className="button button--ghost"
+                  {item.kind === 'maintenance' && item.outcome === 'completed' && item.state === 'withdrawn' && <button type="button" className="button button--ghost"
                     onClick={() => edit(createNotice('release', now, item.id))}><ScrollText size={16} />撰写关联日志</button>}
                   {item.state === 'published' && <button type="button" className="button button--ghost" onClick={() => setDialog({ action: 'withdrawn', item })}>
                     <Undo2 size={16} />{phase === 'scheduled' ? '撤下预约' : '撤下公告'}

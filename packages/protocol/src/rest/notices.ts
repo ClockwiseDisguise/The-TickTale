@@ -88,6 +88,24 @@ export function noticeInputOf({ id, revision, reminderRevision, updatedAt, updat
   return input;
 }
 
+/** 旧版曾将已完成的维护保留为已发布。当前公告按撤下处理，历史修订仍保留原状。 */
+export function withdrawCompletedMaintenance(item: AdminNotice): AdminNotice;
+export function withdrawCompletedMaintenance(item: NoticeInput): NoticeInput;
+export function withdrawCompletedMaintenance(item: NoticeInput): NoticeInput {
+  if (item.kind !== 'maintenance' || item.outcome !== 'completed' || item.state !== 'published') return item;
+  return { ...item, state: 'withdrawn', publishAt: null, pinned: false };
+}
+
+export function isPublicNotice(item: NoticeInput, now: number) {
+  return item.state === 'published' && item.publishAt !== null && item.publishAt <= now
+    && !(item.kind === 'maintenance' && item.outcome === 'completed');
+}
+
+/** 已完成的维护仍可供后台关联更新日志，公开列表只返回可见的关联。 */
+export function canLinkMaintenance(item: NoticeInput, now: number) {
+  return item.kind === 'maintenance' && (isPublicNotice(item, now) || (item.state === 'withdrawn' && item.outcome === 'completed'));
+}
+
 export function isNoticePinned(item: NoticeInput, now: number) {
   return item.pinned === true && noticeStatus(item, now) !== 'expired';
 }
@@ -108,15 +126,15 @@ export function reminderPolicyOf(item: Pick<MaintenanceNotice, 'reminderPolicy'>
 }
 
 export function maintenanceLobbyVisible(item: MaintenanceNotice, now: number) {
-  if (item.state !== 'published' || item.publishAt === null || item.publishAt > now) return false;
+  if (!isPublicNotice(item, now)) return false;
   const { lobbyLeadMinutes, recoveryHours } = reminderPolicyOf(item);
-  if (item.outcome !== 'planned') return now < item.updatedAt + recoveryHours * 3_600_000;
+  if (item.outcome === 'cancelled') return now < item.updatedAt + recoveryHours * 3_600_000;
   return lobbyLeadMinutes === null || item.startsAt - now <= lobbyLeadMinutes * 60_000;
 }
 
 /** 阶段名沿用旧版收起记录。关闭开始提醒时，进入维护时段也保留最后一次收起。 */
 export function maintenanceRoomStage(item: MaintenanceNotice, now: number): string | null {
-  if (item.state !== 'published' || item.publishAt === null || item.publishAt > now || item.outcome !== 'planned') return null;
+  if (!isPublicNotice(item, now) || item.outcome !== 'planned') return null;
   const { roomLeadMinutes, repeatMinutes, remindAtStart } = reminderPolicyOf(item);
   const remaining = (item.startsAt - now) / 60_000;
   if (remaining > roomLeadMinutes) return null;

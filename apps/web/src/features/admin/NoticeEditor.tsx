@@ -45,7 +45,7 @@ function MaintenanceFields({ input, change }: { input: Maintenance; change(data:
       </label>)}</div>
       <p className="field__hint">房间只在发牌前提醒，不限制开局。调整时段、范围或策略会重新提醒。</p>
     </fieldset>
-    <ReminderPolicyFields input={input} change={change} />
+    {input.outcome !== 'completed' && <ReminderPolicyFields input={input} change={change} />}
   </>;
 }
 
@@ -61,9 +61,10 @@ export function NoticeEditor({ editor, notices, offset, busy, error, save, close
   const [discard, setDiscard] = useState(false);
   const [issue, setIssue] = useState('');
   const live = previous?.state === 'published' && noticeStatus(previous, now) !== 'scheduled';
-  const scheduled = wantsSchedule && !live;
+  const completing = input.kind === 'maintenance' && input.outcome === 'completed';
+  const scheduled = wantsSchedule && !live && !completing;
   const conflict = previous && notices.some(item => item.id === previous.id && item.revision !== previous.revision);
-  const action = live ? '更新公告' : scheduled ? '定时发布' : '立即发布';
+  const action = completing ? '完成并撤下' : live ? '更新公告' : scheduled ? '定时发布' : '立即发布';
   function change(next: NoticeInput) { setIssue(''); setInput(next); }
   function prepare(intent: 'preview' | 'publish' | 'draft') {
     const result = prepareNotice(input, intent === 'publish', scheduled, Date.now() + offset, previous);
@@ -112,7 +113,7 @@ export function NoticeEditor({ editor, notices, offset, busy, error, save, close
         <Field label="正文（选填）">
           <textarea rows={4} value={input.body} maxLength={6000} placeholder="补充说明，保留换行" onChange={e => change({ ...input, body: e.target.value })} />
         </Field>
-        <div className="notice-edit-schedule">
+        {!completing && <div className="notice-edit-schedule">
           <label>
             <input type="checkbox" checked={!!input.pinned} onChange={e => change({ ...input, pinned: e.target.checked })} />
             置顶公告
@@ -124,7 +125,7 @@ export function NoticeEditor({ editor, notices, offset, busy, error, save, close
             }} />指定发布时间
           </label>}
           {scheduled && <TimeField label="发布时间" time={input.publishAt} change={publishAt => change({ ...input, publishAt })} />}
-        </div>
+        </div>}
       </fieldset>
     </Modal>
     {review && <Modal title={review.publish ? '确认' + action : '预览公告'} onClose={() => setReview(undefined)} footer={<>
@@ -136,13 +137,15 @@ export function NoticeEditor({ editor, notices, offset, busy, error, save, close
           return;
         }
         save(review.data);
-      }}>{live ? '确认更新' : '确认发布'}</button>}
+      }}>{completing ? '确认撤下' : live ? '确认更新' : '确认发布'}</button>}
     </>}>
       {review.publish && <p className="notice-edit-confirm">
-        {scheduled ? '将于北京时间 ' + formatNoticeTime(publication) + ' 公开。' : '确认后，所有访客和玩家都能看到这篇公告。'}
+        {completing ? '确认恢复服务后，公告将立即撤下，仅后台保留记录。'
+          : scheduled ? '将于北京时间 ' + formatNoticeTime(publication) + ' 公开。' : '确认后，所有访客和玩家都能看到这篇公告。'}
         {input.kind === 'release' && '请核对版本号和实际上线内容。'}
       </p>}
-      <AdminNoticePreview notice={{ ...review.data, id: 'preview', state: 'published', publishAt: publication, revision: 1, reminderRevision: 1, updatedAt: now }}
+      <AdminNoticePreview notice={{ ...review.data, id: 'preview', state: completing ? 'withdrawn' : 'published',
+        publishAt: completing ? null : publication, revision: 1, reminderRevision: 1, updatedAt: now }}
         now={Math.max(now, publication)} />
     </Modal>}
     {discard && <Modal title="放弃本次编辑？" onClose={() => setDiscard(false)} footer={<>

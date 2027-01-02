@@ -1,4 +1,4 @@
-import { noticeInputSchema, noticeStatus, type AdminNotice, type NoticeInput } from '@ticktale/protocol';
+import { noticeInputSchema, noticeStatus, withdrawCompletedMaintenance, type AdminNotice, type NoticeInput } from '@ticktale/protocol';
 import { APP_VERSION } from '../../shared/appVersion';
 
 export const noticeKinds = { maintenance: '维护公告', release: '更新日志', announcement: '站内公告' } as const;
@@ -50,5 +50,5 @@ export function prepareNotice(input: NoticeInput, publish: boolean, scheduled: b
   if (publish && data.kind === 'announcement' && data.expiresAt !== null && data.expiresAt <= now) {
     return { error: '截止时间已过，请修改或清空截止时间' };
   }
-  return { data };
+  return { data: withdrawCompletedMaintenance(data) };
 }

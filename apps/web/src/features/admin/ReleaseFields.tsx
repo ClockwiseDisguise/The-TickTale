@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { formatNoticeTime, noticeCategories, type AdminNotice, type NoticeInput } from '@ticktale/protocol';
+import { canLinkMaintenance, formatNoticeTime, noticeCategories, type AdminNotice, type NoticeInput } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
 import { Modal } from '../../shared/ui/Modal';
 
@@ -29,7 +29,7 @@ export function ReleaseFields({ input, notices, now, change }: {
   const { sections } = input;
   const [removal, setRemoval] = useState<{ name: string; run(): void }>();
   const maintenance = notices.filter(item => item.kind === 'maintenance')
-    .filter(item => item.state === 'published' && item.publishAt !== null && item.publishAt <= now);
+    .filter(item => canLinkMaintenance(item, now));
   const unused = noticeCategories.filter(category => !sections.some(group => group.category === category));
   function update(next: Section[]) { change({ ...input, sections: next }); }
   function confirm(name: string, hasContent: boolean, run: () => void) {

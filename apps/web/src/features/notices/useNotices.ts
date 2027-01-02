@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { maintenanceSnapshotSchema, noticeListSchema, noticeStatus, type Notice } from '@ticktale/protocol';
+import { isPublicNotice, maintenanceSnapshotSchema, noticeListSchema, type Notice } from '@ticktale/protocol';
 
 type Feed = { notices: Notice[]; offset: number; expiresAt?: number };
 
@@ -84,7 +84,7 @@ export function useNotices(full: boolean) {
   return {
     now, refresh, loading, failed: failed || expired, fallback: !expired && feed?.expiresAt !== undefined,
     ready: !!feed && !expired && feed.expiresAt === undefined,
-    notices: expired ? [] : (feed?.notices ?? []).filter(n => n.state === 'published' && n.publishAt !== null && noticeStatus(n, now) !== 'scheduled'),
+    notices: expired ? [] : (feed?.notices ?? []).filter(n => isPublicNotice(n, now)),
   };
 }
 

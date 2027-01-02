@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
-  adminNoticeSchema, compareNoticeDates, compareNoticeOrder, editNoticeSchema, maintenanceLobbyVisible,
-  noticeInputOf, noticeInputSchema, noticeStatus, reminderPolicyOf,
+  adminNoticeSchema, canLinkMaintenance, compareNoticeDates, compareNoticeOrder, editNoticeSchema, isPublicNotice,
+  maintenanceLobbyVisible, noticeInputOf, noticeInputSchema, noticeStatus, reminderPolicyOf, withdrawCompletedMaintenance,
   type AdminNotice, type Notice, type NoticeInput,
 } from '@ticktale/protocol';
 import { readJsonBody } from '../body.js';
@@ -15,11 +15,8 @@ import { logAction } from './admin.js';
 const HOUR = 3_600_000;
 const ADMIN = /^\/api\/admin\/notices(?:\/([^/]+)(\/history)?)?$/u;
 
-function published(notice: AdminNotice, now: number) {
-  return notice.state === 'published' && notice.publishAt !== null && notice.publishAt <= now;
-}
 function publicFeed(records: AdminNotice[], now: number): Notice[] {
-  const visible = records.filter(record => published(record, now));
+  const visible = records.filter(record => isPublicNotice(record, now));
   const ids = new Set(visible.map(record => record.id));
   return visible.map(({ updatedBy: _actor, contentUpdatedAt, ...record }) => {
     record.updatedAt = contentUpdatedAt ?? record.updatedAt;
@@ -61,9 +58,10 @@ export async function handleNotices({ path, req, res, method, url }: RouteReques
   if (!publicRead && !match) return false;
   const now = (deps.now ?? Date.now)();
   const store = deps.notices;
+  const current = async () => (await store.current()).map(row => withdrawCompletedMaintenance(adminNoticeSchema.parse(row)));
   res.setHeader('Cache-Control', 'no-store');
   if (publicRead) {
-    const feed = publicFeed((await store.current()).map(row => adminNoticeSchema.parse(row)), now);
+    const feed = publicFeed(await current(), now);
     if (snapshot) {
       // 停服副本只覆盖临近的维护。提醒提前量不应排除即将停机的计划，也不能让远期计划解释当前断线。
       const notices = feed.filter(item => item.kind === 'maintenance' && item.outcome === 'planned'
@@ -79,8 +77,7 @@ export async function handleNotices({ path, req, res, method, url }: RouteReques
   const id = match?.[1] ? pathIdentifier(match[1]) : null;
   const history = !!match?.[2];
   if (method === 'GET' && (!id || history)) {
-    const rows = id ? await store.history(id) : await store.current();
-    const notices = rows.map(row => adminNoticeSchema.parse(row));
+    const notices = id ? (await store.history(id)).map(row => adminNoticeSchema.parse(row)) : await current();
     if (!id) notices.sort((a, b) => b.updatedAt - a.updatedAt);
     sendJson(res, 200, { now, notices });
     return true;
@@ -89,20 +86,20 @@ export async function handleNotices({ path, req, res, method, url }: RouteReques
   // 管理员可一次提交 5 组各 40 条的中文更新，普通接口的 16 KiB 不足。
   const raw = await readJsonBody(req, Math.max(deps.bodyLimitBytes, 256 * 1024));
   const edit = id ? parseBody(editNoticeSchema, raw) : null;
-  const input = edit?.input ?? parseBody(noticeInputSchema, raw);
-  const records = (await store.current()).map(row => adminNoticeSchema.parse(row));
+  const input = withdrawCompletedMaintenance(edit?.input ?? parseBody(noticeInputSchema, raw));
+  const records = await current();
   const previous = records.find(record => record.id === id);
   if (edit && (!previous || previous.revision !== edit.revision)) throw stale();
   if (previous && previous.kind !== input.kind) throw new HttpError(400, 'invalid-request', '已保存的公告不能更改类型。');
-  if (input.state === 'published') input.publishAt ??= previous && published(previous, now) ? previous.publishAt : now;
+  if (input.state === 'published') input.publishAt ??= previous && isPublicNotice(previous, now) ? previous.publishAt : now;
   // 仅调整置顶时保留原关联与内容时间，不重启维护横幅的保留期或触发未读。
   const pinOnly = previous && previous.pinned !== input.pinned
     && isDeepStrictEqual({ ...noticeInputOf(previous), pinned: undefined }, { ...input, pinned: undefined });
   if (input.state === 'published' && !pinOnly) {
     if (!noticeInputSchema.safeParse(input).success) throw new HttpError(400, 'invalid-request', '结束时间须晚于发布时间。');
     if (input.kind === 'release' && input.maintenanceId && !records.some(record =>
-      record.id === input.maintenanceId && record.kind === 'maintenance' && published(record, now))) {
-      throw new HttpError(400, 'invalid-request', '请选择已发布的维护公告。');
+      record.id === input.maintenanceId && canLinkMaintenance(record, now))) {
+      throw new HttpError(400, 'invalid-request', '请选择已发布或已完成的维护公告。');
     }
   }
   const revision = (previous?.revision ?? 0) + 1;

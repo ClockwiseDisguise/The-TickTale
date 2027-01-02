@@ -12,14 +12,14 @@ function policySummary(policy: ReminderPolicy) {
   const lobby = lobbyLeadMinutes === null ? '发布时在大厅显示'
     : lobbyLeadMinutes ? '大厅提前 ' + lobbyLeadMinutes + ' 分钟' : '维护开始时在大厅显示';
   const room = '房间提前 ' + [roomLeadMinutes, ...repeatMinutes].join('、') + ' 分钟' + (remindAtStart ? '，开始时再提醒' : '');
-  const recovery = recoveryHours ? '恢复或取消后保留 ' + recoveryHours + ' 小时' : '恢复或取消后不显示';
-  return [lobby, room, recovery].join(' · ');
+  const cancellation = recoveryHours ? '取消维护后保留 ' + recoveryHours + ' 小时' : '取消维护后不显示';
+  return [lobby, room, cancellation].join(' · ');
 }
 
 export function AdminNoticePreview({ notice, now }: { notice: Notice; now: number }) {
   return <>
     <NoticeArticle notice={notice} now={now} />
-    {notice.kind === 'maintenance' && <div className="notice-policy-review">
+    {notice.kind === 'maintenance' && notice.outcome !== 'completed' && <div className="notice-policy-review">
       <Bell size={16} aria-hidden="true" /><span>{policySummary(reminderPolicyOf(notice))}</span>
     </div>}
   </>;
@@ -90,7 +90,7 @@ export function ReminderPolicyFields({ input, change }: { input: Maintenance; ch
           {repeatMinutes.length < Math.min(roomLeadMinutes - 1, reminderLimits.repeats) && <button className="text-button" type="button"
             onClick={() => patch({ repeatMinutes: [...repeatMinutes, NaN] })}><Plus size={16} />添加节点</button>}
         </div>
-        <div className="field__label">恢复或取消后</div>
+        <div className="field__label">取消维护后</div>
         <div>
           <Duration label="大厅横幅保留时间" value={recoveryHours} min={0} max={reminderLimits.recoveryHours} hours
             change={value => patch({ recoveryHours: value })} />

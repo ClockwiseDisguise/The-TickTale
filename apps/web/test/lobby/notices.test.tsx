@@ -265,19 +265,35 @@ it('keeps default and custom maintenance schedules independent, including start-
   expect(room.getByRole('button', { name: /联机维护/ })).toBeTruthy();
 });
 
-it('expires recovery banners at the configured hour and honors zero for cancellations', async () => {
+it('drops completed maintenance from the banner, unread bell and full list even with a legacy feed', async () => {
+  notices = [maintenance];
+  const advance = reminderClock();
+  render(<Reader accountId="first" />);
+  await advance(0);
+  expect(screen.getByRole('button', { name: /通知，有未读/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '收起提醒' })).toBeTruthy();
+  notices = [{ ...maintenance, outcome: 'completed', pinned: true, updatedAt: now + minute, reminderPolicy: policy }];
+  await advance(1);
+  expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '通知' }));
+  await advance(0);
+  expect(screen.getByText('暂无公告')).toBeTruthy();
+});
+
+it('expires cancellation banners at the configured hour and honors zero', async () => {
   notices = [
-    { ...maintenance, outcome: 'completed', updatedAt: now, reminderPolicy: policy },
-    { ...maintenance, id: 'cancel-1', outcome: 'cancelled', updatedAt: now, reminderPolicy: { ...policy, recoveryHours: 0 } },
+    { ...maintenance, outcome: 'cancelled', updatedAt: now, reminderPolicy: policy },
+    { ...maintenance, id: 'cancel-1', title: '取消不提醒', outcome: 'cancelled', updatedAt: now, reminderPolicy: { ...policy, recoveryHours: 0 } },
   ];
   const advance = reminderClock();
   render(<Reader />);
   await advance(0);
-  expect(screen.getByText('已完成')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /已取消，语音服务维护/ })).toBeTruthy();
+  expect(screen.queryByText('取消不提醒')).toBeNull();
   await advance(120);
   expect(screen.queryByRole('button', { name: '收起提醒' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /通知/ }));
-  expect(screen.getByText('已取消')).toBeTruthy();
+  expect(screen.getAllByText('已取消')).toHaveLength(2);
 });
 
 it('closes room details at game start and stays silent through later reminders and maintenance', async () => {

@@ -97,7 +97,7 @@ it('converts Beijing dates, excludes all-site scope and requires confirmation be
   expect(within(await screen.findByRole('list', { name: '公告列表' })).getByText('待发布')).toBeTruthy();
 });
 
-it('preserves the original publication when postponing and completing maintenance', async () => {
+it('preserves publication on postponement and withdraws the notice on completion', async () => {
   const changes = await open([maintenance]);
   press('编辑');
   press('延期 30 分钟');
@@ -107,11 +107,13 @@ it('preserves the original publication when postponing and completing maintenanc
   expect(changes[0]).toMatchObject({ publishAt: maintenance.publishAt, endsAt: maintenance.endsAt + 1_800_000, outcome: 'planned' });
   press('编辑');
   fill('维护状态', 'completed');
-  press('更新公告');
-  press('确认更新');
+  press('完成并撤下');
+  expect(screen.queryByText(/所有访客和玩家都能看到/)).toBeNull();
+  press('确认撤下');
   await saved();
-  expect(changes[1]).toMatchObject({ publishAt: maintenance.publishAt, outcome: 'completed' });
+  expect(changes[1]).toMatchObject({ state: 'withdrawn', publishAt: null, outcome: 'completed' });
   press('管理「语音维护」');
+  expect(screen.queryByRole('button', { name: '复制公开链接' })).toBeNull();
   press('撰写关联日志');
   expect((screen.getByLabelText('关联维护') as HTMLSelectElement).value).toBe(maintenance.id);
 });
