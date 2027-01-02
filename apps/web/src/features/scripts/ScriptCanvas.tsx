@@ -1,4 +1,4 @@
-import { useCopy } from '../../shared/i18n';
+import { useCopy, useLocale } from '../../shared/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Maximize, Minus, Plus, Redo2, Undo2, X } from 'lucide-react';
 import { publicRoleAssetId } from '@ticktale/content/roles';
@@ -25,7 +25,8 @@ export function useScriptCanvas(source: ScriptImageSource, options: ScriptImageO
   const [failure, setFailure] = useState('');
   const [saving, setSaving] = useState(false);
   const supported = enabled && typeof CanvasRenderingContext2D !== 'undefined' && !!document.fonts;
-  const key = JSON.stringify([source, options, page, retry]);
+  const traditional = useLocale() === 'zh-TW';
+  const key = JSON.stringify([source, options, page, retry, traditional]);
   useEffect(() => {
     if (!supported) {
       setSheet(undefined);

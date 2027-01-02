@@ -1,3 +1,4 @@
+import { canvasFont } from '../../shared/canvasFont';
 import { CATEGORY_NAMES, roleById, scriptById } from '../../shared/roles/catalog';
 import {
   displayFont, layoutScriptImage, margin, nightWidth, scriptImageContent, sheetWidth, type ScriptImagePage, type ScriptImageSource,
@@ -5,7 +6,7 @@ import {
 import { defaultImageOptions, imageThemes, type ImageTheme } from './scriptImageOptions';
 
 const brand = '46px Dumbledor, sans-serif';
-const caption = '500 32px "TickTale Text", sans-serif';
+const caption = () => canvasFont('body', 32, '"TickTale Text", sans-serif');
 const recognition = '/grimoire/evil.png';
 type Context = CanvasRenderingContext2D;
 type Images = Map<string, HTMLImageElement>;
@@ -80,7 +81,7 @@ function drawHeader(ctx: Context, title: Layout['title'], summary: string, theme
       ctx.fillText(line, x, baseline, title.width);
     });
   }
-  ctx.font = caption;
+  ctx.font = caption();
   ctx.fillStyle = theme.summary;
   ctx.fillText(summary, x, height - 48, 960);
   const half = Math.min(ctx.measureText(summary).width, 960) / 2 + 34;
@@ -111,7 +112,7 @@ function drawSection(ctx: Context, section: ScriptImagePage['sections'][number],
   ctx.fillStyle = color;
   ctx.fillText(section.title, edge, baseline);
   const start = edge + ctx.measureText(section.title).width + 24;
-  ctx.font = caption;
+  ctx.font = caption();
   const count = String(section.count);
   const end = sheetWidth - edge - ctx.measureText(count).width;
   ctx.fillText(count, end, baseline);
@@ -219,7 +220,7 @@ export async function prepareScriptImage(source: ScriptImageSource, options = de
   const [images] = await Promise.all([
     loadImages([...(theme.frame ? [theme.frame] : []), ...(logo ? [logo] : []), ...(options.showNights ? [recognition] : []),
       ...content.roles.map(role => role.icon)]),
-    Promise.allSettled([document.fonts.load(displayFont(40), names), document.fonts.load(caption, copy),
+    Promise.allSettled([document.fonts.load(displayFont(40), names), document.fonts.load(caption(), copy),
       document.fonts.load(brand, 'The TickTale')]),
   ]);
   const measure = document.createElement('canvas').getContext('2d');
@@ -250,7 +251,7 @@ export async function prepareScriptImage(source: ScriptImageSource, options = de
     ctx.font = brand;
     ctx.textAlign = 'center';
     ctx.fillText('The TickTale', sheetWidth / 2, page.height - 65);
-    ctx.font = caption;
+    ctx.font = caption();
     const note = content.roles.some(role => role.text.includes('*')) ? '* 首夜除外' : '';
     const number = pages.length > 1 ? `${index + 1} / ${pages.length}` : '';
     ctx.fillText([note, number].filter(Boolean).join('     ·     '), sheetWidth / 2, page.height - 136);

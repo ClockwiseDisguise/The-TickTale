@@ -1,11 +1,13 @@
 """Build local, unicode-ranged WOFF2 fonts from official ChillJinshuSong OTFs.
 
-Usage: python scripts/assets/subset-display-font.py path/to/font.otf [--weight 300|400|500|900]
+Usage: python scripts/assets/subset-display-font.py path/to/font.otf [--weight 300|400|500|900] [--tc]
 Requires fonttools[woff]. Original source and license: public/fonts/README.md.
 """
 import argparse
 import hashlib
+import json
 import re
+import subprocess
 from pathlib import Path
 from fontTools import subset
 from fontTools.ttLib import TTFont
@@ -16,55 +18,90 @@ root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser()
 parser.add_argument('source', type=Path)
 parser.add_argument('--weight', type=int, choices=(300, 400, 500, 900), default=900)
+parser.add_argument('--tc', action='store_true', help='Build the separate Traditional Chinese font family')
 args = parser.parse_args()
 source = args.source
 body = args.weight != 900
-family = 'TickTale Text' if body else 'TickTale Display'
+family = ('TickTale TC ' if args.tc else 'TickTale ') + ('Text' if body else 'Display')
 style = {300: 'Light', 400: 'Regular', 500: 'Medium', 900: 'Heavy'}[args.weight]
 postscript = f'{family.replace(" ", "")}-{style}'
-prefix = f'ticktale-text-{args.weight}' if body else 'ticktale-display'
-css_name = f'fonts-text-{args.weight}.css' if body else 'fonts.css'
+face = f'text-{args.weight}' if body else 'display'
+prefix = ('ticktale-tc-' if args.tc else 'ticktale-') + face
+css_name = f'fonts-tc-{face}.css' if args.tc else (f'fonts-{face}.css' if body else 'fonts.css')
 output = root / 'public/fonts'
 output.mkdir(parents=True, exist_ok=True)
 original = TTFont(source)
+if ('TC' in (original['name'].getDebugName(1) or '')) != args.tc or original['OS/2'].usWeightClass != args.weight:
+    parser.error('Source font does not match the selected family and weight')
 supported = set(original.getBestCmap())
 original.close()
 
 
-def characters(paths):
+def characters(paths, phrases=None):
     codes = set()
     for path in paths:
-        codes.update(map(ord, path.read_text(encoding='utf-8')))
+        text = path.read_text(encoding='utf-8')
+        codes.update(map(ord, text))
+        if args.tc and phrases is not None:
+            phrases.update(re.findall(r'[\u3400-\u9fff]+', text))
     return codes & supported
+
+
+def traditional_codes(*groups):
+    # Convert whole phrases like zh-TW.ts, including characters only produced at runtime.
+    # Also retain the source characters for untranslated names and mixed-language text.
+    converted = subprocess.run(
+        ['node', '--input-type=module', '-e', """
+            import { readFileSync } from 'node:fs';
+            import { Converter } from 'opencc-js/cn2t';
+            const tc = Converter({ from: 'cn', to: 'twp' });
+            const groups = JSON.parse(readFileSync(0, 'utf8'));
+            process.stdout.write(JSON.stringify(groups.map(group => [...new Set(tc(group))].join(''))));
+        """], cwd=root / 'apps/web', input=json.dumps(['\n'.join(sorted(group)) for group in groups]),
+        encoding='utf-8', stdout=subprocess.PIPE, check=True)
+    return [set(map(ord, text)) & supported for text in json.loads(converted.stdout)]
 
 
 # 所有入口、字重共用相同的分组。短标签只用于优先分组，覆盖范围由完整语料决定。
 web = root / 'apps/web/src'
 content = root / 'packages/content'
-ui = characters(web.rglob('*.tsx')) | characters(web.rglob('*.ts'))
+titles, interface, articles = set(), set(), set()
+ui = characters(web.rglob('*.tsx'), interface) | characters(web.rglob('*.ts'), interface)
 primary = (set(range(0x20, 0x100)) | set(range(0x3000, 0x3040))) & supported
 primary.update(code for code in ui if not 0x3400 <= code <= 0x9FFF)
-primary.update(characters([content / 'src/built-in-scripts.ts']))
+primary.update(characters([content / 'src/built-in-scripts.ts'], titles))
 for path in web.rglob('*.tsx'):
     for label in re.findall(r"""[>'"]([^<>{}'"\r\n]{1,8})[<'"]""", path.read_text(encoding='utf-8')):
         primary.update(map(ord, label))
+        if args.tc:
+            titles.add(label)
 primary &= supported
 
 app = set(ui)
 app.update(characters(web.rglob('*.css')))
-app.update(characters((root / 'packages/characters/src').rglob('*.ts')))
-app.update(characters((content / 'src').rglob('*.ts')))
-app.update(characters([content / 'knowledge/roles-index.json']))
+app.update(characters((root / 'packages/characters/src').rglob('*.ts'), interface))
+app.update(characters((content / 'src').rglob('*.ts'), interface))
+app.update(characters([content / 'knowledge/roles-index.json'], interface))
+reading = characters((content / 'knowledge').rglob('*.json'), articles)
+if args.tc:
+    tc_titles, tc_app, tc_reading = traditional_codes(titles, interface, articles)
+    primary.update(tc_titles)
+    app.update(tc_app)
+    reading.update(tc_reading)
 app -= primary
-reading = set(characters((content / 'knowledge').rglob('*.json'))) - primary - app
+reading -= primary | app
 chunks = [('titles', primary), ('app', app), ('reading', reading)]
 
 # 用户昵称、自定义剧本等未出现在仓库里的文字仍按 Unicode 块加载。
 common = set()
-for hi in range(0xA1, 0xF8):
-    for lo in range(0xA1, 0xFF):
+# Big5 first-level characters cover common traditional names and user text.
+high = range(0xA4, 0xC7) if args.tc else range(0xA1, 0xF8)
+for hi in high:
+    for lo in range(0x40 if args.tc else 0xA1, 0xFF):
+        if args.tc and hi == 0xC6 and lo > 0x7E:
+            break
         try:
-            common.add(ord(bytes([hi, lo]).decode('gb2312')))
+            common.add(ord(bytes([hi, lo]).decode('big5' if args.tc else 'gb2312')))
         except UnicodeDecodeError:
             pass
 common = (common & supported) - primary - app - reading
@@ -159,10 +196,16 @@ def write_subset(name, chars):
     options = subset.Options()
     options.flavor = 'woff2'
     options.desubroutinize = True
+    if args.tc:
+        options.name_IDs += [13, 14]  # Retain license text and URL.
     subsetter = subset.Subsetter(options=options)
     subsetter.populate(unicodes=chars)
     subsetter.subset(font)
-    fix_yuan_dot(font)
+    if args.tc:
+        # FontTools may retain a mirrored symbol along with its requested counterpart.
+        chars.update(font.getBestCmap())
+    else:
+        fix_yuan_dot(font)
     # Subsetting is a modification. Respect the upstream reserved font name.
     for record in font['name'].names:
         names = {1: family, 2: style, 3: f'{postscript}-1.0', 4: f'{family} {style}', 6: postscript, 16: family, 17: style}
@@ -180,7 +223,8 @@ def write_subset(name, chars):
     return filename
 
 
-rules = [f'/* Generated by scripts/assets/subset-display-font.py; source: ChillJinshuSong {style}, OFL-1.1. */']
+source_family = 'ChillJinshuSong TC' if args.tc else 'ChillJinshuSong'
+rules = [f'/* Generated by scripts/assets/subset-display-font.py; source: {source_family} {style}, OFL-1.1. */']
 for name, chars in chunks:
     filename = write_subset(name, chars)
     digest = hashlib.sha256((output / filename).read_bytes()).hexdigest()[:12]

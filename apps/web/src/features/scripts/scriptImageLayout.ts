@@ -1,3 +1,4 @@
+import { canvasFont } from '../../shared/canvasFont';
 import type { InteractionDescription } from '@ticktale/content/interaction-rules';
 import { CATEGORY_NAMES, roleById, type Category } from '../../shared/roles/catalog';
 import { scriptInteractions } from '../../shared/roles/scriptInteractions';
@@ -19,7 +20,7 @@ export const margin = 32;
 const footerHeight = 234;
 // 限制手机上单张画布的面积。长剧本按完整条目分张，保持字号不变。
 export const maxHeight = 5376;
-export const displayFont = (size: number) => `900 ${size}px "TickTale Display", "TickTale Text", sans-serif`;
+export const displayFont = (size: number) => canvasFont('display', size, '"TickTale Display", "TickTale Text", sans-serif');
 type Measure = (text: string, font: string) => number;
 
 export const lineLength = 21;
@@ -29,7 +30,7 @@ function imageMetrics(columns: 1 | 2) {
     ? { icon: 164, iconSpace: 176, headingHeight: 110, heading: 58, name: 56, body: 52, leading: 70, firstLine: 110, lineLength: 30 }
     : { icon: 124, iconSpace: 130, headingHeight: 84, heading: 44, name: 40, body: 34, leading: 46, firstLine: 82, lineLength };
   return {
-    ...sizes, bodyFont: `500 ${sizes.body}px "TickTale Text", sans-serif`,
+    ...sizes, bodyFont: canvasFont('body', sizes.body, '"TickTale Text", sans-serif'),
     columnWidth: (sheetWidth - 2 * nightWidth - (columns + 1) * margin) / columns,
   };
 }

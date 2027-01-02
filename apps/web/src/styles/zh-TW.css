@@ -1,0 +1,14 @@
+@import './fonts-tc-display.css';
+@import './fonts-tc-text-300.css' (max-width: 600px);
+@import './fonts-tc-text-400.css';
+@import './fonts-tc-text-500.css';
+
+/* Only swap the faces. The shared desktop and mobile rules choose the weight. */
+html:lang(zh-TW) {
+  --font-body: 'TickTale TC Text', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif;
+  --font-display: 'TickTale TC Display', 'Songti TC', 'Noto Serif TC', 'PMingLiU', serif;
+
+  & :is(.table-status__separator, .table-status__script, .lobby3d-inscription) {
+    font-family: var(--font-body);
+  }
+}

@@ -1,6 +1,7 @@
 import { Converter } from 'opencc-js/cn2t';
 import { isCatalogCharacter } from './characters';
 import { zhCN } from './zh-CN';
+import '../../styles/zh-TW.css';
 
 const convert = Converter({ from: 'cn', to: 'twp' });
 const terms: Record<string, string> = {

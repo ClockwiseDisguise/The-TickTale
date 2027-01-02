@@ -1,3 +1,4 @@
+import { canvasFont } from '../../../shared/canvasFont';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
 import type { RoomSnapshot } from '../model';
 import type { GameTextPart } from '../text/GameText';
@@ -11,8 +12,8 @@ const colors: Record<NonNullable<GameTextPart['tone']>, string> = {
   good: '#126198', evil: '#a52840', seat: '#185886', quantity: '#78501b', victory: '#825412',
   warning: '#a12f3d', positive: '#166859', muted: '#536375', poisoned: '#754593', drunk: '#754593', madness: '#754593',
 };
-const body = '500 34px "TickTale Text", "PingFang SC", "Microsoft YaHei", sans-serif';
-const display = (size: number) => `900 ${size}px "TickTale Display", "Songti SC", SimSun, serif`;
+const body = () => canvasFont('body', 34, '"TickTale Text", "PingFang SC", "Microsoft YaHei", sans-serif');
+const display = (size: number) => canvasFont('display', size, '"TickTale Display", "Songti SC", SimSun, serif');
 const brand = '46px Dumbledor, Georgia, serif';
 type Context = CanvasRenderingContext2D;
 
@@ -65,7 +66,7 @@ function drawTable(ctx: Context, snapshot: RoomSnapshot, icons: (HTMLImageElemen
   ctx.restore();
   ctx.font = display(40);
   ctx.fillText(snapshot.script?.name || '对局日志', 0, 82, 365);
-  ctx.font = body;
+  ctx.font = body();
   ctx.fillStyle = paper;
   ctx.fillText(`${count} 人  ·  ${snapshot.round} 夜`, 0, 145);
 
@@ -125,7 +126,7 @@ function drawPage(ctx: Context, page: JournalPage, index: number, total: number)
     const ruleX = labelX + ctx.measureText(label).width + 30;
     ctx.fillStyle = night ? '#cad6e2' : '#e4d8c5';
     ctx.fillRect(ruleX, mid, imageWidth - ruleX - 54, 2);
-    ctx.font = body;
+    ctx.font = body();
     for (const line of section.lines) {
       if (line.first) circle(ctx, 61, line.y, 5, accent);
       let x = textLeft;
@@ -142,7 +143,7 @@ function drawPage(ctx: Context, page: JournalPage, index: number, total: number)
   ctx.font = brand;
   ctx.fillText('The TickTale', 54, page.height + footerHeight / 2);
   ctx.textAlign = 'right';
-  ctx.font = body;
+  ctx.font = body();
   ctx.fillText(total > 1 ? `对局日志   ${index + 1} / ${total}` : '对局日志', imageWidth - 54, page.height + footerHeight / 2);
 }
 
@@ -166,13 +167,13 @@ export async function createJournalImages(snapshot: RoomSnapshot): Promise<Blob[
     ...snapshot.seats.map(seat => roomRoleById(seat.revealedRole)?.name)].join('');
   const text = groups.flatMap(group => group.rows.map(row => row.text)).join('');
   const [portraits] = await Promise.all([Promise.all(icons), Promise.allSettled([
-    document.fonts.load(display(54), headings), document.fonts.load(body, text + '人夜对局日志 · 0123456789'),
+    document.fonts.load(display(54), headings), document.fonts.load(body(), text + '人夜对局日志 · 0123456789'),
     document.fonts.load(brand, 'The TickTale'),
   ])]);
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) throw new Error('浏览器无法创建画布');
-  ctx.font = body;
+  ctx.font = body();
   const pages = layoutJournal(groups, value => ctx.measureText(value).width);
   const images: Blob[] = [];
   canvas.width = imageWidth;
