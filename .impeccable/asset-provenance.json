@@ -933,7 +933,7 @@
       "source": "https://github.com/Warren2060/ChillJinshuSong",
       "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
       "modification": "Subset and WOFF2 conversion of Heavy v1.700; renamed TickTale Display",
-      "sha256": "e76d7e2774f85ca16ffb3d9418f2c765c24075e9c7fce904c7be22e7dd282a63"
+      "sha256": "ff29baa1ecaaf00b88453fa514da077ac4459b70cbc9c678e043e364388f7966"
     },
     {
       "path": "public/fonts/ticktale-display-fe00.woff2",
@@ -2773,7 +2773,7 @@
       "source": "https://github.com/Warren2060/ChillJinshuSong",
       "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
       "modification": "Subset of Light v1.700; renamed TickTale Text",
-      "sha256": "32a5984cb0c9fdc741792e613aab097bd83014faa6fc41eb562de61f3e7a18ce"
+      "sha256": "c34b1e3e208690aa353c4c3730a301ec2197b3bb0f358af23b2c7f1c28e5c311"
     },
     {
       "path": "public/fonts/ticktale-text-300-fe00.woff2",
@@ -3205,7 +3205,7 @@
       "source": "https://github.com/Warren2060/ChillJinshuSong",
       "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
       "modification": "Subset of Text Regular v1.700; renamed TickTale Text",
-      "sha256": "91bd5036b456fa559d32e47003fda50ff4ca3fca4ac30e8201f9342ff0d2c157"
+      "sha256": "5b6819607a5baf33d7b2858901f48dc2aa8ffb1a000abbe2e3d95ee10643c4e5"
     },
     {
       "path": "public/fonts/ticktale-text-400-fe00.woff2",
@@ -3637,7 +3637,7 @@
       "source": "https://github.com/Warren2060/ChillJinshuSong",
       "licenseStatus": "OFL-1.1; see public/fonts/OFL-ChillJinshuSong.txt",
       "modification": "Subset of Text Medium v1.700; renamed TickTale Text",
-      "sha256": "0346b58e3990350a4ce1ccd5f4b0c41a61ba3ee1ad5b6a5677c90ce9d4682ac9"
+      "sha256": "9ccb5bc407409c90b7b5166e2d44b25fa1becdea2b7f2f5e85c3dac8d6561c6c"
     },
     {
       "path": "public/fonts/ticktale-text-500-fe00.woff2",
