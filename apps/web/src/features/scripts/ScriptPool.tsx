@@ -120,7 +120,7 @@ export function ScriptPool({ navigation, guest, admin, onHome, onLogin, onLibrar
         setQuery({ ...query, offset: Math.max(0, query.offset - POOL_PAGE_SIZE) });
       } else setResult({ query, page: data });
     }).catch(reason => {
-      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '读取公共共享池失败');
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : '请稍后重试。');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [query, refresh]);
@@ -146,24 +146,24 @@ export function ScriptPool({ navigation, guest, admin, onHome, onLogin, onLibrar
   }
   const filtered = !!(query.q || query.role || query.players);
   return <main className="account-main scripts-page account-section-page">
-    <AccountPageHeader title={t('剧本工坊')} description="在公共共享池挑选剧本，收录到自己的库中再编辑或开局。" onHome={onHome}
+    <AccountPageHeader title={t('剧本工坊')} description="在剧本广场挑选剧本，收录后即可编辑或开局。" onHome={onHome}
       actions={<button type="button" className={compact ? 'refresh-button' : 'button button--secondary refresh-button'} aria-label={t('刷新')}
         disabled={busy || loading} onClick={reload}><RefreshCw size={16} className={loading ? 'spin' : ''} />{!compact && '刷新'}</button>} />
     {navigation}
-    <section className="script-pool" aria-label={t('公共共享池')} ref={top} tabIndex={-1}>
+    <section className="script-pool" aria-label={t('剧本广场')} ref={top} tabIndex={-1}>
       <PoolFilters query={query} change={setQuery} />
       {!guest && <div className="pool-scope" role="group" aria-label="发布范围">
         {(Object.keys(scopes) as ScriptPoolQuery['scope'][]).map(scope => (scope !== 'reported' || admin) &&
           <button type="button" key={scope} aria-pressed={scope === query.scope}
             onClick={() => setQuery({ ...query, scope, offset: 0 })}>{scopes[scope]}</button>)}
       </div>}
-      {error && <div className="scripts-load-error" role="alert"><p>公共共享池读取失败，{error}</p>
+      {error && <div className="scripts-load-error" role="alert"><p>剧本广场加载失败，{error}</p>
         <button type="button" className="text-button" onClick={reload}>{t('重新加载')}</button></div>}
-      {loading && !page && <LoadingDots label="正在读取共享剧本…" fill />}
+      {loading && !page && <LoadingDots label="正在加载剧本广场…" fill />}
       {page && !page.items.length && <div className="scripts-empty">
         <img src="/workshop/floating-books.webp" alt="" />
         <EmptyState title={filtered ? '没有匹配的剧本' : query.scope === 'reported' ? '暂无待处理举报'
-          : query.scope === 'mine' ? '你还没有公开的剧本' : '共享池还没有剧本'}
+          : query.scope === 'mine' ? '你还没有公开的剧本' : '剧本广场暂无剧本'}
           description={filtered ? '试试其他剧本名、人数或角色。' : query.scope === 'reported' ? '收到举报的剧本会显示在这里。'
             : '在「我的剧本库」中选择已保存的剧本，点击「发布」。'} />
         {!filtered && query.scope !== 'reported' && <button className="button button--secondary" type="button"

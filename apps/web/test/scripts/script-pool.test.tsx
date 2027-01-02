@@ -25,12 +25,12 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-it('游客主动切到公共池才能读取列表，预览没有编辑和管理操作，登录前不写入', async () => {
+it('游客主动切到剧本广场才能读取列表，预览没有编辑和管理操作，登录前不写入', async () => {
   const login = vi.fn();
   render(<ScriptWorkshopPage guest onLogin={login} onHome={() => {}} />);
   await screen.findByText('剧本库还是空的');
   expect(scriptsApi.pool).not.toHaveBeenCalled();
-  fireEvent.click(button('公共共享池'));
+  fireEvent.click(button('剧本广场'));
   fireEvent.click(await screen.findByRole('button', { name: '预览「暮色」' }));
   const preview = within(screen.getByRole('dialog'));
   expect(preview.getByText('厨师')).toBeDefined();
@@ -64,7 +64,7 @@ it('撤回后的重新发布需要确认，版本冲突保留简介且不会静�
 it('收录使用所见公共版本，容量不足时保留筛选和预览', async () => {
   vi.mocked(scriptsApi.poolAction).mockRejectedValue(new HttpFailure('full', 409, 'script-limit-reached'));
   render(<ScriptWorkshopPage onHome={() => {}} />);
-  fireEvent.click(button('公共共享池'));
+  fireEvent.click(button('剧本广场'));
   fireEvent.change(screen.getByLabelText('适用人数'), { target: { value: '5' } });
   await waitFor(() => expect(scriptsApi.pool).toHaveBeenLastCalledWith(expect.objectContaining({ players: 5 }), expect.anything()));
   fireEvent.click(await screen.findByRole('button', { name: '预览「暮色」' }));

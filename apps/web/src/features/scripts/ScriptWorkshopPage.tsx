@@ -46,7 +46,7 @@ function CreatorName({ script }: { script: CustomScriptDto }) {
 
 type Shelf = 'local' | 'account' | 'pool';
 const shelves = [
-  ['account', '我的剧本库', LibraryIcon], ['pool', '公共共享池', BookOpen], ['local', '本机剧本库', Monitor],
+  ['account', '我的剧本库', LibraryIcon], ['pool', '剧本广场', BookOpen], ['local', '本机剧本', Monitor],
 ] as const;
 
 export function ScriptWorkshopPage({ onHome, guest = false, admin = false, accountId, onLogin }: {
@@ -188,7 +188,7 @@ function Library({ onHome, local, navigation, signedIn }: { onHome(): void; loca
     <section className="scripts-hero" aria-label={t('剧本工坊')}>
       <img src="/workshop/bookshelf.webp" alt="" aria-hidden="true" />
       <div className="scripts-hero__body">
-        <h2>{local ? t('本机剧本库') : t('我的剧本库')}{compact && local && scripts && <small>{scripts.length}{!getCopy().english && ' 部'}</small>}</h2>
+        <h2>{local ? t('本机剧本') : t('我的剧本库')}{compact && local && scripts && <small>{scripts.length}{!getCopy().english && ' 部'}</small>}</h2>
         {local ? <p className="muted">{getCopy().english ? 'Clearing browser data deletes local scripts and drafts. Sign in to save a copy to your account.' : <>清除浏览器数据会删除本机剧本和草稿。{!signedIn && '登录后'}可将剧本另存到账号。</>}</p> : <>
         <p className="muted">{getCopy().english ? `${scripts?.length ?? '—'} / ${SCRIPT_PAGE_LIMIT_MAX} scripts` : `已收录 ${scripts ? scripts.length : '—'} 部，上限 ${SCRIPT_PAGE_LIMIT_MAX} 部`}</p>
         <form className="scripts-import" onSubmit={event => { event.preventDefault(); void importById(); }}>
@@ -253,7 +253,7 @@ function Library({ onHome, local, navigation, signedIn }: { onHome(): void; loca
           </span>}
           <p className="script-card__meta">{script.roles.length} 名角色 · {limit === null ? t('暂无可用人数') : `最多 ${limit} 人`}{!local && !compact && <> · 创建者 <CreatorName script={script} /></>}</p>
           {compact && !local && <p className="script-card__shared">创建者 <CreatorName script={script} /> · {sharedLabel(script)}</p>}
-          {script.origin && <p className="script-card__meta">共享池第 {script.origin.revision} 版 · 原作者 {script.origin.author}
+          {script.origin && <p className="script-card__meta">剧本广场 · 第 {script.origin.revision} 版 · 原作者 {script.origin.author}
             {script.origin.publisher !== script.origin.author && <> · 发布者 {script.origin.publisher}</>}</p>}
           {script.publication && <p className="script-card__meta">
             {script.publication.status === 'removed' ? '管理员已下架' : script.publication.status === 'withdrawn' ? '已撤回' : `已公开第 ${script.publication.revision} 版`}
@@ -299,7 +299,7 @@ function Library({ onHome, local, navigation, signedIn }: { onHome(): void; loca
       {local ? <p>将删除本机的「{removing.name}」及其草稿，无法恢复。</p> : removing.refCount > 1
         ? <p>该剧本仍被 {removing.refCount} 人引用，只会从你的库中移除；其他引用者不受影响。</p>
         : <p>你是最后一个引用者，移除后「{removing.name}」的个人库原稿将被删除，无法恢复。</p>}
-      {removing.publication?.status === 'published' && <p>公共版仍会保留。如需撤回，请前往「公共共享池 → 我的发布」。</p>}
+      {removing.publication?.status === 'published' && <p>公共版仍会保留。如需撤回，请前往「剧本广场 → 我的发布」。</p>}
     </Modal>}
   </main>;
 }

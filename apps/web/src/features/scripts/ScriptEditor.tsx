@@ -322,7 +322,7 @@ export function ScriptEditor({ script, draft, local = false, restored, preview, 
       {local ? <p>将删除本机的「{script.name}」及其草稿，无法恢复。</p> : script.refCount > 1
         ? <p>该剧本仍被 {script.refCount} 人引用，只会从你的库中移除；其他引用者不受影响。</p>
         : <p>你是最后一个引用者，移除后「{script.name}」的个人库原稿将被删除，无法恢复。</p>}
-      {script.publication?.status === 'published' && <p>公共版仍会保留。如需撤回，请前往「公共共享池 → 我的发布」。</p>}
+      {script.publication?.status === 'published' && <p>公共版仍会保留。如需撤回，请前往「剧本广场 → 我的发布」。</p>}
     </Modal>}
   </section>;
 }

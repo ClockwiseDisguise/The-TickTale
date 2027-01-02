@@ -84,7 +84,7 @@ it('游客刷新能继续本机草稿，登录后需明确确认才复制到账�
   second.unmount();
   open();
   await screen.findByText('剧本库还是空的');
-  fireEvent.click(screen.getByRole('button', { name: '本机剧本库' }));
+  fireEvent.click(screen.getByRole('button', { name: '本机剧本' }));
   fireEvent.click(await screen.findByRole('button', { name: '另存到账号' }));
   expect(calls.some(call => call.method === 'POST')).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: '确认另存' }));

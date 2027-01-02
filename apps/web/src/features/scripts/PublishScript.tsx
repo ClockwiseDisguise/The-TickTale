@@ -34,7 +34,7 @@ export function PublishScript({ script, onClose, onDone }: { script: CustomScrip
         action: 'publish', sourceId: script.id, sourceUpdatedAt: script.updatedAt,
         previous: current?.revision ?? 0, restoring: current?.status === 'withdrawn', description: text,
       });
-      notify(updating ? '公共版已更新' : '已发布到公共共享池', 'success');
+      notify(updating ? '公共版已更新' : '已发布到剧本广场', 'success');
       onDone();
     } catch (failure) {
       setError(failure instanceof HttpFailure && failure.code === 'version-conflict' ? '剧本已经变动，请关闭后刷新剧本库，再核对内容。'
@@ -42,7 +42,7 @@ export function PublishScript({ script, onClose, onDone }: { script: CustomScrip
       setBusy(false);
     }
   }
-  return <Modal title={updating ? '更新公共版' : '发布到公共共享池'} onClose={onClose} dismissible={!busy} footer={<>
+  return <Modal title={updating ? '更新公共版' : '发布到剧本广场'} onClose={onClose} dismissible={!busy} footer={<>
     <button type="button" className="button button--ghost" disabled={busy} onClick={onClose}>{t('取消')}</button>
     <button type="button" className="button button--primary" disabled={busy || !!problem || invalid} onClick={() => void publish()}>
       <Upload size={16} />{busy ? '正在发布…' : updating ? '确认更新' : '确认发布'}
@@ -59,7 +59,7 @@ export function PublishScript({ script, onClose, onDone }: { script: CustomScrip
             onChange={event => setDescription(event.target.value)} />
         </Field>
         <p>所有人（含游客）都能看到你的昵称、剧本、署名和简介。登录用户可以收录并编辑副本。</p>
-        <p className="muted">{updating ? '本次更新会替换公共版，已收录的旧版不变。' : '以后修改个人剧本不会自动更新公共版。可在「公共共享池 → 我的发布」撤回。'}</p>
+        <p className="muted">{updating ? '本次更新会替换公共版，已收录的旧版不变。' : '以后修改个人剧本不会自动更新公共版。可在「剧本广场 → 我的发布」撤回。'}</p>
       </>}
       {error && <p className="inline-error" role="alert">{error}</p>}
     </div>

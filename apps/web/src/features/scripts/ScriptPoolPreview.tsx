@@ -11,8 +11,8 @@ type Action = Exclude<ScriptPoolAction, { action: 'publish' }>;
 type Confirm = Exclude<Action['action'], 'collect'>;
 const titles = { withdraw: '撤回发布', takedown: '下架剧本', dismiss: '忽略举报', report: '举报剧本' };
 const consequences = {
-  withdraw: '撤回后，其他人将无法从共享池查看或收录。已收录的副本和房间不受影响。',
-  takedown: '下架后，所有人都无法在共享池找到这部剧本，发布者也无法从该原稿重新发布。已收录的副本不受影响。',
+  withdraw: '撤回后，其他人将无法在剧本广场查看或收录这部剧本。已收录的副本和房间不受影响。',
+  takedown: '下架后，所有人都无法在剧本广场找到这部剧本，发布者也无法从该原稿重新发布。已收录的副本不受影响。',
   dismiss: '将清除这部剧本当前收到的全部举报。剧本继续公开。',
   report: '管理员会看到举报原因。剧本在管理员处理前仍会公开。',
 };

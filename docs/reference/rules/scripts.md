@@ -138,9 +138,9 @@
 
 [编辑器](../../../apps/web/src/features/scripts/ScriptEditor.tsx)在共享保存前提示分叉，保存后以返回的 ID 刷新。另存为会新建并保留原引用。账号间导入也不会复制对方的房间、角色预设或偏好。房间选择时使用剧本快照，库中后续编辑不改写已经选定的快照。
 
-### 公共共享池
+### 剧本广场
 
-[共享池接口](../../../apps/server/src/interfaces/http/routes/script-pool.ts)单独使用 `/api/script-pool`。既有剧本和本机草稿均不会自动公开。游客只读公开列表，登录后按账号限流，写入和个人库共用账号锁。
+[剧本广场接口](../../../apps/server/src/interfaces/http/routes/script-pool.ts)单独使用 `/api/script-pool`。既有剧本和本机草稿均不会自动公开。游客只读公开列表，登录后按账号限流，写入和个人库共用账号锁。
 
 - `GET` 支持 `q`、`role`、`players`、`sort`、`scope` 和 `offset`，每页 12 部。人数按发布时逐个核验的可用人数匹配，包括需要手动配角的人数。公开响应仅含公开版 ID、内容、版本、发布时的显示名、时间与收录等信息。原稿 ID、账号 ID、派生链和举报者身份不对外返回。只有管理员能查看举报汇总和使用 `reported` 筛选。
 - `POST` 使用[动作协议](../../../packages/protocol/src/rest/script-pool.ts)。`publish` 从本人持有的原稿读取内容，校验可用角色、人数、原稿更新时间和上次公开版本。每账号同时公开上限 50 部。修改个人库不会覆盖快照，写时复制将本人的发布入口迁到新原稿。主动更新或撤回后重新发布会增加版号。
