@@ -48,6 +48,10 @@
     & > .action-shell__choice.game-stack { flex: 1 0 auto; height: auto; min-height: 88px; }
     & > .action-shell__choice:has(.choice-rows) { min-height: 176px; }
     & > .action-shell__effects { height: auto; padding-block: var(--night-spacing); }
+    &.action-shell--recognition > .action-shell__effects--empty { padding-block: 0; border: 0; background: transparent; }
+    @media (max-height: 600px) {
+      &.action-shell--recognition:has(.action-deliveries) { --night-spacing: 4px; }
+    }
   }
 }
 

@@ -62,7 +62,8 @@ function ChoiceCard({ action, snapshot, send, now }: Props) {
     choice = <RoundOptions label={t('选择阵营')} options={[{ id: 'good', label: t('善良'), alignment: 'good' }, { id: 'evil', label: t('邪恶'), alignment: 'evil' }]} selected={alignment} disabled={blocked} onChange={setAlignment} />;
     footer = <button className="button button--primary" disabled={blocked || !alignment} onClick={() => submit(alignment)}>{t('确认行动')}</button>;
   } else choice = <p role="status">{t('此行动暂不支持当前界面，请刷新到最新版本。')}</p>;
-  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} footer={footer}>{choice}</ActionFrame>;
+  return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} footer={footer}
+    className={decision?.type === 'recognition' ? 'action-shell--recognition' : undefined}>{choice}</ActionFrame>;
 }
 export function ActionCard(props: Props) {
   const live = useLive();
@@ -194,6 +195,9 @@ function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: 
     ? confirmationPresentation(action, source?.number) : undefined;
   const waiting = copyViewer === 'storyteller' && (action.status === 'waiting' || action.cardStage === 'waitingPlayer' || isPendingSlot(action));
   const deliveries = copyViewer === 'storyteller' ? action.parallelDeliveries : undefined;
+  // 同批互认也可能展示不同名单。只有正文和展示名单都相同时才共用一份说明。
+  const sharedRecognition = info?.recognition && info.text && deliveries?.every(({ information }) =>
+    information.text === info.text && messageKey(information.recognition) === messageKey(info.recognition));
   const seatFor = (id: string) => snapshot.seats.find(seat => seat.id === id || String(seat.number) === id);
   const rows = deliveries?.map(({ recipientId, information }) => {
     const { english, label } = getCopy();
@@ -215,7 +219,7 @@ function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: 
       stepControls={deliveries ? undefined : stepControls} />;
   };
   const changes = copyViewer === 'storyteller' && action.outsiderChanges;
-  const choice = changes ? <OutsiderRows action={action} snapshot={snapshot} /> : rows ? <ul className="action-deliveries" aria-label={deliveries ? (live ? t('告知明细') : t('送达明细')) : t('选择明细')}>
+  const details = rows && <ul className="action-deliveries" aria-label={deliveries ? (live ? t('告知明细') : t('送达明细')) : t('选择明细')}>
     {rows.map(({ recipientId, text, roleId, targets }) => {
       const recipient = seatFor(recipientId);
       const role = roleId && roomRoleById(roleId);
@@ -233,7 +237,11 @@ function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: 
         {deliveries && showDelivery(recipientId)}
       </li>;
     })}
-  </ul> : ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>{t('没有爪牙')}</p>
+  </ul>;
+  const choice = changes ? <OutsiderRows action={action} snapshot={snapshot} /> : details ? <>
+    {sharedRecognition && <p className="action-recognition-summary"><GameText text={info.text} seats={snapshot.seats} /></p>}
+    {details}
+  </> : ownDemonRecognition && !info!.recognition!.minionIds.length ? <p>{t('没有爪牙')}</p>
     : message?.type === 'savantStatements' ? <ol className="action-statement-list">{message.statements.map((statement, index) => <li key={index}><p>{statement}</p></li>)}</ol>
     : ownDemonRecognition ? <InformationContent info={{ ...displayInformation!, recognition: { ...info!.recognition!, demonId: '', demonIds: [] } }} seats={snapshot.seats} showDescription={false} />
     : message?.type === 'artistAnswer' && message.answer === 'unknown' ? <InformationCard label={t('已选答案')}><OptionResult text={t('我不知道')} /></InformationCard>
@@ -262,7 +270,8 @@ function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: 
     && content?.type !== 'statement';
   const outcomes = copyViewer === 'storyteller' ? action.outcomes : undefined;
   const deliveryPrompt = live && !shownDelivery ? t('请分别告知以下玩家') : t('已分别告知以下玩家');
-  const common = { header, abilityRoleId, prompt: changes ? (changes.length ? '男爵 · 换角结果' : null) : deliveries ? deliveryPrompt : parallelChoices ? (headerTitle === action.choiceContext ? null : action.choiceContext ?? '玩家选择') : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
+  const common = { header, abilityRoleId, className: informationRoleId === '__recognition' ? 'action-shell--recognition' : undefined,
+    prompt: changes ? (changes.length ? '男爵 · 换角结果' : null) : deliveries ? deliveryPrompt : parallelChoices ? (headerTitle === action.choiceContext ? null : action.choiceContext ?? '玩家选择') : waiting || choiceIsPrompt || noContent || (emptyCopy && !emptyCopy.emptyOptionLabel) ? null : promptNode, choice: noContent ? <div className="action-shell__waiting"><p>{promptNode}</p></div> : choice,
     footer: waiting ? null : (deliveries ? stepControls : showDelivery(action.cardRecipientId)) || <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
       {parallelChoices ? t('已结算') : outcomes?.length ? <span className="action-shell__outcomes">{getCopy().label(footer)} · {outcomes.join('，')}</span> : getCopy().label(footer)}
     </p> };

@@ -44,6 +44,7 @@
 .action-shell__choice :is(textarea, input, .action-deliveries, .action-statement-list, .action-radio-list) { text-align: start; }
 .action-shell__choice .action-deliveries__message { justify-content: center; text-align: center; }
 .action-shell__choice .action-deliveries__message .information-token { width: 44px; height: 44px; font-size: .875rem; }
+.action-recognition-summary { display: none; }
 .action-deliveries { padding: 0; margin: 0; list-style: none; }
 .action-deliveries > li { display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px 0; }
 .action-deliveries > li + li { border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
@@ -469,6 +470,67 @@
   .action-deliveries > li { row-gap: 4px; padding-block: 2px; }
   .action-plan-choice, .game-app .action-shell > .action-shell__choice.game-stack:has(> .action-shell__divider) { gap: 5px; }
   .action-shell__choice :is(.information-plan__divider, .action-shell__divider) + .information-card { --action-token-size: 40px; }
+}
+@media (max-width: 600px) {
+  /* 互认名单每席一行，随人数自然增高，长名单交给外层面板滚动。 */
+  .game-app .action-card.action-shell--recognition {
+    --action-header-height: 40px;
+    --action-prompt-height: auto;
+    --action-choice-height: auto;
+
+    &.action-shell--player {
+      --action-header-height: 36px;
+      --action-footer-height: auto;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto auto;
+      & > .action-shell__footer { grid-area: 1 / 2; align-self: center; }
+      & > .action-shell__footer > p { padding: 4px 8px; }
+      & > :is(.action-shell__prompt, .action-shell__choice) { grid-column: 1 / -1; }
+    }
+
+    & .information-card__items:has(.seat-labels) {
+      --action-token-size: clamp(34px, 6svh - 4px, 44px);
+      --row-inset: clamp(6px, 1svh, 10px);
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
+      &:has(.information-card__item:nth-child(4)) {
+        --action-token-size: clamp(26px, 8svh - 26px, 42px);
+        --row-inset: clamp(4px, 2svh - 9px, 8px);
+      }
+      & .information-token { border-width: 1px; }
+      & .information-card__item { flex-direction: row; gap: 10px; }
+      & .information-card__item:not(:last-child) { padding-bottom: var(--row-inset); }
+      & .information-card__item + * {
+        padding-top: var(--row-inset);
+        border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+      }
+      & .seat-labels { flex-direction: row; justify-content: space-between; gap: 8px; }
+      & .seat-name { min-width: 0; gap: 6px; font-size: .9375rem; color: var(--text); }
+      & .seat-name__number { min-width: 2.1em; text-align: start; font-variant-numeric: tabular-nums; }
+      & .seat-role { flex: none; font-size: .875rem; }
+      & > p { margin: 0; font-size: .875rem; }
+    }
+
+    & .action-recognition-summary { display: block; text-align: start; font-size: .875rem; line-height: 1.6; }
+    & .action-recognition-summary + .action-deliveries .action-deliveries__message { display: none; }
+    & .action-deliveries > li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+    & .action-deliveries__recipient { gap: 6px; font-size: .875rem; line-height: 1.35; text-wrap: balance; }
+    & .action-deliveries__message {
+      grid-column: 1 / -1; justify-content: start; text-align: start; font-size: .8125rem;
+    }
+    & .action-deliveries .live-show { grid-area: 1 / 2; min-width: 7.75rem; }
+    & .action-deliveries .live-hold { font-size: .8125rem; }
+    @container action-card (max-width: 305px) {
+      & .action-deliveries .live-show { min-width: 6.5rem; }
+      & .action-deliveries .live-hold svg { display: none; }
+    }
+    @media (max-height: 600px) {
+      &.action-shell--player { gap: 4px; padding-block: 4px; }
+      & > .action-shell__prompt { padding-top: 0; }
+      & > .action-shell__choice.game-stack { gap: 4px; padding-block: 4px; }
+      & .action-recognition-summary { font-size: .8125rem; line-height: 1.45; }
+      & .action-deliveries > li { padding-block: 1px; }
+    }
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .action-deck__indicator { transition: transform var(--duration-flow) var(--ease-out); }
