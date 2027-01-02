@@ -57,6 +57,8 @@ export interface NightScheduler {
   insertSystem(role: string, plan: import('../system/system-ability.js').SystemNightPlan, run: (groupId: string) => Promise<void>): void;
   /** 夜晚结束后变成 true，之后表就不能再改了。 */
   readonly closed: boolean;
+  /** 最近取出的行动值，尚未取过行动时为负无穷。 */
+  readonly currentOrder: number;
 
   /**
    * 取出下一条要执行的动作并把它从表里删掉。
@@ -374,6 +376,9 @@ export function createNightScheduler(
   return {
     get closed() {
       return closed;
+    },
+    get currentOrder() {
+      return cursor;
     },
 
     takeNext(): ScheduledAction | undefined {

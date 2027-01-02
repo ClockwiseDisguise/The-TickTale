@@ -154,15 +154,21 @@ export function createNightCycle(
     const scheduler = createNightScheduler(state, registry, deps.onNightProgress);
     onNightScheduler?.(scheduler);
     const scheduledSystems = new Set<string>();
+    let previousRequestCount: number | undefined;
     const refreshSystems = () => {
       for (const system of registry.systemAbilities ?? []) {
-        for (const plan of system.plan(contexts.systemView())) {
+        const view = contexts.systemView();
+        const plans = system.plan(previousRequestCount === undefined ? view : {
+          ...view, refresh: { currentOrder: scheduler.currentOrder, newRequests: view.requests.slice(previousRequestCount) },
+        });
+        for (const plan of plans) {
           const key = `${system.id}:${plan.key}:${plan.actorSeat}`;
           if (scheduledSystems.has(key)) continue;
           scheduledSystems.add(key);
           scheduler.insertSystem(system.id, plan, groupId => contexts.runSystemAction(system.id, plan, groupId));
         }
       }
+      previousRequestCount = state.systemRequests?.length ?? 0;
     };
     try {
       await contexts.flushIdentities?.();

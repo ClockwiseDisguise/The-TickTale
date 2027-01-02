@@ -14,6 +14,8 @@ import { magician } from '../src/townsfolk/magician.js';
 import { snitch } from '../src/outsiders/snitch.js';
 import { drunk, drunkDisguiseCandidates } from '../src/outsiders/drunk.js';
 import { preacher } from '../src/townsfolk/preacher.js';
+import { snakeCharmer } from '../src/townsfolk/snake-charmer.js';
+import { poppyGrower } from '../src/townsfolk/poppy-grower.js';
 import { validateGameSetup } from '@ticktale/core';
 
 function fixture(roles: string[], answers: unknown[] = [], phase: 'day' | 'night' = 'night', extra: CharacterPlugin[] = []) {
@@ -118,6 +120,47 @@ describe('Phase 1B production paths', () => {
     expect(recognitions.map(r => r.audience)).toEqual([{ kind:'seat',seat:3 },{ kind:'seat',seat:1 }]);
     expect(recognitions[0]!.message).toMatchObject({ minions: [{seat:3}] });
     expect(recognitions[1]!.message).toMatchObject({ minions: [{seat:2},{seat:3}] });
+  });
+  it('首夜互认后舞蛇人成为恶魔，只告知新身份，不再发放互认和伪装', async () => {
+    const bluffs = ['chef', 'empath', 'damsel'];
+    const h = fixture(['snakecharmer', 'imp', 'poisoner', 'monk', 'monk', 'monk', 'monk'],
+      [true, true, bluffs, [2]], 'night', [snakeCharmer]);
+    await h.loop.start();
+    expect(h.messages().filter(r => r.audience.kind === 'seat' && r.audience.seat === 1).map(r => r.message))
+      .toEqual([{ type: 'identity', role: 'imp', alignment: 'evil' }]);
+    expect(h.messages().filter(r => r.message.type === 'teamRecognition').map(r => r.audience))
+      .toEqual([{ kind: 'seat', seat: 3 }, { kind: 'seat', seat: 2 }]);
+    expect(h.messages().filter(r => r.message.type === 'demonBluffs').map(r => r.audience))
+      .toEqual([{ kind: 'seat', seat: 2 }]);
+  });
+  it.each([[12, [2, 1]], [60, [2]]] as const)('初始爪牙只有提线木偶，行动值 %i 新增的爪牙仅在互认前加入才收到信息', async (order, recipients) => {
+    const h = fixture(['new-minion', 'imp', 'marionette', 'monk', 'monk', 'monk', 'monk'],
+      [true, true, ['chef', 'empath', 'damsel'], true], 'night', [{
+        id: 'new-minion', team: 'townsfolk', firstNightOrder: order,
+        hooks: { onFirstNight: async ctx => { await ctx.changeRole(ctx.self, 'poisoner'); } },
+      }]);
+    await h.ctx(3).update(d => { d.state.marionette = { disguise: 'monk' }; });
+    await h.loop.start();
+    expect(h.state.players[0]!.role).toBe('poisoner');
+    expect(h.messages().filter(r => r.message.type === 'teamRecognition').map(r => r.audience))
+      .toEqual(recipients.map(seat => ({ kind: 'seat', seat })));
+  });
+  it.each([[60, 2], [100, 1]])('罂粟种植者在行动值 %i 死亡时只向当时的双方互认一次，伪装仍只发给初始恶魔', async (order, demon) => {
+    const bluffs = ['chef', 'empath', 'damsel'];
+    const answers = order === 60 ? [bluffs, true, true, [2]] : [bluffs, [2], true, true];
+    const h = fixture(['snakecharmer', 'imp', 'poisoner', 'poppygrower', 'trigger', 'monk', 'monk'],
+      answers, 'night', [snakeCharmer, poppyGrower, {
+        id: 'trigger', team: 'townsfolk', firstNightOrder: order,
+        hooks: { onFirstNight: async ctx => { await ctx.kill({ seat: 4, alive: true }); } },
+      }]);
+    await h.loop.start();
+    expect(h.state.players[0]!.role).toBe('imp');
+    expect(h.messages().filter(r => r.message.type === 'teamRecognition')).toMatchObject([
+      { audience: { seat: 3 }, message: { demons: [{ seat: demon }] } },
+      { audience: { seat: demon }, message: { minions: [{ seat: 3 }] } },
+    ]);
+    expect(h.messages().filter(r => r.message.type === 'demonBluffs').map(r => r.audience))
+      .toEqual([{ kind: 'seat', seat: 2 }]);
   });
   it('a living Magician makes both Demon neighbors possible Marionettes', async () => {
     const h = fixture(['imp','marionette','poisoner','monk','magician','monk','monk'], [true, true, ['chef','empath','damsel']], 'night', [magician]);

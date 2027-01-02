@@ -3,6 +3,7 @@ import type { Role } from '../domain/role.js';
 import type { Storyteller } from '../ports/storyteller.js';
 import type { GameInformation } from '../journal/index.js';
 import type { NightInsertOptions } from '../night/night-control.js';
+import type { SystemRequest } from './recognition.js';
 
 export interface InformationDelivery {
   readonly batchId: string;
@@ -23,7 +24,9 @@ export interface SystemContext {
 
 export interface SystemPlanView extends Pick<SystemContext, 'nightNumber' | 'players' | 'scriptRoles' | 'allowsBluffs'> {
   readonly recognizeSmallGames?: boolean;
-  readonly requests: readonly import('./recognition.js').SystemRequest[];
+  readonly requests: readonly SystemRequest[];
+  /** 开夜排期后，每次刷新都带上当前行动值和自上次排期以来新增的请求。 */
+  readonly refresh?: { readonly currentOrder: number; readonly newRequests: readonly SystemRequest[] };
   readonly contexts: readonly Pick<PluginContext, 'self' | 'players' | 'state' | 'ability'>[];
 }
 
