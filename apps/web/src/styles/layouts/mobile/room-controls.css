@@ -50,7 +50,7 @@
     & > .action-shell__effects { height: auto; padding-block: var(--night-spacing); }
     &.action-shell--recognition > .action-shell__effects--empty { padding-block: 0; border: 0; background: transparent; }
     @media (max-height: 600px) {
-      &.action-shell--recognition:has(.action-deliveries) { --night-spacing: 4px; }
+      &.action-shell--recognition:has(.action-deliveries, .live-step-next) { --night-spacing: 4px; }
     }
   }
 }

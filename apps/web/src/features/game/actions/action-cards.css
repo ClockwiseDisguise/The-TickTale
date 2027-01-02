@@ -512,6 +512,16 @@
 
     & .action-recognition-summary { display: block; text-align: start; font-size: .875rem; line-height: 1.6; }
     & .action-recognition-summary + .action-deliveries .action-deliveries__message { display: none; }
+    @media (max-height: 600px) {
+      &.action-shell--player { gap: 4px; padding-block: 4px; }
+      & > .action-shell__prompt { padding-top: 0; }
+      & > .action-shell__choice.game-stack { gap: 4px; padding-block: 4px; }
+      & .action-recognition-summary { font-size: .8125rem; line-height: 1.45; }
+    }
+  }
+
+  /* 多人展示时让每席的长按按钮跟随姓名，给底部的下一步留出空间。 */
+  .game-app .action-card:is(.action-shell--recognition, :has(.action-deliveries .live-show)) {
     & .action-deliveries > li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
     & .action-deliveries__recipient { gap: 6px; font-size: .875rem; line-height: 1.35; text-wrap: balance; }
     & .action-deliveries__message {
@@ -524,10 +534,6 @@
       & .action-deliveries .live-hold svg { display: none; }
     }
     @media (max-height: 600px) {
-      &.action-shell--player { gap: 4px; padding-block: 4px; }
-      & > .action-shell__prompt { padding-top: 0; }
-      & > .action-shell__choice.game-stack { gap: 4px; padding-block: 4px; }
-      & .action-recognition-summary { font-size: .8125rem; line-height: 1.45; }
       & .action-deliveries > li { padding-block: 1px; }
     }
   }

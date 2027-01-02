@@ -176,8 +176,17 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
 }
 .live-deal-identity .live-hold svg { width: 24px; height: 24px; stroke-width: 1.75; }
 .live-deal-identity .live-show > button.live-hold:hover { background: var(--cta-over); filter: none; }
-.action-shell__footer > .live-show { container: live-display / inline-size; gap: 8px; }
+.action-shell__footer > .live-show { gap: 8px; }
 .action-shell__footer > .live-show > button.live-hold { padding-inline: 5px; white-space: nowrap; }
+.action-shell__footer > .live-step-next:only-child { width: 100%; }
+@media (max-width: 600px) {
+  /* 手机上的长按展示和翻页各占一行，底栏随按钮数量增高。 */
+  .action-shell:has(> .action-shell__footer > .live-show) { --action-footer-height: auto; }
+  .action-shell__footer > .live-show { flex-direction: column; align-items: stretch; }
+}
+@media (min-width: 601px) {
+  .action-shell__footer > .live-show { container: live-display / inline-size; }
+}
 .live-step-next, .live-show > button.live-step-next {
   display: inline-flex;
   align-items: center;
@@ -204,16 +213,6 @@ html:root body .live-privacy .modal .live-passcode .button.button--ghost { margi
 @container live-display (max-width: 305px) {
   .live-show > button.live-hold svg { display: none; }
   .live-show > button.live-step-next { padding-inline: 7px; font-size: .8125rem; }
-}
-@supports not (container-type: inline-size) {
-  @media (max-width: 500px) {
-    .action-shell__footer > .live-show .live-step-next span { display: none; }
-    .action-shell__footer > .live-show > button { font-size: .875rem; gap: 4px; }
-  }
-  @media (max-width: 400px) {
-    .action-shell__footer > .live-show > button svg { display: none; }
-    .live-show > button.live-step-next { padding-inline: 7px; }
-  }
 }
 .live-screen button { background: #efce93; color: #14212e; border: none; }
 .live-show .live-screen[open] {
