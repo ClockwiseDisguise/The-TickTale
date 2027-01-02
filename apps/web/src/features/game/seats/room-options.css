@@ -18,12 +18,11 @@
   gap:0;
   font-size:.875rem;
 }
-.table-config .room-options section { padding-block:8px; min-width:0 }
-.room-options .table-config__row select { width:auto; max-width:60%; min-height:36px; padding:4px 8px; font:inherit }
+.table-config .room-options section { padding-block:6px; min-width:0 }
 .table-config .room-options section + section { border-top:1px solid var(--line) }
-.table-config .room-options h3 { margin:2px 0 4px; color:var(--muted); font:600 .75rem/1.5 var(--font-body); letter-spacing:.05em }
+.table-config .room-options h3 { margin:2px 0; color:var(--muted); font:600 .875rem/1.4 var(--font-body); letter-spacing:.05em }
 .room-options .room-option, .room-options .table-config__row {
-  min-height:42px; font-size:.875rem; padding:2px 0; color:var(--text); border:none;
+  min-height:40px; font-size:.875rem; padding:2px 0; color:var(--text); border:none;
 }
 .room-options .room-option {
   width:100%; background:transparent; cursor:pointer; display:flex; align-items:center; gap:9px;

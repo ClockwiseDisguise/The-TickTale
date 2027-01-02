@@ -154,7 +154,9 @@
 .theme-options input:checked + span { background: var(--active); color: var(--gold-bright); }
 .theme-options input:focus-visible + span { outline: 2px solid var(--gold); }
 .language-settings .theme-options span { white-space: nowrap; padding-inline: clamp(5px, 2vw, 16px); }
-.modal__body .language-settings { border: 0; padding: 0 0 12px; }
+.modal__body .settings-appearance { gap: 14px; }
+.modal__body .settings-appearance .settings-section { padding-top: 14px; }
+.modal__body .settings-appearance .language-settings { border: 0; padding: 0; }
 @media (max-width: 600px) {
   .theme-options { width: 100%; }
   .theme-options span { min-height: 44px; }

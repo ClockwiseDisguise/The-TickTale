@@ -1,10 +1,9 @@
 import { useCopy } from '../../../shared/i18n';
-import { useEffect, useId, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { ArrowLeft, BookOpen, Copy, Eye, Moon, Shield, UserRoundCog, Users } from 'lucide-react';
 import { AccountMenu, AppHeader, type AccountMenuProps } from '../../../app/shell/AppHeader';
 import { MotionTabs, usePanelMotion } from '../../../shared/motion';
 import { roleById } from '../../../shared/roles/catalog';
-import { theme } from '../../../shared/theme';
 import type { RoomEntry } from '../../../shared/types';
 import { notify } from '../../../shared/ui/useToast';
 import { useGuestExit } from '../../single-player/guest';
@@ -61,20 +60,6 @@ interface Props {
     storytellerHasPendingDecision: boolean;
     render(tab: RoomTab, visible: boolean): ReactNode;
   };
-}
-
-function GuestThemeSwitch() {
-  const { t } = useCopy();
-  const current = useSyncExternalStore(theme.subscribe, theme.read);
-  const name = useId();
-  return <div className="room-theme" role="radiogroup" aria-label={t('界面主题')}>
-    {([['system', t('系统')], ['dark', t('深色')], ['light', t('浅色')]] as const).map(([value, label]) =>
-      <label key={value} title={value === 'system' ? '跟随浏览器外观' : undefined}>
-        <input type="radio" className="sr-only" name={name} value={value}
-          checked={current === value} onChange={() => theme.write(value)} />
-        <span>{label}</span>
-      </label>)}
-  </div>;
 }
 
 export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclarationOpen, tour, panels, picker, header, table, actions, children }: Props) {
@@ -152,8 +137,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     gameSettings={grouped && canOpenHeaderSettings ? {
       label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : t('对局设置'), open: openSettings,
     } : undefined}
-    accountMenu={mobileLive && mobileAccount && <AccountMenu {...mobileAccount} />}
-    themeSwitch={exitGuest || room.profile.guest ? <GuestThemeSwitch /> : undefined} />;
+    accountMenu={mobileLive && mobileAccount && <AccountMenu {...mobileAccount} />} />;
   const displayedStaticTab = tour ? 'status' : staticTab;
   const displayedTab = tour?.tab ?? dynamicTab;
   const displayedTabs = !tour ? tabs : live ? liveRoomTabs(displayed).flatMap(id => storytellerTabs.filter(tab => tab.id === id)) : storytellerTabs;

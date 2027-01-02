@@ -4,7 +4,6 @@ import type { FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, LoaderCircle, RefreshCw } from 'lucide-react';
 import type { AdmissionPluginDescriptorDto, CaptchaChallenge } from '@ticktale/protocol';
 import { Field } from '../../shared/ui/Field';
-import { LocalSettingsButton } from '../../shared/ui/LanguageSettings';
 import { LoadingDots } from '../../shared/ui/LoadingDots';
 import { allowPageAutoFocus } from '../../shared/mobileInput';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
@@ -223,10 +222,9 @@ export function AuthForm({ registration, invitationParams = null, onLogin, onNav
         {!registration && !onBackToInvite && <p className="auth-switch">
           {(configError || (plugins?.length ?? 0) > 0) && <>
             <span>{auth.noAccount}</span><button type="button" className="text-button" disabled={busy} onClick={() => onNavigate('register')}>{auth.signUp}</button>
-            <span aria-hidden="true"> · </span>
+            {onAbout && <span aria-hidden="true"> · </span>}
           </>}
-          {onAbout && <><button type="button" className="text-button" onClick={onAbout}>{common.about}</button><span aria-hidden="true"> · </span></>}
-          <LocalSettingsButton />
+          {onAbout && <button type="button" className="text-button" onClick={onAbout}>{common.about}</button>}
         </p>}
       </div>
     </div>

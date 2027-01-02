@@ -24,10 +24,9 @@ const preview: RoomInvitePreviewDto = {
 const failure = (code: string, message: string, status = 403) => Response.json({ error: { code, message } }, { status });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const fill = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-function chooseEnglish() {
-  click('设置');
-  fireEvent.click(screen.getByRole('radio', { name: 'English' }));
-  click('Close dialog');
+function changeLanguageInAnotherTab(locale: string) {
+  localStorage.setItem('ticktale.locale', locale);
+  act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'ticktale.locale' })); });
 }
 
 beforeEach(() => {
@@ -107,7 +106,8 @@ it('switches the invite form in place without reloading the token, losing input 
   await screen.findByRole('heading', { name: room.title });
   fill(/^昵称/, '小青');
   fill(/^房间密钥/, 'Correct');
-  chooseEnglish();
+  expect(screen.queryByRole('button', { name: /设置/ })).toBeNull();
+  changeLanguageInAnotherTab('en');
   expect(document.documentElement.lang).toBe('en');
   expect(screen.getByRole('heading', { name: room.title })).toBeTruthy();
   expect(screen.getByLabelText(/^Display name/)).toHaveProperty('value', '小青');
@@ -125,13 +125,12 @@ it('restores the language and updates an existing error on storage changes witho
   const { bodies } = serve({ signedIn: guest, rejectJoin: () => failure('room-full', '房间已满') });
   const view = render(<App />);
   await screen.findByRole('heading', { name: room.title });
-  chooseEnglish();
+  changeLanguageInAnotherTab('en');
   view.unmount();
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Join room' }));
   await screen.findByText('The room is full.');
-  localStorage.setItem('ticktale.locale', 'unsupported');
-  act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'ticktale.locale' })); });
+  changeLanguageInAnotherTab('unsupported');
   expect(screen.getByText('房间已满')).toBeTruthy();
   expect(document.documentElement.lang).toBe('zh-CN');
   expect(bodies('/join')).toHaveLength(1);
@@ -252,24 +251,44 @@ it('does not open account saves or a friend list through an old simulation bookm
   history.replaceState({}, '', '#single-player/old');
   const { fetcher } = serve({ signedIn: guest });
   render(<App />);
-  await screen.findByRole('button', { name: '登录' });
+  await screen.findByRole('button', { name: '游客，个人菜单' });
   expect(fetcher.mock.calls.some(([path]) => /single-player|friends/.test(path))).toBe(false);
   expect(location.hash).toBe('#lobby');
+});
+
+it('游客在显示设置切换语言后仍停留在当前页面，无需创建游客身份', async () => {
+  history.replaceState({}, '', '#lobby');
+  const { fetcher } = serve();
+  render(<App />);
+  const trigger = await screen.findByRole('button', { name: '游客，个人菜单' });
+  fireEvent.click(trigger);
+  click('显示设置');
+  expect(screen.getByRole('dialog', { name: '显示设置' })).toBeTruthy();
+  expect(screen.getByRole('radiogroup', { name: '界面主题' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+  expect(screen.getByRole('dialog', { name: 'Display settings' })).toBeTruthy();
+  click('Close dialog');
+  expect(trigger).toBe(document.activeElement);
+  expect(localStorage.getItem('ticktale.locale')).toBe('en');
+  expect(location.hash).toBe('#lobby');
+  expect(fetcher.mock.calls.some(([path]) => /guest|captcha|friends|accounts/.test(path))).toBe(false);
 });
 
 it('公共大厅不申请游客身份，登录及返回保持当前卡片，只有建房提交时才取昵称', async () => {
   history.replaceState({}, '', '/');
   const { fetcher, bodies } = serve();
   render(<App />);
-  await screen.findByRole('button', { name: '登录' });
+  await screen.findByRole('button', { name: '游客，个人菜单' });
   expect(screen.getByRole('tab', { selected: true }).textContent).toBe('线下说书');
   expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['线下说书', '联机对局', '单人模拟', '钟楼百科', '剧本工坊']);
   expect(fetcher.mock.calls.some(([path]) => /guest|captcha|single-player|friends/.test(path))).toBe(false);
   const clock = document.querySelector('.clock-dial');
   fireEvent.click(screen.getByRole('tab', { name: '联机对局' }));
   await screen.findByRole('button', { name: /联机对局/ });
-  click('登录');
+  click('游客，个人菜单');
+  click('登录 / 注册');
   await screen.findByAltText('登录验证码');
+  expect(screen.queryByRole('button', { name: /设置/ })).toBeNull();
   expect(screen.queryByRole('link', { name: '线下说书' })).toBeNull();
   expect(screen.queryByRole('button', { name: '游客联机' })).toBeNull();
   click('返回大厅');
@@ -308,7 +327,7 @@ it('联机游客能返回公共大厅，账号专属链接仍要求登录', asyn
   history.replaceState({}, '', '#lobby');
   const { fetcher } = serve({ signedIn: guest });
   render(<App />);
-  await screen.findByRole('button', { name: '登录' });
+  await screen.findByRole('button', { name: '游客，个人菜单' });
   expect(screen.getByRole('tab', { selected: true }).textContent).toBe('线下说书');
   act(() => { history.pushState({}, '', '#settings/ai'); window.dispatchEvent(new PopStateEvent('popstate')); });
   await screen.findByRole('button', { name: '登录钟楼' });
@@ -323,7 +342,8 @@ it('有未结束的游客房间时先提示续局，保留当前身份', async (
   const { fetcher } = serve({ signedIn: guest, activeRoom: room });
   render(<App />);
   await screen.findByRole('button', { name: '返回房间' });
-  click('登录');
+  click('游客，个人菜单');
+  click('登录 / 注册');
   await screen.findByRole('dialog', { name: '对局尚未结束' });
   click('留在大厅');
   expect(screen.getByRole('button', { name: '返回房间' })).toBeTruthy();

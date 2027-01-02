@@ -57,7 +57,7 @@ it('opens a public detail without authentication and follows a release back to m
   expect(drawer.getByText(/00:55.*01:30/)).toBeTruthy();
   fireEvent.click(drawer.getByRole('button', { name: '关闭通知' }));
   expect(location.hash).toBe('#lobby');
-  expect(screen.getByRole('button', { name: '登录' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '游客，个人菜单' })).toBeTruthy();
   expect(screen.getByRole('button', { name: '通知' })).toBeTruthy();
 });
 

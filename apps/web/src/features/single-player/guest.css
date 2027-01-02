@@ -1,21 +1,9 @@
-/* 游客主题切换与房间内剧本编辑器沿用当前昼夜配色。 */
+/* 房间内剧本编辑器沿用当前昼夜配色。 */
 .guest-table {
   --guest-edge: color-mix(in srgb, var(--metal) 32%, transparent);
   --guest-tint: color-mix(in srgb, var(--metal) 8%, transparent);
 }
 .guest-table .loading-screen { font-family: system-ui, sans-serif; }
-.room-theme {
-  display: inline-flex; flex: none; padding: 2px; border-radius: 8px;
-  background: color-mix(in srgb, currentColor 8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
-}
-.room-theme label { cursor: pointer; }
-.room-theme span {
-  display: grid; place-items: center; min-width: 44px; min-height: 30px; border-radius: 6px;
-  font: 600 .8125rem/1.2 var(--font-body); letter-spacing: normal; white-space: nowrap;
-}
-.room-theme input:checked + span { color: var(--frame); background: var(--frame-ink); }
-.room-theme input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 1px; }
 .guest-roles button { display: flex; align-items: center; }
 .guest-table :is(.guest-categories, .guest-roles) button {
   border: 0; color: inherit; font: inherit; background: none; cursor: pointer;

@@ -1,8 +1,9 @@
-import { useCopy } from '../../shared/i18n';
-import { useSyncExternalStore } from 'react';
-import { Monitor, Moon, Palette, Sun } from 'lucide-react';
+import { languageOptions, setLocale, useCopy, useLocale } from '../../shared/i18n';
+import { useId, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { Languages, Monitor, Moon, Palette, Sun } from 'lucide-react';
 import { CircleSpeedLines } from '../../shared/ui/icons';
-import { LanguageSettings } from '../../shared/ui/LanguageSettings';
+import { Modal } from '../../shared/ui/Modal';
 import { theme } from '../../shared/theme';
 import {
   setReduceMotion,
@@ -10,6 +11,22 @@ import {
 } from '../../shared/motionPreference';
 import { LobbyViewSettings } from './LobbyViewSettings';
 import { MascotSettings } from './MascotSettings';
+
+function LanguageSettings() {
+  const { t } = useCopy();
+  const locale = useLocale();
+  const id = useId();
+  return <section className="settings-section settings-inline-row language-settings" aria-labelledby={id}>
+    <div className="settings-section__heading"><h3 id={id}><Languages size={16} />{t('界面语言')}</h3></div>
+    <div className="theme-options" role="radiogroup" aria-labelledby={id}>
+      {languageOptions.map(({ value, name }) => <label key={value} lang={value}>
+        <input className="sr-only" type="radio" name={id} value={value}
+          checked={locale === value} onChange={() => setLocale(value)} />
+        <span>{name}</span>
+      </label>)}
+    </div>
+  </section>;
+}
 
 function ThemeSettings() {
   const { t } = useCopy();
@@ -45,17 +62,24 @@ function MotionSettings() {
   </section>;
 }
 
-export function DisplaySettings() {
+export function DisplaySettings({ inDialog = false }: { inDialog?: boolean }) {
   const { t } = useCopy();
   return <div className="settings-appearance">
-    <div className="settings-panel-header">
+    {!inDialog && <div className="settings-panel-header">
       <h2>{t('显示')}</h2>
       <p>{t('这些设置仅保存在当前浏览器，不会随账号同步。')}</p>
-    </div>
+    </div>}
     <LanguageSettings />
     <ThemeSettings />
     <MotionSettings />
     <LobbyViewSettings />
     <MascotSettings />
   </div>;
+}
+
+export function DisplaySettingsDialog({ onClose }: { onClose(): void }) {
+  const { t } = useCopy();
+  return createPortal(<Modal title={t('显示设置')} onClose={onClose}>
+    <DisplaySettings inDialog />
+  </Modal>, document.body);
 }
