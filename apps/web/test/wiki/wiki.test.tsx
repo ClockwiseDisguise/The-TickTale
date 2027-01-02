@@ -331,7 +331,7 @@ it('opens wiki deep links directly without an account', async () => {
   history.replaceState({}, '', '#wiki/Fortuneteller');
   render(<App />);
   await screen.findByRole('heading', { name: '占卜师' });
-  expect(screen.getByRole('button', { name: '游客，个人菜单' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '登录' })).toBeTruthy();
   expect(location.hash).toBe('#wiki/Fortuneteller');
 });
 

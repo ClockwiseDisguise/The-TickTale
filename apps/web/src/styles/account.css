@@ -154,9 +154,37 @@
 .theme-options input:checked + span { background: var(--active); color: var(--gold-bright); }
 .theme-options input:focus-visible + span { outline: 2px solid var(--gold); }
 .language-settings .theme-options span { white-space: nowrap; padding-inline: clamp(5px, 2vw, 16px); }
-.modal__body .settings-appearance { gap: 14px; }
-.modal__body .settings-appearance .settings-section { padding-top: 14px; }
-.modal__body .settings-appearance .language-settings { border: 0; padding: 0; }
+/* Keep each selector aligned with its label in the shared display dialog. */
+@media (min-width: 901px) {
+  .modal:has(> .modal__body > .settings-appearance) { width: 640px; }
+}
+.modal__body .settings-appearance {
+  container-type: inline-size;
+  gap: 12px;
+  & .settings-section { padding-top: 12px; }
+  & .language-settings { border: 0; padding: 0; }
+  & .settings-section__heading h3 { font: 600 .9375rem/1.5 var(--font-body); }
+  & .settings-inline-row__copy p { font-weight: 400; text-wrap: pretty; }
+  & .settings-inline-row:not(.motion-settings) {
+    display: grid; grid-template-columns: minmax(0, 1fr) min(52%, 17.5rem); gap: 8px 16px;
+  }
+  & .motion-settings .settings-inline-row__copy { flex: 1; }
+  & .mascot-settings__controls { grid-template-columns: max-content minmax(0, 1fr); }
+  & .mascot-settings__row { width: 100%; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 8px; }
+  & .mascot-settings__row > span { font-size: .8125rem; }
+  & :is(.theme-options, .profile-visibility-options) {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    width: 100%; min-width: 0; gap: 2px; padding: 3px;
+  }
+  & .theme-options span, & .profile-visibility-options button {
+    min-height: 36px; padding: 4px; gap: 5px; border: 0; border-radius: 5px;
+    font: 400 .875rem/1.4 var(--font-body);
+  }
+  & .profile-visibility-options button[aria-checked='true'] { background: var(--active); }
+  @container (width < 30rem) {
+    & .settings-inline-row:not(.motion-settings) { grid-template-columns: minmax(0, 1fr); }
+  }
+}
 @media (max-width: 600px) {
   .theme-options { width: 100%; }
   .theme-options span { min-height: 44px; }

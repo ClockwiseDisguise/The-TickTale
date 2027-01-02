@@ -101,7 +101,7 @@ it('returns to the public lobby with a visible notice when the next request find
   // Expire the session for the join submission, after navigation has finished validating it.
   replaced = true;
   fireEvent.click(screen.getByRole('button', { name: '加入房间' }));
-  await screen.findByRole('button', { name: '游客，个人菜单' });
+  await screen.findByRole('button', { name: '登录' });
   expect(location.hash).toBe('#lobby');
   expect(screen.getByText('账号已在其他地方登录，请重新登录').closest('.toast')).toBeTruthy();
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
@@ -151,7 +151,7 @@ it('returns to the public lobby when restoring a room finds the session no longe
     return new Response(JSON.stringify({ error: { code: 'unauthenticated', message: '请重新登录' } }), { status: 401 });
   }));
   render(<App />);
-  await screen.findByRole('button', { name: '游客，个人菜单' });
+  await screen.findByRole('button', { name: '登录' });
   expect(location.hash).toBe('#lobby');
   expect((await screen.findByText('登录已失效，请重新登录')).closest('.toast')).toBeTruthy();
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();

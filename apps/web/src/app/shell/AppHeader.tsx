@@ -1,7 +1,7 @@
 import { useCopy } from '../../shared/i18n';
 import { navigateView } from '../../shared/viewHistory';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ChevronDown, CircleUserRound, Info, LogIn, LogOut, MessagesSquare, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
+import { ArrowLeft, ChevronDown, CircleUserRound, LogOut, MessagesSquare, Settings, ShieldEllipsis, UserRound } from 'lucide-react';
 import { DisplaySettingsDialog } from '../../features/account/DisplaySettings';
 import { NoticeBell } from '../../features/notices/Notices';
 import { FriendEntry } from '../../features/friends/FriendEntry';
@@ -14,11 +14,9 @@ export type AccountMenuProps = {
   profile: UserProfile; onProfile: () => void; onSettings?: () => void; onLogout: () => void; onFeedback?: () => void; onFriends?: () => void; onAdmin?: () => void;
 };
 
-type VisitorActions = { onLogin(): void; onAbout(): void };
-
-export function AppHeader({ profile, onHome, visitor, onReturn, returnLabel, notices, ...menu }: Omit<AccountMenuProps, 'profile'> & {
+export function AppHeader({ profile, onHome, onLogin, onReturn, returnLabel, notices, ...menu }: Omit<AccountMenuProps, 'profile'> & {
   profile?: UserProfile | null; onHome: () => void;
-  visitor?: VisitorActions; onReturn?(): void; returnLabel?: string; notices?: boolean;
+  onLogin?(): void; onReturn?(): void; returnLabel?: string; notices?: boolean;
 }) {
   const { common, nav } = useCopy();
   return <header className="app-header">
@@ -30,25 +28,25 @@ export function AppHeader({ profile, onHome, visitor, onReturn, returnLabel, not
     <div className="app-header__right">
       <span className="header-note">{nav.motto}</span>
       {notices && <NoticeBell />}
+      {!profile && <DisplaySettingsButton />}
       {onReturn ? <button type="button" className="header-auth header-auth--return" onClick={onReturn}>
         <ArrowLeft size={18} strokeWidth={1.6} aria-hidden="true" />{returnLabel ?? common.home}
-      </button> : visitor ? <VisitorMenu {...visitor} /> : profile && <AccountMenu key={profile.id} {...menu} profile={profile} />}
+      </button> : onLogin ? <button type="button" className="header-auth" onClick={onLogin}>
+        <CircleUserRound size={21} strokeWidth={1.55} aria-hidden="true" />{common.login}
+      </button> : profile && <AccountMenu key={profile.id} {...menu} profile={profile} />}
     </div>
   </header>;
 }
 
-function VisitorMenu({ onLogin, onAbout }: VisitorActions) {
-  const { nav, common, t } = useCopy();
-  const [displayOpen, setDisplayOpen] = useState(false);
+function DisplaySettingsButton() {
+  const { t } = useCopy();
+  const [open, setOpen] = useState(false);
+  const label = t('显示设置');
   return <>
-    <HeaderMenu name={nav.guest} avatar={<CircleUserRound size={23} strokeWidth={1.55} aria-hidden="true" />}>
-      {close => <>
-        <button type="button" onClick={() => { close(); onLogin(); }}><LogIn size={17} />{t('登录 / 注册')}</button>
-        <button type="button" aria-haspopup="dialog" onClick={() => { close(); setDisplayOpen(true); }}><Settings size={17} />{t('显示设置')}</button>
-        <button type="button" onClick={() => { close(); onAbout(); }}><Info size={17} />{common.about}</button>
-      </>}
-    </HeaderMenu>
-    {displayOpen && <DisplaySettingsDialog onClose={() => setDisplayOpen(false)} />}
+    <button type="button" className="header-display" aria-label={label} title={label} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Settings size={20} strokeWidth={1.65} aria-hidden="true" />
+    </button>
+    {open && <DisplaySettingsDialog onClose={() => setOpen(false)} />}
   </>;
 }
 

@@ -4,7 +4,6 @@ export const englishLabels = {
   '返回大厅': 'Back to lobby',
   '设置': 'Settings',
   '显示设置': 'Display settings',
-  '登录 / 注册': 'Log in / Register',
   '设置导航': 'Settings navigation',
   '设置分类': 'Settings categories',
   '调整你的装扮、显示偏好、战绩可见性、': 'Manage appearance, display, privacy, ',
