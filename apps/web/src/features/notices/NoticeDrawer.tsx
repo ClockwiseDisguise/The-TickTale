@@ -40,7 +40,7 @@ export function NoticeDrawer({ view, change, close, feed, marks, counts, onPendi
   const position = useRef(0);
   const { notices, now, loading, failed, fallback, refresh } = feed;
   const selected = notices.find(n => n.id === view.id);
-  const list = notices.filter(n => view.filter === 'all' || view.filter === n.kind)
+  const list = notices.filter(n => view.filter === 'all' ? n.kind !== 'release' : n.kind === view.filter)
     .sort((a, b) => compareNoticeOrder(a, b, now));
   const unavailable = failed || fallback;
   const pending = (['requests', 'invitations'] as const).filter(tab => view.filter === 'all' && counts[tab] > 0);

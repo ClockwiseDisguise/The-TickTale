@@ -61,7 +61,7 @@ it('opens a public detail without authentication and follows a release back to m
   expect(screen.getByRole('button', { name: '通知' })).toBeTruthy();
 });
 
-it('shows pinned notices newest first across filters and drops expired pins', async () => {
+it('keeps releases in their own tab even when pinned and drops expired pins', async () => {
   const older = { ...release, id: 'old', title: '旧版说明', pinned: true, publishAt: now - 3 * minute };
   notices = [
     release, older, { ...maintenance, pinned: true, publishAt: now - 2 * minute },
@@ -72,10 +72,11 @@ it('shows pinned notices newest first across filters and drops expired pins', as
   fireEvent.click(screen.getByRole('button', { name: '通知' }));
   const list = within(await screen.findByRole('list'));
   const titles = () => list.getAllByRole('listitem').map(row => row.querySelector('strong')?.textContent);
-  expect(titles()).toEqual([maintenance.title, older.title, release.title, '过期通知']);
-  expect(list.getAllByText('置顶')).toHaveLength(2);
+  expect(titles()).toEqual([maintenance.title, '过期通知']);
+  expect(list.getAllByText('置顶')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: '更新日志' }));
   expect(titles()).toEqual([older.title, release.title]);
+  expect(list.getAllByText('置顶')).toHaveLength(1);
 });
 
 it('remembers dismissal separately from reading and resets only for relevant changes and other accounts', async () => {
@@ -106,11 +107,13 @@ it('lets returning visitors read announcements and updates without any unread do
   await screen.findByRole('button', { name: '收起提醒' });
   expect(screen.queryAllByRole('button', { name: /有未读|有新版本/ })).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: '通知' }));
+  fireEvent.click(screen.getByRole('button', { name: '更新日志' }));
   expect(await screen.findByText(release.title)).toBeTruthy();
   expect(screen.queryByRole('img', { name: '未读' })).toBeNull();
 });
 
-it('clears the whole list on one bell click, including notices loaded after the click', async () => {
+it('clears notices loaded after the bell click but leaves new releases unread on the version link', async () => {
+  localStorage.setItem('ticktale:notices:account:first', JSON.stringify({ firstVisit: now - 2 * minute, read: {}, closed: {} }));
   const view = render(<Reader accountId="first" />);
   const bell = await screen.findByRole('button', { name: /通知，有未读/ });
   const announcement: Notice = {
@@ -124,6 +127,7 @@ it('clears the whole list on one bell click, including notices loaded after the 
   expect(screen.queryByRole('img', { name: '未读' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '关闭通知' }));
   expect(bell.getAttribute('aria-label')).toBe('通知');
+  expect(screen.getByRole('button', { name: /有新版本/ })).toBeTruthy();
   view.rerender(<Reader accountId="second" />);
   expect(bell.getAttribute('aria-label')).toContain('有未读');
   view.rerender(<Reader accountId="first" />);

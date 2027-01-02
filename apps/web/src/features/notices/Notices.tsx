@@ -63,7 +63,7 @@ export function NoticeBell() {
   const pending = counts && pendingSummary(counts, nav);
   const title = [nav.notice, pending].filter(Boolean).join(nav.separator);
   if (!state) return null;
-  const unread = state.notices.some(item => state.unread(item) && noticeStatus(item, state.now) !== 'expired');
+  const unread = state.notices.some(item => item.kind !== 'release' && state.unread(item) && noticeStatus(item, state.now) !== 'expired');
   const soon = state.notices.some(item => item.kind === 'maintenance' && maintenanceRoomStage(item, state.now) !== null);
   return <button type="button" className="notice-bell" aria-haspopup="dialog" data-maintenance={soon || undefined}
     aria-label={unread ? title + nav.separator + nav.unread : title} title={title}
