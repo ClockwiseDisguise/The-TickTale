@@ -246,13 +246,22 @@ it('applies a drunk disguise from the seat marker and returns to the table witho
   expect(screen.getByRole('tab', { name: '座位' }).getAttribute('aria-selected')).toBe('true');
 });
 
-it('applies a lunatic disguise from the seat marker without opening the settings panel', () => {
-  const store = mount(hostSnapshot({ phase: 'setup', secretSeats: [{ id: 's1', presetRole: 'Lunatic', trueFaction: 'good', drunk: false, poisoned: false }],
-    setupChoices: [{ seat: 1, id: 'disguise', prompt: '疯子：选择他自以为是的恶魔角色', candidates: ['Imp'] }] }));
+it.each([
+  ['Lunatic', '疯子', 'Imp', /^小恶魔：/],
+  ['Marionette', '提线木偶', 'Washerwoman', /^洗衣妇：/],
+  ['Wudaozhe', '悟道者', 'Butler', /^管家：/],
+] as const)('sets the %s disguise only from its seat marker', (presetRole, name, disguise, option) => {
+  const prompt = name + '的认知身份';
+  const store = mount(hostSnapshot({ phase: 'setup', secretSeats: [{ id: 's1', presetRole, trueFaction: presetRole === 'Marionette' ? 'evil' : 'good', drunk: false, poisoned: false }],
+    setupChoices: [{ seat: 1, id: 'disguise', prompt, candidates: [disguise] }] }));
+  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '对局设置' }));
+  expect(screen.getByRole('button', { name: '随机预设角色' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: new RegExp(prompt) })).toBeNull();
   navigate('圆桌');
-  fireEvent.click(screen.getByRole('button', { name: '设置1号疯子认知角色' }));
-  fireEvent.click(screen.getByRole('button', { name: /^小恶魔：/ }));
-  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'roleChoice', id: 's1', key: 'disguise', text: 'Imp' }]);
+  fireEvent.click(screen.getByRole('button', { name: `设置1号${name}认知角色` }));
+  fireEvent.click(screen.getByRole('button', { name: option }));
+  expect(store.commands.filter(command => command.type !== 'tick')).toEqual([{ type: 'roleChoice', id: 's1', key: 'disguise', text: disguise }]);
 });
 
 it.each([true, false])('sets the Alchemist ability from the seat corner (compact=%s)', small => {

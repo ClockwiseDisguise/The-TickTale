@@ -14,6 +14,7 @@ import type { useRoomPanels } from '../room/useRoomPanels';
 import type { useRoomSelection } from '../selection/useRoomSelection';
 import { playerName } from '../text/playerName';
 import { useSeatNotes } from './useSeatNotes';
+import { seatRoleChoice } from './perceivedRole';
 import { regularSeats, travelerAt } from '../table-extras/table';
 
 interface AccessOptions {
@@ -209,9 +210,12 @@ export function useSeatManagement({ roomId, snapshot, access, panels, begin, dia
   function choosePerceivedRole(seat: Seat) {
     if (!host || !isPreparing(snapshot)) return;
     closeDialog('seat');
-    const choice = snapshot.setupChoices.find(item => item.seat === seat.number);
+    const choice = seatRoleChoice(snapshot, seat.number);
     if (choice) begin({ kind: 'roles', count: 1, eligible: choice.candidates, initialSelected: choice.value ? [choice.value] : [],
-      currentCandidates: state => state.setupChoices.find(item => item.seat === seat.number && item.id === choice.id)?.candidates ?? [],
+      currentCandidates: state => {
+        const current = seatRoleChoice(state, seat.number);
+        return current?.id === choice.id ? current.candidates : [];
+      },
       title: choice.prompt, finishOnPick: true,
       clearPreset: choice.optional && choice.value ? () => send({ type: 'roleChoice', id: seat.id, key: choice.id, text: '' }) : undefined,
       complete: ([role]) => { if (role) send({ type: 'roleChoice', id: seat.id, key: choice.id, text: role }); } },

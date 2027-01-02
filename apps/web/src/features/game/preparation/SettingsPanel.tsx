@@ -7,7 +7,7 @@ import type { ScriptDto } from '@ticktale/protocol';
 import { canEditAiSpeech, guestAiRestricted, isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { AskConfirm, PanelProps } from '../panels/types';
 import { PlayerSelection, RoleSelection } from '../selection/SelectionChoices';
-import { hasSeatRoleChoice } from '../seats/perceivedRole';
+import { isSeatRoleChoice } from '../seats/perceivedRole';
 import { FirstNightControl } from './FirstNightControl';
 import { AllocationCounts, SetupIssues, readyToDistribute } from './SetupFeedback';
 import { DeliveryDelayField } from './DeliveryDelayField';
@@ -103,8 +103,6 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
     if (live && hasPresets) confirm(t('随机预设角色'), '将覆盖已填写的角色和开局选择，是否继续？', apply);
     else apply();
   }
-  // 座位右上角已提供的角色选择不在设置面板重复。
-  const cornerChoiceSeats = snapshot.secretSeats.filter(secret => hasSeatRoleChoice(secret.presetRole)).map(secret => snapshot.seats.find(seat => seat.id === secret.id)?.number);
   const changeScript = (script: ScriptDto) => {
     const action = () => send({ type: 'script', script });
     if (hasPresets) confirm('更换剧本', '更换剧本将清空所有已预设角色，是否继续？', action);
@@ -136,7 +134,7 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
       {showSetup && <AllocationCounts snapshot={snapshot} />}
       {!locked && <OutsiderAdjustmentPills snapshot={snapshot} disabled={writeBlocked} send={send} />}
       {!locked && snapshot.canReserveMarionette && <MarionettePills reserved={snapshot.reservedMinion === 'marionette'} disabled={presetsDisabled} send={send} />}
-      {!locked && snapshot.setupChoices.filter(choice => !cornerChoiceSeats.includes(choice.seat)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
+      {!locked && snapshot.setupChoices.filter(choice => !isSeatRoleChoice(choice)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
     {!live && <><TimeConfigSection snapshot={snapshot} disabled={writeBlocked} send={send}
       statusText={locked ? t('自动保存') : t('分发时应用')}

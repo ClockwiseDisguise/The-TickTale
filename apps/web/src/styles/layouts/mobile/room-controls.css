@@ -78,6 +78,7 @@
 }
 .game-app .settings-panel .setup-preset-actions .setup-tool {
   min-height: 48px; padding: 6px; gap: 5px; border-radius: 8px;
+  text-decoration: none;
   border: 1px solid color-mix(in srgb, var(--metal) 32%, transparent);
   background: color-mix(in srgb, var(--metal) 8%, transparent);
 }

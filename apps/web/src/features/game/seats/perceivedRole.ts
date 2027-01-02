@@ -1,9 +1,11 @@
-/** 开局可选“自以为是”角色的身份：其设置项显示在座位环右上角，而不是对局设置面板。 */
-export function isPerceivedRole(roleId?: string) {
-  return roleId === 'Drunk' || roleId === 'Lunatic';
+import { isPreparing, isStoryteller, type RoomSnapshot } from '../model';
+
+/** 座位预设声明的认知身份和炼金术士配方在角标编辑。预留的爪牙名额没有座位。 */
+export function isSeatRoleChoice(choice: RoomSnapshot['setupChoices'][number]) {
+  return choice.kind !== 'seat' && (choice.id === 'disguise' || choice.id === 'ability');
 }
 
-/** Role choices edited through the existing seat-corner control. */
-export function hasSeatRoleChoice(roleId?: string) {
-  return isPerceivedRole(roleId) || roleId === 'Alchemist';
+export function seatRoleChoice(snapshot: RoomSnapshot, seat: number) {
+  if (!isStoryteller(snapshot) || !isPreparing(snapshot)) return;
+  return snapshot.setupChoices.find(item => item.seat === seat && isSeatRoleChoice(item));
 }
