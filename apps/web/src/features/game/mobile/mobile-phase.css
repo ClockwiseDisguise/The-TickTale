@@ -1,26 +1,12 @@
-.mobile-room-header__orb { display: none; }
-@media (max-width: 600px) {
-  .mobile-room-header__phase > span { display: inline-flex; align-items: center; gap: 3px; }
-  .mobile-room-header__orb { display: block; flex: none; }
-  html[data-theme] body .game-app[data-sky] .mobile-room-header .mobile-room-header__phase[data-period="night"] {
-    background: #19375f; border-color: #8db8e6; color: #e2f3ff;
-    --phase-light: #e2f3ff; --danger: #ffaca2;
-  }
-  html[data-theme] body .game-app[data-sky] .mobile-room-header .mobile-room-header__phase[data-period="day"] {
-    background: #ffe4a2; border-color: #cb8f32; color: #543012;
-    --phase-light: #543012; --danger: #982c1e;
-  }
-  .mobile-room-header__phase[data-period="day"] .mobile-room-header__orb { color: #a65309; }
-  .mobile-room-header:has(.voice-strip) .mobile-room-header__orb { width: 12px; height: 12px; }
-}
+.mobile-room-header:has(.voice-strip) .room-phase__orb { width: 12px; height: 12px; }
 /* In a private call the phase shares the title column with the room name. */
 @media (max-width: 420px) {
-  .game-app .mobile-room-header:has(.voice-private) .mobile-room-header__phase:is([data-period="day"], [data-period="night"]) {
+  .game-app .mobile-room-header:has(.voice-private) .room-phase:is([data-period="day"], [data-period="night"]) {
     justify-self: start; padding-inline: 4px; opacity: 1; word-spacing: -.18em;
   }
 }
 @media (max-width: 349px) {
-  .mobile-room-header:has(.voice-private) .mobile-room-header__phase:has(.game-clock) .mobile-room-header__orb { display: none; }
+  .mobile-room-header:has(.voice-private) .room-phase:has(.game-clock) .room-phase__orb { display: none; }
 }
 
 /* The room follows the visual viewport while a chat keyboard is open. */

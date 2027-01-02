@@ -142,6 +142,6 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
       {(!snapshot.journalStatus?.loading || snapshot.journal.length > 0) && <JournalList entries={snapshot.journal} seats={snapshot.seats} reader={{ storyteller: true, settlement: true }}
         includeEntry={live && !seat ? undefined : includeEntry} />}
     </section>}
-    <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>{guest ? '结束游客体验' : t('返回大厅')}</button></footer>
+    <footer className="settlement-footer"><button className="button button--secondary" onClick={leave}>{guest ? t('结束游客体验') : t('返回大厅')}</button></footer>
   </div>;
 }

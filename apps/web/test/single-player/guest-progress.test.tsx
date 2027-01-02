@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { SimulationState } from '@ticktale/protocol';
 import { GuestStorytellerPage } from '../../src/features/single-player/GuestStorytellerPage';
 import { mockResizeObserver } from '../fixtures/browser';
@@ -36,8 +36,8 @@ afterEach(() => {
 
 async function leave() {
   render(<GuestStorytellerPage />);
-  fireEvent.click(await screen.findByRole('button', { name: '更多设置' }));
-  fireEvent.click(button('退出对局'));
+  fireEvent.click(await screen.findByRole('button', { name: '菜单' }));
+  fireEvent.click(within(screen.getByRole('group', { name: '房间选项' })).getByRole('button', { name: '结束游客体验' }));
 }
 
 it('保留进度失败时留在当前对局，重试成功才返回首页', async () => {
@@ -70,12 +70,12 @@ it('重入时先显示非敏感摘要，继续后才加载工作台', async () =
   await screen.findByText('暗流涌动');
   expect(document.body.textContent).toContain('第 2 夜');
   expect(document.body.textContent).not.toContain('私密存档名');
-  expect(screen.queryByRole('button', { name: '更多设置' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '菜单' })).toBeNull();
   fireEvent.click(button('重新开始'));
   fireEvent.click(button('取消'));
   expect(request).toHaveBeenCalledTimes(1);
   fireEvent.click(button('继续上次对局'));
-  await screen.findByRole('button', { name: '更多设置' });
+  await screen.findByRole('button', { name: '菜单' });
   expect(JSON.parse(String(request.mock.calls[1]![1]!.body)).type).toBe('snapshot');
 });
 
@@ -94,25 +94,25 @@ it('摘要显示期间在另一个页面锁定后，继续进入时仍须解锁'
   fireEvent.click(await screen.findByRole('button', { name: '继续上次对局' }));
   fireEvent.click(await screen.findByRole('button', { name: '返回说书人' }));
   expect(screen.getByLabelText('本局解锁码')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: '更多设置' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '菜单' })).toBeNull();
 });
 
 it('上局过期时先提示，用户确认后才进入新局', async () => {
   request.mockResolvedValueOnce(json({ state, guestResumed: false, guestExpired: true }));
   render(<GuestStorytellerPage />);
   await screen.findByRole('heading', { name: '未找到上次进度' });
-  expect(screen.queryByRole('button', { name: '更多设置' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '菜单' })).toBeNull();
   fireEvent.click(button('开始新局'));
-  await screen.findByRole('button', { name: '更多设置' });
+  await screen.findByRole('button', { name: '菜单' });
 });
 
 it('保留后浏览器丢失凭据也会给出提示，浏览器标记不包含存档内容', async () => {
   request.mockImplementation(async () => json({ state, guestResumed: false, guestExpired: false }));
   const first = render(<GuestStorytellerPage />);
-  await screen.findByRole('button', { name: '更多设置' });
+  await screen.findByRole('button', { name: '菜单' });
   first.unmount();
   expect(localStorage.getItem('ticktale.guest.hasProgress')).toBe('1');
   render(<GuestStorytellerPage />);
   await screen.findByRole('heading', { name: '未找到上次进度' });
-  expect(screen.queryByRole('button', { name: '更多设置' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '菜单' })).toBeNull();
 });

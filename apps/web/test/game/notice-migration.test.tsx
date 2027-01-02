@@ -81,7 +81,7 @@ describe('room notices and toasts', () => {
     const rename = vi.fn().mockReturnValueOnce(pending);
     store.adapter.dispatch = command => { if (command.type === 'renameRoom') return rename(command.text); };
     render(<><ToastViewport /><GameRoom room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} /></>);
-    fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+    fireEvent.click(screen.getByRole('button', { name: '菜单' }));
     fireEvent.click(screen.getByRole('button', { name: '房间名称' }));
     const input = screen.getByRole('textbox', { name: '房间名称' });
     fireEvent.change(input, { target: { value: '新房间名称' } });

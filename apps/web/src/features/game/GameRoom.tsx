@@ -17,7 +17,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { Eye, Moon } from 'lucide-react';
 import { useLive } from '../single-player/live-storytelling/context';
 import { useGuestExit } from '../single-player/guest';
-import { GuestTour, SeatHistoryHint, TutorialButton, tutorialStep } from '../single-player/GuestGuide';
+import { GuestTour, SeatHistoryHint, tutorialStep } from '../single-player/GuestGuide';
 import { SeatHistoryDialog } from '../single-player/live-storytelling/SeatHistory';
 import { ACTIVE_ROOM_KEY } from '../../shared/types';
 import type { RoomEntry } from '../../shared/types';
@@ -126,7 +126,8 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   const canShowTutorial = simulation && active && snapshot.phase !== 'finished' && !live?.isShielded();
   const tour = canShowTutorial && tourIndex !== undefined ? tutorialStep(tourIndex, snapshot, tutorialMode) : undefined;
   const displayed = tour?.snapshot ?? snapshot;
-  const roomTitle = exitGuest ? (live ? '线下说书 · 游客' : '单人模拟 · 游客') : live ? t('线下说书') : snapshot.roomTitle ?? room.title;
+  const modeTitle = live ? t('线下说书') : t('单人模拟');
+  const roomTitle = exitGuest ? modeTitle + ' · ' + t('游客') : live || simulation ? modeTitle : snapshot.roomTitle ?? room.title;
   useEffect(() => {
     if (!hideHeader && active && snapshot.roomTitle) document.title = `${snapshot.roomTitle} · The TickTale`;
   }, [active, hideHeader, snapshot.roomTitle]);
@@ -169,7 +170,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     ? `ticktale.settlement-seen:${room.id}:${room.profile.id}:${snapshot.gameId}` : undefined;
   const panels = useRoomPanels({ snapshot, initialViewer: room.viewer, live: !!live, isCompactViewport, resultKey });
   const {
-    liveSettingsOpen, setLiveSettingsOpen, speechHost, preferSettings, setStaticTab, dynamicTab, setDynamicTab,
+    menuSettingsOpen, setMenuSettingsOpen, speechHost, preferSettings, setStaticTab, dynamicTab, setDynamicTab,
     mobileView, setMobileView, viewSettlement, showDynamic, showTable, dynamicPanel, scheduleFocus,
   } = panels;
   const access = useRoomMemberAccess({ room, snapshot, active, roomManagement, simulation, panels });
@@ -227,6 +228,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
 
   function leave() {
     if (exitGuest) return exitGuest();
+    if (simulation && !live) return onLeave();
     if (live) {
       if (snapshot.phase === 'finished') onLeave();
       else confirm(t('返回大厅'), '本局会继续保留，未提交的内容需重新录入。', onLeave);
@@ -254,7 +256,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     const preserveChat = isCompactViewport && dynamicTab === 'chat' && mobileView === 'dynamic';
     if (previousPhase.current !== snapshot.phase) {
       resetSelection();
-      if (snapshot.phase === 'finished') { setLiveSettingsOpen(false); viewSettlement(); setStaticTab('status'); setAvatars(false); }
+      if (snapshot.phase === 'finished') { setMenuSettingsOpen(false); viewSettlement(); setStaticTab('status'); setAvatars(false); }
       else if (!preserveChat) {
         if (snapshot.phase === 'night') setDynamicTab(host ? 'decisions' : 'role');
         if (snapshot.phase === 'day') setDynamicTab(host ? 'decisions' : snapshot.dayStage === 'chat' ? 'chat' : 'vote');
@@ -347,7 +349,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
             onStartGame={seats.startGame} canTakeStoryteller={storyteller.canTakeStoryteller} onTakeStoryteller={storyteller.onTakeStoryteller} />
           : host ? <SettingsPanel {...common} simulation={simulation} confirm={confirm} distribute={() => setDialog({ kind: 'distribution' })} notice={notice}
             onOpenSeats={selection ? undefined : openSeats} onOpenMembers={openAiPlayers}
-            onClose={liveSettingsOpen ? () => setLiveSettingsOpen(false) : undefined}
+            onClose={menuSettingsOpen ? () => setMenuSettingsOpen(false) : undefined}
             {...storyteller} />
           : speechHost && <div className="game-panel-body game-stack settings-panel">
             <StorytellerModeSection snapshot={snapshot} disabled={remoteWriteBlocked(snapshot)} send={send} {...storyteller} />
@@ -393,14 +395,13 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
 
   const startTutorial = canShowTutorial && !selection ? () => setTourIndex(0) : undefined;
   const tutorialHint = exitGuest ? {} : mobileAccount && { ownerId: mobileAccount.profile.id };
-  const grouped = !!live || (isCompactViewport && !simulation);
   const headerAction = live
     ? host && displayed.rolesDealt && displayed.phase !== 'finished' &&
       <button type="button" className="live-present" aria-haspopup="dialog" title="选择玩家展示信息"
         disabled={!!tour || live.busy || remoteWriteBlocked(snapshot)} onClick={() => openHistory()}>
         <Eye size={17} aria-hidden="true" />{t('展示')}
       </button>
-    : startTutorial && <TutorialButton start={startTutorial} mode={tutorialMode} ownerId={mobileAccount?.profile.id} />;
+    : null;
   const table = {
     snapshot: tableSnapshot,
     status: <SeatRing {...seats.ring} snapshot={tableSnapshot} avatars={avatars} seatView={seatView}
@@ -424,14 +425,12 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       header={{
         roomTitle, roomHeadingControl, account: hideHeader ? undefined : localAccount, mobileAccount, leave, headerAction,
         notice: atStart && dynamicTab === 'settings' && (!isCompactViewport || mobileView === 'dynamic') ? null : notice,
-        grouped,
         renderTitle: details => renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot), details),
         seatDisplay: {
-          showMenuLabel: isCompactViewport && grouped,
           avatars, onAvatarsChange: setAvatars, seatView, onSeatViewChange: setSeatView, seatCount: snapshot.seats.length,
-          liveActions: live ? {
-            shield: live.shield,
-            tutorialHint: preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected' ? tutorialHint : undefined,
+          simulationActions: simulation ? {
+            live: !!live, leaveLabel: exitGuest ? t('结束游客体验') : t('返回大厅'),
+            tutorialHint: live && preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected' ? tutorialHint : undefined,
             tutorial: startTutorial,
             restart: onRestart, restartDisabled: endBlocked, leave,
           } : undefined,

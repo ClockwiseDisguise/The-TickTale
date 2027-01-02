@@ -26,14 +26,14 @@ function mount(patch: Partial<StorytellerSnapshot>, compact = false) {
     state.liveDay = [{ self: { seat: 1, role: 'savant', alignment: 'good' } },
       { self: { seat: 2, role: 'artist', alignment: 'good' } }];
   }
-  const session = new SimulationSession(state, async () => ({ state }));
   const snapshot = hostSnapshot({ ...patch, rolesDealt: true, journalStatus: { loading: false, hasEarlier: true },
     journal: [journalEntry(2, { type: 'public.claim', seat: 2, claim: { type: 'statement', text: '钟楼记录' } })] });
   const store = snapshotStore(snapshot);
-  render(<LiveProvider session={session} state={state}>
+  const workspace = (state: SimulationState) => <LiveProvider session={new SimulationSession(state, async () => ({ state }))} state={state}>
     <GameRoom simulation room={room} adapterFactory={() => store.adapter} onLeave={() => {}} onProfile={() => {}} />
-  </LiveProvider>);
-  return { ...store, snapshot, game: state.snapshot.game };
+  </LiveProvider>;
+  const { rerender } = render(workspace(state));
+  return { ...store, snapshot, game: state.snapshot.game, setLocked: (liveLocked: boolean) => rerender(workspace({ ...state, liveLocked })) };
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
@@ -139,15 +139,14 @@ it('代录、裁定和结果共用一个弹窗，保留当前行动卡和私访�
   expect(screen.getByLabelText('提问内容')).toHaveProperty('value', '今天有人中毒吗？');
 });
 
-it('遮屏后不显示主持日志，解锁后仍停留在原选择', () => {
-  mount({ queue: [targetAction()] });
+it('交接锁定时不显示主持日志，解锁后仍停留在原选择', () => {
+  const { setLocked } = mount({ queue: [targetAction()] });
   fireEvent.click(button('选择 2 名玩家'));
   fireEvent.click(screen.getByRole('tab', { name: '全局日志' }));
   expect(journal().textContent).toContain('钟楼记录');
-  fireEvent.click(button('更多设置'));
-  fireEvent.click(button('暂停并遮屏'));
+  setLocked(true);
   expect(screen.getByRole('dialog', { name: '已遮屏' }).textContent).not.toContain('钟楼记录');
-  fireEvent.click(button('返回说书人'));
+  setLocked(false);
   expect(screen.queryByRole('dialog', { name: '全局日志' })).toBeNull();
   expect(button(/^2号，/)).toHaveProperty('disabled', false);
 });

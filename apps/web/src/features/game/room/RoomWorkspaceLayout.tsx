@@ -24,6 +24,7 @@ import type { useRoomSelection } from '../selection/useRoomSelection';
 import { playerName } from '../text/playerName';
 import { PrivateVoicePanel, VoiceBar } from '../voice/VoiceRoom';
 import { StaticSummary } from './StaticSummary';
+import { RoomPhaseBadge } from './RoomPhaseBadge';
 import type { StaticTab, useRoomPanels } from './useRoomPanels';
 
 const tableTabs = {
@@ -51,7 +52,6 @@ interface Props {
     leave(): void;
     headerAction?: ReactNode;
     notice?: ReactNode;
-    grouped: boolean;
     seatDisplay: ComponentProps<typeof SeatDisplaySettings>;
   };
   table: Record<StaticTab, ReactNode> & { snapshot: RoomSnapshot };
@@ -64,10 +64,10 @@ interface Props {
 
 export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclarationOpen, tour, panels, picker, header, table, actions, children }: Props) {
   const { t } = useCopy();
-  const { roomTitle, roomHeadingControl, account, mobileAccount, leave, headerAction, grouped } = header;
+  const { roomTitle, roomHeadingControl, account, mobileAccount, leave, headerAction } = header;
   const { chatUnread, storytellerHasPendingDecision } = actions;
   const {
-    live, isCompactViewport, liveSettingsOpen, setLiveSettingsOpen, speechHost, setStaticTab, dynamicTab,
+    live, isCompactViewport, menuSettingsOpen, openSettings, speechHost, setStaticTab, dynamicTab, requestedDynamicTab,
     mobileView, tabs, storytellerTabs, retainedTabs, showDynamic, showTable,
     staticPanel, dynamicPanel, staticContent, dynamicContent,
   } = panels;
@@ -83,11 +83,11 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   useEffect(() => { if (!journalEnabled) setJournalSource(undefined); }, [journalEnabled]);
   const openSelectionJournal = journalEnabled && selection ? () => setJournalSource(selection.title) : undefined;
   const copy = useCopy();
-  const backLabel = exitGuest ? '结束游客体验' : t('返回大厅');
+  const backLabel = exitGuest ? t('结束游客体验') : t('返回大厅');
   const panelId = useId();
   const displayed = tour?.snapshot ?? snapshot;
   const activeMobileView = tour ? tour.table ? 'table' : 'dynamic'
-    : liveSettingsOpen ? 'dynamic' : selection && !publicDeclarationOpen ? 'table' : mobileView;
+    : menuSettingsOpen ? 'dynamic' : selection && !publicDeclarationOpen ? 'table' : mobileView;
   const staticHidden = isCompactViewport && activeMobileView !== 'table';
   const dynamicHidden = isCompactViewport && activeMobileView !== 'dynamic';
   // 分发后两页共用同一段首夜提示，互切时不重复淡入。
@@ -96,9 +96,9 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   usePanelMotion(staticContent, staticHidden ? null : staticTab);
   usePanelMotion(dynamicContent, dynamicHidden ? null : sharedFirstNight ? 'first-night' : dynamicTab);
   const mobilePanelClass = (inactive: boolean) => isCompactViewport ? inactive ? ' game-box--mobile-hidden' : ' game-box--mobile-active' : '';
-  const staticOrder: StaticTab[] = isCompactViewport ? ['status', 'script', 'members'] : ['status', 'members', 'script'];
+  const staticOrder: StaticTab[] = ['status', 'script', 'members'];
   const shownTabs = tabs.filter(tab => !isCompactViewport || snapshot.viewer !== 'spectator' || ['vote', 'chat', 'logs', 'settlement'].includes(tab.id));
-  if (liveSettingsOpen) shownTabs.push({ id: 'settings', name: t('对局设置') });
+  if (menuSettingsOpen && !shownTabs.some(tab => tab.id === 'settings')) shownTabs.push({ id: 'settings', name: t('对局设置') });
   const selectionNames = showSelectionDock && selection ? selection.selected.map(id => {
     if (selection.kind === 'roles') return roleById(id)?.name ?? snapshot.roles.find(role => role.id === id)?.name ?? id;
     const seat = snapshot.seats.find(item => item.id === id);
@@ -112,11 +112,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
       notify((copy.english ? 'Copy failed. Copy the room code manually: ' : copy.label('复制失败，请手动复制房间号：')) + room.id, 'error');
     }
   }
-  const openSettings = () => {
-    if (live && snapshot.phase !== 'setup') setLiveSettingsOpen(true);
-    else showDynamic('settings');
-  };
-  const canOpenHeaderSettings = (host || snapshot.storytellerKind === 'ai' || speechHost) && !(live && selection);
+  const canOpenHeaderSettings = (host || snapshot.storytellerKind === 'ai' || speechHost) && !selection && !tour;
   const roomStatus = <span className={`room-status${snapshot.network.connection !== 'connected' ? ' room-status--offline' : ''}`}
     role="status" title={t('重连后将自动同步最新对局状态。')}><i aria-hidden="true" />
     {snapshot.network.connection === 'connected' ? t('已连接') : snapshot.network.connection === 'connecting' ? t('正在连接') : t('连接中断，正在重连')}
@@ -134,7 +130,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
   const customTitle = header.renderTitle?.(isCompactViewport ? mobileDetails : undefined);
   const mobileLive = live && isCompactViewport;
   const settings = <SeatDisplaySettings {...header.seatDisplay}
-    gameSettings={grouped && canOpenHeaderSettings ? {
+    gameSettings={canOpenHeaderSettings ? {
       label: snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : t('对局设置'), open: openSettings,
     } : undefined}
     accountMenu={mobileLive && mobileAccount && <AccountMenu {...mobileAccount} />} />;
@@ -146,19 +142,17 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     {active && (isCompactViewport ? <MobileRoomHeader title={exitGuest && live ? t('线下说书') : roomTitle} snapshot={displayed} now={now} hideClock={!!live}
       control={live ? <button type="button" className="icon-button mobile-room-header__back back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={19} /></button> : roomHeadingControl}
       customTitle={customTitle} details={mobileDetails} settings={<>{headerAction}<VoiceBar mobile />{settings}</>}
-      onOpenRoomSettings={!grouped && canOpenHeaderSettings ? openSettings : undefined}
-      roomSettingsActive={displayedTab === 'settings' && activeMobileView === 'dynamic'}
       account={live ? undefined : mobileAccount ?? account} onLeave={leave} blocked={publicDeclarationOpen} />
       : account && <div inert={publicDeclarationOpen}><AppHeader {...account} onHome={leave} /></div>)}
 
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
-          <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}{!live && settings}</span></div>
+          <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}</span></div>
         </div>
         <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
         <div className="room-heading__meta">
-          {live ? <>{roomMeta}{headerAction}{settings}</> : <>{headerAction}{roomMeta}</>}
+          {roomMeta}<RoomPhaseBadge snapshot={displayed} />{headerAction}{settings}
         </div>
       </div>}
       {header.notice}
@@ -207,10 +201,11 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
             <div className="game-dynamic-view"><GuestTourPanel scene={tour.scene} snapshot={tour.snapshot} room={room} /></div>
           </div>}
           <div ref={dynamicContent} hidden={!!tour} className="game-box__content" id={`${panelId}-dynamic`} role="tabpanel"
-            aria-labelledby={isCompactViewport || liveSettingsOpen ? undefined : `${panelId}-tab-${dynamicTab}`}
-            aria-label={isCompactViewport || liveSettingsOpen ? shownTabs.find(tab => tab.id === dynamicTab)?.name : undefined}>
+            aria-labelledby={isCompactViewport || menuSettingsOpen ? undefined : `${panelId}-tab-${dynamicTab}`}
+            aria-label={isCompactViewport || menuSettingsOpen ? shownTabs.find(tab => tab.id === dynamicTab)?.name : undefined}>
             {/* 保留已访问的移动面板和聊天室，切换视图不丢失输入、草稿和滚动位置。 */}
-            {shownTabs.filter(tab => tab.id === dynamicTab || (tab.id === 'settings' && speechHost)
+            {shownTabs.filter(tab => tab.id === dynamicTab || (menuSettingsOpen && tab.id === requestedDynamicTab)
+              || (tab.id === 'settings' && speechHost)
               || retainedTabs.includes(tab.id) || (isCompactViewport && tab.id === 'chat'))
               .map(tab => <div key={tab.id} className={`game-dynamic-view${tab.id === 'chat' ? ' game-dynamic-view--chat' : ''}`}
                 hidden={tab.id !== dynamicTab}>{actions.render(tab.id, active && !publicDeclarationOpen && !dynamicHidden && tab.id === dynamicTab)}</div>)}

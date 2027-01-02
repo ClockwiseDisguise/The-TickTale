@@ -25,10 +25,6 @@ html[data-theme] body .game-app[data-sky] .game-tabs.motion-tabs > button[aria-s
 html[data-theme] body .game-app[data-sky] :is(.game-box__heading:has(.motion-tabs), .mobile-room-nav) {
   background: var(--sheet); border-color: var(--compact-rule); --muted: var(--ink2); --gold-bright: var(--hot);
 }
-html[data-theme] body .game-app[data-sky] .mobile-room-header > .icon-button:is(.is-active, :hover),
-html[data-theme] body .game-app[data-sky] .mobile-room-header .table-config > .icon-button:is([aria-expanded="true"], :hover) {
-  color: var(--frame-ink); background: color-mix(in srgb, var(--frame-ink) 14%, transparent);
-}
 .settings-layout .settings-navigation { background: var(--panel-surface, var(--surface-tint)); border-radius: 7px 7px 0 0; }
 .mobile-room-nav > button[aria-current=page] { font-weight: 500; }
 .account-main .account-page-header { margin-block: 0 10px; }

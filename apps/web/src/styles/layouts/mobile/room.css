@@ -171,22 +171,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   padding: 4px 8px;
   font-size: .75rem;
 }
-.mobile-room-header__phase {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-soft);
-  color: var(--text);
-  font-size: .75rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-.mobile-room-header__phase .game-clock > strong { font: inherit; font-weight: 600; }
+.room-phase .game-clock > strong { font: inherit; font-weight: 600; }
 .mobile-room-header .account-menu--compact { flex: none; }
 .mobile-room-header .account-menu__trigger { min-width: 36px; min-height: 36px; justify-content: center; }
 .mobile-room-header .account-menu__trigger .avatar { max-width: 26px; max-height: 26px; }
@@ -393,7 +378,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   }
   .mobile-selection-dock { padding-block: 3px; }
   .mobile-room-header__info h1 { font: 500 .9375rem/1.4 var(--font-body); }
-  .mobile-room-header__phase .game-clock > strong, .game-app .game-clock > strong { font-weight: 500; }
+  .room-phase .game-clock > strong, .game-app .game-clock > strong { font-weight: 500; }
   .game-box__heading .game-tabs--table > button {
     min-height: var(--mobile-button-height); font-size: .875rem; letter-spacing: .04em;
   }
@@ -617,7 +602,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 359px) {
   .mobile-room-header { padding-left: max(6px, env(safe-area-inset-left, 0px)); padding-right: max(6px, env(safe-area-inset-right, 0px)); gap: 3px; }
   .mobile-room-header__identity { gap: 2px; }
-  .mobile-room-header__phase { padding-inline: 4px; gap: 4px; }
+  .room-phase { padding-inline: 4px; gap: 4px; }
   .mobile-room-header__info h1 { font-size: .875rem; }
   .game-panel-summary { gap: 3px 8px; }
 }

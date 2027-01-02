@@ -27,10 +27,12 @@ export function LiveSaveTitle({ onSwitch, ...props }: Props) {
   const disabled = props.blocked || live.busy || live.isShielded();
   return <>
     <h1 className="live-save-title"><button type="button" aria-haspopup="dialog"
-      aria-label={`${props.current.name} 切换存档`}
+      aria-label={`${props.current.name} ${t('切换存档')}`}
       title={props.current.name} disabled={disabled} onClick={() => setOpen(true)}>
       <span className="live-save-name">{props.current.name}</span>
-      <span className="live-save-switch"><FolderOpen size={15} aria-hidden="true" />{t('切换存档')}</span>
+      <span className="live-save-switch"><FolderOpen size={15} aria-hidden="true" />
+        <span>{t('切换存档')}</span><span className="live-save-short">{t('存档')}</span>
+      </span>
     </button></h1>
     {open && !live.isShielded() && createPortal(
       <div className="live-save-dialog">

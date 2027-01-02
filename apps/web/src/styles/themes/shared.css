@@ -180,7 +180,7 @@ html[data-theme=light] .clock-dial__texture{opacity:.32}
 html[data-theme=light] .clock-dial__hand{color:#28353b}
 html[data-theme=light] .clock-focus{ text-shadow:0 1px 4px #fbf4e1,0 0 12px #fbf4e1 }
 html body .account-main .friends-workspace{background:var(--surface-tint);border:0}
-html body .game-app[data-sky] .mobile-room-header :is(.mobile-room-header__phase,.mobile-room-header__popover){background:var(--frame-raised);--phase-light:var(--frame-ink);color:var(--frame-ink)}
+html body .game-app[data-sky] .mobile-room-header .mobile-room-header__popover{background:var(--frame-raised);--phase-light:var(--frame-ink);color:var(--frame-ink)}
 html body .game-app[data-sky] .mobile-room-header .table-config__popover{--text:var(--ink1);--muted:var(--ink2);--gold:var(--metal);--gold-bright:var(--hot);--line:var(--tone-line)}
 html body .game-app[data-sky] :is(.game-tab-dot,.action-deck__badge){background:#a63e32;color:white}
 html body .game-app[data-sky] .game-empty p{text-wrap:balance}

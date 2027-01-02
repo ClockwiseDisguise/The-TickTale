@@ -27,13 +27,10 @@
 .live-present:enabled:hover { border-color: currentColor; }
 .live-present:enabled:active { opacity: .75; }
 .live-present:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
-.single-player-layout[data-live="true"] .mobile-room-header__identity { flex: 0 1 auto; }
-.single-player-layout[data-live="true"] .mobile-room-header__phase { margin-right: auto; }
 .single-player-layout[data-live="true"] .mobile-room-header .live-present {
   color: var(--gold-bright);
 }
 @media (min-width: 380px) {
-  .single-player-layout[data-live="true"] .mobile-room-header { gap: 10px; }
   .single-player-layout[data-live="true"] .mobile-room-header .live-present { padding-inline: 11px; }
 }
 

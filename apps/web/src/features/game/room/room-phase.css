@@ -1,0 +1,27 @@
+.room-phase {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--frame-raised);
+  color: var(--frame-ink);
+  --phase-light: var(--frame-ink);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.room-phase > span { display: inline-flex; align-items: center; gap: 3px; }
+.room-phase__orb { flex: none; }
+.room-phase[data-period="night"] {
+  background: #19375f; border-color: #8db8e6; color: #e2f3ff;
+  --phase-light: #e2f3ff; --danger: #ffaca2;
+}
+.room-phase[data-period="day"] {
+  background: #ffe4a2; border-color: #cb8f32; color: #543012;
+  --phase-light: #543012; --danger: #982c1e;
+}
+.room-phase[data-period="day"] .room-phase__orb { color: #a65309; }

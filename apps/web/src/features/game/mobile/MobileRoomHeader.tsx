@@ -1,24 +1,23 @@
 import { useCopy } from '../../../shared/i18n';
 import type { RoomTime } from '../roomTime';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ArrowLeft, MoonStar, Sun } from 'lucide-react';
-import { DoorClosedCog } from '../../../shared/ui/icons';
+import { ArrowLeft } from 'lucide-react';
 import { AccountMenu, type AccountMenuProps } from '../../../app/shell/AppHeader';
 import type { RoomSnapshot } from '../model';
 import { Clock } from '../panels/Clock';
-import { phaseDeadline, phaseLabel } from '../room/phaseLabel';
+import { phaseDeadline } from '../room/phaseLabel';
+import { RoomPhaseBadge } from '../room/RoomPhaseBadge';
 
-export function MobileRoomHeader({ title, customTitle, snapshot, now, control, details, settings, account, onLeave, blocked, onOpenRoomSettings, roomSettingsActive, hideClock }: {
+export function MobileRoomHeader({ title, customTitle, snapshot, now, control, details, settings, account, onLeave, blocked, hideClock }: {
   title: string; customTitle?: ReactNode; snapshot: RoomSnapshot; now: RoomTime; control?: ReactNode; details: ReactNode; settings: ReactNode;
   account?: AccountMenuProps; onLeave(): void; blocked: boolean;
-  onOpenRoomSettings?(): void; roomSettingsActive?: boolean; hideClock?: boolean;
+  hideClock?: boolean;
 }) {
   const { t } = useCopy();
   const info = useRef<HTMLDetailsElement>(null);
   const summary = useRef<HTMLElement>(null);
   const disconnected = snapshot.network.connection !== 'connected';
   const deadline = phaseDeadline(snapshot);
-  const PhaseIcon = snapshot.phase === 'night' ? MoonStar : snapshot.phase === 'day' ? Sun : null;
   const offline = disconnected && <i role="status" aria-label={t('服务器连接未就绪')} className="mobile-room-header__offline" />;
   useEffect(() => {
     function closeOutside(event: PointerEvent) {
@@ -45,15 +44,10 @@ export function MobileRoomHeader({ title, customTitle, snapshot, now, control, d
         <div className="mobile-room-header__popover">{details}</div>
       </details>}
     </div>
-    <div className="mobile-room-header__phase" data-period={snapshot.phase}>
-      <span>{PhaseIcon && <PhaseIcon className="mobile-room-header__orb" size={14} aria-hidden="true" />}{phaseLabel(snapshot)}</span>
+    <RoomPhaseBadge snapshot={snapshot}>
       {!hideClock && snapshot.phase !== 'finished' && !snapshot.manualProgression && (deadline !== undefined || snapshot.paused || disconnected) && <Clock compact deadline={deadline} now={now} paused={snapshot.paused} disconnected={disconnected} />}
-    </div>
+    </RoomPhaseBadge>
     {settings}
-    {onOpenRoomSettings && <button type="button" className={`icon-button${roomSettingsActive ? ' is-active' : ''}`}
-      aria-label={snapshot.storytellerKind === 'ai' ? 'AI 主持设置' : t('对局设置')}
-      aria-pressed={roomSettingsActive}
-      onClick={onOpenRoomSettings}><DoorClosedCog size={18} aria-hidden="true" /></button>}
     {account && <AccountMenu {...account} compact />}
   </header>;
 }

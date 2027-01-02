@@ -48,7 +48,7 @@ it('lets an online guest host use temporary scripts, room controls and chat with
   await screen.findByText('消息记录');
   expect(request).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '菜单' }));
   fireEvent.click(screen.getByRole('button', { name: '邀请与准入' }));
   const invite = within(screen.getByRole('dialog', { name: `邀请同伴 · ${room.id}` }));
   await invite.findByRole('img', { name: '邀请二维码' });

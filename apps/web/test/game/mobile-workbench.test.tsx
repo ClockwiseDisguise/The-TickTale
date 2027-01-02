@@ -414,6 +414,18 @@ it('preserves an unsent chat draft through navigation and the desktop breakpoint
   expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: '发给大群聊' }).value).toBe('尚未发送的线索');
 });
 
+it('returns to the previous panel and keeps unsent text after opening game settings from the menu', async () => {
+  mount(hostSnapshot({ phase: 'night', rolesDealt: true }));
+  navigate('聊天');
+  fireEvent.click(within(screen.getByRole('navigation', { name: '对话列表' })).getByRole('button', { name: '进入对话：大群聊' }));
+  const draft = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: '发给大群聊' });
+  fireEvent.change(draft, { target: { value: '待确认' } });
+  fireEvent.click(screen.getByRole('button', { name: '菜单' }));
+  fireEvent.click(screen.getByRole('button', { name: '对局设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '关闭对局设置' }));
+  expect(screen.getByRole('textbox', { name: '发给大群聊' })).toHaveProperty('value', '待确认');
+});
+
 it('keeps seat edits local until confirmed and sends a single time change from the dialog', () => {
   const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: false });
   const { commands } = mount(snapshot);

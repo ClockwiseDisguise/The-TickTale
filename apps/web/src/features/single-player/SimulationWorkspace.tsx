@@ -122,7 +122,7 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
   const currentActor = state.actors.find(actor => actor.id === selectedActorId);
   // Selection changes before the new actor's private snapshot has arrived.
   const switching = currentActor?.seat != null && state.snapshot.game && state.snapshot.game.self?.seat !== currentActor.seat;
-  const roomHeadingControl = <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? t('关闭侧边控制栏') : t('打开侧边控制栏')} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><span aria-hidden="true" /><span aria-hidden="true" /></button>;
+  const roomHeadingControl = <button ref={controlsToggle} type="button" className="single-player-controls-toggle" aria-label={controlsOpen ? t('关闭侧边控制栏') : t('打开侧边控制栏')} aria-controls={controlsId} aria-expanded={controlsOpen} onClick={() => setControlsOpen(true)}><Users size={19} aria-hidden="true" /></button>;
   const account: AccountMenuProps | undefined = owner && {
     profile: owner,
     onProfile: () => { navigateView({ accountPage: 'profile' }, '#profile'); },
@@ -140,8 +140,8 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
       {controlsOpen && <button type="button" className="single-player-controls-backdrop" aria-label={t('关闭侧边控制栏')} tabIndex={-1} onClick={() => setControlsOpen(false)} />}
       {!live && <aside ref={controlsRef} id={controlsId} className="single-player-controls" aria-label={t('单人模拟控制')} role={compact && controlsOpen ? 'dialog' : undefined} aria-modal={compact && controlsOpen ? true : undefined} aria-hidden={compact && !controlsOpen ? true : undefined} inert={compact && !controlsOpen} onKeyDown={handleControlsKeyDown}
         onTransitionEnd={event => { if (controlsOpen && event.target === event.currentTarget && !controlsRef.current?.contains(document.activeElement)) controlsClose.current?.focus({ preventScroll: true }); }}>
-        <button ref={controlsClose} type="button" className="icon-button single-player-controls-close" aria-label={t('关闭侧边控制栏')} onClick={() => setControlsOpen(false)}><X size={20} /></button>
-        <div className="single-player-heading"><div className="single-player-title-row"><button type="button" className="single-player-back back-button" onClick={onLeave} aria-label={t('返回大厅')}><ArrowLeft size={16} /></button><h1>{t('单人模拟')}</h1></div><p>{t('配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。')}</p>
+        {compact && <button ref={controlsClose} type="button" className="icon-button single-player-controls-close" aria-label={t('关闭侧边控制栏')} onClick={() => setControlsOpen(false)}><X size={20} /></button>}
+        <div className="single-player-heading"><div className="single-player-title-row">{compact && <button type="button" className="single-player-back back-button" onClick={onLeave} aria-label={owner ? t('返回大厅') : t('结束游客体验')}><ArrowLeft size={16} /></button>}<h1>{t('单人模拟')}</h1></div><p>{t('配置魔典、切换玩家视角，演练行动与裁决。演练对局不计入正式战绩。')}</p>
           {!owner && compact && <p>游客进度仅限当前浏览器，24 小时无操作后清除。</p>}</div>
         <section className="single-player-identities" aria-labelledby="simulation-identities-heading"><h2 id="simulation-identities-heading"><Users size={16} />{t('切换身份')}<span>{state.actors.length}</span></h2><div className="single-player-actor-list">{state.actors.map(actor => {
           const pending = switching ? 0 : state.tasks.filter(task => !task.hideActor && task.actorId === actor.id).length;
@@ -156,8 +156,8 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
         {state.actors.filter(actor => live ? actor.id === state.hostId : actor.id === selectedActorId || visited.has(actor.id)).map(actor => <div key={`${state.id}:${actor.id}`} hidden={actor.id !== selectedActorId || restarting} className="single-player-identity-panel">
           <ActorRoom session={session} state={state} actor={actor} active={actor.id === selectedActorId && !restarting}
             focus={focus?.actorId === actor.id ? focus.key : undefined} focusTab={focus?.actorId === actor.id ? focus.panel : undefined}
-            onLeave={onLeave} onSwitch={onSwitch} roomHeadingControl={!live && actor.id === selectedActorId && !restarting ? roomHeadingControl : undefined}
-            onRestart={live ? () => setRestartOpen(true) : undefined} mobileAccount={account} />
+            onLeave={onLeave} onSwitch={onSwitch} roomHeadingControl={compact && !live && actor.id === selectedActorId && !restarting ? roomHeadingControl : undefined}
+            onRestart={() => setRestartOpen(true)} mobileAccount={account} />
         </div>)}
       </div>
     </div>

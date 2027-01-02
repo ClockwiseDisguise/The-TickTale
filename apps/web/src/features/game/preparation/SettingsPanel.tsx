@@ -118,7 +118,7 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
     <Users size={17} aria-hidden="true" /><span>{t('点击座位预设角色')}</span><ChevronRight size={16} aria-hidden="true" />
   </button>;
   return <div className="game-panel-body game-stack settings-panel">
-    {onClose ? <div className="section-heading"><h2>{t('对局设置')}</h2><button className="icon-button" aria-label="关闭对局设置" onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">{t('对局设置')}</h2>}
+    {onClose ? <div className="section-heading"><h2>{t('对局设置')}</h2><button className="icon-button" aria-label={t('关闭对局设置')} onClick={onClose}><X size={18} /></button></div> : <h2 className="sr-only">{t('对局设置')}</h2>}
     <StorytellerModeSection snapshot={snapshot} disabled={writeBlocked} send={send}
       canTakeStoryteller={canTakeStoryteller} canUseAiStoryteller={canUseAiStoryteller}
       onTakeStoryteller={onTakeStoryteller} onUseAiStoryteller={onUseAiStoryteller} />
@@ -128,7 +128,7 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
       {(!locked || !compact) && <div className="button-row">
         <SeatCountField onDirty={setSeatsDirty} count={seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
         {compact ? <div className="setup-preset-actions">{randomPreset}{manualPreset}</div>
-          : <>{manualPreset}{randomPreset}</>}
+          : <>{randomPreset}{manualPreset}</>}
       </div>}
       {!locked && onOpenMembers && <AiPlayersLink snapshot={snapshot} onOpen={onOpenMembers} disabled={seatsDirty} />}
       {showSetup && <AllocationCounts snapshot={snapshot} />}

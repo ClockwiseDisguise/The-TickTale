@@ -103,7 +103,7 @@
 .live-save-title button:is(:hover,:focus-visible):enabled .live-save-switch {
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
-div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
+div.mobile-room-header__info { display: flex; flex: 1; align-items: center; gap: 5px; container: save-title / inline-size; }
 .mobile-room-header__info .live-save-title { max-width: 100%; }
 .mobile-room-header__info .live-save-title button {
   flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
@@ -112,8 +112,17 @@ div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
 .mobile-room-header__info .live-save-switch {
   max-width: 100%; gap: 3px; background: transparent; padding: 0; font-size: .75rem; line-height: 1.2;
 }
+.live-save-short { display: none; }
+@container save-title (max-width: 6rem) {
+  .live-save-switch span:first-of-type { display: none; }
+  .live-save-switch .live-save-short { display: inline; }
+}
+@container save-title (max-width: 3.25rem) {
+  .live-save-switch svg { display: none; }
+}
 .room-options__account .account-menu__trigger { width: 100%; justify-content: flex-start; color: var(--text); min-height: 44px; }
 .room-options__account .account-menu__trigger:is(:hover,:focus-visible,[aria-expanded=true]) { background: var(--surface-soft); }
+.room-options__account .account-menu__avatar .avatar { display: none; }
 .room-options__account .account-menu__name { display: block; }
 .room-options__account .account-menu__trigger > svg { margin-left: auto; }
 .room-options__account .account-menu__panel { position: static; width: 100%; max-height: none; box-shadow: none; }
@@ -193,10 +202,8 @@ div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
   .single-player-controls-toggle {
     display: flex;
     flex-shrink: 0;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 5px;
     position: relative;
     width: 36px;
     height: 36px;
@@ -208,7 +215,6 @@ div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
   }
   .single-player-controls-toggle::after { position: absolute; inset: -4px; content: ''; }
   .single-player-controls-toggle:is(:hover, :focus-visible) { color: var(--gold-bright); }
-  .single-player-controls-toggle span { width: 18px; height: 1.5px; border-radius: 1px; background: currentColor; }
   .single-player-controls {
     position: fixed;
     inset: 0 auto 0 0;

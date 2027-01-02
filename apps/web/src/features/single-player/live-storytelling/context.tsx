@@ -25,7 +25,6 @@ export interface LiveControls {
   group(answers: Answers): Promise<void>;
   focus(tab: Destination): void;
   focusRequest?: { tab: Destination; key: number };
-  shield(): void;
   isShielded(): boolean;
   read(seat: number): Promise<Presentation[]>;
   showBook(content: Presentation): void;
@@ -93,7 +92,7 @@ export function LiveProvider({ session, state, children }: { session: Simulation
   const read = useCallback<LiveControls['read']>(async seat =>
     readPresentation(seat, await request({ type: 'reveal', seat })), [request]);
   const controls: LiveControls = {
-    state, busy, shield, isShielded, act, focusRequest, shownDeliveries,
+    state, busy, isShielded, act, focusRequest, shownDeliveries,
     rewindVersion: session.getSnapshot().rewindVersion,
     undo: async (step, expectedVersion) => {
       const { state: restored } = await request({ type: 'undo', step, expectedVersion });

@@ -13,21 +13,22 @@ interface Options {
   resultKey: string | undefined;
 }
 
-function defaultStorytellerTab(snapshot: RoomSnapshot, live: boolean): RoomTab {
+function defaultStorytellerTab(snapshot: RoomSnapshot): RoomTab {
   if (snapshot.phase === 'day' && snapshot.dayStage === 'chat') return 'decisions';
-  if (!live || snapshot.phase === 'setup') return 'settings';
+  if (snapshot.phase === 'setup') return 'settings';
   if (snapshot.phase === 'finished') return 'settlement';
   return snapshot.phase === 'day' ? 'vote' : 'decisions';
 }
 
 export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport, resultKey }: Options) {
   const host = isStoryteller(snapshot);
-  const [settingsOpen, setLiveSettingsOpen] = useState(false);
-  const liveSettingsOpen = live && settingsOpen;
+  const [settingsOpen, setMenuSettingsOpen] = useState(false);
+  const menuSettingsOpen = settingsOpen && host && snapshot.phase !== 'setup';
+  useEffect(() => { if (!menuSettingsOpen) setMenuSettingsOpen(false); }, [menuSettingsOpen]);
   const [requestedStaticTab, setStaticTab] = useState<StaticTab>('status');
   const speechHost = canEditAiSpeech(snapshot);
   const aiHostSettings = snapshot.storytellerKind === 'ai' && snapshot.isRoomHost;
-  const defaultTab: RoomTab = host ? defaultStorytellerTab(snapshot, live) : 'role';
+  const defaultTab: RoomTab = host ? defaultStorytellerTab(snapshot) : 'role';
   const [requestedDynamicTab, setDynamicTab] = useState<RoomTab>(() => {
     if (snapshot.phase === 'finished') return 'settlement';
     if (host) return defaultTab;
@@ -37,7 +38,7 @@ export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport
     if (snapshot.viewer === 'spectator' && (snapshot.extras?.canRequest || snapshot.extras?.requested)) return 'table';
     return snapshot.phase === 'setup' && initialViewer !== 'storyteller' && !snapshot.isRoomHost ? 'table' : 'dynamic';
   });
-  const dynamicTab = liveSettingsOpen ? 'settings' : isCompactViewport && snapshot.viewer === 'spectator' && !['vote', 'chat', 'logs', 'settlement'].includes(requestedDynamicTab) ? 'vote' : requestedDynamicTab;
+  const dynamicTab = menuSettingsOpen ? 'settings' : isCompactViewport && snapshot.viewer === 'spectator' && !['vote', 'chat', 'logs', 'settlement'].includes(requestedDynamicTab) ? 'vote' : requestedDynamicTab;
   const [retainedTabs, setRetainedTabs] = useState<RoomTab[]>([]);
   useEffect(() => {
     if (isCompactViewport || live) setRetainedTabs(previous => previous.includes(dynamicTab) ? previous : [...previous, dynamicTab]);
@@ -54,7 +55,7 @@ export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport
   else if (!host && speechHost) availableTabs.push({ id: 'settings', name: '对局设置' });
   if (snapshot.phase === 'finished') availableTabs.unshift({ id: 'settlement', name: '本局结算' });
   const tabs = live ? liveRoomTabs(snapshot).flatMap(id => availableTabs.filter(tab => tab.id === id)) : availableTabs;
-  const visibleDynamicTab = tabs.some(tab => tab.id === (liveSettingsOpen ? requestedDynamicTab : dynamicTab));
+  const visibleDynamicTab = tabs.some(tab => tab.id === (menuSettingsOpen ? requestedDynamicTab : dynamicTab));
   useEffect(() => {
     if (resultKey) viewSettlement();
     else if (preferSettings) setDynamicTab(host ? defaultTab : 'settings');
@@ -82,20 +83,24 @@ export function useRoomPanels({ snapshot, initialViewer, live, isCompactViewport
   }
   useEffect(() => cancelFocus, [cancelFocus]);
 
+  function openSettings() {
+    if (!host || snapshot.phase === 'setup') return showDynamic('settings');
+    if (dynamicTab !== 'settings' || (isCompactViewport && mobileView === 'table')) setMenuSettingsOpen(true);
+  }
   function showDynamic(tab: RoomTab) {
-    setLiveSettingsOpen(false);
+    setMenuSettingsOpen(false);
     setDynamicTab(tab);
     setMobileView('dynamic');
   }
   function showTable(tab?: StaticTab) {
-    setLiveSettingsOpen(false);
+    setMenuSettingsOpen(false);
     if (tab) setStaticTab(tab);
     setMobileView('table');
   }
 
   return {
-    live, isCompactViewport, liveSettingsOpen, setLiveSettingsOpen, speechHost, preferSettings,
-    requestedStaticTab, setStaticTab, dynamicTab, setDynamicTab, mobileView, setMobileView,
+    live, isCompactViewport, menuSettingsOpen, setMenuSettingsOpen, speechHost, preferSettings,
+    requestedStaticTab, setStaticTab, dynamicTab, setDynamicTab, requestedDynamicTab, openSettings, mobileView, setMobileView,
     tabs, defaultTab, storytellerTabs, retainedTabs, viewSettlement, showDynamic, showTable,
     staticPanel, dynamicPanel, staticContent, dynamicContent, scheduleFocus, cancelFocus,
   };
