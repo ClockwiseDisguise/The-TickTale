@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {createGameEngine, randomSetupPresets, setupRequirements, validateSetup, type CharacterPlugin, type GameId, type RandomSource} from '@ticktale/core';
+import {createGameEngine, randomSetupPresets, setupRequirements, statusOf, validateSetup, type CharacterPlugin, type GameId, type RandomSource} from '@ticktale/core';
 import {createStubDecisionGateway} from '@ticktale/core/testing';
 import {officialInteractions} from '../src/interactions/index.js';
 import {makeRegistry} from '../../core/test/night-test-kit.js';
@@ -81,6 +81,20 @@ it.each([['godfather', -1, 0], ['godfather', 1, 2], ['xaan', undefined, 2]] as c
       outsiderChoices: adjustment === undefined ? new Map() : new Map([[1, adjustment]]) },
     { registry: makeRegistry(pool) }).issues).toEqual([]);
   });
+it('炼金术士获得限，首夜自毒延续至白天，其他镇民的毒随来源失效而暂停', async () => {
+  const pool = [...roles, xaan, { id: 'outsider', team: 'outsider' as const, hooks: {} }];
+  const engine = createGameEngine({registry: makeRegistry(pool), random, deferFirstNight: true,
+    gateway: createStubDecisionGateway([], { autoConfirm: true })});
+  await engine.start({gameId: 'alchemist-xaan' as GameId, script: {roles: pool.map(p => p.id), minPlayers: 5, maxPlayers: 5},
+    seats: ['alchemist', 'town-0', 'outsider', 'minion', 'demon'].map((role, i) => ({seat: i + 1, role})),
+    setupChoices: new Map([[1, {ability: 'xaan'}]]), options: {spectatorVisibility: 'public'}});
+  const actor = {kind: 'storyteller'} as const;
+  const poisoned = () => engine.state.players.filter(p => statusOf(p).poisoned).map(p => p.seat);
+  await engine.dispatch({type: 'enterNight', actor});
+  expect(poisoned()).toEqual([1]);
+  await engine.dispatch({type: 'enterDay', actor});
+  expect(poisoned()).toEqual([1]);
+});
 it('the engine initializes a prepared Alchemist Summoner without a Demon or Summoner bluffs', async () => {
   Object.assign(registry, {interactions: officialInteractions});
   const engine = createGameEngine({registry, random, gateway: createStubDecisionGateway([], {autoConfirm: true})});

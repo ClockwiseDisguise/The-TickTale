@@ -1,4 +1,5 @@
 import { useCopy } from '../../../shared/i18n';
+export { DrawPool } from './DrawPool';
 import { Modal } from '../../../shared/ui/Modal';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
@@ -26,7 +27,7 @@ export function DistributionDialog({ snapshot, live, aiConfigIssue, onClose, onC
         onDistribute();
       }}>{t('确认分发')}</button>
   </>}>
-    <p>{live ? '请核对座次和角色，确认后座次将锁定。分发后可点圆桌上的座位，逐一展示身份。' : '请核对角色配置。分发后座位将锁定，玩家仅会收到各自视角下的身份。'}</p>
+    <p>{live ? '确认后锁定座次，点击座位展示身份。' : '确认后锁定座次，玩家只会收到自己的身份。'}</p>
     <AllocationCounts snapshot={snapshot} />
     <SetupIssues snapshot={snapshot} />
     {!ready && <p className="form-error" role="status">房间准备状态已变化，请返回修改后重新核对。</p>}
@@ -36,7 +37,7 @@ export function DistributionDialog({ snapshot, live, aiConfigIssue, onClose, onC
         const role = roomRoleById(secret?.presetRole ?? seat.publicRole);
         return <div key={seat.id}>
           <span>{seat.number}号</span><strong>{seat.name}</strong><RoleIcon role={role} size={32} />
-          <span>{role ? <RoleName id={role.id} /> : t('未分配')}{secret?.presetPerceivedRole && <small className="drunk-perception">{role?.id === 'Alchemist' ? '能力' : '认知'}：<RoleName id={secret.presetPerceivedRole} /></small>}</span>
+          <span>{role ? <RoleName id={role.id} /> : t('未分配')}{secret?.presetPerceivedRole && <small className="drunk-perception">{role?.id === 'Alchemist' ? '能力' : '玩家看到'}　<RoleName id={secret.presetPerceivedRole} /></small>}</span>
         </div>;
       })}
     </div>

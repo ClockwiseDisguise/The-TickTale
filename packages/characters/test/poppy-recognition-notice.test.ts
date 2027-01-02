@@ -26,6 +26,21 @@ it.each(['minionRecognition', 'demonRecognition'] as const)('waits for confirmat
   } finally { gateway.close(); await work.catch(() => {}); }
 });
 
+it('线下互认只唤醒真实接收者，只有提线时保留恶魔互认和伪装', () => {
+  const registry = createOfficialRegistry({ physicalWakes: true });
+  const system = registry.systemAbilities!.find(item => item.id === 'system-evil-information')!;
+  function plans(role: string) {
+    const state = testState('night', 0, ['marionette', 'imp', role, 'chef', 'monk', 'soldier', 'mayor']
+      .map((role, index) => testPlayer(index + 1, { role })));
+    const host = createTestHost(state, registry, createStubDecisionGateway([]));
+    return system.plan(host.factory.systemView());
+  }
+  expect(plans('poisoner')[0]).toMatchObject({
+    actorSeat: 3, setup: { kind: 'minionRecognition', recipientSeats: [3] },
+  });
+  expect(plans('empath').map(plan => plan.setup?.kind)).toEqual(['demonRecognition', 'demonBluffs']);
+});
+
 it('shows the Marionette label only to the Demon and only on a disclosed Minion', async () => {
   const registry = createOfficialRegistry();
   const state = testState('night', 0, ['poisoner', 'marionette', 'imp', 'chef', 'monk', 'soldier', 'mayor'].map((role, i) => testPlayer(i + 1, { role })));

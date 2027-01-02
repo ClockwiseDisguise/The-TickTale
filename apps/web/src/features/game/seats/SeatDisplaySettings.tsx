@@ -1,3 +1,4 @@
+import { PresentationSettings } from '../../single-player/live-storytelling/ShowInformation';
 import { useCopy } from '../../../shared/i18n';
 import { DisplaySettingsDialog } from '../../account/DisplaySettings';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -64,6 +65,7 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, canRename = fals
       </section>}
       <RoomVoiceOptions dismiss={dismiss} />
       <section>
+        {simulationActions?.live && <PresentationSettings />}
         {!simulationActions?.live && <div className="table-config__row">
           <span id={`${settingsId}-label`}><CircleUserRound size={16} aria-hidden="true" />{t('显示玩家头像')}</span>
           <button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}>

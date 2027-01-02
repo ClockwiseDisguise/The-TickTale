@@ -114,7 +114,10 @@ it.each([false, true])('线下说书从菜单演示，重开和返回需要确�
   expect(menu.queryByRole('button', { name: '体验说明' })).toBeNull();
   fireEvent.click(menu.getByRole('button', { name: '重新开始' }));
   expect(screen.queryByRole('group', { name: '房间选项' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '继续当前对局' }));
+  const restart = within(screen.getByRole('dialog',{ name:'重新开始' }));
+  expect(restart.getByRole('button',{name:'全新对局'})).toBeTruthy();
+  expect(restart.getByRole('button',{name:'同桌再来一局'})).toBeTruthy();
+  fireEvent.click(restart.getByRole('button',{name:/关闭/}));
   expect(operations.some(operation => operation.type === 'restart')).toBe(false);
   fireEvent.click(openLiveOptions().getByRole('button', { name: guest ? '结束游客体验' : '返回大厅' }));
   expect(screen.getByRole('dialog', { name: guest ? '结束游客体验？' : '返回大厅' })).toBeTruthy();
@@ -270,7 +273,7 @@ it('游客只点下一步就能从开局看到计票，结束即移除演示且�
     const role = preview.querySelector('.action-deck--roles [role="tab"][aria-selected="true"]');
     if (guide.queryByRole('heading', { name: '回看玩家信息' })) {
       expect(preview.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('第1夜');
-      expect(preview.textContent).toContain('按住给 2 号看');
+      expect(preview.textContent).toContain('点击给 2 号看');
     }
     if (role) {
       roles.push(role.getAttribute('aria-label')!);

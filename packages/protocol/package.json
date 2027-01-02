@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./preparation": "./src/preparation/index.ts",
     "./voice": "./src/dto/voice.ts"
   },
   "scripts": {

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createPostgresStorySaveRepository } from '@ticktale/persistence';
 import { createPgliteTestDatabase } from '@ticktale/persistence/testing';
 import { clientRequestSchema, PROTOCOL_VERSION, simulationResponseSchema,
-  type AccountProfileDto, type LiveDraft, type SimulationState } from '@ticktale/protocol';
+  type AccountProfileDto, type LiveDraft, type DrawAction, type SimulationState } from '@ticktale/protocol';
 import { createApplication } from '../../src/application/create-application.js';
 import { createSinglePlayerService } from '../../src/application/simulator/single-player.js';
 import { captchaInput, createTestServer, PASSWORD } from '../support/server-fixture.js';
@@ -360,3 +360,69 @@ it('rejects a save whose replayed operation no longer matches the schema as inva
       .rejects.toMatchObject({ status: 409, code: 'invalid-game' });
   } finally { await service.dispose(); }
 }, 20000);
+
+it('传阅时只给当前座位牌面，跨进程恢复后可重选堤丰两侧人数，同桌重开仅保留座次和剧本', async () => {
+  let service = start();
+  let current = state(await service.manageSave(owner, {type:'new'}));
+  async function draw(action: DrawAction) {
+    const reply = await service.operate(owner, current.id, {type:'draw', action,
+      expectedVersion:current.liveSave?.version ?? current.liveDraw!.version});
+    current = state(reply);
+    return reply.result;
+  }
+  async function resume() {
+    await service.dispose();
+    service = start();
+    current = state(await service.mine(owner, mode));
+  }
+  try {
+    const roles = ['empath','soldier','slayer','mayor','ravenkeeper','balloonist','fortuneteller','king',
+      'poisoner','boomdandy','eviltwin','marionette'];
+    const extras = ['choirboy','saint','recluse','villageidiot'];
+    const cards = [...roles.map(role=>({role})), {role:'lordoftyphon',choices:{spare:extras[0]!,spare1:extras[1]!,spare2:extras[2]!,spare3:extras[3]!}}];
+    current = state(await service.operate(owner,current.id,request(current,'room.setSeatCount',{seatCount:13})));
+    const draft = {...config,seatCount:13,rolePresets:[],script:{...config.script,roles:[...roles,...extras,'lordoftyphon']}};
+    current = state(await service.operate(owner,current.id,{type:'prepare',draft}));
+    await draw({kind:'begin',cards,mode:{}});
+    expect(current.liveLocked).toBe(true);
+    expect(current.liveDraft).toBeUndefined();
+    expect(current.liveDraw?.review).toBeUndefined();
+    expect(current.snapshot.setup.script).toBeNull();
+    expect(current.actors).toHaveLength(1);
+    const card = await draw({kind:'pick',seat:1,index:3,name:'小满'});
+    expect(card).toMatchObject({picked:true,name:'小满',role:expect.any(String)});
+    await expect(draw({kind:'face',seat:2})).rejects.toMatchObject({status:400});
+    await expect(service.operate(owner,current.id,{type:'reveal',seat:1})).rejects.toMatchObject({status:403});
+    await resume();
+    expect(current.liveLocked).toBe(true);
+    expect(await draw({kind:'turn'})).not.toHaveProperty('role');
+    expect(await draw({kind:'face',seat:1})).toEqual(card);
+    await draw({kind:'hide',seat:1});
+    await expect(draw({kind:'face',seat:1})).rejects.toMatchObject({status:400});
+    await draw({kind:'return'});
+    const review=current.liveDraw!.review!;
+    expect(review.options).toHaveLength(36);
+    expect(new Set(review.options.map(o=>o.left))).toEqual(new Set([1,2,3]));
+    for(const plan of review.options){
+      const seats=plan.assignments.map(p=>p.seat);
+      seats.splice(plan.left!,0,review.demon.seat);
+      expect(seats.slice(1)).toEqual(seats.slice(0,-1).map(n=>n%13+1));
+      expect(Math.abs(seats.indexOf(plan.assignments.find(p=>p.role==='marionette')!.seat)-plan.left!)).toBe(1);
+    }
+    await resume();
+    const plan=review.options.find(o=>o.left===3)!;
+    await draw({kind:'confirm',choice:plan.key});
+    for(const person of plan.assignments) expect(current.snapshot.game!.players.find(p=>p.seat===person.seat)?.role).toBe(person.role);
+    await draw({kind:'informed',count:1});
+    await resume();
+    expect(current.liveDraw?.informed).toHaveLength(1);
+    await draw({kind:'rewind'});
+    expect(current.liveDraw?.review).toEqual(review);
+    expect(current.snapshot.game).toBeNull();
+    await draw({kind:'confirm',choice:review.options.find(o=>o.left===1)!.key});
+    current=state(await service.operate(owner,current.id,{type:'restart',keepTable:true}));
+    expect(current.liveDraft).toMatchObject({rolePresets:[],script:draft.script});
+    expect(current.liveDraw).toBeUndefined();
+    expect(current.actors.find(p=>p.seat===1)?.name).toBe('小满');
+  } finally { await service.dispose(); }
+},30000);

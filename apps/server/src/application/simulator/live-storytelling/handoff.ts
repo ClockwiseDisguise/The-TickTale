@@ -44,22 +44,26 @@ export function createHandoff(hostId: string, now: () => number, verifyOwner?: (
       failures = 0;
       locked = false;
     },
-    mask({ room, game, serverTime }: SnapshotDto, id: string, clockNow: number): SimulationState {
-      const { extras: _extras, ...publicRoom } = room;
-      const expired = !game || game.lifecycle === 'ended' || game.lifecycle === 'failed';
-      const liveGrantId = expired ? 'expired' : game.grimoire?.state === 'viewing' ? game.grimoire.id : undefined;
-      return {
-        id, mode: 'live-storytelling', hostId, clockNow, liveLocked: true, livePinSet: !!pinHash, liveGrantId,
-        actors: [{ id: hostId, name: '说书人', seat: null, storyteller: true }], tasks: [],
-        snapshot: {
-          room: { ...publicRoom, members: [{ accountId: hostId, seat: null, displayName: '说书人', joinedAt: room.createdAt }] },
-          setup: {
-            script: null, seatCount: room.seatCount, deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, aiSpeech: { preset: 'balanced' },
-            readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false },
-          },
-          game: null, roles: [], personas: [], serverTime,
-        },
-      };
+    mask(view: SnapshotDto, id: string, clockNow: number): SimulationState {
+      return {...maskTable(hostId,view,id,clockNow),livePinSet:!!pinHash};
+    },
+  };
+}
+
+export function maskTable(hostId: string, { room, game, serverTime }: SnapshotDto, id: string, clockNow: number): SimulationState {
+  const { extras: _extras, ...publicRoom } = room;
+  const expired = !game || game.lifecycle === 'ended' || game.lifecycle === 'failed';
+  const liveGrantId = expired ? 'expired' : game.grimoire?.state === 'viewing' ? game.grimoire.id : undefined;
+  return {
+    id, mode: 'live-storytelling', hostId, clockNow, liveLocked: true, livePinSet: false, liveGrantId,
+    actors: [{ id: hostId, name: '说书人', seat: null, storyteller: true }], tasks: [],
+    snapshot: {
+      room: { ...publicRoom, members: [{ accountId: hostId, seat: null, displayName: '说书人', joinedAt: room.createdAt }] },
+      setup: {
+        script: null, seatCount: room.seatCount, deliveryDelay: { minSeconds: 0, maxSeconds: 0 }, aiSpeech: { preset: 'balanced' },
+        readiness: { scriptSelected: false, seatCountInRange: false, allSeatsOccupied: false, allSeatsPreset: false, assignmentValid: false, canStart: false },
+      },
+      game: null, roles: [], personas: [], serverTime,
     },
   };
 }

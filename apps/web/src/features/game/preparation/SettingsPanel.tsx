@@ -1,7 +1,7 @@
 import { useCopy } from '../../../shared/i18n';
 import { compactViewportQuery, useViewportMatch } from '../../../shared/useViewportMatch';
-import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronRight, Dices, Moon, Users, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ChevronRight, Dices, Layers, Moon, Users, X } from 'lucide-react';
 import { useLive } from '../../single-player/live-storytelling/context';
 import type { ScriptDto } from '@ticktale/protocol';
 import { canEditAiSpeech, guestAiRestricted, isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
@@ -15,45 +15,7 @@ import { AiSpeechField } from './AiSpeechField';
 import { AiPlayersLink, ExtraSettings, ScriptSelectorSection, SeatCountField, StorytellerModeSection, TimeConfigSection, getSeatBounds, type StorytellerSwitchProps } from './SetupControls';
 import { playerName } from '../text/playerName';
 import { regularSeats } from '../table-extras/table';
-import { mergeOutsiderOptions, type MergedOutsiderOption } from './outsiderAdjustments';
-
-function OutsiderAdjustmentPills({ snapshot, disabled, send }: {
-  snapshot: RoomSnapshot;
-  disabled: boolean;
-  send: PanelProps['send'];
-}) {
-  const items = snapshot.outsiderAdjustments ?? [];
-  const merged = useMemo(() => mergeOutsiderOptions(items), [items]);
-  const allSelected = items.length > 0 && items.every(item => item.value !== undefined);
-  const appliedSum = items.reduce((sum, item) => sum + (item.value ?? 0), 0);
-  const activeTotal = allSelected ? appliedSum : undefined;
-
-  const applyOption = (option: MergedOutsiderOption) => {
-    if (activeTotal === option.total) return;
-    // Pin the whole combination, including seats that matched their automatic value.
-    for (const { seat, value } of option.assignments) {
-      send({ type: 'outsiderAdjustment', id: String(seat), value });
-    }
-  };
-
-  if (!merged.length) return null;
-
-  return <div className="outsider-adjust-bar" role="radiogroup" aria-label="调整外来者数量">
-    <span className="outsider-adjust-bar__label">外来者调整</span>
-    <div className="outsider-adjust-bar__pills">
-      {merged.map(option => {
-        const selected = activeTotal === option.total;
-        const label = option.total === 0 ? '0' : option.total > 0 ? `+${option.total}` : String(option.total);
-        return <button key={option.total} type="button" role="radio" aria-checked={selected}
-          disabled={disabled}
-          className={`outsider-adjust-pill${selected ? ' is-active' : ''}`}
-          onClick={() => applyOption(option)}>
-          {label}
-        </button>;
-      })}
-    </div>
-  </div>;
-}
+import { OutsiderAdjustmentPills } from './OutsiderAdjustmentPills';
 
 function MarionettePills({ reserved, disabled, send }: { reserved: boolean; disabled: boolean; send: PanelProps['send'] }) {
   return <div className="outsider-adjust-bar" role="radiogroup" aria-label="提线木偶">
@@ -98,6 +60,7 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
   const hasPresets = snapshot.secretSeats.some(seat => seat.presetRole);
   const { min: seatFloor, max: seatMax } = getSeatBounds(snapshot, simulation || !!live);
   const seats = regularSeats(snapshot);
+  const allowDraw = live && !!live.state.liveDraft?.script && !!snapshot.scriptId && seats.length >=5 && seats.length<=15;
   function randomize() {
     const apply = () => send({ type: 'randomize' });
     if (live && hasPresets) confirm(t('随机预设角色'), '将覆盖已填写的角色和开局选择，是否继续？', apply);
@@ -127,12 +90,19 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
       {(!compact || locked) && <div className="section-heading"><h3>{t('座位与角色')}</h3><span className="muted">{english ? compact ? `Seated ${seats.filter(seat => seat.playerId).length} / ${seats.length}` : `${seats.length} / ${seatMax} seats` : compact ? `已入座 ${seats.filter(seat => seat.playerId).length} / ${seats.length}` : `${seats.length} / ${seatMax} 个座位`}</span></div>}
       {(!locked || !compact) && <div className="button-row">
         <SeatCountField onDirty={setSeatsDirty} count={seats.length} min={seatFloor} max={seatMax} disabled={writeBlocked || locked} send={send} />
+        {showSetup && <div className="setup-composition">
+          <AllocationCounts snapshot={snapshot} />
+          {!locked && <OutsiderAdjustmentPills items={snapshot.outsiderAdjustments} disabled={writeBlocked}
+            onApply={assignments => {
+              for (const { seat, value } of assignments) send({ type: 'outsiderAdjustment', id: String(seat), value });
+            }} />}
+        </div>}
+        {!locked && allowDraw && <hr className="preset-divider" />}
         {compact ? <div className="setup-preset-actions">{randomPreset}{manualPreset}</div>
           : <>{randomPreset}{manualPreset}</>}
       </div>}
       {!locked && onOpenMembers && <AiPlayersLink snapshot={snapshot} onOpen={onOpenMembers} disabled={seatsDirty} />}
-      {showSetup && <AllocationCounts snapshot={snapshot} />}
-      {!locked && <OutsiderAdjustmentPills snapshot={snapshot} disabled={writeBlocked} send={send} />}
+      {compact && locked && showSetup && <AllocationCounts snapshot={snapshot} />}
       {!locked && snapshot.canReserveMarionette && <MarionettePills reserved={snapshot.reservedMinion === 'marionette'} disabled={presetsDisabled} send={send} />}
       {!locked && snapshot.setupChoices.filter(choice => !isSeatRoleChoice(choice)).map(choice => <SetupChoice key={`${snapshot.scriptId}:${choice.seat}:${choice.id}`} choice={choice} snapshot={snapshot} begin={begin} send={send} />)}
     </section>
@@ -147,9 +117,14 @@ export function SettingsPanel({ simulation, snapshot, send, begin, confirm, dist
       {!guestAiRestricted(snapshot) && <AiSpeechField value={snapshot.aiSpeech} editable={canEditAiSpeech(snapshot)} disabled={writeBlocked} send={send} onDirty={setSpeechDirty} />}
     </ExtraSettings></>}
     {!locked && showSetup && <section className="setup-readiness">
-      <SetupIssues snapshot={snapshot} seatsDirty={seatsDirty} />
+      {(!allowDraw || hasPresets || seatsDirty) && <SetupIssues snapshot={snapshot} seatsDirty={seatsDirty} />}
       {notice}
-      <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>{t('核对并分发角色')}<ChevronRight size={17} /></button>
+      <button className="button button--primary button--wide" disabled={writeBlocked || seatsDirty || delayDirty || speechDirty || !readyToDistribute(snapshot)} onClick={distribute}>{live ? t('核对与分发') : t('核对并分发角色')}<ChevronRight size={17} /></button>
+      {allowDraw && <>
+        <div className="draw-or">{english ? 'or' : '或'}</div>
+        <button className="button button--primary button--wide" disabled={presetsDisabled || live.busy}
+          onClick={() => live.setPoolOpen(true)}><Layers size={17} />{t('玩家随机抽牌')}<ChevronRight size={17} /></button>
+      </>}
     </section>}
     {snapshot.phase === 'setup' && snapshot.rolesDealt && <FirstNightControl snapshot={snapshot} send={send} />}
     {!live && snapshot.phase === 'day' && <section className="game-section setup-phase"><h3>阶段控制</h3><div className="button-row">{snapshot.dayStage === 'chat' && <><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'nominations' })}>进入提名</button><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'extend' })}>{t('延长 60 秒')}</button></>}{snapshot.dayStage === 'debate' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'startVote' })}>结束对话，进入投票</button>}{snapshot.dayStage === 'nominations' && <><button className="button button--secondary" disabled={writeBlocked} onClick={() => send({ type: 'lastCall' })}>最后一次提名（3 秒）</button><button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'endNominations' })}>{t('结束提名')}</button></>}{snapshot.dayStage === 'complete' && <button className="button button--primary" disabled={writeBlocked} onClick={() => send({ type: 'night' })}><Moon size={17} />{t('进入夜晚')}</button>}{snapshot.dayStage === 'execution' && <p className="muted">请前往「能力决策」完成处决裁定。</p>}</div></section>}

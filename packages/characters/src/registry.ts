@@ -86,7 +86,7 @@ import { zealot } from './outsiders/zealot.js';
 import { magician } from './townsfolk/magician.js';
 import { poppyGrower } from './townsfolk/poppy-grower.js';
 import { widow } from './minions/widow.js';
-import { evilInformation } from './system/evil-information.js';
+import { createEvilInformation, evilInformation } from './system/evil-information.js';
 import { pukka } from './demons/pukka.js';
 import { goblin } from './minions/goblin.js';
 import { alsaahir } from './townsfolk/alsaahir.js';
@@ -367,7 +367,10 @@ export const officialCharacters: readonly CharacterPlugin[] = Object.freeze([
 * id 重复、夜槽位冲突（order / firstNightOrder）这类跨角色问题在
 * 组合根拿到注册表之前就暴露，而不是等到第一次夜晚调度。
 */
-export function createOfficialRegistry(): CharacterRegistry {
+export function createOfficialRegistry(options?: { physicalWakes?: boolean }): CharacterRegistry {
   assertCharacterContracts([...officialCharacters, ...officialTravelers, ...officialFabled]);
-  return createCharacterRegistry(officialCharacters);
+  const registry = createCharacterRegistry(officialCharacters);
+  if (!options?.physicalWakes) return registry;
+  return { ...registry, systemAbilities: registry.systemAbilities?.map(system =>
+    system === evilInformation ? createEvilInformation(true) : system) };
 }

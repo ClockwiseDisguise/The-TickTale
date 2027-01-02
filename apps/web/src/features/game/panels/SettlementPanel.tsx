@@ -3,7 +3,7 @@ import { playerName } from '../text/playerName';
 import { useGuestExit } from '../../single-player/guest';
 import { LoadingDots } from '../../../shared/ui/LoadingDots';
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Check, Trophy } from 'lucide-react';
+import { Check, Trophy, RotateCcw } from 'lucide-react';
 import type { JournalEntry } from '@ticktale/core';
 import { Modal } from '../../../shared/ui/Modal';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
@@ -57,7 +57,8 @@ export function SettlementNotice({ storageKey, snapshot, active, onViewSettlemen
   </Modal>;
 }
 
-export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClearSeat, live = false }: {
+export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClearSeat, live = false, onRestart }: {
+  onRestart?(): void;
   live?: boolean;
   snapshot: RoomSnapshot; send: SendCommand; confirm: AskConfirm; leave(): void;
   selectedSeatId?: string;
@@ -105,7 +106,8 @@ export function SettlementPanel({ snapshot, send, leave, selectedSeatId, onClear
       {selfOutcome && <span>{t('你')}{selfOutcome.won ? '获胜了' : '落败了'}{selfOutcome.individual ? '（个人裁定）' : ''}</span>}
     </div>
     <div className="button-row">
-      {live && <button className="button button--primary" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>
+      {live && onRestart && <button className="button button--primary" onClick={onRestart}><RotateCcw size={16} />同桌再来一局</button>}
+      {live && <button className="button button--secondary" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)}>
         {reviewOpen ? '收起完整复盘' : '查看完整复盘'}
       </button>}
       {snapshot.phase === 'finished' && snapshot.winner && <SettlementExport snapshot={snapshot} send={send} />}

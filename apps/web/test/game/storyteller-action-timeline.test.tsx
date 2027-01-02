@@ -190,15 +190,15 @@ it('stops live follow on each delivery across roles and never submits a decision
   const view = render(live([editor()]));
   view.rerender(live([first, repeat, second, active]));
   expect(screen.getByRole('tabpanel').textContent).toContain('请告知');
-  const footer = button('按住给 1 号看').closest('footer')!;
+  const footer = button('点击给 1 号看').closest('footer')!;
   expect(within(footer).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent))
-    .toEqual(['按住给 1 号看', '下一步']);
+    .toEqual(['点击给 1 号看', '下一步']);
   expect(screen.queryByRole('button', { name: /停止自动|恢复自动/ })).toBeNull();
   const back = () => screen.getByRole('button', { name: /回到当前行动/ }) as HTMLButtonElement;
   expect(back().disabled).toBe(true);
   expect(screen.getByText('1 / 2')).toBeTruthy();
   view.rerender(live([{ ...first }, repeat, { ...second }, active]));
-  expect(button('按住给 1 号看')).toBeTruthy();
+  expect(button('点击给 1 号看')).toBeTruthy();
   fireEvent.click(button('下一步'));
   expect(screen.getByText('2 / 2')).toBeTruthy();
   fireEvent.click(button('上一张'));
@@ -207,13 +207,13 @@ it('stops live follow on each delivery across roles and never submits a decision
   fireEvent.click(back());
   expect(screen.getByText('2 / 2')).toBeTruthy();
   expect(back().disabled).toBe(true);
-  expect(button('按住给 1 号看')).toBeTruthy();
+  expect(button('点击给 1 号看')).toBeTruthy();
   fireEvent.click(button('下一步'));
-  expect(button('按住给 2 号看')).toBeTruthy();
+  expect(button('点击给 2 号看')).toBeTruthy();
   fireEvent.click(screen.getByRole('tab', { name: '占卜师' }));
   expect(back().disabled).toBe(false);
   fireEvent.click(back());
-  expect(button('按住给 2 号看')).toBeTruthy();
+  expect(button('点击给 2 号看')).toBeTruthy();
   fireEvent.click(button('下一步'));
   expect(screen.getByRole('tab', { name: '僧侣', selected: true })).toBeTruthy();
   view.rerender(live([first, repeat, second, { ...active, status: 'done' }, { ...active, id: 'last', groupId: 'fourth-role', roleId: 'Imp' }]));
@@ -226,8 +226,8 @@ it('stops live follow on each delivery across roles and never submits a decision
   expect(screen.getByRole('tab', { name: '占卜师', selected: true })).toBeTruthy();
   fireEvent.click(back());
   expect(screen.getByRole('tabpanel').textContent).toContain('请分别告知以下玩家');
-  expect(button('按住给 3 号看')).toBeTruthy();
-  expect(button('按住给 4 号看')).toBeTruthy();
+  expect(button('点击给 3 号看')).toBeTruthy();
+  expect(button('点击给 4 号看')).toBeTruthy();
   expect(screen.getAllByRole('tab').at(-1)?.getAttribute('aria-label')).toBe('黎明结算');
   expect(screen.queryByRole('button', { name: '进入白天' })).toBeNull();
   fireEvent.click(button('下一步'));

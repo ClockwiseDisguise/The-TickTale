@@ -1,4 +1,5 @@
 import { useCopy } from '../../../shared/i18n';
+import { EyeOff } from 'lucide-react';
 import { actionCardSchema, grimoireSchema, type SimulationState } from '@ticktale/protocol';
 import type { GameInformation } from '@ticktale/core';
 import { useLayoutEffect } from 'react';
@@ -103,7 +104,7 @@ export function PrivacyScreen({ state, content, hide, onReturn }: {
     <Modal title={t('已遮屏')} dismissible={false} onClose={hide}
       footer={<button className="button button--primary" type="button" onClick={() => { hide(); onReturn(); }}>返回说书人</button>}>
       <div className="live-curtain">
-        <span><LockKeyhole size={40} strokeWidth={1.25} /></span>
+          <span>{state.liveGrantId === 'pass' ? <EyeOff size={40} strokeWidth={1.25} /> : <LockKeyhole size={40} strokeWidth={1.25} />}</span>
         <p>请将设备交还说书人。</p>
       </div>
     </Modal>

@@ -1,4 +1,4 @@
-import { Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { RoleIcon } from '../../../shared/roles/RoleIcon';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
 
@@ -11,6 +11,7 @@ export function AlignmentIcon({ alignment, size = 56 }: { alignment: 'good' | 'e
 }
 
 export function ActionIcon({ roleId, size = 56 }: { roleId?: string; size?: number }) {
+  if(roleId==='__opening')return <span className="role-icon" style={{width:size,height:size}}><Moon size={Math.round(size*.55)} aria-hidden="true"/></span>;
   if (roleId === '__dawn') {
     return <span className="role-icon role-icon--dawn" style={{ width: size, height: size }}>
       <Sun size={Math.round(size * 0.56)} aria-hidden="true" />

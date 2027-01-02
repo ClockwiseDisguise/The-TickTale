@@ -24,8 +24,8 @@ function orderAroundSelf(seats: readonly Seat[], selfSeatId?: string) {
   return [...dealt.filter(seat => seat.number > self.number), ...dealt.filter(seat => seat.number < self.number), self];
 }
 
-export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
-  role: RoomRole; faction?: Faction; selfSeatId?: string; seats: readonly Seat[]; guest?: boolean; onDone(): void;
+export function DealCards({ role, faction, selfSeatId, seats, guest, onDone, pass }: {
+  role: RoomRole; faction?: Faction; selfSeatId?: string; seats: readonly Seat[]; guest?: boolean; onDone(): void; pass?: string;
 }) {
   const { t } = useCopy();
   const cardBacks = useCardBacks(!guest);
@@ -157,7 +157,15 @@ export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
       else void Promise.all(pending).then(() => { if (!cancelled) setPhase('ready'); });
     };
 
-    if (reducedMotion()) {
+    if (pass) {
+      scene.style.opacity = '1';
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          setFlipped(true);
+          setPhase('flipped');
+        });
+      });
+    } else if (reducedMotion()) {
       scene.classList.add('deal-scene--reduced');
       frame = requestAnimationFrame(() => {
         scene.style.opacity = '1';
@@ -209,6 +217,7 @@ export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
   function close() {
     if (closed.current) return;
     closed.current = true;
+    if (pass) { onDone(); return; }
     window.clearTimeout(flipTimer.current);
     setPhase('closing');
     const dialog = dialogRef.current;
@@ -230,23 +239,26 @@ export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
     )).then(fadeScene);
   }
 
-  return <dialog ref={dialogRef} className="deal-layer" aria-label={t('分发身份牌')}
+  return <dialog ref={dialogRef} className={pass ? 'deal-layer live-flip' : 'deal-layer'} aria-label={t('分发身份牌')}
     onCancel={event => { event.preventDefault(); if (phase === 'flipped') close(); }}>
     <div ref={sceneRef} className="deal-scene" style={{ opacity: 0 }}
       onClick={() => {
+        if (pass) return;
         if (phase === 'ready') revealSelf();
         else if (phase === 'flipped') close();
       }}>
-      <div className="deal-deck" aria-hidden="true" style={{ height: 'auto', aspectRatio: `${deckTop.width} / ${deckTop.height}` }}>
+      {!pass && <div className="deal-deck" aria-hidden="true" style={{ height: 'auto', aspectRatio: `${deckTop.width} / ${deckTop.height}` }}>
         <span className="deal-deck__card"><img src={deckBottom.url} alt="" draggable={false} /></span>
         <span className="deal-deck__card"><img src={deckMiddle.url} alt="" draggable={false} /></span>
         <span className="deal-deck__card"><img src={deckTop.url} alt="" draggable={false} /></span>
-      </div>
+      </div>}
       {others.map(seat => <span key={seat.id} className="deal-card deal-card--other" data-deal-seat={seat.id} aria-hidden="true">
         <span className="deal-card__face deal-card__back"><img src={backFor(seat).url} alt="" draggable={false} /></span>
       </span>)}
       <div className="deal-self">
+        {pass && <strong>{pass}</strong>}
         <button ref={selfRef} type="button" className={`deal-card deal-card--self${flipped ? ' is-flipped' : ''}`}
+          onClick={pass && flipped ? close : undefined}
           style={{ aspectRatio: `${selfBack.width} / ${selfBack.height}` }}
           disabled={phase === 'dealing'} aria-label={flipped ? `你的身份：${role.name}` : '翻开你的身份牌'}>
           <span className="deal-card__inner">
@@ -270,9 +282,12 @@ export function DealCards({ role, faction, selfSeatId, seats, guest, onDone }: {
             </span>
           </span>
         </button>
-        <p className="deal-hint" role="status">
+        {pass ? <div className="live-description" aria-hidden={!flipped}>
+          <p>{role.text}</p>
+          <button type="button" className="button button--primary" onClick={close} disabled={!flipped}>我记住了，隐藏身份</button>
+        </div> : <p className="deal-hint" role="status">
           {phase === 'dealing' ? '正在分发身份牌…' : phase === 'ready' ? '点击任意位置翻开身份牌' : phase === 'flipped' ? '点击任意位置关闭' : ''}
-        </p>
+        </p>}
       </div>
     </div>
   </dialog>;

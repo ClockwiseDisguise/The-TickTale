@@ -1,0 +1,182 @@
+.game-app .settings-panel .setup-composition {
+  display: grid;
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.game-app .settings-panel .setup-composition > .allocation-counts { margin: 0; }
+.distribution-review .drunk-perception { white-space: normal; word-break: keep-all; }
+.draw-or { display: flex; justify-content: center; align-items: center; gap: 10px; font-size: .8125rem; line-height: 1.2; color: var(--muted); }
+.draw-or::before,.draw-or::after { content: ''; width: 54px; height: 1px; background: var(--line); }
+.game-app .settings-panel .setup-readiness:has(.draw-or) {
+  display: grid;
+  gap: 12px;
+  border-top: 0;
+  padding-top: 0;
+}
+.setup-seats .preset-divider {
+  flex: 0 0 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--compact-rule, color-mix(in srgb, var(--line) 30%, transparent));
+}
+@media (min-width: 901px) {
+  .setup-seats .preset-divider { margin-block: 7px; }
+}
+.game-app .settings-panel .setup-readiness:has(.draw-or) > .button { margin:0; min-height: 44px; }
+.modal__body:has(> .draw-pool) { display:flex; overflow:hidden; padding-bottom:8px; }
+.draw-pool { display: flex; flex-direction:column; min-width:0; width:100%; }
+.draw-pool p { color:var(--muted); font-size:.9rem; line-height:1.6; }
+.draw-pool .allocation-counts { margin: 12px 0 0; flex:none; }
+.draw-pool .ability-picker { grid-template: minmax(0,1fr) / 1fr; min-height:0; margin-top:4px; }
+.draw-pool .ability-picker__grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.draw-pool .ability-picker__grid button { background-color:var(--surface-soft); }
+.draw-pool .ability-picker__grid button[aria-pressed=true] { background-color:var(--active); }
+.draw-pool .ability-picker__results { padding-bottom:6px; }
+.draw-pool .ability-picker__results h3 { margin-block: 10px 5px; }
+.draw-pool .ability-picker__results small { display:none; }
+@media(min-width:580px) { .draw-pool .ability-picker__grid { grid-template-columns: repeat(6, minmax(0,1fr)); } }
+.modal:has(.pool-rules) {
+  width: min(616px, 100% - 24px);
+  height: min(812px, 100dvh - 32px);
+  max-height: calc(100dvh - 24px);
+  text-align: start;
+}
+.modal:has(.pool-rules) .modal__body { flex: 1; padding: 0 16px 10px; }
+.modal:has(.pool-rules) .modal__heading { padding: 8px 16px; gap:8px; }
+.modal:has(.pool-rules) h2[tabindex="-1"]:focus { outline:none; }
+.pool-rules .game-tabs.pool-tabs {
+  display:grid; flex:none; min-height:40px; background:none; border-bottom:1px solid var(--line);
+}
+.pool-rules .pool-tabs > button {
+  display:flex; justify-content:center; align-items:center; gap:6px; height:40px;
+  font-size:.9375rem; padding:0 6px; min-width:0;
+}
+.pool-needed {
+  display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 4px;
+  font:600 .75rem/1 var(--font-body); border-radius:10px; background:var(--cta); color:var(--on-cta,#fff7e6);
+}
+.modal:has(.pool-rules) .modal__footer { display: grid; grid-template-columns:minmax(94px, 2fr) minmax(0,3fr); padding: 4px 16px 14px; gap:10px; }
+.modal:has(.pool-rules) .modal__footer button.button { min-height:44px; padding-inline: 4px; font-size: .9375rem; white-space:nowrap; }
+.pool-stage:not([hidden]) { display:flex; flex-direction:column; flex:1; min-height:0; }
+.pool-rules > .allocation-counts { margin:12px 0 0; gap:5px; }
+.pool-rules > .allocation-counts + .outsider-adjust-bar { flex:none; margin-top:12px; }
+.pool-rules .allocation-counts > span { padding: 7px 8px; position:relative; }
+.pool-rules .pool-stage .ability-picker, .pool-rules .pool-editor .ability-picker { flex:1; min-height:56px; margin: 0; }
+.pool-rules .ability-picker__results { scrollbar-width:thin; overscroll-behavior:contain; padding-bottom:10px; }
+.pool-rules .ability-picker__results h3 { display:flex; margin: 10px 0 6px; font-size:.9375rem; line-height:1.3; color:var(--text); }
+.pool-rules .ability-picker__results h3::after { content:""; flex:1; height:1px; background:var(--line); opacity:.55; }
+.pool-rules .ability-picker .ability-picker__grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; padding:0; }
+.pool-rules .ability-picker__grid button {
+  border-radius:7px; gap:3px; padding:5px 0 6px; font-size: .8125rem;
+  line-height:1.3; min-height: 66px; justify-content:center;
+}
+.pool-rules .ability-picker__grid button .role-icon { width:35px !important; height:35px !important; }
+.pool-rules .ability-picker__grid button[aria-pressed=true] { border-color:var(--gold); background:color-mix(in srgb,var(--metal) 14%,var(--surface)); }
+.pool-rules .ability-picker__grid button > svg { top:3px; right:3px; }
+.legion-n { position:absolute; top:2px; right:4px; color:var(--gold-bright); font-size:.75rem; }
+.pool-effect { order:1; font:500 .8125rem/1.2 var(--font-body); color:var(--gold-bright); }
+html[data-theme=light] .pool-rules .ability-picker__grid button[aria-pressed=false] { background-color:color-mix(in srgb,var(--metal) 5%,var(--surface)); }
+.pool-options { flex:1; min-height:0; margin-top:12px; overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+.pool-options > * + * { margin-top:9px; }
+.pool-row {
+  display:flex; align-items:center; gap:7px; width:100%; min-height:58px; padding:8px 10px;
+  background:var(--surface-soft); border:1px solid var(--line); border-radius:8px; font-size:.875rem; color:var(--text);
+}
+.pool-row > .role-icon { flex:none; }
+.pool-row > strong { font-weight:600; white-space:nowrap; }
+.pool-label { color:var(--muted); font-size:.8125rem; margin-inline-start:auto; text-align:end; }
+.pool-options > .pool-item + .pool-item { margin-top:13px; }
+.pool-item-head { display:flex; align-items:center; gap:7px; min-height:28px; }
+.pool-item-head > strong { font-size:1rem; color:var(--text); font-weight:600; }
+.pool-item-head > span { font-size:.8125rem; color:var(--muted); }
+.pool-item-head .pool-chosen { display:inline-flex; gap:3px; align-items:center; color:var(--gold-bright); font-weight:600; }
+.pool-hairline { flex:1; height:1px; background:var(--line); }
+.pool-later { border:none; background:none; font-size:.8125rem; color:var(--gold-bright); padding:6px 0; }
+.pool-later[aria-pressed=true] { font-weight:600; }
+.draw-pool p.pool-explain { margin:2px 0 0; font-size:.8125rem; line-height:1.45; text-wrap:pretty; }
+.pool-rules .pool-editor .ability-picker { display:block; min-height:0; }
+.pool-rules .pool-editor .ability-picker__results { max-height:none; overflow:visible; padding-bottom:0; }
+.pool-rules .pool-editor .ability-picker__results h3 { display:none; }
+.pool-rules .pool-editor .ability-picker__grid { margin-top:6px; }
+.pool-rules .pool-editor .ability-picker__grid button { min-height:55px; gap:1px; padding:2px 0 3px; }
+.pool-rules .pool-editor .ability-picker__grid button .role-icon { width:31px !important; height:31px !important; }
+.pool-rules .pool-editor .ability-picker__grid button:disabled { opacity:.40; cursor:default; }
+.pool-rules .pool-editor .ability-picker__grid button[aria-pressed=true] { border-color:var(--gold-bright); background:var(--active); }
+.pool-empty { text-align:center; margin:36px 0; }
+.pool-stepper { display:flex; align-items:center; gap:2px; width:auto; }
+.pool-stepper button { min-height:34px; min-width:40px; padding:4px 6px; border-radius:4px; background:none; border:0; color:var(--text); }
+.pool-stepper button:disabled { opacity:.45; }
+.pool-warning { flex:none; margin-top:6px; display:flex; gap:6px; align-items:center; color:var(--red); font-size:.875rem; line-height:1.5; padding:4px 2px; }
+.pool-warning svg { flex:none; }
+.pool-find { margin:10px 0 3px; padding-inline:10px; border:1px solid var(--line); border-radius:7px; background:var(--surface-soft); color:var(--muted); display:flex; gap:8px; align-items:center; }
+.pool-find input[type=search] { background:none; border:0; box-shadow:none; min-width:0; padding:7px 0; font-size:.9375rem; color:var(--text); flex:1; }
+.pool-find button { display:grid; place-items:center; background:none; border:0; color:inherit; }
+.pool-find input::-webkit-search-cancel-button { display:none; }
+.pool-opening-tip { padding:10px 0; border-top:1px solid var(--line); display:flex; gap:7px; font-size:.9375rem; }
+.pool-opening-tip p { color:var(--muted); margin:4px 0 0; line-height:1.5; font-size:.875rem; }
+.pool-opening-tip > .role-icon { flex:none; }
+.draw-pool .pool-copy p.pool-explain { margin:6px 0 12px 4px; }
+.pool-warning { min-height:30px; color:var(--gold-bright); }
+.pool-warning:not(:empty) { border-top:1px solid var(--line); padding-top:8px; }
+.bag-return .modal { max-width:430px; }
+.bag-return .modal .modal__body { text-align:left; padding:4px 18px 12px; }
+.bag-return .modal .modal__footer { display:grid; grid-template-columns:auto 1fr; gap:10px; padding: 6px 18px 18px; }
+.bag-return .modal .modal__footer button.button,.modal:has(.bag-briefing) .modal__footer button.button { padding-inline:12px; min-height:46px; }
+.first-night-control .settings-hint { line-height:1.5; margin:5px 0 0; font-size:.875rem; }
+.opening-typhon .round-option--labelled > span { white-space:pre-line; }
+.game-app .action-shell.opening-typhon .round-option--labelled.information-token { font-size:.875rem; padding:0; line-height:1.25; }
+.opening-line { --members:3; --slot-gap:clamp(3px,1vw,9px); }
+.opening-line--4 { --members:4; }
+.opening-line--5 { --members:5; }
+.game-app .action-shell .opening-line .information-card__items {
+  display:grid; grid-template-columns:repeat(var(--members), minmax(0,1fr)); gap:var(--slot-gap); max-width:480px; margin:auto;
+}
+.game-app .action-shell .opening-line .information-card__item { container-type:inline-size; }
+.game-app .action-shell .opening-line .information-card__item .information-token {
+  --action-token-size:min(58px,calc(100cqi - 5px)); width:var(--action-token-size); height:var(--action-token-size);
+}
+.game-app .action-shell .opening-line [data-role="lordoftyphon"] .information-token {
+  border:1.5px solid var(--danger); background:color-mix(in srgb,var(--danger) 10%,var(--paper)); box-shadow:none;
+}
+.game-app .action-shell .opening-line .seat-labels { gap:2px; }
+.game-app .action-shell .opening-line :is(.seat-name,.seat-role) { font-size:clamp(11px,21cqi,13px); line-height:1.4; white-space:nowrap; }
+.game-app .action-shell .opening-line .seat-role { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.game-app .action-shell .opening-line .seat-name__text { margin-inline-start:2px; overflow:hidden; text-overflow:ellipsis; }
+@media(min-height:790px) {
+  .game-app .action-shell.opening-typhon > .action-shell__choice.game-stack { gap:16px; }
+}
+.opening-assignment label.information-card__item { cursor:pointer; }
+.opening-assignment .seat-name__text { margin-inline-start:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media(max-height:760px) {
+  .game-app .action-shell.opening-step { gap:6px; padding-block:7px; }
+  .game-app .opening-typhon .action-shell__choice.game-stack {
+    --action-token-size:44px; --slot-gap:6px; gap:5px; padding:5px 6px;
+  }
+  .game-app .opening-assignment .information-card__item { gap:2px; }
+  .game-app .opening-assignment .seat-labels { gap:0; }
+}
+@media(min-width:600px) {
+  .pool-rules .ability-picker .ability-picker__grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .pool-rules .ability-picker__grid button { font-size:.9375rem; min-height:64px; flex-direction:row; gap:4px; }
+  .modal:has(.pool-rules) { height:min(736px,100dvh - 32px); }
+}
+@media(max-width:370px) {
+  .modal:has(.pool-rules) { width:calc(100% - 12px); }
+  .modal:has(.pool-rules) :is(.modal__body,.modal__heading,.modal__footer) { padding-inline:10px; }
+  .pool-rules .ability-picker__grid button { font-size:.75rem; }
+  .pool-rules .allocation-counts > span { padding-inline:4px; }
+  .pool-row { padding:5px 6px; min-height:50px; gap:4px; }
+  .pool-options > * + * { margin-top:7px; }
+  .pool-rules .pool-editor .ability-picker__grid button { min-height:58px; padding-block:3px; }
+  .pool-response { gap:2px; }
+  .pool-row .pool-label { font-size:.75rem; }
+}
+@media(min-height:740px) and (max-width:599px) {
+  .pool-rules .pool-stage .ability-picker__results h3 { margin-block:6px 4px; }
+  .pool-rules .pool-stage .ability-picker__grid button { min-height:60px; padding-block:2px; }
+}
+@media(max-height:570px) {
+  .modal:has(.pool-rules) .modal__body { overflow-y:auto; }
+  .pool-stage:not([hidden]),.pool-rules .pool-stage .ability-picker,.pool-options { flex:none; }
+  .pool-rules .ability-picker__results,.pool-options { max-height:none; overflow:visible; }
+}

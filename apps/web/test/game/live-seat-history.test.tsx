@@ -13,8 +13,8 @@ import { hostSnapshot, networkSnapshot, room, snapshotStore, targetAction } from
 const hint = '点击座位，可查看和展示该玩家的历史信息。';
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const hintKey = 'ticktale.guest.seatHistoryHintSeen';
-beforeEach(() => { mockGameRoomBrowser(); localStorage.removeItem(hintKey); });
-afterEach(() => { cleanupGameRoom(); localStorage.removeItem(hintKey); });
+beforeEach(() => { mockGameRoomBrowser(); localStorage.setItem('ticktale.live.presentation', 'hold'); localStorage.removeItem(hintKey); });
+afterEach(() => { cleanupGameRoom(); localStorage.removeItem('ticktale.live.presentation'); localStorage.removeItem(hintKey); });
 
 function mount(guest = true, phone = false, phase: 'night' | 'day' = 'night') {
   vi.stubGlobal('matchMedia', (query: string) => ({

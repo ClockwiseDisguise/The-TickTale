@@ -11,6 +11,7 @@ export interface RoomEndOptions {
   disabled: boolean;
   abortDisabled: boolean;
   restart?(): void;
+  live?: boolean;
   open(action: RoomEndAction): void;
 }
 
@@ -52,7 +53,9 @@ export function RoomEndControls({ options, onDismiss }: { options: RoomEndOption
     </div>
     <dl id={helpId} hidden={!expanded} className="room-end-controls__help">
       {options.showFinish && <><dt>{t('结束对局')}</dt><dd>{t('说书人可在白天或夜晚选定获胜阵营，提前结算并保留房间。')}</dd></>}
-      {options.restart && <><dt>{t('重新开始')}</dt><dd>{t('重新开始会清空当前对局的进度，确认后无法恢复。')}</dd></>}
+      {options.restart && <><dt>{t('重新开始')}</dt><dd>{options.live
+        ? t('可选择全新对局，或沿用本桌的剧本、座次和昵称。')
+        : t('重新开始会清空当前对局的进度，确认后无法恢复。')}</dd></>}
       {!options.restart && <>
         <dt>{t('中止并解散')}</dt><dd>{t('房主可在对局中随时解散房间，不判定胜负，不计入战绩。')}</dd>
         <dt>{t('解散房间')}</dt><dd>{t('房主可在发牌前或结算后关闭房间，所有成员返回大厅。')}</dd>

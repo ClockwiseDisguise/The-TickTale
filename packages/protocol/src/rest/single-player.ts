@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { gameSchema, snapshotSchema } from '../dto/game.js';
-import { startConfigurationSchema } from '../dto/preparation.js';
+import { configurationSchema, startConfigurationSchema } from '../dto/preparation.js';
 import { seatSchema } from '../dto/room.js';
 import { clientRequestSchema, storedClientRequestSchema } from '../envelope.js';
 import { identifierSchema, visibleTextSchema } from '../schemas/common.js';
@@ -40,6 +40,29 @@ const liveUndoStepSchema = z.strictObject({
   caution: z.enum(['public', 'death', 'vote']).optional(),
 });
 export type LiveUndoStep = z.infer<typeof liveUndoStepSchema>;
+const drawMember = z.strictObject({seat: seatSchema, name: z.string(), role: identifierSchema, face: identifierSchema});
+const drawReview = z.strictObject({
+  demon: drawMember, puppet: z.boolean(), distribution: configurationSchema.shape.distribution,
+  options: z.array(z.strictObject({
+    key: z.number().int().nonnegative(), left: z.number().int().positive().optional(), assignments: z.array(drawMember),
+  })).min(1),
+});
+export type DrawReview = z.infer<typeof drawReview>;
+const playerNickname = z.string().max(256).refine(value => !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value))
+  .transform(value => value.trim().normalize('NFC')).pipe(visibleTextSchema(24).or(z.literal('')));
+const drawAction = z.discriminatedUnion('kind', [
+  z.strictObject({kind:z.literal('begin'), cards:z.array(startConfigurationSchema.shape.rolePresets.element.omit({seat:true})).min(5).max(15),
+    mode:z.strictObject({baby:z.boolean().optional(), reserve:z.boolean().optional()})}),
+  z.strictObject({kind:z.literal('turn')}),
+  z.strictObject({kind:z.literal('pick'), seat:seatSchema, name:playerNickname, index:z.number().int().min(0).max(14)}),
+  z.strictObject({kind:z.literal('face'), seat:seatSchema}),
+  z.strictObject({kind:z.literal('hide'), seat:seatSchema}),
+  z.strictObject({kind:z.literal('return')}),
+  z.strictObject({kind:z.literal('confirm'), choice:z.number().int().nonnegative()}),
+  z.strictObject({kind:z.literal('informed'), count:z.number().int().min(0).max(15)}),
+  z.strictObject({kind:z.literal('rewind')}),
+]);
+export type DrawAction = z.infer<typeof drawAction>;
 export const simulationStateSchema = z.strictObject({
   id: identifierSchema,
   mode: simulationModeSchema.default('manual'),
@@ -59,6 +82,8 @@ export const simulationStateSchema = z.strictObject({
   liveSave: liveSaveSummarySchema.optional(),
   liveUndo: z.array(liveUndoStepSchema).optional(),
   liveDraft: liveDraftSchema.optional(),
+  liveDraw: z.strictObject({ version:z.number().int().positive(), review:drawReview.optional(),
+    choice:z.number().int().nonnegative().optional(), informed:z.array(seatSchema).optional() }).optional(),
   liveLocked: z.boolean().optional(),
   livePinSet: z.boolean().optional(),
   liveGrantId: identifierSchema.optional(),
@@ -74,6 +99,7 @@ const version = { expectedVersion: z.number().int().positive().optional() };
 function createSimulationOperationSchema(requestSchema: typeof clientRequestSchema | typeof storedClientRequestSchema) {
   return z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('prepare'), draft: liveDraftSchema, ...version }),
+  z.strictObject({ type: z.literal('draw'), action: drawAction, ...version }),
   z.strictObject({ type: z.literal('lock'), pin: pinSchema.optional(), ...version }),
   z.strictObject({ type: z.literal('undo'), step: z.number().int().nonnegative(), expectedVersion: z.number().int().positive() }),
   z.strictObject({ type: z.literal('unlock'), pin: pinSchema.optional(), password: z.string().min(1).max(256).optional() })
@@ -88,9 +114,7 @@ function createSimulationOperationSchema(requestSchema: typeof clientRequestSche
       voteId: z.string().min(1).max(200).optional(), cursor: z.number().int().min(0).max(20).optional(),
     }).optional(),
   }),
-  z.strictObject({ type: z.literal('rename'), ...version, memberId: identifierSchema, name: z.string().max(256)
-    .refine(value => !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value))
-    .transform(value => value.trim().normalize('NFC')).pipe(visibleTextSchema(24).or(z.literal(''))) }),
+  z.strictObject({ type: z.literal('rename'), ...version, memberId: identifierSchema, name: playerNickname }),
   z.strictObject({ type: z.literal('reveal'), seat: seatSchema, ...version }),
   z.strictObject({
     type: z.literal('finishVote'), ...version, voteId: z.string().min(1).max(200),
@@ -105,7 +129,7 @@ function createSimulationOperationSchema(requestSchema: typeof clientRequestSche
   })).min(1).max(21) }),
   z.strictObject({ type: z.literal('advance'), ...version, seconds: z.number().int().min(1).max(600), actorId: identifierSchema.optional() }),
   z.strictObject({ type: z.literal('progress'), ...version, taskId: z.string().min(1).max(200), actorId: identifierSchema.optional() }),
-  z.strictObject({ type: z.literal('restart'), ...version }),
+  z.strictObject({ type: z.literal('restart'), keepTable: z.boolean().optional(), ...version }),
   ]);
 }
 export const simulationOperationSchema = createSimulationOperationSchema(clientRequestSchema);

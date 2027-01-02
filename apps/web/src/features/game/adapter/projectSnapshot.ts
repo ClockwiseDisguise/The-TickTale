@@ -205,7 +205,7 @@ export function projectSnapshot({
     const player = gamePlayers.find(candidate => candidate.seat === seat.number);
     const traveler = table.travelers.get(seat.number);
     const trueRole = player?.role ? uiRole(player.role) : traveler?.role;
-    return { id: seat.id, trueRole, perceivedRole: (player?.role === 'drunk' || player?.role === 'marionette' || player?.role === 'lunatic') ? uiRole(historicalDisplayRole(seat.number)) || undefined : trueRole,
+    return { id: seat.id, trueRole, perceivedRole: (player?.role === 'drunk' || player?.role === 'marionette' || player?.role === 'lunatic' || player?.role === 'wudaozhe') ? uiRole(historicalDisplayRole(seat.number)) || undefined : trueRole,
       trueFaction: player?.alignment ?? traveler?.alignment ?? 'good', drunk: player?.drunk ?? false, poisoned: player?.poisoned ?? false,
       ...(!game && configuration?.rolePresets.find(preset => preset.seat === seat.number) ? { presetRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.role), presetPerceivedRole: uiRole(configuration.rolePresets.find(preset => preset.seat === seat.number)!.requirements.find(requirement => requirement.value)?.value) || undefined } : {}),
     };

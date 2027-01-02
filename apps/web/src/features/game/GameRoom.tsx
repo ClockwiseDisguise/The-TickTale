@@ -38,7 +38,7 @@ import { RoomMembersPanel } from './room/RoomMembersPanel';
 import { RoomEndDialog } from './room/RoomEndDialog';
 import { RoomConfirmDialog } from './room/RoomConfirmDialog';
 import { AiConfigPromptDialog } from './room/AiConfigPromptDialog';
-import { DistributionDialog } from './room/DistributionDialog';
+import { DistributionDialog, DrawPool } from './room/DistributionDialog';
 import { SeatManageDialog } from './room/SeatManageDialog';
 import type { RoomEndOptions } from './room/RoomEndControls';
 import { ScriptInfo } from './room/ScriptInfo';
@@ -120,7 +120,13 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     lease.active = true; adapterLease.current = lease;
     return () => { lease.active = false; queueMicrotask(() => { if (!lease.active) adapter.dispose?.(); }); };
   }, [adapter]);
-  const snapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
+  const currentSnapshot = useSyncExternalStore(adapter.subscribe, adapter.getSnapshot);
+  const snapshot = useMemo(()=>{
+    if(!isStoryteller(currentSnapshot))return currentSnapshot;
+    const table=live?.returned ? {...currentSnapshot,rolesDealt:true,distribution:live.returned.distribution,
+      setupChoices:[], secretSeats:currentSnapshot.secretSeats.map(seat=>({...seat,presetRole:undefined,presetPerceivedRole:undefined}))}:currentSnapshot;
+    return live?.openingPending?{...table,phase:'night' as const,round:1,queue:[]}:table;
+  },[currentSnapshot,live?.returned,live?.openingPending]);
   // 只替换可见内容，实局的快照、页签、草稿和滚动位置都留在原处。
   const tutorialMode = exitGuest && live ? 'guest' : live ? 'live' : 'manual';
   const canShowTutorial = simulation && active && snapshot.phase !== 'finished' && !live?.isShielded();
@@ -340,7 +346,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     switch (tab) {
       case 'settlement':
         return <SettlementPanel key={`${snapshot.gameId}:${reviewSeatId ?? 'all'}`} snapshot={snapshot} send={send} confirm={confirm}
-          leave={leave} selectedSeatId={reviewSeatId} live={!!live}
+          leave={leave} selectedSeatId={reviewSeatId} live={!!live} onRestart={onRestart}
           onClearSeat={seats.clearReviewSeat} />;
       case 'settings':
         return snapshot.storytellerKind === 'ai'
@@ -433,7 +439,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
             tutorialHint: live && preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected' ? tutorialHint : undefined,
             tutorial: startTutorial, leave,
           } : undefined,
-          endOptions: roomAction || canFinish || onRestart ? { ...endOptions, restart: onRestart } : undefined,
+          endOptions: roomAction || canFinish || onRestart ? { ...endOptions, restart: onRestart, live: !!live } : undefined,
           canRename: roomManagement && snapshot.isRoomHost === true, onRename: () => setDialog({ kind: 'rename' }),
           canSetRoomKey: canManageAccess, onSetRoomKey: () => setDialog({ kind: 'roomKey' }),
           onAccessSettings: canManageAccess ? () => setDialog({ kind: 'invite', panel: 'settings' }) : undefined,
@@ -493,6 +499,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
     {active && !publicDeclarationOpen && dialog?.kind === 'confirm' && <RoomConfirmDialog confirmation={dialog} onClose={() => closeDialog('confirm')} />}
     {active && !publicDeclarationOpen && dialog?.kind === 'aiPrompt' && <AiConfigPromptDialog issue={dialog.issue} trialMaxSeats={aiTrialMaxSeats}
       onClose={() => closeDialog('aiPrompt')} onOpenSettings={openAiSettings} />}
+    {active && live?.poolOpen && !live.state.liveLocked && live.state.liveDraft?.script && host && preparing && <DrawPool snapshot={snapshot} />}
     {active && !publicDeclarationOpen && dialog?.kind === 'distribution' && host && preparing && <DistributionDialog snapshot={snapshot} live={!!live}
       aiConfigIssue={aiConfigIssue} onClose={() => closeDialog('distribution')}
       onConfigureAi={issue => setDialog({ kind: 'aiPrompt', issue })} onDistribute={() => send({ type: 'distribute' })} />}

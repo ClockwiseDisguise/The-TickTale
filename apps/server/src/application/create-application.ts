@@ -49,6 +49,7 @@ export interface ApplicationOptions {
   readonly manualClock?: boolean;
   readonly manualProgression?: boolean;
   readonly liveStorytelling?: {
+    readonly physicalWakes?: boolean;
     memberName(id: string): string | undefined;
   };
   readonly savedSimulation?: { roomId: string; gameId: string; restoring(): boolean };
@@ -105,7 +106,7 @@ function createSimulationRoomKeys() {
 export function createApplication(services: AccountServices, cookieName: string, options: ApplicationOptions = {}) {
   const now = options.now ?? Date.now;
   const inviteJoins = createRateLimiter({ max: 20, windowMs: 60_000 });
-  const registry = options.registry ?? createOfficialRegistry();
+  const registry = options.registry ?? createOfficialRegistry({ physicalWakes: options.liveStorytelling?.physicalWakes });
   const logger = options.logger ?? consoleLogger;
   const recordingNow = options.recordingNow ?? now;
   const records = createRoomRecorders(services, recordingNow, logger, options.simulationOwner && {

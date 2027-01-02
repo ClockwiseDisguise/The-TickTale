@@ -38,7 +38,7 @@ export function SeatTimeline({ entries, phase, demo }: {
         {!demo ? <ShowInformation seat={entry.seat} phaseKey={phaseKey} cardId={entry.info.id}
           messageKey={entry.messageKey} />
           : <div className="live-show"><button type="button" className="live-hold" disabled>
-              <Eye size={18} />按住给 {entry.seat} 号看
+              <Eye size={18} />点击给 {entry.seat} 号看
             </button></div>}
       </>;
     }} />;

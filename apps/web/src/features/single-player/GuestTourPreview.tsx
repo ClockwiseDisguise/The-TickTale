@@ -72,7 +72,7 @@ function NightPreview({ card, dawn }: { card: CardId; dawn: boolean }) {
                 id: label, label, truthful: label === '1' || label === '有',
               }))} />}
         footer={showing ? <div className="live-show">
-          <button type="button" className="live-hold"><Eye size={16} />按住给 2 号看</button>
+          <button type="button" className="live-hold"><Eye size={16} />点击给 2 号看</button>
         </div> : <span className="button button--primary">{choosing ? '记录选择' : t('确认信息')}</span>}
       />} />
   </div>;
@@ -112,6 +112,7 @@ export function previewSnapshot(scene: Scene, { roles, network, times, deliveryD
 export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapshot: StorytellerSnapshot; room: RoomEntry }) {
   const { t } = useCopy();
   const guest = useGuestExit();
+  const live = useLive();
   switch (scene) {
     case 'script': case 'seats': case 'table': case 'deal':
       // 账号演示不挂载真实剧本库和常用剧本请求。
@@ -127,7 +128,7 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
         <section className="game-section setup-seats">
           <h3>座位与角色</h3><AllocationCounts snapshot={snapshot} />
         </section>
-        <section className="setup-readiness"><button className="button button--primary button--wide">{t('核对并分发角色')}<ChevronRight size={17} /></button></section>
+        <section className="setup-readiness"><button className="button button--primary button--wide">{live ? t('核对与分发') : t('核对并分发角色')}<ChevronRight size={17} /></button></section>
       </div>;
       return <SettingsPanel snapshot={snapshot} room={room} now={0} begin={() => {}} send={() => false}
         confirm={() => {}} distribute={() => {}} />;
@@ -159,7 +160,7 @@ export function GuestTourPanel({ scene, snapshot, room }: { scene: Scene; snapsh
         <div className="seat-history__role"><ActionIcon roleId="Fortuneteller" size={44} />
           <div><h3>占卜师</h3><span>{t('善良阵营')}</span></div>
           <div className="live-show"><button type="button" className="live-hold" disabled>
-            <Eye size={18} aria-hidden="true" />按住展示身份
+            <Eye size={18} aria-hidden="true" />点击展示身份
           </button></div>
         </div>
         <SeatTimeline demo phase="N1" entries={[{ sessionId: 'demo', seats, seat: 2, info: {

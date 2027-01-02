@@ -1,3 +1,5 @@
+import type { DrawProgress } from './live-storytelling/draw.js';
+import { maskTable } from './live-storytelling/handoff.js';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import type { RandomSource } from '@ticktale/core';
 import { createOfficialRegistry } from '@ticktale/characters';
@@ -20,6 +22,9 @@ interface StoryData {
   players: string[];
   steps: Step[];
   draft?: LiveDraft;
+  draw?: DrawProgress;
+  /** 旧局的步骤含有额外的爪牙互认确认，回放时沿用旧队列。 */
+  physicalWakes?: boolean;
   locked: boolean;
   customName: boolean;
   phase: string;
@@ -33,6 +38,7 @@ const transient = new Set(['session.get', 'session.journal', 'room.get', 'room.g
   'chat.history', 'chat.typing', 'chat.send', 'grimoire.wait', 'grimoire.open', 'grimoire.close']);
 
 export function requiresSave(operation: SimulationOperation) {
+  if (operation.type === 'draw') return !['turn', 'face'].includes(operation.action.kind);
   if (operation.type === 'snapshot' || operation.type === 'reveal' || operation.type === 'nightEyes') return false;
   return !('request' in operation && transient.has(operation.request.type));
 }
@@ -63,7 +69,7 @@ export function summary(row: StorySave): LiveSaveSummary {
 }
 
 // 操作只在服务端重放。固定随机流及虚拟玩家标识，避免重开时重新抽取结果或错配座位。
-function storyRandom(seed: string): RandomSource {
+export function storyRandom(seed: string): RandomSource {
   let index = 0;
   const next = () => createHash('sha256').update(seed + ':' + index++).digest().readUIntBE(0, 6) / 2 ** 48;
   const int = (min: number, max: number) => min + Math.floor(next() * (max - min));
@@ -124,6 +130,7 @@ export class StoryProgress {
     const data: StoryData = {
       format: 2, gameId: randomUUID(), roomId: String(randomInt(100000, 1000000)), seed: randomUUID(),
       players: [], steps: [], locked: false, customName: false, phase: '准备中', seatCount: 5, scriptName: null, clock: now,
+      physicalWakes: true,
     };
     if (from) {
       const source = readData(from);
@@ -159,10 +166,22 @@ export class StoryProgress {
   }
   project(state: SimulationState): SimulationState {
     if (state.liveLocked) return state;
+    const draw = this.data.draw;
+    if (draw?.passing) return {
+      ...maskTable(state.hostId, state.snapshot, state.id, state.clockNow),
+      liveGrantId: 'pass', liveDraw: {version: this.row.version},
+    };
     const game = state.snapshot.game;
     const liveUndo = state.mode === 'live-storytelling' && game && !this.row.finished
       && (game.lifecycle === 'running' || game.lifecycle === 'ready') ? [...this.undo] : undefined;
-    return { ...state, liveSave: summary(this.row), ...(liveUndo && { liveUndo }), ...(!game && this.data.draft ? { liveDraft: this.data.draft } : {}) };
+    const plan = draw?.choice === undefined ? undefined : draw.review?.options[draw.choice];
+    const review = plan && draw?.review ? { ...draw.review, options: [plan] } : draw?.review;
+    const informed = plan && liveUndo?.some(step => step.label === '进入首夜')
+      ? plan.assignments.filter(p => p.role !== 'marionette').map(p => p.seat).sort((a, b) => a - b)
+      : draw?.informed;
+    return { ...state, liveSave: summary(this.row),
+      ...(draw && { liveDraw: { version: this.row.version, review, choice: draw.choice, informed } }),
+      ...(liveUndo && { liveUndo }), ...(!game && this.data.draft ? { liveDraft: this.data.draft } : {}) };
   }
   rewind(step: number) {
     if (this.row.finished || !this.undo.some(item => item.step === step)) throw new SinglePlayerError(400, 'invalid-game');
@@ -196,15 +215,18 @@ export class StoryProgress {
     }
     this.data.draft = mapped;
   }
+  append(operation: SimulationOperation, at: number) {
+    this.data.steps.push({ at, operation: storedOperation(operation) });
+  }
   record(state: SimulationState, operation: SimulationOperation | undefined, now: number): StorySave {
     const data = this.data;
-    if (operation && !['lock', 'unlock', 'prepare'].includes(operation.type)) {
+    if (operation && !['lock', 'unlock', 'prepare', 'draw'].includes(operation.type)) {
       // 展示授权仅对当前运行实例有效，存档只记录说书人已结束展示。
       if ('request' in operation && operation.request.type === 'grimoire.finish') {
         operation = structuredClone(operation);
         if (operation.request.type === 'grimoire.finish') operation.request.payload.grantId = 'current';
       }
-      data.steps.push({ at: state.clockNow, operation: storedOperation(operation) });
+      this.append(operation, state.clockNow);
     }
     data.locked = !!state.liveLocked;
     data.clock = state.clockNow;

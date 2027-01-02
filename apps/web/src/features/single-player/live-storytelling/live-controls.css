@@ -9,6 +9,25 @@
   text-wrap: pretty;
 }
 
+.single-player-layout[data-live=true] .room-options .live-mode-row {
+  padding: 4px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.live-mode-row > span { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+.live-mode-row > span svg { color: var(--gold); }
+.theme-options.live-display-mode { width: auto; gap: 2px; padding: 2px; }
+.theme-options.live-display-mode span {
+  min-height: 34px;
+  padding: 4px 9px;
+  white-space: nowrap;
+  font: 500 .875rem/1.3 var(--font-body);
+}
+.live-display-mode input:checked + span { font-weight: 700; }
+html body .single-player-layout[data-live=true] .game-app[data-sky] .room-heading .identity-badge {
+  background: transparent;
+  border-color: transparent;
+}
 .live-present {
   display: inline-flex;
   flex: none;
@@ -504,4 +523,50 @@ html[data-theme] .game-app .room-members-panel .member-list__nickname .member-li
 .member-list__nickname-field button:focus-visible { outline-offset: -3px; }
 @media (max-width: 900px) {
   .member-list__nickname { --nickname-size: 1rem; --nickname-action: 36px; }
+}
+
+.distribution-review.live-names > div { grid-template-columns: 3.5em minmax(0, 1fr); }
+.distribution-review.live-names:has(> div:nth-child(9)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+}
+.distribution-review.live-names:has(> div:nth-child(9)) > div {
+  grid-template-columns: 3em minmax(0, 1fr);
+  gap: 4px;
+}
+.live-pass .live-curtain .field { width: min(100%, 290px); text-align: start; }
+.live-pass .live-curtain input { font-size: 1rem; min-height: 46px; }
+.live-pass .live-curtain > span { display: flex; align-items: baseline; justify-content: center; padding-top: 19px; font: 700 2.25rem/1.5 var(--font-display); }
+.live-pass .live-curtain > span small { font: 500 1.0625rem/1 var(--font-body); color: var(--muted); margin-left: 4px; }
+.live-pass .live-curtain .text-button { color: var(--muted); font-size: .875rem; min-height: 40px; }
+.live-pass .modal:has(.live-deck) { width: min(760px, 100% - 24px); }
+.live-pass .modal__heading h2 { text-wrap: balance; overflow-wrap: anywhere; }
+.live-deck { display:flex; flex-wrap:wrap; gap:clamp(10px, 1.65vw, 16px); justify-content: center; width: 100%; padding:4px 0 16px; }
+.live-deck .deal-card { width: min(18%, 124px, 11dvh); transition: transform .18s ease; }
+.live-deck .deal-card__face { border-radius: 7%; }
+@media (hover:hover) {
+  .live-deck .deal-card:hover { transform: translateY(-8px); }
+}
+.live-flip, .live-flip::backdrop { background: #101d2b; }
+.live-flip .deal-scene { display: grid; justify-items: center; align-items: safe center; padding: 22px; overflow: auto; }
+.live-flip .deal-self { --deal-width: clamp(152px, min(56vw, 38dvh), 224px); width: min(100%, 480px); position: static; transform: none; display: grid; justify-items: center; gap: clamp(12px,3dvh,24px); color: #fff7e7; text-align:center; }
+.live-flip .deal-card__front { --ink:#0d2c3f; --teal:#115963; --terracotta:#a0341c; }
+.live-flip .deal-front__name { font-size: clamp(20px, var(--deal-width) * .11, 26px); }
+.live-flip .deal-front__meta { font-size: clamp(12px, var(--deal-width) * .061, 15px); }
+.live-flip .deal-self > strong { font: 600 1.2rem/1.4 var(--font-display); color: #f5d59d; overflow-wrap: anywhere; }
+.live-flip .deal-card { width: var(--deal-width); }
+.live-flip .deal-card__face { border-radius: 10px; }
+.live-description { display:grid; justify-items: center; gap: clamp(16px,3.4dvh,28px); opacity:1; transition:opacity .32s ease .48s; }
+.live-description[aria-hidden=true] { opacity:0; }
+.live-description p { line-height:1.7; font-size: clamp(1rem, 2.6vmin, 1.2rem); text-wrap: balance; }
+.live-description .button { min-height:50px; width:min(360px, 74vw); }
+.live-answer { display: grid; justify-items: center; gap: clamp(4px,2.4dvh,26px); width: 100%; }
+@media (max-width: 650px) {
+  .live-deck .deal-card { width: min(28%, 95px, 14.5dvh); }
+  .live-deck:has(> :nth-child(7)) { gap: 8px; }
+  .live-deck:has(> :nth-child(7)) .deal-card { width: min(28%, 76px, 9dvh); }
+  .live-deck:has(> :nth-child(10)) .deal-card { width: min(calc(25% - 6px), 76px, 9dvh); }
+  .live-deck:has(> :nth-child(13)) .deal-card { width: min(calc(20% - 7px), 76px, 9dvh); }
+  .live-pass .modal:has(.live-deck) { height: min(640px, 100dvh - 32px); }
 }

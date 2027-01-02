@@ -148,7 +148,7 @@ export function createLiveActions({ read, settle, send, actor, clock, snapshot }
     if (live && 'actorId' in operation && operation.actorId !== undefined && operation.actorId !== sim.hostId) {
       throw new SinglePlayerError(403, 'forbidden');
     }
-    if (!live && ['undo', 'rename', 'act', 'group', 'reveal', 'finishVote'].includes(operation.type)) throw new SinglePlayerError(403, 'forbidden');
+    if (!live && ['draw', 'undo', 'rename', 'act', 'group', 'reveal', 'finishVote'].includes(operation.type)) throw new SinglePlayerError(403, 'forbidden');
   }
 
   async function record(sim: Simulation, operation: Extract<SimulationOperation, { type: 'rename' | 'group' | 'reveal' | 'finishVote' }>) {

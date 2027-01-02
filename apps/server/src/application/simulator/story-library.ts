@@ -1,3 +1,4 @@
+import { applyDraw } from './live-storytelling/draw.js';
 import type { StorySaveRepository } from '@ticktale/persistence';
 import type { GameInterruptionReason } from '@ticktale/accounts';
 import {
@@ -49,11 +50,12 @@ export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' 
     return { response, repeated };
   }
 
-  async function activate(owner: AccountProfileDto, slot: Slot, story: StoryProgress, touch: boolean, rewind?: SimulationOperation) {
+  async function activate(owner: AccountProfileDto, slot: Slot, story: StoryProgress, touch: boolean, rewind?: SimulationOperation, resetDraw = false) {
     const old = slot.simulations.get(mode);
     story.replayAt = story.row.createdAt;
     const sim = await runtime.initialize(owner, mode, story);
     try {
+      if (resetDraw && old) sim.id = old.id;
       if (rewind && old) {
         sim.id = old.id;
         sim.handoff = old.handoff;
@@ -62,7 +64,7 @@ export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' 
       for (const [index, step] of story.data.steps.entries()) {
         story.replayAt = step.at;
         const operation = parseReplayOperation(step.operation);
-        if (!requiresSave(operation) || ['lock', 'unlock', 'prepare', 'restart', 'undo'].includes(operation.type)) {
+        if (!requiresSave(operation) || ['lock', 'unlock', 'prepare', 'restart', 'undo', 'draw'].includes(operation.type)) {
           throw new SinglePlayerError(409, 'invalid-game');
         }
         // 恢复期间不会等真实的展示时间。用存档时钟释放前一步的计时结算。
@@ -118,9 +120,9 @@ export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' 
   }
 
   async function rows(owner: AccountProfileDto, slot: Slot) {
-    if (slot.simulations.get(mode)?.handoff?.locked) throw new SinglePlayerError(403, 'forbidden');
+    if (slot.simulations.get(mode)?.story?.data.draw?.passing || slot.simulations.get(mode)?.handoff?.locked) throw new SinglePlayerError(403, 'forbidden');
     const saves = await repository.list(owner.id);
-    if (!slot.simulations.has(mode) && saves[0] && new StoryProgress(saves[0]).data.locked) {
+    if (!slot.simulations.has(mode) && saves[0] && (new StoryProgress(saves[0]).data.locked || new StoryProgress(saves[0]).data.draw?.passing)) {
       throw new SinglePlayerError(403, 'forbidden');
     }
     return saves;
@@ -161,8 +163,22 @@ export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' 
     if ('expectedVersion' in operation && operation.expectedVersion !== undefined && operation.expectedVersion !== story.row.version) {
       throw conflict();
     }
+    const draw = story.data.draw;
+    if (draw && (draw.passing || (draw.review && draw.choice === undefined))
+      && operation.type !== 'snapshot' && operation.type !== 'draw'
+      && (draw.passing || !['restart','rename'].includes(operation.type))) throw new SinglePlayerError(403, 'forbidden');
+    if (operation.type === 'draw' && operation.action.kind === 'rewind') {
+      const game = (await runtime.settle(sim)).game;
+      if (!draw?.review || draw.choice === undefined || !game || !['ready','running'].includes(game.lifecycle)
+        || story.row.finished) throw new SinglePlayerError(400, 'invalid-game');
+      const reset = StoryProgress.fresh(now(), story.row);
+      reset.data.draw = {...draw, choice:undefined, informed:[]};
+      reset.data.draft = draw.draft;
+      reset.row = {...reset.row, id:story.row.id, version:story.row.version, name:story.row.name};
+      return {state:await activate(owner,slot,reset,true,undefined,true)};
+    }
     if (operation.type === 'restart') {
-      const reset = StoryProgress.fresh(now());
+      const reset = StoryProgress.fresh(now(), operation.keepTable && mode === 'live-storytelling' ? story.row : undefined);
       reset.row = { ...reset.row, id: story.row.id, version: story.row.version };
       return { state: await activate(owner, slot, reset, true) };
     }
@@ -174,12 +190,20 @@ export function createStoryLibrary(repository: Pick<StorySaveRepository, 'list' 
       const target = parseReplayOperation(story.data.steps[operation.step]!.operation);
       return { state: await activate(owner, slot, branch, true, target) };
     }
+    const stepCount = story.data.steps.length;
     let response: SimulationResponse;
     try {
-      const result = await applyStep(sim, operation, story.data.steps.length);
+      const result = operation.type === 'draw'
+        ? {response:await applyDraw(sim, operation.action, runtime), repeated:false}
+        : await applyStep(sim, operation, story.data.steps.length);
       response = result.response;
       if (result.repeated) write = false;
     } catch (error) {
+      if (operation.type === 'draw') {
+        // 发牌可能已改名或启动引擎。写盘前失败时丢弃未提交的运行状态。
+        if (story.data.steps.length !== stepCount) await retire(slot, sim, 'preserve');
+        throw error;
+      }
       if (!(error instanceof PartialVoteError)) throw error;
       // 失败批次不进入回放日志。恢复同一局、同一交接状态，让说书人能原地改票重试。
       sim.recoveringVote = true;

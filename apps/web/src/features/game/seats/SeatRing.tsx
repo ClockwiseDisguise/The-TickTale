@@ -101,8 +101,10 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
           : secret?.perceivedRole ?? seat.perceivedReveal ?? secret?.presetPerceivedRole);
         const perceivedLabel = authorized ? '认知角色' : role ? `${role.name}${choice?.id === 'ability' ? '能力' : '认知角色'}` : '';
         const canEditPerceived = !!role && !!choice && (choice.id !== 'ability' || choice.candidates.length > 0) && !!onPerceivedRole;
-        // 发牌后仅酒鬼保留只读角标，授权查看魔典仍按展示内容显示。
-        const showPerceived = authorized ? !!authorized.perceivedRole : role?.id === 'Drunk' || canEditPerceived;
+        // 交回设备后，说书人可在进入首夜前核对实际发出的身份。
+        const reviewingDeal = host && snapshot.phase === 'setup' && snapshot.rolesDealt && !snapshot.grimoire
+          && !!perceivedRole && perceivedRole.id !== role?.id;
+        const showPerceived = authorized ? !!authorized.perceivedRole : role?.id === 'Drunk' || canEditPerceived || reviewingDeal;
         const PerceivedMarker = canEditPerceived ? 'button' : 'span';
         const me = seat.id === snapshot.selfSeatId;
         const disabled = choosing && !eligible;
@@ -114,7 +116,7 @@ export function SeatRing({ snapshot, selection, onChoose, onSeat, onManage, onPe
         const point = layout.positions[index]!;
         // 角标名最多 80px。靠右边界或左下方座号时，让文字向左展开。
         const markerX = point.x + layout.seatSize * .4;
-        const insetName = canEditPerceived && !list && (markerX + 40 > layout.width
+        const insetName = (canEditPerceived || reviewingDeal) && !list && (markerX + 40 > layout.width
           || (point.x < layout.center.x && point.y > layout.center.y && markerX + 40 + layout.numberFont / 2 > point.numberX));
         const placement = trial?.seatProps(seat.number);
         const pressed = trial ? placement?.['data-mark'] === 'neighbor' && !trial.hovering

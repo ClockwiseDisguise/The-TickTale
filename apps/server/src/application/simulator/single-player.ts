@@ -66,7 +66,7 @@ export function createSinglePlayerService(options: {
   createRuntime: (now: () => number, options: { manualProgression: true; recordingNow: () => number; simulationOwner: Pick<AccountProfileDto, 'id' | 'displayName'>;
     random?: RandomSource;
     savedSimulation?: { roomId: string; gameId: string; restoring(): boolean };
-    liveStorytelling?: { memberName(id: string): string | undefined } }) => SinglePlayerRuntime;
+    liveStorytelling?: { physicalWakes?: boolean; memberName(id: string): string | undefined } }) => SinglePlayerRuntime;
   storySaves?: Pick<StorySaveRepository, 'list' | 'put' | 'remove'> & Partial<Pick<StorySaveRepository, 'claimDemoHint'>>;
   guestMode?: SimulationMode;
   guestSession?(gameId: string): { id: string; handoff?: Handoff };
@@ -309,6 +309,7 @@ export function createSinglePlayerService(options: {
         savedSimulation: { roomId: story.data.roomId, gameId: story.data.gameId,
           restoring: () => sim.recoveringVote === true || story.replayAt !== undefined },
         ...(mode === 'live-storytelling' && { liveStorytelling: {
+          physicalWakes: story.data.physicalWakes,
           memberName: (id: string) => sim.names.get(id) ?? sim.profiles.get(id)?.displayName,
         } }),
       }) });
@@ -342,7 +343,7 @@ export function createSinglePlayerService(options: {
     if (operation.type === 'rename' || operation.type === 'group' || operation.type === 'reveal' || operation.type === 'finishVote') {
       return liveActions.record(sim, operation);
     }
-    if (operation.type === 'restart' || operation.type === 'undo') throw new SinglePlayerError(400, 'invalid-request');
+    if (operation.type === 'restart' || operation.type === 'draw' || operation.type === 'undo') throw new SinglePlayerError(400, 'invalid-request');
     if (operation.type === 'prepare') {
       if (!sim.story) throw new SinglePlayerError(403, 'forbidden');
       const state = await snapshot(sim);

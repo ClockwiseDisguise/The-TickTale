@@ -1,7 +1,8 @@
 import { useCopy } from '../../shared/i18n';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, ListTodo, RotateCcw, Users, X } from 'lucide-react';
-import type { SimulationState } from '@ticktale/protocol';
+import { simulationResponseSchema, type SimulationState } from '@ticktale/protocol';
+import { http } from '../../shared/network';
 import { GameRoom } from '../game/GameRoom';
 import { createRemoteAdapter } from '../game/adapter/createRemoteAdapter';
 import { remoteLogout } from '../account/remoteTransport';
@@ -106,6 +107,25 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
     try { await session.progress(taskId); } catch (failure) { notify(failure instanceof Error ? failure.message : '推进失败，请重试', 'error'); }
     finally { setProgressing(false); }
   }
+  const [creating,setCreating]=useState(false);
+  async function nextTable(keepTable:boolean) {
+    if (creating || restarting || state.liveLocked) return;
+    setCreating(true);
+    try {
+      if (onSwitch) {
+        const result = await session.runLiveSave(async () => {
+          const current = session.getSnapshot().state.liveSave;
+          if (!current) throw new Error('无法读取当前存档。');
+          return simulationResponseSchema.parse(await http('/single-player/saves', keepTable
+            ? { type:'copy', id:current.id, version:current.version } : { type:'new' }));
+        });
+        if (!result.state) throw new Error('未能打开新桌。');
+        onSwitch(result.state);
+      } else await session.restart(keepTable);
+      setRestartOpen(false);
+    } catch (error) { notify(error instanceof Error ? error.message : '重新开始失败，请重试。','error'); }
+    finally {setCreating(false);}
+  }
   async function restart() {
     setRestartOpen(false);
     try { await session.restart(); } catch (failure) { notify(failure instanceof Error ? failure.message : '重新开始失败，请重试', 'error'); }
@@ -161,7 +181,18 @@ export default function SimulationWorkspace({ session, owner, onLeave, onReconne
         </div>)}
       </div>
     </div>
-    {restartOpen && <Modal title={live ? t('重新开始现场对局？') : t('重新开始演练对局？')} onClose={() => setRestartOpen(false)} footer={<><button className="button button--secondary" onClick={() => setRestartOpen(false)}>{t('继续当前对局')}</button><button className="button button--danger" onClick={() => void restart()}>{t('确认重新开始')}</button></>}><p>{live ? `将清空「${state.liveSave?.name ?? '当前对局'}」的进度，原局无法恢复。` : '当前角色、决策与对局记录将被清空，新对局会自动安排虚拟玩家入座。'}</p></Modal>}
+    {restartOpen && live && !state.liveLocked && <Modal title={t('重新开始')} dismissible={!creating} onClose={() => setRestartOpen(false)}
+      footer={<>
+        <button className="button button--secondary" disabled={creating} onClick={() => void nextTable(false)}>全新对局</button>
+        <button className="button button--primary" disabled={creating} onClick={() => void nextTable(true)}><RotateCcw size={16} />同桌再来一局</button>
+      </>}>
+      <p>同桌再来一局会沿用当前剧本和以下座次、昵称，身份重新抽取。{!owner && '游客对局会覆盖当前进度。'}</p>
+      <div className="distribution-review live-names">
+        {state.actors.filter(a => a.seat !== null && a.seat <= state.snapshot.room.seatCount).sort((a,b) => a.seat! - b.seat!).map(a =>
+          <div key={a.id}><span>{a.seat} 号</span><strong>{a.name}</strong></div>)}
+      </div>
+    </Modal>}
+    {restartOpen && !live && <Modal title={t('重新开始演练对局？')} onClose={() => setRestartOpen(false)} footer={<><button className="button button--secondary" onClick={() => setRestartOpen(false)}>{t('继续当前对局')}</button><button className="button button--danger" onClick={() => void restart()}>{t('确认重新开始')}</button></>}><p>当前角色、决策与对局记录将被清空，新对局会自动安排虚拟玩家入座。</p></Modal>}
     {logoutOpen && <Modal title={t('确认退出登录？')} onClose={() => setLogoutOpen(false)} footer={<><button className="button button--secondary" onClick={() => setLogoutOpen(false)}>{t('取消')}</button><button className="button button--danger" onClick={() => void logout()}>确认退出</button></>}><p>当前对局会继续保留。下次使用同一账号进入即可恢复。</p></Modal>}
   </div>;
   return live ? <LiveProvider key={state.id} session={session} state={state}>{workspace}</LiveProvider> : workspace;

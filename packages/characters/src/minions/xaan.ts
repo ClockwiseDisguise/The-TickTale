@@ -21,6 +21,9 @@ async function refresh(ctx: PluginContext, dawn = false): Promise<void> {
   if (!previous || ctx.ability.mode === 'simulated') return;
   const townsfolk = ctx.players.filter(player => player.team === 'townsfolk');
   const disabled = !ctx.ability.active || impaired(ctx);
+  // 炼金术士也是镇民。自毒保持到效果结束，否则能力恢复后会立即再次自毒。
+  const suspend = (seat: number) => disabled && seat !== ctx.self.seat
+    && (ctx.ability.active || !ctx.ability.retentionSources?.includes(seat));
   const retained = previous.targets.filter(target => townsfolk.some(p => p.seat === target.seat)
     && ctx.effects.get(target.effectId)?.state !== 'ended');
   const added = townsfolk.filter(p => !retained.some(target => target.seat === p.seat));
@@ -35,7 +38,7 @@ async function refresh(ctx: PluginContext, dawn = false): Promise<void> {
     || targets.length !== retained.length
     || previous.targets.some(target => {
       const effect = ctx.effects.get(target.effectId);
-      return effect && effect.state !== 'ended' && effect.suspensions.some(reason => reason.by === ctx.ability.instanceId && reason.reason === 'source-impaired') !== disabled;
+      return effect && effect.state !== 'ended' && effect.suspensions.some(reason => reason.by === ctx.ability.instanceId && reason.reason === 'source-impaired') !== suspend(target.seat);
     });
   if (!changed) return;
   await ctx.update(draft => {
@@ -43,7 +46,7 @@ async function refresh(ctx: PluginContext, dawn = false): Promise<void> {
     const next = targets.map(seat => {
       const existing = previous.targets.find(target => target.seat === seat && draft.effects.get(target.effectId)?.state !== 'ended');
       const target = existing ?? { seat, effectId: draft.effects.create({ target: seat, kind: 'poisoned', key: 'xaan-townsfolk' }) };
-      if (disabled) draft.effects.suspend(target.effectId, { reason: 'source-impaired' });
+      if (suspend(seat)) draft.effects.suspend(target.effectId, { reason: 'source-impaired' });
       else draft.effects.resume(target.effectId, { reason: 'source-impaired' });
       return target;
     });

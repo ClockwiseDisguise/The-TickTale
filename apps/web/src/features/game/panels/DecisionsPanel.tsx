@@ -1,6 +1,8 @@
 import { useCopy, getCopy } from '../../../shared/i18n';
 import { useLive } from '../../single-player/live-storytelling/context';
 import { LiveActionDeck } from '../../single-player/live-storytelling/LiveActionDeck';
+import { OpeningSequence } from '../../single-player/live-storytelling/OpeningNotice';
+import { EyeOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { LiveUndo } from '../../single-player/live-storytelling/LiveUndo';
 import { LiveInitiative, LiveDayAbility, liveDayGroups, useLiveInitiatives, type LiveDayCard } from '../day/LiveInitiative';
@@ -49,6 +51,7 @@ type DayDeckCard =
   | { id: string; kind: 'action'; action: NightAction };
 
 type NightDeckCard =
+  | {id:'__opening';kind:'opening'}
   | SpeechCard
   | { id: string; kind: 'yaggababble'; tool: StorytellerPhraseTool }
   | { id: '__dawn'; kind: 'dawn' }
@@ -91,7 +94,9 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     return true;
   }), snapshot.seats);
   const baseGroups = storytellerTimelineGroups(timeline, snapshot.seats, snapshot.secretSeats, snapshot);
-  const dawnReady = night && !waitingForNight && !snapshot.grimoire?.id;
+  const preparingRoles=!!live?.openingPending;
+  const includeOpening=!!(night && snapshot.round===1 && live?.opening && live.firstNightStarted);
+  const dawnReady = night && !preparingRoles && !waitingForNight && !snapshot.grimoire?.id;
   const phraseTools = (snapshot.storytellerPhraseTools ?? []).filter(tool => snapshot.seats.some(seat => seat.id === tool.seatId && seat.alive));
   const speech = snapshot.immediateMadness;
   const speechGroups: DeckGroup<SpeechCard>[] = speech && !speech.queued ? [{
@@ -127,11 +132,13 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   }));
 
   const nightGroups: DeckGroup<NightDeckCard>[] = [
+    ...(includeOpening?[{id:'__opening',label:'首夜准备',roleId:'__opening',cards:[{id:'__opening' as const,kind:'opening' as const}]}]:[]),
     ...(night ? speechGroups : []),
     ...(night ? nightPhraseGroups : []),
     ...nightActionGroups,
     ...(night && (live || nightActionGroups.length || speechGroups.length) ? [{
       id: '__dawn',
+      disabled:preparingRoles,
       label: t('黎明结算'),
       title: t('黎明结算'),
       roleId: '__dawn',
@@ -142,7 +149,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const currentAction = action ?? queue.find(item => item.status === 'active' || item.status === 'delegated')
     ?? (waitingForNight ? queue.find(item => item.status === 'waiting') : undefined) ?? queue.at(-1);
   const currentCard = currentAction && timeline.find(item => item.sourceIds.includes(currentAction.id));
-  const nightCursor: DeckCursor | undefined = dawnReady && (live || nightActionGroups.length)
+  const nightCursor: DeckCursor | undefined = preparingRoles ? {groupId:'__opening',cardId:'__opening'} : dawnReady && (live || nightActionGroups.length)
     ? { groupId: '__dawn', cardId: '__dawn' }
     : currentCard ? { groupId: currentCard.action.groupId ?? currentCard.action.actionId ?? currentCard.action.id, cardId: currentCard.id } : undefined;
   const completedGroups = baseGroups.filter(group => group.cards.every(card => ['done', 'skipped'].includes(card.action.status))).length;
@@ -151,6 +158,7 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
   const Deck = live ? LiveActionDeck : ActionDeck;
   const nightDeck = !!nightGroups.length && <Deck key={live ? `N${snapshot.round}` : undefined} groups={nightGroups} current={nightCursor} historyBlocked={remoteWriteBlocked(snapshot)}
     returnHint={needsDecision(action) ? t('有行动待你决策') : undefined} render={(item, controls) => {
+    if (item.kind === 'opening') return <OpeningSequence snapshot={snapshot}/>;
     if (item.kind === 'speech') return speechCard;
     if (item.kind === 'yaggababble') {
       return <YaggababbleToolCard {...props} tool={item.tool} />;
@@ -313,8 +321,10 @@ export function DecisionsPanel(props: DecisionsPanelProps) {
     {preparing && action && <ActionCard action={action} snapshot={snapshot} begin={begin} send={send} host now={now} />}
     {night && <>
       <div className="night-actions__heading">
-        <div className="night-actions__title-row"><h2>{t('夜晚行动')}</h2>{baseGroups.length > 0 && <span>{completedGroups}/{baseGroups.length}</span>}</div>
-        {live && <div className="live-header-tools"><LiveUndo blocked={remoteWriteBlocked(snapshot)} /></div>}
+        <div className="night-actions__title-row"><h2>{t('夜晚行动')}</h2>{!preparingRoles && baseGroups.length+Number(includeOpening)>0 && <span>{completedGroups+Number(includeOpening)}/{baseGroups.length+Number(includeOpening)}</span>}</div>
+        {live && <div className="live-header-tools">
+          {preparingRoles&&<button type="button" className="live-tool" aria-label="遮屏" onClick={live.shield} disabled={live.busy}><EyeOff size={16}/></button>}
+          <LiveUndo blocked={remoteWriteBlocked(snapshot)} /></div>}
         {!live && night && snapshot.confirmRoutineActions !== undefined && <label className="night-actions__routine"><span>{t('逐项确认常规行动')}</span><input type="checkbox" className="sr-only" checked={snapshot.confirmRoutineActions} disabled={remoteWriteBlocked(snapshot)} onChange={event => send({ type: 'setRoutineConfirmation', yes: event.target.checked })} /><span className="night-actions__switch" aria-hidden="true" /></label>}
       </div>
       {props.seatHistoryHint}

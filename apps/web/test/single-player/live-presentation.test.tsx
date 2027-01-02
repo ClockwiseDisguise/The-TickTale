@@ -13,7 +13,7 @@ import { journalEntry } from '../fixtures/journal';
 import { mockDialogMethods } from '../fixtures/dialog';
 import { hostSnapshot, networkSnapshot } from '../fixtures/snapshots';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); localStorage.removeItem('ticktale.live.presentation'); vi.unstubAllGlobals(); });
 
 function heldResult(message: GameInformation, displayRoleId?: string) {
   const state = { id: 'live', mode: 'live-storytelling' as const, hostId: 'host', actors: [], clockNow: 0, tasks: [], snapshot: networkSnapshot() };
@@ -188,6 +188,7 @@ it('玩家点查看完毕后先遮屏，只有说书人解锁后才能回到原�
 });
 
 it.each(['按住给 1 号看', '按住展示身份'])('%s 阻止原生长按选词，松手、失焦或系统取消后立即遮屏', async name => {
+  localStorage.setItem('ticktale.live.presentation', 'hold');
   mockDialogMethods();
   const state = { id: 'live', mode: 'live-storytelling' as const, hostId: 'host', actors: [], clockNow: 0, tasks: [], snapshot: networkSnapshot() };
   const result = { seat: 1, identity: { role: 'washerwoman', alignment: 'good' } };
@@ -209,4 +210,19 @@ it.each(['按住给 1 号看', '按住展示身份'])('%s 阻止原生长按选�
     expect(screen.getByText('已遮屏')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '返回主持' }));
   }
+});
+
+it('默认轻点展示，再点遮屏，随后交还说书人', async () => {
+  mockDialogMethods();
+  const state = { id: 'live', mode: 'live-storytelling' as const, hostId: 'host', actors: [], clockNow: 0, tasks: [], snapshot: networkSnapshot() };
+  const session = new SimulationSession(state, async () => ({state,result:{seat:1,identity:{role:'washerwoman',alignment:'good'}}}));
+  render(<LiveProvider session={session} state={state}><ShowInformation seat={1} identity /></LiveProvider>);
+  fireEvent.click(screen.getByRole('button',{name:'点击展示身份'}));
+  const role=await screen.findByText('洗衣妇');
+  fireEvent.pointerUp(window);
+  expect(screen.getByText('洗衣妇')).toBe(role);
+  fireEvent.click(role);
+  expect(screen.queryByText('洗衣妇')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'返回主持'}));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

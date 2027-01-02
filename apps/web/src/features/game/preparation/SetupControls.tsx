@@ -178,7 +178,7 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
   const { t } = useCopy();
   const compact = useViewportMatch(compactViewportQuery);
   const canChoose = !locked && (mode !== 'ai' || (snapshot.isRoomHost === true && !guestAiRestricted(snapshot)));
-  const local = !!useGuestExit();
+  const local = !!useGuestExit() || !!document.querySelector('meta[name="local-rehearsal"]');
   const guest = local || guestViewer(snapshot);
   const { scripts: library, error, onSaved } = useLibraryScripts(canChoose && (local || !guest), local);
   if (canChoose) return <ScriptPicker snapshot={snapshot} mode={mode} disabled={disabled}

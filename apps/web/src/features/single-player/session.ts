@@ -95,14 +95,14 @@ export class SimulationSession {
   }
   private async execute(id: string, operation: SimulationOperation) {
     const { state } = this.view;
-    const version = state.liveSave?.version;
+    const version = state.liveSave?.version ?? state.liveDraw?.version;
     if (version === undefined || (operation.type === 'nightEyes' && state.mode === 'manual')) return this.transport(id, operation);
     if (operation.type === 'nightEyes') throw new Error('线下由玩家自行睁眼');
     if (operation.type === 'undo' && version !== operation.expectedVersion) throw new Error('对局进度已变更，请重新选择回退位置。');
     try {
       if (operation.type === 'snapshot' || operation.type === 'unlock') {
         const response = await this.transport(id, operation);
-        const next = response.state?.liveSave;
+        const next = response.state?.liveSave ?? response.state?.liveDraw;
         if (next && next.version !== version) throw this.versionConflict();
         return response;
       }
@@ -116,7 +116,7 @@ export class SimulationSession {
       throw error;
     }
   }
-  async live(operation: Extract<SimulationOperation, { type: 'undo' | 'rename' | 'act' | 'group' | 'finishVote' | 'reveal' | 'request' | 'lock' | 'unlock' }>) {
+  async live(operation: Extract<SimulationOperation, { type: 'draw' | 'undo' | 'rename' | 'act' | 'group' | 'finishVote' | 'reveal' | 'request' | 'lock' | 'unlock' }>) {
     const { state } = this.view;
     if (state.mode !== 'live-storytelling') throw new Error('请先进入线下说书');
     const result = await this.operation(operation, state.hostId);
@@ -135,9 +135,9 @@ export class SimulationSession {
     try {
       const response = await this.execute(id, operation);
       if (operation.type === 'prepare' && response.state?.id !== id) throw new Error('开局配置保存失败，请重新加载。');
-      if (!this.disposed && generation === this.generation && operation.type === 'undo') {
+      if (!this.disposed && generation === this.generation && (operation.type === 'undo' || (operation.type === 'draw' && operation.action.kind === 'rewind'))) {
         const next = response.state;
-        if (!next?.liveSave || next.id !== id || next.liveSave.version !== operation.expectedVersion + 1) throw this.versionConflict();
+        if (!next?.liveSave || next.id !== id || next.liveSave.version !== (operation.expectedVersion ?? this.view.state.liveSave?.version ?? 0) + 1) throw this.versionConflict();
         // 原适配器按只增日志合并。旧监听器、排队中的写入和选人草稿都不能沿用。
         this.generation++;
         this.refreshes.clear();
@@ -204,18 +204,18 @@ export class SimulationSession {
     const actorId = this.view.selectedActorId;
     await this.operation({ type: 'progress', taskId, actorId }, actorId);
   }
-  async restart() {
+  async restart(keepTable = false) {
     if (this.disposed || this.view.restarting) return;
-    if (this.view.state.mode === 'live-storytelling' || this.view.state.liveSave) return this.enqueueLive(() => this.restartNow());
-    return this.restartNow();
+    if (this.view.state.mode === 'live-storytelling' || this.view.state.liveSave) return this.enqueueLive(() => this.restartNow(keepTable));
+    return this.restartNow(keepTable);
   }
-  private async restartNow() {
+  private async restartNow(keepTable: boolean) {
     const id = this.view.state.id;
     const generation = ++this.generation;
     this.refreshes.clear();
     this.publish({ restarting: true, error: '' });
     try {
-      const { state } = await this.execute(id, { type: 'restart' });
+      const { state } = await this.execute(id, { type: 'restart', ...(keepTable && {keepTable}) });
       if (this.disposed || generation !== this.generation) return;
       if (!state) throw new Error('演练对局未能重新创建，请重试');
       this.snapshots.clear(); this.actorTickets.clear(); this.appliedTicket = 0;

@@ -25,25 +25,29 @@ export function LiveUndo({ blocked, target }: { blocked?: boolean; target?: Live
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const pending = useRef(false);
-  const { liveSave, liveUndo, snapshot } = live.state;
+  const { snapshot } = live.state;
+  const liveUndo=live.history;
+  const version=live.historyVersion;
+  const preparing=!!live.returned && live.firstNightStarted;
   const current = target ?? liveUndo?.at(-1);
-  if (!liveSave || !current || !liveUndo || live.state.liveLocked) return null;
+  if (!current || !liveUndo || (!preparing && (!live.state.liveSave || live.state.liveLocked))) return null;
   const disabled = !!(blocked || day?.busy || live.busy || sending);
   const affected = selection?.steps.slice(selection.target) ?? [];
   const many = affected.length > 1;
   const death = affected.some(item => item.caution === 'death');
   const recount = affected.some(item => item.caution === 'vote');
   const publicAction = affected.some(item => item.caution);
-  const stale = selection && selection.version !== liveSave.version;
+  const stale = selection && (selection.version !== version || selection.steps.length!==liveUndo.length);
+  const opening=affected.some(item=>item.step<0);
   const draftCount = day?.hands.length ?? 0;
   const close = () => { if (!pending.current) select(undefined); };
   function open() {
-    if (!liveSave || !current || !liveUndo || live.isShielded()) return;
+    if (!current || !liveUndo || (!preparing && live.isShielded())) return;
     setError('');
-    select({ version: liveSave.version, steps: liveUndo, target: liveUndo.indexOf(current) });
+    select({ version, steps: liveUndo, target: liveUndo.findIndex(item=>item.step===current.step) });
   }
   async function confirm() {
-    if (!selection || disabled || pending.current || stale || !affected[0] || live.isShielded()) return;
+    if (!selection || disabled || pending.current || stale || !affected[0] || (!preparing && live.isShielded())) return;
     pending.current = true;
     setSending(true);
     setError('');
@@ -65,7 +69,7 @@ export function LiveUndo({ blocked, target }: { blocked?: boolean; target?: Live
       {target ? '回退至此' : '回退'}
     </button>
     {selection && <Modal title={selection.browsing ? '选择回退位置' : many ? '回退到这一步之前？' : '撤销上一步？'}
-      onClose={close} dismissible={!sending} period={snapshot.game?.phase}
+      onClose={close} dismissible={!sending} period={live.firstNightStarted && liveUndo.some(item=>item.step<0)?'theme':snapshot.game?.phase}
       footer={selection.browsing ? <button type="button" className="button button--secondary"
         onClick={() => select({ ...selection, browsing: false })}>{t('返回')}</button> : <>
         <button type="button" className="button button--secondary" onClick={close} disabled={sending}>{t('取消')}</button>
@@ -100,7 +104,8 @@ export function LiveUndo({ blocked, target }: { blocked?: boolean; target?: Live
             {!!draftCount && <p>未提交的 {draftCount} 次举手变更会清空。只想改票，可取消后点「撤销误录」。</p>}
             {recount && <p>票数、死票和待处决人选会一起恢复。</p>}
             {death && <p>死亡及其引发的后续效果也会撤销。</p>}
-            <p>{many ? '回退后需重新操作。' : ''}{publicAction ? '已公布的信息请向全桌更正。' : '若已展示信息，请向玩家更正。'}</p>
+            {opening && <p>保留玩家昵称和已抽牌面。{affected.some(item=>item.step===-2)?'回退后可以重新分配身份。':''}</p>}
+            <p>{publicAction ? '已公布的信息请向全桌更正。' : '已展示或口头告知的信息无法收回，请单独向有关玩家更正。'}</p>
           </div>
         </>}
         {(error || stale) && <p className="live-undo__error" role="alert">{error || '进度已变更，请关闭后重新选择。'}</p>}

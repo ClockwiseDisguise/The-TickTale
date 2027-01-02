@@ -11,12 +11,17 @@ export const readyToDistribute = (snapshot: RoomSnapshot) => snapshot.phase === 
   && !!snapshot.script && !!snapshot.scriptId
   && snapshot.checklist.length > 0 && snapshot.checklist.every(item => item.done);
 
-export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {
+export function AllocationCounts({ snapshot, pool, target }: { snapshot: RoomSnapshot; pool?: string[]; target?: Record<Category, number> | null }) {
   const { t } = useCopy();
   const hasScript = !!snapshot.scriptId;
   const counts: Record<Category, number> = { townsfolk: 0, outsider: 0, minion: 0, demon: 0 };
   if (hasScript) {
-    if (snapshot.distribution) {
+    if (pool) {
+      for (const id of pool) {
+        const category = roleById(id)?.category;
+        if (category) counts[category]++;
+      }
+    } else if (snapshot.distribution) {
       Object.assign(counts, snapshot.distribution.current);
     } else if (isStoryteller(snapshot)) {
       for (const secret of snapshot.secretSeats) {
@@ -25,7 +30,7 @@ export function AllocationCounts({ snapshot }: { snapshot: RoomSnapshot }) {
       }
     }
   }
-  const targetMap = hasScript ? snapshot.distribution?.target : undefined;
+  const targetMap = pool ? target : hasScript ? snapshot.distribution?.target : undefined;
   return <div className="allocation-counts" aria-label={t('角色配比')}>{(Object.keys(CATEGORY_NAMES) as Category[]).map(category => {
     const current = counts[category];
     const target = targetMap?.[category];
