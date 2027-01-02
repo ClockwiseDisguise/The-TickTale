@@ -19,6 +19,7 @@
   font-size:.875rem;
 }
 .table-config .room-options section { padding-block:8px; min-width:0 }
+.room-options .table-config__row select { width:auto; max-width:60%; min-height:36px; padding:4px 8px; font:inherit }
 .table-config .room-options section + section { border-top:1px solid var(--line) }
 .table-config .room-options h3 { margin:2px 0 4px; color:var(--muted); font:600 .75rem/1.5 var(--font-body); letter-spacing:.05em }
 .room-options .room-option, .room-options .table-config__row {

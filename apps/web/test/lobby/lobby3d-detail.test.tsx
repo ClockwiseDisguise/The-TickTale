@@ -109,7 +109,7 @@ async function openDetail() {
 it('keeps the language picker off the lobby and syncs changes from another tab without rebuilding the scene', async () => {
   await openDetail();
   const detail = screen.getByRole('dialog', { name: '联机对局' });
-  expect(screen.queryByLabelText('语言 / Language')).toBeNull();
+  expect(screen.queryByRole('combobox', { name: /语言/ })).toBeNull();
   localStorage.setItem('ticktale.locale', 'en');
   act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'ticktale.locale' })); });
   expect(screen.getByRole('dialog', { name: 'Play online' })).toBe(detail);

@@ -1,7 +1,10 @@
 import { serverText } from './i18n';
 
 export class HttpFailure extends Error {
-  constructor(message: string, readonly status: number, readonly code?: string, readonly retryAfterMs?: number) { super(serverText(message, code)); }
+  // Keep the original for forms that remain mounted when the language changes.
+  constructor(readonly serverMessage: string, readonly status: number, readonly code?: string, readonly retryAfterMs?: number) {
+    super(serverText(serverMessage, code));
+  }
 }
 
 type UnauthorizedHandler = (failure: HttpFailure) => void;

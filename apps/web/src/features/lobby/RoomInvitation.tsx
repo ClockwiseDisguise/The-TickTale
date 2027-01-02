@@ -8,6 +8,7 @@ import { readRoomInvite } from '../../shared/roomInviteLink';
 import { remoteGuestProfile } from '../../shared/sessionApi';
 import type { RoomEntry, UserProfile } from '../../shared/types';
 import { Field } from '../../shared/ui/Field';
+import { LocalSettingsButton } from '../../shared/ui/LanguageSettings';
 import { PasswordInput } from '../../shared/ui/PasswordInput';
 import type { Notify } from '../../shared/ui/useToast';
 import { AuthForm } from '../account/AuthForms';
@@ -123,5 +124,6 @@ export function RoomInvitation({ token, profile, activeRoom, onProfile, onEnterR
         <button type="button" className="text-button" onClick={onManual}>{invite.manual}<ArrowRight size={16} /></button>
       </>}
     </form>
+    {(!profile || profile.guest) && <div className="room-invitation__settings"><LocalSettingsButton /></div>}
   </div></div></section>;
 }

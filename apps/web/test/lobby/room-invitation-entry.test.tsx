@@ -24,6 +24,11 @@ const preview: RoomInvitePreviewDto = {
 const failure = (code: string, message: string, status = 403) => Response.json({ error: { code, message } }, { status });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const fill = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+function chooseEnglish() {
+  click('设置');
+  fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+  click('Close dialog');
+}
 
 beforeEach(() => {
   history.replaceState({}, '', '#i/' + token);
@@ -102,7 +107,7 @@ it('switches the invite form in place without reloading the token, losing input 
   await screen.findByRole('heading', { name: room.title });
   fill(/^昵称/, '小青');
   fill(/^房间密钥/, 'Correct');
-  fill('语言 / Language', 'en');
+  chooseEnglish();
   expect(document.documentElement.lang).toBe('en');
   expect(screen.getByRole('heading', { name: room.title })).toBeTruthy();
   expect(screen.getByLabelText(/^Display name/)).toHaveProperty('value', '小青');
@@ -120,11 +125,11 @@ it('restores the language and updates an existing error on storage changes witho
   const { bodies } = serve({ signedIn: guest, rejectJoin: () => failure('room-full', '房间已满') });
   const view = render(<App />);
   await screen.findByRole('heading', { name: room.title });
-  fill('语言 / Language', 'en');
+  chooseEnglish();
   view.unmount();
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Join room' }));
-  await screen.findByText('This room is full.');
+  await screen.findByText('The room is full.');
   localStorage.setItem('ticktale.locale', 'unsupported');
   act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'ticktale.locale' })); });
   expect(screen.getByText('房间已满')).toBeTruthy();

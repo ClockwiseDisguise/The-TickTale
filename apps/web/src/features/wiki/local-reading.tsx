@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { useLocale } from '../../shared/i18n';
-import { LanguageSelect } from '../../shared/ui/LanguageSelect';
+import { LocalSettingsButton } from '../../shared/ui/LanguageSettings';
 import { createRoot } from 'react-dom/client';
 import { applyReduceMotion } from '../../shared/motionPreference';
 import { installMobileInput } from '../../shared/mobileInput';
@@ -14,7 +14,7 @@ installMobileInput();
 function ReadingPage() {
   const locale = useLocale();
   useLayoutEffect(() => { document.documentElement.lang = locale; }, [locale]);
-  return <><LanguageSelect /><WikiPage offline /></>;
+  return <><LocalSettingsButton /><WikiPage offline /></>;
 }
 
 createRoot(document.getElementById('root')!).render(<ReadingPage />);

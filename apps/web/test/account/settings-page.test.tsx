@@ -62,6 +62,17 @@ it('confirms a saved privacy choice in the selected option without sending a suc
   expect(notify).not.toHaveBeenCalled();
 });
 
+it('changes the interface language in Display without leaving the tab or writing to the account', () => {
+  const updateProfile = vi.fn();
+  render(<SettingsPage profile={profile} transport={{ updateProfile }} onUpdate={() => {}} onHome={() => {}} notify={() => {}} initialTab="display" />);
+  expect(screen.getByRole('radiogroup', { name: '界面语言' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+  expect(screen.getByRole('tab', { name: 'Display', selected: true })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'English', checked: true })).toBeTruthy();
+  expect(localStorage.getItem('ticktale.locale')).toBe('en');
+  expect(updateProfile).not.toHaveBeenCalled();
+});
+
 it('keeps the Live2D mascot preference in this browser from the display tab', () => {
   stubSettingsFetch();
   render(<SettingsPage profile={profile} transport={{ updateProfile: vi.fn() }} onUpdate={() => {}} onHome={() => {}} notify={() => {}} />);

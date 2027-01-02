@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../../src/app/App';
+import { setLocale } from '../../src/shared/i18n';
 import { profile, room, networkSnapshot } from '../fixtures/snapshots';
 import { FakeSocket } from '../fixtures/FakeSocket';
 import { mockResizeObserver } from '../fixtures/browser';
@@ -40,7 +41,7 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
   history.replaceState({}, '', '#lobby');
   render(<App />);
   const enter = await screen.findByRole('button', { name: '返回房间' }, { timeout: 5000 });
-  expect(screen.queryByLabelText('语言 / Language')).toBeNull();
+  expect(screen.queryByRole('combobox', { name: /语言/ })).toBeNull();
   fireEvent.click(enter);
   expect(screen.getByRole('button', { name: '返回房间' })).toBe(enter);
   expect(location.hash).toBe('#lobby');
@@ -54,11 +55,12 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
 
   const sockets = FakeSocket.instances.filter(socket => socket.url.endsWith('/ws'));
   expect(sockets).toHaveLength(1);
-  fireEvent.change(screen.getByRole('combobox', { name: '语言 / Language' }), { target: { value: 'en' } });
+  expect(screen.queryByRole('combobox', { name: /语言/ })).toBeNull();
+  act(() => { setLocale('en'); });
   expect(screen.getByRole('status', { name: 'Loading room' })).toBe(loading);
   act(() => sockets[0]!.close());
   expect(screen.getByRole('status', { name: 'Reconnecting' })).toBeTruthy();
-  fireEvent.change(screen.getByRole('combobox', { name: '语言 / Language' }), { target: { value: 'zh-CN' } });
+  act(() => { setLocale('zh-CN'); });
   expect(screen.getByRole('status', { name: '正在重新连接' })).toBeTruthy();
 });
 

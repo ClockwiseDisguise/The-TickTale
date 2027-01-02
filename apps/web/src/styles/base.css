@@ -163,16 +163,7 @@ select { cursor: pointer; }
 .brand__divider { width: 1px; height: 18px; background: #566079; margin: 0 .2rem; }
 .brand__subtitle { font-size: .8125rem; color: var(--muted); letter-spacing: .13em; }
 .app-header__right { display: flex; align-items: center; gap: 2rem; min-width: 0; }
-.language-select {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  flex: none; min-width: 36px; min-height: 40px; color: var(--frame-ink, #f5eee0);
-  font-size: .875rem; white-space: nowrap; border-radius: 5px;
-}
-.language-select select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.language-select:is(:hover, :focus-within) { color: #fff; }
-.language-select:focus-within { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 @media (max-width: 900px) {
-  .language-select span { display: none; }
   .app-header__right { gap: 8px; }
   .brand__divider, .brand__subtitle { display: none; }
 }

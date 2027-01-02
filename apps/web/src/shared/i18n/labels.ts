@@ -38,6 +38,7 @@ export const englishLabels = {
   '卡背盖在发牌时的身份牌背面；未选择时使用内置卡背。': 'Choose a design for the back of your character card.',
   '内置卡背': 'Default card back',
   '管理员还没有上传可用的卡背。': 'No other card backs available yet.',
+  '界面语言': 'Language',
   '界面主题': 'Theme',
   '默认跟随浏览器外观，不影响对局昼夜。': 'Follows your browser by default. Day and night in the game stay the same.',
   '系统': 'System',

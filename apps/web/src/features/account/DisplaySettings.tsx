@@ -2,6 +2,7 @@ import { useCopy } from '../../shared/i18n';
 import { useSyncExternalStore } from 'react';
 import { Monitor, Moon, Palette, Sun } from 'lucide-react';
 import { CircleSpeedLines } from '../../shared/ui/icons';
+import { LanguageSettings } from '../../shared/ui/LanguageSettings';
 import { theme } from '../../shared/theme';
 import {
   setReduceMotion,
@@ -51,6 +52,7 @@ export function DisplaySettings() {
       <h2>{t('显示')}</h2>
       <p>{t('这些设置仅保存在当前浏览器，不会随账号同步。')}</p>
     </div>
+    <LanguageSettings />
     <ThemeSettings />
     <MotionSettings />
     <LobbyViewSettings />

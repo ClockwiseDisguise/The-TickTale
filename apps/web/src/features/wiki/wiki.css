@@ -518,13 +518,13 @@
 @media (max-width: 380px) {
   .wiki-page .wiki-tabs > button > span { display: none; }
 }
-#root > .language-select {
+#root > .local-settings {
   display: flex;
   width: fit-content;
+  min-height: 40px;
   margin: max(4px, env(safe-area-inset-top)) max(16px, calc(50vw - 560px)) -12px auto;
   color: var(--text);
 }
-#root > .language-select span { display: inline; }
 html:lang(zh-TW) .wiki-page .wiki-tabs > button { min-width: max-content; padding-inline: 8px; }
 @media (max-width: 510px) {
   html:lang(zh-TW) .wiki-page .wiki-tabs > button > span { display: none; }

@@ -80,6 +80,6 @@ export function serverText(message: string, code?: string, copy = getCopy()): st
   return message;
 }
 
-export function errorText(error: Error & { code?: string }, copy = getCopy()): string {
-  return serverText(error.message, error.code, copy);
+export function errorText(error: Error & { code?: string; serverMessage?: string }, copy = getCopy()): string {
+  return serverText(error.serverMessage ?? error.message, error.code, copy);
 }

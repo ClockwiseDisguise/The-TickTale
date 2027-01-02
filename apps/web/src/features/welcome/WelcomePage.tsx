@@ -1,5 +1,4 @@
 import { useCopy } from '../../shared/i18n';
-import { LanguageSelect } from '../../shared/ui/LanguageSelect';
 import { Prologue } from './Prologue';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Bot, Compass, SunMoon, Medal, Skull, BookMarked, UserRound, UsersRound, Vote } from 'lucide-react';
@@ -151,7 +150,6 @@ export function WelcomePage({ profile, transport, onUpdate, notify, onStay, onBa
       <div className="welcome-page__vignette" />
     </div>
     <div className="welcome-chrome">
-      <LanguageSelect />
       {!locked && <button type="button" className="back-link" onClick={onBack}><ArrowLeft size={16} />{common.back}</button>}
       {index > 0 && <div className="welcome-chrome__right">
         <span className="welcome-chrome__step-name" aria-hidden="true">{tour[step]}</span>
