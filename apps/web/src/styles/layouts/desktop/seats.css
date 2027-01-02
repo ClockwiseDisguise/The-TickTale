@@ -66,7 +66,6 @@
 .room-heading .table-config > .table-config__menu { min-height: 36px; padding-inline: 10px; }
 .room-heading .table-config__popover { right: 0; top: calc(100% + 4px); flex-direction: column; align-items: stretch; gap: 4px; width: max-content; min-height: 44px; padding: 6px 12px; }
 .table-config__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.table-config__layout { display: none; }
 .table-avatar-switch { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; min-height: 44px; padding: 0; }
 .table-avatar-switch__track { display: block; width: 40px; height: 22px; padding: 2px; }
 .table-avatar-switch__thumb { display: block; width: 16px; height: 16px; }

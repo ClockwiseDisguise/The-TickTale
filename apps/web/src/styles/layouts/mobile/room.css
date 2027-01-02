@@ -127,6 +127,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
   background: rgba(10, 26, 43, .92);
 }
 .mobile-room-header__identity { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; }
+.mobile-room-header__identity .room-phase { margin-inline-start: 3px; }
 .mobile-room-header__back {
   position: relative;
   flex: none;
@@ -602,7 +603,7 @@ html:has(.game-app) { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 359px) {
   .mobile-room-header { padding-left: max(6px, env(safe-area-inset-left, 0px)); padding-right: max(6px, env(safe-area-inset-right, 0px)); gap: 3px; }
   .mobile-room-header__identity { gap: 2px; }
-  .room-phase { padding-inline: 4px; gap: 4px; }
+  .mobile-room-header .room-phase { padding-inline: 4px; gap: 4px; }
   .mobile-room-header__info h1 { font-size: .875rem; }
   .game-panel-summary { gap: 3px 8px; }
 }

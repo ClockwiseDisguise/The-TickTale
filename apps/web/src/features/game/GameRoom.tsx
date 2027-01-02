@@ -313,12 +313,12 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
   };
   const endBlocked = remoteWriteBlocked(snapshot) || !!live?.busy || !!selection;
   const abortDisabled = snapshot.network.connection !== 'connected';
-  const endOptions: RoomEndOptions | undefined = roomAction || canFinish ? {
+  const endOptions: RoomEndOptions = {
     showFinish: managesGame, canFinish, roomAction, disabled: endBlocked, abortDisabled,
     open: action => setDialog({ kind: 'end', action, gameId: snapshot.gameId }),
-  } : undefined;
+  };
   const declarationAbort = roomAction === 'abortRoom' && <button type="button" className="button button--secondary"
-    aria-haspopup="dialog" disabled={abortDisabled} onClick={() => endOptions?.open('abortRoom')}>{t('中止并解散')}</button>;
+    aria-haspopup="dialog" disabled={abortDisabled} onClick={() => endOptions.open('abortRoom')}>{t('中止并解散')}</button>;
 
   function openSeats() {
     showTable('status');
@@ -403,13 +403,13 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       </button>
     : null;
   const table = {
-    snapshot: tableSnapshot,
+    snapshot: tableSnapshot, seatView,
     status: <SeatRing {...seats.ring} snapshot={tableSnapshot} avatars={avatars} seatView={seatView}
       compact={isCompactViewport} onSeatViewChange={setSeatView}
       tableControls={tableControls}
       onOpenPublicClaim={showPublicClaimEntry && !publicDeclarationOpen ? () => setDialog({ kind: 'publicClaim' }) : undefined}
       selection={selection} onChoose={choose} now={now} />,
-    members: <RoomMembersPanel {...seats.members} snapshot={snapshot} endOptions={isCompactViewport ? undefined : endOptions}
+    members: <RoomMembersPanel {...seats.members} snapshot={snapshot} endOptions={!isCompactViewport && (roomAction || canFinish) ? endOptions : undefined}
       aiConfigIssue={aiConfigIssue} aiTrialMaxSeats={aiTrialMaxSeats} onConfigureAi={openAiSettings}
       busy={remoteWriteBlocked(snapshot) || !!live?.busy} onRename={live?.rename}
       onInvite={roomManagement && preparing ? goToFriends : undefined} />,
@@ -427,14 +427,13 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
         notice: atStart && dynamicTab === 'settings' && (!isCompactViewport || mobileView === 'dynamic') ? null : notice,
         renderTitle: details => renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot), details),
         seatDisplay: {
-          avatars, onAvatarsChange: setAvatars, seatView, onSeatViewChange: setSeatView, seatCount: snapshot.seats.length,
+          avatars, onAvatarsChange: setAvatars,
           simulationActions: simulation ? {
             live: !!live, leaveLabel: exitGuest ? t('结束游客体验') : t('返回大厅'),
             tutorialHint: live && preparing && !snapshot.scriptId && !tour && snapshot.network.connection === 'connected' ? tutorialHint : undefined,
-            tutorial: startTutorial,
-            restart: onRestart, restartDisabled: endBlocked, leave,
+            tutorial: startTutorial, leave,
           } : undefined,
-          endOptions: isCompactViewport || (selection && roomAction === 'abortRoom') ? endOptions : undefined,
+          endOptions: roomAction || canFinish || onRestart ? { ...endOptions, restart: onRestart } : undefined,
           canRename: roomManagement && snapshot.isRoomHost === true, onRename: () => setDialog({ kind: 'rename' }),
           canSetRoomKey: canManageAccess, onSetRoomKey: () => setDialog({ kind: 'roomKey' }),
           onAccessSettings: canManageAccess ? () => setDialog({ kind: 'invite', panel: 'settings' }) : undefined,

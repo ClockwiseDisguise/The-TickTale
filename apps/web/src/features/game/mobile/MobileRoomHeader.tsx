@@ -43,10 +43,10 @@ export function MobileRoomHeader({ title, customTitle, snapshot, now, control, d
         </summary>
         <div className="mobile-room-header__popover">{details}</div>
       </details>}
+      <RoomPhaseBadge snapshot={snapshot}>
+        {!hideClock && snapshot.phase !== 'finished' && !snapshot.manualProgression && (deadline !== undefined || snapshot.paused || disconnected) && <Clock compact deadline={deadline} now={now} paused={snapshot.paused} disconnected={disconnected} />}
+      </RoomPhaseBadge>
     </div>
-    <RoomPhaseBadge snapshot={snapshot}>
-      {!hideClock && snapshot.phase !== 'finished' && !snapshot.manualProgression && (deadline !== undefined || snapshot.paused || disconnected) && <Clock compact deadline={deadline} now={now} paused={snapshot.paused} disconnected={disconnected} />}
-    </RoomPhaseBadge>
     {settings}
     {account && <AccountMenu {...account} compact />}
   </header>;

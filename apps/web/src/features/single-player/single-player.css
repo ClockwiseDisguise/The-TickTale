@@ -103,7 +103,8 @@
 .live-save-title button:is(:hover,:focus-visible):enabled .live-save-switch {
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
-div.mobile-room-header__info { display: flex; flex: 1; align-items: center; gap: 5px; container: save-title / inline-size; }
+.mobile-room-header__identity:has(.live-save-title) { container: save-title / inline-size; }
+div.mobile-room-header__info { display: flex; align-items: center; gap: 5px; }
 .mobile-room-header__info .live-save-title { max-width: 100%; }
 .mobile-room-header__info .live-save-title button {
   flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
@@ -113,11 +114,11 @@ div.mobile-room-header__info { display: flex; flex: 1; align-items: center; gap:
   max-width: 100%; gap: 3px; background: transparent; padding: 0; font-size: .75rem; line-height: 1.2;
 }
 .live-save-short { display: none; }
-@container save-title (max-width: 6rem) {
+@container save-title (max-width: 12rem) {
   .live-save-switch span:first-of-type { display: none; }
   .live-save-switch .live-save-short { display: inline; }
 }
-@container save-title (max-width: 3.25rem) {
+@container save-title (max-width: 10.25rem) {
   .live-save-switch svg { display: none; }
 }
 .room-options__account .account-menu__trigger { width: 100%; justify-content: flex-start; color: var(--text); min-height: 44px; }

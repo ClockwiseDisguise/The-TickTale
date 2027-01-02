@@ -94,14 +94,19 @@ describe('seat ring', () => {
     }));
     function Table() {
       const [seatView, setSeatView] = useState<'circle' | 'list' | null>(null);
-      return <><SeatDisplaySettings avatars onAvatarsChange={() => {}} seatView={seatView} seatCount={snapshot.seats.length} onSeatViewChange={setSeatView} /><SeatRing snapshot={snapshot} seatView={seatView} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} /></>;
+      return <><SeatDisplaySettings avatars onAvatarsChange={() => {}} /><SeatRing snapshot={snapshot} seatView={seatView} onSeatViewChange={setSeatView} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} /></>;
     }
     const { container } = render(<Table />);
     expect(container.querySelector('.table-view--mobile-list')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '菜单' }));
-    fireEvent.click(screen.getByRole('button', { name: '圆桌' }));
+    const menu = within(screen.getByRole('group', { name: '房间选项' }));
+    expect(menu.queryByRole('button', { name: /圆桌|方桌|长桌/ })).toBeNull();
+    expect(menu.queryByRole('heading', { name: '显示' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '菜单' }));
+    const layout = within(screen.getByRole('group', { name: '座位布局快捷切换' }));
+    fireEvent.click(layout.getByRole('button', { name: '圆桌' }));
     expect(container.querySelector('.table-view--mobile-list')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '长桌' }));
+    fireEvent.click(layout.getByRole('button', { name: '长桌' }));
     expect(container.querySelectorAll('.seat-position')).toHaveLength(15);
     expect(screen.getByRole('button', { name: /^15号，/ })).toBeTruthy();
   });
@@ -280,7 +285,7 @@ describe('seat ring', () => {
     snapshot.seats[0]!.avatar = '/player-photo.webp';
     function Table() {
       const [avatars, setAvatars] = useState(false);
-      return <><SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} seatView={null} seatCount={snapshot.seats.length} onSeatViewChange={() => {}} /><SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} avatars={avatars} /></>;
+      return <><SeatDisplaySettings avatars={avatars} onAvatarsChange={setAvatars} /><SeatRing snapshot={snapshot} selection={null} onChoose={() => {}} onSeat={() => {}} onManage={() => {}} now={0} avatars={avatars} /></>;
     }
     render(<Table />);
     const seat = screen.getByRole('button', { name: /^1号，/ });

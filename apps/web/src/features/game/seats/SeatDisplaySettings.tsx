@@ -1,26 +1,24 @@
 import { useCopy } from '../../../shared/i18n';
 import { DisplaySettingsDialog } from '../../account/DisplaySettings';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, ChevronRight, CircleUserRound, Gamepad2, KeyRound, LayoutGrid, LogOut, Menu, MonitorCog, PenLine, RotateCcw, UserPlus } from 'lucide-react';
+import { BookOpen, ChevronRight, CircleUserRound, Gamepad2, KeyRound, LogOut, Menu, MonitorCog, PenLine, UserPlus } from 'lucide-react';
 import { RoomVoiceOptions } from '../voice/VoiceRoom';
 import { RoomEndControls, type RoomEndOptions } from '../room/RoomEndControls';
 import { StorytellingDemoHint } from '../../single-player/GuestGuide';
 import './room-options.css';
-import { seatListActive, type SeatView } from './seatView';
 
-export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCount, onSeatViewChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, gameSettings, endOptions, simulationActions, accountMenu }: {
+export function SeatDisplaySettings({ avatars, onAvatarsChange, canRename = false, onRename, canSetRoomKey = false, onSetRoomKey, onAccessSettings, gameSettings, endOptions, simulationActions, accountMenu }: {
   accountMenu?: ReactNode;
   endOptions?: RoomEndOptions;
-  simulationActions?: { live: boolean; leaveLabel: string; tutorialHint?: { ownerId?: string }; tutorial?(): void; restart?(): void; restartDisabled: boolean; leave(): void };
+  simulationActions?: { live: boolean; leaveLabel: string; tutorialHint?: { ownerId?: string }; tutorial?(): void; leave(): void };
   gameSettings?: { label: string; open(): void };
-  avatars: boolean; onAvatarsChange(value: boolean): void; seatView: SeatView | null; seatCount: number; onSeatViewChange(value: SeatView): void;
+  avatars: boolean; onAvatarsChange(value: boolean): void;
   canRename?: boolean; onRename?(): void; canSetRoomKey?: boolean; onSetRoomKey?(): void; onAccessSettings?(): void;
 }) {
   const { t } = useCopy();
   const [open, setOpen] = useState<'menu' | 'display' | null>(null);
   const settings = open === 'menu';
   const settingsId = useId();
-  const listView = seatListActive(seatView, seatCount);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   function dismiss() {
@@ -66,31 +64,18 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
       </section>}
       <RoomVoiceOptions dismiss={dismiss} />
       <section>
-        <h3>{t('显示')}</h3>
-        {!simulationActions?.live && <>
-          <div className="table-config__row table-config__layout">
-            <span id={`${settingsId}-layout`}><LayoutGrid size={16} aria-hidden="true" />{t('座位布局')}</span>
-            <div className="seat-view-switch" role="group" aria-labelledby={`${settingsId}-layout`}>
-              <button type="button" aria-pressed={!listView} onClick={() => onSeatViewChange('circle')}>{t('圆桌')}</button>
-              <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>{t('长桌')}</button>
-            </div>
-          </div>
-          <div className="table-config__row">
-            <span id={`${settingsId}-label`}><CircleUserRound size={16} aria-hidden="true" />{t('显示玩家头像')}</span>
-            <button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}>
-              <span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span>
-            </button>
-          </div>
-        </>}
+        {!simulationActions?.live && <div className="table-config__row">
+          <span id={`${settingsId}-label`}><CircleUserRound size={16} aria-hidden="true" />{t('显示玩家头像')}</span>
+          <button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}>
+            <span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span>
+          </button>
+        </div>}
         <button type="button" className="room-option" aria-haspopup="dialog" onClick={() => {
           trigger.current?.focus({ preventScroll: true });
           setOpen('display');
         }}><MonitorCog size={16} />{t('显示设置')}<ChevronRight size={15} /></button>
       </section>
       {simulationActions && <section>
-        {simulationActions.restart && <button type="button" className="room-option" aria-haspopup="dialog" disabled={simulationActions.restartDisabled}
-          onClick={() => { dismiss(); simulationActions.restart?.(); }}>
-          <RotateCcw size={16} /><span>{t('重新开始')}</span></button>}
         <button type="button" className="room-option" onClick={() => { dismiss(); simulationActions.leave(); }}>
           <LogOut size={16} /><span>{simulationActions.leaveLabel}</span></button>
       </section>}

@@ -20,9 +20,6 @@ html[data-keyboard="chat"] .room-chat--compact .chat-heading:not(.chat-heading--
 
 /* Shared compact controls. Page geometry belongs to layouts/mobile/*.css. */
 @media (max-width: 900px) {
-  .seat-view-switch { border-radius: 6px; background: var(--alt); }
-  .seat-view-switch button { border: 0; border-radius: 4px; color: var(--muted); background: transparent; }
-  .seat-view-switch button[aria-pressed='true'] { color: var(--on-cta); background: var(--cta); }
   /* Equal tracks keep badges and changing text widths from moving the hit targets. */
   .account-main .motion-tabs {
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; overflow: clip;

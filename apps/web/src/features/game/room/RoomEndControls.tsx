@@ -1,5 +1,5 @@
 import { useCopy } from '../../../shared/i18n';
-import { DoorClosed, Flag, Info } from 'lucide-react';
+import { DoorClosed, Flag, Info, RotateCcw } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { RoomEndAction } from './RoomEndDialog';
 import './room-end-controls.css';
@@ -10,6 +10,7 @@ export interface RoomEndOptions {
   roomAction?: 'close' | 'abortRoom';
   disabled: boolean;
   abortDisabled: boolean;
+  restart?(): void;
   open(action: RoomEndAction): void;
 }
 
@@ -40,15 +41,22 @@ export function RoomEndControls({ options, onDismiss }: { options: RoomEndOption
         disabled={options.disabled || !options.canFinish} onClick={() => open('forceFinish')}>
         <Flag size={15} aria-hidden="true" />{t('结束对局')}
       </button>}
+      {options.restart && <button type="button" aria-haspopup="dialog" disabled={options.disabled}
+        onClick={() => { onDismiss?.(); options.restart?.(); }}>
+        <RotateCcw size={15} aria-hidden="true" />{t('重新开始')}
+      </button>}
       {roomAction && <button type="button" className="room-end-controls__disband" aria-haspopup="dialog"
         disabled={roomAction === 'abortRoom' ? options.abortDisabled : options.disabled} onClick={() => open(roomAction)}>
         <DoorClosed size={15} aria-hidden="true" />{roomAction === 'abortRoom' ? t('中止并解散') : t('解散房间')}
       </button>}
     </div>
     <dl id={helpId} hidden={!expanded} className="room-end-controls__help">
-      <dt>{t('结束对局')}</dt><dd>{t('说书人可在白天或夜晚选定获胜阵营，提前结算并保留房间。')}</dd>
-      <dt>{t('中止并解散')}</dt><dd>{t('房主可在对局中随时解散房间，不判定胜负，不计入战绩。')}</dd>
-      <dt>{t('解散房间')}</dt><dd>{t('房主可在发牌前或结算后关闭房间，所有成员返回大厅。')}</dd>
+      {options.showFinish && <><dt>{t('结束对局')}</dt><dd>{t('说书人可在白天或夜晚选定获胜阵营，提前结算并保留房间。')}</dd></>}
+      {options.restart && <><dt>{t('重新开始')}</dt><dd>{t('重新开始会清空当前对局的进度，确认后无法恢复。')}</dd></>}
+      {!options.restart && <>
+        <dt>{t('中止并解散')}</dt><dd>{t('房主可在对局中随时解散房间，不判定胜负，不计入战绩。')}</dd>
+        <dt>{t('解散房间')}</dt><dd>{t('房主可在发牌前或结算后关闭房间，所有成员返回大厅。')}</dd>
+      </>}
     </dl>
   </div>;
 }

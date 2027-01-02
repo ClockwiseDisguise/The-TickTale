@@ -18,6 +18,7 @@ import { isStoryteller, type RoomSnapshot } from '../model';
 import type { RoomTime } from '../roomTime';
 import { SeatDisplaySettings } from '../seats/SeatDisplaySettings';
 import { SeatRing } from '../seats/SeatRing';
+import type { SeatView } from '../seats/seatView';
 import { SelectionBanner } from '../selection/SelectionBanner';
 import { selectionReady } from '../selection/types';
 import type { useRoomSelection } from '../selection/useRoomSelection';
@@ -54,7 +55,7 @@ interface Props {
     notice?: ReactNode;
     seatDisplay: ComponentProps<typeof SeatDisplaySettings>;
   };
-  table: Record<StaticTab, ReactNode> & { snapshot: RoomSnapshot };
+  table: Record<StaticTab, ReactNode> & { snapshot: RoomSnapshot; seatView: SeatView | null };
   actions: {
     chatUnread: boolean;
     storytellerHasPendingDecision: boolean;
@@ -148,11 +149,15 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     <main className="game-workspace" inert={publicDeclarationOpen}>
       {!isCompactViewport && <div className="room-heading">
         <div className="room-heading__identity">{roomHeadingControl}<button type="button" className="icon-button back-button" aria-label={backLabel} onClick={leave}><ArrowLeft size={18} /></button>
-          <div className="room-heading__title">{customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}<span className="room-heading__status">{roomStatus}</span></div>
+          <div className="room-heading__title">
+            {customTitle ?? <h1 title={roomTitle}>{roomTitle}</h1>}
+            <RoomPhaseBadge snapshot={displayed} />
+            <span className="room-heading__status">{roomStatus}</span>
+          </div>
         </div>
         <div className="voice-desktop"><VoiceBar /><PrivateVoicePanel invitationsOnly /></div>
         <div className="room-heading__meta">
-          {roomMeta}<RoomPhaseBadge snapshot={displayed} />{headerAction}{settings}
+          {roomMeta}{headerAction}{settings}
         </div>
       </div>}
       {header.notice}
@@ -216,7 +221,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
         onReturn={() => { if (selectionReady(selection)) finishSelection(true); }} />}
       {active && isCompactViewport && <PrivateVoicePanel invitationsOnly />}
       {active && isCompactViewport && <MobileRoomNav snapshot={displayed} panelId={panelId} live={!!live}
-        seatView={tour ? null : header.seatDisplay.seatView}
+        seatView={tour ? null : table.seatView}
         current={activeMobileView === 'table' ? 'table' : displayedTab} unread={chatUnread} locked={!!selection || publicDeclarationOpen}
         onOpenJournal={openSelectionJournal}
         onSelect={destination => { if (destination === 'table') showTable(); else showDynamic(destination); }} />}
