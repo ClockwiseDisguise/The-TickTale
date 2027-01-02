@@ -25,20 +25,18 @@
   display:flex; align-items:center; min-height:32px; margin:0; padding-inline:4px;
   color:var(--text); font:600 1rem/1.5 var(--font-body); letter-spacing:normal;
 }
-.room-options .room-option, .room-options .table-config__row, .room-options .room-end-controls__actions button {
+.room-options .room-option, .room-options .table-config__row {
   min-height:44px; padding:0 4px; font:inherit; text-align:start; border:0;
 }
-.room-options .room-option, .room-options .room-end-controls__actions button {
-  width:100%; background:transparent; border-radius:6px; justify-content:flex-start;
+.room-options .room-option {
+  width:100%; background:transparent; border-radius:6px; justify-content:flex-start; color:var(--text);
 }
-.room-options .room-option, .room-options .table-config__row > span, .room-options .room-end-controls__actions button {
+.room-options .room-option, .room-options .table-config__row > span {
   display:flex; align-items:center; gap:8px;
 }
-.room-options .room-option { color:var(--text) }
 .room-options .room-option:enabled:is(:hover,:focus-visible) { background:var(--alt) }
 .room-options .room-option > svg:first-child, .room-options .table-config__row > span > svg { color:var(--gold) }
 .room-options .room-option > svg:last-child { margin-left:auto; color:var(--muted) }
-.room-options .room-end-controls__actions svg { width:16px; height:16px }
 .room-options .room-option:disabled { cursor:default; opacity:.5 }
 .room-heading__meta .table-config .room-options { left:auto; right:0 }
 .room-options .table-config__row > .table-avatar-switch { justify-content:flex-end }

@@ -59,5 +59,6 @@
 .room-end-controls__help dt { color: var(--text); font-weight: 500; }
 .room-end-controls__help dd { margin: 0; }
 .room-options .room-end-controls { gap: 0; }
-.room-options .room-end-controls__actions { width: 100%; flex-direction: column; gap: 0; }
+.room-options .room-end-controls__actions { width: 100%; flex-wrap: wrap; gap: 8px; margin-block: 4px; }
+.room-options .room-end-controls__actions button { flex: 1 1 auto; min-height: 44px; padding-inline: 8px; }
 .room-options .room-end-controls__help { margin-block: 6px; }
