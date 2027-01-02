@@ -14,9 +14,9 @@ export type AccountMenuProps = {
   profile: UserProfile; onProfile: () => void; onSettings?: () => void; onLogout: () => void; onFeedback?: () => void; onFriends?: () => void; onAdmin?: () => void;
 };
 
-export function AppHeader({ profile, onHome, onLogin, onReturn, returnLabel, notices, ...menu }: Omit<AccountMenuProps, 'profile'> & {
+export function AppHeader({ profile, onHome, onLogin, onReturn, returnLabel, notices, hideLanguageSelect, ...menu }: Omit<AccountMenuProps, 'profile'> & {
   profile?: UserProfile | null; onHome: () => void;
-  onLogin?(): void; onReturn?(): void; returnLabel?: string; notices?: boolean;
+  onLogin?(): void; onReturn?(): void; returnLabel?: string; notices?: boolean; hideLanguageSelect?: boolean;
 }) {
   const { common, nav } = useCopy();
   return <header className="app-header">
@@ -27,7 +27,7 @@ export function AppHeader({ profile, onHome, onLogin, onReturn, returnLabel, not
     </button>
     <div className="app-header__right">
       <span className="header-note">{nav.motto}</span>
-      <LanguageSelect />
+      {!hideLanguageSelect && <LanguageSelect />}
       {notices && <NoticeBell />}
       {onReturn ? <button type="button" className="header-auth header-auth--return" onClick={onReturn}>
         <ArrowLeft size={18} strokeWidth={1.6} aria-hidden="true" />{returnLabel ?? common.home}

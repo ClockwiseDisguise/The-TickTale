@@ -40,6 +40,7 @@ it('keeps the lobby visible until the actual room module is ready, then enters w
   history.replaceState({}, '', '#lobby');
   render(<App />);
   const enter = await screen.findByRole('button', { name: '返回房间' }, { timeout: 5000 });
+  expect(screen.queryByLabelText('语言 / Language')).toBeNull();
   fireEvent.click(enter);
   expect(screen.getByRole('button', { name: '返回房间' })).toBe(enter);
   expect(location.hash).toBe('#lobby');

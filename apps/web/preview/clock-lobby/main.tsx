@@ -13,7 +13,7 @@ const profile: UserProfile = { id: 'clock-preview', username: 'preview', display
 const go = (page: string) => { location.href = `/#${page}`; };
 function Preview() {
   return <div className="account-shell">
-    <AppHeader profile={profile} onHome={() => location.reload()} onProfile={() => go('profile')} onSettings={() => go('settings')} onLogout={() => go('login')} />
+    <AppHeader hideLanguageSelect profile={profile} onHome={() => location.reload()} onProfile={() => go('profile')} onSettings={() => go('settings')} onLogout={() => go('login')} />
     <ClockLobby profile={profile} activeRoom={null} onResume={() => go('lobby')} onNavigate={go} onEnterSinglePlayer={mode => go(`single-player/${mode}`)} />
   </div>;
 }

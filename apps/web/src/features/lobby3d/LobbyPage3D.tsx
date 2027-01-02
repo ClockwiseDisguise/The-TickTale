@@ -3,7 +3,6 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { AccountPage } from '../../app/shell/AccountLobby';
 import type { SinglePlayerMode } from '../single-player/SinglePlayerPage';
 import { useCopy } from '../../shared/i18n';
-import { LanguageSelect } from '../../shared/ui/LanguageSelect';
 import { AccountMenu } from '../../app/shell/AppHeader';
 import { LobbyNotice, NoticeBell } from '../notices/Notices';
 import type { RoomEntry, UserProfile } from '../../shared/types';
@@ -234,7 +233,6 @@ export function LobbyPage3D({ profile, activeRoom, onNavigate, onResume, onEnter
     </>}
     <header className="lobby3d-topbar">
       <div className="lobby3d-logo"><img src="/compact/icon.webp" width="28" height="28" alt="" /><span>The TickTale</span></div>
-      <LanguageSelect />
       <NoticeBell />
       <AccountMenu profile={profile} compact={compact} onProfile={() => onNavigate('profile')} onFeedback={() => onNavigate('feedback')} onFriends={() => onNavigate('friends')} onSettings={() => onNavigate('settings')} onAdmin={isAdmin ? () => onNavigate('admin') : undefined} onLogout={onLogout} />
     </header>

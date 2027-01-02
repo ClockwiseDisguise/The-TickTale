@@ -321,7 +321,7 @@ export function AccountLobby({ onEnterRoom, onPrepareRoom, onNavigateAway, onEnt
     setFriendsTab(tab);
     if (page !== 'friends') navigate('friends');
   } : undefined}><div className="account-shell">
-    {page !== 'welcome' && !lobby3D && <AppHeader notices profile={account} onHome={() => navigate('lobby')}
+    {page !== 'welcome' && !lobby3D && <AppHeader notices hideLanguageSelect={clockPage} profile={account} onHome={() => navigate('lobby')}
       onLogin={loginEntry ? openLogin : undefined} onReturn={authPage ? cancelLogin : undefined}
       returnLabel={!returnPage.current || returnPage.current === 'lobby' || returnPage.current === 'lobby-2d' ? common.home : common.backToPage}
       onProfile={() => navigate('profile')} onSettings={() => navigate('settings')} onFeedback={() => { if (page !== 'feedback') navigate('feedback'); }} onFriends={() => navigate('friends')} onAdmin={() => navigate('admin')} onLogout={() => setLogoutStep(1)} />}

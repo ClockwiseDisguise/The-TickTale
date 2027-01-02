@@ -106,10 +106,12 @@ async function openDetail() {
   return { navigate, trigger };
 }
 
-it('switches languages without replacing the active detail or rebuilding the scene', async () => {
+it('keeps the language picker off the lobby and syncs changes from another tab without rebuilding the scene', async () => {
   await openDetail();
   const detail = screen.getByRole('dialog', { name: '联机对局' });
-  fireEvent.change(screen.getByRole('combobox', { name: '语言 / Language' }), { target: { value: 'en' } });
+  expect(screen.queryByLabelText('语言 / Language')).toBeNull();
+  localStorage.setItem('ticktale.locale', 'en');
+  act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'ticktale.locale' })); });
   expect(screen.getByRole('dialog', { name: 'Play online' })).toBe(detail);
   expect(within(detail).getByRole('button', { name: 'Create or join' })).toBeTruthy();
   expect(scene.destroy).not.toHaveBeenCalled();
