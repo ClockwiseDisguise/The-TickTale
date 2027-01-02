@@ -31,10 +31,12 @@ export type TablePanel =
 
 export function placementAvailable(snapshot: RoomSnapshot, { candidate, order, requested }: Placement) {
   const table = snapshot.extras;
-  if (!table?.canManage || table.locked || snapshot.viewer !== 'storyteller' || snapshot.phase === 'finished') return false;
+  if (!table?.canManage || snapshot.viewer !== 'storyteller' || snapshot.phase === 'finished') return false;
+  if (table.locked && !(candidate.kind === 'admit' && table.canReserveTraveler)) return false;
   if (order.length !== table.order.length || order.some((seat, index) => seat !== table.order[index])) return false;
   if (candidate.kind === 'move') return table.travelers.some(person => person.id === candidate.id && person.seat === candidate.seat);
-  if (table.nextSeat !== candidate.seat || table.travelers.some(person => person.role === candidate.role)) return false;
+  if (table.nextSeat !== candidate.seat || table.travelers.some(person => person.role === candidate.role)
+    || table.reservations?.some(person => person.role === candidate.role)) return false;
   return !candidate.accountId || (candidates(snapshot).some(member => member.id === candidate.accountId)
     && (!requested || table.requests?.includes(candidate.accountId)));
 }

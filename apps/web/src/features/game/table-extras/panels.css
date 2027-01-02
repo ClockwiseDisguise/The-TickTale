@@ -38,6 +38,8 @@
 .extras-lineup { border-block:1px solid var(--line); margin-bottom:5px }
 .extras-lineup .extras-record { display:grid; grid-template-columns:33px 20px minmax(0,1fr) auto 16px; align-items:center; gap:9px; width:100%; min-height:46px; padding:6px 2px 6px 0; border:0; background:none; color:var(--text); font-size:14px; text-align:left }
 .extras-lineup .extras-legend { grid-template-columns:33px minmax(0,1fr) 16px }
+.extras-lineup .extras-booking { grid-template-columns:33px 20px minmax(0,1fr) auto auto }
+.extras-booking small { color:var(--muted) }
 .extras-record+.extras-record { border-top:1px solid color-mix(in srgb,var(--line) 58%,transparent) }
 .extras-record b { font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .extras-record .extras-id { color:var(--table-accent); font-variant-numeric:tabular-nums; text-align:center }

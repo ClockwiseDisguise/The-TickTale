@@ -86,6 +86,8 @@ export interface GameEngineDeps {
   readonly beforeInformation?: ContextFactoryDeps['beforeInformation'];
   readonly onIdentityChanged?: (seat: number, identity: PlayerKnownIdentity) => void;
   readonly onNightProgress?: (progress: NightProgress) => void;
+  /** 在夜醒及其结算全部完成后、取下一项之前，由夜间管线接纳预约者。 */
+  readonly onNightBoundary?: (admit: (change: TableUpdate, seat: number) => void) => Promise<void> | undefined;
   /** 在线房间分发后等说书人的 enterNight；CLI 可继续一次跑完首夜。 */
   readonly deferFirstNight?: boolean;
   readonly registry: CharacterRegistry;
@@ -291,6 +293,11 @@ export function createGameEngine(deps: GameEngineDeps): GameEngine {
           deps.onIdentityChanged?.(seat,known);
         }
       },
+      onNightBoundary: () => deps.onNightBoundary?.((change, seat) => {
+        updateTable(created, change, registry, pluginStates);
+        // awaken 只排在当前夜序之后，绝不重跑已错过的时段。
+        activeNightScheduler?.awaken({ seat, alive: true });
+      }),
       onNightProgress: progress => {
         // Don't advertise a spent native ability as a future action. The hook
         // remains scheduled so a later reset can still make it available.

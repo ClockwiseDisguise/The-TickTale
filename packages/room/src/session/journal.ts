@@ -295,6 +295,23 @@ export function createSessionJournal(runtime: SessionRuntime, deps: GameSessionD
     actions: actionState.project,
     capture: captureDeliveries,
     commit: commitBaseline,
+    // 只公布入座和新玩家的私密信息，不能把其他角色尚未公开的夜间变化一并提交。
+    publishArrival(seat: number) {
+      const state = runtime.engine.state;
+      const index = state.players.findIndex(player => player.seat === seat);
+      const entrant = state.players[index];
+      const since = state.seatEntrySeq?.[seat];
+      if (!baseline || !entrant || !since) throw new Error('missing night arrival');
+      const players = [...baseline.players];
+      players.splice(index, 0, structuredClone(entrant));
+      baseline = { ...baseline, players, tableOrder: true, seatEntrySeq: { ...baseline.seatEntrySeq, [seat]: since } };
+      publicAlive.set(seat, true);
+      seatStream(seat);
+      for (const entry of state.journal.entries.slice(since - 1)) {
+        if (entry.audience.kind === 'public') announcedSeqs.add(entry.seq);
+      }
+      captureDeliveries();
+    },
     projectedState,
     snapshot(viewer: GameViewer, actorId?: AccountId) {
       // 状态和送达游标在同一读取边界采集，后续投影中产生的魔典回执留到下一次。

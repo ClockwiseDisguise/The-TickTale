@@ -142,14 +142,14 @@ export function createRoomLifecycle(deps: LifecycleDeps) {
     id: RoomId,
     mutate: RoomMutation,
     afterSave?: () => void,
-    membershipOnly = false,
+    useWaitingRoom = false,
   ): Promise<RoomView> => {
     // Reject against authoritative state before joining a writer that may be
     // suspended on a decision. A reserved startup may not have saved playing yet.
     const observed = await load(id);
-    // An engine command can suspend on a human decision. Only unseated membership
-    // and applications can use the separate queue, never a live table mutation.
-    const waiting = membershipOnly && observed.status === 'playing' && sessions.get(id)?.initialized;
+    // 旁观者、申请和预约可在等待决策时排队。只有持有写入权的夜间管线
+    // 可以在行动间隙通过这条队列将预约变为实际座位。
+    const waiting = useWaitingRoom && observed.status === 'playing' && sessions.get(id)?.initialized;
     if (!waiting && writers.has(id)) throw new RoomError('game-busy', 'room writer is unavailable');
     const write = async () => {
       const current = await load(id);

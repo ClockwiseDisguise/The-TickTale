@@ -96,7 +96,8 @@ export function describeStep(step: number, op: SimulationOperation, before: Snap
     const action = req.payload.action;
     const traveler = 'id' in action && before.room.extras?.travelers.find(t => t.id === action.id);
     entry.label = ({
-      admit: '旅行者入场', depart: '旅行者离场', move: '移动旅行者', edit: '更换旅行者角色',
+      admit: action.kind === 'admit' && action.afterAction ? '预约旅行者入座' : '旅行者入场',
+      depart: '旅行者离场', move: '移动旅行者', edit: '更换旅行者角色',
       request: '申请成为旅行者', withdraw: '撤回旅行者申请', fabled: '调整传奇',
       exile: '发起流放', support: '记录流放支持', settleExile: '结算流放',
     })[action.kind];

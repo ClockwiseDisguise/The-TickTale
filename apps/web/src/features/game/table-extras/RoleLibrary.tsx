@@ -14,8 +14,8 @@ export function Emblem({ role }: { role?: ExtraRole }) {
   return <span className={`table-emblem table-emblem--${role?.category}`}><RoleIcon role={role} size={31} /></span>;
 }
 
-export function RoleGrid({ category, selected, current, taken = [], onChoose }: {
-  category: ExtraRole['category']; selected: string[]; current?: string; taken?: string[]; onChoose(id: string): void;
+export function RoleGrid({ category, selected, current, taken = [], reserved = [], onChoose }: {
+  category: ExtraRole['category']; selected: string[]; current?: string; taken?: string[]; reserved?: string[]; onChoose(id: string): void;
 }) {
   const { t } = useCopy();
   const items = category === 'traveler' ? travelers : fabled;
@@ -24,7 +24,7 @@ export function RoleGrid({ category, selected, current, taken = [], onChoose }: 
   const grid = useRef<HTMLDivElement>(null);
   const results = items.filter(role => (!source || role.source === source)
     && matchesRoleSearch(role, query, role.source + ' ' + role.text))
-    .sort((a, b) => Number(taken.includes(a.id)) - Number(taken.includes(b.id)));
+    .sort((a, b) => Number(taken.includes(a.id) || reserved.includes(a.id)) - Number(taken.includes(b.id) || reserved.includes(b.id)));
   const focus = extraRoleById(current);
   useEffect(() => { if (grid.current) grid.current.scrollTop = 0; }, [query, source]);
   return <>
@@ -41,12 +41,12 @@ export function RoleGrid({ category, selected, current, taken = [], onChoose }: 
     </div>
     <div className="extras-library" role="group" aria-label="角色库" ref={grid}>
       {results.map(role => {
-        const locked = taken.includes(role.id);
+        const status = reserved.includes(role.id) ? t('已预约') : taken.includes(role.id) ? '已在场' : '';
         const chosen = selected.includes(role.id);
-        return <button type="button" key={role.id} className="extras-tile" disabled={locked}
-          aria-pressed={chosen} aria-label={role.name + (locked ? '，已在场' : '')} onClick={() => onChoose(role.id)}>
+        return <button type="button" key={role.id} className="extras-tile" disabled={!!status}
+          aria-pressed={chosen} aria-label={role.name + (status ? '，' + status : '')} onClick={() => onChoose(role.id)}>
           <Emblem role={role} /><span>{role.name}</span>
-          {locked ? <small>在场</small> : chosen && <i><Check size={12} strokeWidth={3} /></i>}
+          {status ? <small>{status}</small> : chosen && <i><Check size={12} strokeWidth={3} /></i>}
         </button>;
       })}
       {!results.length && <div className="extras-nothing">没有匹配的角色
@@ -73,7 +73,7 @@ export function RoleLibrary({ controls, readOnly }: { controls: TableControls; r
     if (ids.length === table.fabled.length && ids.every(id => table.fabled.includes(id))) return manage();
     commit({ kind: 'fabled', roles: ids }, manage);
   }
-  return <Modal title={readOnly ? '旅行者角色库' : '选择传奇'} period="theme" onClose={manage}
+  return <Modal title={readOnly ? '旅行者角色库' : t('选择传奇')} period="theme" onClose={manage}
     footer={<div className="table-actions">
       <button type="button" className="table-subtle" onClick={manage}><ArrowLeft size={15} />{t('返回')}</button>
       {readOnly ? <span className="extras-count">共 {travelers.length} 个角色</span>

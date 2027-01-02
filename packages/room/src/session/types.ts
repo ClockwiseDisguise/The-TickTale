@@ -181,6 +181,7 @@ export interface GameSessionDeps {
 }
 /** Internal session: the manager owns admission, authentication, queue and persistence. */
 export interface GameSession {
+  readonly nightReservations: ReturnType<typeof import('../table/reservations.js').createNightReservations>;
   updateTable(update: import('@ticktale/core').TableUpdate): void;
   readonly evilChatMembers: readonly ChatParticipant[] | undefined;
   getStorytellerContext(): StorytellerContextSnapshot;

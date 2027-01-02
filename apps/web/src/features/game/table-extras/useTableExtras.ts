@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { TableAction } from '@ticktale/core';
+import { useCopy } from '../../../shared/i18n';
+import { notify } from '../../../shared/ui/useToast';
 import { isStoryteller, remoteWriteBlocked, type RoomSnapshot } from '../model';
 import type { useRoomCommands } from '../room/useRoomCommands';
 import type { useRoomDialogs } from '../room/useRoomDialogs';
@@ -16,6 +18,7 @@ interface Options {
 }
 
 export function useTableExtras({ snapshot, send, picker, dialogs, manual, disabled }: Options) {
+  const { t } = useCopy();
   const [receipt, setReceipt] = useState<ReturnType<typeof inverseChange>>();
   const [focusSeat, setFocusSeat] = useState<number>();
   const { dialog, setDialog, closeDialog } = dialogs;
@@ -25,6 +28,7 @@ export function useTableExtras({ snapshot, send, picker, dialogs, manual, disabl
   const manager = !!table?.canManage && isStoryteller(snapshot) && snapshot.phase !== 'finished';
   const busy = disabled || remoteWriteBlocked(snapshot);
   const blocked = busy || !!table?.locked || !manager;
+  const admissionBlocked = busy || !manager || (!!table?.locked && !table.canReserveTraveler);
   const placement = selection?.placement;
   const valid = !placement || placementAvailable(snapshot, placement);
   useEffect(() => {
@@ -52,7 +56,7 @@ export function useTableExtras({ snapshot, send, picker, dialogs, manual, disabl
     else open({ page: 'person', id: person.id, origin: person.origin });
   }
   function arrange(candidate: Placement['candidate'], cancel: () => void, requested?: boolean) {
-    if (!table || blocked || selection) return;
+    if (!table || selection || (candidate.kind === 'admit' ? admissionBlocked : blocked)) return;
     const { name, seat } = candidate;
     closeDialog('table', 'seatHistory');
     setReceipt(undefined);
@@ -67,11 +71,13 @@ export function useTableExtras({ snapshot, send, picker, dialogs, manual, disabl
     }, { panel: 'static' });
   }
   function commit(action: TableAction, success: () => void = open, focus?: number) {
-    if (!table || blocked || !valid) return;
+    if (!table || !valid || (action.kind === 'admit' ? admissionBlocked : blocked)) return;
+    if (action.kind === 'admit' && table.canReserveTraveler) action = { ...action, afterAction: true };
     const inverse = inverseChange(table, action);
     send({ type: 'tableAction', action }, () => {
       setReceipt(inverse);
-      setFocusSeat(focus);
+      if (action.kind === 'admit' && action.afterAction) notify(t('已预约，当前行动结束后自动入座。'), 'success');
+      else setFocusSeat(focus);
       success();
     });
   }
@@ -82,7 +88,7 @@ export function useTableExtras({ snapshot, send, picker, dialogs, manual, disabl
     },
   } : undefined;
   return {
-    snapshot, table, panel, manager, busy, blocked, manual, selection, focusSeat,
+    snapshot, table, panel, manager, busy, blocked, admissionBlocked, manual, selection, focusSeat,
     open, manage, backTo, arrange, commit, undo, send, cancelSelection, finishSelection, setFocusSeat,
   };
 }

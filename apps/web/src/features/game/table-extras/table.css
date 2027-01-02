@@ -9,10 +9,18 @@ html[data-theme=light] .game-app { --table-accent:#6c4289; --table-warn:#93332f;
 .table-extras .table-quick-view button { white-space:nowrap; padding-inline:8px }
 .table-badges { display:flex; align-items:center; flex:none; }
 .table-badges button { position:relative; flex:none; display:inline-flex; align-items:center; justify-content:center; width:30px; height:40px; background:none; padding:0; border:0; font-size:12px; color:var(--gold-bright) }
-.table-badges button.table-plus { width:40px }
+.table-extras .table-status:has(.table-plus) { gap:8px; min-height:36px }
+.table-extras .table-status .table-status__script:only-child { font-size:17px; font-weight:700; color:var(--text); line-height:1.35 }
+.table-badges button.table-plus {
+  width:auto; height:36px; gap:4px; white-space:nowrap;
+  font:inherit; font-size:14px; font-weight:500; color:var(--table-action,var(--gold-bright));
+}
+html[data-theme=light] .table-badges { --table-action:#906023; --table-divider:#ccac70 }
+.table-plus::before { content:''; width:1px; height:16px; margin-right:4px; background:var(--table-divider,var(--line)) }
+.table-plus:not(:last-child) { margin-right:5px }
 .table-badges button:is(:focus-visible,:hover) { color:var(--text); background:color-mix(in srgb,var(--gold-bright) 7%,transparent); border-radius:var(--radius-sm) }
 .table-badges .table-plus i { display:block; width:7px; height:7px; background:#fa695e; border-radius:50%; box-shadow:0 0 0 2px var(--surface) }
-.table-plus i { position:absolute; top:7px; right:7px }
+.table-plus i { position:absolute; top:4px; left:23px }
 .table-emblem { display:inline-grid; place-items:center; flex:none; border-radius:50%; width:40px; height:40px; background:#fdf1d3; border:1px solid #bf9855 }
 .table-emblem--traveler { border-color:color-mix(in srgb,var(--table-accent) 68%,#947659) }
 .table-emblem .role-icon { width:31px!important; height:31px!important }
@@ -21,7 +29,7 @@ html[data-theme=light] .game-app { --table-accent:#6c4289; --table-warn:#93332f;
 .table-extras.table-view--mobile-list .seat-ring-viewport { display:flex; flex-direction:column; overflow:visible }
 .table-extras.table-view--mobile-list .seat-ring-viewport>.seat-ring:first-child { min-height:0; flex:1 1 0; overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:thin }
 .table-extras .seat-ring [data-visitor]>.game-seat:not(.game-seat--selected,.game-seat--eligible) { border-color:color-mix(in srgb,var(--table-accent) 67%,#92794e) }
-.table-extras .seat-ring [data-visitor] .seat-role,.table-copy .extras-job,.extras-person .extras-job { color:var(--table-role) }
+.table-extras .seat-ring [data-visitor] .seat-role,.table-copy .extras-job,.extras-record[data-visitor] .extras-job { color:var(--table-role) }
 /* 旅行者标记与座号连在一起，普通座位保留原来的编号。 */
 .table-extras.table-view--mobile-list .seat-ring .seat-position[data-visitor] .seat-name>.seat-list-number,
 .table-extras .seat-ring .seat-ring__number[data-visitor]{
@@ -51,6 +59,7 @@ html[data-theme=light] .game-app { --table-accent:#6c4289; --table-warn:#93332f;
   .table-extras:has(.table-result) .seat-ring-viewport { margin-bottom:42px }
 }
 @media (max-width:900px) {
+  .table-extras.table-view:has(.table-plus) { padding-top:2px }
   .table-extras:not(.table-view--mobile-list) .seat-ring-viewport { overflow:hidden }
 .game-workspace:not(:has(> .mobile-selection-dock)) .game-box--static .table-extras:not(.table-view--mobile-list) .seat-ring-viewport { margin-bottom:var(--mobile-room-dock-height) }
 .game-box--static:has(.table-extras:not(.table-view--mobile-list)) .game-box__heading>:is(.game-panel-summary,.mobile-selection-banner) { min-height:28px; padding-block:1px; align-items:center }

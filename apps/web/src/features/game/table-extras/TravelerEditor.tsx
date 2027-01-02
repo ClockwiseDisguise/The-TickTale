@@ -46,7 +46,9 @@ export function TravelerEditor({ controls, previous, entry, back }: {
   const member = members.find(item => item.id === accountId);
   const name = previous?.name ?? (manual ? nickname.trim() : member?.name);
   const taken = table.travelers.filter(person => person.id !== previous?.id).map(person => person.role);
-  const available = !blocked && !!name && !!role && !!seat && !taken.includes(role) && (!request || table.requests?.includes(request));
+  const reserved = table.reservations?.map(person => person.role) ?? [];
+  const available = !(previous ? blocked : controls.admissionBlocked) && !!name && !!role && !!seat
+    && !taken.includes(role) && !reserved.includes(role) && (!request || table.requests?.includes(request));
   function submit() {
     if (!available || !role || !name || !seat) return;
     if (previous) {
@@ -57,7 +59,7 @@ export function TravelerEditor({ controls, previous, entry, back }: {
     const candidate = { kind: 'admit' as const, seat, role, name, alignment, accountId: manual ? undefined : accountId };
     arrange(candidate, () => open({ page: 'add', request, draft: candidate }), !!request);
   }
-  return <Modal title={previous ? '编辑旅行者' : request ? '安排入座' : '添加旅行者'} period="theme" onClose={back}
+  return <Modal title={previous ? '编辑旅行者' : request ? (table.canReserveTraveler ? t('预约入座') : '安排入座') : t('选择旅行者')} period="theme" onClose={back}
     footer={<div className="table-actions">
       <button type="button" className="table-subtle" onClick={back}><ArrowLeft size={15} />{t('返回')}</button>
       <button type="button" className="button button--primary" disabled={!available} onClick={submit}>
@@ -78,7 +80,7 @@ export function TravelerEditor({ controls, previous, entry, back }: {
       </div>
       {!previous && <EntryAlignment value={alignment} onChange={setAlignment} />}
       {request && (!member || !table.requests?.includes(request)) && <div role="status">入座申请已失效</div>}
-      <RoleGrid category="traveler" selected={role ? [role] : []} current={role} taken={taken} onChoose={select} />
+      <RoleGrid category="traveler" selected={role ? [role] : []} current={role} taken={taken} reserved={reserved} onChoose={select} />
     </div>
   </Modal>;
 }

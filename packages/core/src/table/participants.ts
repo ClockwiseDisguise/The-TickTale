@@ -104,7 +104,7 @@ function forgetSeat(state: GameState, seat: number, leaving = true) {
   if (state.dayState.publicVoteBalances) delete state.dayState.publicVoteBalances[seat];
 }
 
-/** Called only between commands. Existing players retain their life, votes and plugin state on a move. */
+/** Called between commands or by the night pipeline between actions. */
 export function updateTable(state: GameState, update: TableUpdate, registry: CharacterRegistry, memory: Map<number, PluginState>) {
   const removed = state.players.filter(p => !update.order.includes(p.seat));
   for (const old of removed) {

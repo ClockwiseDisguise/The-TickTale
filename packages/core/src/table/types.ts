@@ -22,6 +22,9 @@ export interface TableExtras {
   requested?: boolean;
   canManage?: boolean;
   locked?: boolean;
+  /** 仅说书人可见。预约在当前夜间行动结算前不计入座次。 */
+  canReserveTraveler?: boolean;
+  reservations?: { seat: number; accountId: string; name: string; role: string; alignment: Alignment; after: number }[];
 }
 
 export type TableAction =
@@ -30,7 +33,7 @@ export type TableAction =
   | { kind: 'settleExile'; spare?: boolean }
   | { kind: 'request' }
   | { kind: 'withdraw' }
-  | { kind: 'admit'; role: string; alignment: Alignment; after: number; accountId?: string; name?: string }
+  | { kind: 'admit'; role: string; alignment: Alignment; after: number; accountId?: string; name?: string; afterAction?: true }
   | { kind: 'move'; id: string; after: number }
   | { kind: 'edit'; id: string; role: string }
   | { kind: 'depart'; id: string }

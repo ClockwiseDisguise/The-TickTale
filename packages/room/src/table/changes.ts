@@ -71,10 +71,12 @@ function exile(room: Room, actor: AccountId, action: Extract<TableAction, { kind
 }
 
 export function changeTable(room: Room, session: GameSession | undefined, actor: AccountId,
-  action: Exclude<TableAction, { kind: 'request' | 'withdraw' }>, deps: RoomManagerDeps, now: number): TableUpdate {
+  action: Exclude<TableAction, { kind: 'request' | 'withdraw' }>, deps: RoomManagerDeps, now: number,
+  reservedSeat?: number): TableUpdate {
   const state = session?.initialized ? session.state : undefined;
   const settlement = action.kind === 'support' || action.kind === 'settleExile';
-  if (tableBusy(room, session) && !(settlement && room.table?.exile && !session?.busy && state))
+  const nightAdmission = action.kind === 'admit' && action.afterAction && reservedSeat && state?.phase === 'night';
+  if (tableBusy(room, session) && !nightAdmission && !(settlement && room.table?.exile && !session?.busy && state))
     throw new RoomError('game-busy', '请等当前行动或表决结束后再试');
   const table = room.table = activeTable(room, state);
   const change = (): Pick<TableUpdate, 'announcement' | 'exiled' | 'fact'> => {
@@ -96,8 +98,8 @@ export function changeTable(room: Room, session: GameSession | undefined, actor:
         throw new RoomError('invalid-role-assignment', '请选择一名未在场的旅行者');
     }
     if (action.kind === 'admit') {
-      const seat = nextTravelerSeat(room);
-      if (!seat) throw new RoomError('room-full', '旅行者座位已满');
+      const seat = reservedSeat ?? nextTravelerSeat(room);
+      if (!seat || table.order.includes(seat)) throw new RoomError('room-full', '旅行者座位已满');
       const accountId = action.accountId as AccountId;
       if (!accountId || !['good', 'evil'].includes(action.alignment)) reject('请确认入座玩家和阵营');
       const virtual = deps.manualProgression && /^traveler-actor-[a-f0-9]{32}$/.test(accountId)

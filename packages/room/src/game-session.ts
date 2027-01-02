@@ -7,6 +7,7 @@ import { createSessionCommands } from './session/commands.js';
 import { createSessionDay } from './session/day.js';
 import { createSessionDecisions, createSessionDelivery } from './session/decisions.js';
 import { createSessionJournal } from './session/journal.js';
+import { createNightReservations } from './table/reservations.js';
 import type { GameSession, GameSessionDeps, SessionRuntime } from './session/types.js';
 
 export type {
@@ -47,6 +48,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
       && (engine.state.phase === 'night' || day.stage !== 'complete'),
     () => !deps.automatedHost && control.view.mode === 'human');
   const journal = createSessionJournal(runtime, deps);
+  const nightReservations = createNightReservations(runtime, journal);
   let resumeTableClock: (() => void) | undefined;
   const day = createSessionDay(runtime, deps, journal, (): DecisionGateway => gateway);
   const decisions = createSessionDecisions(runtime, deps, journal, day, delivery);
@@ -62,6 +64,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
     onPublicAnnouncement: journal.onPublicAnnouncement,
     beforeInformation: delivery.beforeInformation,
     onNightProgress: journal.onNightProgress,
+    onNightBoundary: nightReservations.onBoundary,
     onDealt: journal.onDealt,
   });
   const commands = createSessionCommands(runtime, deps, journal, day, decisions, delivery);
@@ -69,7 +72,7 @@ export function createGameSession(deps: GameSessionDeps): GameSession {
   if (deps.automatedHost) control.setMode('automated');
 
   return {
-    roomId: deps.roomId, gameId: deps.gameId,
+    roomId: deps.roomId, gameId: deps.gameId, nightReservations,
     get initialized() { return engine.initialized; },
     get state() { return engine.state; },
     get lifecycle() { return runtime.lifecycle; },

@@ -169,6 +169,60 @@ describe('独立旅行者与传奇席位', () => {
     }
   });
 
+  it('夜间预约等待整次行动结束，后续行动看到新座位，旅行者只补排尚未到达的夜序', async () => {
+    const { manager, id, join, act, start, registry } = await prepare();
+    const seen: number[][] = [];
+    registry.register({ id: 'washerwoman', team: 'townsfolk', firstNightOrder: 10, hooks: {
+      onFirstNight: async ctx => {
+        await ctx.choose.player({ prompt: '第一步', candidates: ctx.players });
+        await ctx.choose.player({ prompt: '第二步', candidates: ctx.players });
+      },
+      onNightResolve: async ctx => { seen.push(ctx.players.map(p => p.seat)); },
+    } });
+    for (const [role, order] of [['thief', 11], ['bureaucrat', 9]] as const) {
+      registry.register({ id: role, team: 'traveler', firstNightOrder: order, hooks: {
+        onFirstNight: async ctx => { await ctx.choose.player({ prompt: '旅行者行动', candidates: ctx.players }); },
+      } });
+    }
+    registry.register({ id: 'librarian', team: 'townsfolk', firstNightOrder: 12, hooks: {
+      onFirstNight: async ctx => { seen.push(ctx.players.map(p => p.seat)); },
+    } });
+    const entering = start();
+    const pending = async (n: number) => (await manager.pendingDecisions(id, user(n)))[0];
+    await expect.poll(async () => (await manager.get(id, host)).extras?.canReserveTraveler).toBe(true);
+    for (const n of [6, 7, 8]) { await join(n); await act({ kind: 'request' }, user(n)); }
+    const reserve = (n: number, role: string, actor = host) => act({
+      kind: 'admit', afterAction: true, role, alignment: 'evil', after: n - 5, accountId: user(n),
+    }, actor);
+    await expect(reserve(6, 'thief', user(6))).rejects.toMatchObject({ code: 'forbidden' });
+    const booked = (await reserve(6, 'thief')).extras!;
+    expect(booked).toMatchObject({ locked: true, travelers: [], order: [1, 2, 3, 4, 5], nextSeat: 7,
+      reservations: [{ seat: 6, role: 'thief', after: 1 }] });
+    await expect(reserve(7, 'thief')).rejects.toMatchObject({ code: 'invalid-role-assignment' });
+    await reserve(7, 'bureaucrat');
+    await reserve(8, 'beggar');
+    await act({ kind: 'withdraw' }, user(8));
+    expect((await manager.get(id, user(2))).extras).not.toHaveProperty('reservations');
+    const first = (await pending(1))!;
+    await manager.answerDecision(id, user(1), first.id, [2]);
+    await expect.poll(async () => (await pending(1))?.id).toBeTruthy();
+    expect((await manager.get(id, host)).extras?.travelers).toEqual([]);
+    await manager.answerDecision(id, user(1), (await pending(1))!.id, [3]);
+    await expect.poll(async () => (await pending(6))?.id).toBeTruthy();
+    expect(seen).toEqual([[1, 2, 3, 4, 5]]);
+    const order = [1, 6, 2, 7, 3, 4, 5];
+    expect((await manager.get(id, host)).extras).toMatchObject({ order, requests: [] });
+    const view = await manager.getGameView(id, user(6));
+    expect(view.players.map(p => p.seat)).toEqual(order);
+    expect(view).toMatchObject({ self: { identity: { role: 'thief', alignment: 'evil' } } });
+    expect(JSON.stringify(view.journal)).toContain('teamRecognition');
+    expect(JSON.stringify((await manager.getGameView(id, user(2))).journal)).not.toContain('teamRecognition');
+    await manager.answerDecision(id, user(6), (await pending(6))!.id, [7]);
+    await entering;
+    expect(seen[1]).toEqual(order);
+    expect((await manager.get(id, host)).extras?.reservations).toBeUndefined();
+  });
+
   it('提名后可申请，表决期间不改变座次。投票沿实际顺时针座次进行', async () => {
     const { manager, id, join, act, admit, start } = await prepare();
     await join(6);
@@ -183,6 +237,8 @@ describe('独立旅行者与传奇席位', () => {
     expect((await act({ kind: 'request' }, user(7))).extras?.requested).toBe(true);
     expect((await manager.get(id, host)).extras?.requests).toEqual([user(7)]);
     await expect(admit(7, 'thief')).rejects.toMatchObject({ code: 'game-busy' });
+    await expect(act({ kind: 'admit', afterAction: true, role: 'thief', accountId: user(7), after: 1,
+      alignment: 'good' })).rejects.toMatchObject({ code: 'game-busy' });
     const voting = (await manager.getGameSnapshot(id, host)).voting!;
     for (const seat of voting.order) {
       await manager.setVote(id, user(seat), voting.id, false, true);

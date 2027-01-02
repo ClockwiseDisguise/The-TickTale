@@ -1,6 +1,6 @@
 import { useCopy } from '../../../shared/i18n';
 import { useEffect, type RefObject } from 'react';
-import { CirclePlus, UserPlus } from 'lucide-react';
+import { UserRoundPlus, UserPlus } from 'lucide-react';
 import { extraRoleById } from '../../../shared/roles/roomCatalog';
 import { Emblem } from './RoleLibrary';
 import { UndoChange } from './TablePanels';
@@ -15,6 +15,11 @@ export function TableBadges({ controls }: { controls: TableControls }) {
   const request = !controls.manual && !manager && !controls.snapshot.selfSeatId && !!(table.canRequest || table.requested);
   if (!manager && !request && !shown.length) return null;
   return <div className="table-badges">
+    {manager && !selection?.placement && <button type="button" className="table-plus" disabled={!!selection}
+      aria-haspopup="dialog" onClick={manage}>
+      <UserRoundPlus size={18} strokeWidth={1.8} aria-hidden="true" />{t('旅行者与传奇')}
+      {pending && <i><span className="sr-only">{t('有入座申请')}</span></i>}
+    </button>}
     {shown.map(id => {
       const role = extraRoleById(id);
       return <button type="button" key={id} aria-label={`查看传奇 · ${role?.name}`} title={role?.name}
@@ -22,10 +27,6 @@ export function TableBadges({ controls }: { controls: TableControls }) {
     })}
     {table.fabled.length > 3 && <button type="button" onClick={() => open({ page: 'all' })} aria-label="查看全部传奇">
       +{table.fabled.length - 2}
-    </button>}
-    {manager && !selection?.placement && <button type="button" className="table-plus" disabled={!!selection}
-      title="添加旅行者或传奇" aria-label={`添加旅行者或传奇${pending ? '，有入座申请' : ''}`} onClick={manage}>
-      <CirclePlus size={23} strokeWidth={1.55} />{pending && <i />}
     </button>}
     {request && <button type="button" className="table-request" aria-pressed={!!table.requested}
       disabled={busy || !!selection || (!table.requested && !table.canRequest)}

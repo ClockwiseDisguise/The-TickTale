@@ -14,7 +14,7 @@ export const tableActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('request') }),
   z.strictObject({ kind: z.literal('withdraw') }),
   z.strictObject({ kind: z.literal('admit'), role: travelerRole, alignment, after: seatSchema,
-    accountId: identifierSchema.optional(), name: visibleTextSchema(24).optional() }),
+    accountId: identifierSchema.optional(), name: visibleTextSchema(24).optional(), afterAction: z.literal(true).optional() }),
   z.strictObject({ kind: z.literal('move'), id: travelerId, after: seatSchema }),
   z.strictObject({ kind: z.literal('edit'), id: travelerId, role: travelerRole }),
   z.strictObject({ kind: z.literal('depart'), id: travelerId }),
@@ -36,6 +36,10 @@ export const tableExtrasSchema = z.strictObject({
   requests: z.array(identifierSchema).max(64).refine(distinct).optional(),
   canRequest: z.boolean().optional(), requested: z.boolean().optional(),
   canManage: z.boolean().optional(), locked: z.boolean().optional(), nextSeat: seatSchema.optional(),
+  canReserveTraveler: z.boolean().optional(),
+  reservations: z.array(z.strictObject({
+    seat: seatSchema, accountId: identifierSchema, name: visibleTextSchema(24), role: travelerRole, alignment, after: seatSchema,
+  })).max(MAX_TRAVELERS).optional(),
   exile: z.strictObject({ seat: seatSchema, proposer: z.union([seatSchema, z.literal(STORYTELLER_SEAT)]), supporters: seatList, threshold: seatSchema }).optional(),
   exiledToday: seatList.optional(),
 });

@@ -141,9 +141,9 @@ export function createLoopLifecycle(deps: Pick<GameLoopDeps, 'state' | 'registry
 
 export type LoopLifecycle = ReturnType<typeof createLoopLifecycle>;
 
-/** Only the running night pipeline consumes an admitted judgment, between scheduled actions. */
+/** 仅由夜间管线在两次行动之间处理已受理的裁定与入座预约。 */
 export function createNightCycle(
-  deps: Pick<GameLoopDeps, 'state' | 'registry' | 'contexts' | 'onNightProgress' | 'onNightScheduler'>,
+  deps: Pick<GameLoopDeps, 'state' | 'registry' | 'contexts' | 'onNightProgress' | 'onNightScheduler' | 'onNightBoundary'>,
   judgeMadness: GameLoop['judgeMadness'],
 ) {
   const { state, registry, contexts, onNightScheduler } = deps;
@@ -169,7 +169,7 @@ export function createNightCycle(
       refreshSystems();
       nightOpen = true;
       await runNight(state, {
-        interrupt: () => nightJudgment?.run(),
+        interrupt: () => nightJudgment?.run() ?? deps.onNightBoundary?.(),
         refreshSystems,
         registry,
         scheduler,

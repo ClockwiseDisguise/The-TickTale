@@ -30,7 +30,8 @@ export async function applyTableAction(sim: Simulation, requester: AccountProfil
   try {
     const room = await sim.runtime.application.request(requester, command) as RoomViewDto;
     for (const id of sim.profiles.keys()) {
-      if (isTableActor(id) && !room.members.some(member => member.accountId === id)) {
+      if (isTableActor(id) && !room.members.some(member => member.accountId === id)
+        && !room.extras?.reservations?.some(booking => booking.accountId === id)) {
         sim.profiles.delete(id);
         sim.names.delete(id);
       }

@@ -81,7 +81,7 @@ export function createRoomPreparation(deps: PreparationDeps, rooms: RoomTransact
       room.members = room.members.filter((member) => member.accountId !== actorId);
       if (room.table) room.table.requests = room.table.requests.filter(id => id !== actorId);
       return true;
-    }, undefined, true),
+    }, () => sessions.get(id)?.nightReservations.cancel(actorId), true),
     sit: (id, actorId, seat) => change(id, (room) => takeSeat(room, actorId, seat)),
     stand: (id, actorId) => change(id, (room) => leaveSeat(room, actorId)),
     assignSeat: (id, actorId, targetId, seat) => change(id, (room) => {

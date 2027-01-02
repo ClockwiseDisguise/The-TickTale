@@ -143,7 +143,8 @@ export function PlacementDock({ controls, trial }: { controls: TableControls; tr
   const { t } = useCopy();
   const { plan, name, hovering, placement } = trial;
   const { blocked, commit, cancelSelection, finishSelection } = controls;
-  const ready = !blocked && plan && !hovering;
+  const moving = placement.candidate.kind === 'move';
+  const ready = !(moving ? blocked : controls.admissionBlocked) && plan && !hovering;
   function confirm() {
     if (ready && plan) commit(placementCommand(placement, plan.after), finishSelection, placement.candidate.seat);
   }
@@ -157,7 +158,7 @@ export function PlacementDock({ controls, trial }: { controls: TableControls; tr
     </div>
     <button type="button" className="button button--secondary" onClick={cancelSelection}>{t('取消')}</button>
     <button type="button" className="button button--primary" disabled={!ready} onClick={confirm}>
-      {placement.candidate.kind === 'move' ? '确认移座' : '确认入座'}
+      {moving ? '确认移座' : controls.table.canReserveTraveler ? t('确认预约') : '确认入座'}
     </button>
   </div>;
 }

@@ -30,10 +30,12 @@ export function supportsTable(registry: CharacterRegistry) {
   return tableRoles.some(role => role.category === 'traveler' && registry.get(role.id)?.team === role.category);
 }
 
-export function nextTravelerSeat(room: Room) {
+export function nextTravelerSeat(room: Room, reserved: NonNullable<TableExtras['reservations']> = []) {
   const table = tableFor(room);
-  if (table.travelers.length >= MAX_TRAVELERS) return;
-  for (let n = room.seatCount + 1; n <= 20; n++) if (!table.order.includes(n)) return n;
+  if (table.travelers.length + reserved.length >= MAX_TRAVELERS) return;
+  for (let n = room.seatCount + 1; n <= 20; n++) {
+    if (!table.order.includes(n) && !reserved.some(item => item.seat === n)) return n;
+  }
 }
 
 export function canJoinRunningRoom(room: Room) {
@@ -75,14 +77,19 @@ export function projectTable(room: Room, actor?: AccountId, session?: GameSessio
   const manage = host && (room.status === 'lobby' || room.status === 'playing');
   const canRequest = canApply(room, actor);
   const attempts = table.attempts?.day === state?.dayNumber ? table.attempts?.ids : undefined;
-  const nextSeat = nextTravelerSeat(room);
+  const reservations = manage && session ? session.nightReservations.list.filter(item => !table.order.includes(item.seat)) : [];
+  const nextSeat = nextTravelerSeat(room, reservations);
   return {
     order: [...table.order], fabled: [...table.fabled],
     travelers: table.travelers.map(({ seat, accountId, id, role, alignment }) => ({
       seat, accountId, id, role, name: room.members.find(m => m.accountId === accountId)?.displayName ?? String(seat),
       ...(host || actor === accountId ? { alignment } : {}),
     })),
-    ...(manage ? { canManage: true, requests: [...table.requests], ...(nextSeat ? { nextSeat } : {}) } : {}),
+    ...(manage ? { canManage: true, requests: table.requests.filter(id => !reservations.some(r => r.accountId === id)),
+      ...(nextSeat ? { nextSeat } : {}),
+      ...(session?.nightReservations.available ? { canReserveTraveler: true } : {}),
+      ...(reservations.length ? { reservations } : {}),
+    } : {}),
     ...(canRequest ? { canRequest: true, ...(actor && table.requests.includes(actor) ? { requested: true } : {}) } : {}),
     ...(tableBusy(room, session) ? { locked: true } : {}),
     ...(table.exile ? { exile: structuredClone(table.exile) } : {}),

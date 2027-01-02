@@ -78,7 +78,7 @@ it.each(['长桌', '方桌'])('旅行者补到第 13 席时自动切为%s，同�
 });
 
 function startPlacement() {
-  click(/^添加旅行者或传奇/);
+  click(/^旅行者与传奇/);
   click(/新朋友 申请入座/);
   const slider = screen.getByRole('slider', { name: '入座阵营' });
   expect(slider.getAttribute('aria-valuetext')).toBe('善良');
@@ -106,6 +106,23 @@ it('可反向点选两名相邻旅行者之间的位置，直到确认才发送�
   expect(screen.queryByText('撤销')).toBeNull();
 });
 
+it('夜间锁定时仅开放预约入座，确认选座前不发送操作', () => {
+  const snapshot = host();
+  const store = mount({ ...snapshot, phase: 'night', extras: { ...snapshot.extras!, locked: true, canReserveTraveler: true } });
+  click(/^旅行者与传奇/);
+  expect(button('选择传奇').disabled).toBe(true);
+  expect(screen.getByText(/当前行动结束后自动入座/)).toBeTruthy();
+  click(/新朋友 申请入座/);
+  click('官员');
+  click('下一步 · 选座');
+  click(/^8号，/);
+  expect(store.commands).toEqual([]);
+  click('确认预约');
+  expect(store.commands).toEqual([{ type: 'tableAction', action: {
+    kind: 'admit', afterAction: true, role: 'bureaucrat', accountId: 'late', alignment: 'good', after: 8,
+  } }]);
+});
+
 it('申请撤回会使尚未提交的座次无效，锁定后仍看得见新申请', () => {
   const snapshot = host();
   const store = mount(snapshot);
@@ -114,7 +131,7 @@ it('申请撤回会使尚未提交的座次无效，锁定后仍看得见新申�
   act(() => store.replace({ ...snapshot, extras: { ...snapshot.extras!, requests: [] } }));
   expect(screen.queryByRole('button', { name: '确认入座' })).toBeNull();
   act(() => store.replace({ ...snapshot, extras: { ...snapshot.extras!, locked: true } }));
-  click(/^添加旅行者或传奇/);
+  click(/^旅行者与传奇/);
   expect(button(/新朋友 申请入座/).disabled).toBe(true);
   expect(store.commands).toHaveLength(0);
 });
@@ -122,8 +139,8 @@ it('申请撤回会使尚未提交的座次无效，锁定后仍看得见新申�
 it('开局时只能从未落座的成员中选择，取消排座会保留人选和角色', () => {
   const snapshot = host();
   const store = mount({ ...snapshot, phase: 'setup', rolesDealt: false, extras: { ...snapshot.extras!, requests: [] } });
-  click('添加旅行者或传奇');
-  click('添加旅行者');
+  click('旅行者与传奇');
+  click('选择旅行者');
   const members = screen.getByLabelText('未落座成员');
   expect(within(members).getAllByRole('option').map(option => option.textContent)).toEqual(['选择未落座成员', '新朋友']);
   fireEvent.change(members, { target: { value: 'late' } });
@@ -141,7 +158,7 @@ it('开局时只能从未落座的成员中选择，取消排座会保留人选�
 it('选择传奇等待权威快照后才能撤销，撤销不会影响已在场的传奇', () => {
   const snapshot = host();
   const store = mount(snapshot);
-  click(/^添加旅行者或传奇/);
+  click(/^旅行者与传奇/);
   click('选择传奇');
   fireEvent.change(screen.getByLabelText('搜索角色或能力'), { target: { value: '死亡标记' } });
   expect(screen.getByText('没有匹配的角色')).toBeTruthy();
@@ -174,7 +191,7 @@ it('在公开角色旁保留玩家的私密备注，并隐藏说书人操作和�
   const { seats, extras } = host();
   mount(playerSnapshot({ seats, extras: { ...extras!, canManage: undefined } }));
   expect(document.querySelector('[data-seat-id="traveler-13"]')?.getAttribute('data-visitor')).toBe('public');
-  expect(screen.queryByRole('button', { name: /^添加旅行者或传奇/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^旅行者与传奇/ })).toBeNull();
   click(/^8号，/);
   expect(screen.getByLabelText('公开角色').textContent).toContain('乞丐');
   expect(screen.queryByLabelText('推测角色')).toBeNull();

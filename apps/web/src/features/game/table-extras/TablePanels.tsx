@@ -22,22 +22,29 @@ export function UndoChange({ controls }: { controls: TableControls }) {
 
 function Manager({ controls }: { controls: TableControls }) {
   const { t } = useCopy();
-  const { snapshot, table, open, blocked } = controls;
+  const { snapshot, table, open, blocked, admissionBlocked } = controls;
   const people = [...table.travelers].sort((a, b) => a.seat - b.seat);
-  const full = people.length >= MAX_TRAVELERS || !table.nextSeat;
+  const reservations = table.reservations ?? [];
+  const reserving = table.canReserveTraveler;
+  const occupied = people.length + reservations.length;
+  const full = occupied >= MAX_TRAVELERS || !table.nextSeat;
   const pending = candidates(snapshot).filter(member => table.requests?.includes(member.id));
   return <Modal title="本局管理" period="theme" onClose={() => open()}>
     <div className="table-panel extras-manage">
-      {pending.map(member => <button type="button" className="extras-request" key={member.id} disabled={full || blocked}
+      {pending.map(member => <button type="button" className="extras-request" key={member.id} disabled={full || admissionBlocked}
         onClick={() => open({ page: 'add', request: member.id })}>
         <UserPlus size={19} /><strong>{member.name} 申请入座</strong>
-        <small>{table.locked ? '暂缓入座' : full ? '等待空位' : '安排入座'}</small><ChevronRight size={16} />
+        <small>{full ? '等待空位' : reserving ? t('预约入座') : table.locked ? '暂缓入座' : '安排入座'}</small><ChevronRight size={16} />
       </button>)}
-      {table.locked && <div className="extras-locked" role="status">当前无法调整座次和角色，请等待本次操作结束。</div>}
-      <div className="extras-heading"><b>{t('旅行者')}</b><span>{people.length} / {MAX_TRAVELERS}</span>
-        {full || table.locked || (!controls.manual && !isPreparing(snapshot))
+      {table.locked && <div className="extras-locked" role="status">
+        {reserving ? t('旅行者将在当前行动结束后自动入座。') : '当前无法调整座次和角色，请等待本次操作结束。'}
+      </div>}
+      <div className="extras-heading"><b>{t('旅行者')}</b><span>{occupied} / {MAX_TRAVELERS}</span>
+        {full || (table.locked && !reserving) || (!controls.manual && !isPreparing(snapshot))
           ? <button type="button" onClick={() => open({ page: 'library' })}>查看角色库 <ChevronRight size={14} /></button>
-          : <button type="button" disabled={blocked} onClick={() => open({ page: 'add' })}>添加旅行者 <ChevronRight size={14} /></button>}
+          : <button type="button" disabled={admissionBlocked} onClick={() => open({ page: 'add' })}>
+            {t('选择旅行者')} <ChevronRight size={14} />
+          </button>}
       </div>
       <div className="extras-lineup">
         {people.map(person => {
@@ -49,10 +56,19 @@ function Manager({ controls }: { controls: TableControls }) {
             <span className="extras-job">{role?.name}</span><ChevronRight size={16} strokeWidth={1.7} aria-hidden="true" />
           </button>;
         })}
-        {!people.length && <small className="extras-empty">本局还没有旅行者</small>}
+        {reservations.map(person => {
+          const role = extraRoleById(person.role);
+          return <div className="extras-record extras-booking" key={person.accountId} data-visitor={person.alignment}>
+            <Emblem role={role} /><span className="extras-id">{person.seat}</span>
+            <b title={person.name}>{person.name}</b>
+            <span className="extras-job">{role?.name}</span>
+            <small>{t('已预约')}</small>
+          </div>;
+        })}
+        {!people.length && !reservations.length && <small className="extras-empty">本局还没有旅行者</small>}
       </div>
       <div className="extras-heading"><b>传奇</b><span>{table.fabled.length}</span>
-        <button type="button" disabled={blocked} onClick={() => open({ page: 'fabled' })}>选择传奇 <ChevronRight size={14} /></button>
+        <button type="button" disabled={blocked} onClick={() => open({ page: 'fabled' })}>{t('选择传奇')} <ChevronRight size={14} /></button>
       </div>
       <div className="extras-lineup extras-legends">
         {table.fabled.map(id => <button key={id} type="button" className="extras-record extras-legend"

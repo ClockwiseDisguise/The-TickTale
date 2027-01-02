@@ -47,6 +47,7 @@ export interface GameLoopDeps {
   /** Stateful hosts can supply each seat's actual delivery order for public permissions. */
   readonly publicDayPolicy?: (seat: number) => ResolvedDayPolicy;
   readonly beforeFirstNight?: () => Promise<void>;
+  readonly onNightBoundary?: () => Promise<void> | undefined;
   readonly scriptRoles?: readonly string[];
   readonly onNightProgress?: (progress: NightProgress) => void;
   readonly state: GameState;

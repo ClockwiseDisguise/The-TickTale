@@ -90,6 +90,28 @@ describe('旅行者的模拟身份', () => {
     await run(actor.id, 'decision.answer', { decisionId: task.id, answer: [2] });
   });
 
+  it('线下首夜的最后一个行动结束时自动入座，回退到行动前仍保留预约', async () => {
+    const service = fixture();
+    const { sim, run } = await prepare(service, roles, 'live-storytelling');
+    const night = state(await run(owner.id, 'game.command', { command: { type: 'enterNight' } }));
+    const decision = night.snapshot.game!.decisions[0]!;
+    const booked = state(await run(owner.id, 'room.tableAction', { action: { ...admit, role: 'judge', afterAction: true } }));
+    expect(booked.snapshot.room.extras?.reservations).toMatchObject([{ name: '旅人', seat: 6 }]);
+    expect(booked.actors.some(actor => actor.seat === 6)).toBe(false);
+    expect(booked.snapshot.game!.decisions[0]?.id).toBe(decision.id);
+    const next = state(await run(owner.id, 'decision.answer', { decisionId: decision.id, answer: [2] }));
+    expect(next.actors.find(actor => actor.seat === 6)?.name).toBe('旅人');
+    expect(next.snapshot.room.extras?.order).toEqual([1, 2, 6, 3, 4, 5]);
+    expect(next.snapshot.room.extras?.reservations).toBeUndefined();
+    expect((await service.operate(owner, sim.id, { type: 'reveal', seat: 6 })).result)
+      .toMatchObject({ identity: { role: 'judge', alignment: 'good' } });
+    const restored = state(await service.operate(owner, sim.id, {
+      type: 'undo', expectedVersion: next.liveSave!.version, step: Math.max(...next.liveUndo!.map(item => item.step)),
+    }));
+    expect(restored.snapshot.room.extras?.reservations).toMatchObject([{ name: '旅人', seat: 6 }]);
+    expect(restored.snapshot.room.extras?.travelers).toEqual([]);
+  });
+
   it('线下存档保留旅行者身份，遮屏、复制和回退不带出已移除的身份', async () => {
     const service = fixture();
     const { sim, run } = await prepare(service, assignment, 'live-storytelling');
