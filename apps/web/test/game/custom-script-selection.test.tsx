@@ -42,14 +42,14 @@ function openPicker() {
 
 afterEach(() => { cleanup(); clearToasts(); vi.unstubAllGlobals(); });
 
-it('选本只提供全部、我的剧本和收藏，筛选时不改变本局剧本', async () => {
+it('选本只提供全部、云端剧本和收藏，筛选时不改变本局剧本', async () => {
   library([script()], { favorites: ['tb', 'script-9'], pinned: ['tb'] });
   const send = hostPanel();
   openPicker();
   await screen.findByRole('button', { name: '取消收藏鸦影镇' });
   expect(screen.queryByText(/常用|拖动排序/)).toBeNull();
   expect(screen.getByRole('button', { name: '全部', pressed: true })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '我的剧本' }));
+  fireEvent.click(screen.getByRole('button', { name: '云端剧本' }));
   expect(screen.queryByRole('button', { name: '选用黯月初升' })).toBeNull();
   expect(screen.getByRole('button', { name: '选用鸦影镇' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '收藏' }));
@@ -124,7 +124,7 @@ it('explains an empty or unreadable library without hiding the built-in scripts'
   library([]);
   const { unmount } = render(<PublicSetupPanel snapshot={playerSnapshot({ phase: 'setup', rolesDealt: false, storytellerKind: 'ai', isRoomHost: true })} send={() => true} />);
   openPicker();
-  fireEvent.click(screen.getByRole('button', { name: '我的剧本' }));
+  fireEvent.click(screen.getByRole('button', { name: '云端剧本' }));
   expect(await screen.findByText('剧本库暂无剧本，可在剧本工坊新建或按 id 导入。')).toBeTruthy();
   unmount();
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('网络不可用'); }));
@@ -192,7 +192,7 @@ it('编辑房间副本保留原本角色，勾选保存才新建剧本，保存�
   expect(screen.getByRole('button', { name: '选择剧本' }).textContent).toContain('鸦影镇');
   fireEvent.click(screen.getByRole('button', { name: '编辑当前剧本' }));
   expect(screen.getByLabelText('剧本名称')).toHaveProperty('value', '鸦影镇');
-  fireEvent.click(screen.getByLabelText('同时保存到我的剧本库'));
+  fireEvent.click(screen.getByLabelText('同时保存到云端剧本'));
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({ script: script() }));
   fireEvent.click(screen.getByRole('button', { name: '应用到本局' }));
   await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'script', script: {

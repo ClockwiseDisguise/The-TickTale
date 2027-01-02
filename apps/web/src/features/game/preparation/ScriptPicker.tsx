@@ -18,7 +18,7 @@ import './script-picker.css';
 type Option = ScriptDto & { icon: string; unavailable: string; preset?: ScriptPreset };
 const filters = [
   { id: 'all', label: '全部' },
-  { id: 'mine', label: '我的剧本' },
+  { id: 'mine', label: '云端剧本' },
   { id: 'favorites', label: '收藏' },
 ] as const;
 

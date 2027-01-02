@@ -1,5 +1,5 @@
 {
-  "version": "wiki-2026-12-29.2",
+  "version": "wiki-2027-01-02.1",
   "origin": "https://clocktower-wiki.gstonegames.com",
   "roles": {
     "Washerwoman": {
@@ -2035,10 +2035,10 @@
     "roles/DeathRuler.json": "3af19865b4705a35f449035a70537bd0dfa53c0b045d5a0c04227a8f09a5902f",
     "articles/rules.json": "46888f65ab2008df9cacb6decbdd4408b5f56c1f63add80322f6b3395b343f19",
     "articles/details.json": "463cac3fe46f234f030b951464fb4a969181a892c6969be4f1974694b304f4be",
-    "articles/guide.json": "7a5b5645d9e1ebe3f03801014ca0cb6722470602875cdedc32787bab478e1ae4",
+    "articles/guide.json": "173bd1da13b911b5159bd96b28d9f162fdbcfc5309152b6219d8675b544bbf22",
     "roles-index.json": "a1dfa0b9596680a42c32501242830d1bb202f27270e53baa8acdd15164e1a0f0",
     "role-catalogue": "87754851e48459dbbdee53b2ee2a13805cfe68ef414fc4c0b54967cf8b9121cd",
     "wiki-reference": "78dac026f60472fd559d34311375d5c4394b69488ff62647445d0e6cc0bb1126"
   },
-  "sha256": "3518a50aedc193710b38b5379bd6512f6d2a71fae8ff1cfd2d3d57df6d7e457c"
+  "sha256": "31ef68be83c0ba2b2a4d3b878ff0f10b38dbff9cbf7cee7a87e7e2cec0019251"
 }

@@ -60,7 +60,7 @@ export function ScriptPoolPreview({ item, admin, guest, busy, error, onAction, o
       : mine ? <button type="button" className="button button--danger" onClick={() => setConfirm('withdraw')}>撤回发布</button>
       : <button type="button" className="button button--primary" disabled={collected || busy}
         onClick={() => onAction({ action: 'collect', id, revision })}>
-        {collected ? <Check size={16} /> : <BookmarkPlus size={16} />}{collected ? '已收录' : busy ? '正在收录…' : '加入我的剧本库'}
+        {collected ? <Check size={16} /> : <BookmarkPlus size={16} />}{collected ? '已收录' : busy ? '正在收录…' : '加入云端剧本'}
       </button>}
   </>}>
     <div className="pool-preview">

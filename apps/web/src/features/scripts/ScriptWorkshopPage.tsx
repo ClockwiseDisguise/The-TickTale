@@ -46,7 +46,7 @@ function CreatorName({ script }: { script: CustomScriptDto }) {
 
 type Shelf = 'local' | 'account' | 'pool';
 const shelves = [
-  ['account', '我的剧本库', LibraryIcon], ['pool', '剧本广场', BookOpen], ['local', '本机剧本', Monitor],
+  ['account', '云端剧本', LibraryIcon], ['pool', '剧本广场', BookOpen], ['local', '本机剧本', Monitor],
 ] as const;
 
 export function ScriptWorkshopPage({ onHome, guest = false, admin = false, accountId, onLogin }: {
@@ -188,7 +188,7 @@ function Library({ onHome, local, navigation, signedIn }: { onHome(): void; loca
     <section className="scripts-hero" aria-label={t('剧本工坊')}>
       <img src="/workshop/bookshelf.webp" alt="" aria-hidden="true" />
       <div className="scripts-hero__body">
-        <h2>{local ? t('本机剧本') : t('我的剧本库')}{compact && local && scripts && <small>{scripts.length}{!getCopy().english && ' 部'}</small>}</h2>
+        <h2>{local ? t('本机剧本') : t('云端剧本')}{compact && local && scripts && <small>{scripts.length}{!getCopy().english && ' 部'}</small>}</h2>
         {local ? <p className="muted">{getCopy().english ? 'Clearing browser data deletes local scripts and drafts. Sign in to save a copy to your account.' : <>清除浏览器数据会删除本机剧本和草稿。{!signedIn && '登录后'}可将剧本另存到账号。</>}</p> : <>
         <p className="muted">{getCopy().english ? `${scripts?.length ?? '—'} / ${SCRIPT_PAGE_LIMIT_MAX} scripts` : `已收录 ${scripts ? scripts.length : '—'} 部，上限 ${SCRIPT_PAGE_LIMIT_MAX} 部`}</p>
         <form className="scripts-import" onSubmit={event => { event.preventDefault(); void importById(); }}>

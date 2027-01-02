@@ -68,8 +68,8 @@ it('收录使用所见公共版本，容量不足时保留筛选和预览', asyn
   fireEvent.change(screen.getByLabelText('适用人数'), { target: { value: '5' } });
   await waitFor(() => expect(scriptsApi.pool).toHaveBeenLastCalledWith(expect.objectContaining({ players: 5 }), expect.anything()));
   fireEvent.click(await screen.findByRole('button', { name: '预览「暮色」' }));
-  fireEvent.click(button('加入我的剧本库'));
-  expect((await screen.findByRole('alert')).textContent).toContain('剧本库已满');
+  fireEvent.click(button('加入云端剧本'));
+  expect((await screen.findByRole('alert')).textContent).toContain('云端剧本已达上限');
   expect(scriptsApi.poolAction).toHaveBeenCalledWith({ action: 'collect', id: item.id, revision: item.revision });
   fireEvent.click(button('返回列表'));
   expect(screen.getByLabelText('适用人数')).toHaveProperty('value', '5');

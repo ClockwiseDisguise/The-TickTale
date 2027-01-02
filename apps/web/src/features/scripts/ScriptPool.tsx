@@ -16,12 +16,12 @@ import { scriptsApi } from './transport';
 
 const initial: ScriptPoolQuery = { sort: 'newest', scope: 'all', offset: 0 };
 const scopes = { all: '全部剧本', mine: '我的发布', reported: '被举报' } as const;
-const completed = { collect: '已加入我的剧本库', withdraw: '已撤回发布', report: '已提交举报', dismiss: '已忽略举报', takedown: '已下架剧本' };
+const completed = { collect: '已加入云端剧本', withdraw: '已撤回发布', report: '已提交举报', dismiss: '已忽略举报', takedown: '已下架剧本' };
 const date = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric' });
 
 function actionError(failure: unknown) {
   if (failure instanceof HttpFailure) {
-    if (failure.code === 'script-limit-reached') return '我的剧本库已满，请先移除一部再收录。';
+    if (failure.code === 'script-limit-reached') return '云端剧本已达上限，请先移除一部再收录。';
     if (failure.code === 'version-conflict') return '公共版已更新，请刷新列表后重新预览。';
     if (failure.code === 'script-not-found') return '该剧本已撤回或下架，请刷新列表。';
   }
@@ -165,9 +165,9 @@ export function ScriptPool({ navigation, guest, admin, onHome, onLogin, onLibrar
         <EmptyState title={filtered ? '没有匹配的剧本' : query.scope === 'reported' ? '暂无待处理举报'
           : query.scope === 'mine' ? '你还没有公开的剧本' : '剧本广场暂无剧本'}
           description={filtered ? '试试其他剧本名、人数或角色。' : query.scope === 'reported' ? '收到举报的剧本会显示在这里。'
-            : '在「我的剧本库」中选择已保存的剧本，点击「发布」。'} />
+            : '在「云端剧本」中选择已保存的剧本，点击「发布」。'} />
         {!filtered && query.scope !== 'reported' && <button className="button button--secondary" type="button"
-          onClick={guest ? onLogin : onLibrary}>{guest ? '登录后发布' : '去我的剧本库'}</button>}
+          onClick={guest ? onLogin : onLibrary}>{guest ? '登录后发布' : '前往云端剧本'}</button>}
       </div>}
       {page && page.items.length > 0 && <ul className="pool-list" aria-busy={loading}>
         {page.items.map(item => {

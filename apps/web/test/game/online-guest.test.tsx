@@ -36,7 +36,7 @@ it('lets an online guest host use temporary scripts, room controls and chat with
   fireEvent.click(screen.getByRole('button', { name: '选择剧本' }));
   expect(screen.getByRole('searchbox', { name: '搜索剧本名' })).toBeTruthy();
   expect(screen.getByRole('button', { name: /^(选用|当前剧本)暗流涌动$/ })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /常用|收藏|我的剧本|配置 AI 玩家|交给 AI/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /常用|收藏|云端剧本|配置 AI 玩家|交给 AI/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '关闭弹窗' }));
   fireEvent.click(screen.getByRole('button', { name: /自定义剧本/ }));
   fireEvent.click(screen.getByRole('button', { name: '应用到本局' }));

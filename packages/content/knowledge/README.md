@@ -18,7 +18,7 @@
 
 ## 校对与发布
 
-当前知识清单版本为 `wiki-2026-12-29.2`。华灯初上和山雨欲来共收录 48 份本站原创角色摘要，目录 `roles-index.json` 与 `roles/<图鉴ID>.json` 均保留对应的官网固定修订。山雨欲来的[暴君](roles/Baojun.json)和[暴君（旧）](roles/BaojunLegacy.json)分别引用修订 6395 和 5993。死神是本地角色（`edition: custom`），没有官网固定修订与来源链接。未收录的建议章节留空，`wiki:sync` 跳过没有原文章节映射的本站摘要。
+当前知识清单版本为 `wiki-2027-01-02.1`。华灯初上和山雨欲来共收录 48 份本站原创角色摘要，目录 `roles-index.json` 与 `roles/<图鉴ID>.json` 均保留对应的官网固定修订。山雨欲来的[暴君](roles/Baojun.json)和[暴君（旧）](roles/BaojunLegacy.json)分别引用修订 6395 和 5993。死神是本地角色（`edition: custom`），没有官网固定修订与来源链接。未收录的建议章节留空，`wiki:sync` 跳过没有原文章节映射的本站摘要。
 
 [失忆者](roles/Amnesiac.json)参考[英文官方百科修订 3587](https://wiki.bloodontheclocktower.com/index.php?title=Amnesiac&oldid=3587)。本站把说书人可指定的能力限定为其他已注册角色的能力。该变体及范例由本站撰写，来源类型为 `wiki-reference`。
 

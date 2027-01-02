@@ -125,7 +125,7 @@ function RoomScriptEditor({ snapshot, disabled, guest, onSelect, onSaved, title,
       <div className="room-script-summary">
         {roster && <span role="status">{roster.roles.length > 100 ? '最多选择 100 名角色' : playerRange(5, max)}</span>}
         {!guest && <label><input type="checkbox" checked={saveCopy} disabled={saving}
-          onChange={event => setSaveCopy(event.target.checked)} />同时保存到我的剧本库</label>}
+          onChange={event => setSaveCopy(event.target.checked)} />同时保存到云端剧本</label>}
       </div>
       <div className="room-script-actions">
         {direct ? <button type="button" className="button button--secondary" disabled={!roster || saving}
