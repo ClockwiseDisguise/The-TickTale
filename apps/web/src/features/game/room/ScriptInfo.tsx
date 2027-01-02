@@ -28,7 +28,7 @@ type ScriptInfoProps<T extends ScriptInfoSnapshot> = {
 );
 
 export function ScriptInfo<T extends ScriptInfoSnapshot>({ snapshot, selection, choose, collapsedCategories, onToggleCategory, onOpenRole }: ScriptInfoProps<T>) {
-  const { t, label: translate, scriptName, ability } = useCopy();
+  const { t, label: translate, scriptName, ability, english } = useCopy();
   const script = snapshot.script; const [localCollapsed, setLocalCollapsed] = useState<Category[]>([]);
   const [jinxesCollapsed, setJinxesCollapsed] = useState(false);
   const [orderCollapsed, setOrderCollapsed] = useState(false);
@@ -53,7 +53,7 @@ export function ScriptInfo<T extends ScriptInfoSnapshot>({ snapshot, selection, 
     const selected = selection?.selected.includes(role.id);
     const truthful = selecting && eligible && selection.truthfulId === role.id && 'viewer' in snapshot && snapshot.viewer === 'storyteller';
     const activate = selecting ? choose : onOpenRole;
-    return <button key={role.id} className={`script-role ${selecting && eligible ? 'script-role--eligible' : ''} ${selected ? 'script-role--selected' : ''}`} aria-pressed={selecting ? selected : undefined} disabled={!eligible} onClick={() => activate?.(role.id)} aria-label={`${role.name}：${ability(role)}${selecting ? eligible ? '，可选择' : '，不可选' : ''}`}
+    return <button key={role.id} className={`script-role ${selecting && eligible ? 'script-role--eligible' : ''} ${selected ? 'script-role--selected' : ''}`} aria-pressed={selecting ? selected : undefined} disabled={!eligible} onClick={() => activate?.(role.id)} aria-label={translate(role.name) + (english ? ': ' : '：') + ability(role) + (selecting ? english ? eligible ? ', available' : ', unavailable' : translate(eligible ? '，可选择' : '，不可选') : '')}
       aria-description={truthful ? t('真实结果') : undefined}>
       {truthful && <TruthBadge />}
       <RoleIcon role={role.icon ? role : undefined} /><span className="script-role__identity"><strong><FactionRoleName id={role.id} fallback={role.name} /></strong><small>{translate(CATEGORY_NAMES[role.category])}</small></span><span className="script-role__text">{ability(role)}</span>{selected && <Check size={18} />}

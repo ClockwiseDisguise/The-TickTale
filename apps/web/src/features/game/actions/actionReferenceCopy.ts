@@ -1,3 +1,5 @@
+import { getCopy } from '../../../shared/i18n';
+import { actionTemplate } from './actionText';
 import type { NightAction } from '../model';
 import { isFormulaOnly } from '@ticktale/characters/reference';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
@@ -37,7 +39,9 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
   const reference = record(action.decision?.reference ?? action.cardReference);
   const operation = typeof reference.action === 'string' ? reference.action : '';
   const madnessRuling = operation === 'madness' && (action.decision?.type ?? action.decisionType) === 'madness';
-  const name = roomRoleById(action.roleId)?.name ?? '本次行动';
+  const { english, label } = getCopy();
+  const name = label(roomRoleById(action.roleId)?.name ?? '本次行动');
+  const alignment = (value: unknown) => english ? (value === 'evil' ? 'evil' : 'good') : label(value === 'evil' ? '邪恶' : '善良');
   if (operation === 'no-false-information') {
     return { actionLabel: '跳过告知', targetSeats: [], roleIds: [], deathPreview: false,
       prompt: action.decision?.prompt ?? '没有合法的错误信息，请确认跳过本次告知。',
@@ -57,7 +61,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
       : operation === 'changeCharacters' ? '没有人选择更换角色。'
       : operation === 'liveOrDie' ? '哈迪寂亚今晚不行动。'
       : operation === 'assassinate' ? '刺客今晚不刺杀，保留机会。'
-      : `${name}今晚保留能力。`;
+      : actionTemplate`${name}今晚保留能力。`;
     return { actionLabel: actionLabels[operation] ?? '确认选择', targetSeats: [], roleIds: [], deathPreview: false,
       prompt: '请确认今晚的选择。', emptyChoiceText: choice, historyPrompt: choice, buttonLabel: '确认选择' };
   }
@@ -71,15 +75,15 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     case 'rescue': prompt = '巡山人选择寻找这名玩家：'; break;
     case 'reconfigure': prompt = '请确认工程师安排的新角色。'; break;
     case 'assignMinions': prompt = '请确认卡扎力选中的爪牙和各自的角色。'; break;
-    case 'friend': prompt = `${name}选择了以下朋友：`; break;
-    case 'gainAbility': prompt = `${name}选择获得以下角色的能力：`; break;
+    case 'friend': prompt = actionTemplate`${name}选择了以下朋友：`; break;
+    case 'gainAbility': prompt = actionTemplate`${name}选择获得以下角色的能力：`; break;
     case 'selfDrunk': prompt = '街头风琴手是否选择醉酒至黄昏？'; break;
-    case 'reveal': prompt = `${name}选择向该玩家展示守夜人身份：`; break;
-    case 'summon': prompt = reference.storytellerTarget ? '请确认你选的玩家和召唤师选的恶魔角色：' : `${name}选择将该玩家变为以下恶魔角色：`; break;
-    case 'liveOrDie': prompt = `${name}依次选择了以下三名玩家：`; break;
+    case 'reveal': prompt = actionTemplate`${name}选择向该玩家展示守夜人身份：`; break;
+    case 'summon': prompt = reference.storytellerTarget ? '请确认你选的玩家和召唤师选的恶魔角色：' : actionTemplate`${name}选择将该玩家变为以下恶魔角色：`; break;
+    case 'liveOrDie': prompt = actionTemplate`${name}依次选择了以下三名玩家：`; break;
     case 'caretaking': prompt = '爪牙选择由该玩家照看小怪宝：'; break;
     case 'convert': prompt = '灵言师的秘密词已被说出，请确认该玩家变为邪恶：'; break;
-    case 'changeAlignment': prompt = `${name}将变为${reference.alignment === 'evil' ? '邪恶' : '善良'}阵营：`; break;
+    case 'changeAlignment': prompt = actionTemplate`${name}将变为${alignment(reference.alignment)}阵营：`; break;
     case 'revealKing': prompt = '请向以下恶魔展示国王身份：'; break;
     case 'introduceDamsel':
       if (reference.impaired) return { actionLabel: '确认不发送', targetSeats: [], roleIds: [], deathPreview: false,
@@ -88,56 +92,56 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
       prompt = '请告知以下爪牙，落难少女在场：'; break;
     case 'learnAbility':
       prompt = typeof reference.role === 'string' && isFormulaOnly(reference.role)
-        ? '请向炼金术士展示这份配方，该角色原本的能力不会一并获得。' : `${name}将得知自己获得的能力：`;
+        ? '请向炼金术士展示这份配方，该角色原本的能力不会一并获得。' : actionTemplate`${name}将得知自己获得的能力：`;
       break;
     case 'grantAbility': prompt = '请告知本次授予恶魔的能力：'; break;
     case 'twinRecognition': prompt = '请向双子展示彼此的身份：'; break;
     case 'changeCharacters': prompt = '帽匠死亡，邪恶玩家选择更换以下角色：'; break;
     case 'nightBenefit': {
       const rule = typeof reference.role === 'string' ? journalRoleName(reference.role) : undefined;
-      prompt = rule ? `按${rule}的相克规则，${name}选择了：` : `${name}今晚选择了：`;
+      prompt = rule ? actionTemplate`按${label(rule)}的相克规则，${name}选择了：` : actionTemplate`${name}今晚选择了：`;
       if (rule && reference.matched && reference.eligible && !reference.impaired && reference.targetEffective !== false
         && reference.state !== 'knownProtected' && reference.protected !== true) {
-        prompt = reference.lethal ? `${name}选中了${rule}，若因此死亡就能发动能力。`
-          : `${name}选中了${rule}，可发动能力，不会因此死亡。`;
+        prompt = reference.lethal ? actionTemplate`${name}选中了${label(rule)}，若因此死亡就能发动能力。`
+          : actionTemplate`${name}选中了${label(rule)}，可发动能力，不会因此死亡。`;
       }
       break;
     }
     case 'kill': {
       if (reference.requiresGoodRegistration) {
-        prompt = `${name}选择了以下玩家。仅在该玩家被视为善良时才尝试杀害。`;
+        prompt = actionTemplate`${name}选择了以下玩家。仅在该玩家被视为善良时才尝试杀害。`;
         break;
       }
       const attackNumber = typeof reference.attackNumber === 'number' && Number.isSafeInteger(reference.attackNumber) && reference.attackNumber > 0 ? reference.attackNumber : undefined;
-      prompt = attackNumber ? `${name}第 ${attackNumber} 次选择杀害：`
-        : actorSeat !== undefined && targetSeats.length === 1 && targetSeats[0] === actorSeat ? `${name}选择杀害自己：` : `${name}选择杀害：`;
+      prompt = attackNumber ? actionTemplate`${name}第 ${attackNumber} 次选择杀害：`
+        : actorSeat !== undefined && targetSeats.length === 1 && targetSeats[0] === actorSeat ? actionTemplate`${name}选择杀害自己：` : actionTemplate`${name}选择杀害：`;
       break;
     }
-    case 'poison': prompt = `${name}选择下毒：`; break;
-    case 'protect': prompt = `${name}选择保护：`; break;
-    case 'protect-execution': prompt = `${name}选择保护其明天免于处决死亡：`; break;
-    case 'master': prompt = `${name}选择的主人是：`; break;
-    case 'settle-poison': prompt = `请确认${name}昨晚下毒的目标：`; break;
-    case 'assassinate': prompt = `${name}选择刺杀：`; break;
-    case 'curse': prompt = `${name}选择诅咒：`; break;
+    case 'poison': prompt = actionTemplate`${name}选择下毒：`; break;
+    case 'protect': prompt = actionTemplate`${name}选择保护：`; break;
+    case 'protect-execution': prompt = actionTemplate`${name}选择保护其明天免于处决死亡：`; break;
+    case 'master': prompt = actionTemplate`${name}选择的主人是：`; break;
+    case 'settle-poison': prompt = actionTemplate`请确认${name}昨晚下毒的目标：`; break;
+    case 'assassinate': prompt = actionTemplate`${name}选择刺杀：`; break;
+    case 'curse': prompt = actionTemplate`${name}选择诅咒：`; break;
     case 'madness': prompt = madnessRuling ? '请判断这名玩家是否遵守了疯狂要求，并决定是否处决。'
-      : accusation ? `${targetSeats[0]}号明天要努力让大家相信${targetSeats[1]}号是邪恶的。`
-      : `${name}让这名玩家明天疯狂扮演以下角色：`; break;
+      : accusation ? actionTemplate`${targetSeats[0]}号明天要努力让大家相信${targetSeats[1]}号是邪恶的。`
+      : actionTemplate`${name}让这名玩家明天疯狂扮演以下角色：`; break;
     case 'transform': prompt = typeof reference.originalTarget === 'number'
-      ? '请确认你选定的玩家和将要变成的角色：' : `${name}选择变更角色：`; break;
-    case 'fear': prompt = `${name}选择了恐惧目标：`; break;
-    case 'charge': prompt = `${name}今晚的选择是：`; break;
-    case 'kill-character': prompt = `${name}选择袭击角色：`; break;
-    case 'observe': prompt = `${name}选择观察：`; break;
-    case 'exorcise': prompt = `${name}选择驱魔：`; break;
-    case 'guess-role': prompt = `${name}猜测该玩家的角色是：`; break;
-    case 'inebriate': prompt = `${name}选择使以下角色醉酒三天三夜：`; break;
+      ? '请确认你选定的玩家和将要变成的角色：' : actionTemplate`${name}选择变更角色：`; break;
+    case 'fear': prompt = actionTemplate`${name}选择了恐惧目标：`; break;
+    case 'charge': prompt = actionTemplate`${name}今晚的选择是：`; break;
+    case 'kill-character': prompt = actionTemplate`${name}选择袭击角色：`; break;
+    case 'observe': prompt = actionTemplate`${name}选择观察：`; break;
+    case 'exorcise': prompt = actionTemplate`${name}选择驱魔：`; break;
+    case 'guess-role': prompt = actionTemplate`${name}猜测该玩家的角色是：`; break;
+    case 'inebriate': prompt = actionTemplate`${name}选择使以下角色醉酒三天三夜：`; break;
     case 'exchange': prompt = '恶魔选择交换以下两名玩家的角色：'; break;
-    case 'resurrect': prompt = `${name}选择复活：`; break;
+    case 'resurrect': prompt = actionTemplate`${name}选择复活：`; break;
     case 'charm': prompt = '舞蛇人选择了以下玩家：'; break;
     case 'virgin-execution': prompt = '贞洁者首次被镇民提名，立即处决提名者：'; break;
     case 'accept-nomination': prompt = '请确认本次提名：'; break;
-    case 'mayor-victory': prompt = `镇长的获胜条件已达成，请确认宣布${reference.winner === 'evil' ? '邪恶' : '善良'}阵营获胜。`; break;
+    case 'mayor-victory': prompt = actionTemplate`镇长的获胜条件已达成，请确认宣布${alignment(reference.winner)}阵营获胜。`; break;
   }
   prompt = tableConfirmation(action.roleId, operation) ?? prompt;
   if (reference.ability === 'slayer') prompt = '猎手选择射杀：';
@@ -153,7 +157,7 @@ export function confirmationPresentation(action: NightAction, actorSeat?: number
     : operation === 'learnAbility' && typeof reference.role === 'string' && isFormulaOnly(reference.role) ? '炼金术士看到的配方是：'
     : operation === 'recognition-blocked' ? '今晚恶魔与爪牙未相认。'
     : operation === 'selfDrunk' ? '街头风琴手是否选择醉酒至黄昏？'
-    : operation === 'settle-poison' ? `${name}昨晚下毒的目标是：`
+    : operation === 'settle-poison' ? actionTemplate`${name}昨晚下毒的目标是：`
     : operation === 'grantAbility' ? '已授予恶魔的能力：'
     : assignment ? '角色分配结果：'
     : operation === 'mayor-victory' ? '镇长获胜已确认：' : operation === 'accept-nomination' ? '已确认本次提名：'

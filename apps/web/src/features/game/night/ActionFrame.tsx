@@ -1,3 +1,4 @@
+import { actionText } from '../actions/actionText';
 import { useCopy } from '../../../shared/i18n';
 import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
@@ -27,7 +28,8 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
   submitted?: boolean; waiting?: string; className?: string; children: ReactNode; footer?: ReactNode; contentMode?: 'standard' | 'editor';
   specialEffects?: ReactNode; allowHostInspect?: boolean;
 }) {
-  const { t, label: localize } = useCopy();
+  const { t, english } = useCopy();
+  const localize = (text: string) => actionText(text, snapshot.seats);
   const actor = snapshot.seats.find(seat => seat.id === action.actorId);
   const storytellerActor = action.actorId === '0';
   const actorName = storytellerActor ? t('说书人') : actor ? playerName(actor.number, actor.name) : '对应玩家';
@@ -83,11 +85,12 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
   const body = liveTarget && action.decision?.type === 'choosePlayer' && liveTarget.count === action.decision.max
     ? liveTarget.prompt : choosing && !pending && !accepted ? toLiveChoosingPrompt(stripped) : stripped;
   const promptRole = perceived ?? (snapshot.viewer === 'storyteller' && informationStep ? roomRoleById(abilityOwnership.usingAbilityRoleId) : undefined);
-  const promptText = localize(promptRole ? body.replaceAll(`告诉${promptRole.name}`, '告诉他').replaceAll(`告知${promptRole.name}`, '告知他') : body);
+  const localized = localize(body);
+  const promptText = !promptRole || english && localized !== body ? localized : localize( body.replaceAll(`告诉${promptRole.name}`, '告诉他').replaceAll(`告知${promptRole.name}`, '告知他'));
   const abilityLead = !eventTitle && perceived
-    ? <span className="action-shell__ability-lead">{actor ? `${actor.number}号玩家` : '该玩家'}以为自己是<RoleName id={perceived.id} />。</span>
+    ? <span className="action-shell__ability-lead">{english ? <>{actorName || 'This player'} thinks they are the <RoleName id={perceived.id} />.</> : <>{actor ? `${actor.number}号玩家` : '该玩家'}以为自己是<RoleName id={perceived.id} />。</>}</span>
     : !eventTitle && abilityOwnership.usingAbilityRoleId
-    ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorName}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
+    ? <span className="action-shell__ability-lead">{english ? <>{snapshot.viewer === 'storyteller' ? actorName + ' is' : 'You are'} using the <RoleName id={abilityOwnership.usingAbilityRoleId} /> ability. </> : <>{snapshot.viewer === 'storyteller' ? `${actorName}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</>}</span>
     : null;
   const reselect = (snapshot.viewer === 'player' || choosing) && action.decision?.reselect && !pending && !accepted;
   const prompt = <>{reselect && (live ? '请重新记录选择。' : '请重新进行选择。')}{abilityLead}<GameText text={reselect ? promptText.replace(/^请重新进行选择。/, '') : promptText} seats={snapshot.seats} /></>;
@@ -97,5 +100,5 @@ export function ActionFrame({ action, snapshot, now, title, eventTitle, descript
   const choice = !waitingOnly ? children : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role="status"><GameText text={localize(waitingText)} seats={snapshot.seats} /></p></div>;
   const bottom = pending || accepted ? <p role="status" className={action.cardStage === 'completed' ? undefined : 'action-shell__status--muted'}>{submittedText}</p> : waitingOnly ? null : footer ?? <span className="action-card__ownership">{ownership}</span>;
   const common = { header, abilityRoleId: action.roleId, prompt: waitingOnly || description === null ? null : prompt, choice, footer: bottom, contentMode: contentMode ?? presentationForRole(action.roleId)?.contentMode, className: `${delegated ? 'action-card--delegated ' : ''}${className}` };
-  return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!specialEffects || !!action.effects?.length} effects={specialEffects ?? (action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : undefined)} /> : <ActionCardShell {...common} viewer="player" />;
+  return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!specialEffects || !!action.effects?.length} effects={specialEffects ?? (action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={actionText(effect, snapshot.seats)} seats={snapshot.seats} /></li>)}</ul> : undefined)} /> : <ActionCardShell {...common} viewer="player" />;
 }

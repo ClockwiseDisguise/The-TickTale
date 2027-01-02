@@ -1,3 +1,4 @@
+import { serverText } from './i18n';
 import { PROTOCOL_VERSION, serverMessageSchema } from '@ticktale/protocol';
 import type { ChatMessagePayloadDto, ClientRequest, RemovalReason, SnapshotDto } from '@ticktale/protocol';
 import { http, HttpFailure } from './http';
@@ -5,7 +6,7 @@ import { socketProtocols } from './socketTicket';
 export { http, HttpFailure, setUnauthorizedHandler } from './http';
 
 export class RequestError extends Error {
-  constructor(message: string, readonly code?: string) { super(message); }
+  constructor(message: string, readonly code?: string) { super(serverText(message, code)); }
 }
 const membershipEnded = (code: string | undefined) => code === 'not-member' || code === 'room-not-found' || code === 'room-closed';
 const removalReason = (code: string | undefined): RemovalReason => code === 'room-not-found' || code === 'room-closed' ? 'closed' : 'kicked';
@@ -49,16 +50,16 @@ export class Connection {
       }).catch(error => {
         if (this.disposed || this.socket !== socket) return;
         if (error instanceof RequestError && membershipEnded(error.code)) { this.onRemoved?.(removalReason(error.code)); this.dispose(); return; }
-        this.onError(error instanceof Error ? error.message : '恢复房间失败');
+        this.onError(error instanceof Error ? error.message : serverText('恢复房间失败'));
         socket.close(); // A failed restore must retry instead of remaining stuck in "connecting".
       });
     };
     socket.onmessage = event => {
       if (this.socket !== socket || this.disposed) return;
       let raw: unknown;
-      try { raw = JSON.parse(String(event.data)); } catch { this.onError('收到异常消息，请稍后重试'); return; }
+      try { raw = JSON.parse(String(event.data)); } catch { this.onError(serverText('收到异常消息，请稍后重试')); return; }
       const parsed = serverMessageSchema.safeParse(raw);
-      if (!parsed.success) { this.onError('连接数据异常，请刷新页面后重试。'); return; }
+      if (!parsed.success) { this.onError(serverText('连接数据异常，请刷新页面后重试。')); return; }
       const message = parsed.data;
       if (message.kind === 'response') {
         const pending = this.pending.get(message.requestId);
@@ -69,14 +70,14 @@ export class Connection {
         if (message.type === 'operation.failed') {
           if (this.operationFailures.has(message.requestId)) return;
           this.operationFailures.add(message.requestId);
-          this.onError(message.error.message, 'operation');
+          this.onError(serverText(message.error.message, message.error.code), 'operation');
           const sequence = this.sequence;
           void this.request({ type: 'session.get', payload: { roomId: this.roomId } }).then(result => {
             if (!this.disposed && this.socket === socket && this.sequence === sequence) this.onSnapshot(result as SnapshotDto);
           }).catch(error => {
             if (this.disposed || this.socket !== socket) return;
             if (error instanceof RequestError && membershipEnded(error.code)) { this.onRemoved?.(removalReason(error.code)); this.dispose(); return; }
-            this.onError(error instanceof Error ? error.message : '刷新失败');
+            this.onError(error instanceof Error ? error.message : serverText('刷新失败'));
           });
           return;
         }
@@ -90,7 +91,7 @@ export class Connection {
     };
     socket.onclose = event => {
       if (this.socket !== socket || this.disposed) return;
-      this.socket = null; this.rejectPending('连接已断开，请等待重连后再试。'); this.onStatus('disconnected');
+      this.socket = null; this.rejectPending(serverText('连接已断开，请等待重连后再试。')); this.onStatus('disconnected');
       if (event.code === 1008) {
         // 服务端每次请求都会复核 Cookie；1008 表示会话已失效。用一次请求确认原因，
         // 401 由统一处理回到登录页；其他原因（如限流）按退避重连。
@@ -120,13 +121,13 @@ export class Connection {
   }
   request(request: Request): Promise<unknown> {
     const socket = this.socket;
-    if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('连接尚未就绪，请稍候重试。'));
+    if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error(serverText('连接尚未就绪，请稍候重试。')));
     const requestId = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => { this.pending.delete(requestId); reject(new Error('请求超时，请核对当前状态后重试。')); }, 20_000);
+      const timeout = setTimeout(() => { this.pending.delete(requestId); reject(new Error(serverText('请求超时，请核对当前状态后重试。'))); }, 20_000);
       this.pending.set(requestId, { resolve, reject, timeout });
       try { socket.send(JSON.stringify({ ...request, version: PROTOCOL_VERSION, kind: 'request', requestId })); }
-      catch { clearTimeout(timeout); this.pending.delete(requestId); reject(new Error('发送失败，请等待连接恢复。')); }
+      catch { clearTimeout(timeout); this.pending.delete(requestId); reject(new Error(serverText('发送失败，请等待连接恢复。'))); }
     });
   }
   private rejectPending(message: string) {
@@ -134,7 +135,7 @@ export class Connection {
     this.pending.clear();
   }
   dispose() {
-    this.disposed = true; clearTimeout(this.retry); this.authRequest?.abort(); this.rejectPending('已离开房间');
+    this.disposed = true; clearTimeout(this.retry); this.authRequest?.abort(); this.rejectPending(serverText('已离开房间'));
     const socket = this.socket; this.socket = null; socket?.close();
   }
 }

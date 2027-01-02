@@ -124,7 +124,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     try {
       await navigator.clipboard.writeText(room.id);
     } catch {
-      notify(`复制失败，请手动复制房间号：${room.id}`, 'error');
+      notify((copy.english ? 'Copy failed. Copy the room code manually: ' : copy.label('复制失败，请手动复制房间号：')) + room.id, 'error');
     }
   }
   const openSettings = () => {
@@ -137,7 +137,7 @@ export function RoomWorkspaceLayout({ room, snapshot, now, active, publicDeclara
     {snapshot.network.connection === 'connected' ? t('已连接') : snapshot.network.connection === 'connecting' ? t('正在连接') : t('连接中断，正在重连')}
   </span>;
   const roomMeta = <>
-    {!live && <button type="button" className="room-code" title={t('复制房间号')} aria-label={`复制房间号 ${room.id}`} onClick={() => void copyRoomCode()}>
+    {!live && <button type="button" className="room-code" title={t('复制房间号')} aria-label={t('复制房间号') + ' ' + room.id} onClick={() => void copyRoomCode()}>
       #{room.id}<Copy size={13} aria-hidden="true" />
     </button>}
     <span className={`identity-badge identity-badge--${room.viewer}`}>

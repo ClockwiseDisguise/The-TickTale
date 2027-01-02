@@ -22,23 +22,43 @@ const impairedCopy: Partial<Record<PublicClaimRoleId, string>> = {
 function effectNote(snapshot: RoomSnapshot, role: PublicClaimRoleId, claim: DeclarationClaim, details: Details) {
   if (role === 'Alchemist' || role === 'Magician') return isStoryteller(snapshot) && (details.poisoned || details.drunk || !details.eligible)
     ? details.reviewEffect : undefined;
+  const { english, label } = getCopy();
   const name = CLAIM_META[role].title;
+  const character = 'The ' + label(name);
+  const status = (poisoned: boolean | undefined) => poisoned ? 'poisoned' : 'drunk';
   if (role === 'Damsel' && claim.type === 'roleGuess' && isStoryteller(snapshot)) {
     const seat = snapshot.seats.find(item => item.number === claim.guesses[0]?.target);
     const target = snapshot.secretSeats.find(item => item.id === seat?.id);
     if (target?.trueRole !== 'Damsel' || !seat?.alive) return;
     const state = target.poisoned ? '中毒' : target.drunk ? '醉酒' : undefined;
+    if (english && state) return 'The Damsel is ' + status(target.poisoned) + '. ' + label(impairedCopy.Damsel!);
     return state && `落难少女已${state}，${impairedCopy.Damsel}`;
   }
   if (details.eligible === false && details.remaining === undefined && details.actualRole.toLowerCase() !== role.toLowerCase()) {
+    if (english) return 'This player does not have the ' + label(name) + ' ability. The ' + (role === 'Slayer' ? 'shot' : 'claim') + ' has no effect.';
     return `该玩家不具备${name}能力，本次${role === 'Slayer' ? '射击' : '声明'}不会生效。`;
   }
-  if (details.remaining === 0) return `${name}已用完行动次数，本次声明不会生效。`;
-  if (details.eligible === false && details.remaining !== undefined) return `${name}当前无法使用能力，本次声明不会生效。`;
+  if (details.remaining === 0) return english ? character + ' has no uses left. This claim has no effect.' : `${name}已用完行动次数，本次声明不会生效。`;
+  if (details.eligible === false && details.remaining !== undefined) return english ? character + ' cannot use their ability. This claim has no effect.' : `${name}当前无法使用能力，本次声明不会生效。`;
   const state = details.poisoned ? '中毒' : details.drunk ? '醉酒' : undefined;
+  if (state && english) {
+    const prefix = character + ' is ' + status(details.poisoned) + '. ';
+    if (role === 'Yishi' || role === 'Geling') return prefix + 'Record the choice. Check drunkenness and poisoning when the ability resolves tonight.';
+    if (impairedCopy[role]) return prefix + label(impairedCopy[role]!);
+  }
   if (state && (role === 'Yishi' || role === 'Geling')) return `${name}当前${state}，请照常记录。能力在当晚结算时检查醉酒和中毒。`;
   if (state && impairedCopy[role]) return `${name}已${state}，${impairedCopy[role]}`;
   return details.reviewEffect;
+}
+
+function reviewText(text: string) {
+  const { english, label, seat } = getCopy();
+  if (!english) return label(text);
+  const guess = /^(.+)已(中毒|醉酒|失去能力)，猜对也不会限制恶魔今晚的选择。$/.exec(text);
+  if (guess) return 'The ' + label(guess[1]!) + (guess[2] === '中毒' ? ' is poisoned' : guess[2] === '醉酒' ? ' is drunk' : ' has no ability') + '. Even a correct guess does not restrict the Demon’s choice tonight.';
+  const target = /^([0-9]+) 号是(.+)，恶魔今晚必须选择这名玩家。$/.exec(text);
+  if (target) return seat(target[1]!) + ' is the ' + label(target[2]!) + '. The Demon must choose this player tonight.';
+  return label(text);
 }
 
 function preferred(query: Query, matches: (candidate: Identity) => boolean) {
@@ -60,9 +80,10 @@ export function declarationRulings(snapshot: RoomSnapshot, role: PublicClaimRole
   const details = snapshot.declarationReviewDetails;
   const label = role ? CLAIM_META[role].confirm : '确认声明';
   if (!role || !claim || !details) return { options: [{ label }] };
-  const note = effectNote(snapshot, role, claim, details);
+  const rawNote = effectNote(snapshot, role, claim, details);
+  const note = rawNote && reviewText(rawNote);
   if ((role === 'Alchemist' || role === 'Magician') && isStoryteller(snapshot) && !note && details.reviewEffect) {
-    return { result: details.reviewEffect, options: [{ label }] };
+    return { result: reviewText(details.reviewEffect), options: [{ label }] };
   }
   if (role === 'Gossip' && details.eligible && !note) {
     return { options: [{ label: '声明为真', statementTruth: true }, { label: '声明为假', statementTruth: false }] };

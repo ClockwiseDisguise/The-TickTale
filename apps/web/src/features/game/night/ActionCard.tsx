@@ -1,3 +1,4 @@
+import { actionText } from '../actions/actionText';
 import { useCopy, getCopy } from '../../../shared/i18n';
 import { OutsiderRoleAction, OutsiderRows } from './OutsiderChanges';
 import { GuessResult, isGuessFeedback } from '../amnesiac/Feedback';
@@ -151,7 +152,7 @@ function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: 
       footer: grimoireFooter,
     };
     return isHost
-      ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : null} />
+      ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={actionText(effect, snapshot.seats)} seats={snapshot.seats} /></li>)}</ul> : null} />
       : <ActionCardShell {...common} viewer="player" />;
   }
   if (content?.type === 'grimoireReceipt') {
@@ -167,7 +168,7 @@ function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: 
     return isHost
       ? <ActionCardShell {...receipt} viewer="storyteller" hasEffects={!!action.effects?.length}
           effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map(effect =>
-            <li key={effect}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : null} />
+            <li key={effect}><GameText text={actionText(effect, snapshot.seats)} seats={snapshot.seats} /></li>)}</ul> : null} />
       : <ActionCardShell {...receipt} viewer="player" />;
   }
   const contentReceipt = roleUsesContentReceipt(action);
@@ -244,7 +245,7 @@ function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: 
     : emptyCopy ? <EmptySelectionResult text={emptyCopy.emptyChoiceText ?? roleEmptyChoiceText(action, copyViewer, !!live)} optionLabel={emptyCopy.emptyOptionLabel} />
     : action.assignmentRoles ? <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles.map(id => roomRoleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} />
     : action.targets.length || action.roleTargets.length ? <ChoiceResultCard playerIds={action.targets} roleIds={action.roleTargets} seats={snapshot.seats} />
-    : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role={waiting ? 'status' : undefined}><GameText text={waiting ? roleReadOnlyPrompt(action, copyViewer, snapshot, !!live) : roleEmptyChoiceText(action, copyViewer, !!live)} seats={snapshot.seats} /></p></div>;
+    : <div className="action-shell__waiting"><span className="action-shell__orb" aria-hidden="true"><Moon size={22} /></span><p role={waiting ? 'status' : undefined}><GameText text={actionText(waiting ? roleReadOnlyPrompt(action, copyViewer, snapshot, !!live) : roleEmptyChoiceText(action, copyViewer, !!live), snapshot.seats)} seats={snapshot.seats} /></p></div>;
   const pendingReceipt = snapshot.viewer === 'player' && !info && action.cardStage !== 'completed' && !snapshot.phaseCompletions?.some(completion=>completion.phaseKey===action.phaseKey) || action.cardStage === 'waitingPlayer';
   const actorLabel = storytellerActor ? t('说书人') : source ? playerName(source.number, source.name) : '该玩家';
   const abilityLead = abilityOwnership.perceivedRoleId
@@ -252,7 +253,7 @@ function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: 
     : !hiddenSource && !specialAction && !informationRoleId && abilityOwnership.usingAbilityRoleId
     ? <span className="action-shell__ability-lead">{snapshot.viewer === 'storyteller' ? `${actorLabel}正在使用` : '你正在使用'}<RoleName id={abilityOwnership.usingAbilityRoleId} />的能力，</span>
     : null;
-  const prompt = getCopy().label(roleReadOnlyPrompt(action, copyViewer, snapshot, !!live, shownDelivery));
+  const prompt = actionText(roleReadOnlyPrompt(action, copyViewer, snapshot, !!live, shownDelivery), snapshot.seats);
   const promptNode = <>{abilityLead}<GameText text={prompt} seats={snapshot.seats} /></>;
   const choiceIsPrompt = confirmation?.emptyChoiceText && confirmation.emptyChoiceText === confirmation.historyPrompt;
   const noContent = !changes && !submittedEmpty && !rows && (!info || info.messageType === 'abilityState')
@@ -265,5 +266,5 @@ function ReadOnlyAction({ action, snapshot: current, send, now, stepControls }: 
     footer: waiting ? null : (deliveries ? stepControls : showDelivery(action.cardRecipientId)) || <p role="status" className={pendingReceipt ? 'action-shell__status--muted' : undefined}>
       {parallelChoices ? t('已结算') : outcomes?.length ? <span className="action-shell__outcomes">{getCopy().label(footer)} · {outcomes.join('，')}</span> : getCopy().label(footer)}
     </p> };
-  return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={effect} seats={snapshot.seats} /></li>)}</ul> : null} /> : <ActionCardShell {...common} viewer="player" />;
+  return snapshot.viewer === 'storyteller' ? <ActionCardShell {...common} viewer="storyteller" hasEffects={!!action.effects?.length} effects={action.effects?.length ? <ul className="action-shell__effect-list">{action.effects.map((effect, index) => <li key={index}><GameText text={actionText(effect, snapshot.seats)} seats={snapshot.seats} /></li>)}</ul> : null} /> : <ActionCardShell {...common} viewer="player" />;
 }

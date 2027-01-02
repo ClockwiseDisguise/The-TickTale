@@ -1,4 +1,4 @@
-import { useCopy } from '../../../shared/i18n';
+import { getCopy, useCopy } from '../../../shared/i18n';
 import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
 import { useState } from 'react';
@@ -198,7 +198,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   const hiddenAbility = hiddenAbilityPicker(snapshot, action);
   const roleDraft = useActionDraft(action, snapshot, action.eligibleRoles, action.roleTargets, 1);
   const Picker = players ? PlayerSelection : RoleSelection;
-  const label = players && max > 1 && min !== max && !decision?.allowedCounts ? `可选 ${min}–${max} ${players ? '名玩家' : '个角色'}` : playerCount === 1 ? t('选择一名玩家') : `选择 ${max} ${players ? '名玩家' : '个角色'}`;
+  const label = getCopy().english ? getCopy().choose(players, min, max, 0, decision?.allowedCounts)! : players && max > 1 && min !== max && !decision?.allowedCounts ? `可选 ${min}–${max} ${players ? '名玩家' : '个角色'}` : playerCount === 1 ? t('选择一名玩家') : `选择 ${max} ${players ? '名玩家' : '个角色'}`;
   const emptyText = abilityToggle ? '本次不发动能力。'
     : copy ? copy.emptyChoiceText ?? '本次不选择目标。'
     : ({ mayor: '本次不替死。', shabaloth: '本次不复活玩家。', pithag: '本次不额外杀死玩家。' } as Record<string, string>)[role] ?? '本次不选择目标。';
@@ -209,8 +209,8 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
   const sendingInfo = decision?.type === 'bluffs' || decision?.kind === 'storyteller' && decision.type === 'choosePlayer' && role === 'nightwatchman';
   const passLabel = !toggle && canPassSelection(decision) && !draft.picks.length ? copy?.passLabel : undefined;
   const audience = players && context === '歌伶选择观众' && min === 0 && !paired;
-  const submitLabel = audience ? draft.picks.length ? `确认观众（${draft.picks.length}人）` : '本次不选观众'
-    : sendingInfo ? <DeliveryLabel /> : decision?.kind === 'storyteller' ? t('确认行动') : passLabel ?? (live ? '记录选择' : t('确认选择'));
+  const submitLabel = audience ? draft.picks.length ? (getCopy().english ? 'Confirm audience (' + draft.picks.length + ')' : getCopy().label(`确认观众（${draft.picks.length}人）`)) : getCopy().label('本次不选观众')
+    : sendingInfo ? <DeliveryLabel /> : decision?.kind === 'storyteller' ? t('确认行动') : passLabel ? getCopy().label(passLabel) : live ? getCopy().label('记录选择') : t('确认选择');
   const footer = <button className="button button--primary button--wide" data-selection-submit disabled={draft.blocked || !valid}
     onClick={() => draft.submit(() => send({ type: 'submitAction', actionId: action.id,
       ...(paired ? { ids: draft.picks, roleIds: roleDraft.picks }
@@ -220,19 +220,19 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
     submitted={!!draft.submittedPicks} description={draft.submittedPicks ? null : '从报名者中任选观众。名单将向全场公布。'} footer={footer}>
     {draft.submittedPicks ? draft.submittedPicks.length
       ? <ChoiceResultCard playerIds={draft.submittedPicks} roleIds={[]} seats={snapshot.seats} label={t('演出观众')} />
-      : <EmptySelectionResult text="本次未选观众。" />
+      : <EmptySelectionResult text={getCopy().label('本次未选观众。')} />
       : <DaySeats seats={snapshot.seats.filter(seat => eligible.includes(seat.id))} label={t('选择观众')}
           selected={draft.picks} disabled={draft.blocked} onPick={id => draft.choose(draft.picks.includes(id)
             ? draft.picks.filter(pick => pick !== id) : [...draft.picks, id])} />}
   </ActionFrame>;
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={!!draft.submittedPicks} description={draft.submittedPicks?.length === 0 && !toggle && !copy?.emptyOptionLabel ? null : paired ? decision.prompt : prompt}
-    title={decision?.type === 'bluffs' ? '选择伪装角色' : undefined} footer={footer}>
+    title={decision?.type === 'bluffs' ? getCopy().label('选择伪装角色') : undefined} footer={footer}>
     {!players && action.targets.length > 0 && !roleFollowUp && (action.choiceTotal ?? decision?.choiceTotal) !== 1
       && <ChoiceResultCard playerIds={action.targets} playerLabels={action.assignmentRoles?.map(id => roleById(id)?.name ?? id)} roleIds={[]} seats={snapshot.seats} label={t('已选玩家')} />}
     {draft.submittedPicks && toggle ? <InformationCard label={t('已选答案')}><OptionResult text={draft.submittedPicks.length ? t('是') : t('否')} /></InformationCard> : draft.submittedPicks ? <>
       {decision?.type === 'bluffs' ? <DemonBluffsCard roleIds={draft.submittedPicks} />
         : <ChoiceResultCard playerIds={players ? draft.submittedPicks : []} roleIds={paired ? roleDraft.picks : players ? [] : draft.submittedPicks} seats={snapshot.seats} />}
-      {!draft.submittedPicks.length && <EmptySelectionResult text={emptyText} optionLabel={copy?.emptyOptionLabel} />}
+      {!draft.submittedPicks.length && <EmptySelectionResult text={getCopy().label(emptyText)} optionLabel={copy?.emptyOptionLabel && getCopy().label(copy.emptyOptionLabel)} />}
     </> : <>
       {hiddenAbility ? <AbilityRolePicker key={decision?.id} {...hiddenAbility}
         selected={draft.picks[0]} disabled={draft.blocked} onChange={({ id }) => draft.choose([id])} />
@@ -241,7 +241,7 @@ export function SelectionAction({ action, snapshot, begin, send, now, playerCoun
           label={t('选择玩家')} decisionId={action.id} disabled={draft.blocked} onChange={draft.choose} onCancel={draft.restore} />
         <RoleSelection snapshot={snapshot} begin={begin} eligible={action.eligibleRoles} selected={roleDraft.picks}
           label={t('选择角色')} decisionId={action.id} disabled={draft.blocked} onChange={roleDraft.choose} onCancel={roleDraft.restore} />
-      </div> : toggle ? <RoundOptions label={copy ? '今晚的选择' : role === 'pacifist' ? '是否保护' : '是否让修补匠死亡'}
+      </div> : toggle ? <RoundOptions label={getCopy().label(copy ? '今晚的选择' : role === 'pacifist' ? '是否保护' : '是否让修补匠死亡')}
         options={[{ id: 'off', label: t('否') }, { id: 'on', label: t('是'), disabled: !eligible.length }]}
         selected={draft.hasChoice ? draft.picks.length ? 'on' : 'off' : undefined} disabled={draft.blocked}
         onChange={value => draft.choose(value === 'on' ? [eligible[0]!] : [])} /> : <Picker snapshot={snapshot} begin={begin} eligible={eligible} selected={draft.picks}

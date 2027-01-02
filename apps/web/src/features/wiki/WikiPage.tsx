@@ -29,6 +29,7 @@ const isEvilCategory = (category: Category) => category === 'minion' || category
 
 export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void; onHome?(): void; offline?: boolean }) {
   const { t, label, ability, english } = useCopy();
+  const totals = english ? `${ROLES.length} characters · ${WIKI_SCRIPTS.length} scripts` : label(`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`);
   const searchId = useId();
   const searchHintId = useId();
   const [query, setQuery] = useState('');
@@ -42,7 +43,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
   const favorites = useScriptPreferences(tab === 'scripts' && !offline);
   const groups = useMemo(() => roleGroups
     .filter(group => category === 'all' || group.category === category)
-    .map(group => query ? { ...group, roles: group.roles.filter(role => matchesRoleSearch(role, query, role.text) || (english &&
+    .map(group => query ? { ...group, roles: group.roles.filter(role => matchesRoleSearch(role, query, role.text) || (
       [label(role.name), label(roleSourceLabel(role.id) ?? ''), ability(role)].some(value => value.toLowerCase().includes(query.trim().toLowerCase())))) } : group)
     .filter(group => group.roles.length > 0), [query, category, english, label, ability]);
   const count = groups.reduce((sum, group) => sum + group.roles.length, 0);
@@ -102,13 +103,13 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
 
   return <main className="account-main wiki-page">
     {onBack
-      ? <AccountPageHeader title={t('钟楼百科')} description={`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`} onHome={onBack} />
+      ? <AccountPageHeader title={t('钟楼百科')} description={totals} onHome={onBack} />
       : <div className="wiki-heading">
         <span className="eyebrow">CLOCKTOWER ARCHIVE</span>
         <h1>{t('钟楼百科')}</h1>
-        <p className="muted">{`${ROLES.length} 个角色 · ${WIKI_SCRIPTS.length} 个剧本`}</p>
+        <p className="muted">{totals}</p>
       </div>}
-    <MotionTabs activeKey={tab} className="wiki-tabs profile-tabs" label="钟楼百科栏目">
+    <MotionTabs activeKey={tab} className="wiki-tabs profile-tabs" label={t('钟楼百科栏目')}>
       <button type="button" role="tab" id="wiki-tab-roles" aria-controls="wiki-panel" aria-selected={tab === 'roles'} tabIndex={tab === 'roles' ? 0 : -1} onClick={() => openTab('roles')}>
         {t('角色索引')}<span>{ROLES.length}</span>
       </button>
@@ -127,7 +128,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
     </MotionTabs>
     <div id="wiki-panel" role="tabpanel" aria-labelledby={`wiki-tab-${tab}`}>
       {tab === 'scripts' ? <ScriptWikiIndex favorites={favorites} onOpenScript={openScript} />
-      : article ? <RuleWikiArticle article={article} onOpenRole={openRole} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">文章暂时无法读取。</p> : <LoadingDots label="正在读取文章…" /> : <>
+      : article ? <RuleWikiArticle article={article} onOpenRole={openRole} /> : tab !== 'roles' ? failedArticle === tab ? <p className="muted" role="status">{t('文章暂时无法读取。')}</p> : <LoadingDots label={t('正在读取文章…')} /> : <>
         <div className="wiki-toolbar">
           <div className="wiki-search-box">
             <label className="sr-only" htmlFor={searchId}>{t('搜索角色')}</label>
@@ -138,19 +139,19 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
               type="search"
               aria-describedby={searchHintId}
               value={query}
-              placeholder="搜索角色名、英文名、来源或能力关键词"
+              placeholder={t('搜索角色名、英文名、来源或能力关键词')}
               onChange={event => setQuery(event.target.value)}
             />
             {query && <button type="button" className="wiki-search-clear" aria-label={t('清除搜索')} onClick={() => setQuery('')}><X size={15} /></button>}
             <span id={searchHintId} className="sr-only">{t('支持角色名、英文名、来源或能力关键词')}</span>
           </div>
-          <div className="wiki-filters" role="group" aria-label="按类别筛选">
+          <div className="wiki-filters" role="group" aria-label={t('按类别筛选')}>
             <button type="button" data-category="all" aria-pressed={category === 'all'} onClick={() => setCategory('all')}>{t('全部')}<span>{ROLES.length}</span></button>
             {roleGroups.map(({ category: id, roles }) => <button key={id} type="button" data-category={id} aria-pressed={category === id} onClick={() => setCategory(id)}>{label(CATEGORY_NAMES[id])}<span>{roles.length}</span></button>)}
           </div>
         </div>
         <div className="wiki-count">
-          <span role="status">{english ? `${count} character${count === 1 ? '' : 's'} found` : `找到 ${count} 个角色`}</span>
+          <span role="status">{english ? `${count} character${count === 1 ? '' : 's'} found` : label(`找到 ${count} 个角色`)}</span>
           <a href={offline ? appRoot + roleFeedbackHash : roleFeedbackHash} onClick={event => {
             if (offline || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
@@ -159,7 +160,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
         </div>
         {count === 0
           ? <div className="wiki-empty">
-            <EmptyState icon={<Search size={30} />} title="没有找到匹配的角色" description="换个关键词，或清除类别筛选。" />
+            <EmptyState icon={<Search size={30} />} title={t('没有找到匹配的角色')} description={t('换个关键词，或清除类别筛选。')} />
             <button type="button" className="button button--secondary" onClick={clearFilters}>{t('清除筛选')}</button>
           </div>
           : groups.map(group => <section className="wiki-group" data-category={group.category} data-alignment={isEvilCategory(group.category) ? 'evil' : 'good'} key={group.category}>
@@ -190,7 +191,7 @@ export function WikiPage({ onBack, onHome, offline = false }: { onBack?(): void;
             </div>
           </section>)}
         <footer className="wiki-footer">
-          <p>角色资料以中文官网原文为准，未收录正文保留空白。</p>
+          <p>{t('角色资料以中文官网原文为准，未收录正文保留空白。')}</p>
         </footer>
       </>}
     </div>

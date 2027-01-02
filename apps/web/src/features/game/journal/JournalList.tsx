@@ -18,20 +18,20 @@ export function JournalList({ entries, seats, reader = {}, history = entries, fi
   selectedEntryId?: string;
   onSelectEntries?: (entries: readonly JournalEntry[]) => void;
 }) {
-  const { t } = useCopy();
+  const { t, label, english } = useCopy();
   if (!entries.length) return <p className="empty-log">{t('暂无记录')}</p>;
   const groups = journalGroups(entries, seats, reader, history);
   const visible = groups.map(group => ({ ...group, rows: group.rows.filter(row =>
     (filter === 'all' || row.categories.includes(filter)) && (!includeEntry || row.entries.some(includeEntry))) })).filter(group => group.rows.length > 0);
   return <div className="journal-view">
-    {!visible.length ? <p className="empty-log">{includeEntry ? '暂无符合条件的记录' : '此分类暂无记录'}</p> : visible.map(group => {
+    {!visible.length ? <p className="empty-log">{label(includeEntry ? '暂无符合条件的记录' : '此分类暂无记录')}</p> : visible.map(group => {
       const timeline = <div key={group.id} className="game-timeline">{group.rows.map(row =>
         <article key={row.id} className={`journal-row${row.entries.some(item => item.id === selectedEntryId) ? ' journal-row--selected' : ''}`}>
           <span className="timeline-dot" aria-hidden="true" />
           <div className="journal-row-content">
             <p className="journal-summary"><GameText text={row.text} seats={seats} factions={row.factions} seatRoles={row.seatRoles} /></p>
-            {onSelectEntries && journalSeats(row.entries).length > 0 && <button type="button" className="journal-locate" aria-label={`在圆桌上查看：${row.text}`}
-              aria-pressed={row.entries.some(item => item.id === selectedEntryId)} onClick={() => onSelectEntries(row.entries)}>查看相关座位</button>}
+            {onSelectEntries && journalSeats(row.entries).length > 0 && <button type="button" className="journal-locate" aria-label={(english ? 'Show on the table: ' : label('在圆桌上查看：')) + row.text}
+              aria-pressed={row.entries.some(item => item.id === selectedEntryId)} onClick={() => onSelectEntries(row.entries)}>{label('查看相关座位')}</button>}
           </div>
         </article>
       )}</div>;

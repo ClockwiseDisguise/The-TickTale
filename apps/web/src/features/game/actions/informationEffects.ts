@@ -1,10 +1,12 @@
+import { getCopy } from '../../../shared/i18n';
 import { gameInformationSchema, journalEventSchema, type GameInformation, type InformationOption, type InformationPlanForm } from '@ticktale/core';
 import type { ActionCardDto } from '@ticktale/protocol';
 import { informationOverrideNote as atheistNote } from '../atheist/information';
 import { tableInformationNote } from '../table-extras/information';
 
 export function informationOverrideNote(reference: unknown, questionType?: string) {
-  return tableInformationNote(reference) ?? atheistNote(reference, questionType);
+  const note = tableInformationNote(reference) ?? atheistNote(reference, questionType);
+  return note && getCopy().label(note);
 }
 
 type HostCard = Extract<ActionCardDto, { viewer: 'storyteller' }>;
@@ -40,6 +42,26 @@ export function truthfulPlanOption(options: readonly InformationOption[], raw: u
 /** The policy determines the constraint. A status alone never does. */
 export function informationConstraint(policy: unknown, message: GameInformation | undefined, role: string,
   impairment?: unknown, alignment?: unknown): string | undefined {
+  const { english, label } = getCopy();
+  if (english) {
+    const team = alignment === 'good' || alignment === 'evil' ? alignment : 'the Fisherman’s team';
+    if (policy === 'unhelpful') return 'The Vortox is in play. This advice must not help ' + team + ' win.';
+    if (policy === 'niangjiushi') return 'The Brewer has chosen the information to give.';
+    if (policy === 'xionghaizi') return 'The Rascal chose this character. Give false information.';
+    const number = message && 'count' in message;
+    const subjective = message && ('question' in message || message.type === 'generalAdvantage' || message.type === 'highPriestessPlayer');
+    if (policy === 'false' || policy === 'vortox') {
+      return 'The Vortox is in play. ' + (subjective ? 'Your answer must differ from your judgement.'
+        : number ? 'You must give a false number.' : 'You must give false information.');
+    }
+    if (policy !== 'unrestricted' && policy !== 'malady') return;
+    const cause = impairment === 'poisoned' ? (role ? 'The ' + label(role) : 'This player') + ' is poisoned. '
+      : impairment === 'drunk' ? 'This player is drunk. '
+      : impairment === 'simulated' ? 'This player does not really have this ability. ' : '';
+    if (message?.type === 'fishermanAdvice' || alignment) return cause + 'The advice need not help ' + team + ' win.';
+    if (subjective) return cause + 'Your answer may agree or disagree with your judgement.';
+    return cause + (number ? 'You may give any available number, true or false.' : 'You may give true or false information.');
+  }
   const team = alignment === 'good' ? '善良阵营' : alignment === 'evil' ? '邪恶阵营' : '渔夫所在的阵营';
   if (policy === 'unhelpful') return `涡流在场，这条建议不能帮助${team}获胜。`;
   if (policy === 'niangjiushi') return '酿酒师已指定这次告知的内容。';
@@ -61,6 +83,12 @@ export function informationConstraint(policy: unknown, message: GameInformation 
 
 function resultLabel(message: GameInformation): string | undefined {
   if ('count' in message) return String(message.count);
+  if (getCopy().english) {
+    if (message.type === 'sameAlignment') return message.yes ? 'same' : 'different';
+    if (message.type === 'demonAmongTwo') return message.yes ? 'yes' : 'no';
+    if (message.type === 'villageIdiotAlignment') return message.alignment;
+    if (message.type === 'qintianjianDirection' || message.type === 'shugenjaDirection') return message.direction;
+  }
   if (message.type === 'sameAlignment') return message.yes ? '相同' : '不同';
   if (message.type === 'demonAmongTwo') return message.yes ? '有' : '无';
   if (message.type === 'villageIdiotAlignment') return message.alignment === 'good' ? '善良' : '邪恶';
@@ -74,7 +102,12 @@ function registrationText(change: Change, message: GameInformation, roleName: Ro
     : byTeam ? teamName[change.team]
     : roleName(change.role);
   const source = message.type === 'demonMinionDistance' && change.role === 'summoner' ? '（召唤师）' : '';
-  return `${name(change.targetSeat)}${source}被视为${as}`;
+  if (getCopy().english) {
+    const teams = { townsfolk: 'a Townsfolk', outsider: 'an Outsider', minion: 'a Minion', demon: 'a Demon', traveler: 'a Traveller', fabled: 'a Fabled' };
+    const reading = change.reading === 'alignment' ? change.alignment : byTeam ? teams[change.team] : 'the ' + getCopy().label(as);
+    return name(change.targetSeat) + (source ? ' (Summoner)' : '') + ' registers as ' + reading;
+  }
+  return name(change.targetSeat) + source + '被视为' + as;
 }
 
 function matchesChanges(expected: unknown, changes: readonly Change[]): boolean {
@@ -89,26 +122,27 @@ function matchesChanges(expected: unknown, changes: readonly Change[]): boolean 
 function planEffects(reference: Record<string, unknown>, policy: unknown, role: string, example: GameInformation | undefined,
   selected: GameInformation | undefined, changes: readonly Change[], roleName: RoleName, name: Name): string[] {
   const constraint = informationOverrideNote({ ...reference, reason: policy }) ?? informationConstraint(policy, example, role, reference.impairment);
-  const result = constraint ? [constraint] : [];
-  if (reference.conflictingBrew) result.push('酿酒师指定的值与错误信息要求冲突，本次未采用该值。');
+  const { english, label } = getCopy();
+  const result = constraint ? [label(constraint)] : [];
+  if (reference.conflictingBrew) result.push(label('酿酒师指定的值与错误信息要求冲突，本次未采用该值。'));
   if (!selected || policy === 'malady') return result;
   if (selected.type === 'wokeCount' && Array.isArray(reference.expectedWakes)) {
     const expected = reference.expectedWakes.filter((seat): seat is number => typeof seat === 'number');
     const count = record(reference.truth).count;
     if (expected.length && (policy === 'information' || policy === 'vortox' && typeof count === 'number' && selected.count === count - expected.length)) {
-      result.push(`${expected.map(name).join('、')}预计今晚稍后会因自身能力醒来，计入实际夜醒人数。`);
+      result.push(english ? 'Count these players, who are expected to wake due to their own abilities later tonight: ' + expected.map(name).join(', ') + '.' : `${expected.map(name).join('、')}预计今晚稍后会因自身能力醒来，计入实际夜醒人数。`);
     }
   }
   const registered = reference.registeredKillers;
   if (selected.type === 'demonKillerAmongTwo' && policy === 'information' && typeof reference.killerSeat === 'number'
     && Array.isArray(registered) && !selected.players.some(player => player.seat === reference.killerSeat)) {
     const seats = selected.players.filter(player => registered.includes(player.seat));
-    if (seats.length) result.push(`${seats.map(player => name(player.seat)).join('、')}这次被视为恶魔，因此可以告知这两名玩家。`);
+    if (seats.length) result.push(english ? 'This pair is valid because the following players register as Demons: ' + seats.map(p => name(p.seat)).join(', ') + '.' : `${seats.map(player => name(player.seat)).join('、')}这次被视为恶魔，因此可以告知这两名玩家。`);
   }
   const herring = reference.decisiveRedHerring;
   if (typeof herring === 'number' && selected.type === 'demonAmongTwo' && selected.yes
     && selected.players.some(player => player.seat === herring) && !changes.some(change => change.team === 'demon')) {
-    result.push(`${name(herring)}是干扰项，这次结果由“无”变为“有”。`);
+    result.push(english ? name(herring) + ' is the red herring. The answer changes from no to yes.' : `${name(herring)}是干扰项，这次结果由“无”变为“有”。`);
   }
   if (!changes.length) return result;
   const truth = gameInformationSchema.safeParse(reference.truth);
@@ -130,7 +164,13 @@ function planEffects(reference: Record<string, unknown>, policy: unknown, role: 
   const seats = record(factors).seats;
   const relevant = Array.isArray(seats) ? changes.filter(change => seats.includes(change.targetSeat)) : changes;
   if (!relevant.length) return result;
-  const readings = [...new Set(relevant.map(change => registrationText(change, selected, roleName, name)))].join('、');
+  const readings = [...new Set(relevant.map(change => registrationText(change, selected, roleName, name)))].join(english ? '. ' : '、');
+  if (english) {
+    const effect = policy === 'vortox' ? 'This makes the information false.'
+      : from && to && from !== to ? 'The result changes from ' + from + ' to ' + to + '.'
+      : 'You may give this information.';
+    return [...result, readings + '. ' + effect];
+  }
   if (policy === 'vortox') result.push(`${readings}，这条信息因此为假。`);
   else if (from && to && from !== to) result.push(`${readings}，这次结果由“${from}”变为“${to}”。`);
   else result.push(`${readings}，因此可以告知这条信息。`);

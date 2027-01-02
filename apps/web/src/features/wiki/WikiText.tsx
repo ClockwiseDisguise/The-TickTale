@@ -1,17 +1,27 @@
+import { useCopy } from '../../shared/i18n';
 import type { MouseEvent, ReactNode } from 'react';
 import { ROLES, type Role } from '../../shared/roles/catalog';
 import { wikiTitle } from '@ticktale/content/wiki-reference';
 import { wikiUrl } from './wikiLinks';
 
-const rolesByName = new Map<string, Role>();
-for (const role of ROLES) {
-  rolesByName.set(role.name, role);
-  rolesByName.set(wikiTitle(role), role);
-}
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const roleNames = new RegExp([...rolesByName.keys()].sort((a, b) => b.length - a.length).map(escape).join('|'), 'gu');
+const indexes = new WeakMap<(text: string) => string, { roles: Map<string, Role>; pattern: RegExp }>();
+function roleIndex({ label, english }: ReturnType<typeof useCopy>) {
+  const cached = indexes.get(label);
+  if (cached) return cached;
+  const roles = new Map<string, Role>();
+  for (const role of ROLES) {
+    roles.set(label(role.name), role);
+    if (!english) roles.set(label(wikiTitle(role)), role);
+  }
+  const names = [...roles.keys()].sort((a, b) => b.length - a.length).map(escape).join('|');
+  const pattern = new RegExp(english ? '\\b(?:' + names + ')\\b' : names, 'gu');
+  const result = { roles, pattern };
+  indexes.set(label, result);
+  return result;
+}
 
-function roleReferences(text: string, currentRoleId?: string, onOpenRole?: (roleId: string) => void): ReactNode[] {
+function roleReferences({ roles: rolesByName, pattern: roleNames }: ReturnType<typeof roleIndex>, text: string, currentRoleId?: string, onOpenRole?: (roleId: string) => void): ReactNode[] {
   const parts: ReactNode[] = [];
   let end = 0;
   for (const match of text.matchAll(roleNames)) {
@@ -38,7 +48,10 @@ function roleReferences(text: string, currentRoleId?: string, onOpenRole?: (role
 
 /** Render local role references as ordinary anchors; all source text stays escaped. */
 export function WikiText({ text, currentRoleId, onOpenRole }: { text: string; currentRoleId?: string; onOpenRole?: (roleId: string) => void }) {
-  return <>{text.split('**').map((part, index) => index % 2 === 1
-    ? <strong key={index}>{roleReferences(part, currentRoleId, onOpenRole)}</strong>
-    : <span key={index}>{roleReferences(part, currentRoleId, onOpenRole)}</span>)}</>;
+  const copy = useCopy();
+  const indexData = roleIndex(copy);
+  const body = copy.english ? text : copy.label(text);
+  return <>{body.split('**').map((part, index) => index % 2 === 1
+    ? <strong key={index}>{roleReferences(indexData, part, currentRoleId, onOpenRole)}</strong>
+    : <span key={index}>{roleReferences(indexData, part, currentRoleId, onOpenRole)}</span>)}</>;
 }

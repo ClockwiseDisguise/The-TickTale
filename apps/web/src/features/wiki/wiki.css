@@ -518,3 +518,29 @@
 @media (max-width: 380px) {
   .wiki-page .wiki-tabs > button > span { display: none; }
 }
+#root > .language-select {
+  display: flex;
+  width: fit-content;
+  margin: max(4px, env(safe-area-inset-top)) max(16px, calc(50vw - 560px)) -12px auto;
+  color: var(--text);
+}
+#root > .language-select span { display: inline; }
+html:lang(zh-TW) .wiki-page .wiki-tabs > button { min-width: max-content; padding-inline: 8px; }
+@media (max-width: 510px) {
+  html:lang(zh-TW) .wiki-page .wiki-tabs > button > span { display: none; }
+}
+@media (max-width: 767px) {
+  html:is(:lang(en), :lang(zh-TW)) .wiki-page .wiki-role-contents {
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+  }
+  html:is(:lang(en), :lang(zh-TW)) .wiki-page .wiki-role-contents > a {
+    background: transparent;
+    color: var(--text);
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 360px) {
+  html:lang(zh-TW) .wiki-page .wiki-tabs > button { padding-inline: 4px; }
+}

@@ -1,7 +1,7 @@
 import { getCopy } from '../../../shared/i18n';
 import type { NightAction, RoomSnapshot } from '../model';
 import { playerName } from '../text/playerName';
-import { wraithState } from '../journal/journalRendering';
+import { renderInformation, wraithState } from '../journal/journalRendering';
 import { rolePresentation } from './roleCopy';
 import { isAmnesiacKind, receiptPrompt } from '../amnesiac/copy';
 import { roomRoleById } from '../../../shared/roles/roomCatalog';
@@ -12,35 +12,35 @@ const normalized = (id: string) => id.replaceAll('-', '').toLowerCase();
 
 /** All values here are already in the recipient's receipt; no role truth or live rule is queried. */
 export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller', snapshot?: RoomSnapshot, live = false, shown = false): string | undefined {
+  const { english, label, seat: seatLabel } = getCopy();
   const info = action.information;
   if (!info) return undefined;
   // The token already displays the received value. Give it a question or
   // caption, including in the storyteller's read-only view.
   if (info.value !== undefined && !info.playerIds.length) {
     switch (info.messageType) {
-      case 'evilNeighborPairs': return '相邻邪恶玩家的对数';
-      case 'evilNeighborCount': return '相邻存活玩家中的邪恶人数';
-      case 'demonMinionDistance': return '恶魔与最近爪牙之间的距离';
-      case 'deadEvilCount': return '死亡玩家中的邪恶人数';
-      case 'jugglerCount': return '昨天猜对的数量';
-      case 'abilityMalfunctionCount': return '因其他角色而能力异常的人数';
-      case 'shugenjaDirection': return '最近的邪恶玩家所在方向';
-      case 'minionNominated': return '今天是否有爪牙发起提名？';
-      case 'zhifuDeath': return '今天白天及今晚是否有外来者、爪牙或恶魔死亡？';
-      case 'yinlurenHit': return '今晚是否有人被邪恶玩家的能力选择或影响？';
-      case 'demonVoted': return '今天是否有恶魔投票？';
+      case 'evilNeighborPairs': return label('相邻邪恶玩家的对数');
+      case 'evilNeighborCount': return label('相邻存活玩家中的邪恶人数');
+      case 'demonMinionDistance': return label('恶魔与最近爪牙之间的距离');
+      case 'deadEvilCount': return label('死亡玩家中的邪恶人数');
+      case 'jugglerCount': return label('昨天猜对的数量');
+      case 'abilityMalfunctionCount': return label('因其他角色而能力异常的人数');
+      case 'shugenjaDirection': return label('最近的邪恶玩家所在方向');
+      case 'minionNominated': return label('今天是否有爪牙发起提名？');
+      case 'zhifuDeath': return label('今天白天及今晚是否有外来者、爪牙或恶魔死亡？');
+      case 'yinlurenHit': return label('今晚是否有人被邪恶玩家的能力选择或影响？');
+      case 'demonVoted': return label('今天是否有恶魔投票？');
     }
   }
   const name = (id: string) => {
     const seat = snapshot?.seats.find(seat => seat.id === id || String(seat.number) === id);
-    return seat ? playerName(seat.number, seat.name) : /^\d+$/.test(id) ? `${id}号` : '该玩家';
+    return seat ? playerName(seat.number, seat.name) : /^\d+$/.test(id) ? seatLabel(id) : label('该玩家');
   };
   const role = (id: string | undefined) => {
     const known = roomRoleById(id)?.name || snapshot?.roles.find(role => role.id === id || role.icon === id)?.name
       || Object.entries(rolePresentation).find(([key]) => id && normalized(key) === normalized(id))?.[1].name;
     return known ?? '该角色';
   };
-  const { english, label } = getCopy();
   const actor = action.cardRecipientId ? name(action.cardRecipientId) : english ? 'the player' : '该玩家';
   const targets = info.playerIds.map(name).join('、');
   const target = info.playerIds[0] ? name(info.playerIds[0]) : '该玩家';
@@ -54,12 +54,24 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
   const self = snapshot?.seats.find(seat => seat.id === snapshot.selfSeatId);
   const ownDemonRecognition = info.recognition && (info.recognition.audience === 'demon' || info.recognition.audience === undefined && [snapshot?.selfSeatId, self && String(self.number)].includes(info.recognition.demonId));
   const prefix = live && !shown ? '请' : '已';
-  if (info.recognition?.demonOnly) return viewer === 'storyteller'
-    ? (live ? `${prefix}向${actor}展示恶魔：` : `已向${actor}发送恶魔信息：`) : '你得知的恶魔是：';
-  if (isAmnesiacKind(info.messageType)) return receiptPrompt(message, viewer, actor, prefix);
   if (english) {
     const report = (text: string) => viewer === 'storyteller'
       ? (live && !shown ? 'Tell ' : 'Told ') + actor + ': ' + text : text;
+    if (info.recognition?.demonOnly) return report('The Demon is shown below.');
+    if (info.messageType === 'teamRecognition' && normalized(info.sourceRoleId) === 'legion' && info.playerIds.length) return report('Other Legion players in your group');
+    if (info.messageType === 'roleInPlay' && normalized(info.sourceRoleId) === 'alchemist') {
+      return report(info.roleId && isFormulaOnly(info.roleId) ? 'Your formula (no ability)' : 'You have the following ability');
+    }
+    if (info.messageType === 'abilityState' && normalized(info.sourceRoleId) === 'wraith') return report(info.text);
+    if (message && message.type === info.messageType) {
+      const captions: Partial<Record<typeof info.messageType, string>> = {
+        tableNotice: 'Message', secretPhrase: 'Secret phrase', secretWord: 'Secret word', langzhongWord: 'Word',
+        fishermanAdvice: 'Advice', savantStatements: 'Statements',
+      };
+      const caption = captions[message.type];
+      if (caption) return report(caption);
+      return report(renderInformation(message, seat => name(String(seat))));
+    }
     const people = info.playerIds.map(name);
     switch (info.messageType) {
       case 'demonAmongTwo': return yes === undefined ? undefined : report(yes
@@ -70,11 +82,15 @@ export function receiptCopy(action: NightAction, viewer: 'player' | 'storyteller
       case 'evilNeighborCount': return report('Evil living neighbours: ' + count);
       case 'playerRole': return people[0] && info.roleId ? report(people[0] + ' is the ' + label(role(info.roleId)) + '.') : undefined;
       case 'executedRole': return report('Executed character: ' + label(role(info.roleId)));
-      case 'noExecutionToday': return report('No one was executed today.');
+      case 'noExecutionToday': return report('Nobody died by execution today.');
       case 'noOutsiders': return report('There are no Outsiders in play.');
       case 'identity': return report('Your character is the ' + label(role(info.roleId)) + ' (' + (info.alignment === 'evil' ? 'evil' : 'good') + ').');
+      default: return report('Information received');
     }
   }
+  if (info.recognition?.demonOnly) return viewer === 'storyteller'
+    ? (live ? prefix + '向' + actor + '展示恶魔：' : '已向' + actor + '发送恶魔信息：') : '你得知的恶魔是：';
+  if (isAmnesiacKind(info.messageType)) return receiptPrompt(message, viewer, actor, prefix);
   const told = (statement: string) => viewer === 'storyteller' ? `${prefix}告知${actor}：${statement}。` : `你得知${statement}：`;
   switch (info.messageType) {
     case 'secretWord': return viewer === 'storyteller' ? (live ? `${prefix}告知${actor}秘密词：` : `已向${actor}发送秘密词：`) : '你的秘密词是：';

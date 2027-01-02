@@ -194,12 +194,11 @@ export function ScriptSelectorSection({ snapshot, mode, locked, disabled, onSele
 }
 
 export function ExtraSettings({ snapshot, dirty, children }: { snapshot: RoomSnapshot; dirty: boolean; children: ReactNode }) {
-  const { t } = useCopy();
+  const { t, english, label } = useCopy();
   const { minSeconds, maxSeconds } = snapshot.deliveryDelay;
-  const { english, label } = getCopy();
-  const delay = maxSeconds ? english ? `${minSeconds}–${maxSeconds}s delay` : `延迟 ${minSeconds}–${maxSeconds} 秒` : t('无延迟');
+  const delay = maxSeconds ? english ? `${minSeconds}–${maxSeconds}s delay` : label(`延迟 ${minSeconds}–${maxSeconds} 秒`) : t('无延迟');
   return <CompactGroup title={t('更多设置')} summary={dirty ? <span className="settings-dirty-tag">{t('未保存')}</span>
-    : guestAiRestricted(snapshot) ? delay : english ? `${delay} · ${label(speechPresets[snapshot.aiSpeech.preset])}` : `${delay} · ${speechPresets[snapshot.aiSpeech.preset]}节奏`}>{children}</CompactGroup>;
+    : guestAiRestricted(snapshot) ? delay : english ? `${delay} · ${label(speechPresets[snapshot.aiSpeech.preset])}` : label(`${delay} · ${speechPresets[snapshot.aiSpeech.preset]}节奏`)}>{children}</CompactGroup>;
 }
 
 export function TimeConfigSection({ snapshot, disabled, send, statusText, isFieldDisabled }: {
@@ -245,7 +244,7 @@ function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS
   const commit = () => {
     if (disabled) return;
     const next = Number(draft);
-    if (!Number.isInteger(next) || next < field.min || next > field.max) { setError(getCopy().english ? `Enter a whole number from ${field.min} to ${field.max}.` : `请输入 ${field.min}–${field.max} 之间的整数`); return; }
+    if (!Number.isInteger(next) || next < field.min || next > field.max) { setError(getCopy().english ? `Enter a whole number from ${field.min} to ${field.max}.` : getCopy().label(`请输入 ${field.min}–${field.max} 之间的整数`)); return; }
     setError('');
     if (next !== value) send({ type: 'time', key: field.key, value: next });
     setDraft(String(value));
@@ -262,13 +261,13 @@ function TimeField({ field, value, disabled, send }: { field: typeof TIME_FIELDS
     // Keep focus while stepping so blur doesn't send the draft before the adjusted value.
     return <div className="setup-number">
       <span>{getCopy().label(field.label)}</span>
-      <button type="button" className="icon-button" aria-label={`${getCopy().english ? 'Decrease ' : '减少'}${getCopy().label(field.label)}`} disabled={disabled || current <= field.min}
+      <button type="button" className="icon-button" aria-label={`${getCopy().english ? 'Decrease ' : getCopy().label('减少')}${getCopy().label(field.label)}`} disabled={disabled || current <= field.min}
         onPointerDown={event => event.preventDefault()} onClick={() => adjust(-step)}><Minus size={16} /></button>
       <input type="number" inputMode="numeric" aria-label={getCopy().label(field.label)} min={field.min} max={field.max} disabled={disabled}
         value={draft} onChange={event => setDraft(event.target.value)} onBlur={commit}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} />
       <small>{t('秒')}</small>
-      <button type="button" className="icon-button" aria-label={`${getCopy().english ? 'Increase ' : '增加'}${getCopy().label(field.label)}`} disabled={disabled || current >= field.max}
+      <button type="button" className="icon-button" aria-label={`${getCopy().english ? 'Increase ' : getCopy().label('增加')}${getCopy().label(field.label)}`} disabled={disabled || current >= field.max}
         onPointerDown={event => event.preventDefault()} onClick={() => adjust(step)}><Plus size={16} /></button>
       {error && <span className="field__error" role="alert">{error}</span>}
     </div>;

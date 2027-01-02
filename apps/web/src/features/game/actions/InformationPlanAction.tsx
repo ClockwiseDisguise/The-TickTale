@@ -1,3 +1,4 @@
+import { actionText } from './actionText';
 import { useCopy, getCopy } from '../../../shared/i18n';
 import { useLive } from '../../single-player/live-storytelling/context';
 import type { RoomTime } from '../roomTime';
@@ -72,7 +73,7 @@ function constrainedPrompt(message: GameInformation, role: string, name: (seat: 
 
 /** Each message and registration variant is selected from the same server-owned plan. */
 export function InformationPlanAction({ action, snapshot, send, now, begin }: { action: NightAction; snapshot: RoomSnapshot; send: SendCommand; now: RoomTime; begin: BeginSelection }) {
-  const { t, english } = useCopy();
+  const { t, english, label: localize } = useCopy();
   const live = useLive();
   const form = action.decision?.informationPlan;
   const filter = action.decision?.informationPlanFilter;
@@ -84,7 +85,7 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   const [candidateIndex, setCandidate] = useState<number>();
   const [search, setSearch] = useState('');
   const [requestedPage, setPage] = useState(0);
-  const labels = useMemo(() => form?.plan.options.map(option => ({option,label:renderInformation(option.message, number => playerName(number,snapshot.seats.find(seat => seat.number === number)?.name))})) ?? [], [form?.plan.options,snapshot.seats]);
+  const labels = useMemo(() => form?.plan.options.map(option => ({option,label:renderInformation(option.message, number => playerName(number,snapshot.seats.find(seat => seat.number === number)?.name))})) ?? [], [form?.plan.options, snapshot.seats, t]);
   const paginate = labels.length > 20;
   const query = search.trim().toLocaleLowerCase();
   const filtered = paginate && query ? labels.filter(value => value.label.toLocaleLowerCase().includes(query)) : labels;
@@ -120,7 +121,7 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
   return <ActionFrame action={action} snapshot={snapshot} now={now} submitted={submission.submitted} className="information-plan-action"
     description={example?.type === 'demonAmongTwo' ? (live ? t('其中有恶魔吗？') : constrainedPrompt(example, role, name)) : example?.type === 'wokeCount' && !constrained ? t('请确认要告诉侍女的夜醒人数。')
       : constrained && example ? constrainedPrompt(example, role, name) : undefined}
-    specialEffects={planEffects.length > 0 ? <ul className="action-shell__effect-list">{planEffects.map((text, index) => <li key={index}><GameText text={text} seats={snapshot.seats} /></li>)}</ul> : undefined}
+    specialEffects={planEffects.length > 0 ? <ul className="action-shell__effect-list">{planEffects.map((text, index) => <li key={index}><GameText text={actionText(text, snapshot.seats)} seats={snapshot.seats} /></li>)}</ul> : undefined}
     footer={<button className="button button--primary" disabled={submission.blocked || !valid} data-selection-submit onClick={() => option && submission.submit(() => send({ type: 'answer', actionId: action.id, answer: { planId: form.plan.id, revision: form.plan.revision, optionId: option.id, ...(chosenVariant ? { registrationVariantId: chosenVariant } : {}) } }))}><DeliveryLabel /></button>}>
     <div className="action-plan-choice">
     {previewOnly ? null : tokenChoice ? <InformationPlanChoice options={form.plan.options} truth={truth} selected={option} snapshot={snapshot} begin={begin} decisionId={action.id} disabled={submission.blocked} onChange={id => setOption(id)} /> : <>
@@ -130,7 +131,7 @@ export function InformationPlanAction({ action, snapshot, send, now, begin }: { 
         aria-description={value === truth ? t('真实结果') : undefined} onChange={() => setOption(value.id)} />
       <span>{label}</span>{value === truth && <TruthBadge />}
     </label>)}</fieldset>
-    {paginate && <nav className="information-plan__pagination" aria-label={t('信息候选分页')}><p role="status">{filtered.length ? `第 ${page * 20 + 1}–${Math.min((page + 1) * 20,filtered.length)} 项，共 ${filtered.length} 项` : '没有匹配的信息，可修改关键词。'}{query && filtered.length > 0 && `（全部 ${labels.length} 项）`}</p><div className="button-row"><button className="button button--secondary" disabled={submission.blocked || page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</button><button className="button button--secondary" disabled={submission.blocked || page + 1 >= pageCount} onClick={() => setPage(page + 1)}>{t('下一页')}</button></div></nav>}
+    {paginate && <nav className="information-plan__pagination" aria-label={t('信息候选分页')}><p role="status">{filtered.length ? english ? (page * 20 + 1) + '–' + Math.min((page + 1) * 20, filtered.length) + ' of ' + filtered.length : localize(`第 ${page * 20 + 1}–${Math.min((page + 1) * 20,filtered.length)} 项，共 ${filtered.length} 项`) : localize('没有匹配的信息，可修改关键词。')}{query && filtered.length > 0 && (english ? ' (' + labels.length + ' total)' : localize(`（全部 ${labels.length} 项）`))}</p><div className="button-row"><button className="button button--secondary" disabled={submission.blocked || page === 0} onClick={() => setPage(page - 1)}>{t('上一页')}</button><button className="button button--secondary" disabled={submission.blocked || page + 1 >= pageCount} onClick={() => setPage(page + 1)}>{t('下一页')}</button></div></nav>}
     {option && paginate && <p>{t('已选信息：')}{labels.find(value => value.option.id === option.id)?.label}</p>}
     </>}
     {((showPreview && receipt) || example?.type === 'demonAmongTwo') && <>{!previewOnly && <div className="information-plan__divider" />}

@@ -95,7 +95,7 @@ export function DeclarationReviewCard({ snapshot, review, processingAction, send
     header={header} abilityRoleId={role}
     prompt={result ?? prompt} choice={choice}
     hasEffects={!!note}
-    effects={<p>{note ?? formatActionCopy('host.no.effects')}</p>}
+    effects={<p>{note ? getCopy().label(note) : formatActionCopy('host.no.effects')}</p>}
     footer={!settling && review ? <div className="action-shell__footer-actions">
       <button type="button" className="button button--secondary" disabled={blocked} onClick={() => answer()}>{t('驳回')}</button>
       {options.map(option => <button key={option.label} type="button" className="button button--primary"
@@ -109,31 +109,35 @@ type RegistrationButton = { label: string; answer: Registration['allowed'][numbe
 function registrationOptions(role: PublicClaimRoleId, { allowed, comparedRole, player }: Registration,
   claim: DeclarationClaim | undefined, snapshot: RoomSnapshot, journalSeq?: number) {
   if (!allowed.length) return;
+  const { english, seat, label } = getCopy();
+  const person = seat(player);
   if (role === 'Juggler' && comparedRole) {
     const correct = allowed.find(identity => identity.role === comparedRole);
     const wrong = allowed.find(identity => identity.role && identity.role !== comparedRole);
     if (correct && wrong) return {
-      prompt: `杂耍艺人对 ${player} 号的猜测算正确吗？`,
-      note: `${player} 号视为${journalRoleName(comparedRole)}时，猜对的次数加 1。`,
+      prompt: english ? 'Was the Juggler’s guess for ' + person + ' correct?' : `杂耍艺人对 ${player} 号的猜测算正确吗？`,
+      note: english ? 'Add one correct guess if ' + person + ' registers as the ' + label(journalRoleName(comparedRole)) + '.' : `${player} 号视为${journalRoleName(comparedRole)}时，猜对的次数加 1。`,
       options: [{ label: '猜测正确', answer: correct }, { label: '猜测错误', answer: wrong }],
     };
   }
   if (role === 'Alsaahir' && allowed.every(identity => identity.team)) {
-    const teams = { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇' };
+    const teams = english ? { townsfolk: 'Townsfolk', outsider: 'Outsider', minion: 'Minion', demon: 'Demon', traveler: 'Traveller', fabled: 'Fabled' } : { townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', fabled: '传奇' };
     let note: string | undefined;
     if (claim?.type === 'teamGuess') {
       const guess = claim.guesses.find(item => item.target === player)?.team;
       const matches = allowed.map(({ team }) => guess ? team === guess : team !== 'minion' && team !== 'demon');
       if (matches.includes(true) && matches.includes(false)) {
         const missing = allowed.filter(({ team }) => team === 'minion' || team === 'demon').map(({ team }) => teams[team!]);
-        note = guess ? `戏法师指认 ${player} 号是${teams[guess]}。只有视为${teams[guess]}才算猜对这一位。`
+        if (english) note = guess ? 'The Alsaahir named ' + person + ' as ' + teams[guess] + '. Count this guess only if the registration matches.'
+          : 'The Alsaahir did not name ' + person + '. They missed a player if this player registers as ' + missing.join(' or ') + '.';
+        else note = guess ? `戏法师指认 ${player} 号是${teams[guess]}。只有视为${teams[guess]}才算猜对这一位。`
           : `戏法师没有指认 ${player} 号。视为${missing.join('或')}时，就漏掉了这名玩家。`;
       }
     }
     return {
-      prompt: `这次指认中，${player} 号视为哪类角色？`,
+      prompt: english ? 'Which character type does ' + person + ' register as for this guess?' : `这次指认中，${player} 号视为哪类角色？`,
       note,
-      options: allowed.map(answer => ({ label: `视为${teams[answer.team!]}`, answer })),
+      options: allowed.map(answer => ({ label: english ? teams[answer.team!] : `视为${teams[answer.team!]}`, answer })),
     };
   }
   if (role === 'Cultleader' && allowed.every(identity => identity.alignment)) {
@@ -142,8 +146,8 @@ function registrationOptions(role: PublicClaimRoleId, { allowed, comparedRole, p
       && entry.event.visibility === 'public' && entry.event.seat === player && entry.event.value === 'decline');
     const canDiffer = allowed.some(item => item.alignment === 'good') && allowed.some(item => item.alignment === 'evil');
     return {
-      prompt: `这次邀请中，${player} 号视为哪个阵营？`,
-      note: declined && canDiffer ? `${player} 号没有入教。视为善良时，这次邀请无法让异教领袖的阵营获胜。` : undefined,
+      prompt: english ? 'Which alignment does ' + person + ' register as for this invitation?' : `这次邀请中，${player} 号视为哪个阵营？`,
+      note: declined && canDiffer ? english ? person + ' declined. If they register as good, the Cult Leader’s team cannot win from this invitation.' : `${player} 号没有入教。视为善良时，这次邀请无法让异教领袖的阵营获胜。` : undefined,
       options: allowed.map(answer => ({ label: answer.alignment === 'good' ? '视为善良' : '视为邪恶', answer })),
     };
   }
@@ -160,8 +164,8 @@ function DeclarationRegistrationCard({ action, snapshot, send, header, role, reg
     choice={<ChoiceResultCard label={t('判定目标')} playerIds={[String(registration.player)]} seats={snapshot.seats}
       roleIds={registration.comparedRole ? [journalRoleId(registration.comparedRole)] : []} />}
     hasEffects={!!ruling.note}
-    effects={<p>{ruling.note ?? formatActionCopy('host.no.effects')}</p>}
+    effects={<p>{ruling.note ? getCopy().label(ruling.note) : formatActionCopy('host.no.effects')}</p>}
     footer={<div className="action-shell__footer-actions">{ruling.options.map(({ label, answer }) =>
       <button type="button" className="button button--primary" disabled={submission.blocked} key={label}
-        onClick={() => submission.submit(() => send({ type: 'answer', actionId: action.id, answer }))}>{label}</button>)}</div>} />;
+        onClick={() => submission.submit(() => send({ type: 'answer', actionId: action.id, answer }))}>{getCopy().label(label)}</button>)}</div>} />;
 }

@@ -1,4 +1,5 @@
 import type { GameInformation, JournalEntry, JournalEvent } from '@ticktale/core';
+import { getCopy } from '../../../shared/i18n';
 import { journalRoleId, journalRoleName, renderInformation, renderJournalEntry } from './journalRendering';
 import { playerName } from '../text/playerName';
 import { organGrinderChoice, rolePresentation } from '../actions/roleCopy';
@@ -29,6 +30,7 @@ export function seatShowsRole(reader: JournalReader, seat: number, role: string)
 export function seatName(seat: number, reader: JournalReader = {}, statedRole?: string) {
   const name = playerName(seat, reader.seatNames?.get(seat));
   const role = reader.storyteller && reader.eventRoles?.get(seat);
+  if (role && getCopy().english && !(statedRole && seatShowsRole(reader, seat, statedRole))) return name + ' (' + getCopy().label(journalRoleName(role)) + ')';
   return role && !(statedRole && seatShowsRole(reader, seat, statedRole)) ? `${name}（${journalRoleName(role)}）` : name;
 }
 
@@ -325,6 +327,14 @@ export function combinedChoicesClause(
 
 export function changedStatus(event: Extract<JournalEvent, { type: 'status.changed' }>, reader: JournalReader): string {
   const name = (seat: number) => seatName(seat, reader);
+  if (getCopy().english) {
+    const changes = [
+      event.before.drunk !== event.after.drunk && (event.after.drunk ? 'became drunk' : 'became sober'),
+      event.before.poisoned !== event.after.poisoned && (event.after.poisoned ? 'was poisoned' : 'became healthy'),
+      event.before.alive !== event.after.alive && event.after.alive !== undefined && (event.after.alive ? 'was resurrected' : 'died'),
+    ].filter(Boolean);
+    return name(event.seat) + ' ' + (changes.join(' and ') || 'had no change of status');
+  }
   const bothRecovered = event.before.drunk && !event.after.drunk && event.before.poisoned && !event.after.poisoned;
   const changes = bothRecovered
     ? ['已醒酒并解毒']
@@ -369,6 +379,15 @@ export function registrationClause(event: Extract<JournalEvent, { type: 'registr
       : [after.drunk ? '醉酒' : '清醒', after.poisoned ? '中毒' : '未中毒'].join('、');
   const purpose = event.query?.purpose === 'balloonistPrevious' ? '上次比较（当前登记）：' : event.query?.purpose === 'balloonistCandidate' ? '本次候选：' : '';
   if (unchanged) return '';
+  if (getCopy().english) {
+    const types: Record<string, string> = { 镇民: 'a Townsfolk', 外来者: 'an Outsider', 爪牙: 'a Minion', 恶魔: 'a Demon', 旅行者: 'a Traveller', 传奇: 'a Fabled' };
+    const reading = event.reading === 'alignment' && 'alignment' in after ? after.alignment
+      : 'role' in after ? (types[value] ?? 'the ' + getCopy().label(value))
+      : (after.drunk ? 'drunk' : 'sober') + ' and ' + (after.poisoned ? 'poisoned' : 'healthy');
+    const prefix = event.query?.purpose === 'balloonistPrevious' ? 'Previous comparison: ' : event.query?.purpose === 'balloonistCandidate' ? 'Current candidate: ' : '';
+    return prefix + name(event.seat) + ' registers as ' + reading
+      + (inline || event.askerSeat === null ? '' : ' to ' + name(event.askerSeat)) + (inline ? '' : '.');
+  }
   const observer = event.query?.abilityRole;
   if ((beforeRole === 'politician' || beforeRole === 'zealot') && event.reading === 'alignment' && (observer === 'legion' || observer === 'vizier'))
     return `本次投票中，${journalRoleName(observer)}将${targetWho}视为${value}${inline ? '' : '。'}`;
@@ -480,6 +499,10 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
     case 'information.received': {
       const person = subject(event.recipientSeat, event.displayRole, reader);
       const message = event.actualMessage;
+      if (getCopy().english) {
+        const text = renderInformation(message, name);
+        return event.recipientSeat === reader.selfSeat ? text : name(event.recipientSeat) + ' received “' + text + '”';
+      }
       if (isAmnesiacInformation(message)) return amnesiacSummary(person, message, name);
       if (message.type === 'nightWake') return `${person}看到${name(message.seat)}醒来。`;
       if (message.type === 'preacherChosen') return `${person}被传教士选中，失去了能力。`;
@@ -539,14 +562,14 @@ export function compactEntry(entry: JournalEntry, reader: JournalReader = {}): s
       return `${who}${target ? `对${target}的` : '的'}${action}${outcome}${reason}。`;
     }
     case 'death.resolved': return sentence(deathOutcomeClause(event, entry.actorSeat, reader, false));
-    case 'life.changed': case 'life.announced': return `${subject(event.seat, undefined, reader)}${event.alive ? '复活' : '死亡'}。`;
-    case 'status.changed': return sentence(changedStatus(event, reader));
+    case 'life.changed': case 'life.announced': return getCopy().english ? name(event.seat) + (event.alive ? ' was resurrected.' : ' died.') : `${subject(event.seat, undefined, reader)}${event.alive ? '复活' : '死亡'}。`;
+    case 'status.changed': return getCopy().english ? changedStatus(event, reader) + '.' : sentence(changedStatus(event, reader));
     case 'effect.changed': return sentence(effectClause(event,
       event.sourceSeat === null ? '说书人' : subject(event.sourceSeat, event.role, reader), name(event.targetSeat), event.sourceSeat === event.targetSeat));
     case 'privateState.changed': return sentence(privateStateClause(event, subject(event.ownerSeat, event.role, reader),
       event.ownerSeat === event.targetSeat && event.state === 'active' ? '自己' : target));
     case 'identity.changed': return sentence(identityClause(event, reader));
-    case 'alignment.changed': return `${name(event.seat)}由${factionName(event.before)}转为${factionName(event.after)}。`;
+    case 'alignment.changed': return getCopy().english ? name(event.seat) + ' changed from ' + event.before + ' to ' + event.after + '.' : `${name(event.seat)}由${factionName(event.before)}转为${factionName(event.after)}。`;
     case 'registration.resolved': return registrationClause(event, reader);
     case 'ruling.made': {
       if (event.abilityKey === 'extraDeaths') return renderJournalEntry(entry, name);
