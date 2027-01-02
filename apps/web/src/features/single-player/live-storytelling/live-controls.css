@@ -29,38 +29,12 @@
 .live-present:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .single-player-layout[data-live="true"] .mobile-room-header__identity { flex: 0 1 auto; }
 .single-player-layout[data-live="true"] .mobile-room-header__phase { margin-right: auto; }
-.single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu) {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--frame-ink);
-  background: transparent;
-  font: 500 .875rem/1.3 var(--font-body);
-  white-space: nowrap;
-}
 .single-player-layout[data-live="true"] .mobile-room-header .live-present {
   color: var(--gold-bright);
 }
-.single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu)::after {
-  content: '';
-  position: absolute;
-  inset: -6px 0;
-}
-.single-player-layout[data-live="true"] .mobile-room-header .table-config__menu:is(:active, [aria-expanded=true]) {
-  background: color-mix(in srgb, var(--frame-ink) 14%, transparent);
-}
-.single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu):focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 @media (min-width: 380px) {
   .single-player-layout[data-live="true"] .mobile-room-header { gap: 10px; }
   .single-player-layout[data-live="true"] .mobile-room-header .live-present { padding-inline: 11px; }
-}
-@media (max-width: 340px) {
-  .single-player-layout[data-live="true"] .mobile-room-header :is(.live-present, .table-config__menu) { padding-inline: 5px; gap: 4px; }
 }
 
 .live-tool {

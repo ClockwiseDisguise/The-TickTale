@@ -46,7 +46,7 @@ it.each([true, false])('offers separate end actions in the mobile menu or deskto
     roomMembers: [{ id: 'host', name: '房主', seat: null, host: true, storyteller: true, self: true }],
   }));
   expect(screen.queryByRole('button', { name: /结束对局|解散房间/ })).toBeNull();
-  fireEvent.click(small ? screen.getByRole('button', { name: '更多设置' }) : screen.getByRole('tab', { name: '房间管理' }));
+  fireEvent.click(small ? screen.getByRole('button', { name: '菜单' }) : screen.getByRole('tab', { name: '房间管理' }));
   const panel = within(small ? screen.getByRole('group', { name: '房间选项' }) : screen.getByRole('tabpanel', { name: '房间管理' }));
   const info = panel.getByRole('button', { name: '房间与对局操作说明' });
   fireEvent.click(info);
@@ -70,7 +70,7 @@ it('switches the room host between disbanding and aborting and drops stale confi
   const initial = playerSnapshot({ phase: 'setup', isRoomHost: true });
   initial.roomMembers[0] = { ...initial.roomMembers[0]!, host: true };
   const store = mount(initial);
-  const menu = screen.getByRole('button', { name: '更多设置' });
+  const menu = screen.getByRole('button', { name: '菜单' });
   fireEvent.click(menu);
   expect(screen.queryByRole('button', { name: '结束对局' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '解散房间' }));
@@ -100,7 +100,7 @@ it.each([true, false])('lets a non-storyteller host abort without selecting a wi
   snapshot.roomMembers[1] = { ...snapshot.roomMembers[1]!, guest: true };
   const store = mount({ ...snapshot, network: { ...snapshot.network, busy: true } });
   function open() {
-    fireEvent.click(small ? screen.getByRole('button', { name: '更多设置' }) : screen.getByRole('tab', { name: '房间管理' }));
+    fireEvent.click(small ? screen.getByRole('button', { name: '菜单' }) : screen.getByRole('tab', { name: '房间管理' }));
     expect(screen.queryByRole('button', { name: '结束对局' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '中止并解散' }));
     return within(screen.getByRole('dialog', { name: '中止对局并解散房间' }));
@@ -218,7 +218,7 @@ it('offers five fixed player destinations and keeps phase/countdown visible whil
 it('maps storyteller and spectator destinations to their permitted operations', () => {
   const host = mount(hostSnapshot());
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '决策', '投票', '聊天', '日志']);
-  const menu = screen.getByRole('button', { name: '更多设置' });
+  const menu = screen.getByRole('button', { name: '菜单' });
   expect(screen.queryByRole('button', { name: '对局设置' })).toBeNull();
   fireEvent.click(menu);
   expect(screen.getByRole('button', { name: '对局设置' })).toBeTruthy();
@@ -228,11 +228,11 @@ it('maps storyteller and spectator destinations to their permitted operations', 
   host.unmount();
   mount(playerSnapshot({ viewer: 'spectator', myRole: undefined, selfSeatId: undefined }));
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', '投票', '聊天', '日志']);
-  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '菜单' }));
   expect(screen.queryByRole('button', { name: '对局设置' })).toBeNull();
   expect(screen.queryByRole('button', { name: '邀请与准入' })).toBeNull();
   fireEvent.pointerDown(document.body);
-  expect(screen.getByRole('button', { name: '更多设置' }).getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByRole('button', { name: '菜单' }).getAttribute('aria-expanded')).toBe('false');
 });
 
 it('applies a drunk disguise from the seat marker and returns to the table without a dock', () => {
@@ -254,7 +254,7 @@ it.each([
   const prompt = name + '的认知身份';
   const store = mount(hostSnapshot({ phase: 'setup', secretSeats: [{ id: 's1', presetRole, trueFaction: presetRole === 'Marionette' ? 'evil' : 'good', drunk: false, poisoned: false }],
     setupChoices: [{ seat: 1, id: 'disguise', prompt, candidates: [disguise] }] }));
-  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '菜单' }));
   fireEvent.click(screen.getByRole('button', { name: '对局设置' }));
   expect(screen.getByRole('button', { name: '随机预设角色' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: new RegExp(prompt) })).toBeNull();
@@ -278,7 +278,7 @@ it.each([true, false])('sets the Alchemist ability from the seat corner (compact
 it('maps AI-host preparation to five fixed destinations without a More drawer', () => {
   mount(playerSnapshot({ phase: 'setup', storytellerKind: 'ai', isRoomHost: true, rolesDealt: false }));
   expect(navigation().getAllByRole('button').map(button => button.textContent)).toEqual(['圆桌', 'AI 主持', '角色', '聊天', '日志']);
-  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '菜单' }));
   expect(screen.getByRole('button', { name: 'AI 主持设置' })).toBeTruthy();
 });
 
@@ -417,9 +417,9 @@ it('preserves an unsent chat draft through navigation and the desktop breakpoint
 it('keeps seat edits local until confirmed and sends a single time change from the dialog', () => {
   const snapshot = hostSnapshot({ phase: 'setup', rolesDealt: false });
   const { commands } = mount(snapshot);
-  fireEvent.click(screen.getByRole('button', { name: '更多设置' }));
+  fireEvent.click(screen.getByRole('button', { name: '菜单' }));
   fireEvent.click(screen.getByRole('button', { name: '对局设置' }));
-  expect(screen.getByRole('button', { name: '更多设置' }).getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByRole('button', { name: '菜单' }).getAttribute('aria-expanded')).toBe('false');
   fireEvent.change(screen.getByRole('spinbutton', { name: '座位人数' }), { target: { value: String(snapshot.seats.length + 1) } });
   expect(commands.some(command => command.type === 'setSeatCount')).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: '确认座位人数' }));

@@ -131,6 +131,7 @@ function Surface({ scene }: { scene: number }) {
   const store = useMemo(() => snapshotStore(fixture(scene)), [scene]);
   return <GameRoom key={scene} room={{ ...room, viewer: scene === 4 || scene === 11 ? 'player' : 'storyteller' }} onLeave={() => {}} onProfile={() => {}}
     adapterFactory={() => store.adapter} now={() => 2000} hideHeader roomManagement={false}
+    mobileAccount={{ profile: room.profile, onProfile: () => {}, onLogout: () => {} }}
     focusPanel={{ key: scene, tab: scene === 4 || scene === 11 ? 'role' : 'decisions' }} />;
 }
 function Preview() {

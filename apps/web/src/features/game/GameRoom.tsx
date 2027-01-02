@@ -393,7 +393,7 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
 
   const startTutorial = canShowTutorial && !selection ? () => setTourIndex(0) : undefined;
   const tutorialHint = exitGuest ? {} : mobileAccount && { ownerId: mobileAccount.profile.id };
-  const mobileLive = isCompactViewport && !!live;
+  const grouped = !!live || (isCompactViewport && !simulation);
   const headerAction = live
     ? host && displayed.rolesDealt && displayed.phase !== 'finished' &&
       <button type="button" className="live-present" aria-haspopup="dialog" title="选择玩家展示信息"
@@ -424,10 +424,10 @@ export function GameRoom({ room, onLeave, onRestart, onProfile, onSettings, onAi
       header={{
         roomTitle, roomHeadingControl, account: hideHeader ? undefined : localAccount, mobileAccount, leave, headerAction,
         notice: atStart && dynamicTab === 'settings' && (!isCompactViewport || mobileView === 'dynamic') ? null : notice,
-        grouped: !!live || (isCompactViewport && !simulation),
+        grouped,
         renderTitle: details => renderRoomTitle?.(!!selection || !!editingGrimoire || publicDeclarationOpen || remoteWriteBlocked(snapshot), details),
         seatDisplay: {
-          showMenuLabel: mobileLive,
+          showMenuLabel: isCompactViewport && grouped,
           avatars, onAvatarsChange: setAvatars, seatView, onSeatViewChange: setSeatView, seatCount: snapshot.seats.length,
           liveActions: live ? {
             shield: live.shield,
