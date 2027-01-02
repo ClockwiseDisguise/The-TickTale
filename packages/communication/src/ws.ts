@@ -5,6 +5,7 @@ import { publicError } from './errors.js';
 import type { Application } from './ports.js';
 
 export interface WebSocketOptions {
+  readonly withRequest?: <T>(request: IncomingMessage, task: () => T) => T;
   readonly path?: string;
   readonly voiceUpgrade?: (request: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) => void;
   readonly redeemTicket?: (ticket: string, channel: 'game' | 'voice', origin: string, cookie?: string) => string | undefined;
@@ -248,7 +249,9 @@ export function mountWebSocket(server: Server, app: Application, options: WebSoc
         }
         // 聊天历史成功即视为客户端支持 chat.message；失败回滚，不把旧客户端拉进推送。
         if (chatRoom) connection.chatRooms.add(chatRoom);
-        const response = await perform(actor, parsed.data);
+        const message = parsed.data;
+        const response = await (options.withRequest
+          ? options.withRequest(request, () => perform(actor, message)) : perform(actor, message));
         send(socket, response);
         if (chatRoom && response.ok !== true) connection.chatRooms.delete(chatRoom);
         if (subscriptionRoom && subscription) {

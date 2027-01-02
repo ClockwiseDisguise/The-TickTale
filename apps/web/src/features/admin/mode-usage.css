@@ -61,7 +61,18 @@
 .usage-sections button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-bright); }
 .usage-sections button:hover { color: var(--gold-bright); }
 .usage-search { margin-bottom: 12px; }
-.usage-search small { margin-left: auto; }
+.usage-search small:last-child { margin-left: auto; }
+.network-summary { margin: 0 0 20px; padding: 10px 12px; background: var(--surface-soft); border-block: 1px solid var(--line); }
+.network-summary strong { color: var(--gold-bright); font-size: 1.125rem; }
+.network-summary .text-button, .network-query .text-button { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); }
+.network-query { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.network-query form { display: flex; align-items: center; gap: 8px; }
+.network-query input { flex: 1; min-width: 0; }
+.network-query small { color: var(--muted); }
+.network-query .usage-entries li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding-block: 6px; }
+.network-query .usage-entries button:first-child { justify-self: start; text-align: left; }
+.network-query .usage-entries button:disabled { color: var(--text); opacity: 1; cursor: default; }
+.network-query .usage-entries small { grid-column: 1 / -1; }
 .usage-entries {
   margin: 0; padding: 0; border-block: 1px solid var(--line); list-style: none; font-size: .875rem; overflow-wrap: anywhere;
 }
@@ -69,6 +80,7 @@
 .usage-entries li + li { border-top: 1px solid var(--line); }
 .usage-visitors li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(152px, 1fr) auto; }
 .usage-visitors li > span { overflow-wrap: anywhere; font-size: .875rem; }
+.usage-visitors .archive-starter { margin-right: 8px; }
 .usage-visitors li > span:nth-child(3) { color: var(--muted); font-size: .8125rem; }
 .usage-saves li { grid-template-columns: 1fr 1.2fr 1.1fr 86px; }
 .usage-entries small { display: block; margin-top: 2px; }
@@ -85,7 +97,11 @@
   .usage-context { padding: 16px 4px 8px; gap: 8px 16px; }
   .usage-context dl { gap: 8px 20px; }
   .usage-bars { height: 100px; flex: none; }
-  .usage-search small { margin-left: 0; }
+  .usage-search small:last-child { margin-left: 0; }
+  .usage-title { flex-wrap: wrap; }
+  .usage-title small, .network-summary small { order: 1; flex-basis: 100%; }
+  .network-query .text-button { min-height: 40px; }
+  .network-query .usage-entries button { min-width: 0; max-width: 100%; white-space: normal; }
   .usage-search .admin-search.archive-search { flex-basis: 200px; }
   .usage-tools, .usage-search .archive-search { width: 100%; justify-content: space-between; }
   .usage-sections { gap: 4px; margin: 8px 0 12px; }

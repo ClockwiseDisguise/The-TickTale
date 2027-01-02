@@ -15,6 +15,7 @@ import {
   adminRoomCloseQuerySchema, adminRoomHistoryRequestSchema, adminRoomHistoryResponseSchema,
   adminServerStatusResponseSchema, adminUsageQuerySchema, adminUsageResponseSchema,
   adminGuestUsageQuerySchema, adminGuestUsageResponseSchema, type AdminGuestUsageQuery, type AdminGuestUsageResponse,
+  adminNetworksQuerySchema, adminNetworksResponseSchema, type AdminNetworksQuery, type AdminNetworksResponse,
   aiPresetResponseSchema, avatarFrameResponseSchema, bubbleThemeResponseSchema, cardBackResponseSchema,
   createAiPresetRequestSchema, createAvatarFrameRequestSchema, createBubbleThemeRequestSchema,
   createCardBackRequestSchema,
@@ -57,6 +58,7 @@ export interface AdminHttpDeps extends SessionAuthDeps {
   readonly roomAdministration?: ServerRoomAdministration;
   readonly readUsage?: (input: AdminUsageQuery) => Promise<AdminUsageResponse>;
   readonly readGuestUsage?: (input: AdminGuestUsageQuery) => Promise<AdminGuestUsageResponse>;
+  readonly readNetworks?: (input: AdminNetworksQuery) => Promise<AdminNetworksResponse>;
   readonly bodyLimitBytes: number;
   readonly avatarBodyLimitBytes: number;
   readonly logger?: Logger;
@@ -269,11 +271,18 @@ export async function handleAdminRoutes(
 ): Promise<boolean> {
   if (!path.startsWith('/api/admin/')) return false;
 
-  if (method === 'GET' && (path === '/api/admin/usage' || path === '/api/admin/usage/guests')) {
+  if (method === 'GET' && (path === '/api/admin/usage' || path === '/api/admin/usage/guests' || path === '/api/admin/usage/networks')) {
     const actor = await requireAdmin(req, deps);
     guardRateLimitKey(limiter, `admin:${actor.id}`);
     const params = queryObject(url, ['offset', 'limit']);
     res.setHeader('Cache-Control', 'no-store');
+    if (path === '/api/admin/usage/networks') {
+      if (!deps.readNetworks) throw new HttpError(404, 'invalid-request', 'not found');
+      if (Object.keys(params).length !== url.searchParams.size) throw new HttpError(400, 'invalid-request', 'duplicate query parameter');
+      const input = parseBody<AdminNetworksQuery>(adminNetworksQuerySchema, params);
+      sendJson(res, 200, adminNetworksResponseSchema.parse(await deps.readNetworks(input)));
+      return true;
+    }
     if (path === '/api/admin/usage/guests') {
       if (!deps.readGuestUsage) throw new HttpError(404, 'invalid-request', 'not found');
       const input = parseBody<AdminGuestUsageQuery>(adminGuestUsageQuerySchema, params);

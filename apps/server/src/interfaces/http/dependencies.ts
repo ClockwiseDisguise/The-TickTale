@@ -21,7 +21,7 @@ export type HttpConfig = Pick<ServerConfig,
 export interface HttpDependencies extends HttpConfig, Omit<AccountServices, 'verifyAccountPassword'> {
   readonly readUsage?: (input: AdminUsageQuery) => Promise<AdminUsageResponse>;
   readonly readGuestUsage?: (input: AdminGuestUsageQuery) => Promise<AdminGuestUsageResponse>;
-  readonly accountVisits?: (first: string, last: string) => Promise<number>;
+  readonly readNetworks?: import('./routes/admin.js').AdminHttpDeps['readNetworks'];
   readonly voiceService?: ReturnType<typeof import('../../application/voice/public-voice.js').createPublicVoice>;
   readonly llmTraceRetentionDays?: number;
   readonly now?: () => number;

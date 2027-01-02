@@ -77,7 +77,7 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
     ]);
   });
 
-  it('按日期累计进入请求，跨日编号只算一次，重启只中断仍在进行的局', async () => {
+  it('重复登记和跨日的编号只算一次，重启只中断仍在进行的局', async () => {
     const usage = usageRepository();
     await usage.saveVisit(guest, '2026-12-20');
     await usage.saveVisit(guest, '2026-12-20');
@@ -92,15 +92,37 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
     const rows = await usage.visits({ ...period, mode: 'room', limit: 5, offset: 0, hideBefore: midnight });
     expect(rows).toMatchObject({ total: 1, items: [{ code: guest.code, gameId: two, status: 'finished', phase: '第 1 夜', scriptName: '暗流涌动' }] });
     const report = await usage.report(period, 0);
-    expect(report.room).toMatchObject({ sessions: 1, requests: 3, starts: 2, running: 0, finished: 1, interrupted: 1, active: 0 });
-    expect(report.days['2026-12-20']?.room).toMatchObject({ sessions: 1, requests: 2 });
+    expect(report.room).toMatchObject({ sessions: 1, operated: 0, starts: 2, running: 0, finished: 1, interrupted: 1, active: 0 });
+    expect(report.days['2026-12-20']?.room).toMatchObject({ sessions: 1, operated: 0 });
+    expect(report.room).not.toHaveProperty('requests');
     const page = await archive.list(asAdmin, { limit: 1, query: 'abcdef', identity: 'mixed' });
     expect(page.items).toMatchObject([{ gameId: two, winner: 'good', endedAt: midnight + 4 }]);
     expect((await archive.list(asAdmin, { limit: 1, after: page.nextCursor! })).items)
       .toMatchObject([{ gameId: 'one', status: 'interrupted', endedAt: midnight + 6 }]);
   });
 
-  it('跨日的手动操作计入当天编号，不增加进入次数，自动读取不延长显示期限', async () => {
+  it('同一网络的不同身份分开查询，跨日去重，切换网络和过期均保留正确边界', async () => {
+    const usage = usageRepository();
+    expect(await usage.networkKey('first')).toBe(await usage.networkKey('second'));
+    const day = '2026-12-21';
+    const sample = { day, network: 'a'.repeat(32), masked: '1.2.*.*', subject: '#AAA', mode: 'room' as const, at: midnight };
+    const period = { first: day, last: '2026-12-22', offset: 0, limit: 20 };
+    await usage.recordNetwork(sample);
+    await usage.recordNetwork({ ...sample, day: period.last, at: midnight + 86_400_000 });
+    await usage.recordNetwork({ ...sample, subject: '#BBB' });
+    await usage.recordNetwork({ ...sample, subject: '@alice', mode: 'live-storytelling' });
+    await usage.recordNetwork({ ...sample, network: 'b'.repeat(32), at: midnight + 200 });
+    expect(await usage.networks(period)).toMatchObject({ distinct: 2, guests: 2, accounts: 1, total: 4 });
+    expect(await usage.networks({ ...period, limit: 0 })).toMatchObject({ distinct: 2, total: 4, items: [] });
+    const shared = await usage.networks({ ...period, network: sample.network, limit: 1 });
+    expect(shared).toMatchObject({ distinct: 1, total: 3, items: [{ subject: '#AAA', at: midnight + 86_400_000 }] });
+    expect(await usage.networks({ ...period, subject: '#AAA' })).toMatchObject({ distinct: 2, total: 2 });
+    expect(await usage.networks({ ...period, first: period.last })).toMatchObject({ distinct: 1, total: 1 });
+    await usage.prune(midnight + 1);
+    expect(await usage.networks(period)).toMatchObject({ distinct: 2, total: 2 });
+  });
+
+  it('跨日的手动操作计入当天编号，自动读取不延长显示期限', async () => {
     const usage = usageRepository();
     const today = '2026-12-21';
     const period = { first: today, last: today };
@@ -111,7 +133,7 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
     await usage.saveVisit(action, undefined, today);
     await usage.saveVisit(action, undefined, today);
     await usage.saveVisit({ ...action, lastSeen: midnight + 500_000 });
-    expect((await usage.report(period, midnight)).room).toMatchObject({ active: 1, sessions: 1, requests: 0 });
+    expect((await usage.report(period, midnight)).room).toMatchObject({ active: 1, sessions: 1, operated: 1 });
     expect((await usage.report(period, midnight + 1)).room.active).toBe(0);
     const query = { ...period, mode: 'room' as const, limit: 1, offset: 0 };
     expect(await usage.visits({ ...query, hideBefore: midnight - 1 })).toMatchObject({
@@ -123,7 +145,7 @@ describe.each(['memory', 'postgres'])('%s story saves', adapter => {
     await usage.saveVisit({ ...action, closed: 'exit' }, undefined, today);
     expect((await usage.visits({ ...query, hideBefore: 0 })).total).toBe(0);
     expect((await usage.report({ ...period, first: '2026-12-20' }, midnight)).room)
-      .toMatchObject({ active: 0, sessions: 1, requests: 2 });
+      .toMatchObject({ active: 0, sessions: 1, operated: 1 });
   });
 
   it('启动保护可续玩的游客身份和对局，按每局原始中断原因汇总和筛选', async () => {

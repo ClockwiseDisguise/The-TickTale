@@ -10,7 +10,18 @@ import { clearRemarks } from '../../src/features/friends/remarkStore';
 import { profile } from '../fixtures/snapshots';
 
 const admin = { ...profile, role: 'admin' as const };
-const metrics = { sessions: 2, requests: 7, starts: 3, running: 1, finished: 1, interrupted: 1 };
+const metrics = { sessions: 2, operated: 1, starts: 3, running: 1, finished: 1, interrupted: 1 };
+const network = 'abcdef'.padEnd(32, '0');
+function networkDemo(url: URL) {
+  const query = url.searchParams;
+  const items = ['#AA2F', '#BB2F', '@alice'].filter(subject => {
+    if (query.has('subject')) return query.get('subject') === subject;
+    return !query.has('network') || query.get('network') === network;
+  }).map(subject => ({ subject, network, masked: '203.0.*.*', mode: 'room', at: 1000 }));
+  return Response.json({ distinct: items.length ? 1 : 0, accounts: items.filter(row => row.subject.startsWith('@')).length,
+    guests: items.filter(row => row.subject.startsWith('#')).length, total: items.length,
+    items: query.get('limit') === '0' ? [] : items });
+}
 const guests = { room: { ...metrics, active: 1 }, 'live-storytelling': { ...metrics, active: 0, interruptions: { 'guest-exit': 1 } } };
 const counts = { total: 3, day: 2, deep: 1, openThree: 1, finished: 1, running: 1, interrupted: 1 };
 const total = { ...counts, nominated: 1, finalThree: 1, settledLong: 0, people: 3,
@@ -134,6 +145,7 @@ it('数据中心按日期查看已退出的游客线下局，能定位有游客�
   vi.stubGlobal('fetch', async (path: string) => {
     const url = new URL(path, 'http://localhost');
     if (url.pathname === '/api/admin/analytics') return Response.json(center);
+    if (url.pathname === '/api/admin/usage/networks') return networkDemo(url);
     if (url.pathname === '/api/admin/usage/guests') return Response.json({
       guests, visitors: { total: 1, items: [{ code: url.searchParams.get('period') === 'yesterday' ? 'BB2F' : 'AA2F',
         mode: url.searchParams.get('mode'), createdAt: 10, lastActionAt: 12, phase: '已结束',
@@ -154,15 +166,16 @@ it('数据中心按日期查看已退出的游客线下局，能定位有游客�
   expect(screen.getByRole('button', { name: '查看对局' })).toBeTruthy();
   expect(screen.getByRole('row', { name: /游客编号数/ })).toBeTruthy();
   expect(screen.getByText(/近 5 分钟/)).toBeTruthy();
-  expect(document.body.textContent).not.toMatch(/活跃|会话/);
+  expect(document.body.textContent).not.toMatch(/活跃|会话|访问次数|进入或恢复次数|进入线下说书/);
   fireEvent.change(screen.getByLabelText('统计时段'), { target: { value: 'yesterday' } });
   await screen.findByText(/#BB2F/);
   expect(screen.queryByText(/近 5 分钟/)).toBeNull();
   expect(screen.queryByText(/账号线下说书|搜索存档|账号周末局/)).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: /联机.*游客编号数/ }));
   await screen.findByText('联机拼板');
-  fireEvent.click(screen.getByRole('button', { name: /线下说书.*成功进入或恢复次数/ }));
+  fireEvent.click(screen.getByRole('button', { name: /线下说书.*有操作的编号/ }));
   await screen.findByText('临时拼板');
+  expect(screen.getByText('仅有操作的编号')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '当前游客房间' }));
   await screen.findByText('周末房间');
   expect(screen.getByText(/#123456/)).toBeTruthy();
@@ -186,6 +199,7 @@ function renderHistory(tab: string, read: (url: URL) => object | undefined) {
   history.replaceState({}, '', '#admin/' + tab);
   vi.stubGlobal('fetch', async (path: string) => {
     const url = new URL(path, location.href);
+    if (url.pathname === '/api/admin/usage/networks') return networkDemo(url);
     if (url.pathname === '/api/admin/usage/guests') return Response.json(usage);
     if (url.pathname === '/api/admin/analytics') return Response.json(center);
     const result = read(url);
@@ -237,12 +251,29 @@ it('游客明细只显示最近一局和最后手动操作时间，直接打开�
   expect(list.textContent).not.toMatch(/最近连接|相关操作|关联对局|编号有效|进入或恢复/);
   expect(visitors.getByText(/第 2 天 · 投票/)).toBeTruthy();
   expect(visitors.getByText(/游客清除本局/)).toBeTruthy();
-  expect(visitors.getAllByRole('button')).toHaveLength(1);
+  expect(visitors.getByRole('button', { name: '查看游客 AA2F 的 IP' })).toBeTruthy();
   fireEvent.click(visitors.getByRole('button', { name: '查看对局' }));
   await screen.findByText('第一局剧本');
   expect(screen.getByText('游客清除本局')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '返回数据中心' }));
   await screen.findByText(/#AA2F/);
+});
+it('从游客编号定位操作 IP，再查询同 IP 的其他编号和账号', async () => {
+  renderHistory('usage', () => undefined);
+  fireEvent.click(screen.getByRole('button', { name: '用户分析' }));
+  await screen.findByText(/有 IP 记录的游客编号 2 个/);
+  fireEvent.click(await screen.findByRole('button', { name: '查看游客 AA2F 的 IP' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(await dialog.findByText('1 个 IP · 1 个游客编号 · 0 个账号')).toBeTruthy();
+  fireEvent.click(dialog.getByRole('button', { name: '203.0.*.* · ABCDEF' }));
+  expect(await dialog.findByText('1 个 IP · 2 个游客编号 · 1 个账号')).toBeTruthy();
+  expect(dialog.getByText('#BB2F')).toBeTruthy();
+  expect(dialog.getByText('@alice')).toBeTruthy();
+  fireEvent.click(dialog.getByRole('button', { name: '返回上级' }));
+  expect(await dialog.findByDisplayValue('#AA2F')).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText('查询游客编号或账号'), { target: { value: '@Alice' } });
+  fireEvent.click(dialog.getByRole('button', { name: '查询关联' }));
+  expect(await dialog.findByText('1 个 IP · 0 个游客编号 · 1 个账号')).toBeTruthy();
 });
 it('按发牌日、身份与最远天数交叉定位未结算对局，返回保留筛选', async () => {
   renderHistory('usage', ({ pathname, searchParams: q }) => {

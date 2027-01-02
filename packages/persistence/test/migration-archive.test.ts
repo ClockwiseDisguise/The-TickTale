@@ -6,6 +6,36 @@ import {
 import { createPgliteDatabase } from '../src/pglite.js';
 import { applyMigration, migrateAfter, migrateBefore } from './migration-test-kit.js';
 
+it('0057 保留游客编号，按北京时间补回有据可查的操作，不从访问量推算 IP 或活跃', async () => {
+  const { client, db } = createPgliteDatabase();
+  try {
+    await migrateBefore(client, 57);
+    const at = Date.parse('2026-12-23T00:01:00+08:00');
+    await client.exec(`
+      INSERT INTO guest_visits(code, mode, created_at, last_seen, last_action_at)
+        VALUES ('A','room',1,${at},${at}), ('B','room',2,${at},NULL);
+      INSERT INTO guest_entries(day, code, requests) VALUES
+        ('2026-12-21','A',0), ('2026-12-22','A',300), ('2026-12-23','A',1), ('2026-12-23','B',50);
+      INSERT INTO mode_usage(day, metric, total) VALUES
+        ('2026-12-23','accountVisits',501), ('2026-12-23','storyResumed',2);
+    `);
+    await applyMigration(client, 57);
+    const usage = createPostgresModeUsageRepository(db);
+    const dates = { first: '2026-12-21', last: '2026-12-23' };
+    const report = await usage.report(dates, at - 1);
+    expect(report.room).toMatchObject({ operated: 1, sessions: 2, active: 1 });
+    expect(report.days['2026-12-21']?.room.operated).toBe(1);
+    expect(report.days['2026-12-22']?.room.operated).toBe(0);
+    expect(report.days['2026-12-23']?.room.operated).toBe(1);
+    expect(await usage.visits({ ...dates, mode: 'room', hideBefore: 0, operated: true, limit: 5, offset: 0 }))
+      .toMatchObject({ total: 1, items: [{ code: 'A' }] });
+    expect(await usage.since(dates.first)).toEqual([{ day: dates.last, metric: 'storyResumed', total: 2 }]);
+    expect(await usage.networks({ ...dates, offset: 0, limit: 5 })).toMatchObject({ distinct: 0, items: [] });
+    const row = (await client.query('SELECT * FROM guest_entries LIMIT 1')).rows[0];
+    expect(row).not.toHaveProperty('requests');
+  } finally { await client.close(); }
+}, 30_000);
+
 it('0042–0043 保留历史汇总差额、原始事件和已结算结果，同一局只计一次', async () => {
   const { client, db } = createPgliteDatabase();
   try {
@@ -58,7 +88,7 @@ it('0042–0043 保留历史汇总差额、原始事件和已结算结果，同�
     expect(counters).toContainEqual({ day, metric: 'guestDeals', total: 6 });
     expect(counters.filter(row => row.metric.startsWith('untracked'))).toEqual([]);
     expect((await usage.report({ first: day, last: day }, 0))['live-storytelling']).toMatchObject({
-      starts: 3, active: 0, requests: 2, sessions: 1,
+      starts: 3, active: 0, operated: 0, sessions: 1,
     });
   } finally { await client.close(); }
 }, 30_000);

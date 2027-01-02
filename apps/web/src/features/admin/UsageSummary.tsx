@@ -4,7 +4,7 @@ import type { AdminGuestUsageResponse } from '@ticktale/protocol';
 import { gameStates, interruptionLabels, modes, type Explore, type InterruptionFilter, type Mode, type Period } from './activity';
 
 type Daily = AdminGuestUsageResponse['days'][number];
-const metrics = { requests: '成功进入或恢复次数', sessions: '游客编号数（去重）', starts: '开局总数', ...gameStates };
+const metrics = { sessions: '游客编号数（去重）', operated: '有操作的编号', starts: '开局总数', ...gameStates };
 type Metric = keyof typeof metrics;
 
 function Trend({ days }: { days: Daily[] }) {
@@ -36,7 +36,7 @@ function Trend({ days }: { days: Daily[] }) {
 
 export function UsageSummary({ data, period, fromDate, toDate, onRooms, onVisitors, explore }: {
   data: AdminGuestUsageResponse; period?: Period; fromDate?: string; toDate?: string;
-  onRooms(): void; onVisitors(mode: Mode): void; explore: Explore;
+  onRooms(): void; onVisitors(mode: Mode, operated: boolean): void; explore: Explore;
 }) {
   const { days, guests, storyRecovery } = data;
   const [showReasons, setShowReasons] = useState(false);
@@ -46,12 +46,12 @@ export function UsageSummary({ data, period, fromDate, toDate, onRooms, onVisito
   function count(mode: Mode, key: Metric, reason?: InterruptionFilter) {
     const n = reason ? guests[mode].interruptions?.[reason] ?? 0 : guests[mode][key];
     if (!n) return n;
-    const visitors = key === 'sessions' || key === 'requests';
-    const unit = key === 'sessions' ? '个' : key === 'requests' ? '次' : '局';
+    const visitors = key === 'sessions' || key === 'operated';
+    const unit = visitors ? '个' : '局';
     const label = reason ? interruptionLabels[reason] : metrics[key];
     return <button type="button" className="usage-drill" aria-label={modes[mode] + ' · ' + label + ' ' + n + ' ' + unit}
       onClick={() => {
-        if (visitors) return onVisitors(mode);
+        if (visitors) return onVisitors(mode, key === 'operated');
         const filters = { status: key === 'starts' ? undefined : key, interruptionReason: reason };
         if (period) explore({ view: 'games', mode, period, ...filters });
         else explore({ view: 'games', title: '含游客的' + modes[mode] + ' · ' + label,

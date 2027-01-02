@@ -70,8 +70,7 @@ export function createSinglePlayerService(options: {
   storySaves?: Pick<StorySaveRepository, 'list' | 'put' | 'remove'> & Partial<Pick<StorySaveRepository, 'claimDemoHint'>>;
   guestMode?: SimulationMode;
   guestSession?(gameId: string): { id: string; handoff?: Handoff };
-  onStoryOpen?(): void;
-  onAction?(id: string): void;
+  onAction?(id: string, username: string): void;
   /** Omit for a deterministic manual clock; live runtimes must also enable their tick interval. */
   now?: () => number;
   verifyOwner?: (id: string, password: string) => Promise<boolean>;
@@ -427,7 +426,6 @@ export function createSinglePlayerService(options: {
         if (options.guestMode && mode !== options.guestMode) throw new SinglePlayerError(403, 'forbidden');
         if (mode === 'live-storytelling' || options.guestMode) {
           const state = await library.current(owner, slot, true);
-          options.onStoryOpen?.();
           return { state };
         }
         const sim = slot.simulations.get(mode) ?? await initialize(owner, mode);
@@ -456,7 +454,7 @@ export function createSinglePlayerService(options: {
           const active = slot.simulations.get(sim.mode)!;
           if (game) await active.runtime.archive?.progress(game.id, phaseLabel(response.state, active.story!.data.phase),
             isMoveOperation(operation) && !active.failure);
-          options.onAction?.(owner.id);
+          if (!active.failure) options.onAction?.(owner.id, owner.username);
         }
         return response;
       }

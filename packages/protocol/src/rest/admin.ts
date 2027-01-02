@@ -264,7 +264,7 @@ export const invitationCodeResponseSchema = z.strictObject({
 
 const count = z.number().int().nonnegative();
 const guestMode = z.enum(['room', 'live-storytelling']);
-const guestMetrics = z.strictObject({ requests: count, sessions: count, finished: count, interrupted: count,
+const guestMetrics = z.strictObject({ operated: count, sessions: count, finished: count, interrupted: count,
   starts: count.default(0), running: count.default(0) });
 const guestSummary = guestMetrics.extend({
   active: count, interruptions: z.partialRecord(gameInterruptionFilterSchema, count).optional(),
@@ -280,6 +280,7 @@ export const adminGuestUsageQuerySchema = z.strictObject({
   fromDate: z.iso.date().optional(), toDate: z.iso.date().optional(),
   period: z.enum(['today', 'yesterday', 'week', 'month']).optional(),
   mode: guestMode.optional(), query: z.string().trim().max(64).optional(),
+  operated: z.enum(['true', 'false']).transform(s => s === 'true').optional(),
   offset: count.default(0), limit: count.min(1).max(100).default(20),
 });
 export const adminGuestUsageResponseSchema = z.strictObject({
@@ -293,6 +294,20 @@ export const adminGuestUsageResponseSchema = z.strictObject({
 });
 export type AdminGuestUsageQuery = z.infer<typeof adminGuestUsageQuerySchema>;
 export type AdminGuestUsageResponse = z.infer<typeof adminGuestUsageResponseSchema>;
+const networkId = z.string().regex(/^[a-f0-9]{32}$/);
+const networkSubject = z.string().max(80).regex(/^[#@][^\s]+$/);
+export const adminNetworksQuerySchema = adminGuestUsageQuerySchema.omit({ mode: true, query: true, operated: true }).extend({
+  limit: count.max(100).default(20),
+  network: networkId.optional(), subject: networkSubject.optional(),
+}).refine(q => !q.network || !q.subject, 'choose either a network or a subject');
+export const adminNetworksResponseSchema = z.strictObject({
+  distinct: count, guests: count, accounts: count, total: count,
+  items: z.array(z.strictObject({
+    network: networkId, masked: z.string().max(32).includes('*'), mode: guestMode, subject: networkSubject, at: timestampSchema,
+  })).max(100),
+});
+export type AdminNetworksQuery = z.infer<typeof adminNetworksQuerySchema>;
+export type AdminNetworksResponse = z.infer<typeof adminNetworksResponseSchema>;
 export const adminUsageQuerySchema = z.strictObject({
   query: z.string().trim().max(64).optional(),
   status: z.enum(['unfinished', 'finished']).optional(),
@@ -305,7 +320,7 @@ const storyProgress = z.strictObject({
 export const adminUsageResponseSchema = z.strictObject({
   days: z.array(z.strictObject({
     day: z.string(), guestSessions: count, guestRooms: count, guestJoins: count, guestGames: count,
-    guestStories: count, guestDeals: count, accountVisits: count, accountDeals: count,
+    guestStories: count, guestDeals: count, accountDeals: count,
   })),
   roomGuestSessions: count,
   guestStories: z.array(storyProgress.extend({ lastSeen: timestampSchema })),

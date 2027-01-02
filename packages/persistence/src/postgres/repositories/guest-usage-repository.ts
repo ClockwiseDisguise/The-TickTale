@@ -5,7 +5,7 @@ import * as schema from '../schema/index.js';
 
 const { guestVisits: visits, guestEntries: entries, gameRecords: games } = schema;
 const joined = eq(entries.code, visits.code);
-const requests = sql<number>`sum(${entries.requests})`.mapWith(Number);
+const operated = sql<number>`count(distinct ${entries.code}) filter(where ${entries.operated})`.mapWith(Number);
 const dealtDay = sql<string>`to_char(to_timestamp(${games.startedAt} / 1000.0) at time zone 'Asia/Shanghai','YYYY-MM-DD')`;
 const guestDeal = sql`${games.guestArchive} and ${games.deal}->'guest' is not null`;
 
@@ -23,22 +23,20 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
       if (!day && !activeDay) { await save(db); return; }
       await db.transaction(async tx => {
         await save(tx);
-        if (day) await tx.insert(entries).values({ day, code: visit.code, requests: 1 }).onConflictDoUpdate({
-          target: [entries.day, entries.code], set: { requests: sql`${entries.requests} + 1` },
-        });
-        if (activeDay && activeDay !== day) {
-          await tx.insert(entries).values({ day: activeDay, code: visit.code, requests: 0 }).onConflictDoNothing();
-        }
+        if (day && day !== activeDay) await tx.insert(entries).values({ day, code: visit.code }).onConflictDoNothing();
+        if (activeDay) await tx.insert(entries).values({ day: activeDay, code: visit.code, operated: true })
+          .onConflictDoUpdate({ target: [entries.day, entries.code], set: { operated: true } });
       });
     },
-    async visits({ first, last, mode, query, limit, offset, hideBefore }) {
+    async visits({ first, last, mode, query, limit, offset, hideBefore, operated: onlyOperated }) {
       const latest = db.select({ gameId: games.gameId, deal: games.deal, roomId: games.roomId, status: games.status,
         progress: games.progress, interruptionReason: games.interruptionReason }).from(games)
         .where(and(guestDeal, sql`(${games.deal}->'guest'->'codes') @> jsonb_build_array(${visits.code})`))
         .orderBy(desc(games.startedAt), sql`${games.gameId} collate "C" desc`).limit(1).as('latest');
       const recent = sql<number>`coalesce(${visits.lastActionAt}, ${visits.createdAt})`;
       const where = and(eq(visits.mode, mode),
-        exists(db.select({ code: entries.code }).from(entries).where(and(joined, between(entries.day, first, last)))),
+        exists(db.select({ code: entries.code }).from(entries).where(and(joined, between(entries.day, first, last),
+          onlyOperated ? eq(entries.operated, true) : undefined))),
         or(isNotNull(latest.gameId), and(isNull(visits.closed), gt(recent, hideBefore))),
         query ? or(...[visits.code, sql`case when ${latest.gameId} is null then ${visits.roomId} else ${latest.roomId} end`,
           sql`coalesce(${latest.deal}->>'scriptName', ${visits.scriptName})`].map(field =>
@@ -56,9 +54,9 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
     async report({ first, last }, activeSince) {
       const range = between(entries.day, first, last);
       const [byDay, unique, outcomes, active] = await Promise.all([
-        db.select({ mode: visits.mode, day: entries.day, sessions: count(), requests })
+        db.select({ mode: visits.mode, day: entries.day, sessions: count(), operated })
           .from(entries).innerJoin(visits, joined).where(range).groupBy(visits.mode, entries.day),
-        db.select({ mode: visits.mode, sessions: countDistinct(entries.code) })
+        db.select({ mode: visits.mode, sessions: countDistinct(entries.code), operated })
           .from(entries).innerJoin(visits, joined).where(range).groupBy(visits.mode),
         db.select({ day: dealtDay, mode: games.source, status: games.status, reason: games.interruptionReason, n: count() })
           .from(games).where(and(guestDeal, gte(games.startedAt, Date.parse(first + 'T00:00:00+08:00')),
@@ -70,11 +68,13 @@ export function createPostgresGuestUsage<TResult extends PgQueryResultHKT>(
       const result = guestTotals();
       for (const row of byDay) {
         const daily = (result.days[row.day] ??= dayTotals())[row.mode];
-        daily.requests = row.requests;
+        daily.operated = row.operated;
         daily.sessions = row.sessions;
-        result[row.mode].requests += row.requests;
       }
-      for (const row of unique) result[row.mode].sessions = row.sessions;
+      for (const row of unique) {
+        result[row.mode].sessions = row.sessions;
+        result[row.mode].operated = row.operated;
+      }
       for (const row of active) result[row.mode].active = row.n;
       for (const { day, mode, status, n, reason } of outcomes) {
         if (mode === 'room' || mode === 'live-storytelling') addGameCounts(result, day, mode, status, n, reason);

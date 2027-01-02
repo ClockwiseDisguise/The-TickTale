@@ -18,7 +18,6 @@ export async function handleAdminGameRecordsRoutes(route: RouteRequest, deps: Ht
     if (Object.keys(params).length !== route.url.searchParams.size) throw new HttpError(400, 'invalid-request', 'duplicate query parameter');
     const query = parseBody(analyticsQuerySchema, params);
     const summary = await analyzeGames(deps.gameArchive, query, deps.now?.() ?? Date.now());
-    summary.accountVisits = await deps.accountVisits?.(summary.fromDate, summary.toDate);
     sendJson(route.res, 200, analyticsResponseSchema.parse(summary));
     return true;
   }

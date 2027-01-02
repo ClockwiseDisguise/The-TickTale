@@ -61,7 +61,8 @@ it('游客只能主持本浏览器的临时线下局，刷新可继续，结束�
     const { guests, visitors, storyRecovery } = adminGuestUsageResponseSchema.parse(await usage.json());
     expect(storyRecovery).toEqual({ resumed: 2, missing: 1, failed: 0 });
     // 新编号只有进入请求，并未主持游戏。
-    expect(guests['live-storytelling']).toMatchObject({ requests: 5, sessions: 3, active: 0 });
+    expect(guests['live-storytelling']).toMatchObject({ sessions: 3, active: 0 });
+    expect(guests['live-storytelling']).not.toHaveProperty('requests');
     expect(visitors).toMatchObject({ total: 1, items: [{ gameId: null, lastActionAt: null }] });
     const read = async () => adminGuestUsageResponseSchema.parse(await (await fetch(
       origin + '/api/admin/usage/guests?mode=live-storytelling', { headers: { Cookie: admin } })).json());

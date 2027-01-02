@@ -31,7 +31,6 @@ export function createRoomGuests(cookieName: string, now: () => number, tracking
   }
   return {
     name, resolve,
-    resume(id: string) { if (actors.has(id)) tracking?.enter(id, 'room'); },
     sessionCount() {
       const cutoff = now() - idleMs;
       return [...sessions.values()].filter(entry => entry.lastSeen > cutoff).length;
@@ -39,7 +38,6 @@ export function createRoomGuests(cookieName: string, now: () => number, tracking
     open(header: string | undefined, displayName: string, source: string) {
       const previous = resolve(header);
       if (previous) {
-        tracking?.enter(previous.id, 'room');
         return { profile: previous, token: readCookie(header, name)! };
       }
       const limit = creation.consume('open:' + source, now());

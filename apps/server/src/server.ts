@@ -1,4 +1,5 @@
 import { createServer as createNodeServer, type Server } from 'node:http';
+import { networkContext } from './application/records/network-usage.js';
 import { mountWebSocket } from '@ticktale/communication';
 import { createPublicVoice } from './application/voice/public-voice.js';
 import { createApplication, type ApplicationOptions } from './application/create-application.js';
@@ -24,7 +25,7 @@ import { createOfficialRegistry } from '@ticktale/characters';
 import { startupPlayerTiming } from './application/ai-player/runtime/player-timing.js';
 import { loadRoomPlayerContent, roomPlayerBundle } from './application/ai-player/runtime/player-content.js';
 
-export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'savedSimulation' | 'liveStorytelling' | 'roomGuests' | 'guestTracking' | 'onStoryDeal' | 'onGuestRoomAction'> {
+export interface ServerOptions extends Omit<ApplicationOptions, 'playerContent' | 'simulationOwner' | 'recordingNow' | 'savedSimulation' | 'liveStorytelling' | 'roomGuests' | 'guestTracking' | 'onStoryDeal' | 'onGuestRoomAction' | 'onAccountRoomAction'> {
   readonly config?: ServerConfig;
   /** Ownership transfers to the server, including shutdown. */
   readonly container?: AccountContainer;
@@ -55,6 +56,7 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
   let singlePlayer: ReturnType<typeof createSinglePlayerService> | undefined;
   let guestStorytellers: ReturnType<typeof createGuestStorytellers> | undefined;
   try {
+    const withRequest = await networkContext(usage.repository, config.host);
     const release = createReleaseGate({ now, marker: options.releaseDrainFile, stamp: options.releaseStampFile, verification: options.releaseVerificationFile });
     const registry = options.registry ?? createOfficialRegistry();
     const playerContent = await loadRoomPlayerContent(registry.all().map(role => role.id));
@@ -141,10 +143,11 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
     retentionTimer.unref();
     runtime = createApplication(container, config.cookieName, { ...appOptions, roomGuests, createRoomPlayer,
       roomHistory,
+      onAccountRoomAction: username => usage.accountAction('room', username),
       guestTracking: usage.tracking, onGuestRoomAction: usage.record, releaseGames: release.games('ordinary') });
     singlePlayer = createSinglePlayerService({
       now,
-      storySaves, onStoryOpen: () => usage.record('accountVisits'),
+      storySaves, onAction: (_, username) => usage.accountAction('live-storytelling', username),
       verifyOwner: (id, password) => container.verifyAccountPassword(id as AccountId, password),
       createRuntime: (now, progression) => createApplication(container, config.cookieName, {
         ...appOptions, ...progression, now, manualClock: false, recordGame: false, releaseGames: release.games('simulator'),
@@ -170,18 +173,19 @@ export async function createServer(options: ServerOptions = {}): Promise<Applica
       invitations: runtime.invitations, publishAccountEvent: runtime.publishAccountEvent,
       roomAdministration: runtime.roomAdministration,
       readGuestUsage: usage.readGuests,
-      accountVisits: usage.accountVisits,
+      readNetworks: usage.readNetworks,
       async readUsage(input) {
         const [days, saves] = await Promise.all([usage.days(),
           storySaves.listForAdmin(input, id => container.administration.find(id as AccountId))]);
         return { days, saves, roomGuestSessions: roomGuests.sessionCount(), guestStories: guestStorytellers!.summaries() };
       },
       captcha: options.captcha ?? createCaptchaService({ now }), logger, singlePlayer });
-    server = createNodeServer(handler) as ApplicationServer;
+    server = createNodeServer((req, res) => req.method === 'POST'
+      ? withRequest(req, () => handler(req, res)) : handler(req, res)) as ApplicationServer;
     server.requestTimeout = 15_000;
     server.headersTimeout = 10_000;
     const unmountGame = mountWebSocket(server, socketApp, {
-      allowedOrigins: config.corsOrigins, now, voiceUpgrade: voice?.upgrade, redeemTicket: socketTickets.redeem,
+      allowedOrigins: config.corsOrigins, now, voiceUpgrade: voice?.upgrade, redeemTicket: socketTickets.redeem, withRequest,
     });
     unmount = () => { disposeTransport(); unmountGame(); };
   } catch (error) {

@@ -11,7 +11,6 @@ const totals = progress.extend({
 });
 const distribution = z.array(progress.extend({ name: z.string() }));
 export const analyticsResponseSchema = totals.extend({
-  accountVisits: count.optional(),
   fromDate: z.iso.date(), toDate: z.iso.date(), computedAt: count,
   previous: totals, guestPeople: count, accountPeople: count,
   identities: z.strictObject({ account: count, guest: count, mixed: count }),

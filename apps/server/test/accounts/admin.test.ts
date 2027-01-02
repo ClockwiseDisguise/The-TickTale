@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { adminGameRecordDetailSchema, adminGameRecordListSchema, adminGuestUsageResponseSchema, gameRecordEventsSchema, PROTOCOL_VERSION, type SimulationResponse } from '@ticktale/protocol';
+import { adminGameRecordDetailSchema, adminGameRecordListSchema, adminGuestUsageResponseSchema, adminNetworksResponseSchema, gameRecordEventsSchema, PROTOCOL_VERSION, type SimulationResponse } from '@ticktale/protocol';
 import { captchaInput, createTestServer, PASSWORD, ROOM_KEY } from '../support/server-fixture.js';
 
 type TestServer = Awaited<ReturnType<typeof createTestServer>>;
@@ -56,12 +56,13 @@ async function startAdminServer(alsoPromote?: string) {
   return { server, admin: await login(server, 'traveler') };
 }
 
-function request(server: TestServer, path: string, options: { method?: string; cookie?: string; body?: unknown } = {}) {
+function request(server: TestServer, path: string, options: { method?: string; cookie?: string; body?: unknown; ip?: string } = {}) {
   return fetch(`${base(server)}${path}`, {
     method: options.method ?? 'GET',
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(options.cookie ? { cookie: options.cookie } : {}),
+      ...(options.ip ? { 'x-real-ip': options.ip } : {}),
     },
     ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
   });
@@ -195,15 +196,18 @@ describe('admin HTTP API', () => {
     const server = await startServer();
     const path = '/api/admin/usage';
     const guestPath = path + '/guests';
+    const networks = path + '/networks';
     const cookie = await login(server, 'traveler');
     expect((await request(server, path)).status).toBe(401);
     expect((await request(server, path, { cookie })).status).toBe(403);
     expect((await request(server, guestPath, { cookie })).status).toBe(403);
+    expect((await request(server, networks, { cookie })).status).toBe(403);
+    expect((await request(server, networks)).status).toBe(401);
     expect((await request(server, '/api/games?period=week', { cookie })).status).toBe(400);
-    const post = (url: string, body: unknown, cookie?: string) => request(server, url, { method: 'POST', body, cookie });
+    const post = (url: string, body: unknown, cookie?: string) => request(server, url, { method: 'POST', body, cookie, ip: '203.0.113.9' });
     const online = sessionCookie(await post('/api/auth/guest', { displayName: '联机游客' }));
     await post('/api/auth/guest', { displayName: '联机游客' }, online);
-    await request(server, '/api/auth/me', { cookie: online });
+    await request(server, '/api/auth/me', { cookie: online, ip: '203.0.113.10' });
     const room = await (await post('/api/rooms', { title: '周末联机', roomKey: ROOM_KEY }, online)).json() as RoomRow;
     const mode = { mode: 'live-storytelling' };
     const guest = await post('/api/guest-storyteller', mode);
@@ -231,7 +235,7 @@ describe('admin HTTP API', () => {
     expect(data).toMatchObject({
       roomGuestSessions: 1, guestStories: [{ seatCount: 5, phase: '待入夜' }],
       days: expect.arrayContaining([expect.objectContaining({
-        guestSessions: 1, guestRooms: 1, guestStories: 1, guestDeals: 1, accountVisits: 1, accountDeals: 1,
+        guestSessions: 1, guestRooms: 1, guestStories: 1, guestDeals: 1, accountDeals: 1,
       })]),
       saves: { owners: 1, total: 1, items: [{ username: 'traveler', scriptName: '周末桌', phase: '待入夜', gameId: expect.any(String) }] },
     });
@@ -239,11 +243,26 @@ describe('admin HTTP API', () => {
     expect(JSON.stringify(data)).not.toContain(temporary.hostId);
     expect(JSON.stringify(data)).not.toContain(temporary.id);
     const visits = adminGuestUsageResponseSchema.parse(await (await request(server, guestPath + '?mode=live-storytelling&period=month', { cookie })).json());
-    expect(visits.guests).toMatchObject({ room: { requests: 3, sessions: 1 }, 'live-storytelling': { requests: 2, sessions: 1 } });
+    expect(visits.guests).toMatchObject({ room: { operated: 1, sessions: 1 }, 'live-storytelling': { operated: 1, sessions: 1 } });
+    expect(JSON.stringify(visits)).not.toContain('"requests"');
     expect(JSON.stringify(visits)).not.toMatch(/saves|accountVisits|accountDeals|password|email|seed|steps|rolePresets|players|cookie|token|@qq|127\.0\.0\.1/i);
     expect(visits.days).toHaveLength(30);
     expect(visits.visitors).toMatchObject({ total: 1, items: [{ seatCount: 5, gameId: expect.any(String) }] });
     const { code, gameId } = visits.visitors.items[0]!;
+    const grouped = async (query = '') => adminNetworksResponseSchema.parse(
+      await (await request(server, networks + '?period=today' + query, { cookie })).json());
+    const matches = await grouped();
+    expect(matches).toMatchObject({ distinct: 1, guests: 2, accounts: 1, total: 3 });
+    expect(await grouped('&limit=0')).toEqual({ ...matches, items: [] });
+    expect(JSON.stringify(matches)).not.toMatch(/203\.0\.113|cookie|token|@qq|@simulation/);
+    const byCode = await grouped('&subject=%23' + code);
+    expect(byCode).toMatchObject({ total: 1, items: [{ masked: '203.0.*.*' }] });
+    expect(await grouped('&network=' + byCode.items[0]!.network)).toEqual(matches);
+    expect((await request(server, networks + '?network=203.0.113.9', { cookie })).status).toBe(400);
+    expect((await request(server, networks + '?subject=%23A&subject=%23B', { cookie })).status).toBe(400);
+    expect((await request(server, networks + '?subject=%23A&network=' + byCode.items[0]!.network, { cookie })).status).toBe(400);
+    expect(await (await request(server, guestPath + '?mode=room&operated=true', { cookie })).json())
+      .toMatchObject({ visitors: { total: 1 } });
     expect(visits.guests['live-storytelling']).toMatchObject({ active: 1, starts: 1, running: 1 });
     expect((await request(server, path + '/history', { cookie })).status).toBe(404);
     expect(JSON.stringify(visits)).not.toContain(temporary.hostId);
@@ -275,7 +294,8 @@ describe('admin HTTP API', () => {
     const summary = await request(server, center, { cookie });
     expect(summary.status).toBe(200);
     const result = await summary.json();
-    expect(result).toMatchObject({ total: 2, people: 2, guestPeople: 1, accountPeople: 1, accountVisits: 1,
+    expect(result).not.toHaveProperty('accountVisits');
+    expect(result).toMatchObject({ total: 2, people: 2, guestPeople: 1, accountPeople: 1,
       identities: { guest: 1, account: 1, mixed: 0 }, roles: expect.arrayContaining([expect.objectContaining({ name: 'imp', total: 2 })]) });
     expect(JSON.stringify(result)).not.toContain(temporary.hostId);
     expect((await request(server, '/api/games?minDay=2', { cookie })).status).toBe(400);

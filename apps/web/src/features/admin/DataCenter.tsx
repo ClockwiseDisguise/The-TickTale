@@ -116,6 +116,6 @@ export function DataCenter(props: Props) {
         : section === 'voice' ? <VoiceAnalysis data={data} drill={drill} navigate={navigate} onDenied={onDenied} />
         : <ServiceAnalysis data={data} drill={drill} traces={() => navigate('traces')} />}
     </>}
-    {section === 'people' && <ModeUsage {...props} accountVisits={data?.accountVisits} period={period} fromDate={fromDate} toDate={toDate} />}
+    {section === 'people' && <ModeUsage {...props} period={period} fromDate={fromDate} toDate={toDate} />}
   </section>;
 }

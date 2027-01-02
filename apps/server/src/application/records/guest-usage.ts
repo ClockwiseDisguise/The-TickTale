@@ -6,7 +6,8 @@ import type { RoomView } from '@ticktale/room';
 
 /** 游客编号与登录凭据分离。只保存最近一次成功操作的时间，游戏内容由对局档案记录。 */
 export function createGuestTracking(repository: ModeUsageRepository, now: () => number, dayKey: (at: number) => string,
-  write: (key: string, action: () => Promise<void>) => void) {
+  write: (key: string, action: () => Promise<void>) => void,
+  network?: (mode: GuestMode, subject: string, at: number) => void) {
   const current = new Map<string, GuestVisit>();
 
   function persist(visit: GuestVisit, opened = false, actionDay?: string) {
@@ -20,6 +21,7 @@ export function createGuestTracking(repository: ModeUsageRepository, now: () => 
     const firstToday = visit.lastActionAt == null || dayKey(visit.lastActionAt) !== dayKey(at);
     visit.lastSeen = visit.lastActionAt = at;
     persist(visit, false, firstToday ? dayKey(at) : undefined);
+    network?.(visit.mode, '#' + visit.code, at);
   }
   function prepare(id: string, changes: Partial<GuestVisit>) {
     const visit = current.get(id);
@@ -50,13 +52,14 @@ export function createGuestTracking(repository: ModeUsageRepository, now: () => 
     },
     enter(id: string, mode: GuestMode, code?: string) {
       const at = now();
-      const visit = current.get(id) ?? {
+      const existing = current.get(id);
+      const visit = existing ?? {
         code: code ?? randomBytes(6).toString('hex').toUpperCase(), mode, createdAt: at, lastSeen: at,
         roomId: null, gameId: null, seatCount: null, scriptName: null, phase: null, closed: null, lastActionAt: null,
       };
       visit.lastSeen = at;
       current.set(id, visit);
-      persist(visit, true);
+      if (!existing) persist(visit, true);
     },
     room(id: string, room: RoomView) {
       prepare(id, { roomId: room.id, seatCount: room.seatCount,

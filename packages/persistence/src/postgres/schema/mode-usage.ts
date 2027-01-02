@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
 import type { UsageMetric } from '../../mode-usage.js';
 import type { GuestMode, GuestVisit } from '../../guest-usage.js';
 
@@ -29,5 +29,24 @@ export const guestVisits = pgTable('guest_visits', {
 export const guestEntries = pgTable('guest_entries', {
   day: text('day').notNull(),
   code: text('code').notNull().references(() => guestVisits.code, { onDelete: 'cascade' }),
-  requests: integer('requests').notNull(),
+  operated: boolean('operated').default(false).notNull(),
 }, table => [primaryKey({ columns: [table.day, table.code] }), index('guest_entries_code_idx').on(table.code)]);
+
+export const usageNetworks = pgTable('usage_networks', {
+  day: text('day').notNull(),
+  mode: text('mode').$type<GuestMode>().notNull(),
+  subject: text('subject').notNull(),
+  network: text('network').notNull(),
+  masked: text('masked').notNull(),
+  at: bigint('at', { mode: 'number' }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.day, table.mode, table.subject, table.network] }),
+  index('usage_networks_network_day_idx').on(table.network, table.day),
+  index('usage_networks_subject_day_idx').on(table.subject, table.day),
+  index('usage_networks_at_idx').on(table.at),
+]);
+
+export const usageKeys = pgTable('usage_keys', {
+  name: text('name').primaryKey(),
+  value: text('value').notNull(),
+});

@@ -35,6 +35,7 @@ export interface ApplicationOptions {
   readonly roomGuests?: RoomGuests;
   readonly guestTracking?: GuestTracking;
   readonly onGuestRoomAction?: (event: 'guestRooms' | 'guestJoins') => void;
+  readonly onAccountRoomAction?: (username: string) => void;
   readonly onStoryDeal?: () => void;
   readonly now?: () => number;
   /** Host time for archive lifecycle and model receipts when gameplay uses a simulated clock. */
@@ -416,6 +417,7 @@ export function createApplication(services: AccountServices, cookieName: string,
           void receipt.completed.then(() => {
             if (request.type === 'game.command' && table?.gameId === gameId && !table.bots.has(aid)) void archive.action(table.gameId);
             if (actor.guest && request.type === 'game.command') online?.action(aid);
+            if (!actor.guest && actor.username && !table?.bots.has(aid)) options.onAccountRoomAction?.(actor.username);
           }, error => {
             if (disposed) return;
             const failure = { actorId: aid, roomId: id, requestId: request.requestId, error: publicError(error) };
@@ -463,8 +465,9 @@ export function createApplication(services: AccountServices, cookieName: string,
         ? tables.get(request.payload.roomId) : undefined;
       const result = await handlers.request(actor, request);
       if (table && !table.bots.has(actor.id)) void archive.action(table.gameId);
-      if (actor.guest && isManualRequest(request) && request.type !== 'game.command' && request.type !== 'game.start') {
-        online?.action(actor.id);
+      if (isManualRequest(request) && request.type !== 'game.command' && request.type !== 'game.start') {
+        if (actor.guest) online?.action(actor.id);
+        else if (actor.username && !table?.bots.has(actor.id)) options.onAccountRoomAction?.(actor.username);
       }
       return result;
     },
