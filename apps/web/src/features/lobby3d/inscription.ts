@@ -13,7 +13,7 @@ export function createInscription(canvas: HTMLCanvasElement, label: string) {
     return;
   }
   const { width, height } = canvas;
-  context.font = '600 32px "Songti SC", SimSun, serif';
+  context.font = `600 32px ${getComputedStyle(container).fontFamily}`;
   context.textBaseline = 'middle';
   context.fillStyle = '#f1ecff';
   context.fillText(label, 48, height / 2);

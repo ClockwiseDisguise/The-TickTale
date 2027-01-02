@@ -1,5 +1,5 @@
-import { useCopy } from '../../shared/i18n';
-import { useEffect, useState } from 'react';
+import { useCopy, useLocale } from '../../shared/i18n';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { BookOpen, LockKeyhole } from 'lucide-react';
 import { simulationResponseSchema, type SimulationOperation } from '@ticktale/protocol';
 import { http, HttpFailure } from '../../shared/network';
@@ -78,6 +78,9 @@ export function GuestStorytellerPage({ initialRequest, mode = 'live-storytelling
   initialRequest?: ReturnType<typeof openGuestTable>; mode?: 'live-storytelling' | 'manual'; onHome?(): void;
 }) {
   const { t } = useCopy();
+  // The standalone storyteller entry does not mount App's document language effect.
+  const locale = useLocale();
+  useLayoutEffect(() => { document.documentElement.lang = locale; }, [locale]);
   const manual = mode === 'manual';
   const base = manual ? guestSimulationBase : guestBase;
   const previousKey = manual ? manualProgressKey : storyProgressKey;
