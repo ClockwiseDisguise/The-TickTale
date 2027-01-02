@@ -46,8 +46,10 @@
 }
 .table-config__row { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .table-config__layout { display: flex; }
-.seat-view-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: .75rem; }
-.seat-view-switch button { min-height: var(--mobile-button-height); padding: 5px var(--mobile-button-inset); }
+.seat-view-switch { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; padding: 2px; }
+.seat-view-switch button { position: relative; min-width: 48px; min-height: 32px; padding: 0 8px; font: inherit; }
+/* Keep a 44px touch target around each segment. */
+.seat-view-switch button::after { content: ''; position: absolute; inset: -6px 0; }
 .table-avatar-switch { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; }
 .table-avatar-switch__track { display: block; width: 40px; height: 22px; padding: 2px; }
 .table-avatar-switch__thumb { display: block; width: 16px; height: 16px; }

@@ -58,7 +58,6 @@
 .room-end-controls__help:not([hidden]) { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; }
 .room-end-controls__help dt { color: var(--text); font-weight: 500; }
 .room-end-controls__help dd { margin: 0; }
-.room-options .room-end-controls { gap: 4px; margin-bottom: 6px; }
-.room-options .room-end-controls__actions { width: 100%; }
-.room-options .room-end-controls__actions button { flex: 1; min-height: 44px; padding-inline: 4px; }
+.room-options .room-end-controls { gap: 0; }
+.room-options .room-end-controls__actions { width: 100%; flex-direction: column; gap: 0; }
 .room-options .room-end-controls__help { margin-block: 6px; }

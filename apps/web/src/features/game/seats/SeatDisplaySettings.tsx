@@ -1,7 +1,7 @@
 import { useCopy } from '../../../shared/i18n';
 import { DisplaySettingsDialog } from '../../account/DisplaySettings';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, ChevronRight, Ellipsis, EyeClosed, Gamepad2, KeyRound, LogOut, Menu, MonitorCog, PenLine, RotateCcw, UserPlus } from 'lucide-react';
+import { BookOpen, ChevronRight, CircleUserRound, Ellipsis, EyeClosed, Gamepad2, KeyRound, LayoutGrid, LogOut, Menu, MonitorCog, PenLine, RotateCcw, UserPlus } from 'lucide-react';
 import { RoomVoiceOptions } from '../voice/VoiceRoom';
 import { RoomEndControls, type RoomEndOptions } from '../room/RoomEndControls';
 import { StorytellingDemoHint } from '../../single-player/GuestGuide';
@@ -72,11 +72,19 @@ export function SeatDisplaySettings({ avatars, onAvatarsChange, seatView, seatCo
       <section>
         {!liveActions && <>
           <h3>{t('显示')}</h3>
-          <div className="table-config__row table-config__layout"><span id={`${settingsId}-layout`}>{t('座位布局')}</span><div className="seat-view-switch" role="group" aria-labelledby={`${settingsId}-layout`}>
-            <button type="button" aria-pressed={!listView} onClick={() => onSeatViewChange('circle')}>{t('圆桌')}</button>
-            <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>{t('长桌')}</button>
-          </div></div>
-          <div className="table-config__row"><span id={`${settingsId}-label`}>{t('显示玩家头像')}</span><button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}><span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span></button></div>
+          <div className="table-config__row table-config__layout">
+            <span id={`${settingsId}-layout`}><LayoutGrid size={16} aria-hidden="true" />{t('座位布局')}</span>
+            <div className="seat-view-switch" role="group" aria-labelledby={`${settingsId}-layout`}>
+              <button type="button" aria-pressed={!listView} onClick={() => onSeatViewChange('circle')}>{t('圆桌')}</button>
+              <button type="button" aria-pressed={listView} onClick={() => onSeatViewChange('list')}>{t('长桌')}</button>
+            </div>
+          </div>
+          <div className="table-config__row">
+            <span id={`${settingsId}-label`}><CircleUserRound size={16} aria-hidden="true" />{t('显示玩家头像')}</span>
+            <button type="button" className="table-avatar-switch" role="switch" aria-labelledby={`${settingsId}-label`} aria-checked={avatars} onClick={() => onAvatarsChange(!avatars)}>
+              <span className="table-avatar-switch__track" aria-hidden="true"><span className="table-avatar-switch__thumb" /></span>
+            </button>
+          </div>
         </>}
         <button type="button" className="room-option" aria-haspopup="dialog" onClick={() => {
           trigger.current?.focus({ preventScroll: true });
